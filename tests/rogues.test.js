@@ -42,7 +42,7 @@ function killBy(sim, e, owner, side) {
 }
 
 test('a rogue wears its bounty in rings: one for a plain rogue, two for an elite, three for an ace; other sides none', () => {
-  assert.deepEqual(ROGUE_RINGS, { plain: 1, elite: 2, ace: 3 });
+  assert.deepEqual(ROGUE_RINGS, { plain: 1, elite: 2, ace: 3, reaver: 3 }); // a Reaver's own (see reaver.test.js)
   const sim = field();
   assert.equal(rings(sim.spawnEnemy('strafer', at(sim, 300))), 1);
   assert.equal(rings(sim.spawnEnemy('strafer', at(sim, 320), undefined, undefined, { rings: ROGUE_RINGS.elite })), 2);

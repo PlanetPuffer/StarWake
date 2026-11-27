@@ -8,6 +8,7 @@ import { FLING_FIRST, ROLE_STATS, leadTarget } from '../src/sim/ai.js';
 import { fling } from '../src/sim/debris.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
+import { createHulk } from '../src/sim/wreck.js';
 import { DT, controls, landed } from './simkit.js';
 
 const SPEC = ROLE_STATS.maelstrom.debris;
@@ -259,7 +260,7 @@ test('before its last phase nothing drifts; in it a wreck hulk is dragged in and
   const rock = [300, 0, -450];
   const { sim } = collapse(2, 2, [{ pos: rock, radius: 10 }]);
   assert.ok(sim.asteroids[0].pos.distanceTo(new Vector3(...rock)) < 1e-6);
-  const hulk = { pos: AT.clone().add(new Vector3(0, 0, 200)), vel: new Vector3(), radius: 12, base: 12, life: 1e3, hp: Infinity, hpMax: Infinity, alive: true };
+  const hulk = createHulk({ pos: AT.clone().add(new Vector3(0, 0, 200)), vel: new Vector3(), radius: 12, life: 1e3 });
   const crushed = collapse(3, 10, [], (s) => s.wreckHulks.push(hulk));
   assert.ok(!hulk.alive);
   assert.ok(!crushed.sim.wreckHulks.includes(hulk));

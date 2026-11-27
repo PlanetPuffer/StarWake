@@ -40,6 +40,10 @@ const ESCORTS = Object.freeze({ shielder: 'dart', aegis: 'dart', pulsedrone: 'gu
 const BAIT = Object.freeze({ scavenger: Object.freeze(['credits', 'hull', 'credits']) });
 const BAIT_GAP = 60;
 const BAIT_SPREAD = 30;
+/** The wrecks staged past an encounter that strips them (a Reaver), by side, WRECK_SPREAD apart BAIT_GAP beyond it, WRECK_SIZE across. */
+const WRECKS = Object.freeze({ reaver: Object.freeze(['compact', 'hegemony']) });
+const WRECK_SPREAD = 70;
+const WRECK_SIZE = 8;
 
 /**
  * The weapons the show lends where an encounter answers only one the loadout may lack: point defense brings down
@@ -79,6 +83,7 @@ function stageGroup(sim, id, variant) {
   const ward = ESCORTS[id];
   if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward)[0]);
   (BAIT[id] ?? []).forEach((kind, k, all) => sim.addPickup(kind, at.clone().add(new Vector3((k - (all.length - 1) / 2) * BAIT_SPREAD, 0, -BAIT_GAP)), new Vector3()));
+  (WRECKS[id] ?? []).forEach((side, k, all) => sim.addWreck(at.clone().add(new Vector3((k - (all.length - 1) / 2) * WRECK_SPREAD, 0, -BAIT_GAP)), WRECK_SIZE, side));
   if (variant.elite) {
     sim.makeElite(group[0]);
     sim.armKit(group[0], planKit(createRng(hashSeed('encounter show', id, variant.key)).fork('kit'), id));

@@ -11,7 +11,7 @@ import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
@@ -221,6 +221,11 @@ const ENTRIES = {
   saw: { name: 'Saw ring', description: "One of the two saw rings spinning across the Ironmaw's prow. Touching one hurts and throws you off it, and each throws a blade that curves out and comes back. Nothing breaks it; a hit on it passes half to the hull. The gear that drives it jams it, stopped and harmless, for a while." },
   gear: { name: 'Gear', description: "An exposed gear on the Ironmaw's flank, driving a saw ring or its jaws. Nothing breaks it: shoot it through and it jams what it drives, stopped, for a few seconds, taking no more damage until it runs again." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
+  reaver: {
+    name: 'Reaver', description: `The rogues' own frigate: a stolen Compact frigate, its shield ring broken off and Hegemony armour bolted round it. It jumps in with a rogue raid and two rogue fighters, strips the wrecks of the fight, bolting each one's plating onto its hull (up to ${countWords(ROLE_STATS.reaver.plating.most)}), and fires one stolen turret whose damage is the last wreck's side's: energy from the Compact's, kinetic from the Hegemony's. Its escorts break off after whoever hurts it. It never runs, and it carries a big bounty.`,
+    tip: `Get to it before it strips the wrecks: each plate standing takes ${Math.round(ROLE_STATS.reaver.plating.cover * 100)}% off every hit on it, and a plate shot away it can only replace from another wreck. Hurting it brings its escorts after you.`,
+  },
+  scrap: { name: 'Scrap plate', description: "Plating a Reaver tore off a wreck and bolted onto its flank. While it stands every hit on the Reaver lands lighter; shot away, it pays no bounty, and the Reaver bolts on another only from a fresh wreck." },
   plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
   shard: { name: 'Prism shard', description: "One of the three pieces a prism shatters into, nearly broken. Each circles you sweeping a lance of its own; together they are the prism's hull, and when the last falls the prism is down. Left long enough, they fly together and fuse back into it." },
   reflector: { name: 'Mirror plate', description: "A mirror on one of the prism's front facets. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles and blasts hurt it in full. Breaking it bares that facet." },
@@ -311,6 +316,9 @@ function foundOf(id, section) {
     return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
   }
   if (section === 'Ground') return groundPlaces(id);
+  if (id === 'reaver') {
+    return { from: REAVER_FROM, places: [`With a rogue raid: ${shareWords(REAVER_OPEN_ODDS)} of open space's raids, ${shareWords(REAVER_ODDS)} of the rest`, 'The whole raid: it and its two escorts, in place of the plain rogues'] };
+  }
   if (id === 'spore') {
     const parents = Object.keys(ROLE_STATS).filter((role) => ROLE_STATS[role].brood === id);
     // The senders met from one sector share a place ("Sent by hives and hatching sacs"), so no sector is named twice.
@@ -372,8 +380,8 @@ function eliteOf(id) {
  * shatters into, if it does (see shatter.js); each with what it is and its weaknesses. None for a ship with no mounts.
  */
 function partsOf(id) {
-  const shards = ROLE_STATS[id].shatter?.into;
-  const roles = [...new Set(bossParts(planRole(createRng(0), id), 0).map((p) => p.role)), ...(shards ? [shards] : [])];
+  const shards = ROLE_STATS[id].shatter?.into, plating = ROLE_STATS[id].plating?.into;
+  const roles = [...new Set(bossParts(planRole(createRng(0), id), 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
@@ -391,7 +399,7 @@ export function encounterFacts(id) {
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : stats.points, // a boss's pay grows with the sector (see bosspay.js)
-    weaknesses: weaknessesOf(stats), found, parts: ROLE_STATS[id] && hostsParts(planRole(createRng(0), id)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), found, parts: ROLE_STATS[id] && (hostsParts(planRole(createRng(0), id)) || ROLE_STATS[id].plating) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

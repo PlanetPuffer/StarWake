@@ -8,8 +8,8 @@
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
 import { SINK, cannon, pair, part } from './parts.js';
-import { SIDE_IDS, ownSide } from '../sim/sides.js';
-import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
+import { ROGUE_RINGS, SIDE_IDS, ownSide } from '../sim/sides.js';
+import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, hitBoxes, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
 
 /** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
 export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
@@ -432,12 +432,47 @@ function aegisFrame(r, kit) {
   return { parts, hull, engines: pair(...engine), guns: [[0, by, tip - 0.05]], mounts: [ring], boxes };
 }
 
+/**
+ * The Reaver (the rogues' own frigate, see sim/ai.js): a stolen Compact frigate, its airframe the Compact's whole and
+ * symmetrical (needle nose, striped back, blade wings, round nacelles), its shield ring broken off its nose (stubs left
+ * where it stood), two Hegemony armour collars bolted round its hull in graphite, and one turret dome on its back with
+ * twin barrels (a gun mount, as a gunboat's deck dome). Its `slots` are where the plates it strips bolt on (see the
+ * world's stepStrips): mirrored pairs high on its flanks, fore and aft, starboard then port, each facing out of it.
+ * Its hit shape is its airframe's boxes (see shipplan.js hitBoxes). The rogue finish patches and rings it.
+ */
+function reaverFrame(r) {
+  const L = r.range(6, 6.8), W = r.range(1.25, 1.4), H = 1, parts = [];
+  const hull = compact.hull(parts, { L, W, H });
+  const nose = -L / 2, d = W * 0.45;
+  parts.push(part('stub', 'chamfer', [d * 0.16, d * 0.34, d * 0.16], [d * 0.42, 0, nose - 0.02], { mirror: true, material: 'dark' }));
+  parts.push(eye(0.3, [0, H * 0.32, nose - 0.01]));
+  for (const k of [0.17, 0.37]) {
+    const z = L * k, [hw, hh] = halfAt(hull, z), t = Math.min(hw, hh) * 0.16;
+    parts.push(part('collar', 'chamfer', [2 * hw + t, 2 * hh + t, L * 0.05], [0, 0, z], { material: 'scrap', taper: [0.92, 0.92] }));
+  }
+  const wz = L * 0.06;
+  compact.wings(parts, { x0: halfAt(hull, wz)[0] - SINK, span: r.range(1.7, 2.1), z: wz, chord: 1.3 });
+  compact.tower(parts, { z: L * 0.27, w: 0.75, l: 1.3, top: H / 2, eyes: 1 });
+  const tz = -L * 0.02, ty = topAt(hull, 0, tz), axis = ty + 0.32;
+  parts.push(part('turret', 'ring', [0.95, 0.95, 0.12], [0, ty + 0.02, tz], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
+  parts.push(part('turret', 'sphere', [0.85, 0.85, 0.85], [0, ty + 0.1, tz], { pivot: 0 }));
+  parts.push(part('eye', 'box', [0.34, 0.07, 0.04], [0, ty + 0.2, tz - 0.41], { material: 'glow', pivot: 0 }));
+  const guns = [-0.15, 0.15].map((dx) => cannon(parts, [dx, axis, tz - 0.34], 0.6, 0.05, { mirror: false, rings: 1, pivot: 0 }));
+  const engine = compact.engine(parts, [W * 0.3, 0, L / 2 + 0.25], 0.34, 0.65);
+  const slots = [-L * 0.36, L * 0.27].flatMap((z) => {
+    const [hw, hh] = halfAt(hull, z), y = hh * 0.35;
+    return [1, -1].map((side) => ({ kind: 'scrap', pos: [side * hw, y, z], normal: [side, 0, 0] }));
+  });
+  // hit as its airframe, not one sphere, so a plate on its flank takes what comes at it from off that side
+  return { parts, hull, engines: pair(...engine), guns, pivots: [{ ...GUNBOAT_MOUNT, at: [0, axis, tz], guns: [0, 1] }], slots, boxes: hitBoxes(parts) };
+}
+
 const FRAMES = {
   dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, frigate: frigateFrame,
   shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
-const OWN_FRAMES = { aegis: aegisFrame };
+const OWN_FRAMES = { aegis: aegisFrame, reaver: reaverFrame };
 
 /** The shared raider roles: the ones every side builds in its own look. */
 export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));
@@ -461,7 +496,7 @@ export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
 }
 
 /**
- * Any role's own plan (see planShip), a side-unique role's as its side builds it (it has no other look): what the
- * Encounters tab and a bare sim plan a role by.
+ * Any role's own plan (see planShip), a side-unique role's as its side builds it (it has no other look), with its
+ * bounty rings (sim/sides.js ROGUE_RINGS: a Reaver's three): what the Encounters tab and a bare sim plan a role by.
  */
-export const planRole = (rng, role) => (ownSide(role) ? planSideShip(rng, role, ownSide(role)) : planShip(rng, role));
+export const planRole = (rng, role) => (ownSide(role) ? planSideShip(rng, role, ownSide(role), { bounty: ROGUE_RINGS[role] ?? 1 }) : planShip(rng, role));

@@ -16,6 +16,7 @@ export const ROLE_RADIUS = {
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
   aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
+  reaver: [5, 5.8], scrap: [1.4, 1.7], // the rogues' frigate (see sidekits.js), a gunboat's size; a plate it bolts on
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
@@ -790,7 +791,7 @@ export const TURRET_SHARE = Object.freeze({ carrier: 0.0625, dreadnought: 0.055 
  * Hit boxes [x, y, z, hx, hy, hz] (a centre and half-sizes, in the ship's frame) holding its structural parts as
  * drawn, mirrored ones on both sides. A tapered part is cut along its length, each cut as wide as its wide end.
  */
-function hitBoxes(parts) {
+export function hitBoxes(parts) {
   const boxes = [];
   for (const p of parts) {
     if (!STRUCTURE.has(p.kind)) continue;
@@ -1998,6 +1999,20 @@ function plateDesign(r) {
 }
 
 /**
+ * A Reaver's scrap plate, its top (+Y) facing out of the hull it is bolted to: a slab of Hegemony graphite torn from a
+ * wreck, its edge bent or cut square, bolted down at its corners, a hazard bar across it.
+ */
+function scrapDesign(r) {
+  const bent = r.chance(0.5);
+  const parts = [
+    part('slab', 'chamfer', [2, 0.24, 1.5], [0, 0, 0], { material: 'scrap', taper: bent ? [0.8, 1] : [1, 1] }),
+    part('bar', 'box', [1.6, 0.04, 0.16], [0, 0.13, 0], { material: 'accent' }),
+  ];
+  for (const z of [-0.55, 0.55]) parts.push(part('bolt', 'sphere', [0.14, 0.1, 0.14], [0.8, 0.13, z], { mirror: true, material: 'dark' }));
+  return { design: bent ? 'bent' : 'square', parts, engines: [], guns: [] };
+}
+
+/**
  * An ovarch's gland, its top facing out, in a ring of flesh: one glowing bulb with three small lights round it, or a
  * cluster of four lobes round a smaller one.
  */
@@ -2559,6 +2574,7 @@ const DESIGNS = {
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
+  scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)
   ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign], gear: [gearDesign],
   maelstrom: [maelstromDesign], clamp: [clampDesign],
   reflector: [reflectorDesign], prism: [prismDesign], shard: [shardDesign],
@@ -2569,7 +2585,8 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 /**
  * A role's ship, scaled to its radius. A boss's plan also has `boxes` (its hit shape, [x, y, z, hx, hy, hz], and a yaw
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
- * faces, with whatever else the mount carries; see createMount); a dreadnought's or a prism's,
+ * faces, with whatever else the mount carries; see createMount); a Reaver's, `slots` (mounts it fills as it goes: its
+ * plates, see the world's stepStrips); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
  * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
@@ -2585,7 +2602,7 @@ export const planShip = (rng, role, radius = null, loadout = null) => finishPlan
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null) {
-  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, maw, pivots } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, maw, pivots } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2618,6 +2635,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null) {
     guns: guns.map((g) => scale3(g, s)),
     ...(boxes && { boxes: boxes.map((b) => b.map((v, i) => (i < 6 ? v * s : v))) }), // a box's yaw stays
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
+    ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
     ...(body && { body, nodes }),
     ...(foot !== undefined && { foot: foot * s }),

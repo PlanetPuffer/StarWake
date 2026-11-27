@@ -12,7 +12,7 @@ import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
   SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, SNIPE_DAMAGE, STRAFER_BURST_TIME,
-  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_ROLES, QUARRY_YOU, PREY_YOU,
+  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_ROLES, QUARRY_YOU, PREY_YOU, REAVER_ESCORTS,
 } from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
@@ -107,13 +107,28 @@ export const THREAT = Object.freeze({
   // Aims its spine's lance, then rests. Its ward adds no work: the model's pilot kills the Aegis (or its ring) first,
   // so the ships it shelters take what they always did.
   aegis: at(ROLE_STATS.aegis.lance.damage, ROLE_STATS.aegis.lance.aim + mid(ROLE_STATS.aegis.lance.rest), 'beam'),
+  reaver: at(BOLT, ROLE_STATS.reaver.fireInterval, 'bolt'),                     // its stolen turret, held on the player, as a gunboat's
 });
+
+/**
+ * The plates the model takes a Reaver to have standing (see its `plating`): it bolts one on a wreck stripped, and a
+ * fight's wrecks are few and short-lived (a big ship's, about 20 s), so about two, its hull taking `cover` less each.
+ * A plate's own hull is not counted: it goes down with the Reaver, and nothing makes you shoot it first.
+ */
+export const REAVER_PLATES = 2;
+/**
+ * The roles whose fire's kind is not their side's, as shares of their threat by kind: a Reaver's stolen turret
+ * starts on energy or kinetic evenly (see the world's addEnemy), and turns to the kind of each wreck it strips.
+ */
+const STOLEN = Object.freeze({ reaver: Object.freeze([['energy', 0.5], ['kinetic', 0.5]]) });
 
 /** The roles whose damage is their body's (a bite, a nip, a rake, a pop, a grind, a drain): untyped, whoever's they are. */
 const CONTACT = new Set(['leech', 'spore', 'needlefin', 'veilwing', 'mimic', 'buzzsaw']);
 
 /** The kind of damage `role`'s threat deals flying for `side` (see sides.js fireKind): null for contact. */
 export const threatKind = (role, side) => (CONTACT.has(role) ? null : fireKind(side, role));
+/** `role`'s threat flying for `side` by kind, as `[kind, share]` pairs (`none` for untyped): a stolen gun's its own split. */
+const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 'none', 1]];
 
 /**
  * The side gear's model (the sides design, §6). A ramped primary (see guns.js stepPrimary) is taken at its average
@@ -127,7 +142,7 @@ export const threatKind = (role, side) => (CONTACT.has(role) ? null : fireKind(s
  */
 export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts, a scavenger's spew and barbs. */
-const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell']);
+const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
 const ORDNANCE_ROLES = new Set(['frigate', 'minelayer']);
 
@@ -301,7 +316,8 @@ export const GUNNED = pilot(5, 5); // and its gun tracks maxed too
  */
 const soak = (role, tough, kind, side = null) => {
   const { hull, shield, class: cls } = side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role];
-  return tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, cls));
+  const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * REAVER_PLATES; // a Reaver's plates (see REAVER_PLATES)
+  return (tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, cls))) / plated;
 };
 
 /**
@@ -328,15 +344,16 @@ export const onYou = (role, rivals) => {
 /** The hunters whose attack is a pulse that hurts all it reaches, not a strike on their prey: the jelly's ring. */
 const AREA = new Set(['jelly']);
 
-/** The ships a planned group puts on the field: [role, count, elite] rows, a jelly's brood beside it. */
+/** The ships a planned group puts on the field: [role, count, elite] rows, a jelly's brood beside it, a Reaver's escorts. */
 function shipsOf(g) {
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
   if (g.lead) ships.splice(0, 1, [g.role, 1, true], [g.role, g.count - 1, false]);
   if (ROLE_STATS[g.role].brood) ships.push([ROLE_STATS[g.role].brood, BROOD * g.count, false]);
+  if (g.role === 'reaver') ships.push(['dart', REAVER_ESCORTS * g.count, false]);
   return ships;
 }
-/** The room under MAX_ENEMIES `count` of `role` take, as the world counts it: a shoal by its fins. */
-const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / FINS_PER_SLOT) : count);
+/** The room under MAX_ENEMIES `count` of `role` take, as the world counts it: a shoal by its fins, a Reaver with its escorts. */
+const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / FINS_PER_SLOT) : role === 'reaver' ? count * (1 + REAVER_ESCORTS) : count);
 
 /**
  * What a planned group `g` puts on the field, against the player's damage `kind`, its raiders flying for its own side
@@ -353,8 +370,7 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     const side = sideOf(role, g, raiders);
     work += n * soak(role, elite ? ELITE_HULL : 1, kind, side);
     const dps = n * THREAT[role] * (elite ? ELITE_THREAT : 1) * onYou(role, rivals);
-    const k = threatKind(role, side) ?? 'none';
-    byKind[k] = (byKind[k] ?? 0) + dps;
+    for (const [k, share] of threatKinds(role, side)) byKind[k] = (byKind[k] ?? 0) + dps * share;
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
@@ -402,7 +418,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lif
   let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
-      const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid') } : {};
+      const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
       const plan = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}) });
       for (const groups of plan) {
         const rivalsFor = rivalsOf(groups, raiders, wing, field);
@@ -477,6 +493,8 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
  * meanwhile), so its combo climbs one a kill up to COMBO_MAX while that is inside COMBO_WINDOW and starts over each
  * wave, else it stays 1. Chips, drops and bounties are left out: chips and drops are alike in every kind of sector; rogue bounties are not
  * (open space pays about 160 a sector, rival space only its raids'), but a front line and rival space have the same raids.
+ * From REAVER_FROM a raid may be a Reaver's instead (160, about a whole open sector's bounties), at REAVER_OPEN_ODDS in
+ * open space and REAVER_ODDS elsewhere: open space's lead grows, which leaving bounties out only understates.
  */
 export function sectorCredits(s, player, territory = null) {
   const { hull, damage } = difficulty(s);
@@ -485,7 +503,7 @@ export function sectorCredits(s, player, territory = null) {
   let points = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
-      const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid') } : {};
+      const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
       for (const groups of planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks })) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {

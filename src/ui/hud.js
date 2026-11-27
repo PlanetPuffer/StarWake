@@ -570,6 +570,9 @@ export const bountyText = (ev) => (ev.name ? `BOUNTY · ${ev.name} DOWN · +${ev
 /** The message as a rogue raid jumps in (a rogueRaid event). */
 export const RAID_TEXT = 'ROGUE RAID · A BOUNTY ON EVERY ROGUE';
 
+/** The warning as a Reaver jumps in with a raid (a reaverArrive event): what it does, and its bounty. */
+export const reaverText = (ev) => `REAVER · STRIPPING WRECKS · BOUNTY ${ev.credits}`;
+
 /** The descent planet's label until its wave is down. */
 export const DESCENT_SHUT = 'OPENS AFTER THE WAVE';
 

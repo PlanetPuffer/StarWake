@@ -777,3 +777,64 @@ The Compact's own frigate, the first of the side-unique roles. Plan: `docs/super
   modelled as the player killing the Aegis (or its ring) first, adding no work. Every band holds for both playable
   sides over the territory map, unchanged; at sector 12, maxed, the thinnest gunned floor is 0.914× (the band 0.9×)
   and the highest kill time 1.993× (the band 2×).
+### The Reaver (§2, the rogues' side-unique role)
+
+Numbers as above unless named here. My rulings, as the builder, are marked as such; nobody was there to ask.
+
+- **The role** (`ROLE_STATS.reaver`, `src/sim/ai.js`): an armoured frigate, 110 hull and 20 shield, its turret every
+  0.4 s, 400 points, radius 5–5.8. *(Ruling)* It was planned at 160 hull with plates of 12% cover: main already sits
+  at 2.197× of the deep band's 2.2× kill-time ceiling (the unaligned pilot in Hegemony space, sector 15), and the
+  planned Reaver took it to 2.202× (2.201× at 150 hull, 2.199× at 100). So its hull was cut to 110 and its plates' cover
+  to 10% (2.199×), rather than the band touched. It toughens the longer it is left: at four plates every hit lands
+  40% lighter. It flies
+  as a slow frigate (65 top speed) that can hang still (`minSpeed` 0) over a wreck it strips. It takes a quarry
+  (`QUARRY_ROLES`): the nearest hostile ship of any side, you preferred.
+- **Only the rogues build it** (`OWN_SIDE` in `sides.js`, PR 5a's: rebased onto the Aegis, the Reaver joins it rather
+  than a table of its own). A side-unique role is always its side's, whatever a wave or a debug key asks, in its
+  side's look and its own rings (`ROGUE_RINGS.reaver`), in a bare sim (the catalogue's show) too (`planRole` plans it
+  where no side is asked). It is not in `OWN_ROLES`: it comes as a raid's event, not in the waves' mix.
+- **The look** (`reaverFrame`): the Compact frigate's airframe whole and symmetrical (needle nose, stripe, bridge,
+  blade wings, round nacelles), its shield ring broken off (a mirrored pair of stubs where it stood), two Hegemony
+  armour collars of graphite (`scrap` paint) bolted round the hull, one turret dome on its back with twin barrels (a
+  gunboat's mount), the rogue finish (black, hazard yellow, patches) and three red rings. It is hit as its airframe
+  (`boxes`, from `hitBoxes`), not one sphere, so a plate on its flank takes what comes at it from that side.
+  *(Ruling)* Hit boxes do not make it a boss: only the boss and a big hull (`grinds` in world.js) plough through the
+  field breaking rocks; the Reaver meets rocks, hulks, capitals and domes as any ship, pushed out by its sphere. Before,
+  any ship with hit boxes ground through rocks; the Aegis (PR 5a, hit by boxes too) did, and now meets the field as
+  any frigate as well.
+- **Stripping** (`wreckOf` in ai.js, `stepStrips` in world.js). *(Ruling)* A wreck is a big ship's wreck hulk
+  (`wreckHulks`, 20 s each), never a field's derelict (static terrain, no side) nor the Bloom's (flesh): each hulk now
+  carries the dead ship's `side`, `stripped` and `left`. With room for a plate the Reaver goes for the nearest whole
+  one within 900, hangs off it half its 10 reach past both hulls, and takes it apart over 3 s while within reach, its
+  sphere shrinking with what is `left`, to half. Then it is `stripped` (used up: the hook the creature expansion's
+  waking reads), its husk drifting to its end, and the event `stripped` fires (debris and sparks; a crunch).
+- **Scrap plating** (`plating`). *(Ruling)* Each wreck bolts one `scrap` plate (a part: 50 hull, armoured, 50 points)
+  into the first of four plan slots clear (mirrored pairs high on its flanks, fore and aft), so four at most; every
+  standing plate takes 10% off each hit on the Reaver (`cover`; 40% at four). A plate shot away scores but pays no
+  bounty (no part does), and the Reaver bolts another on only from a fresh wreck.
+- **The stolen turret.** Its kind starts on energy or kinetic, drawn from its look (`'stolen'` fork); a Compact wreck
+  turns it to energy, a Hegemony one to kinetic, a rogue's leaves it (`ship.stolen`, read by `fireOf`). It turns and
+  fires at its quarry within 450 wherever it flies (`reaverGuns`, as a gunboat's domes).
+- **Escorts.** `REAVER_ESCORTS` = 2 plain rogue darts of one look drawn from its own spawn with it (`spawnGroup`; the
+  field's room counts all three). They fly 30 off its flanks and 12 behind, holding fire; the first hit on the Reaver
+  by a hostile ship (you, a wingman, the freighter, another side's) breaks them off after it, held on it as their
+  quarry while it lives. A hit on one of its plates counts as a hit on it. With the Reaver down they fly as darts.
+  *(Ruling)* They do not fight before that. The harness counts them firing throughout (conservative).
+- **It never flees** or warps out: no state of its own turns it away, however hurt.
+- **Bounty.** *(Ruling)* `ROGUE_BOUNTY.reaver` = 160 credits (about a warp-shop consumable, a sector of open space's
+  plain bounties in one: more than an elite's 24, under sector 1's ace's 200) and `ROGUE_RINGS.reaver` = 3, the ace's
+  rings, more than an elite's two.
+- **When it comes** (`run.js`). *(Ruling)* From `REAVER_FROM` = 8 a sector's rogue raid is a Reaver's with
+  `REAVER_ODDS` = 0.25 (`REAVER_OPEN_ODDS` = 0.5 in open space), drawn on its own fork `'reaver'`: the Reaver and
+  its escorts in place of the raid's plain rogues. Added on top of the raid it made sector 8 a wall (the step band)
+  in open space for every pilot, and broke the unaligned pilot's kill-time ceiling in Hegemony space. The HUD says
+  "REAVER · STRIPPING WRECKS · BOUNTY 160" as it jumps in.
+- **Catalogue and debug.** *(Ruling)* Its Encounters entry stands under Ships beside the Aegis (built as a section of its
+  own, Side ships, then moved on rebasing onto PR 5a, which put the Aegis in Ships); its plate is its part; the show stages a
+  Compact and a Hegemony wreck past it to strip. It has no elite variant: a role with no elite kit (`kits.js` `KITS`)
+  never flies kitted, so its catalogue entry holds only its plain looks, met or not. Debug Shift+' spawns one ahead
+  with its escorts and both wrecks.
+- **The harness** (`tests/curvekit.js`): its threat a gunboat's (its turret, held on you, bolts), split evenly
+  between energy and kinetic (its starting draw; in the sim each wreck turns it to the wreck's side, see the backlog); its soak with `REAVER_PLATES` = 2 standing (a guess: wrecks are few and short-lived);
+  its escorts as darts; three field slots; the `'reaver'` fork passed. Every band holds for both playable sides and
+  unaligned in every territory; none was loosened.

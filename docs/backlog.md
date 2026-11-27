@@ -897,3 +897,30 @@ it), and add new deferred findings here in the PR that defers them.
   wingman lived through the measured waves), so modelling their survival under a real pilot would also help.
 - The front line was resized for it (`FRONT_BASE` 0.03, no base field room): the lowest gunned floor across the
   front lines is now 0.903×, close to the owner's 0.9×, so the next change that eases front lines has little room.
+
+## Sides: the Reaver (§2, side-unique roles)
+
+- Owner to look at the Reaver on the bench build. Not checked in a browser in the PR. Steps: press Shift+' in a
+  sector: a Reaver and its two escorts spawn ahead with a Compact and a Hegemony wreck beside it. Check its look (a
+  Compact airframe in rogue black and hazard yellow, the shield ring's stubs at the nose, two graphite collars, one
+  turret dome, three red rings), that it flies to a wreck and strips it (the wreck shrinks to half, a scrap plate
+  appears on its flank, debris and sparks), that its bolts change kind after each wreck, that its escorts come at you
+  once you hit it, and the Encounters tab's Reaver entry (under Ships) and its show.
+- Only a big ship's wreck hulks (`wreckHulks`) are stripped, not the field's derelict hulks (static terrain with no
+  side). Whether a Reaver should strip derelicts too is the owner's call.
+- A wreck lasts 20 s (`HULK_LIFE.big`), so a Reaver strips few in a fight; the harness models two plates standing
+  (`REAVER_PLATES`), a guess. Measure it in the sim (plates standing over a Reaver's life in raided sectors 8–12).
+- The turret's current kind is not shown on the Reaver (its bolts' colour aside). A light or a tag for it may help.
+- The plates' slots sit on the hull's flanks fore and aft; a hit from above or below lands on the hull (the plates
+  armour it all the same). Check on the bench that they read as bolted on.
+- The Reaver warning shares the HUD's one message slot with the raid's message (both at the raid's arrival): the
+  raid's "ROGUE RAID" can be cut short by the Reaver's when it spawns at once. Not checked in a browser.
+- Escorts fly station holding fire until the Reaver is hurt; a player who never shoots the Reaver meets them only
+  once it is down. The owner's call whether they should also fight on their own. The harness counts them as darts
+  firing throughout (`shipsOf`), which overstates them: conservative, left so until the owner rules.
+- The harness splits the turret's kinds evenly (`STOLEN`, its starting draw), but in the sim each wreck stripped turns
+  it to that wreck's side, and a held sector's wrecks are mostly its holder's: in Hegemony space it trends kinetic, in
+  Compact space energy. Model it by the sector's holder once the plates are measured (with `REAVER_PLATES`); the deep
+  band sits at 2.199× of its 2.2× ceiling.
+- A hit's weak/strong readout does not count the Reaver's plates (each standing one cuts the hit by 10%); beside the
+  turret's kind not shown, the plates' cover is not read out either.

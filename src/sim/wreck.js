@@ -19,6 +19,20 @@ export const HULK_DRAG = 0.35;   // …slowing by this (per second)
 const JITTER = 0.25;             // a seed sits this share of the ship's breadth off its long axis, either way
 
 /**
+ * A wreck hulk: a drifting, unbreakable sphere at `pos` moving at `vel`, of `radius` (its `base`), for `life` seconds,
+ * left by a ship of `side`. `left` is the share of it not yet taken apart (a Reaver strips it, see the world's
+ * stepStrips): its sphere is its base times that, and shrinks over its last HULK_FADE (see the world's stepWrecks).
+ * `stripped` is set once a Reaver has stripped it: it is used up, so nothing may claim it after (the creature
+ * expansion's waking wrecks read it).
+ */
+export const createHulk = ({ pos, vel, radius, life, side = null }) => ({
+  pos, vel, radius, base: radius, life, hp: Infinity, hpMax: Infinity, alive: true, side, stripped: false, left: 1,
+});
+
+/** What a hulk's sphere is now: its base times what is left of it, shrinking over its last HULK_FADE. */
+export const hulkRadius = (h) => h.base * h.left * Math.min(1, h.life / HULK_FADE);
+
+/**
  * How `ship` breaks: `small` (visual chunks only), `big` or `capital` (some of them hulks). It goes by the kind
  * of ship it is, never its own size, so every ship of a kind breaks alike: `capital` for a boss, `big` for a kind
  * never smaller than BIG_WRECK. Only a ship in space (`inSpace`) leaves hulks, and never the player or a boss's part

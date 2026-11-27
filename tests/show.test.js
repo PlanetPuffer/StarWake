@@ -313,6 +313,18 @@ test('the scavenger is staged with drops lying past it, sucks them up before the
   }
 });
 
+test('the Reaver is staged with its escorts and a Compact and a Hegemony wreck past it, and strips one', () => {
+  for (const variant of variantsOf('reaver')) {
+    const show = stage('reaver', variant);
+    const [e, ...escorts] = show.staged.ships;
+    assert.equal(e.role, 'reaver');
+    assert.deepEqual(escorts.map((x) => x.role), ['dart', 'dart'], 'its two escorts');
+    assert.deepEqual(show.sim.wreckHulks.map((h) => h.side), ['compact', 'hegemony'], 'two wrecks staged');
+    const ev = play(show, 15);
+    assert.ok(ev.some((v) => v.type === 'stripped' && v.id === e.id), `${variant.key}: it strips one`);
+  }
+});
+
 test('a show takes its ship, loadout and tuning by value, and its sim floors the stand-in and the encounter', () => {
   const show = stage('gunboat');
   assert.equal(show.sim.player.dmg.floor, FLOOR);
