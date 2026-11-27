@@ -642,21 +642,26 @@ The last three rungs of each side's ladder, on #155's pattern: an item of kind `
     missile or mine within 220 of you or of it every 0.5 s, and fire wingmen's bolts at what crosses their noses; they
     warp out when it ends. Cooldown 85–75 s.
   - **Barrier** (Compact, rank 5): for 2–2.5 s a wall of radius 34, 26 before your nose and moving with you, stops every
-    enemy shot (bolts, barbs, spew) and every missile, mine and flak shell that passes it from ahead; beams, blasts,
-    rings, contact and a buzzsaw's blade go through. Cooldown 55–50 s.
+    enemy shot (bolts, barbs, spew, acid globs) and every missile, mine, flak shell and lobbed egg (unhatched) that
+    passes it from ahead; beams, blasts, rings, contact and a buzzsaw's blade go through. Cooldown 55–50 s.
   - **Ram prow** (Hegemony, rank 3; kinetic): for 6–8 s, while you boost, each enemy you touch (as a contact does) is
     struck once for 80–140, and held, jammed, for 1.5–2.5 s if a clamp could take it (`holdRefusal`: nothing big,
-    fenced or held in place). You take nothing from it; a strike breaks a cloak. Cooldown 24–18 s.
+    fenced or held in place). You take nothing from the strike (a contact part, a saw's or a coil's, still bites as it
+    does); a strike breaks a cloak. Cooldown 24–18 s.
   - **Call Talons** (Hegemony, rank 4; kinetic): two Hegemony strike fighters (`TALON 1`, `TALON 2`) warp in for
-    18–26 s and go for your target wherever it is (no roam), else the enemy nearest you, firing 3 kinetic shots a
+    18–26 s and go for your target wherever it flies (no roam; as any wingman, nothing grounded), else the enemy
+    nearest you, firing 3 kinetic shots a
     second of 8–10 (grown as the wing's are); they warp out when it ends. Cooldown 60–50 s.
   - **Siege lock** (Hegemony, rank 5): for 5–6 s you stop dead and are held where you stopped (no throttle, knock or
     pull moves you), your primary firing ×1.25–1.4 as fast and hitting ×1.2–1.3 as hard (on top of overdrive), until
-    you thrust or boost afresh (a throttle held through the press does not count) or its time is up. Cooldown 34–30 s.
+    you thrust forward or boost afresh (a throttle or boost held through the press does not count, nor a brake; held,
+    neither moves you nor burns the gauge) or its time is up. Cooldown 34–30 s.
 - **Rulings (mine):**
   - **The calls refuse, costing nothing,** with the wing full (`MAX_WING`: "WING FULL · NO ROOM") or no fight left
     (the beacon's calm phases: "NO FIGHTERS NOW"). With room for one, one comes. They take their room under `MAX_WING`
-    as any wingman does, and can be shot down.
+    as any wingman does, and can be shot down. A Wing beacon now refuses the same way with no room ("WING FULL · NO
+    ROOM", reason `'full'`): before the calls the wing could not be full when a beacon was used, and it would have been
+    spent for no one.
   - **A called fighter is a wingman with a `job`** (`'screen'` or `'strike'`), the `called` ability, how it was
     `built` and its `gun`: `wing.js` `think` hands a jobbed one to its job's mind, and `world.js` builds and arms it
     from a stream of its own (`side fighters`), so a call shifts no wing draw. Its kills are the wing's, at

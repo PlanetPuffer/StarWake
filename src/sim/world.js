@@ -1778,7 +1778,7 @@ export function createSim({
       use: ({ duration }) => (sim.scan = duration),
     },
     beacon: {
-      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : CALM.has(sim.phase) ? 'phase' : null),
+      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'full' : null),
       use({ duration }) {
         beaconWing(duration);
         return duration;
@@ -1884,7 +1884,12 @@ export function createSim({
   function abilityRefusal(a, t) {
     if (a.id === 'tractorclamp') return clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && anchored(t));
     if (!CALLS[a.id]) return null;
-    return CALM.has(sim.phase) ? 'phase' : sim.wing.filter((w) => w.alive).length >= MAX_WING ? 'wing' : null;
+    return CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'wing' : null;
+  }
+
+  /** How many more wingmen the wing has room for (see MAX_WING): a beacon's or a call's, as many as come. */
+  function wingRoom() {
+    return MAX_WING - sim.wing.filter((w) => w.alive).length;
   }
 
   /**
@@ -1939,7 +1944,7 @@ export function createSim({
    * for, warp in beside you as a beacon's wingmen do, on its job, with its guns, each leaving when the call ends.
    */
   function callFighters(a) {
-    const call = CALLS[a.id], room = MAX_WING - sim.wing.filter((w) => w.alive).length;
+    const call = CALLS[a.id], room = wingRoom();
     const spots = ['left', 'right'];
     const gun = a.id === 'talons' ? { rate: a.stats.rate, damage: a.stats.damage, kind: ITEMS.talons.damageKind } : null;
     arrive(Array.from({ length: Math.min(FIGHTERS, room) }, (_, k) => ({
@@ -1949,7 +1954,7 @@ export function createSim({
     })));
   }
 
-  /** A siege lock: the ship stops dead where it is, held there (see holdAnchor) until it moves afresh or its time is up. */
+  /** A siege lock: the ship stops dead where it is, held there (see siegeHolds) until it moves afresh or its time is up. */
   function lockDown(a, controls) {
     a.anchor = player.flight.position.clone();
     a.moving = movingOf(controls);
@@ -1958,19 +1963,25 @@ export function createSim({
   }
 
   /**
-   * A running siege lock holds the ship where it stopped, after it has flown: no throttle, knock or pull moves it. A
-   * thrust or boost pressed since the lock (see abilities.js freshMove) ends it instead, and the ship flies.
+   * Whether a running siege lock holds the ship this step, decided before it flies: a thrust or boost pressed since the
+   * lock (see abilities.js freshMove) ends it instead, and the ship flies. A held ship flies with neither throttle nor
+   * boost (no gauge burns, it is not boosting) and is put back where it stopped after (see pinAnchor).
    */
-  function holdAnchor(controls) {
+  function siegeHolds(controls) {
     const a = player.ability;
-    if (!running(a, 'siegelock')) return;
+    if (!running(a, 'siegelock')) return false;
     if (!a.anchor) lockDown(a, controls); // carried into a planet sector's next leg running: locked where it begins
     else if (freshMove(a.moving, controls)) {
       endAbility();
-      return;
+      return false;
     }
     a.moving = movingOf(controls);
-    player.flight.position.copy(a.anchor);
+    return true;
+  }
+
+  /** A held ship (see siegeHolds) back where it stopped, after it has flown: no knock or pull moves it. */
+  function pinAnchor() {
+    player.flight.position.copy(player.ability.anchor);
     player.flight.velocity.set(0, 0, 0);
   }
 
@@ -6297,10 +6308,11 @@ export function createSim({
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
       const fly = terrain ? stepAtmosphere : stepFlight;
-      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
+      const held = siegeHolds(controls); // a siege lock holds it where it stopped
+      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: !held && controls.boost }, playerParams, dt);
       pull(player, dt);
       keepInside(player, dt);
-      holdAnchor(controls); // a siege lock holds it where it stopped
+      if (held) pinAnchor();
       boardBay();
     }
     sim.enemies.forEach((e, i) => {

@@ -307,10 +307,11 @@ All notable changes to Starwake are recorded here. The format follows
     strike** (mark a spot and a pattern of shells falls on it a moment later),
     **Ram prow** (for a few seconds, boost into a ship to strike it hard and hold
     it jammed), **Call Talons** (two Hegemony strike fighters go for whatever you
-    target, wherever it is), **Siege lock** (stop dead: your primary fires faster
-    and harder until you thrust or boost).
+    target in the air, wherever it is), **Siege lock** (stop dead: your primary
+    fires faster and harder until you thrust forward or boost).
   - A call refuses, costing nothing, when your wing has no room or no fight is
-    left.
+    left. A Wing beacon now refuses the same way when the wing is full ("WING
+    FULL · NO ROOM") instead of being spent for no one.
 - **Landing on your side's capital ship, for now behind a debug key.** Fly into
   one of a friendly capital's hangar bays at anything short of boosting and you
   glide to its deck, safe and unseen while the fight goes on outside. Aboard,

@@ -148,6 +148,17 @@ test('call Needles refuses with the wing full, and spends nothing', () => {
   assert.equal(sim.player.ability.cooldown, 0);
 });
 
+test('a Wing beacon refuses, spending nothing, when a call has filled the wing', () => {
+  const sim = fitted('needles', 'compact');
+  for (const w of sim.callWing({ elite: false })) w.beacon = false; // a patrol's pair, not a beacon's
+  run(sim, 3 * DT, press(sim));
+  assert.equal(sim.wing.filter((w) => w.alive).length, MAX_WING);
+  sim.drainEvents();
+  assert.deepEqual(sim.callBeacon(), []);
+  assert.deepEqual(sim.drainEvents().map((e) => `${e.type}:${e.reason}`), ['consumableRefused:full']);
+  assert.equal(sim.beacon, null, 'no beacon timer starts');
+});
+
 // ---- Call Talons ----
 
 test('call Talons brings two Hegemony strike fighters who go for your target, wherever it is', () => {
@@ -272,6 +283,16 @@ test("a planet sector's next leg goes on with a running siege lock or ram prow: 
     const at = surface.player.flight.position.clone();
     for (let i = 0; i < 10; i++) surface.step(DT, controls(surface, { boost: id === 'ramprow' }));
     if (id === 'siegelock') assert.ok(surface.player.flight.position.distanceTo(at) < 1e-6, 'held where the leg began');
+    else {
+      const dart = dartAhead(surface, 60);
+      dart.stun = 0;
+      const events = run(surface, 1, (i) => {
+        if (i < 3) placeAhead(surface, dart, 60);
+        else dart.flight.velocity.set(0, 0, 0);
+        return controls(surface, { boost: true, throttle: 1 });
+      });
+      assert.equal(events.filter((e) => e.type === 'ram').length, 1, 'rams as before');
+    }
   }
 });
 
@@ -282,4 +303,24 @@ test('siege lock pressed while holding the throttle holds until a fresh thrust',
   run(sim, 0.1, () => controls(sim));
   run(sim, 0.1, () => controls(sim, { boost: true }));
   assert.equal(sim.player.ability.active, 0, 'a boost after ends it');
+});
+
+test('braking does not end a siege lock', () => {
+  const sim = fitted('siegelock', 'hegemony');
+  run(sim, 3 * DT, press(sim));
+  assert.ok(sim.player.ability.active > 0);
+  run(sim, 0.2, () => controls(sim, { throttle: -1 }));
+  assert.ok(sim.player.ability.active > 0, 'still locked');
+});
+
+test('a boost held through a siege lock neither burns the gauge nor counts as boosting', () => {
+  const sim = fitted('siegelock', 'hegemony');
+  const f = sim.player.flight;
+  run(sim, 3 * DT, press(sim, 2, { boost: true }));
+  assert.ok(sim.player.ability.active > 0);
+  const gauge = f.boost;
+  run(sim, 1, () => controls(sim, { boost: true }));
+  assert.ok(sim.player.ability.active > 0, 'still locked');
+  assert.equal(f.boosting, false);
+  assert.ok(f.boost >= gauge, `gauge ${gauge} -> ${f.boost}`);
 });

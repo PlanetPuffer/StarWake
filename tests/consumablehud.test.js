@@ -39,6 +39,7 @@ test('a use and a refusal each say what happened in a short line', () => {
   assert.equal(refused('scanner', 'scan'), 'SCAN RUNNING');
   assert.equal(refused('decoy', 'decoy'), 'DECOY OUT');
   assert.equal(refused('beacon', 'wing'), 'WING ALREADY OUT');
+  assert.equal(refused('beacon', 'full'), 'WING FULL · NO ROOM');
   assert.equal(refused('beacon', 'phase'), 'NO WING NOW');
 });
 

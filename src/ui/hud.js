@@ -263,7 +263,7 @@ export const SUPPLY_FLASH = 'supply-flash';
 
 /** What a refused use (`consumableRefused`'s reason) says. */
 const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING',
-  wing: 'WING ALREADY OUT', phase: 'NO WING NOW', decoy: 'DECOY OUT',
+  wing: 'WING ALREADY OUT', full: 'WING FULL · NO ROOM', phase: 'NO WING NOW', decoy: 'DECOY OUT',
 };
 
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */

@@ -808,3 +808,15 @@ it), and add new deferred findings here in the PR that defers them.
 - An aegis bubble is not carried into a planet sector's next leg, and it never covers the freighter.
 - Overlaps kept: the Talons' job (your target) is the drone module's, and siege lock's guns are overdrive's in kind.
   If they read as the same in play, give the Talons a target of their own or siege lock a gun of its own.
+- Review minors, deferred:
+  - The called fighters always take the `'left'` and `'right'` spots, whatever the live wing holds (`planArrival`
+    picks around taken spots); `keepApart` softens a shared spot. Not reproduced.
+  - A Needle's `screenT` is made in `stepScreens` where the other job fields start in `addWingman`; the Needles' bolt
+    kind comes from `kindOf('pulse')` where the Talons' comes from their item. Same values; tidy together.
+  - The harness's aegis ignores the shield matchup `soakBubble` applies, and `FRONT_SHARE` (0.5) is generous against
+    the wall's geometry (about a 53° half-angle). Both overstate the Compact's value (a stricter floor test, not a
+    looser one); refine them with the shield regen.
+  - The Compact barrier sits at exactly 0.900× on the gunned floor: no room for any later tweak.
+  - Untested in the sim: the calls' `'phase'` refusal, the Talons' fallback to the enemy nearest you, the Needles on
+    mines, the barrier letting a blade through, one fighter coming with room for one, and the aegis draining by the
+    shield matchup.
