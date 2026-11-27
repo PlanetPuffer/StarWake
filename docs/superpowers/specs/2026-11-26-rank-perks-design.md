@@ -152,5 +152,5 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   field holds `FRONT_FIELD` = 1 more a wingman, so a wing of four meets up to 12 at once, `MAX_FIELD`). Halving the
   waves' base alone moved sector 12 little (its waves are rounded and near the curve's top); the field's base did the
   rest. After it, every band in tests/curve.test.js holds. Across the front lines measured (every pilot, gear and
-  ability fit, rank and wing), sector 12's worst attrition is 1.43×, worst kill time 1.97× and lowest gunned 0.903×;
+  ability fit, rank and wing), sector 12's worst attrition is 1.45×, worst kill time 1.97× and lowest gunned 0.903× (rebased onto the war's PR 1, #172);
   a front line still pays 0.96× to 1.11× a solo sector's credits; the step into the first border holds.
