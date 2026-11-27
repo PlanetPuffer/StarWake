@@ -1,6 +1,6 @@
 // A small DOM stand-in, enough for the dock (ui/dock.js) to build, redraw and take clicks and keys in a node test:
 // elements with classes, attributes, data, text, children and scroll; compound selectors (a tag, `.class`,
-// `[attr]`, `[attr="v"]`); events that bubble; and the focus. A canvas has no WebGL, so the dock's preview is the
+// `#id`, `[attr]`, `[attr="v"]`); events that bubble; and the focus. A canvas has no WebGL, so the dock's preview is the
 // blank one. Replacing an element's children clamps its scroll to 0, as a browser does
 // once the content is gone, so a test sees whether the dock puts it back.
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -62,6 +62,7 @@ export class FakeElement {
     this.children.push(c);
     return c;
   }
+  append(...nodes) { for (const n of nodes) this.appendChild(n); }
   prepend(c) {
     c.parentElement?.removeChild(c);
     c.parentElement = this;
@@ -113,11 +114,12 @@ export class FakeElement {
 /** A compound selector as tests on an element. */
 function parse(selector) {
   const tests = [];
-  const re = /^([a-z]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/gy;
+  const re = /^([a-z]+)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/gy;
   let m;
   while (re.lastIndex < selector.length && (m = re.exec(selector))) {
-    const [, tag, cls, attr, value] = m;
+    const [, tag, id, cls, attr, value] = m;
     if (tag) tests.push((e) => e.tagName === tag.toUpperCase());
+    else if (id) tests.push((e) => e.id === id);
     else if (cls) tests.push((e) => e.classList.contains(cls));
     else tests.push((e) => (value === undefined ? e.hasAttribute(attr) : e.getAttribute(attr) === value));
   }
