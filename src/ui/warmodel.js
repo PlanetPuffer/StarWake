@@ -45,11 +45,14 @@ const MOVERS = {
   warpHole: ['sector left by a warp hole', 'sectors left by a warp hole'],
 };
 
-/** A push in words: whole or to a half, signed. */
 /** A count of runs: `1 run`, `8 runs`. */
 const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
 
+/** A mover's push in words, signed, as the table has it (a border's half included): `+14`, `−9`, `+3.5`. */
 const pushText = (n) => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
+
+/** A resolved war's path in words, from the middle; a path that kept only its last runs (PATH_MAX) starts with `…`. */
+const pathText = ({ runs, path }) => [path.length < runs ? '…' : '0', ...path.map((n) => (n === 0 ? '0' : signedText(n)))].join(' → ');
 
 /**
  * The run summary's war rows (see campaign.js bankWar's line; none for no line): how far the line moved and where it
@@ -65,7 +68,7 @@ export function warRows(war) {
   if (why.length > 0) rows.push(['Why', why.join(' · ')]);
   const r = war.resolved;
   if (r) {
-    rows.push([r.won ? 'War won' : 'War lost', `${war.name} in ${runsText(r.runs)} · the line ${[0, ...r.path].map((n) => (n === 0 ? '0' : signedText(n))).join(' → ')}`]);
+    rows.push([r.won ? 'War won' : 'War lost', `${war.name} in ${runsText(r.runs)} · the line ${pathText(r)}`]);
     rows.push(['Next front', r.next]);
   }
   return rows;

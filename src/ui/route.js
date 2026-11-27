@@ -46,9 +46,9 @@ function icon(kind, parent) {
 /**
  * The screen in `root`. `show(cards, sector, shop, war)` puts up the cards for sector `sector`, the warp shop's strip
  * (`shop`, see warpshop.js warpShop) and the war's line under the title (`war`, see warmodel.js routeWarText; null for
- * none); `setShop(shop)` shows the strip as it stands after a purchase; `update(dt)` each
- * frame while it shows; `choose(i)` picks card `i` (a number key), which calls `onChoose(card)` once the cards can be
- * chosen; a click on an offer calls `onBuy(id)` then too; `hide()` takes it down.
+ * none); `setShop(shop)` shows the strip as it stands after a purchase; `update(dt)` each frame while it shows;
+ * `choose(i)` picks card `i` (a number key), which calls `onChoose(card)` once the cards can be chosen; a click on an
+ * offer calls `onBuy(id)` then too; `hide()` takes it down.
  */
 export function createRouteScreen(root, { onChoose, onBuy }) {
   let state = null;

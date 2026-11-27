@@ -43,14 +43,15 @@ test('the summary: the shift and the line now, why it moved, and a resolved war\
     ['Front line · Ostrel Narrows', '+8 · now +18 of 100 · run 4'],
     ['Why', '2 rival sectors cleared +14 · 1 front line lost −9 · 1 border cleared +3.5 · a short run ×0.75'],
   ]);
-  const won = { ...war, to: 100, reasons: [war.reasons[0]], weight: 1, resolved: { won: true, runs: 4, path: [10, 40, 100], next: 'Varga Shoals' } };
+  const won = { ...war, to: 100, reasons: [war.reasons[0]], weight: 1, resolved: { won: true, runs: 4, path: [10, 40, 70, 100], next: 'Varga Shoals' } };
   assert.deepEqual(warRows(won), [
     ['Front line · Ostrel Narrows', '+90 · now +100 of 100 · run 4'],
     ['Why', '2 rival sectors cleared +14'],
-    ['War won', 'Ostrel Narrows in 4 runs · the line 0 → +10 → +40 → +100'],
+    ['War won', 'Ostrel Narrows in 4 runs · the line 0 → +10 → +40 → +70 → +100'],
     ['Next front', 'Varga Shoals'],
   ]);
   assert.equal(warRows({ ...won, resolved: { ...won.resolved, won: false } })[2][0], 'War lost');
+  assert.equal(warRows({ ...won, resolved: { ...won.resolved, runs: 41 } })[2][1], 'Ostrel Narrows in 41 runs · the line … → +10 → +40 → +70 → +100', 'a path that kept only its last runs does not start at 0');
   assert.deepEqual(warRows({ ...war, from: 5, to: 5, reasons: [] }), [['Front line · Ostrel Narrows', 'held · now +5 of 100 · run 4']]);
   assert.deepEqual(warRows(null), []);
   const base = { score: 0, best: 0, sectorsCleared: 0, kills: 0, credits: 4000, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false, mastery: [], standing: null };

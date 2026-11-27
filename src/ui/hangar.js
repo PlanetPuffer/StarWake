@@ -121,9 +121,10 @@ function slotCards(progress, ship) {
 }
 
 /**
- * The shop's sections in order, the sides first, then the war's campaign (see warmodel.js warCard), then each side's gear and its abilities (sold only while you fly for
- * it, from their ranks; the item sections list none of them), each with its cards as the dock's Shop tab draws them; the Upgrades
- * and Slots are `viewed`'s (a ship id: the flown ship unless another is being viewed), and say whose in their titles.
+ * The shop's sections in order, the sides first, then the war's campaign (see warmodel.js warCard), then each side's
+ * gear and its abilities (sold only while you fly for it, from their ranks; the item sections list none of them), each
+ * with its cards as the dock's Shop tab draws them; the Upgrades and Slots are `viewed`'s (a ship id: the flown ship
+ * unless another is being viewed), and say whose in their titles.
  */
 export function hangarSections(progress, viewed = progress.ship) {
   const items = (ids) => commonIds(ids).map((id) => itemCard(progress, id));

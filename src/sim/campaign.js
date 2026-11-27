@@ -74,28 +74,36 @@ const cleanLine = (n) => Math.max(1 - LINE_END, Math.min(LINE_END - 1, Math.roun
 
 /**
  * The front a campaign of seed `seed` is fought on: `{ name, environments }`, drawn on its own fork, its name never
- * one of `taken` (the names in the history and the campaign just finished).
+ * one of `taken` (the names in the history and the campaign just finished) and its environments never the mix of
+ * `after` (the front just finished; null for none).
  */
-function drawFront(seed, taken) {
+function drawFront(seed, taken, after = null) {
   const rng = createRng(seed).fork('front');
-  const pool = [...ENVIRONMENTS];
-  const environments = Array.from({ length: FRONT_ENVIRONMENTS }, () => pool.splice(rng.int(0, pool.length - 1), 1)[0]);
+  const mix = (envs) => [...envs].sort().join(' ');
+  let environments;
+  do {
+    const pool = [...ENVIRONMENTS];
+    environments = Array.from({ length: FRONT_ENVIRONMENTS }, () => pool.splice(rng.int(0, pool.length - 1), 1)[0]);
+  } while (after && mix(environments) === mix(after.environments));
   let name;
   do name = `${rng.pick(PLACES)} ${rng.pick(STRETCHES)}`; while (taken.includes(name));
   return { name, environments };
 }
 
 /** A campaign from seed `seed`, the `number`th, between the playable sides, the line in the middle (see drawFront). */
-function startCampaign(seed, number, taken) {
-  return { seed, number, sides: [...SIDE_IDS], front: drawFront(seed, taken), line: 0, runs: 0, path: [] };
+function startCampaign(seed, number, taken, after = null) {
+  return { seed, number, sides: [...SIDE_IDS], front: drawFront(seed, taken, after), line: 0, runs: 0, path: [] };
 }
 
 /** The war a save starts with: its first campaign, from `seed`, and no history. */
 export const newWar = (seed) => ({ campaign: startCampaign(hashSeed(seed, 'war'), 1, []), history: [] });
 
-/** The campaign that opens when `campaign` ends: its seed from the finished one's, on a front of another name. */
+/**
+ * The campaign that opens when `campaign` ends: its seed from the finished one's, on a different front (another name,
+ * none in `history`, and another environment mix).
+ */
 export function nextCampaign(campaign, history) {
-  return startCampaign(hashSeed(campaign.seed, 'next front'), campaign.number + 1, [campaign.front.name, ...history.map((h) => h.name)]);
+  return startCampaign(hashSeed(campaign.seed, 'next front'), campaign.number + 1, [campaign.front.name, ...history.map((h) => h.name)], campaign.front);
 }
 
 /** The line from side `side`'s view (forward is toward the rival's home), or null for a side not at war. */
@@ -131,7 +139,8 @@ function moveLine(from, push) {
     at += dir * step * resistance(dir * at);
     left -= step;
   }
-  return Math.max(-LINE_END, Math.min(LINE_END, Math.round(at))) || 0;
+  const whole = Math.sign(at) * Math.round(Math.abs(at)); // a half away from the middle, for either side alike
+  return Math.max(-LINE_END, Math.min(LINE_END, whole)) || 0;
 }
 
 /**

@@ -167,6 +167,26 @@ test('the history keeps the last five campaigns, newest first, and a new front n
   assert.equal(war.campaign.number, 13);
 });
 
+test("a new front's flavour is never the finished front's environment mix", () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const c = newWar(seed).campaign;
+    const next = nextCampaign(c, []);
+    assert.notDeepEqual([...next.front.environments].sort(), [...c.front.environments].sort(), `seed ${seed}`);
+  }
+});
+
+test('rounding is even-handed: the same push forward and back moves the line as far either way', () => {
+  for (const sectors of [1, 2, 3]) {
+    for (const n of [1, 2, 3]) {
+      const back = shiftOf(0, tally({ frontLost: n }), sectors).to;
+      const fwd = shiftOf(0, tally({ rivalCleared: n }), sectors).to;
+      assert.equal(-back, Math.round(Math.abs(MOVES.frontLost * n * runWeight(sectors))), `back ${n} at ${sectors}`);
+      assert.equal(fwd, Math.round(MOVES.rivalCleared * n * runWeight(sectors)), `forward ${n} at ${sectors}`);
+    }
+  }
+  assert.equal(shiftOf(0, tally({ frontLost: 1 }), 2).to, -5, '−4.5 rounds away from the middle, as +4.5 does');
+});
+
 test('the path keeps the last PATH_MAX runs', () => {
   let war = newWar(2);
   for (let i = 0; i < PATH_MAX + 5; i++) war = bankWar(war, fakeRun({ war: { line: 0, ...tally({ rivalCleared: 1, frontLost: 1 }) } }), tally({ rivalCleared: 1, frontLost: 1 })).war;

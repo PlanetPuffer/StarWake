@@ -244,7 +244,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
     to add on top of the resistance below.
 - **Resistance.** Past `RESIST_FROM` = 40 toward an end, each step of push moves the line less, falling evenly to
   `RESIST_MIN` = 0.3 of a step at the end. The push is walked in steps of 0.25, each at the resistance where the line
-  then stands. Coming away from an end is never resisted. The line is rounded to a whole number once a run.
+  then stands. Coming away from an end is never resisted. The line is rounded to a whole number once a run, a half
+  away from the middle, so neither side gains by rounding (−4.5 rounds to −5, as +4.5 does to +5).
 - **The model** (`tests/warpace.test.js`). A Compact pilot launches each run with the line as it stands, picks cards
   at random over the real `routeCards`, clears every sector up to the last it reaches and dies there; it is banked by
   the real `endRun`. 100 campaigns of ordinary play (reaching sector 4 to 10, evenly) give:
@@ -259,7 +260,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
 - **Resolution** (`bankWar`). At ±100 the campaign is won or lost for the run's side (the side flown at that
   moment). The summary gets its runs, the line's path from that side's view and the next front's name. The campaign
   joins the history, and the next opens (`nextCampaign`): its seed `hashSeed(seed, 'next front')`, the same two
-  sides, the line at 0. Its name is never the finished campaign's or one in the history.
+  sides, the line at 0. Its name is never the finished campaign's or one in the history, and its environment mix is
+  never the finished campaign's.
 - *(Ruling)* **The pay, sized against the economy kit** as boss pay was (`tests/economykit.js`: a run clearing six
   sectors at a ×1.5 combo banks about 8,100):
   - **A win pays 4,000 credits and 25 standing** (`WIN_PAY`): about half an ordinary run's credits, and two ordinary
@@ -303,6 +305,7 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
     and an unaligned run shows no line.
   - **Summary:** "Front line · <front>" (the shift, where the line stands now, the run number), "Why" (each mover with
     its count and push, and a short run's weight) and, for a campaign that ended, "War won" or "War lost" (its runs
-    and the line's path) and "Next front". `mergeSummary` repairs the line (`mergeWarLine`).
+    and the line's path, which starts with "…" once it has kept only its last 40 runs) and "Next front".
+    `mergeSummary` repairs the line (`mergeWarLine`).
   - **Hangar:** a War section after Side in the Shop tab, with one card: the front, its flavour and who is at war;
     "Campaign 1 · 3 runs · line +20 of 100" from your side; and the last campaigns. The War tab and the map are PR 4's.
