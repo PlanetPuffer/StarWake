@@ -71,7 +71,8 @@ import {
 } from './wing.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, toLocal,
+  createTrail, emitterOf, follow, mawOf, hullBounds, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
+  toLocal,
 } from './boss.js';
 import {
   FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, deckLocal, deckPose, glideAlong, glideEase, glideShare, inBay, localTurn, mouthCrossing, straightIn, takesIn,
@@ -443,6 +444,8 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
+const _lo = new Vector3();
+const _hi = new Vector3();
 const _home = new Vector3();
 const _heading = new Vector3(); // the way a capital turns to fight (see capitalfight.js fightHeading)
 const _entry = { t: 0, cap: null }; // capitalEntry's answer
@@ -4871,7 +4874,7 @@ export function createSim({
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (!nearHull(host, pos, minD)) return;
     for (const solid of host.hull.solids) {
-      const gap = solidContact(host, solid, pos, _n);
+      const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
@@ -4998,10 +5001,16 @@ export function createSim({
     return null;
   }
 
-  /** The rocks (and debris) a boss's hull (or its sphere) touches break (no score); hulks, props and structures stand. */
+  /**
+   * The rocks (and debris) a boss's hull (or its sphere) touches break (no score); hulks, props and structures stand.
+   * A hull looks only in the cells its box, as it lies, overlaps.
+   */
   function grind(ship) {
     _near.length = 0;
-    obstacleGrid.query(ship.flight.position, ship.hull?.reach ?? ship.radius, _near);
+    if (ship.hull) {
+      hullBounds(ship, _lo, _hi);
+      obstacleGrid.queryBox(_lo, _hi, _near);
+    } else obstacleGrid.query(ship.flight.position, ship.radius, _near);
     for (const a of _near) {
       if (!a.alive || a.hp === Infinity || a.structure || (ship.hull && !nearHull(ship, a.pos, a.radius))) continue; // a long hull's box first
       if (shipGap(ship, a.pos, 1) < a.radius) crumble(a);

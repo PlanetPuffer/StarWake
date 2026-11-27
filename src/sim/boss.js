@@ -8,7 +8,7 @@
 // ovarch's glands lie under its plates.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
-import { boundsEntry, makeSolid, solidBounds, solidEntry, solidExtent, solidGap, solidOut, solidSpread } from './solids.js';
+import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
@@ -94,6 +94,7 @@ export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head ha
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
+const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
@@ -138,12 +139,24 @@ export function hullOf(plan) {
   const solids = specs.map(makeSolid);
   const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
   for (const s of solids) solidBounds(s, min, max);
-  return { solids, min, max, spread: Math.max(...solids.map(solidSpread)), reach: Math.max(...solids.map((s) => s.center.length() + solidExtent(s))) };
+  return { solids, min, max, spread: Math.max(...solids.map(solidSpread)), reach: Math.max(...solids.map((s) => s.center.length() + s.extent)) };
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */
 export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+}
+
+/** The world box that holds a ship's hull's own box, however it is turned (into `min` and `max`). */
+export function hullBounds(ship, min, max) {
+  const h = ship.hull;
+  min.set(Infinity, Infinity, Infinity);
+  max.set(-Infinity, -Infinity, -Infinity);
+  for (let i = 0; i < 8; i++) {
+    hullPoint(ship, _v.set(i & 1 ? h.max.x : h.min.x, i & 2 ? h.max.y : h.min.y, i & 4 ? h.max.z : h.min.z), _v);
+    min.min(_v);
+    max.max(_v);
+  }
 }
 
 /** A ship's maw (its plan's `maw`: where an intake pulls to, a spit leaves and jaws close) in the world, or its middle without one (into `out`). */
@@ -157,11 +170,14 @@ export function toLocal(ship, p, out) {
   return out.copy(p).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
 }
 
-/** How far `p` is outside a ship with a hull (negative inside): from its nearest solid. */
+/**
+ * How far `p` is outside a ship with a hull (negative inside): from its nearest solid. A solid whose extent puts it no
+ * nearer than one already measured is not measured.
+ */
 export function hullGap(ship, p) {
   toLocal(ship, p, _v);
   let gap = Infinity;
-  for (const s of ship.hull.solids) gap = Math.min(gap, solidGap(s, _v));
+  for (const s of ship.hull.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v));
   return gap;
 }
 
@@ -179,9 +195,11 @@ export function nearHull(ship, p, pad) {
 /**
  * How far `p` is outside one of a ship's hull solids (negative inside), with the way out of it at `p`, in the world,
  * into `normal`: straight away from the solid outside it, out through its nearest face inside it (see solids.js).
+ * Infinity, unmeasured and `normal` untouched, when its extent puts it `within` or farther from `p`.
  */
-export function solidContact(ship, solid, p, normal) {
+export function solidContact(ship, solid, p, normal, within = Infinity) {
   toLocal(ship, p, _v);
+  if (_v.distanceTo(solid.center) - solid.extent >= within) return Infinity;
   const gap = solidOut(solid, _v, normal);
   normal.applyQuaternion(ship.flight.quaternion);
   return gap;
@@ -291,18 +309,20 @@ export function along(trail, head, dist, out, dir) {
 
 /**
  * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its solids
- * (each grown by `pad`), tested only once the segment reaches its bounding box; any other is its bounding radius
- * times `scale`.
+ * (each grown by `pad` along its own axes), tested only once the segment reaches the sphere its reach makes and its
+ * bounding box, and each only once it reaches the sphere its extent makes, each sphere grown by the most a pad grows a
+ * solid's corner; any other is its bounding radius times `scale`.
  */
 export function shipHit(ship, p0, p1, pad, scale) {
   if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, ship.radius * scale + pad);
   const h = ship.hull;
-  if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad) === null) return null;
+  if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad * SQRT3) === null) return null;
   toLocal(ship, p0, _a);
   toLocal(ship, p1, _b);
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
   for (const s of h.solids) {
+    if (segmentSphereHit(_a, _b, s.center, s.extent + pad * SQRT3) === null) continue; // nowhere near this one
     const t = solidEntry(s, _a, _b, pad);
     if (t !== null && (best === null || t < best)) best = t;
   }

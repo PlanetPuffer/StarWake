@@ -660,6 +660,7 @@ it), and add new deferred findings here in the PR that defers them.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
 - An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
   as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.
+
 ## Landing, PR 1 (landing and launching, repair and rearm, the cost)
 
 - Owner to try landing on the bench build: launch a run, press Shift+H for a Meridian carrier of your side's, and fly
@@ -755,3 +756,34 @@ it), and add new deferred findings here in the PR that defers them.
 - A front line's card names the wing it draws ("3 WINGMEN"); an elite arrival brings half as many, armed, and the card
   does not say so (it cannot know before the sector). The owner's call whether the card should hint at it.
 
+## Capital ships: the carrier resized (900 long, detailed, armed)
+
+- Owner to re-check frame rate round the reworked carrier (debug key Shift+H) on the bench build, flying along it and
+  through a ring, at high and low quality: the builder could not measure it (the browser pane was hidden). It draws in
+  three meshes, about 26,000 triangles at high.
+- Building its mesh takes about 55 ms on the frame it first appears (plating and windows checked against the hull).
+  A hitch nobody notices behind its 2.5 s arrival today; build it ahead (on `capitalIn`, or idle) if a sector ever
+  warps one in mid-fight.
+- Fleet battles' broadsides leave from the plan's `guns` (flank spots fleet battles PR 2 laid, moved onto the new
+  blocks), not from the six main batteries drawn on the back, belly and rings (the plan's `mounts`): shells come out
+  of bare flank. Fire them from the batteries' muzzles, keeping `guns`' (y, z) only as the foe's aim points, or drop
+  `guns` for the mounts.
+- **Two fighting capitals' hulls can pass through each other** (fleet battles PR 2's steering, made worse by the
+  bigger hull). A seeded sweep of 120 random layouts in the 2,600 arena, both armed and stepped 900 s by
+  `stepCapital` with `fightHeading`: on main (the 550-long carrier) 55 had their hulls touch, at the new size 71, by up
+  to 50 (nothing stops them; they pass through). The cause is the steering's shape: each holds its beam on the other
+  and turns at 1.5°/s, while the edge's turn-back wins over the fight and turns for the centre the shorter way, blind
+  to the foe, so the outer of two ships side by side swings its hull into the inner, or rides the edge into it. Tried
+  in this PR and dropped: turning back inside the fight with any big turn latched away from the foe fixed the touching
+  (4 of 120) but let a ship turning the long way at the edge spiral out of the arena (to 2,736); checking that way's
+  whole circle fits first brought the touching back (8 of 120), as did opening the range more steeply. The real fix is
+  a steering design that plans each turn against both hulls' sweep and the edge (for one, the two circling the arena's
+  centre opposite each other, broadside, which fits and never closes); a test should sweep random layouts. Only the
+  debug exchange (Shift+X) puts two in a fight today, and its 15% bars end it in about a minute and a half, mostly
+  before either reaches the edge.
+- The ring batteries' housings (36 round) are wider than the ring's face (30), so each overhangs its ring's edges by 3
+  fore and aft. Solid as drawn, so honest to fly into, but it reads as perched; a saddle under it, or a ring battery
+  of radius 14, would seat it. Left: a look call for the owner, not a fault.
+- The view test that nothing drawn stands more than 6 off the solids checks vertices only: a long triangle between
+  two near vertices could still span a gap. Every fitting today is small and laid on one solid's face, so none does;
+  sample each triangle's centre and edge midpoints too if a fitting ever bridges two solids.

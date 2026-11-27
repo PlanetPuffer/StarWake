@@ -1,38 +1,73 @@
-// How a capital ship is drawn (see src/render/capital.js): from its plan's own solids, in two draw calls, lighter at
-// low quality, sliding in from hyperspace at its size.
+// How a capital ship is drawn (see src/render/capital.js): from its plan's own solids and the fittings on them (none
+// standing far off the hull), in three draw calls, its detail lighter at low quality, sliding in from hyperspace at
+// its size.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
-import { buildCapitalMesh, capitalSlide } from '../src/render/capital.js';
+import { CAPITAL_LAMP_PERIOD, buildCapitalMesh, capitalSlide, lampPulse } from '../src/render/capital.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { hullOf } from '../src/sim/boss.js';
+import { hullGap, hullOf } from '../src/sim/boss.js';
 
 const triangles = (group) => {
   let n = 0;
   group.traverse((o) => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   return n;
 };
+const meshesOf = (group) => {
+  const out = [];
+  group.traverse((o) => { if (o.isMesh) out.push(o); });
+  return out;
+};
+const HIGH = buildCapitalMesh(MERIDIAN, 'high');
+const LOW = buildCapitalMesh(MERIDIAN, 'low');
 
-test('the Meridian carrier is drawn as its solids: two meshes, the size of its hull', () => {
-  const mesh = buildCapitalMesh(MERIDIAN, 'high');
-  const meshes = [];
-  mesh.traverse((o) => { if (o.isMesh) meshes.push(o); });
-  assert.equal(meshes.length, 2, 'its hull and its lights: two draw calls');
-  const box = new THREE.Box3().setFromObject(mesh), hull = hullOf(MERIDIAN);
-  assert.ok(Math.abs(box.max.z - box.min.z - 550) < 1, `drawn ${box.max.z - box.min.z} long`);
-  assert.ok(box.min.z >= hull.min.z - 1 && box.max.z <= hull.max.z + 1);
-  assert.ok(box.max.y <= hull.max.y + 1 && box.max.x <= hull.max.x + 1, 'nothing drawn out past what it collides as');
+test('the Meridian carrier is drawn in three meshes, its hull, its lights and its marker lamps, the size of its hull', () => {
+  const meshes = meshesOf(HIGH);
+  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'lamps']);
+  const box = new THREE.Box3().setFromObject(HIGH), hull = hullOf(MERIDIAN);
+  assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);
+  for (const k of ['x', 'y', 'z']) assert.ok(box.min[k] >= hull.min[k] - 6 && box.max[k] <= hull.max[k] + 6, `nothing drawn far out past what it collides as along ${k}`);
 });
 
-test('at low quality its round parts have fewer sides and it has no windows', () => {
-  const high = triangles(buildCapitalMesh(MERIDIAN, 'high')), low = triangles(buildCapitalMesh(MERIDIAN, 'low'));
+test('nothing drawn stands more than 6 off its solids: every gap drawn is one to fly through', () => {
+  const ship = { hull: hullOf(MERIDIAN), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
+  const p = new THREE.Vector3();
+  for (const mesh of meshesOf(HIGH)) {
+    const pos = mesh.geometry.attributes.position;
+    let worst = -Infinity, at = null;
+    for (let i = 0; i < pos.count; i++) {
+      const gap = hullGap(ship, p.fromBufferAttribute(pos, i));
+      if (gap > worst) [worst, at] = [gap, p.toArray()];
+    }
+    assert.ok(worst <= 6, `${mesh.name}: a vertex at ${at.map((v) => v.toFixed(1))} stands ${worst.toFixed(2)} off the hull`);
+  }
+});
+
+test('at high quality it has rows of lit windows, plating and panel lines; at low none of them and fewer sides', () => {
+  assert.ok(HIGH.userData.windows >= 600, `${HIGH.userData.windows} windows`);
+  assert.equal(LOW.userData.windows, 0);
+  assert.ok(HIGH.userData.plates >= 300, `${HIGH.userData.plates} plates`);
+  assert.equal(LOW.userData.plates, 0);
+  const high = triangles(HIGH), low = triangles(LOW);
   assert.ok(low < high * 0.6, `${low} triangles at low, ${high} at high`);
-  assert.ok(high < 40000, `${high} triangles at high`);
+  assert.ok(high < 120000, `${high} triangles at high`);
+});
+
+test('its guns are drawn at every mount, the main batteries far bigger than the point defence', () => {
+  assert.equal(HIGH.userData.mounts, MERIDIAN.mounts.length);
+  assert.equal(LOW.userData.mounts, MERIDIAN.mounts.length, 'its guns at every quality');
+});
+
+test('its marker lamps blink: dim most of each period, bright in a short flash', () => {
+  const samples = Array.from({ length: 100 }, (_, i) => lampPulse((i / 100) * CAPITAL_LAMP_PERIOD));
+  assert.ok(Math.max(...samples) > 0.95 && Math.min(...samples) < 0.3);
+  assert.ok(samples.filter((s) => s > 0.6).length < 30, 'lit for a short part of the period');
+  assert.ok(Math.abs(lampPulse(0.3) - lampPulse(0.3 + CAPITAL_LAMP_PERIOD)) < 1e-9, 'every period alike');
 });
 
 test('it slides in from three lengths behind its spot, braking hard into it', () => {
-  assert.equal(capitalSlide(CAPITAL_ARRIVAL, 550), 1650);
-  assert.equal(capitalSlide(0, 550), 0);
-  assert.ok(capitalSlide(CAPITAL_ARRIVAL * 2 / 3, 550) < 1650 * 0.25, 'most of the way in its first third');
+  assert.equal(capitalSlide(CAPITAL_ARRIVAL, 900), 2700);
+  assert.equal(capitalSlide(0, 900), 0);
+  assert.ok(capitalSlide(CAPITAL_ARRIVAL * 2 / 3, 900) < 2700 * 0.25, 'most of the way in its first third');
 });

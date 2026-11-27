@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, hullAvoidance } from '../src/sim/capital.js';
+import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, CAPITAL_TURN_BACK, createCapital, hullAvoidance, stepCapital } from '../src/sim/capital.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
-import { hullGap, hullPoint } from '../src/sim/boss.js';
+import { hullBounds, hullGap, hullPoint } from '../src/sim/boss.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -90,7 +90,7 @@ test('flying into its hull pushes the ship out and hurts as a crash into rock do
   const { sim, cap } = withCapital();
   sim.invincible = false;
   const hp = health(sim);
-  placePlayer(sim, cap, [55, 0, -190], new Vector3(-1, 0, 0), 60); // at the fore block's flank (x 40)
+  placePlayer(sim, cap, [95, 0, -310], new Vector3(-1, 0, 0), 60); // at the fore block's flank (x 80)
   run(sim, 1, () => controls(sim, { throttle: 1 }));
   assert.ok(health(sim) < hp, 'the crash hurt');
   assert.ok(hullGap(cap, sim.player.flight.position) >= sim.player.radius * 0.8 - 1e-6, 'pushed back out');
@@ -101,11 +101,11 @@ test('it flies through the gaps inside a ring untouched', () => {
   sim.invincible = false;
   const hp = health(sim);
   const ring = MERIDIAN.rings[1];
-  placePlayer(sim, cap, [0, 57, ring.z - 60], new Vector3(0, 0, 1), 60);
+  placePlayer(sim, cap, [0, 110, ring.z - 60], new Vector3(0, 0, 1), 60);
   const events = run(sim, 2, () => controls(sim, { throttle: 1 }));
   const local = sim.player.flight.position.clone().sub(cap.flight.position);
   assert.ok(local.z > ring.z + 30, `through the ring: z ${local.z.toFixed(1)}`);
-  assert.ok(Math.abs(local.y - 57) < 0.5 && Math.abs(local.x) < 0.5, 'never pushed');
+  assert.ok(Math.abs(local.y - 110) < 0.5 && Math.abs(local.x) < 0.5, 'never pushed');
   assert.equal(health(sim), hp);
   assert.equal(typed(events, 'hit').length, 0);
 });
@@ -132,11 +132,11 @@ test('while it is still jumping in nothing touches it: ships and shots pass thro
   const sim = arena();
   const cap = sim.warpCapital(AT, ALONG);
   sim.drainEvents();
-  placePlayer(sim, cap, [0, 0, -190], new Vector3(0, 0, -1), 0); // inside its fore block
+  placePlayer(sim, cap, [0, 0, -310], new Vector3(0, 0, -1), 0); // inside its fore block
   const inside = sim.player.flight.position.clone();
   sim.step(DT, controls(sim));
   assert.ok(sim.player.flight.position.distanceTo(inside) < 1, 'not pushed out');
-  const b = fire(sim, at(cap, [80, 0, -190]), new Vector3(-900, 0, 0), 'player');
+  const b = fire(sim, at(cap, [120, 0, -310]), new Vector3(-900, 0, 0), 'player');
   sim.step(DT, controls(sim));
   assert.ok(b.active, 'the bolt flies on');
 });
@@ -144,10 +144,10 @@ test('while it is still jumping in nothing touches it: ships and shots pass thro
 test('a player bolt, an enemy bolt and a missile stop on its hull; a bolt through a ring gap flies on', () => {
   const { sim, cap } = withCapital();
   sim.player.flight.position.set(0, 600, 0);
-  const bolt = fire(sim, at(cap, [70, 0, -190]), new Vector3(-900, 0, 0), 'player');
-  const enemy = fire(sim, at(cap, [-70, 0, 195]), new Vector3(900, 0, 0), 'enemy');
-  const through = fire(sim, at(cap, [0, 57, -40]), new Vector3(0, 0, 900), 'player');
-  const m = sim.ordnance.spawn({ kind: 'missile', pos: at(cap, [0, 80, 190]), vel: new Vector3(0, -95, 0), damage: 18, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
+  const bolt = fire(sim, at(cap, [120, 0, -310]), new Vector3(-900, 0, 0), 'player');
+  const enemy = fire(sim, at(cap, [-120, 0, 320]), new Vector3(900, 0, 0), 'enemy');
+  const through = fire(sim, at(cap, [0, 110, -40]), new Vector3(0, 0, 900), 'player');
+  const m = sim.ordnance.spawn({ kind: 'missile', pos: at(cap, [0, 150, 340]), vel: new Vector3(0, -95, 0), damage: 18, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
   const gapped = [];
   const events = run(sim, 0.5, () => {
     if (through.active) gapped.push(through.pos.clone().sub(cap.flight.position).z);
@@ -162,12 +162,12 @@ test('a player bolt, an enemy bolt and a missile stop on its hull; a bolt throug
 
 test('the avoidance the enemies and the wing steer by feels its solids, not a sphere round it', () => {
   const { sim, cap } = withCapital();
-  const dart = sim.spawnEnemy('dart', at(cap, [120, 0, -190]));
+  const dart = sim.spawnEnemy('dart', at(cap, [160, 0, -310]));
   dart.flight.velocity.set(-60, 0, 0); // at its flank
   const push = hullAvoidance(dart, cap, 2, 14, 4, new Vector3());
   assert.ok(push.length() > 0.1, 'pushed off the hull ahead');
   assert.ok(Math.abs(push.x) < 1e-6, 'across its path, not back');
-  dart.flight.position.copy(at(cap, [0, 57, -60]));
+  dart.flight.position.copy(at(cap, [0, 110, -60]));
   dart.flight.velocity.set(0, 0, 60); // down the gap through the middle ring
   assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'the gap is open');
   dart.flight.position.copy(at(cap, [0, 0, -1200]));
@@ -176,11 +176,11 @@ test('the avoidance the enemies and the wing steer by feels its solids, not a sp
 
 test('a dart flying at the player beyond it steers round its hull', () => {
   const { sim, cap } = withCapital();
-  sim.player.flight.position.copy(at(cap, [-300, 0, -100]));
-  const dart = sim.spawnEnemy('dart', at(cap, [200, 0, -100]));
+  sim.player.flight.position.copy(at(cap, [-400, 0, -130]));
+  const dart = sim.spawnEnemy('dart', at(cap, [300, 0, -130]));
   let touches = 0;
   for (let i = 0; i < 8 / DT; i++) {
-    sim.player.flight.position.copy(at(cap, [-300, 0, -100]));
+    sim.player.flight.position.copy(at(cap, [-400, 0, -130]));
     sim.player.flight.velocity.set(0, 0, 0);
     sim.step(DT, controls(sim));
     sim.drainEvents();
@@ -191,7 +191,7 @@ test('a dart flying at the player beyond it steers round its hull', () => {
 
 test('it is deterministic and draws from no stream', () => {
   const a = withCapital(9), b = withCapital(9), plain = arena({}, {}, 9);
-  for (const s of [a.sim, b.sim, plain]) s.spawnEnemy('dart', new Vector3(100, 0, -300));
+  for (const s of [a.sim, b.sim, plain]) s.spawnEnemy('dart', new Vector3(300, 0, -300));
   run(plain, CAPITAL_ARRIVAL + DT, () => controls(plain));
   for (const s of [a.sim, b.sim, plain]) run(s, 4, () => controls(s));
   assert.ok(a.cap.flight.position.equals(b.cap.flight.position));
@@ -208,4 +208,50 @@ test('once it has arrived it breaks the rocks it meets, as a boss does, within C
   assert.ok(rock.alive, 'untouched while it jumps in');
   run(sim, 0.2 + CAPITAL_GRIND + DT, () => controls(sim));
   assert.equal(rock.alive, false);
+});
+
+/** Every corner of `cap`'s hull's bounding box, in the world. */
+const corners = (cap) => {
+  const { min, max } = cap.hull, out = [];
+  for (let i = 0; i < 8; i++) out.push(hullPoint(cap, new Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z), new Vector3()));
+  return out;
+};
+
+test('turning back from the edge, every part of it stays inside a normal 1,600 arena, whichever way it heads out', () => {
+  const boundary = 1600, from = boundary - CAPITAL_TURN_BACK;
+  for (const off of [0, 30, 60, 89]) {
+    const heading = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2 + (off * Math.PI) / 180); // nose along +X, turned `off` toward -Z
+    const cap = createCapital(1, MERIDIAN, new Vector3(from, 0, 0), heading);
+    let most = 0;
+    for (let t = 0; t < 600; t += DT) {
+      stepCapital(cap, DT, boundary);
+      for (const c of corners(cap)) most = Math.max(most, c.length());
+    }
+    assert.ok(most <= boundary, `heading out ${off}° off the radial, its hull reaches ${most.toFixed(0)}`);
+  }
+});
+
+test('two of them keep a 2,600 battle arena, with room between them to fight', () => {
+  const boundary = 2600;
+  const a = createCapital(1, MERIDIAN, new Vector3(0, 0, -600), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2));
+  const b = createCapital(2, MERIDIAN, new Vector3(0, 0, 600), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2));
+  let nearest = Infinity, most = 0;
+  for (let t = 0; t < 300; t += DT) {
+    for (const cap of [a, b]) stepCapital(cap, DT, boundary);
+    for (const [p, q] of [[a, b], [b, a]]) for (const c of corners(p)) {
+      most = Math.max(most, c.length());
+      nearest = Math.min(nearest, hullGap(q, c));
+    }
+  }
+  assert.ok(most <= boundary, `a hull reaches ${most.toFixed(0)}`);
+  assert.ok(nearest >= 600, `their hulls come within ${nearest.toFixed(0)}`);
+});
+
+test('its hull\'s bounds in the world hold every corner of its own box, however it is turned', () => {
+  const { cap } = withCapital();
+  cap.flight.quaternion.setFromAxisAngle(new Vector3(1, 2, 0.5).normalize(), 0.9);
+  const min = new Vector3(), max = new Vector3();
+  hullBounds(cap, min, max);
+  for (const c of corners(cap)) for (const k of ['x', 'y', 'z']) assert.ok(c[k] >= min[k] - 1e-9 && c[k] <= max[k] + 1e-9);
+  assert.ok(max.x - min.x < 2 * cap.hull.reach, 'tighter than its reach each way');
 });

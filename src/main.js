@@ -48,7 +48,7 @@ const HEARING_RANGE = 650; // units at which distant shots and explosions fade o
 const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
-const CAPITAL_AHEAD_DEBUG = 650; // the debug key's capital ship arrives this far ahead, broadside, its whole length in view
+const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its rings 100 off
 // The debug exchange (Shift+X): two capitals this far ahead, this far apart across the view, flank to flank, their
 // hull bars at this share, so the exchange runs about a minute to the exposed core.
 const EXCHANGE_DEBUG = Object.freeze({ ahead: 900, apart: 1300, hull: 0.15 });

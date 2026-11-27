@@ -63,9 +63,10 @@ function fightView() {
   sim.warpCapital(new Vector3(550, 0, -900), new Quaternion(), 'meridian', { side: 'hegemony', hull: 1 });
   const root = new THREE.Group(), effects = stubEffects();
   const capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects);
+  let time = 0;
   const frame = (seconds) => {
     const events = run(sim, seconds, () => controls(sim));
-    capitals.sync(1, 'low');
+    capitals.sync(1, 'low', (time += seconds));
     for (const ev of events) { capitals.handle(ev); fight.handle(ev); }
     fight.sync(seconds, 'low');
     return events;
@@ -79,7 +80,7 @@ test("an exposed core's glow is bigger than the hub it sits in, so it shows past
   const host = { hull: hullOf(MERIDIAN), flight: { position: new Vector3(), quaternion: new Quaternion() } };
   const core = new Vector3(...MERIDIAN.core);
   for (const dir of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
-    const out = core.clone().addScaledVector(new Vector3(...dir), 80); // from inside the middle ring's hole
+    const out = core.clone().addScaledVector(new Vector3(...dir), 150); // from inside the middle ring's hole
     const t = shipHit(host, out, core, 0, 1);
     const surface = out.distanceTo(core) * (1 - t);
     assert.ok(CORE_GLOW > surface + 5, `the glow (${CORE_GLOW}) reaches past the hull ${surface.toFixed(0)} out along ${dir}`);

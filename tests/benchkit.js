@@ -44,15 +44,15 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   return sim;
 }
 
-/** A Meridian carrier warped in broadside 150 ahead of the player, so the fight goes on round and along its hull. */
+/** A Meridian carrier warped in broadside 250 ahead of the player (50 clear of its rings), so the fight goes on round and along its hull. */
 const warpBroadside = (sim) => {
-  const { position, quaternion } = broadside(sim.player.flight, 150);
+  const { position, quaternion } = broadside(sim.player.flight, 250);
   sim.warpCapital(position, quaternion);
 };
 
 /**
  * A sector with a capital ship in it, as PR 1 can stage one (no raid sector yet): belt sector BENCH_SECTOR of `seed`,
- * its waves coming as the director sends them, a Meridian carrier broadside 150 ahead of the player (unless `capital`
+ * its waves coming as the director sends them, a Meridian carrier broadside 250 ahead of the player (unless `capital`
  * is false: the same sector without it), the player fighting the waves round and along its hull.
  */
 export function capitalSector({ seed = 7, capital = true } = {}) {
@@ -69,8 +69,8 @@ export function capitalSector({ seed = 7, capital = true } = {}) {
 /**
  * Two capitals fighting in a fleet battle's sector, as PR 2 of the fleet battles design can stage them (no fleets
  * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, a Compact carrier broadside
- * 150 ahead of the player and a Hegemony carrier flank to flank with it 1,100 beyond, both with hull bars, trading
- * broadsides, the player fighting the waves round and along the nearer's hull. With `breakUp`, the nearer's bar is
+ * 250 ahead of the player (50 clear of its rings) and a Hegemony carrier flank to flank with it 1,100 beyond, both
+ * with hull bars, trading broadsides, the player fighting the waves round and along the nearer's hull. With `breakUp`, the nearer's bar is
  * down to one broadside, and once its core is exposed the player's shot finishes it: the sector is then timed through
  * its blasts and its sections drifting. With `capitals` false: the same sector without them.
  */
@@ -79,7 +79,7 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true } =
   sim.invincible = true;
   let near = null;
   if (capitals) {
-    const { position, quaternion } = broadside(sim.player.flight, 150);
+    const { position, quaternion } = broadside(sim.player.flight, 250);
     const beyond = forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(1100).add(position);
     near = sim.warpCapital(position, quaternion, 'meridian', { side: 'compact', hull: breakUp ? BROADSIDE_DAMAGE / CAPITAL_HULL : 1 });
     sim.warpCapital(beyond, quaternion, 'meridian', { side: 'hegemony', hull: 1 });
@@ -91,7 +91,7 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true } =
   if (breakUp) {
     if (!near.core) throw new Error('its core was not exposed');
     const vel = new Vector3(-900, 0, 0).applyQuaternion(near.flight.quaternion);
-    sim.projectiles.spawn({ pos: hullPoint(near, new Vector3(70, 0, 0), new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
+    sim.projectiles.spawn({ pos: hullPoint(near, new Vector3(110, 0, 0), new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
     for (let i = 0; i < 0.2 / DT; i++) {
       sim.step(DT, pilot(sim));
       sim.drainEvents();

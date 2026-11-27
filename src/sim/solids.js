@@ -14,15 +14,19 @@ const _m = new Matrix4();
 /**
  * A solid from its spec: `{ type: 'box', center, half: [hx, hy, hz] }`, `{ type: 'cylinder', center, radius, half }`
  * or `{ type: 'ring', center, inner, outer, half }` (`half` its half-length along its z), each with an optional `turn`
- * (a Quaternion, or null).
+ * (a Quaternion, or null). It carries its `extent` (see solidExtent), so a point farther than that from its centre
+ * is known to be outside it without measuring.
  */
 export function makeSolid(spec) {
   const center = new Vector3(...spec.center), turn = spec.turn ?? null;
   const base = { type: spec.type, center, turn, inv: turn ? turn.clone().invert() : null };
-  if (spec.type === 'box') return { ...base, half: new Vector3(...spec.half) };
-  if (spec.type === 'cylinder') return { ...base, inner: 0, outer: spec.radius, half: spec.half };
-  if (spec.type === 'ring') return { ...base, inner: spec.inner, outer: spec.outer, half: spec.half };
-  throw new Error(`no solid of type ${spec.type}`);
+  let s;
+  if (spec.type === 'box') s = { ...base, half: new Vector3(...spec.half) };
+  else if (spec.type === 'cylinder') s = { ...base, inner: 0, outer: spec.radius, half: spec.half };
+  else if (spec.type === 'ring') s = { ...base, inner: spec.inner, outer: spec.outer, half: spec.half };
+  else throw new Error(`no solid of type ${spec.type}`);
+  s.extent = solidExtent(s);
+  return s;
 }
 
 /** How far a solid's farthest point is from its centre. */
