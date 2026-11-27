@@ -928,9 +928,11 @@ The owner, on the Tether's light build: "Make it tougher, not rarer." Plan:
   40 with none.
 - **The bands, none touched.** At sector 12, maxed: unaligned in Hegemony space the kill time 1.990× (was 1.999×; the
   band 2×) and attrition 1.448× (1.453×; the band 1.5×); to sector 15 the deep kill time 2.187× (2.195×; the band 2.2×).
-  The cost is the thinnest gunned floor, a Compact front line (2 wingmen) against the Hegemony: 0.905× (was 0.909×;
-  the band 0.9×), since its waves bring fewer ships and so less fire. Every band holds for every pilot in every
-  territory, with every fit and ability.
+  The cost is the gunned floor where the Hegemony's waves are, since they bring fewer ships and so less fire: built
+  on main before the sector mix (#180), a Compact front line (2 wingmen) went from 0.909× to 0.905× (the band 0.9×);
+  rebased on it, the thinnest is the Compact with an ability in Hegemony space, 0.903× (was 0.907×; main's thinnest
+  0.905×), and the kill time above is unchanged by the rebase. Every band holds for every pilot in every territory,
+  with every fit and ability.
 - **The hold, measured in the sim.** A pilot fighting a Tether in its reach (closing to 200 or standing at 300, firing,
   five seeds, three minutes each) who boosts as the hold lands is held its 1 s strain, and it takes a hold every cycle
   (about every 10 s): the harness's `THREAT.tether` (a hold a cycle, boosted free at once) is the sim's own, so it is
