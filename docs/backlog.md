@@ -921,7 +921,7 @@ it), and add new deferred findings here in the PR that defers them.
 - The harness splits the turret's kinds evenly (`STOLEN`, its starting draw), but in the sim each wreck stripped turns
   it to that wreck's side, and a held sector's wrecks are mostly its holder's: in Hegemony space it trends kinetic, in
   Compact space energy (a derelict's side is drawn evenly from its seed, so a wreck field stays even). Model it by the
-  sector's holder once the plates are measured (with `REAVER_PLATES`); the deep band sits at 2.1995× of its 2.2× ceiling.
+  sector's holder once the plates are measured (with `REAVER_PLATES`); the deep band sits at 2.1946× of its 2.2× ceiling.
 - A hit's weak/strong readout does not count the Reaver's plates (each standing one cuts the hit by 10%); beside the
   turret's kind not shown, the plates' cover is not read out either.
 

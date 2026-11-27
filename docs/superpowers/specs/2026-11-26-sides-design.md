@@ -937,6 +937,6 @@ builder, are marked as such.
 - **The harness, no retune.** *(Ruling)* The harness now gives a Reaver three plates in a wreck field (`platesIn`:
   it arrives beside a derelict there, out of your reach, with 3–6 to strip at 3 s each and 65 top speed between
   them: a guess under the cap of four) and two elsewhere. That took the deep band's tightest kill time (the
-  unaligned pilot in Hegemony space, sector 15) from 2.1993× to 2.1995× of its 2.2× ceiling, so the Reaver's own
+  unaligned pilot in Hegemony space, sector 15) from 2.1944× to 2.1946× of its 2.2× ceiling (on main with the Tether and capital raids; the clear band's tightest, 1.9990× to 1.9991× of 2×), so the Reaver's own
   numbers stand (110 hull, 10% plates); no band was touched. The escorts' modelling (darts firing throughout) was an
   overstatement while they held fire; now they fight whatever comes near, it is about right, and it is unchanged.
