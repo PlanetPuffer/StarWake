@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { createRadar } from '../src/ui/radar.js';
+import { SIDE_MARKS, sidesPresent } from '../src/ui/sidemarks.js';
 
 /** Just enough of an SVG element for the drawer: its attributes, its style, its children in order. */
 class FakeElement {
@@ -17,18 +18,23 @@ class FakeElement {
 }
 globalThis.document ??= { createElementNS: () => new FakeElement() };
 
-const ship = (x, z, glow) => ({ alive: true, hidden: false, mount: null, grounded: false, kit: null, palette: { glow }, flight: { position: new Vector3(x, 0, z) } });
+const SIDES = ['compact', 'hegemony', 'bloom', 'rogue'];
+const ship = (x, z, side) => ({ alive: true, hidden: false, mount: null, grounded: false, kit: null, side, palette: { glow: 0x123456 }, flight: { position: new Vector3(x, 0, z) } });
 const missile = (z) => ({ active: true, kind: 'missile', owner: 'enemy', pos: new Vector3(0, 0, z) });
 const level = { position: new Vector3(), quaternion: new Quaternion() };
 
-/** A radar drawing the field each frame: its blip elements in DOM order, and a frame step. */
+/** The element of class `cls` under `e`, depth first. */
+const find = (e, cls) => (e.attrs.class === cls ? e : e.children.map((c) => find(c, cls)).find(Boolean));
+
+/** A radar drawing the field each frame: its blip elements in DOM order, its legend, and a frame step. */
 function drawn(ordnance, incoming) {
   const parent = new FakeElement();
   const radar = createRadar(parent);
-  const sim = { player: { alive: true }, wing: [], boss: null, pickups: [], scan: 0, enemies: Array.from({ length: 4 }, (_, i) => ship(i * 50, -200, 0x100000 + i)), ordnance: { forEachActive: (fn) => ordnance.forEach(fn) } };
+  const sim = { player: { alive: true, side: null }, wing: [], boss: null, pickups: [], scan: 0, enemies: SIDES.map((side, i) => ship(i * 50, -200, side)), ordnance: { forEachActive: (fn) => ordnance.forEach(fn) } };
   const out = createBlips();
-  const blips = parent.children[0].children.filter((e) => e.attrs.class?.startsWith('blip'));
-  return { sim, blips, frame: () => radar.update(out, radarBlips(sim, level, incoming, out)) };
+  const blips = find(parent, 'radar').children.filter((e) => e.attrs.class?.startsWith('blip'));
+  const legend = find(parent, 'radar-legend');
+  return { sim, blips, legend, frame: () => radar.update(out, radarBlips(sim, level, incoming, out), sidesPresent(sim), sim.player.side) };
 }
 const shown = (blips) => blips.filter((e) => e.style.display !== 'none');
 
@@ -98,5 +104,58 @@ test('a path that drew a hidden ship hollow under a scan drops the look when a p
   sim.scan = 0; // the scan ends: the hidden ship goes, and the third ship's blip moves into its path
   frame();
   assert.equal(path.attrs.class, 'blip');
-  assert.equal(path.style.color, '#100002');
+  assert.equal(path.style.color, SIDE_MARKS.bloom.css); // the third ship's, the Bloom's
+});
+
+test('each side’s shape draws its own path, and an elite’s ring draws round it', () => {
+  const { sim, blips, frame } = drawn([], []);
+  frame();
+  const paths = shown(blips).map((e) => e.attrs.d);
+  assert.equal(new Set(paths).size, 4, 'four sides, four shapes');
+  sim.enemies[0].kit = {};
+  frame();
+  const ringed = blips.at(-1).attrs.d;
+  assert.notEqual(ringed, paths.at(-1), 'the Compact’s elite: its triangle in a ring');
+  assert.ok(ringed.length > paths.at(-1).length);
+});
+
+/** The legend's shown rows: each its label and colour. */
+const rows = (legend) => legend.children.filter((g) => g.style.display !== 'none').map((g) => [g.children[1].textContent, g.style.color]);
+
+test('the legend beside the disc: a row per side present, in its colour, coming and going', () => {
+  const { sim, legend, frame } = drawn([], []);
+  frame();
+  assert.deepEqual(rows(legend), [['COMPACT', SIDE_MARKS.compact.css], ['HEGEMONY', SIDE_MARKS.hegemony.css], ['BLOOM', SIDE_MARKS.bloom.css], ['ROGUES', SIDE_MARKS.rogue.css]]);
+  sim.enemies[1].alive = false;
+  sim.enemies[3].alive = false;
+  frame();
+  assert.deepEqual(rows(legend).map((r) => r[0]), ['COMPACT', 'BLOOM']);
+  sim.wing.push({ ...ship(0, -100, null) });
+  frame();
+  assert.deepEqual(rows(legend).map((r) => r[0]), ['ALLIES', 'COMPACT', 'BLOOM']);
+  sim.player.alive = false;
+  frame();
+  assert.deepEqual(rows(legend), []);
+});
+
+test('the legend is rewritten only when the sides present change', () => {
+  const { legend, frame } = drawn([], []);
+  frame();
+  const label = legend.children[0].children[1];
+  label.textContent = 'TOUCHED';
+  frame();
+  assert.equal(label.textContent, 'TOUCHED', 'the same sides: nothing written');
+});
+
+test('the legend is rewritten when only your side changes: your wing under its new name', () => {
+  const { sim, legend, frame } = drawn([], []);
+  sim.enemies = [ship(0, -200, 'rogue')];
+  sim.wing.push(ship(0, -100, 'compact'));
+  sim.player.side = 'compact';
+  frame();
+  assert.deepEqual(rows(legend).map((r) => r[0]), ['COMPACT', 'ROGUES']);
+  sim.wing[0].side = 'hegemony';
+  sim.player.side = 'hegemony';
+  frame();
+  assert.deepEqual(rows(legend).map((r) => r[0]), ['HEGEMONY', 'ROGUES']);
 });

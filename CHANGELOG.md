@@ -8,6 +8,19 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The radar and the HUD say whose each ship is.** Every ship's radar blip
+  now wears its side's colour and shape: your own side the ally blue dot
+  (whichever side you fly for), the Compact an ice-white triangle pointing up,
+  the Hegemony a pale-bronze triangle pointing down, the Bloom an aqua diamond,
+  and rogues a hazard-yellow ×; an elite or an ace keeps its ring round its
+  side's shape. An enemy's off-screen arrow, the bracket on your target and a
+  scanner pulse's rings take the same colours, and an arrow about to hurt you
+  is now outlined red instead of filled red. A small legend beside the radar
+  lists the sides in the sector, updating as raids and reinforcements arrive.
+  A ship's lights keep their type colour, so they still say what it does. The
+  boss, its parts, ground targets and objectives, the distress freighter and
+  capital ships look as before.
+
 - **Leeches, needlefin shoals and veilwings hunt every ship of another side too,**
   so all seven creatures now do. A leech latches onto a raider or one of your
   wingmen and drains its shield as it drains yours, until the ship boosts it off

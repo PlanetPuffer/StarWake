@@ -16,6 +16,7 @@ import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { markOf } from '../src/ui/sidemarks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -278,11 +279,12 @@ test('its Encounters entry: in Machines after the pulse drone, with its tip, its
   assert.equal(f.color, TYPE_COLORS.red);
 });
 
-test('the radar shows it as a dot in its red', () => {
+test('the radar shows it in its side’s mark, its red on its lights', () => {
   const sim = quiet();
   const e = sim.spawnEnemy('scavenger', new Vector3(0, 0, -300));
   const out = createBlips();
   const n = radarBlips(sim, { position: sim.player.flight.position, quaternion: sim.player.flight.quaternion }, [], out);
-  assert.ok(out.slice(0, n).some((b) => b.shape === 'dot' && b.color === e.palette.glow), 'a dot in its glow');
+  const mark = markOf(e, sim);
+  assert.ok(out.slice(0, n).some((b) => b.shape === mark.shape && b.color === mark.color), 'its side’s mark');
   assert.equal(e.palette.glow, TYPE_COLORS.red.hex);
 });

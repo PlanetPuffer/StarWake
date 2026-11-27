@@ -14,7 +14,9 @@
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
 // the left edge.
-// A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js).
+// A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js), with a
+// legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
+// mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -33,6 +35,7 @@ import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
+import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 
 /**
@@ -673,6 +676,14 @@ function edgeArrow(arrow, s, cx, cy) {
   arrow.setAttribute('transform', `translate(${cx + Math.cos(ang) * k},${cy + Math.sin(ang) * k}) rotate(${(ang * 180) / Math.PI + 90})`);
 }
 
+const tinted = new WeakMap();
+/** Colour `el` in side mark `mark` (null: its own CSS colour), written only when it changes. */
+function tint(el, mark) {
+  if (tinted.get(el) === mark) return;
+  tinted.set(el, mark);
+  el.style.color = mark ? mark.css : '';
+}
+
 const onScreen = (s, width, height) => s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
 
 export function createHud(root) {
@@ -1077,7 +1088,7 @@ export function createHud(root) {
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
-      radar.update(blips, radarBlips(sim, me, incoming, blips));
+      radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side);
       const scanning = sim.scan > 0 && p.alive;
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
@@ -1090,6 +1101,7 @@ export function createHud(root) {
         if (!seen && (scan || at.distanceTo(me.position) < arrowRange(e)) && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
+          tint(arrow, markOf(e, sim));
           arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-boss', e === sim.boss);
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
@@ -1100,6 +1112,7 @@ export function createHud(root) {
           const ring = scanMarks[scanned++];
           ring.setAttribute('cx', s.x); ring.setAttribute('cy', s.y);
           ring.classList.toggle('hidden', scan === 'hidden');
+          tint(ring, markOf(e, sim));
           ring.style.display = '';
         }
       }
@@ -1245,6 +1258,7 @@ export function createHud(root) {
         bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
+        tint(bracket, markOf(target, sim));
         kitText.textContent = kitLine(target);
         kitText.setAttribute('x', s.x); kitText.setAttribute('y', s.y + Math.max(size / 2, target.ace ? ACE_LABEL_Y : 0) + 14); // under an ace's name
         kitText.style.display = '';

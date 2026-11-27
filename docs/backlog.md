@@ -840,3 +840,12 @@ it), and add new deferred findings here in the PR that defers them.
   of ship made in that sector stays in `run.loadouts` and `run.ship`, so a restart after one starts in the refitted or
   changed ship. Debug only; a fix would snapshot both on entering, as the stock is.
 
+## Radar sides (the side marks on the radar and the HUD, and the legend)
+
+- Not checked in a browser: on the bench build, look at the legend beside the radar (and above it under 580 px
+  wide), the side shapes' sizes on the disc and in the legend, and whether the danger-red outline on an edge arrow
+  reads on each side's fill (the ice white and the yellow most of all).
+- The HUD's hooks (an edge arrow, a scan ring and the target bracket taking `markOf`'s colour) have no test: no test
+  builds `createHud`. A small DOM test for them would need the HUD's fake document.
+- A boss's fighters and a relay's pack wear their side's mark and count in the legend, though fenced to fight only you.
+  The owner's call whether a fenced ship should keep a look of its own.

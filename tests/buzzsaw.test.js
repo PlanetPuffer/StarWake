@@ -17,6 +17,7 @@ import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { markOf } from '../src/ui/sidemarks.js';
 import { sawGlow } from '../src/render/actors.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DT, arena, controls } from './simkit.js';
@@ -340,14 +341,15 @@ test('its variants: each hull with each saw, labelled', () => {
   assert.ok(variants.every((v) => !v.elite));
 });
 
-test('the radar shows it as a dot in its amber; its edge arrow warns through its rev, dash and grind', () => {
+test('the radar shows it in its side’s mark, its amber on its lights; its edge arrow warns through its rev, dash and grind', () => {
   const sim = quiet();
   const e = sim.spawnEnemy('buzzsaw', new Vector3(0, 0, -300));
   const out = createBlips();
   const n = radarBlips(sim, { position: sim.player.flight.position, quaternion: sim.player.flight.quaternion }, [], out);
   assert.ok(e.parts.some((p) => p.role === 'buzzblade' && sim.enemies.includes(p)), 'its saw rides it');
   assert.equal(n, 1, 'one blip: its saw adds none');
-  assert.ok(out[0].shape === 'dot' && out[0].color === e.palette.glow, 'a dot in its glow');
+  const mark = markOf(e, sim);
+  assert.ok(out[0].shape === mark.shape && out[0].color === mark.color, 'its side’s mark');
   assert.equal(e.palette.glow, TYPE_COLORS.amber.hex);
   for (const mode of ['rev', 'dash', 'grind']) {
     e.ai.mode = mode;

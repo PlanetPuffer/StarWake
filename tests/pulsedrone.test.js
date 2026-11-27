@@ -14,6 +14,7 @@ import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { markOf } from '../src/ui/sidemarks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
@@ -362,13 +363,14 @@ test('its Encounters entry: in Machines, with its tip, its weaknesses (shield, t
   assert.equal(f.color, TYPE_COLORS.pink);
 });
 
-test('the radar shows it as a dot in its pink; its edge arrow warns through its tell, not while stunned', () => {
+test('the radar shows it in its side’s mark, its pink on its lights; its edge arrow warns through its tell, not while stunned', () => {
   const sim = quiet();
   const drone = sim.spawnEnemy('pulsedrone', new Vector3(0, 0, -300));
   const out = createBlips();
   const n = radarBlips(sim, { position: sim.player.flight.position, quaternion: sim.player.flight.quaternion }, [], out);
-  const blip = out.slice(0, n).find((b) => b.shape === 'dot' && b.color === drone.palette.glow);
-  assert.ok(blip, 'a dot in its glow');
+  const mark = markOf(drone, sim);
+  const blip = out.slice(0, n).find((b) => b.shape === mark.shape && b.color === mark.color);
+  assert.ok(blip, 'its side’s mark');
   assert.equal(drone.palette.glow, TYPE_COLORS.pink.hex);
   drone.ai.pulse = STATS.pulse.tell;
   assert.equal(dangerous(drone), false, 'held a tell off: no tell');
