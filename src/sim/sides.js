@@ -91,7 +91,7 @@ export function fireKind(side, role) {
  * The side-unique roles (§2, "Side-unique roles"), each with the one side that flies it: shared types are built by
  * every side, these by theirs alone.
  */
-export const OWN_SIDE = Object.freeze({ aegis: 'compact', reaver: 'rogue' });
+export const OWN_SIDE = Object.freeze({ aegis: 'compact', reaver: 'rogue', tether: 'hegemony' });
 
 /** The side that alone flies `role`, or null for a role any side may build. */
 export const ownSide = (role) => (Object.hasOwn(OWN_SIDE, role) ? OWN_SIDE[role] : null);

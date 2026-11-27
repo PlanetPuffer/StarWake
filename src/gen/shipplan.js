@@ -17,6 +17,7 @@ export const ROLE_RADIUS = {
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
   aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
   reaver: [5, 5.8], scrap: [1.4, 1.7], // the rogues' frigate (see sidekits.js), a gunboat's size; a plate it bolts on
+  tether: [5, 5.8], tetherarm: [1.7, 2.1], // the Hegemony's own frigate (sidekits.js), a gunboat's size; its arms planned at their share (TETHER_ARM)
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
@@ -2539,6 +2540,22 @@ function aegisRingDesign() {
 }
 
 /**
+ * A Tether's clamp arm, reaching out (+Y) along its mount's normal: a boom from a bronze collar at its root, a
+ * knuckle, and a claw of two curved jaws round a glowing tractor pad at its tip.
+ */
+function tetherArmDesign() {
+  const parts = [
+    part('collar', 'chamfer', [0.5, 0.18, 0.5], [0, -0.88, 0], { material: 'accent' }),
+    part('boom', 'chamfer', [0.3, 1.3, 0.34], [0, -0.2, 0], { taper: [0.8, 0.8] }),
+    part('knuckle', 'box', [0.46, 0.2, 0.42], [0, 0.45, 0], { material: 'dark' }),
+    part('jaw', 'chamfer', [0.12, 0.5, 0.26], [0.22, 0.72, 0], { rot: [0, 0, -0.3], mirror: true, material: 'dark' }),
+    part('jaw', 'chamfer', [0.1, 0.24, 0.22], [0.15, 0.98, 0], { rot: [0, 0, 0.5], mirror: true, material: 'accent' }),
+    part('pad', 'box', [0.24, 0.05, 0.24], [0, 0.6, 0], { material: 'glow' }),
+  ];
+  return { design: 'claw', parts, engines: [], guns: [] };
+}
+
+/**
  * A jammable gear, its axis (+Y) out along its mount's normal: a toothed wheel of dark iron on a collar, its hub
  * glowing (sparking as it jams; see the view). A spur gear is a solid wheel with square teeth; a spoked one is a rim on
  * four spokes, its teeth longer.
@@ -2566,7 +2583,7 @@ const DESIGNS = {
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
-  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign], buzzsaw: [buzzsawDesign], buzzblade: [sawDesign], aegisring: [aegisRingDesign],
+  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign], buzzsaw: [buzzsawDesign], buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   pdturret: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],

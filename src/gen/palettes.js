@@ -114,6 +114,7 @@ const TYPE_GROUP = {
   buzzsaw: 'amber', // a buzzsaw hurts on contact, as a rammer does
   aegis: 'green', // an Aegis wards the ships about it, as a shield drone does: kill it first
   reaver: 'red', // a Reaver's stolen turret fires bolts
+  tether: 'amber', // a Tether grabs you, as a buzzsaw does: break its arms or boost away
 };
 
 /** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */

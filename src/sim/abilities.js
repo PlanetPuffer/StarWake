@@ -3,6 +3,7 @@
 // cools down from the press) in a slot of its own, on its own key (the ability action, input/bindings.js). Its numbers are its item's
 // at its level (arsenal.js): the ship's module perks (Relay, Workshop, Steady supply, Spare parts) are a module's,
 // not an ability's. Each ability's rules are here, pure; the world applies them (world.js stepAbility).
+import { Vector3 } from 'three';
 import { ROLE_STATS } from './ai.js';
 import { createModule } from './modules.js';
 
@@ -59,8 +60,20 @@ export function holdRefusal(target, anchored = false) {
   return anchored ? 'fast' : null;
 }
 
-/** The share of the way to its hold point a clamped ship is reeled this step: about all of it over the clamp's `reel`. */
+/** The share of the way to its hold point a held ship is reeled this step: about all of it over the hold's `reel`. */
 export const reelShare = (dt, reel) => 1 - Math.exp((-4 * dt) / reel);
+
+const _hold = new Vector3();
+
+/**
+ * A held ship reeled toward its hold point before `holder`'s nose (`fwd`, a unit vector), CLAMP_GAP beyond both hulls,
+ * about all the way in over `reel`: your tractor clamp's hold (see world.js holdClamped) and a Tether's (stepTethers).
+ * Its own flight is left as it is.
+ */
+export function reelIn(held, holder, fwd, dt, reel) {
+  _hold.copy(holder.flight.position).addScaledVector(fwd, holder.radius + held.radius + CLAMP_GAP);
+  held.flight.position.lerp(_hold, reelShare(dt, reel));
+}
 
 /** A mortar strike's shells: how high above their spots they start, how long they fall, and the gap between them. */
 export const STRIKE_HEIGHT = 240;
