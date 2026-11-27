@@ -78,6 +78,29 @@ pushes.
 - Won when the courier is destroyed. Lost when it jumps: its escort stays to be destroyed.
 - Found in rival territory, borders and open space.
 
+## The sector mix (the owner's, 2026-11-26)
+
+The owner set how a run's sectors split, with the war deciding around it:
+
+| Kind | Share | What it is |
+|---|---|---|
+| **Solo** | about 40% | Your ship against whoever holds the space. |
+| **Squadron** | about 30% | You with a few wingmen (your squadron, when the war's lands), attacking into rival space or defending your own. |
+| **The rest** | about 30% | Objective sectors (escort, defend, intercept), capital raids and fleet battles. |
+
+- These are the shares over a run with the front line in the middle. **The war ultimately decides the split** (the
+  owner's): the line's position shifts it within bounds (my call for the bounds: no kind below half or above one and a
+  half times its share), and decides whether a squadron sector is an attack (line pushed forward) or a defence (pushed
+  back).
+- This replaces sides PR 3's rule that wingmen come only in your own territory: a squadron sector can be in rival
+  space. Front-line sizing (more enemies when wingmen fly with you) applies to every squadron sector.
+- The objective odds above ("one or two in a run") give way to this table: the rest's 30% is shared among objectives,
+  raids and fleet battles, with fleet battles and raids keeping the rarity their own designs set and objectives
+  filling the remainder.
+- Sectors 1 and 2 stay solo, so a run opens simply.
+- It is a change to the route's draw (`src/sim/territory.js`, `routeCards`), built as its own small PR after the war's
+  first PR and Bloom space have merged, since both edit that draw. The harness is re-measured over the new mix.
+
 ## Goals
 
 - Three sectors that play differently from a wave sector and from each other: protect something moving, protect
