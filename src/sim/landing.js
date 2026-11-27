@@ -16,6 +16,7 @@ import { arriving } from './hyperspace.js';
 import { statsFor } from './arsenal.js';
 import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
+import { SHIPS, SHIP_IDS, armedLoadout, ownsShip, shipStats } from './progress.js';
 
 /**
  * The fastest a mouth can be crossed to land, against the capital: above the fastest full cruise of any ship with its
@@ -35,6 +36,8 @@ export const LAUNCH_GUARD = 2;   // …and nothing can hurt you for this long
 
 /** Rearm's flat price, before the scaling (see landingFactor). */
 export const REARM_PRICE = 60;
+/** A change of ship's flat fee, before the scaling, on top of the full repair of the ship you leave (see swapQuote). */
+export const SWAP_FEE = 150;
 const SECTOR_STEP = 0.08; // landing's prices grow this share of themselves a sector past the first…
 const VISIT_STEP = 0.5;   // …and this share each landing in the sector past the first
 const ROUNDING = 1e-9;    // a price is rounded up, past this float error
@@ -122,6 +125,77 @@ export function rearmAboard(run, sim, progress) {
   return { ok: true, run: { ...pay(run, price), took }, consumables, price };
 }
 
+/** The kinds `loadout` (armed) carries on a ship with `kinds` kind slots, in order: as launchCarry takes them. */
+const kindsOf = (loadout, kinds) => loadout.consumables.slice(0, kinds).filter((id) => id !== null);
+
+/**
+ * A refit aboard, the run's part (the sim's is sim.refit): the run's own loadout of the ship flown becomes `picked`
+ * (as the loadout screen saves it), never the saved one. When its consumable kinds change, a kind taken out goes back
+ * to the stock (off what the run took) and a kind put in comes aboard empty, for Rearm to restock: a refit is free and
+ * never a Rearm. `{ run, loadout, consumables }`: the run, `picked` armed, the carry. Nothing passed in is changed.
+ */
+export function refitAboard(run, sim, progress, picked) {
+  const ship = sim.ship, loadout = armedLoadout(progress, picked, ship.id), next = { ...run, loadouts: { ...run.loadouts, [ship.id]: picked } };
+  const kinds = kindsOf(loadout, ship.carry.kinds);
+  if (kinds.join() === kindsOf(sim.loadout, ship.carry.kinds).join()) return { run: next, loadout, consumables: copyCarry(sim.player.consumables) };
+  const took = { ...run.took };
+  for (const c of sim.player.consumables) if (!kinds.includes(c.id)) took[c.id] = (took[c.id] ?? 0) - c.count;
+  const consumables = kinds.map((id) => ({ id, count: sim.player.consumables.find((c) => c.id === id)?.count ?? 0 }));
+  return { run: { ...next, took }, loadout, consumables };
+}
+
+/**
+ * The run's own loadout of the ship flown when it is not what the ship is armed with (picked on the pause screen in
+ * flight, waiting for the next sector), or null. Landing fits it (main.js enterBay, a refit): aboard, the loadout the
+ * dock shows is the one fitted.
+ */
+export function pendingRefit(run, sim, progress) {
+  const picked = run.loadouts[run.ship] ?? null;
+  return JSON.stringify(armedLoadout(progress, picked, run.ship)) === JSON.stringify(sim.loadout) ? null : picked;
+}
+
+/**
+ * A change of ship's quote, to ship `id`: its `price`, the full repair of the ship you leave at this landing's rates
+ * (what its missing hull would cost, see repairQuote) and SWAP_FEE times the landing factor; and the `reason` it is
+ * refused, or null: 'ship' for a ship you do not own or the one flown, 'swapped' once the ship has changed on this
+ * landing, 'credits' short of the whole price (it is never paid in part).
+ */
+export function swapQuote(run, sim, progress, id) {
+  const price = repairQuote(run, sim, progress).toFull + Math.round(SWAP_FEE * factorOf(sim));
+  const reason = !ownsShip(progress, id) || id === sim.ship.id ? 'ship'
+    : sim.player.landing?.swapped ? 'swapped'
+      : affords(run, sim, progress, price) ? null : 'credits';
+  return { price, reason };
+}
+
+/**
+ * A change of ship aboard, the run's part (the sim's is sim.changeShip): `{ ok: true, run, ship, loadout,
+ * consumables }`, the run with its price paid and flying ship `id`, that ship as it flies (shipStats), the run's own
+ * loadout of it armed, and the carry rebuilt for its kinds: what the ship you leave carried goes back to the stock and
+ * each of its kinds is taken from the stock, less what the run has taken, up to its carry, as at launch (free, added
+ * to what the run took). Or `{ ok: false, reason }` (see swapQuote). Nothing passed in is changed.
+ */
+export function swapAboard(run, sim, progress, id) {
+  const { price, reason } = swapQuote(run, sim, progress, id);
+  if (reason) return { ok: false, reason };
+  const ship = shipStats(progress, id), loadout = armedLoadout(progress, run.loadouts[id] ?? null, id);
+  const took = { ...run.took };
+  for (const c of sim.player.consumables) took[c.id] = (took[c.id] ?? 0) - c.count;
+  const consumables = kindsOf(loadout, ship.carry.kinds).map((kind) => {
+    const count = Math.min(ship.carry.each, Math.max(0, (progress.stock[kind] ?? 0) - (took[kind] ?? 0)));
+    took[kind] = (took[kind] ?? 0) + count;
+    return { id: kind, count };
+  });
+  return { ok: true, run: { ...pay(run, price), ship: id, took }, ship, loadout, consumables };
+}
+
+/** A ship's card in the bay: changing to it with its price, or why it can't be had. */
+function swapLabel(id, { price, reason }) {
+  const name = `Change to the ${SHIPS[id].name}`;
+  if (reason === 'swapped') return `${name} · changed on this landing`;
+  return `${name} · ${price} cr${reason === 'credits' ? ' · not enough credits' : ''}`;
+}
+
 /** Rearm's label: what it takes, naming its full price when that is less; or that there is nothing to rearm. */
 function rearmLabel(full, price, disabled) {
   if (disabled) return 'Rearm · fully armed';
@@ -138,8 +212,10 @@ function repairLabel(q) {
 /**
  * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); Repair with its `price` to full, its `label` (see
  * repairLabel) and whether it is `disabled` (nothing to mend, no point affordable); Rearm with the `price` it takes
- * (see rearmCharge), whether it is `disabled` (nothing to refill or restock) and its label (see rearmLabel); and the fight's `strip`: the `enemies`
- * left (a host's parts counted with it) and your `allies` out (the wing and a distress call's freighter).
+ * (see rearmCharge), whether it is `disabled` (nothing to refill or restock) and its label (see rearmLabel); a card
+ * for each other ship you own (`ships`: its `id`, its `label` with its price, see swapQuote, and whether it is
+ * `disabled`), in the fleet's order; and the fight's `strip`: the `enemies` left (a host's parts counted with it) and
+ * your `allies` out (the wing and a distress call's freighter).
  */
 export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
@@ -148,6 +224,10 @@ export function bayModel(run, sim, progress) {
     wallet: spendable(run, sim, progress),
     repair: { price: q.toFull, disabled: q.missing === 0 || q.points === 0, label: repairLabel(q) },
     rearm: { price, disabled: fullyArmed, label: rearmLabel(rearmPrice(sim), price, fullyArmed) },
+    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && ownsShip(progress, id)).map((id) => {
+      const quote = swapQuote(run, sim, progress, id);
+      return { id, label: swapLabel(id, quote), disabled: quote.reason !== null };
+    }),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e)).length,
       allies: sim.wing.filter((w) => w.alive).length + (sim.freighter?.alive ? 1 : 0),

@@ -820,3 +820,23 @@ it), and add new deferred findings here in the PR that defers them.
   - Untested in the sim: the calls' `'phase'` refusal, the Talons' fallback to the enemy nearest you, the Needles on
     mines, the barrier letting a blade through, one fighter coming with room for one, and the aegis draining by the
     shield matchup.
+
+## Landing, PR 2 (loadout and ship changes aboard, mastery by sector)
+
+- Owner to try on the bench build: buy a second ship, launch, Shift+H, land; in the bay panel try Loadout (a refit,
+  free, at once; what you fit comes aboard empty) and the ship card (once per landing, the full repair of the ship you
+  leave plus 150, scaled). Check the mesh swap, the dock over the view while the fight runs on, and the frame rate.
+- Owner's call (my ruling): the pause screen's Loadout now edits the run's loadout only (still applying at the next
+  sector, or now on landing), no longer the saved one, so that mid-run the dock has one rule. If you want pause-screen picks saved for later
+  runs again, it would have to write both, which reintroduces the special case.
+- Owner's call (my ruling): refitted gear arrives spent (empty or cooling down) so a free refit is never a free Rearm.
+- The bay panel closes while the dock's Loadout tab is open aboard, so the fight's strip is out of view then; the HUD
+  behind the dock is dimmed by its backdrop.
+- The dock's kind cards say Held: N from the whole stock, not the stock less what the run has taken; Rearm restocks
+  from the latter.
+- What landing pays (repair, rearm, a change of ship) shows in the run summary as Warp shop, since it is the same
+  spent (PR 1). A label of its own, or Spent aboard, would read better.
+- The debug sector restart (`restartSector`) rebuilds from the run as it entered the sector, but a refit or a change
+  of ship made in that sector stays in `run.loadouts` and `run.ship`, so a restart after one starts in the refitted or
+  changed ship. Debug only; a fix would snapshot both on entering, as the stock is.
+

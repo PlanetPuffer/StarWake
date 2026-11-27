@@ -170,6 +170,44 @@ test("the Shop's side card switches sides: it asks main.js, which saves and refr
   assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Rank 0 · 0 standing · rank 1 at 10'), 'the standing shows on its card');
 });
 
+/** A dock with a gunship owned besides the Wayfarer (the hangar's selected ship), open mid-run on the Loadout tab flying `ship`. */
+function openFlying(ship, { aboard = false, carrying = [] } = {}) {
+  const root = new FakeElement('aside');
+  const picks = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: () => picks.push('resume'), onLoadout: (l) => picks.push(l) });
+  const base = { ...startingProgress(1), side: 'compact', stock: { decoy: 4 } };
+  const progress = { ...base, fleet: { ...base.fleet, gunship: { tracks: base.fleet.wayfarer.tracks, secondarySlots: 2, moduleSlots: 1 } }, items: { ...base.items, scatter: 1 } };
+  const loadouts = { wayfarer: { primary: { id: 'pulse', level: 1 } }, gunship: { primary: { id: 'scatter', level: 1 }, secondarySlots: 2 } };
+  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: { defeated: {}, elites: {} } });
+  return { root, dock, picks };
+}
+
+test('mid-run the Loadout tab is the ship the run flies, not the hangar\'s selected one, and a pick changes its loadout', () => {
+  const { root, picks } = openFlying('gunship');
+  assert.equal(root.querySelector('.dock-band').querySelector('.sheet-name').textContent, 'Gunship');
+  assert.equal(root.querySelectorAll('.dock-pin').filter((b) => b.dataset.group === 'secondary').length, 2, "the gunship's two secondary slots");
+  const pulse = root.querySelectorAll('.card').find((c) => c.dataset.act === 'pick' && c.dataset.group === 'primary' && c.dataset.id === 'pulse');
+  pulse.click();
+  assert.deepEqual([picks.at(-1).primary, picks.at(-1).secondarySlots], [{ id: 'pulse', level: 1 }, 2], "the gunship's loadout, picked");
+  assert.match(root.querySelector('.dock-note').textContent, /this run/i);
+});
+
+test('aboard, the consumable kinds can be changed as between runs, each showing what is carried; Back to the bay resumes', () => {
+  const { root, picks } = openFlying('wayfarer', { aboard: true, carrying: [] });
+  const kinds = root.querySelectorAll('.card').filter((c) => c.dataset.act === 'slot' && c.dataset.group === 'consumable');
+  assert.ok(kinds.length > 0 && kinds.every((k) => !k.disabled), 'the kind slots are open aboard');
+  kinds[0].click();
+  root.querySelectorAll('.card').find((c) => c.dataset.act === 'pick' && c.dataset.group === 'consumable' && c.dataset.id === 'decoy').click();
+  assert.deepEqual(picks.at(-1).consumables, ['decoy', null, null, null]);
+  assert.match(root.querySelector('.dock-note').textContent, /Rearm/);
+  const back = root.querySelector('.dock-launch');
+  assert.equal(back.textContent, 'Back to the bay');
+  back.click();
+  assert.equal(picks.at(-1), 'resume');
+  const paused = openFlying('wayfarer');
+  assert.ok(paused.root.querySelectorAll('.card').filter((c) => c.dataset.act === 'slot' && c.dataset.group === 'consumable').every((k) => k.disabled), 'from the pause screen they stay fixed');
+});
+
 test("the Loadout tab has the flown side's ability slot: its pin, its owned abilities and Empty; a pick is saved for that side", () => {
   const root = new FakeElement('aside');
   const saved = [];

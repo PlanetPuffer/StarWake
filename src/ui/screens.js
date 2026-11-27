@@ -24,8 +24,8 @@ export function controlKeys() {
 
 /**
  * The run summary's rows, label and value, in the order the screen lists them: the credits are the net, what the run
- * earned less what the warp shop was paid, so they may be below 0; last, the mastery it earned its ship and the
- * standing it earned its side, if any.
+ * earned less what the warp shop was paid, so they may be below 0; last, the mastery it earned each ship it flew (in
+ * the order they earned it) and the standing it earned its side, if any.
  */
 export function summaryRows(s) {
   const rows = [
@@ -42,8 +42,7 @@ export function summaryRows(s) {
   if (s.fromRescues > 0) rows.push(['From rescues', signedText(s.fromRescues)]);
   if (s.spent > 0) rows.push(['Warp shop', signedText(-s.spent)]);
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
-  const m = s.mastery;
-  if (m) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
+  for (const m of s.mastery) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
   const st = s.standing;
   if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `rank ${st.rank} reached` : `${st.points} points`}`]);
   return rows;
@@ -143,7 +142,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
       face('sides', 'CHOOSE A SIDE', 'Free to switch in the dock between runs · everything you own is shared');
     },
     showPause() {
-      face('pause', 'PAUSED', 'Loadout changes apply at the next sector');
+      face('pause', 'PAUSED', 'Loadout changes apply at the next sector, or when you land');
     },
     showSummary(s) {
       summaryList.replaceChildren();

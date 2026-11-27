@@ -90,7 +90,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -712,7 +712,7 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
-    ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
+    ship, // the ship flown (see progress.js shipStats), changed aboard (see changeShip): what a warp mends of it is read from here (see run.js advanceRun)
     raiders, // the holder: the side the raider roles fly for but where a wave plans another (see createSim)
     territory, // who holds the sector (see territory.js), or null
     fieldMax, // the enemies that may fly at once here (see createSim)
@@ -775,6 +775,7 @@ export function createSim({
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
+    leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
@@ -878,6 +879,17 @@ export function createSim({
     /** Launch from the bay the player is aboard (see launch): false unless aboard. */
     launch() {
       return launch();
+    },
+    /** Refit aboard with `loadout` (armed), carrying `consumables` (see refitAboard): false unless aboard. */
+    refit(loadout, consumables) {
+      return refitAboard(loadout, consumables);
+    },
+    /**
+     * Change to ship `next` (shipStats') aboard, armed with `loadout` and carrying `consumables` (see changeShip): false
+     * unless aboard, or once the ship has changed on this landing. Its price is the run's (see landing.js swapAboard).
+     */
+    changeShip(next, loadout, consumables) {
+      return changeShip(next, loadout, consumables);
     },
     /**
      * Rearm the player aboard: every secondary full of charges, every module and the side ability ready (one still
@@ -1129,7 +1141,7 @@ export function createSim({
   const untouchable = () => sim.invincible || sheltered();
   /** No hit lands on the player: untouchable, or out of phase after a blink (see abilities.js phased). */
   const unhit = () => untouchable() || phased(player.ability);
-  armLoadout();
+  armLoadout(sector?.hull ?? null, sector?.slot ?? 0);
   if (terrain) {
     const f = player.flight;
     f.throttle = START_THROTTLE;
@@ -1345,11 +1357,12 @@ export function createSim({
   }
 
   /**
-   * Arm `sim.loadout` at the sector start: the primary; the hull (full, or as carried over) and a full shield; the
-   * secondaries with full charges, selecting the carried-over slot if it is filled (else the first weapon); and
-   * the modules, ready. The hull's hit cap, the shield's wait, the secondaries' and the modules' numbers are the ship's.
+   * Arm `sim.loadout` on `ship` (at the sector start, and aboard: see refitAboard): the primary; the hull (full, or
+   * `hull` when given) and a full shield; the secondaries with full charges, selecting secondary slot `slot` if it is
+   * filled (else the first weapon); and the modules and the side ability, ready. The hull's hit cap, the shield's wait,
+   * the secondaries' and the modules' numbers are the ship's.
    */
-  function armLoadout() {
+  function armLoadout(hull, slot) {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
     player.primary = createPrimary(primary.id, primary.level);
     const s = shieldFor(shield, tuning);
@@ -1360,11 +1373,10 @@ export function createSim({
       regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1), hitCap: ship.hitCap,
     });
     player.regenRate = player.dmg.regenRate; // with no module running (see stepModules: Steady supply)
-    if (sector && sector.hull != null) player.dmg.hull = Math.min(sector.hull, player.dmg.hullMax);
+    if (hull !== null) player.dmg.hull = Math.min(hull, player.dmg.hullMax);
     player.novaArmed = true;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
     player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot, secondaryStats(s.id, s.level, ship))] : []));
-    const slot = sector?.slot ?? 0;
     player.selected = Math.max(0, player.secondaries.findIndex((w) => w.slot === slot));
     const { moduleSlots, modules } = sim.loadout;
     player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot, moduleStats(m.id, m.level, ship))] : []));
@@ -4976,7 +4988,7 @@ export function createSim({
       }
       const from = toLocal(cap, f.position, new Vector3());
       const ease = glideEase(rel.length(), from.distanceTo(deckLocal(bay, player.radius, _dock, _dockTurn)));
-      player.landing = { cap, bay, phase: 'glide', t: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()) };
+      player.landing = { cap, bay, phase: 'glide', t: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()), swapped: false }; // swapped: the ship changed on this landing
       sim.landings++;
       cancelHolds();
       for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.latch?.host === player) shed(e); // yours only
@@ -5002,6 +5014,76 @@ export function createSim({
       l.phase = 'aboard';
       emit({ type: 'landed', capital: cap.id });
     }
+  }
+
+  /**
+   * Arm the player aboard with `loadout` (armed) on `next` (the ship flown, or the one changed to), carrying
+   * `consumables` (a copy kept; the selection moved on if its kind has none): the ship's flight numbers and look
+   * renewed (the view rebuilds its mesh on the `refit` event), the hull `hull` (null: full) and the shield full, every
+   * item ready. The secondary selected stays selected while it is fitted, and the consumable kind while it is carried.
+   */
+  function armAboard(next, loadout, consumables, hull) {
+    const slot = player.secondaries[player.selected]?.slot ?? 0;
+    const kind = player.consumables[player.pick]?.id;
+    ship = next; // the closure's ship: every rule of the flown ship reads it
+    sim.ship = next;
+    sim.loadout = loadout;
+    refreshPlayerParams(false);
+    const look = playerLook(next, loadout);
+    Object.assign(player, { plan: look.plan, palette: look.palette, radius: look.plan.radius, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
+    armLoadout(hull, slot);
+    player.consumables = copyCarry(consumables);
+    const at = player.consumables.findIndex((c) => c.id === kind);
+    player.pick = cleanPick(player.consumables, at >= 0 ? at : player.pick);
+    emit({ type: 'refit', id: player.id });
+  }
+
+  /** Secondary or module `item` as it was fitted in its slot before a refit (one of `before`, see refitAboard), or null. */
+  const fittedBefore = (before, item) => before.find((b) => b.slot === item.slot && b.id === item.id && b.level === item.level) ?? null;
+
+  /**
+   * A refit aboard (the landing design's §2): the same ship re-armed with `loadout`, carrying `consumables`. What
+   * stays in its slot is the same item as before, all its state kept (a secondary's charges, a module's run and
+   * cooldown, the ability's clamp or strike in flight, a Shade window); what is newly fitted arrives spent (a secondary
+   * empty, a module or the ability cooling down from the start), so a refit is never a Rearm; a module or the ability
+   * taken out while running ends, said as any end is. The hull stays as it is, the shield and the boost no fuller than
+   * they were. False unless aboard.
+   */
+  function refitAboard(loadout, consumables) {
+    if (player.landing?.phase !== 'aboard') return false;
+    const { secondaries, modules, ability, dmg, flight, shade } = player;
+    const boost = flight.boost;
+    for (const m of modules) {
+      const kept = loadout.modules.slice(0, loadout.moduleSlots)[m.slot]?.id === m.id;
+      if (!kept && endModule(m)) announce(m, false);
+    }
+    if (ability?.active > 0 && loadout.abilities?.[ship.side]?.id !== ability.id) endAbility();
+    armAboard(ship, loadout, consumables, dmg.hull);
+    player.dmg.shield = Math.min(player.dmg.shield, dmg.shield);
+    player.secondaries = player.secondaries.map((s) => fittedBefore(secondaries, s) ?? Object.assign(s, { charges: 0 }));
+    player.modules = player.modules.map((m) => fittedBefore(modules, m) ?? Object.assign(m, { cooldown: m.stats.cooldown }));
+    const a = player.ability;
+    if (a) player.ability = ability?.id === a.id && ability.level === a.level ? ability : Object.assign(a, { cooldown: a.stats.cooldown });
+    player.shade = shade;
+    flight.boost = Math.min(boost, playerParams.boostMax);
+    return true;
+  }
+
+  /**
+   * A change of ship aboard (the landing design's §2), once per landing: `next` flown from here, armed with `loadout`
+   * and carrying `consumables`, fully armed at full shield and full hull, or the hull it was left with earlier in this
+   * sector (`sim.leftAboard`, where the ship you leave is kept as you leave it). Whatever ran on the ship you leave
+   * ends. False unless aboard or once the ship has changed on this landing.
+   */
+  function changeShip(next, loadout, consumables) {
+    const l = player.landing;
+    if (l?.phase !== 'aboard' || l.swapped) return false;
+    endModules();
+    sim.leftAboard[ship.id] = player.dmg.hull;
+    armAboard(next, loadout, consumables, Object.hasOwn(sim.leftAboard, next.id) ? sim.leftAboard[next.id] : null);
+    player.flight.boost = playerParams.boostMax;
+    l.swapped = true;
+    return true;
   }
 
   /** Launch from the bay the player is aboard (see flingOut). False unless aboard. */

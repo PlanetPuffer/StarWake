@@ -115,12 +115,17 @@ export function loadoutRows(loadout, tuning, ship) {
  * The Consumables row: one kind slot per kind `ship` carries (see progress.js shipStats), each with its kind (or
  * Empty) and a note. Between runs the note says how many you hold and how many a run will take (up to the ship's cap
  * of each), or that you hold none, so it is carried at 0. Mid-run (`carrying`, the run's carry) the row shows what is
- * carried and how many are left, whatever the loadout says: it is fixed for the run.
+ * carried and how many are left, whatever the loadout says: it is fixed from the pause screen. Aboard your capital
+ * (`aboard`), where the kinds can be changed, it shows the loadout's kinds, each with how many of it are carried.
  */
-export function consumableSlots(loadout, progress, ship, carrying = null) {
+export function consumableSlots(loadout, progress, ship, carrying = null, aboard = false) {
   const { kinds, each } = ship.carry;
   const empty = (slot) => ({ slot, id: null, name: 'Empty', note: '' });
   return Array.from({ length: kinds }, (_, slot) => {
+    if (aboard) {
+      const id = loadout.consumables[slot];
+      return id ? { slot, id, name: ITEMS[id].name, note: `Carrying ${carrying.find((c) => c.id === id)?.count ?? 0}` } : empty(slot);
+    }
     if (carrying) {
       const c = carrying[slot];
       return c ? { slot, id: c.id, name: ITEMS[c.id].name, note: `Carrying ${c.count}` } : empty(slot);

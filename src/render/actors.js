@@ -346,6 +346,21 @@ export function createActors(sim, root) {
       jets: jetsOf(ship),
     });
   }
+  /**
+   * Ship `id` refitted or changed aboard (the player's: see world.js armAboard): its mesh built again from its plan,
+   * in the same entry, so it keeps its place in the draw order (the player's first: its jets always find room).
+   */
+  function refitShip(id) {
+    const entry = ships.get(id);
+    if (!entry) return;
+    group.remove(entry.mesh);
+    entry.mesh.userData.dispose();
+    entry.mesh = buildShipMesh(entry.ship.plan, entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship) });
+    entry.mesh.position.copy(entry.ship.flight.position);
+    entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
+    group.add(entry.mesh);
+    entry.jets = jetsOf(entry.ship);
+  }
   function removeShip(id) {
     const entry = ships.get(id);
     if (!entry) return;
@@ -361,6 +376,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
+      case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': effects.warpFlash(ev.pos); break; // an ally leaves
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);

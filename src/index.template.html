@@ -303,7 +303,9 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-strip { padding: 12px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
 .bay-jobs { display: grid; gap: 8px; padding: 12px 20px 4px; }
 .bay-job { text-align: left; padding: 12px 14px; }
-.bay-box .dock-note { padding: 0 20px; }
+.bay-ships { padding-top: 4px; }
+.bay-ships:empty { display: none; } /* no other ship owned */
+.bay-box .dock-note { padding: 0 20px 12px; }
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {
   --accent: var(--hull); --accent-dim: rgba(255, 178, 74, 0.34); --accent-wash: rgba(255, 178, 74, 0.06);

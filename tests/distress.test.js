@@ -615,7 +615,7 @@ test('the radar shows the freighter in the ally colour at any range, held in at 
 test("the run summary shows what saved freighters paid, apart from the twists'", () => {
   const rows = summaryRows({
     score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 854,
-    fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, fromRescues: 200, spent: 0, assisted: false,
+    fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, fromRescues: 200, spent: 0, assisted: false, mastery: [],
   });
   assert.deepEqual(rows.slice(-2), [['From chips', '+20'], ['From rescues', '+200']]);
   assert.equal(mergeSummary({ fromRescues: 200 }).fromRescues, 200);

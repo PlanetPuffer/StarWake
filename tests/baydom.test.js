@@ -13,6 +13,7 @@ const model = (over = {}) => ({
   repair: { label: 'Repair · 120 cr', disabled: false },
   rearm: { label: 'Rearm · 60 cr', price: 60, disabled: false },
   strip: { enemies: 5, allies: 2 },
+  ships: [],
   ...over,
 });
 
@@ -20,7 +21,10 @@ function openBay() {
   const calls = [];
   const root = new FakeElement('aside');
   root.hidden = true;
-  const bay = createBay(root, { onRepair: () => calls.push('repair'), onRearm: () => calls.push('rearm'), onLaunch: () => calls.push('launch') });
+  const bay = createBay(root, {
+    onRepair: () => calls.push('repair'), onRearm: () => calls.push('rearm'), onLaunch: () => calls.push('launch'),
+    onLoadout: () => calls.push('loadout'), onSwap: (id) => calls.push(`swap:${id}`),
+  });
   bay.open(model());
   const act = (a) => root.querySelector(`[data-act="${a}"]`);
   return { root, bay, calls, act };
@@ -50,6 +54,34 @@ test('its buttons ask main.js to repair, rearm and launch; closing it launches; 
   act('rearm').click();
   assert.equal(calls.length, 4);
   assert.equal(act('rearm').disabled, true);
+});
+
+test('Loadout opens the refit; a card per other ship you own asks to change to it, unless it is disabled', () => {
+  const { root, bay, calls, act } = openBay();
+  act('loadout').click();
+  assert.deepEqual(calls, ['loadout']);
+  assert.equal(root.querySelectorAll('[data-act="swap"]').length, 0, 'no other ship: no card');
+  const ships = [{ id: 'gunship', label: 'Change to the Gunship · 300 cr', disabled: false }, { id: 'nightjar', label: 'Change to the Nightjar · 300 cr · not enough credits', disabled: true }];
+  bay.update(model({ ships }));
+  const cards = root.querySelectorAll('[data-act="swap"]');
+  assert.deepEqual(cards.map((c) => [c.textContent, c.disabled]), ships.map((s) => [s.label, s.disabled]));
+  cards[0].click();
+  cards[1].click();
+  assert.deepEqual(calls, ['loadout', 'swap:gunship']);
+  cards[0].focus();
+  bay.update(model({ ships: [{ ...ships[0], label: 'Change to the Gunship · changed on this landing', disabled: true }, ships[1]] }));
+  assert.equal(root.querySelectorAll('[data-act="swap"]')[0], cards[0], 'the same cards, updated in place');
+});
+
+test('after a change of ship the focus goes to Launch, not lost with the card it was on', () => {
+  const { root, bay, act } = openBay();
+  bay.update(model({ ships: [{ id: 'gunship', label: 'Change to the Gunship · 300 cr', disabled: false }] }));
+  root.querySelector('[data-act="swap"]').focus();
+  bay.update(model({ ships: [{ id: 'wayfarer', label: 'Change to the Wayfarer · changed on this landing', disabled: true }] }));
+  assert.equal(document.activeElement, act('launch'), 'the cards made again');
+  root.querySelector('[data-act="swap"]').focus();
+  bay.update(model({ ships: [{ id: 'wayfarer', label: 'Change to the Wayfarer · changed on this landing', disabled: true }] }));
+  assert.equal(document.activeElement, act('launch'), 'a disabled card holds no focus');
 });
 
 test('the strip, read out as it changes, is written only when it changes, so a screen reader hears each change once', () => {

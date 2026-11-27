@@ -4,7 +4,7 @@
 // a price above what can be spent is refused (see spendable: landing spends mid-sector, see landing.js). Pure.
 import { createRng, hashSeed } from '../core/rng.js';
 import { CONSUMABLE_IDS } from './arsenal.js';
-import { PRICES, shipStats } from './progress.js';
+import { PRICES } from './progress.js';
 import { runCredits } from './run.js';
 import { addOne, carryRefusal, copyCarry } from './consumables.js';
 
@@ -73,7 +73,7 @@ export const pay = (run, price) => ({ ...run, spent: run.spent + price });
 export function offerRefusal(run, sim, progress, id) {
   const offer = warpOffers(run).find((o) => o.id === id);
   if (!offer) return 'unknown';
-  return carryRefusal(sim.player.consumables, id, shipStats(progress).carry)
+  return carryRefusal(sim.player.consumables, id, sim.ship.carry)
     ?? (affords(run, sim, progress, offer.price) ? null : 'credits');
 }
 
@@ -99,6 +99,6 @@ export function buyOffer(run, sim, progress, id) {
   const reason = offerRefusal(run, sim, progress, id);
   if (reason) return { ok: false, reason };
   const consumables = copyCarry(sim.player.consumables);
-  addOne(consumables, id, shipStats(progress).carry);
+  addOne(consumables, id, sim.ship.carry);
   return { ok: true, run: pay(run, warpPrice(id)), consumables };
 }

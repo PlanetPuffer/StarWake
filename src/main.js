@@ -17,14 +17,14 @@ import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
-import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
-import { GLIDE_TIME, bayModel, rearmAboard, repairAboard } from './sim/landing.js';
+import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -140,7 +140,7 @@ function saveProgress() {
   storage.set('progress', progress);
 }
 
-/** The flown ship's loadout (the ship is fixed for a run, so mid-run this is the run's). */
+/** The hangar's selected ship's saved loadout: the one behind the dock, and the one a run launches with (mid-run the run carries its own). */
 const flownLoadout = () => loadouts[progress.ship];
 
 /** Give every owned ship a loadout (a ship just bought starts on the default) and save them. */
@@ -168,12 +168,13 @@ function showBackdrop(seed = randomSeed()) {
 }
 
 /**
- * Build the run's current sector (its leg, in a planet sector), armed from what you own, carrying what the run
- * carries (see sectorOptions); `biome` replaces the descent planet's (debug). The orbit leg arrives
- * unannounced: its boss warning speaks for it.
+ * Build the run's current sector (its leg, in a planet sector) in the run's ship with the run's own loadout of it,
+ * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
+ * (debug). The orbit leg arrives unannounced: its boss warning speaks for it.
  */
 function buildSector({ biome } = {}) {
-  show(createSim({ tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
+  const loadout = armedLoadout(progress, run.loadouts[run.ship] ?? null, run.ship);
+  show(createSim({ tuning, loadout, ship: shipStats(progress, run.ship), ...sectorOptions(run, { biome }) }));
   if (sim.terrain || run.leg !== 'orbit') hud.message(arrivalText(sim), ARRIVE_TIME);
 }
 
@@ -482,18 +483,22 @@ function stopPlaying() {
   audio.suspend();
 }
 
-/** Pause, in flight or aboard (the bay panel closes under the pause screen and opens again on Resume). */
+/** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
 function pause() {
   if (mode !== 'playing' && mode !== 'aboard') return;
   bay.close();
+  if (dock.isOpen) dock.close();
   setMode('paused');
   stopPlaying();
   screens.showPause();
 }
 
+/** Whether the player is landed in a bay (aboard, whatever screen is over it). */
+const landed = () => sim.player.landing?.phase === 'aboard';
+
 /** Fly on: in flight with the mouse locked, or, landed, aboard with the bay panel open. */
 function play() {
-  const aboard = sim.player.landing?.phase === 'aboard';
+  const aboard = landed();
   setMode(aboard ? 'aboard' : 'playing');
   panel.close();
   screens.hide();
@@ -505,10 +510,13 @@ function play() {
 }
 
 /**
- * Landed in a bay of your side's capital: the bay panel opens over the view out of the bay and the fight runs on. The
- * mode changes before the mouse is let go, so losing the lock pauses nothing.
+ * Landed in a bay of your side's capital: the bay panel opens over the view out of the bay and the fight runs on, the
+ * loadout picked on the pause screen since the sector began fitted (see landing.js pendingRefit). The mode changes
+ * before the mouse is let go, so losing the lock pauses nothing.
  */
 function enterBay() {
+  const pending = pendingRefit(run, sim, progress);
+  if (pending !== null) refit(pending);
   setMode('aboard');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -520,6 +528,7 @@ function thrownOut() {
   hud.message('CAPITAL BREAKING UP · LAUNCHED', 2.5);
   if (mode !== 'aboard') return; // still gliding in: flying already
   bay.close();
+  if (dock.isOpen) dock.close(); // refitting when it came
   play();
 }
 
@@ -549,6 +558,47 @@ function rearmInBay() {
   bay.update(bayModel(run, sim, progress));
 }
 
+/** What the dock's Encounters tab counts mid-run: what this run has destroyed so far (banked when the run ends). */
+const soFar = () => ({ defeated: addCounts(run.defeated, sim.defeated), elites: addCounts(run.elites, sim.elites) });
+
+/** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
+function openBayLoadout() {
+  bay.close();
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: soFar() });
+}
+
+/** From the dock aboard, back to the bay panel. */
+function backToBay() {
+  dock.close();
+  bay.open(bayModel(run, sim, progress));
+}
+
+/**
+ * A refit aboard, free and at once: the run's own loadout of its ship becomes `picked` and the sim re-arms (see
+ * landing.js refitAboard and world.js refit). Saved loadouts are untouched. Whether it was made (only aboard).
+ */
+function refit(picked) {
+  const r = refitAboard(run, sim, progress, picked);
+  if (!sim.refit(r.loadout, r.consumables)) return false;
+  run = r.run;
+  return true;
+}
+
+/** A pick in the dock aboard (from the bay panel's Loadout, or the pause screen's while landed): a refit, the dock redrawn. */
+function refitInBay(picked) {
+  if (refit(picked)) dock.refresh(progress, run.loadouts, sim.player.consumables);
+}
+
+/** Change ship aboard: the run pays and flies ship `id` from here (see landing.js swapAboard and world.js changeShip). */
+function swapInBay(id) {
+  const r = swapAboard(run, sim, progress, id);
+  if (!r.ok || !sim.changeShip(r.ship, r.loadout, r.consumables)) return;
+  run = r.run;
+  hud.message(`${SHIPS[id].name.toUpperCase()} · READY`, 1.5);
+  audio.repair();
+  bay.update(bayModel(run, sim, progress));
+}
+
 /** Into the dock between runs; a save with no side yet chooses one first (see sides.js). */
 function openHangar() {
   if (!progress.side) {
@@ -571,7 +621,7 @@ function takeSide(id) {
 /** Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks). */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side);
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts);
   buildSector();
   play();
 }
@@ -795,7 +845,7 @@ function debugArena() {
 function debugFill() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  const { kinds, each } = shipStats(progress).carry;
+  const { kinds, each } = sim.ship.carry;
   sim.player.consumables = CONSUMABLE_IDS.slice(0, kinds).map((id) => ({ id, count: each }));
   sim.player.pick = 0;
   hud.message('CONSUMABLES FILLED', 1.2);
@@ -885,7 +935,9 @@ function debugKey(e) {
   }
 }
 
-const bay = createBay(document.getElementById('landing-bay'), { onRepair: repairInBay, onRearm: rearmInBay, onLaunch: launchFromBay });
+const bay = createBay(document.getElementById('landing-bay'), {
+  onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay, onLaunch: launchFromBay,
+});
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
 
@@ -913,8 +965,8 @@ const screens = createScreens(document.getElementById('screen'), {
 
 /**
  * The dock: the screen between runs (Shop, Loadout and Encounters), and over the pause screen mid-run (Loadout and
- * Encounters; the shop is closed). A slot pick is saved at once; mid-flight it waits for the next sector, so a trip to
- * the pause screen never swaps or refills weapons.
+ * Encounters; the shop is closed). A slot pick is saved at once; mid-flight it waits for the next sector or a landing,
+ * so a trip to the pause screen never swaps or refills weapons; landed, it is a refit at once.
  */
 const dock = createDock(document.getElementById('dock'), {
   tuning,
@@ -943,9 +995,13 @@ const dock = createDock(document.getElementById('dock'), {
     dock.refresh(progress, loadouts);
   },
   onLoadout(next) {
-    loadouts = { ...loadouts, [progress.ship]: next };
-    storage.set('loadouts', loadouts);
-    if (mode === 'hangar') showBackdrop(sim.seed); // mid-run the change waits for the next sector
+    if (landed()) refitInBay(next);
+    else if (liveRun()) run = { ...run, loadouts: { ...run.loadouts, [run.ship]: next } }; // the run's own; it waits for the next sector
+    else {
+      loadouts = { ...loadouts, [progress.ship]: next };
+      storage.set('loadouts', loadouts);
+      showBackdrop(sim.seed);
+    }
   },
   onReset() {
     progress = resetProgress(progress, randomSeed()); // the encounters and mastery are kept
@@ -957,20 +1013,23 @@ const dock = createDock(document.getElementById('dock'), {
   },
   onLaunch: launch,
   onResume() {
-    dock.close();
-    play();
+    if (mode === 'aboard') backToBay();
+    else {
+      dock.close();
+      play();
+    }
   },
 });
 
 /**
- * The pause screen's Loadout: the dock on its Loadout tab, with the shop closed until the run ends. Its Encounters
- * count what this run has destroyed so far too (banked when the run ends).
+ * The pause screen's Loadout: the dock on its Loadout tab for the run's ship and its own loadouts, with the shop
+ * closed until the run ends; landed, a pick is a refit at once, as from the bay panel. Its Encounters count what this
+ * run has destroyed so far too (banked when the run ends).
  */
 function openLoadout() {
   if (mode !== 'paused') return;
   screens.hide();
-  const sofar = { defeated: addCounts(run.defeated, sim.defeated), elites: addCounts(run.elites, sim.elites) };
-  dock.open({ progress, loadouts, midRun: true, tab: 'loadout', carrying: sim.player.consumables, run: sofar });
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: landed(), tab: 'loadout', carrying: sim.player.consumables, run: soFar() });
 }
 screens.setQuality(gfx.quality);
 const soundToggle = createSoundToggle([...document.querySelectorAll('.sound-toggle')], () => setMuted(!audio.muted));
@@ -993,8 +1052,9 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
-  if (dock.isOpen && mode === 'paused') {
-    if (e.code === 'Escape') {
+  if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
+    if (e.code === 'Escape' && mode === 'aboard') pause(); // aboard, Esc pauses (the landing design's §1)
+    else if (e.code === 'Escape') {
       dock.close();
       screens.show();
     }

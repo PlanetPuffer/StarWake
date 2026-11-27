@@ -7,18 +7,25 @@ import { createRng } from '../src/core/rng.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
-  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, spent: 0, assisted: false, ...over,
+  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, spent: 0, assisted: false, mastery: [], ...over,
 });
 
 test('the run summary ends with the mastery the run earned its ship, and a rank reached', () => {
-  const line = (mastery) => summaryRows(summary({ mastery })).at(-1);
+  const line = (mastery) => summaryRows(summary({ mastery: [mastery] })).at(-1);
   assert.deepEqual(line({ ship: 'wayfarer', gained: 2, points: 11, rank: 1, reached: true }), ['Mastery · Wayfarer', '+2 · rank 1 reached']);
   assert.deepEqual(line({ ship: 'tendership', gained: 4, points: 14, rank: 1, reached: false }), ['Mastery · Tender', '+4 · 14 points']);
-  assert.deepEqual(line(null), ['From chips', '+20'], 'none earned: no line');
+  assert.deepEqual(summaryRows(summary()).at(-1), ['From chips', '+20'], 'none earned: no line');
+});
+
+test('a run flown in more than one ship shows the mastery of each that gained, in the order they gained it', () => {
+  const rows = summaryRows(summary({
+    mastery: [{ ship: 'gunship', gained: 2, points: 12, rank: 1, reached: false }, { ship: 'interceptor', gained: 3, points: 3, rank: 0, reached: false }],
+  })).slice(-2);
+  assert.deepEqual(rows, [['Mastery · Gunship', '+2 · 12 points'], ['Mastery · Interceptor', '+3 · 3 points']]);
 });
 
 test('the run summary ends with the standing the run earned its side, after the mastery', () => {
-  const mastery = { ship: 'wayfarer', gained: 2, points: 11, rank: 1, reached: true };
+  const mastery = [{ ship: 'wayfarer', gained: 2, points: 11, rank: 1, reached: true }];
   const rows = (standing) => summaryRows(summary({ mastery, standing })).slice(-2);
   assert.deepEqual(rows({ side: 'compact', gained: 2, points: 30, rank: 2, reached: true }), [['Mastery · Wayfarer', '+2 · rank 1 reached'], ['Standing · Meridian Compact', '+2 · rank 2 reached']]);
   assert.deepEqual(rows({ side: 'hegemony', gained: 3, points: 13, rank: 1, reached: false })[1], ['Standing · Corvane Hegemony', '+3 · 13 points']);

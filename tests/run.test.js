@@ -318,7 +318,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, frontsCleared: 0, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
-    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null,
+    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     entry: { kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0 },
   });
   const card = routeCards(run)[1];
@@ -327,6 +327,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
     sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0, twist: card.twist, territory: card.territory, arena: 1600, sectorScore: 1200,
     frontsCleared: run.territory.kind === 'yours' ? 1 : 0,
+    mastery: { wayfarer: 1 }, // the sector cleared, flown in the Wayfarer
     entry: { ...run.entry, kills: 5, chips: 25, hull: 60, slot: 1 },
   });
   assert.equal(advanceRun({ ...next, sector: 4, planet: true }, sectorSim(), first(next)).lastPlanet, 4, 'a planet sector flown is remembered');
@@ -350,7 +351,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
     fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false,
-    mastery: { ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }, standing: null,
+    mastery: [{ ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }], standing: null,
   });
   assert.equal(r.progress.credits, 720);
   assert.equal(r.progress.best, 3456);
@@ -390,6 +391,39 @@ test('a banked run gives its ship 1 mastery per sector cleared and 1 per boss do
   assert.deepEqual([r.progress.fleet, r.progress.ship], [progress.fleet, progress.ship], 'the fleet and the flown ship are untouched');
   const fresh = endRun(createRun(2, [], 'interceptor'), sim, startingProgress(1)).progress.mastery;
   assert.deepEqual(fresh, { interceptor: { points: 2, perks: [] } }, "a ship's first mastery");
+});
+
+test("a run carries its own copy of every ship's loadout from launch, none unless given", () => {
+  const saved = { wayfarer: { primary: { id: 'scatter', level: 1 } }, gunship: { primary: { id: 'rail', level: 1 } } };
+  const run = createRun(1, [], 'gunship', 'compact', saved);
+  assert.deepEqual(run.loadouts, saved);
+  saved.gunship.primary.id = 'pulse';
+  assert.equal(run.loadouts.gunship.primary.id, 'rail', 'its own copy: a later change to what was saved does not reach it');
+  assert.deepEqual(createRun(1).loadouts, {});
+  const on = advanceRun(run, leaving(run), first(run));
+  assert.equal(on.loadouts, run.loadouts, 'carried from sector to sector');
+});
+
+test("each sector's mastery goes to the ship flying when it ended; the summary has a line per ship that gained", () => {
+  const launched = createRun(1, [], 'gunship', 'compact');
+  // Sector 1 in the gunship: cleared, its boss down (2).
+  const second = advanceRun(launched, leaving(launched, { cleared: true, defeated: { carrier: 1 } }), first(launched));
+  assert.deepEqual(second.mastery, { gunship: 2 });
+  // A swap aboard in sector 2: the interceptor flies from here, clears it with its boss (2), then dies in sector 3 after a boss (1).
+  const swapped = { ...second, ship: 'interceptor' };
+  const third = advanceRun(swapped, leaving(swapped, { cleared: true, defeated: { leviathan: 1, dart: 4 } }), first(swapped));
+  assert.deepEqual(third.mastery, { gunship: 2, interceptor: 2 });
+  const progress = { ...startingProgress(1), mastery: { gunship: { points: 9, perks: [] } } };
+  const r = endRun(third, sectorSim({ cleared: false, defeated: { carrier: 1 } }), progress);
+  assert.deepEqual(r.progress.mastery, { gunship: { points: 11, perks: ['a'] }, interceptor: { points: 3, perks: [] } });
+  assert.deepEqual(r.summary.mastery, [
+    { ship: 'gunship', gained: 2, points: 11, rank: 1, reached: true },
+    { ship: 'interceptor', gained: 3, points: 3, rank: 0, reached: false },
+  ]);
+  assert.equal(masteryGained(third, sectorSim({ cleared: false, defeated: { carrier: 1 } })), 5, 'the whole run earned 5…');
+  assert.equal(r.progress.standing.compact.points, 5, '…and its side as much standing, as before');
+  const assisted = endRun({ ...third, assisted: true }, sectorSim({ cleared: false }), progress);
+  assert.deepEqual([assisted.progress.mastery, assisted.summary.mastery], [progress.mastery, []], 'an assisted run credits no ship');
 });
 
 test('a run records the side it was launched for, none unless given', () => {
@@ -451,21 +485,24 @@ test('a banked run keeps the perks chosen and fits the first perk of a rank it r
   const progress = { ...startingProgress(1), mastery: { wayfarer: { points: 29, perks: ['b'] } } };
   const r = endRun(createRun(1), sim, progress);
   assert.deepEqual(r.progress.mastery.wayfarer, { points: 31, perks: ['b', 'a'] });
-  assert.deepEqual(r.summary.mastery, { ship: 'wayfarer', gained: 2, points: 31, rank: 2, reached: true });
+  assert.deepEqual(r.summary.mastery, [{ ship: 'wayfarer', gained: 2, points: 31, rank: 2, reached: true }]);
   const on = endRun(createRun(1), sim, r.progress);
-  assert.deepEqual(on.summary.mastery, { ship: 'wayfarer', gained: 2, points: 33, rank: 2, reached: false });
+  assert.deepEqual(on.summary.mastery, [{ ship: 'wayfarer', gained: 2, points: 33, rank: 2, reached: false }]);
   assert.deepEqual(on.progress.mastery.wayfarer.perks, ['b', 'a']);
-  assert.equal(endRun({ ...createRun(1), assisted: true }, sim, progress).summary.mastery, null, 'an assisted run earns none');
-  assert.equal(endRun(createRun(1), sectorSim({ cleared: false }), progress).summary.mastery, null, 'nor an empty one');
+  assert.deepEqual(endRun({ ...createRun(1), assisted: true }, sim, progress).summary.mastery, [], 'an assisted run earns none');
+  assert.deepEqual(endRun(createRun(1), sectorSim({ cleared: false }), progress).summary.mastery, [], 'nor an empty one');
 });
 
-test('a saved summary keeps its mastery line, repaired, or none', () => {
+test("a saved summary keeps its mastery lines, repaired, a line saved before ships changed mid-run read as one; else none", () => {
   const line = { ship: 'gunship', gained: 3, points: 12, rank: 1, reached: true };
-  assert.deepEqual(mergeSummary({ mastery: line }).mastery, line);
+  const other = { ship: 'interceptor', gained: 1, points: 1, rank: 0, reached: false };
+  assert.deepEqual(mergeSummary({ mastery: [line, other] }).mastery, [line, other]);
+  assert.deepEqual(mergeSummary({ mastery: line }).mastery, [line], 'the single line of a summary saved before');
   assert.deepEqual(mergeSummary({ mastery: { ship: 'gunship', gained: 2.5, points: 'x', rank: 9, reached: 1 } }).mastery,
-    { ship: 'gunship', gained: 2, points: 0, rank: 0, reached: false });
+    [{ ship: 'gunship', gained: 2, points: 0, rank: 0, reached: false }]);
   for (const junk of [undefined, null, 'x', { ship: 'nope', gained: 3 }, { ship: 'toString', gained: 1 }, { ship: 'gunship', gained: 0 }]) {
-    assert.equal(mergeSummary({ mastery: junk }).mastery, null, JSON.stringify(junk));
+    assert.deepEqual(mergeSummary({ mastery: junk }).mastery, [], JSON.stringify(junk));
+    assert.deepEqual(mergeSummary({ mastery: [junk, line] }).mastery, [line], `${JSON.stringify(junk)} in a list`);
   }
 });
 
@@ -480,7 +517,7 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
   assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: 1 }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false, mastery: null, standing: null,
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false, mastery: [], standing: null,
   });
 });
 
