@@ -12,6 +12,7 @@ import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { drawTerritory } from './territory.js';
+import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -57,7 +58,8 @@ const descentBiome = (seed, sector) => {
  * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type.
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `territory` (who holds it, see territory.js) is drawn apart again, from the side the run flies
- * for, so the rest of the card is the same whoever you fly for.
+ * for and the front line it launched with (the war design: never what the run has done since), so the rest of the
+ * card is the same whoever you fly for and wherever the line stands.
  */
 export function routeCards(run) {
   const k = run.sector + 1;
@@ -82,7 +84,7 @@ export function routeCards(run) {
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist,
-      territory: drawTerritory(territories, run.side, k),
+      territory: drawTerritory(territories, run.side, k, run.war.line ?? 0),
     };
   });
 }
@@ -358,9 +360,11 @@ export function planWaves(rng, s, environment = null, {
  * to the first kind with one left, see consumables.js cleanPick), in the ship `ship` (its id), for the side `side`
  * (fixed for the run; null for none), with `loadouts` (`{ [ship]: loadout }`, the saved ones), of which the run takes
  * its own copy: from launch the run's ship and loadouts are its own, changed aboard your capital (see landing.js) and
- * never written back. What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * never written back. The war's front line is at `line` (from the side's view, see campaign.js lineFor; null when it
+ * is not at war), fixed for the run too: its territory is drawn from it, and the line moves only when the run banks.
+ * What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -377,7 +381,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
-    territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1), // who holds this sector (see territory.js)
+    territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, line ?? 0), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
     twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
@@ -391,6 +395,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
+    war: { line, ...NO_TALLY }, // the front line at launch, and what the sectors behind did to it (see campaign.js)
   });
 }
 
@@ -444,6 +449,7 @@ export function advanceRun(run, sim, card) {
     elites: addCounts(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     frontsCleared: frontsCleared(run, sim),
+    war: tallied(run, sim),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
@@ -585,6 +591,16 @@ const frontsCleared = (run, sim) => run.frontsCleared + (sim.cleared && run.terr
  */
 const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + frontsCleared(run, sim));
 
+/** The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js). */
+const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared);
+
+/**
+ * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js
+ * bankWar), or null when it moves nothing. The warp screen's pending shift and endRun both count through it, so they
+ * never disagree.
+ */
+export const warReport = (run, sim, progress) => bankWar(progress.war, run, tallied(run, sim)).line;
+
 /**
  * The run's credited mastery (`run.mastery`) as `sim`'s sector ends: what it has earned and the sectors behind have not
  * credited goes to the ship flying now (`run.ship`), the one that was flying when the sector ended.
@@ -638,24 +654,26 @@ function masteryLine(mastery, ship, gained) {
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery), none
  * for an assisted run; and the side it was launched for gains as much standing as all its ships (masteryGained: the
- * sides design, a side earns standing as a ship earns mastery) and a point more for each front line cleared. Null
- * when the run was already banked.
+ * sides design, a side earns standing as a ship earns mastery) and a point more for each front line cleared. The
+ * war's front line moves (see campaign.js bankWar, and warReport), and a campaign it ends pays its credits
+ * (`fromWar`) and standing. Null when the run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
   const score = sim.score;
   const e = earnings(run, sim);
-  const credits = net(e);
+  const war = bankWar(progress.war, run, tallied(run, sim));
+  const credits = net(e) + war.pay.credits;
   const newBest = !run.assisted && score > progress.best;
   const best = newBest ? score : progress.best;
   const gains = run.assisted ? [] : Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
   const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
-  const stood = standingGained(run, sim);
+  const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits, best,
+      ...progress, credits: progress.credits + credits, best, war: war.war,
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
@@ -664,9 +682,10 @@ export function endRun(run, sim, progress) {
     },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
-      kills: run.kills + sim.kills, credits, ...e, assisted: run.assisted,
+      kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits, assisted: run.assisted,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
+      war: war.line,
     },
   };
 }
@@ -699,8 +718,8 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
  * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing; a summary from
  * before the Allied patrol went may hold a negative `fromTwists`, its cut, which now reads 0); the sector at least 1;
  * flags only when true; a mastery line for each known ship that gained some, its rank as its points reach (see
- * mergeMasteryLines), and the standing line for a playable side that gained some (else none). Null when it is not a
- * record.
+ * mergeMasteryLines), the standing line for a playable side that gained some (else none), and the war line as
+ * campaign.js mergeWarLine repairs it. Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -709,8 +728,9 @@ export function mergeSummary(saved) {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    fromRescues: n('fromRescues'), spent: n('spent'), assisted: saved.assisted === true,
+    fromRescues: n('fromRescues'), spent: n('spent'), fromWar: n('fromWar'), assisted: saved.assisted === true,
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
+    war: mergeWarLine(saved.war),
   };
 }

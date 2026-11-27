@@ -15,7 +15,8 @@ import {
 import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
 import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
-import { BORDER_FROM, TERRITORY_MAP, fillTerritory } from '../src/sim/territory.js';
+import { BORDER_FROM, TERRITORY_MAP, fillTerritory, territoryMap } from '../src/sim/territory.js';
+import { LINE_END } from '../src/sim/campaign.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -398,4 +399,26 @@ test('the model takes no ability as none, and beam surge as nothing on a kinetic
   assert.equal(pilot(5).ability, null);
   const rail = pilot(5, 1, 'compact', 'rail');
   assert.equal(armedCost(12, pilot(5, 1, 'compact', 'rail', { ability: 'beamsurge' })).attrition, armedCost(12, rail).attrition);
+});
+
+// The war (the war design, §1): territory is drawn from the front line's position (territory.js territoryMap), which
+// moves only the odds between your space and rival 1's. Every band above is measured per kind of sector, so it holds
+// wherever the line stands; what the line moves are the figures weighted by the map. For the record, at the middle
+// (today's map) and at either end.
+test("the war's line at either end: the map-weighted figures, for the record", (t) => {
+  for (const line of [-LINE_END, 0, LINE_END]) {
+    const map = territoryMap(line);
+    for (const side of SIDE_IDS) {
+      const p = pilot(5, 1, side), attacker = SIDE_IDS.find((r) => r !== side);
+      const mix = map.reduce((n, [slot, odds]) => {
+        const territory = fillTerritory(slot, side, { attacker, wing: 3 });
+        const shifted = cost(12, p, { waves: sectorWaves(12, { territory }), boss: at(12).boss }).attrition;
+        return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { territory, shift: NO_SHIFT }), boss: at(12).boss }).attrition - 1);
+      }, 0);
+      const primary = side === 'compact' ? 'pulse' : 'scatter';
+      const refit = map.reduce((n, [slot, odds]) => n + odds * refitGain(side, primary, fillTerritory(slot, side, { attacker, wing: 3 })), 0);
+      t.diagnostic(`line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%; refit on ${primary} ×${refit.toFixed(3)}`);
+      assert.ok(mix >= 0.025, `line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%`);
+    }
+  }
 });

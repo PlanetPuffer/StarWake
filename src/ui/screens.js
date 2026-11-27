@@ -7,6 +7,7 @@ import { SHIPS, standingOf } from '../sim/progress.js';
 import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { createControls } from './controls.js';
+import { warRows } from './warmodel.js';
 
 const keysOf = (...actions) => actions.map(keyText).join(' / ');
 
@@ -32,8 +33,9 @@ export function controlKeys() {
 
 /**
  * The run summary's rows, label and value, in the order the screen lists them: the credits are the net, what the run
- * earned less what the warp shop was paid, so they may be below 0; last, the mastery it earned each ship it flew (in
- * the order they earned it) and the standing it earned its side, if any.
+ * earned less what the warp shop was paid, so they may be below 0, with what the war paid; last, the mastery it earned
+ * each ship it flew (in the order they earned it), the standing it earned its side, if any, and what it did to the
+ * war (see warmodel.js warRows).
  */
 export function summaryRows(s) {
   const rows = [
@@ -48,11 +50,13 @@ export function summaryRows(s) {
   ];
   if (s.fromTwists > 0) rows.push(['From twists and bounties', signedText(s.fromTwists)]);
   if (s.fromRescues > 0) rows.push(['From rescues', signedText(s.fromRescues)]);
+  if (s.fromWar > 0) rows.push(['From the war', signedText(s.fromWar)]);
   if (s.spent > 0) rows.push(['Warp shop', signedText(-s.spent)]);
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
   for (const m of s.mastery) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
   const st = s.standing;
   if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `rank ${st.rank} reached` : `${st.points} standing`}`]); // as the Shop and the side cards say it (standingText)
+  rows.push(...warRows(s.war));
   return rows;
 }
 

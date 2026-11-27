@@ -866,3 +866,17 @@ it), and add new deferred findings here in the PR that defers them.
   what they always did. A pilot who leaves it standing pays about ten times as much for the ships within 150 of it.
 - Surface waves never bring an Aegis: `surfaceMix` passes no side. If the Compact should defend its worlds with one,
   give surfaceMix the wave's side.
+
+## The war, PR 1 (the campaign and the front line)
+
+- **For the owner, on the bench build (not checked in a browser):** the warp screen's war line under the title
+  (`.route-war`, a long mono line that wraps anywhere on a narrow window) and the Shop tab's War card. Both are
+  tested as text and markup only.
+- **A war today is nearly always won** (tests/warpace.test.js): at ordinary play every modelled campaign resolves as a
+  win, and a pilot reaching sectors 1 to 4 loses none, because the only push back is a front line lost. The rival's
+  named pilots' push (PR 2) is what should make a war losable; PR 2 should rerun the model and retune `MOVES`, the
+  resistance and the pilots' push together, keeping six to ten runs.
+- When capital raids, fleet battles and warp holes reach the route, give their `MOVES` entries a value and retune the
+  campaign's length (the model test holds it).
+- `warpace.test.js` and the curve's new line diagnostic take about 30 s and 20 s: fine beside the harness, but trim
+  the campaigns modelled if the suite's time matters.

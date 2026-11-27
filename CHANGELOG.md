@@ -319,6 +319,24 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The war: a campaign fought over several runs.** The Compact and the
+  Hegemony fight over one named front (the Ostrel Narrows, the Varga Shoals and
+  the like), and a front line between them now carries from run to run. When a
+  run ends, the line moves forward for each sector of the rival's space you
+  cleared (a border counts half) and back for each front line you went into and
+  did not clear. A short run moves it less. An assisted run moves nothing. The
+  line is hard to move near either end, so a campaign takes about six to ten
+  ordinary runs. Where it stands shapes the route: pushed forward, more of the
+  cards are rival space; pushed back, more are front lines to defend. When it
+  reaches either end, the war is won or lost for the side you fly for. A win
+  pays 4,000 credits and 25 standing, and a loss still pays 800 and 5. Then a
+  new front opens. The warp screen shows the line, the run's number in the
+  campaign and the shift this run has earned so far. The run summary says how
+  far the line moved and why. The dock's Shop has a War section with the
+  campaign and the last five fronts fought. Saves from before this start
+  their first campaign, and a reset keeps the war. Switching sides keeps the
+  campaign: the line stays where it is, read from the other end.
+
 - **Refit and change ship aboard your capital.** Landed in a bay of your side's
   capital, the bay panel's **Loadout** opens the dock's Loadout tab: refit
   anything you own, free and at once, consumable kinds included. Gear you fit

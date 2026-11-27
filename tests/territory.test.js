@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { BORDER_FROM, FRONT_FIELD, FRONT_FIELD_BASE, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom } from '../src/sim/territory.js';
+import { BORDER_FROM, FRONT_FIELD, FRONT_FIELD_BASE, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom, territoryMap } from '../src/sim/territory.js';
+import { LINE_END } from '../src/sim/campaign.js';
 
 const draws = (side, n = 4000, sector = BORDER_FROM) => Array.from({ length: n }, (_, seed) => drawTerritory(createRng(seed), side, sector));
 
@@ -69,6 +70,38 @@ test("before BORDER_FROM a border's slot is rival 1's space; the rest of the dra
     if (late.kind === 'border') assert.deepEqual(early, { kind: 'rival', sides: ['hegemony'], wing: 0 });
     else assert.deepEqual(early, late);
   }
+});
+
+// The war (the war design, §1): territory is drawn from the front line's position, as the run launched with it.
+test("the line shapes the map: pushed forward more of the rival's space, pushed back more front line; the flanks as they are; the middle today's map", () => {
+  assert.deepEqual(territoryMap(0), TERRITORY_MAP);
+  const odds = (line) => Object.fromEntries(territoryMap(line));
+  for (const line of [-LINE_END, -50, 0, 50, LINE_END]) {
+    assert.ok(Math.abs(territoryMap(line).reduce((n, [, p]) => n + p, 0) - 1) < 1e-9, `line ${line}`);
+    for (const slot of ['rival2', 'border', 'open']) assert.equal(odds(line)[slot], odds(0)[slot], `${slot} at ${line}`);
+  }
+  assert.ok(odds(LINE_END).rival1 > odds(50).rival1 && odds(50).rival1 > odds(0).rival1);
+  assert.ok(odds(LINE_END).yours < odds(0).yours && odds(LINE_END).yours > 0, 'a front line still comes, less often');
+  assert.ok(odds(-LINE_END).yours > odds(-50).yours && odds(-50).yours > odds(0).yours);
+  assert.ok(odds(-LINE_END).rival1 < odds(0).rival1 && odds(-LINE_END).rival1 > 0, "the rival's space still comes, less often");
+  assert.deepEqual(territoryMap(400), territoryMap(LINE_END), 'past an end, the end');
+});
+
+test('a territory drawn at a line: the same three draws, more front line pushed back and more rival space pushed forward', () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const rng = createRng(seed), ref = createRng(seed);
+    drawTerritory(rng, 'compact', BORDER_FROM, 60);
+    for (let i = 0; i < 3; i++) ref.next();
+    assert.equal(rng.next(), ref.next());
+  }
+  assert.deepEqual(draws('compact').map((t) => t.kind), Array.from({ length: 4000 }, (_, seed) => drawTerritory(createRng(seed), 'compact', BORDER_FROM, 0).kind), 'no line: the middle');
+  const share = (line, kind) => Array.from({ length: 4000 }, (_, seed) => drawTerritory(createRng(seed), 'hegemony', BORDER_FROM, line)).filter((t) => t.kind === kind).length / 4000;
+  const map = (line) => Object.fromEntries(territoryMap(line));
+  for (const line of [-LINE_END, LINE_END]) {
+    assert.ok(Math.abs(share(line, 'yours') - map(line).yours) < 0.03, `yours at ${line}`);
+    assert.ok(Math.abs(share(line, 'rival') - map(line).rival1) < 0.03, `rival at ${line}`);
+  }
+  assert.ok(!Array.from({ length: 400 }, (_, seed) => drawTerritory(createRng(seed), null, BORDER_FROM, -LINE_END)).some((t) => t.kind === 'yours'), 'unaligned holds none at any line');
 });
 
 test("a front line's field holds FRONT_FIELD_BASE more and FRONT_FIELD a wingman, a border's BORDER_FIELD more, any other sector's none", () => {

@@ -204,3 +204,108 @@ Semver: minor each.
   thresholds), and the list of signature habits.
 - The name pools' contents and each side's flavour.
 - The map's and the War tab's layout, within the house look.
+
+## Built
+
+### PR 1: the campaign and the front line (§1)
+
+Numbers as above unless named here. My rulings, as the builder, are marked as such; nobody was there to ask.
+
+- **The war in the save** (`src/sim/campaign.js`, `progress.war`). `{ campaign, history }`. A campaign is its `seed`,
+  its `number` (1, 2, …), its two `sides` (the playable human sides, `SIDE_IDS`), its `front` (`{ name, environments }`),
+  its `line`, its `runs` and its `path` (the line after each run, the last `PATH_MAX` = 40). The history is the last
+  `HISTORY_MAX` = 5 campaigns, newest first, each `{ name, side, won, runs }`; the notable dead join it in PR 2.
+  - `mergeWar` repairs it field by field. A campaign without a valid seed starts over: a save from before the war
+    starts its first campaign from `hashSeed(shipSeed, 'war')`. A broken front is drawn again from the seed. The line
+    is clamped to ±99, since a campaign at an end has resolved. A history entry with no name or no playable side is
+    dropped.
+  - *(Ruling)* A reset keeps the war, as it keeps the side and standing: none of it was bought.
+- **The line** is a whole number from −100 to 100 (`LINE_END`), from the first side's view (the Compact's).
+  `lineFor(campaign, side)` reads it from a side's view: the second side's is mirrored, and a side not at war has
+  none (null).
+- **Fixed at launch.** `createRun(…, side, loadouts, line)` keeps `run.war = { line, …tally }`. `line` is the line from the
+  run's side, or null when that side is not at war (unaligned). Sector 1's territory and every card's are drawn
+  from it (0, the middle, when null). The tally changes no card, so a run still replays from its seed and its picks.
+- **What moves it** (`MOVES`, tallied sector by sector by `tallySector` in `advanceRun` and, for the last sector,
+  in `endRun`):
+  - **+7** for each sector of rival space cleared.
+  - *(Ruling)* **+3.5** for each border cleared. A border is the rival's space shared with the rogues, so it counts half.
+  - **−9** for each front line (your space) entered and not cleared.
+  - `capitalRaid`, `fleetWon`, `fleetLost` and `warpHole` are in the table at 0, with a comment: their sectors are
+    not on the route yet. When they land, the campaign's length is tuned again.
+  - Open space moves nothing, and nor does a front line cleared: a defence held is the line held.
+  - **A short run** counts `sectors entered / FULL_RUN` of its push (`FULL_RUN` = 4), so a run dying in sector 1
+    moves it a quarter as far.
+  - **An assisted run, an unaligned run and a run launched with no line** move nothing and are not counted in the
+    campaign's runs.
+  - **The pilots' push (PR 2's seam).** `shiftOf(from, tally, sectors)` returns `{ reasons, weight, push, to }`. The
+    pilots' push should join `reasons` there as a reason of its own: the summary lists reasons generically, and
+    `bankWar` and `warReport` need no change. The spec's "the defender's pilots count for more near home" is PR 2's
+    to add on top of the resistance below.
+- **Resistance.** Past `RESIST_FROM` = 40 toward an end, each step of push moves the line less, falling evenly to
+  `RESIST_MIN` = 0.3 of a step at the end. The push is walked in steps of 0.25, each at the resistance where the line
+  then stands. Coming away from an end is never resisted. The line is rounded to a whole number once a run, a half
+  away from the middle, so neither side gains by rounding (−4.5 rounds to −5, as +4.5 does to +5).
+- **The model** (`tests/warpace.test.js`). A Compact pilot launches each run with the line as it stands, picks cards
+  at random over the real `routeCards`, clears every sector up to the last it reaches and dies there; it is banked by
+  the real `endRun`. 100 campaigns of ordinary play (reaching sector 4 to 10, evenly) give:
+  - runs to resolve: mean 8.8, median 9, 10th percentile 7, 90th 11, quickest 6, longest 14;
+  - a forward run moves the line 16.8 on average from the middle, and 7.5 from 70 on;
+  - none goes from the middle third to an end in one run.
+  - The test holds the mean and the median within 6–10, the quickest at 4 or more, the last stretch's pace under
+    three quarters of the middle's, and no flip.
+  - *(For PR 2)* At ordinary play every modelled campaign is won, and a pilot reaching sector 1 to 4 wins 8 of 20 in
+    40 runs and loses none: the only push back today is a front line lost. The rival's pilots' push is what should
+    make a war winnable and losable.
+- **Resolution** (`bankWar`). At ±100 the campaign is won or lost for the run's side (the side flown at that
+  moment). The summary gets its runs, the line's path from that side's view and the next front's name. The campaign
+  joins the history, and the next opens (`nextCampaign`): its seed `hashSeed(seed, 'next front')`, the same two
+  sides, the line at 0. Its name is never the finished campaign's or one in the history, and its environment mix is
+  never the finished campaign's.
+- *(Ruling)* **The pay, sized against the economy kit** as boss pay was (`tests/economykit.js`: a run clearing six
+  sectors at a ×1.5 combo banks about 8,100):
+  - **A win pays 4,000 credits and 25 standing** (`WIN_PAY`): about half an ordinary run's credits, and two ordinary
+    runs' standing (six clears and six bosses make 12).
+  - **A loss pays 800 and 5** (`LOSS_PAY`): a fifth of a win. A lost war takes nothing away.
+  - The credits show as "From the war" in the summary (`fromWar`). The standing joins the run's standing line.
+- **The front** (*ruling*). A name is a place and a kind of stretch: one of 16 places (Ostrel, Halvard, Myrrin, …)
+  with one of 10 stretches (Narrows, Marches, Verge, …), 160 in all, all made up. Its flavour is two different
+  environments (`FRONT_ENVIRONMENTS`), drawn on the seed's `'front'` fork, which name it ("Nebula and wreck field") and
+  will dress PR 4's map. Route generation is unchanged.
+- **Territory from the line** (`territory.js`). `territoryMap(line)` moves `LINE_SWING` = 0.15 of the odds evenly
+  between your space and rival 1's along the line:
+  - pushed forward to 100: yours 0.15, rival 1 0.40;
+  - in the middle: today's `TERRITORY_MAP` (yours 0.30, rival 1 0.25);
+  - pushed back to −100: yours 0.45, rival 1 0.10.
+  - Rival 2, the border and open space (the flanks) are unchanged at every line. `drawTerritory(rng, side, sector,
+    line = 0)` takes the line as one more parameter, with the same three draws.
+  - "Pushed forward, more raids" waits for the capital raid card.
+- **The harness.** Every band is measured per kind of sector, so each holds wherever the line stands: no band was
+  touched. The figures weighted by the map, re-measured at both ends (sector 12, maxed; a new diagnostic test, which
+  also holds the mix shift's 2.5% over the map at each end):
+
+  | Line | Pilot | Mix shift adds | Refit gain |
+  |---|---|---|---|
+  | −100 | Compact | 8.1% | ×1.137 on the pulse |
+  | −100 | Hegemony | 6.6% | ×1.027 on the scatter |
+  | 0 | Compact | 7.4% | ×1.141 on the pulse |
+  | 0 | Hegemony | 5.8% | ×1.025 on the scatter |
+  | 100 | Compact | 6.6% | ×1.146 on the pulse |
+  | 100 | Hegemony | 5.0% | ×1.023 on the scatter |
+
+  The middle matches PR 3's figures exactly.
+- **Switching sides** (PR 5 builds on this). The campaign counts only runs flown for its two sides. Switching sides
+  changes nothing in the war: the line stays where it is, and it is read from whichever side you fly for. A run is
+  banked from its own side's view (`run.side`, fixed at launch), so a Compact run pushes the stored line up and a
+  Hegemony run pushes it down. The rosters, the squadron and pausing for a side not at war are PR 5's.
+- **The readouts** (`src/ui/warmodel.js`):
+  - **Warp screen:** a line under the title: `WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · +14 PENDING`. The line
+    is as the run launched with it. `RUN 4` counts the run being flown. The pending shift is `warReport`, what
+    banking now would move it, which `endRun` counts through too. An assisted run reads "ASSISTED: THE LINE HOLDS",
+    and an unaligned run shows no line.
+  - **Summary:** "Front line · <front>" (the shift, where the line stands now, the run number), "Why" (each mover with
+    its count and push, and a short run's weight) and, for a campaign that ended, "War won" or "War lost" (its runs
+    and the line's path, which starts with "…" once it has kept only its last 40 runs) and "Next front".
+    `mergeSummary` repairs the line (`mergeWarLine`).
+  - **Hangar:** a War section after Side in the Shop tab, with one card: the front, its flavour and who is at war;
+    "Campaign 1 · 3 runs · line +20 of 100" from your side; and the last campaigns. The War tab and the map are PR 4's.
