@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { advanceRun, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
-import { drawTerritory } from '../src/sim/territory.js';
+import { bloomIn, drawTerritory } from '../src/sim/territory.js';
 import { TWIST_IDS } from '../src/sim/twists.js';
 
 const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
@@ -18,11 +18,14 @@ test("each card's territory is drawn from the run seed, the sector and the route
   }
 });
 
-test('the territory changes nothing else on the card: the same cards, but for it, whichever side you fly for', () => {
+test("the territory changes nothing else on the card, but that a planet the Bloom holds or borders is the alien world: the same cards, whichever side you fly for", () => {
   for (let seed = 1; seed <= 20; seed++) {
-    const strip = (side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 4 }).map(({ territory, ...rest }) => rest);
-    assert.deepEqual(strip('compact'), strip('hegemony'));
-    assert.deepEqual(strip('compact'), strip(null));
+    const cards = [null, 'compact', 'hegemony'].map((side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 6 }));
+    // A card's biome is compared only where no side's card has the Bloom in it (there it is the alien world: see bloomspace.test.js).
+    const bloom = cards[0].map((_, i) => cards.some((c) => bloomIn(c[i].territory)));
+    const strip = (c) => c.map(({ territory, biome, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome }));
+    assert.deepEqual(strip(cards[1]), strip(cards[0]));
+    assert.deepEqual(strip(cards[2]), strip(cards[0]));
   }
 });
 

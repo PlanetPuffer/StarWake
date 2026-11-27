@@ -1,11 +1,13 @@
-// Shields soak damage first and recharge after a quiet period; hull does not recharge. A hull `floor` (a share of
-// the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and never dies of one. A
-// `hitCap` (a share of the hull, 1 by default) is the most one hit takes off it; an infinite hit (a crash) is no hit.
+// Shields soak damage first and recharge after a quiet period; then a fusion's flesh (see fusion.js), a layer of its
+// own between the shield and the hull, which heals at its `fleshRate` after the same quiet; hull does not recharge. A
+// hull `floor` (a share of the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and
+// never dies of one. A `hitCap` (a share of the hull, 1 by default) is the most one hit takes off it; an infinite hit
+// (a crash) is no hit.
 
-const NO_MATCHUP = Object.freeze({ shield: 1, hull: 1 });
+const NO_MATCHUP = Object.freeze({ shield: 1, flesh: 1, hull: 1 });
 
-export function createDamageable({ hull, shield = 0, regenDelay = 3, regenRate = 25, floor = 0, hitCap = 1 }) {
-  return { hull, hullMax: hull, shield, shieldMax: shield, regenDelay, regenRate, regenTimer: 0, floor, hitCap, dead: false };
+export function createDamageable({ hull, shield = 0, flesh = 0, regenDelay = 3, regenRate = 25, fleshRate = 0, floor = 0, hitCap = 1 }) {
+  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, floor, hitCap, dead: false };
 }
 
 /**
@@ -18,29 +20,39 @@ export function loseHull(d, amount) {
   return lost;
 }
 
+/** Of `amount` raw damage, what layer `left` (its points) soaks at `m`, and the raw remainder once it is gone. */
+function soakLayer(left, amount, m) {
+  const scaled = amount * m;
+  const taken = Math.min(left, scaled);
+  return { taken, rest: scaled > taken ? amount - taken / m : 0 }; // none when the layer soaked it whole
+}
+
 /**
- * Deal `amount` of raw damage to `d`: the shield takes it at `mult.shield`, and what is left once the shield is
- * gone (the raw remainder, not the shield-scaled amount) reaches the hull at `mult.hull` (see matchups.js), up to
- * `d`'s hit cap.
+ * Deal `amount` of raw damage to `d`: the shield takes it at `mult.shield`, then its flesh at `mult.flesh` (1 unless
+ * given), and what is left once both are gone (the raw remainder, not a layer-scaled amount) reaches the hull at
+ * `mult.hull` (see matchups.js), up to `d`'s hit cap.
  */
 export function applyDamage(d, amount, mult = NO_MATCHUP) {
-  if (d.dead || amount <= 0) return { shieldDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
+  if (d.dead || amount <= 0) return { shieldDamage: 0, fleshDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
   const hadShield = d.shield > 0;
-  const scaled = amount * mult.shield;
-  const shieldDamage = Math.min(d.shield, scaled);
-  d.shield -= shieldDamage;
-  const rest = scaled > shieldDamage ? amount - shieldDamage / mult.shield : 0; // none when the shield soaked it whole
+  const shield = soakLayer(d.shield, amount, mult.shield);
+  d.shield -= shield.taken;
+  const flesh = soakLayer(d.flesh, shield.rest, mult.flesh ?? 1);
+  d.flesh -= flesh.taken;
+  const shieldDamage = shield.taken, rest = flesh.rest;
   const hit = rest * mult.hull;
   const hullDamage = loseHull(d, hit === Infinity ? hit : Math.min(hit, d.hitCap * d.hullMax));
   d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
-  return { shieldDamage, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };
+  return { shieldDamage, fleshDamage: flesh.taken, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };
 }
 
+/** The shield recharges and the flesh heals, each at its rate, once `d` has gone its regen delay unhit. */
 export function stepDamageable(d, dt) {
-  if (d.dead || d.shield >= d.shieldMax) return;
+  if (d.dead || (d.shield >= d.shieldMax && d.flesh >= d.fleshMax)) return;
   if (d.regenTimer > 0) {
     d.regenTimer -= dt;
     return;
   }
   d.shield = Math.min(d.shieldMax, d.shield + d.regenRate * dt);
+  d.flesh = Math.min(d.fleshMax, d.flesh + d.fleshRate * dt);
 }

@@ -36,7 +36,7 @@ import { intensityFor } from './audio/music.js';
 import { BOSS_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
-import { fillTerritory } from './sim/territory.js';
+import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { lineFor } from './sim/campaign.js';
 import { routeWarText, warReadout } from './ui/warmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -84,6 +84,7 @@ const DEBUG_KEYS = [
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
+  ['Shift+F', "Spawn a skimmer shoal ahead: the Bloom's own fighters"],
   ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
   ['Shift+U', "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)"],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
@@ -95,7 +96,7 @@ const DEBUG_KEYS = [
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
-  ['Y', 'Rebuild this sector with the next territory (front line, rival space, border, open space)'],
+  ['Y', 'Rebuild this sector with the next territory (front line, rival space, Bloom space even while the route sends no one there, border, open space)'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
@@ -732,7 +733,7 @@ function spawnAhead(role) {
 // With Shift; plain 1–3 pick a secondary.
 const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
-  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis', KeyU: 'tether',
+  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis', KeyU: 'tether', KeyF: 'skimmer',
 };
 
 /** Debug (Shift+'): a Reaver and its escorts ahead, a Compact and a Hegemony wreck either side of it to strip. */
@@ -860,22 +861,24 @@ function debugCapitalRaid() {
 }
 
 /** The territories debug key Y cycles through (see debugTerritory): their map slots. */
-const DEBUG_SLOTS = Object.freeze(['yours', 'rival1', 'border', 'open']);
+const DEBUG_SLOTS = Object.freeze(['yours', 'rival1', 'rival2', 'border', 'open']);
 
 /**
  * Debug: this sector again from its space leg, as the run entered it, held by the next of DEBUG_SLOTS filled in for
- * the run's side (a front line against your first rival, with a wing of three; see territory.js); says which. Marks
- * the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * the run's side (a front line against your first rival, with a wing of three; see territory.js), Bloom space among
+ * them whether or not the route sends you there (BLOOM_SPACE); says which. Marks the run assisted. Once the ship is
+ * destroyed it does nothing (see debugRebuild).
  */
 function debugTerritory() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  const front = { attacker: SIDE_IDS.find((id) => id !== run.side), wing: 3 };
+  const front = { attacker: SIDE_IDS.find((id) => id !== run.side), wing: 3, bloomSpace: true };
   const kinds = DEBUG_SLOTS.map((slot) => fillTerritory(slot, run.side, front));
-  const next = kinds.findIndex((t, i) => i > kinds.findIndex((u) => u.kind === run.territory.kind) && t.kind !== run.territory.kind);
+  const key = (t) => `${t.kind} ${t.sides.join(' ')}`; // a side pilot's two rival spaces differ by their holder
+  const next = kinds.findIndex((t, i) => i > kinds.findIndex((u) => key(u) === key(run.territory)) && key(t) !== key(run.territory));
   run = restartSector(run, { territory: kinds[next === -1 ? 0 : next] }); // unaligned, "yours" fills as open space
   buildSector();
-  hud.message(run.territory.kind === 'yours' ? 'FRONT LINE' : run.territory.kind.toUpperCase(), 1.5);
+  hud.message(run.territory.kind === 'yours' ? 'FRONT LINE' : bloomHeld(run.territory) ? 'BLOOM SPACE' : run.territory.kind.toUpperCase(), 1.5);
 }
 
 /**

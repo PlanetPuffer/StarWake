@@ -26,7 +26,7 @@ test('every role has a class, and every breakable structure', () => {
   const want = {
     light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
     armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'broadside', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'bay', 'engine', 'tether', 'tetherarm'],
-    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland'],
+    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland', 'skimmer'],
     structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'ringfort', 'ring', 'pylon', 'prism', 'shard', 'emitter'],
   };
   const named = Object.values(want).flat();
@@ -110,7 +110,7 @@ test('a hit the shield soaks whole leaves the hull exactly as it was', () => {
 test('without multipliers applyDamage deals what it did', () => {
   const d = createDamageable({ hull: 100, shield: 10 });
   const r = applyDamage(d, 40);
-  assert.deepEqual(r, { shieldDamage: 10, hullDamage: 30, destroyed: false, shieldBroken: true });
+  assert.deepEqual(r, { shieldDamage: 10, fleshDamage: 0, hullDamage: 30, destroyed: false, shieldBroken: true });
   const e = createDamageable({ hull: 20 });
   assert.equal(applyDamage(e, 30, { shield: 1, hull: 1.5 }).hullDamage, 20, 'capped at the hull left');
   assert.equal(e.dead, true);

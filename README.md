@@ -85,7 +85,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   waves of the rival named on the card; their kills pay their full points, and
   a cleared front line earns a point of standing more. **A rival's space** is
   yours alone against its waves; **a border** (from sector 7) brings both
-  rivals, who fight each other as well as you; **open space** is rogues and the
+  rivals, who fight each other as well as you (flying for a side, those are
+  your rival and the Bloom: its skimmer shoals, its fusions, ships of any side
+  overgrown with flesh that fire their old guns, and the creatures); **open
+  space** is rogues and the
   field's creatures. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
@@ -285,7 +288,8 @@ each under a one-way shield dome: the guns inside fire out, but your fire stops
 at its surface and your ship is pushed back. Each dome's shield generator
 stands on a plaza just outside it; shoot the generator down and the dome falls.
 
-From sector 3 a planet may now and then be an **alien world**: living ground in
+A planet where the Bloom borders a sector (from sector 7, flying for a side) is
+an **alien world**: living ground in
 violet and deep green with glowing aqua veins, spores drifting in the air,
 towering stalks and polyp beds, and a wreck half swallowed by the ground for its
 landmark. Its flak guns and hives are creatures: a rooted spitter fires up
@@ -303,11 +307,11 @@ required targets.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pulse drone / scavenger / buzzsaw, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
+missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pulse drone / scavenger / buzzsaw, `Shift+F` a skimmer shoal, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
-environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector with the next territory (front line, rival space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
+environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector with the next territory (front line, rival space, Bloom space even while the route sends no one there, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
 carry (what is left banks with the run), `Shift+B` call a beacon wing without

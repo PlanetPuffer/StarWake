@@ -172,7 +172,7 @@ test("a few seeds' route cards, pinned, so a change to routeCards shows here and
   ]);
   assert.deepEqual(cards(42, 5), [
     [1906447511, 'nebula', true, 'ice', 'ovarch', null],
-    [2494309000, 'corona', true, 'alien', 'ringfort', null], // a desert before the alien world came
+    [2494309000, 'corona', true, 'desert', 'ringfort', null], // alien at its odds before the alien world was the Bloom's
     [1288484308, 'belt', false, null, 'ringfort', null],
   ]);
 });

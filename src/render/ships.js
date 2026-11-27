@@ -16,6 +16,11 @@ import { restOf } from '../sim/pivots.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
+/** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
+export const VEIN_COLOR = 0x40ffd8;
+const VEIN_GLOW = 1.2;
+/** The Bloom's flesh grown over a fusion's hull (see gen/fusion.js): a creature's violet, whatever its host's paint. */
+export const FLESH_COLOR = 0x4a2a5e;
 const PANEL_SCALE = 0.42; // texture repeats per ship unit
 const SURFACE = {        // per finish: the painted materials' roughness, metalness and bump depth
   worn: { roughness: 0.72, metalness: 0.22, bumpScale: 0.035 },
@@ -290,6 +295,8 @@ export function materialsFor(palette) {
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
     engine: new THREE.MeshBasicMaterial({ color: new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST), toneMapped: false }), // a side's nozzles
+    vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
+    flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     // The docked drone's hull and lights, as it flies (render/drone.js); in the ship's finish, so they compile nothing new.
     droneHull: paintedMaterial(palette.finish, DRONE_PALETTE.body),
     droneGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(DRONE_GLOW).multiplyScalar(GLOW_BOOST), toneMapped: false }),

@@ -51,6 +51,9 @@ test("a card says who holds it: your front line with its attacker and wing, a ri
   assert.deepEqual(holder(RIVAL), [{ kind: 'territory', text: 'HEGEMONY SPACE · SOLO' }]);
   assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND ROGUES' }]);
   assert.deepEqual(holder({ kind: 'border', sides: ['compact', 'hegemony'], wing: 0 }), [{ kind: 'territory', text: 'BORDER · COMPACT AND HEGEMONY' }]);
+  // The Bloom holds space too (the creature expansion, §4): no navy, so its space is the Bloom's, by name.
+  assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'], wing: 0 }), [{ kind: 'territory', text: 'BLOOM SPACE · SOLO' }]);
+  assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'bloom'], wing: 0 }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND BLOOM' }]);
   assert.deepEqual(holder({ kind: 'open', sides: ['rogue'], wing: 0 }), [{ kind: 'territory', text: 'OPEN SPACE · ROGUES' }]);
 });
 

@@ -9,6 +9,9 @@ import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
+import { overgrow } from '../gen/fusion.js';
+import { fusionStats } from './fusion.js';
+import { createErratic } from './erratic.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
@@ -29,7 +32,7 @@ import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
-import { MAX_FIELD_ROOM, fieldRoom } from './territory.js';
+import { MAX_FIELD_ROOM, bloomIn, fieldRoom, raiderSide } from './territory.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
@@ -58,7 +61,7 @@ import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, difficulty, extraGroup, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
+import { DART_PACK, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
@@ -143,7 +146,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -187,7 +190,9 @@ export const ELITE_SUPPLY = 1 / 3;    // an elite or an ace leaves one this ofte
 export const DERELICT_SUPPLY = 3 / 8; // …a derelict's drop that would be a chip is one this often (a quarter of them)…
 export const SALVAGE_SUPPLY = 1 / 6;  // …and a piece of drifting salvage is one this often
 const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive this far apart, from either side
-export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield
+/** In Bloom space a group planned as a clump (see run.js planWaves) comes this soon after the one before it. */
+export const CLUMP_GAP = 0.25;
+export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull, shield and flesh
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
@@ -333,7 +338,7 @@ export const DECOY_DRAG = 0.6;  // …and keeps this share of its speed each sec
 export const DECOY_LIFT = 3;    // over a surface it is held at least this high above the ground
 const DECOY_RADIUS = 1;         // a missile homing on it goes off this close (plus MISSILE_FUSE)
 const _rel0 = new Vector3(), _rel1 = new Vector3(), ORIGIN = new Vector3(); // flareOn's paths, relative to a flare's
-const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
+const UNTYPED = Object.freeze({ shield: 1, flesh: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
 const BOSS_BODY = 120;         // …and this far beyond a body's heat
@@ -546,18 +551,20 @@ export function spreadDirection(dir, degrees, rng, out) {
  * those).
  *
  * `sector.territory` (see territory.js) is who holds the sector: each wave group flies for the side its plan gives it
- * (see run.js planWaves), and a front line's wing flies with you from its first leg. `raiders` is the holder, the side
- * every other raider role flies for (a boss, its parts and adds, an objective, a surface's fliers, a relay's call;
- * the creatures are always the Bloom's): the territory's first side, the rogues' with none (no one's space).
+ * (see run.js planWaves), and a front line's wing flies with you from its first leg. `raiders` is the side every other
+ * raider role flies for (a boss, its parts and adds, an objective, a surface's fliers, a relay's call; the creatures are
+ * always the Bloom's): the holder, the territory's first side, or the rogues' in no one's space and in the Bloom's
+ * (see territory.js raiderSide).
  */
 export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
-  raiders = sector?.territory?.sides[0] ?? 'rogue',
+  raiders = raiderSide(sector?.territory ?? null),
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
   if (sector && bare) throw new Error('a bare sim has no sector');
   const plan = planSector(seed, environment, {
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
+    alien: bloomIn(sector?.territory ?? null),
   });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
@@ -848,12 +855,12 @@ export function createSim({
      * of one, under the shoals' rule (see spawnShoal), else null. `fenced` fences it off from the other sides (see makeShip);
      * `side` and `rings` are addEnemy's.
      */
-    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false, side, rings } = {}) {
+    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false, side, rings, host } = {}) {
       if (freeEnemies() >= fieldMax) return null;
       if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1, fenced })[0] ?? null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
-      return addEnemy(role, pos, quaternion, look, { fenced, side, rings });
+      return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host });
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
@@ -959,31 +966,30 @@ export function createSim({
       return true;
     },
     /**
-     * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
-     * `limit` caps the group size (the director passes what is left of the group); `quaternion` is the
-     * lead's heading, which the wingmen share; `look` the group's design and livery, else one drawn from the sim's
-     * stream; `fenced` fences it off from the other sides (see makeShip); `side` the side it flies for (see addEnemy),
-     * `rings` its lead's bounty rings and `mates` its mates' (a rogue's, see addEnemy). A Reaver comes with its
-     * escorts, whatever the limit (see spawnEscorts), and with no `position` arrives beside something to strip (see
-     * arriveBeside). Returns what spawned.
+     * Spawn a role's usual group (see run.js packOf), of one design and livery: darts fly in packs of three, skimmers in
+     * shoals of up to five, a needlefin shoal as one, others alone. `limit` caps the group size (the director passes
+     * what is left of the group); `quaternion` is the lead's heading, which the wingmen share; `look` the group's
+     * design and livery, else one drawn from the sim's stream; `fenced` fences it off from the other sides (see
+     * makeShip); `side` the side it flies for and `host` a fusion's host side (see addEnemy), `rings` its lead's bounty
+     * rings and `mates` its mates' (a rogue's, see addEnemy). A Reaver comes with its escorts, whatever the limit (see
+     * spawnEscorts), and with no `position` arrives beside something to strip (see arriveBeside). Returns what spawned.
      */
-    spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false, side, rings, mates = rings } = {}) {
+    spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false, side, rings, mates = rings, host } = {}) {
       if (limit < 1) return [];
       look ??= rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
       if (role === 'needlefin') return spawnShoal(at, quaternion, look, { fenced });
       if (role === 'barbshell' && !position) return spawnBarbshell(look);
-      const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings });
+      const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings, host });
       if (!lead) return [];
       const group = [lead];
       if (role === 'reaver') {
         if (!position) arriveBeside(lead);
         return [...group, ...spawnEscorts(lead, fenced)];
       }
-      if (role !== 'dart') return group;
-      for (let i = 0; i < DART_PACK - 1 && group.length < limit; i++) {
-        const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
-        const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion, look, { fenced, side, rings: mates });
+      for (let i = 0; i < packOf(role) - 1 && group.length < limit; i++) { // a dart pack's or a skimmer shoal's mates, either side behind the lead
+        const wing = lead.flight.position.clone().add(_v.set((i % 2 === 0 ? 12 : -12) * (1 + (i >> 1)), rng.range(-4, 4), 10 * (1 + (i >> 1))).applyQuaternion(lead.flight.quaternion));
+        const mate = sim.spawnEnemy(role, wing, lead.flight.quaternion, look, { fenced, side, rings: mates, host });
         if (!mate) break;
         group.push(mate);
       }
@@ -1167,10 +1173,10 @@ export function createSim({
 
   /**
    * The kind of damage enemy `ship`'s own fire deals (see sides.js fireKind): a stolen turret's its own (a Reaver's,
-   * see stepStrips), else its side's; none for a fenced ship but a capital ship's part, which fights only your side
-   * but with its side's guns.
+   * see stepStrips), else its side's, a fusion's its host's (the Bloom wakes a ship's old guns: see fusion.js); none for
+   * a fenced ship but a capital ship's part, which fights only your side but with its side's guns.
    */
-  const fireOf = (ship) => (ship.fenced && !ship.mount?.host.capital ? null : ship.stolen ?? fireKind(ship.side, ship.role));
+  const fireOf = (ship) => (ship.fenced && !ship.mount?.host.capital ? null : ship.stolen ?? fireKind(ship.fusion ?? ship.side, ship.role));
 
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);
@@ -1286,7 +1292,7 @@ export function createSim({
    * mimics). The mix is the surface's (see surfaceMix); an alien world counts as one with creatures.
    */
   function groundRoles(r) {
-    const mix = surfaceMix(sector.number, plan.environment, surface.biome).map(([role]) => role);
+    const mix = surfaceMix(sector.number, plan.environment, surface.biome, sector.territory ?? null).map(([role]) => role);
     const kinds = targetKinds(sector.number, livingGround(surface.biome) || mix.some(isCreature)); // living ground has creatures whatever its field
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
@@ -1313,7 +1319,7 @@ export function createSim({
       m.flight.velocity.set(0, 0, 0);
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
-    const air = surfaceMix(sector.number, plan.environment, surface.biome).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
+    const air = surfaceMix(sector.number, plan.environment, surface.biome, sector.territory ?? null).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
@@ -2683,24 +2689,31 @@ export function createSim({
    * side builds it (see sides.js leanRole); a `fenced` one (see makeShip) keeps its role's own. A rogue wears `rings`
    * bounty rings (ROGUE_RINGS: a plain rogue's unless given; a side-unique rogue its own, a Reaver's three), but a
    * fenced one none: it carries no bounty (see destroy). A Reaver's stolen turret starts on one of the playable sides'
-   * kinds, drawn from its look.
+   * kinds, drawn from its look. With a `host` side it is a fusion (see fusion.js), the Bloom's: its host's build
+   * overgrown, flesh over its hull, flying erratically from its own stream.
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain } = {}) {
-    const side = isCreature(role) ? 'bloom' : ownSide(role) ?? given ?? raiders;
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null } = {}) {
+    const side = isCreature(role) || host ? 'bloom' : ownSide(role) ?? given ?? raiders;
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
-    const stats = fenced ? ROLE_STATS[role] : { ...ROLE_STATS[role], ...leanRole(side, ROLE_STATS[role]) };
+    const stats = { ...ROLE_STATS[role], ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, ROLE_STATS[role])) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
     // A raider role wears its side's look; in a bare sim (the Encounters catalogue's show, which still draws the roles'
-    // own designs) its role's own. A side-unique role has no look but its side's.
+    // own designs) its role's own. A side-unique role has no look but its side's; a fusion wears its host's build.
     const built = (!bare && SIDE_ROLES.has(role)) || ownSide(role) !== null;
-    const shipPlan = built ? planSideShip(looks, role, side, { bounty: fenced ? 0 : rings }) : planShip(looks, role);
-    const palette = built ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
+    const build = host ?? side;
+    const sidePlan = built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role);
+    const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
+    const palette = built ? pickSidePalette(looks, build, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
-    const dmg = createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate });
+    const dmg = createDamageable({
+      hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate, flesh: (stats.flesh ?? 0) * tough, fleshRate: (stats.fleshRate ?? 0) * tough,
+    });
     const enemy = makeShip(role, shipPlan, palette, stats.flight, dmg, pos, heading, { side, class: stats.class, fenced });
+    enemy.fusion = host; // its host side, a fusion's; null for any other ship
+    enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
@@ -3263,9 +3276,10 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    const mult = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, ship.class) };
+    const mult = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
-    const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
+    const first = ship.dmg.shield > 0 ? mult.shield : ship.dmg.flesh > 0 ? mult.flesh : mult.hull; // the layer the hit lands on first
+    const effect = effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
@@ -3874,13 +3888,16 @@ export function createSim({
     toughen(e, ELITE_HULL);
   }
 
-  /** `e` with `k` times its hull and shield (an elite, or an ace). */
+  /** `e` with `k` times its hull, shield and flesh (an elite, or an ace). */
   function toughen(e, k) {
     const d = e.dmg;
     d.hull *= k;
     d.hullMax *= k;
     d.shield *= k;
     d.shieldMax *= k;
+    d.flesh *= k;
+    d.fleshMax *= k;
+    d.fleshRate *= k;
   }
 
   /**
@@ -6107,7 +6124,7 @@ export function createSim({
       if (!perches) sim.firstContact = false;
       const rank = (elite) => (next.ace ? ROGUE_RINGS.ace : elite ? ROGUE_RINGS.elite : ROGUE_RINGS.plain); // a rogue's rings
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion, undefined, {
-        side: next.side, rings: rank(next.elite === true || next.lead === true), mates: rank(next.elite === true),
+        side: next.side, rings: rank(next.elite === true || next.lead === true), mates: rank(next.elite === true), host: next.host,
       });
       const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {
@@ -6133,6 +6150,7 @@ export function createSim({
       }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
+      if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
   }
@@ -6168,7 +6186,7 @@ export function createSim({
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
     nextFlier ??= pickRole(rng, fliers);
-    if (fieldMax - freeEnemies() < roomFor(nextFlier, nextFlier === 'dart' ? DART_PACK : 1)) return;
+    if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
     sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.calls ? RADAR_GAP : 1);

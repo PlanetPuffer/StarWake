@@ -7,6 +7,7 @@ import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
 import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
+import { BORDER_FROM } from '../src/sim/territory.js';
 import { targetKinds } from '../src/sim/world.js';
 import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
@@ -15,11 +16,11 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 47, in seven sections, each once', () => {
+test('the encounters are 48, in seven sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 47);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 47);
+  assert.equal(ENCOUNTER_IDS.length, 48);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 48);
   assert.deepEqual(ids('Capital ships'), ['meridian']);
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
@@ -172,8 +173,12 @@ test('where they are found', () => {
   assert.equal(found('rammer').from, 2);
   assert.equal(found('sniper').from, 3);
   assert.equal(found('gunboat').from, 4);
+  // Bloom space is off the route (territory.js BLOOM_SPACE), so no creature is found there; the skimmer is met in the
+  // Bloom's borders, from the first.
   assert.deepEqual(found('jelly'), { from: 2, places: ['Star corona', 'Nebula'] });
   assert.deepEqual(found('leech').places, ['Ringed giant', 'Nebula', 'Wreck field']);
+  assert.deepEqual(found('skimmer'), { from: BORDER_FROM, places: ['Borders with the Bloom'] }, "the Bloom's own fighter, met only where the Bloom is");
+  assert.equal(foundLine(encounterFacts('mimic')), 'From sector 2: Asteroid belt · Wreck field · Lying dormant on planet surfaces from sector 3');
   assert.ok(found('mimic').places.includes('Asteroid belt'));
   assert.deepEqual(found('carrier'), { from: 1, places: ['The boss of any sector, drawn for each run'] });
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of any sector, drawn for each run'] });

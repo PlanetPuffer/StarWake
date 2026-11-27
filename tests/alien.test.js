@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, SURFACE, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { ALIEN_FROM, ALIEN_ODDS, CITY_FROM, nextBiome, planSector } from '../src/gen/scene.js';
+import { CITY_FROM, nextBiome, planSector } from '../src/gen/scene.js';
+import { BLOOM_FROM, BLOOM_MET_FROM } from '../src/sim/territory.js';
 import { Vector3 } from 'three';
 import { PLANET_FROM } from '../src/sim/run.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -31,25 +32,13 @@ test('its ground is living land with no liquid, defined everywhere', () => {
   }
 });
 
-test('a planet sector descends to an alien world at its own odds, from its sector, never in place of a city', () => {
-  assert.equal(ALIEN_FROM, PLANET_FROM);
-  const N = 2000;
-  let alien = 0;
-  for (let seed = 1; seed <= N; seed++) {
-    const p = planSector(seed, null, { descent: true, sector: 9 });
-    const d = p.planets[p.descent];
-    if (d.type === 'alien') alien++;
-    if (d.type !== 'alien') continue;
-    // Only the descent planet's type and palette change: it stands where the wild planet would, the same size.
-    const early = planSector(seed, null, { descent: true, sector: ALIEN_FROM - 1 }), was = early.planets[early.descent];
-    assert.ok(WILDS.includes(was.type), `seed ${seed}`);
-    assert.deepEqual({ ...d, type: was.type, colors: was.colors, ground: was.ground }, was, `seed ${seed}`);
-    assert.deepEqual({ ...p, planets: p.planets.filter((_, i) => i !== p.descent) }, { ...early, planets: early.planets.filter((_, i) => i !== early.descent) });
-  }
-  assert.ok(Math.abs(alien / N - ALIEN_ODDS * (1 - 1 / 6)) < 0.03, `${alien} of ${N}`);
-  for (let seed = 1; seed <= 200; seed++) {
-    const p = planSector(seed, null, { descent: true, sector: ALIEN_FROM - 1 });
-    assert.notEqual(p.planets[p.descent].type, 'alien', `seed ${seed} before ALIEN_FROM`);
+test('the alien world is found where the Bloom is alone (see bloomspace.test.js), and the Bloom holds space from the first sector a planet may be', () => {
+  assert.equal(BLOOM_FROM, PLANET_FROM);
+  for (let seed = 1; seed <= 400; seed++) {
+    for (const sector of [PLANET_FROM, 9]) {
+      const p = planSector(seed, null, { descent: true, sector });
+      assert.notEqual(p.planets[p.descent].type, 'alien', `seed ${seed} sector ${sector}: an alien world where the Bloom is not`);
+    }
   }
 });
 
@@ -133,7 +122,7 @@ test("the Encounters list the spitter and the sac, found on alien worlds", () =>
     const f = encounterFacts(id);
     assert.equal(f.class, 'creature', id);
     assert.ok(f.found.places.every((p) => p.startsWith('Alien worlds')), `${id}: ${f.found.places}`);
-    assert.ok(f.found.from >= ALIEN_FROM, id);
+    assert.ok(f.found.from >= BLOOM_MET_FROM, id);
   }
   assert.match(encounterFacts('spitter').found.places[0], /flak gun/);
   assert.match(encounterFacts('eggsac').found.places[0], /hive/);
