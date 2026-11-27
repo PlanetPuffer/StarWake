@@ -726,11 +726,12 @@ it), and add new deferred findings here in the PR that defers them.
   space, open space); press `Y` in a sector to cycle front line, rival space, border and open space, and check the
   wing's arrival note, the rogue rings and the "ROGUE BOUNTY" message. Press `P` in a front line with a wing of four
   (up to 13 enemies) and in a border (up to 11) and compare the frame rate with a solo sector.
-- The Compact's refit edge over the territory map: ×1.148 against the Hegemony's ×1.021 at sector 12. Re-measure when
+- The Compact's refit edge over the territory map: ×1.141 against the Hegemony's ×1.025 at sector 12. Re-measure when
   the Bloom holds territory.
-- The mix shift's gain (the owner's 2.5% band, #153) is 2.96% as the band measures it, 4.0–5.7% over the territory
-  map, but under 2.5% in some kinds alone (unaligned or Hegemony in rival space 2.3%). If the band should hold per
-  territory, the mix shift itself needs retuning (run.js `CREATURE_STEP`/`CREATURE_TOP`).
+- The mix shift's gain (the owner's 2.5% band, #153) is 3.57% as the band measures it and 4.5–7.4% over the
+  territory map; the least in one kind alone is 2.8% (the Hegemony in Compact space). The test pins only the first.
+- The Compact's side abilities have little room on the gunned floor in a border (0.907×), as in Hegemony space
+  (0.902–0.906×): a further easing from main moves them under it.
 - The harness models a front line's wing as `WING_FIRE` = 0.16 of a wingman's guns landing and `WING_PRESENCE` =
   0.97 drawing quarry fire, both measured once in the sim by a probe with the world's `hurt` instrumented (not kept:
   the sim has no hook for it). No test pins them; re-measure if the wing's AI or guns change. It does not model the

@@ -213,7 +213,7 @@ function withLoneElite(rng, groups) {
 export const FRONT_BASE = 0.06;
 export const FRONT_STEP = 0.03;
 /** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
-export const BORDER_SHARE = 1 / 3;
+export const BORDER_SHARE = 0.3;
 /** From this sector a sector may hold a rogue raid… */
 export const RAID_FROM = 2;
 /** …with these odds: this many raiders (by WAVE_WEIGHT) jumping in at the end of its middle wave. */

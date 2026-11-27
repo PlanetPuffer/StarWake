@@ -575,9 +575,11 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   chained into a combo, and the bigger waves make up for it. The test holds it within 0.8–1.2.
 - **Border.** *(Ruling)* A border opens from `BORDER_FROM` = 7; before it a border slot is rival 1's space. Measured:
   a border's infighting draws darts and strafers off you, and the creatures the mix shift adds from sector 7 made the
-  step into sector 7 a wall (the step band). A border group flies for its second side with `BORDER_SHARE` = 1/3, drawn
-  group by group on its own fork (`'wave sides'`), and its field holds `BORDER_FIELD` = 3 more (2 left the Compact's gunned floor at 0.86× once the creatures
-  came to hunt).
+  step into sector 7 a wall (the step band). A border group flies for its second side with `BORDER_SHARE` = 0.3, drawn
+  group by group on its own fork (`'wave sides'`), and its field holds `BORDER_FIELD` = 3 more. Both were retuned as
+  main's creatures came to hunt (#153, #159): 2 more left the Compact's gunned floor at 0.86×, and at a third the
+  Compact's abilities sat at 0.898× there; 4 more, or a quarter, made the step from a front line of four into the
+  first border a wall (8.5%).
 - **Rogue raids.** *(Ruling)* From `RAID_FROM` = 2, with `RAID_ODDS` = 0.25 per sector and `OPEN_RAID_ODDS` = 0.6 in
   open space, the rogues' own haunt (at 0.25 the Compact's gunned floor in open space sat at 0.89× once the creatures
   came to hunt; a bigger raid everywhere broke the unaligned pilot's kill-time ceiling in Hegemony space), drawn on the fork
@@ -604,14 +606,14 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   measured for the unaligned pilot, the Compact and the Hegemony in every territory each can draw (front lines with
   wings of 2 and 4, rival 1, rival 2, border, open), a border from `BORDER_FROM`; the side gear and the side
   abilities (rebased onto #155) are held in every territory too. No band was loosened.
-- **Measured at sector 12** (× the reference, rebased onto #153's hunting creatures): the worst kill time, unaligned
-  in Hegemony space, 1.99 (attrition 1.45); the worst front lines, Compact against the Hegemony, kill time 1.99 and
-  gunned 0.975 with a wing of two, kill time 1.99 and attrition 1.32 with four. The lowest gunned floors: Compact in Hegemony space 0.912, in open
-  space and a border 0.916 (0.910 on pulse with the refractor). PR 2's note (0.893 for a Compact on plain pulse
-  blasters against rogues) holds the 0.9 floor now that rogues raid.
-- **The mix earns its place** (the owner's 2.5%, #153): 2.96% as the band measures it (no territory). With
-  territory's mix, each kind at its map odds (a front line's wing at three): unaligned 4.0%, Compact 5.7%, Hegemony
-  4.3%. Some kinds alone sit under 2.5% (unaligned or Hegemony in rival space 2.3%, unaligned in open space 2.5%);
-  the band was not loosened, and the map figures are a diagnostic in the test.
-- **Refit parity over the territory map**: Compact ×1.145, Hegemony ×1.025, about a 12% edge. Against the rogue
-  reference parity holds (×1.120, ×1.096). It stands until the Bloom holds territory; see the backlog.
+- **Measured at sector 12** (× the reference, rebased onto #153 to #159): the worst kill time, unaligned in Hegemony
+  space, 1.99 (attrition 1.45); the worst front lines, Compact against the Hegemony, kill time 1.99 with a wing of
+  two or four (gunned 0.948 and 0.947). The lowest gunned floors: Compact in Hegemony space 0.914, in open space
+  0.916, in a border 0.919; with its abilities fitted, in a border 0.907. PR 2's note (0.893 for a Compact on plain
+  pulse blasters against rogues) holds the 0.9 floor now that rogues raid.
+- **The mix earns its place** (the owner's 2.5%, #153): 3.57% as the band measures it (no territory). With
+  territory's mix, each kind at its map odds (a front line's wing at three): unaligned 4.5%, Compact 7.4%, Hegemony
+  5.8%; every kind alone holds 2.5% too, the least the Hegemony in Compact space (2.8%) and the unaligned pilot in
+  Hegemony space (2.9%). The band was not loosened; the map figures are a diagnostic in the test.
+- **Refit parity over the territory map**: Compact ×1.141, Hegemony ×1.025, about a 12% edge. Against the rogue
+  reference parity holds (×1.116, ×1.097). It stands until the Bloom holds territory; see the backlog.

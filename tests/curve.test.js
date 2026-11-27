@@ -152,7 +152,7 @@ test('the mix earns its place: sector 12\'s maxed attrition is at least 2.5% abo
   const gain = at(12).maxed.attrition / plain.attrition;
   assert.ok(gain >= 1.025, `the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
   // With territory's mix (sides, PR 3), for the record: each kind of sector at its odds on the map, a front line's
-  // wing at three. Some kinds alone fall under 2.5% (rival space and open space for some pilots); the map does not.
+  // wing at three (every kind alone held 2.5% when measured: the least 2.8%).
   for (const side of PILOTS) {
     const p = pilot(5, 1, side), attacker = SIDE_IDS.find((r) => r !== side);
     const mapped = TERRITORY_MAP.reduce((n, [slot, odds]) => {
