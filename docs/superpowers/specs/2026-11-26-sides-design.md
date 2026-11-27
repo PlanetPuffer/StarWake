@@ -799,7 +799,9 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   gunboat's mount), the rogue finish (black, hazard yellow, patches) and three red rings. It is hit as its airframe
   (`boxes`, from `hitBoxes`), not one sphere, so a plate on its flank takes what comes at it from that side.
   *(Ruling)* Hit boxes do not make it a boss: only the boss and a big hull (`grinds` in world.js) plough through the
-  field breaking rocks; the Reaver meets rocks, hulks, capitals and domes as any ship, pushed out by its sphere.
+  field breaking rocks; the Reaver meets rocks, hulks, capitals and domes as any ship, pushed out by its sphere. Before,
+  any ship with hit boxes ground through rocks; the Aegis (PR 5a, hit by boxes too) did, and now meets the field as
+  any frigate as well.
 - **Stripping** (`wreckOf` in ai.js, `stepStrips` in world.js). *(Ruling)* A wreck is a big ship's wreck hulk
   (`wreckHulks`, 20 s each), never a field's derelict (static terrain, no side) nor the Bloom's (flesh): each hulk now
   carries the dead ship's `side`, `stripped` and `left`. With room for a plate the Reaver goes for the nearest whole
@@ -829,7 +831,9 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   "REAVER · STRIPPING WRECKS · BOUNTY 160" as it jumps in.
 - **Catalogue and debug.** *(Ruling)* Its Encounters entry stands under Ships beside the Aegis (built as a section of its
   own, Side ships, then moved on rebasing onto PR 5a, which put the Aegis in Ships); its plate is its part; the show stages a
-  Compact and a Hegemony wreck past it to strip. Debug Shift+' spawns one ahead with its escorts and both wrecks.
+  Compact and a Hegemony wreck past it to strip. It has no elite variant: a role with no elite kit (`kits.js` `KITS`)
+  never flies kitted, so its catalogue entry holds only its plain looks, met or not. Debug Shift+' spawns one ahead
+  with its escorts and both wrecks.
 - **The harness** (`tests/curvekit.js`): its threat a gunboat's (its turret, held on you, bolts), split evenly
   between energy and kinetic (its starting draw; in the sim each wreck turns it to the wreck's side, see the backlog); its soak with `REAVER_PLATES` = 2 standing (a guess: wrecks are few and short-lived);
   its escorts as darts; three field slots; the `'reaver'` fork passed. Every band holds for both playable sides and
