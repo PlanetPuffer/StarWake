@@ -489,15 +489,11 @@ it), and add new deferred findings here in the PR that defers them.
 - The Hegemony's explosive lean also lifts a fuel tank's and a spore pod's blast that the player set off (`fuelBlast`
   credits it to `'player'`, and their damage is explosive): +5% on a tank, not a weapon. Pass the lean from the
   weapon paths if it matters.
-- The side-choice face has no DOM test: `showSides`'s cards and their click (`closest('button[data-side]')`) and the
-  gate in `openHangar` (`!progress.side`) were checked in the browser only. A FakeElement test needs the screen's
-  markup from the page template.
-- The run summary says "+3 · 13 points" for standing while the Shop says "34 standing": one word for both.
+- The gate in `openHangar` (main.js: a save with no side chooses one before the dock opens) has no test; it was
+  checked in the browser only. The side-choice face itself is tested (`tests/screensdom.test.js`).
 
 ## Sides, looks: the rogue airframe
 
-- A rogue's graphite flank plate is an unrotated chamfer beside a tapered hull, so near the nose it stands a little
-  off the flank instead of following it (as `sidePanel` in shipplan.js does). It predates this change.
 - The plan `docs/superpowers/plans/2026-11-26-sides-looks.md` still describes rogues mixing both kits; it is the
   record of #145 and was left as written. The spec is current.
 
@@ -526,17 +522,9 @@ it), and add new deferred findings here in the PR that defers them.
   `descendable` reaches `arena − 200`, so more scenic planets qualify. Only debug key `O` reaches it today (battles
   have no descent), but a route card that ever offers a large planet sector must plan its biome (`descentBiome` in
   run.js) with the card's arena.
-- No test at the battle size for the corona star's heat edge (checked by hand: 1,182.5 at most against 1,218.75), the
-  gate and the boss's spot inside `arena − 200` / `arena − 300`, or a large planet sector's orbit-leg start. The gate,
-  legs and scene tests read `sim.plan.arena` but run at the default only.
 
 ## Side gear (§6)
 
-- Off-side gear in a secondary slot arms the seeker there, and `cleanSlots` then empties a later slot that also
-  holds the seeker. As the Hegemony with `[siegemortar, seeker]`, switch to the Compact: slot 1 arms the seeker and
-  slot 2 shows Empty, though the save keeps its seeker (switching back restores both). The Loadout tab shows what
-  arms, so nothing is lost; to keep the second seeker armed, have `armedLoadout` leave the off-side slot empty when
-  its default is already fitted elsewhere in the group.
 - A mortar's shell does not add the player's velocity to its own. Its lead is exact either way, but flying fast
   toward the target, the shell leaves slower than the ship and looks to fall back.
 - The harness leaves out the refractor's regen delay (3.5 s): its share of the effective hull is taken as up in
@@ -544,8 +532,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Creature expansion: the alien world
 
-- The ground detail's crack `breath` costs one extra `dnoise` a pixel on lava too, where `uCrustPulse` is 0. It is
-  small (8 hashes); gate it on `uCrustPulse > 0.0` if a lava surface ever measures slow.
 - The Encounters show stages every ground role, the spitter and the sac included, on ice ground (`GROUND = 'ice'` in
   sim/show.js). Stage a creature on alien ground if the look matters there.
 - The "Alien worlds" wording in encounterfacts.js's places for a replacement creature names the alien world by hand.

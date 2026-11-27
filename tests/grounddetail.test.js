@@ -132,6 +132,17 @@ test('every fine feature fades by the ground one pixel covers, not by distance, 
   assert.match(body, /max\(uCrust\.y, /, 'the cracks do not widen with the footprint');
 });
 
+test("the cracks breathe only on ground that pulses: lava's cracks take no breath noise", () => {
+  const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'lava')));
+  const shader = lambertShader();
+  material.onBeforeCompile(shader);
+  const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
+  const breath = body.indexOf('sin(uTime * 1.7 + dnoise(');
+  assert.ok(breath > 0, 'the breath is gone');
+  const gate = body.lastIndexOf('if (uCrustPulse > 0.0)', breath);
+  assert.ok(gate > 0 && !body.slice(gate, breath).includes('}'), 'the breath noise runs where the ground does not pulse');
+});
+
 test('the patch fails loudly when an anchor it needs is missing', () => {
   const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'rocky')));
   const shader = lambertShader();

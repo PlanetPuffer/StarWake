@@ -1867,6 +1867,10 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **The run summary counts standing as the Shop does:** "+3 · 13 standing",
+  not "13 points".
+- **A rogue's bolted-on graphite plate lies flat along its tapered hull,**
+  instead of standing a little off the flank near the nose.
 - **A barbshell rides its rock.** One clamped to a rock that the Maelstrom's
   collapse (or an intake) drags now moves with it, instead of floating where the
   rock was.
