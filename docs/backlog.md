@@ -840,7 +840,6 @@ it), and add new deferred findings here in the PR that defers them.
   of ship made in that sector stays in `run.loadouts` and `run.ship`, so a restart after one starts in the refitted or
   changed ship. Debug only; a fix would snapshot both on entering, as the stock is.
 
-
 ## Radar sides (the side marks on the radar and the HUD, and the legend)
 
 - Not checked in a browser: on the bench build, look at the legend beside the radar (and above it under 580 px
