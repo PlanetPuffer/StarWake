@@ -109,7 +109,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
   root.querySelector('#btn-controls').addEventListener('click', () => {
     face('controls', 'CONTROLS', 'Click an action, then press its new key');
-    controls.open();
+    controls.open(root.querySelector('#btn-controls'));
   });
   sides.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-side]');

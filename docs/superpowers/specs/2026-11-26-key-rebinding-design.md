@@ -70,6 +70,13 @@ One PR, as the rules and calls above say. What it is, and the rulings made while
 - **Labels** are US-layout names of the physical key. A player on AZERTY sees Q for the key printed A. Reading the
   layout (`navigator.keyboard.getLayoutMap`, Chromium only) is left for later: backlog.
 - **The route screen's 1–3** stay fixed and its hint still says 1–n; it is a menu with no flight key live.
+- **After review**: a key press is its action only when no modifier is held (`pressAction`), so a rebound pause, sound
+  or tuning key leaves that key's Shift debug chord alone. Every bound key is now kept from its browser default in
+  flight (a `/` binding would have opened Firefox's Quick Find), not only Space, the arrows and the tuning key. A save
+  must name a real key code (`'banana'` falls back). Opening the section focuses its first action, and closing it gives
+  focus back to the Controls button. The keyup of the key that made a binding is swallowed, so Space bound to the
+  focused button cannot click it back into waiting. On the route screen, 1–3 pick cards before sound or tuning is
+  read, whatever those are bound to. The "not bindable" note is built from the debug key table.
 - **Not checked**: screen-reader speech (the live region and `aria-pressed` are in place; a real reader was not run).
   Checked in a browser on the bench build: open Controls, swap Module 1 onto W, a debug key refused with its reason,
   Esc cancelling then closing, the HUD module key showing W in flight, and a pause key rebound to Z pausing.

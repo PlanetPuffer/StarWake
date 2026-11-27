@@ -15,6 +15,7 @@ function open() {
   const saved = [];
   let closed = 0;
   const controls = createControls(root, { keys, onChange: (b) => saved.push(b), onClose: () => closed++ });
+  root.__keys = keys;
   controls.open();
   const button = (id) => root.querySelectorAll('button').find((b) => b.dataset.action === id);
   const status = root.querySelector('.controls-status');
@@ -108,6 +109,34 @@ test('reset puts the defaults back and saves them', () => {
   assert.deepEqual(currentBindings(), defaultBindings());
   assert.deepEqual(saved.at(-1), defaultBindings());
   assert.equal(button('boost').getAttribute('aria-label'), 'Boost: Space');
+});
+
+test('opening puts focus on the first action; closing gives it back to what opened the section', () => {
+  setBindings(defaultBindings());
+  const root = new FakeElement('section');
+  const opener = new FakeElement('button');
+  const controls = createControls(root, { keys: new EventTarget(), onChange: () => {}, onClose: () => {} });
+  controls.open(opener);
+  assert.equal(document.activeElement?.dataset.action, 'throttleUp');
+  root.querySelector('.controls-done').click();
+  assert.equal(document.activeElement, opener);
+});
+
+test("binding a key swallows its keyup, so Space bound to the focused button does not click it into waiting again", () => {
+  const { root, button, press } = open();
+  const keys = root.__keys;
+  button('throttleUp').click();
+  press('Space');
+  assert.equal(currentBindings().throttleUp, 'Space');
+  const up = (code) => {
+    let stopped = false;
+    const e = Object.assign(new Event('keyup', { cancelable: true }), { code });
+    e.stopImmediatePropagation = () => { stopped = true; };
+    keys.dispatchEvent(e);
+    return { prevented: e.defaultPrevented, stopped };
+  };
+  assert.deepEqual(up('Space'), { prevented: true, stopped: true });
+  assert.deepEqual(up('Space'), { prevented: false, stopped: false }, 'only the one keyup');
 });
 
 test('Esc with nothing waiting, or Done, closes the section', () => {

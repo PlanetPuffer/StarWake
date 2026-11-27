@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ACTIONS, ACTION_IDS, DEBUG_CODES, actionOf, defaultBindings, keyLabel, keyOf, keyText, mergeBindings, pressRefusal, rebind, setBindings,
+  ACTIONS, ACTION_IDS, DEBUG_CODES, actionOf, defaultBindings, keyLabel, keyOf, keyText, mergeBindings, pressAction, pressRefusal, rebind, setBindings,
 } from '../src/input/bindings.js';
 
 const press = (code, mods = {}) => ({ code, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...mods });
@@ -131,6 +131,26 @@ test("merging never shares a key: an action whose default another took gets a fr
 test('a merge of a full set is that set', () => {
   const b = rebind(rebind(defaultBindings(), 'module1', 'KeyW').bindings, 'pause', 'KeyZ').bindings;
   assert.deepEqual(mergeBindings(JSON.parse(JSON.stringify(b))), b);
+});
+
+test('a corrupt save naming no real key falls back to the default', () => {
+  const m = mergeBindings({ throttleUp: 'banana', boost: 'KeyB', rollLeft: 'Numpad4', rollRight: 'Slash' });
+  assert.equal(m.throttleUp, 'KeyW');
+  assert.equal(m.boost, 'KeyB');
+  assert.equal(m.rollLeft, 'Numpad4');
+  assert.equal(m.rollRight, 'Slash');
+  assert.match(pressRefusal('boost', press('banana')), /.+/);
+});
+
+test('a press is its action only unmodified: a Shift, Ctrl, Alt or Meta chord is no action (the debug layer)', () => {
+  setBindings(rebind(defaultBindings(), 'sound', 'KeyC').bindings);
+  try {
+    assert.equal(pressAction(press('KeyC')), 'sound');
+    for (const mod of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey']) assert.equal(pressAction(press('KeyC', { [mod]: true })), null, mod);
+    assert.equal(pressAction(press('KeyZ')), null);
+  } finally {
+    setBindings(defaultBindings());
+  }
 });
 
 test('the live bindings: what the game reads, by action and by key', () => {

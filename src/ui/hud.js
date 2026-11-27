@@ -6,10 +6,10 @@
 // as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
-// for the lance. Modules (Q/E/C) get a row above it, the side ability (X) last in it: an icon per module with its
+// for the lance. Modules get a row above it, the side ability last in it, each with its bound key: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 // Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
-// the selected one keyed F (R switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
+// the selected one keyed with the use key (the next key switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at

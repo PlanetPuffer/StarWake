@@ -504,6 +504,22 @@ test('rebound keys drive the controls: throttle, roll, boost, a module and the a
   }
 });
 
+test("a bound key's browser default is kept from flight (a / bound would open Quick Find); a Ctrl chord or an unbound key is left alone", () => {
+  setBindings(bound(['boost', 'Slash']));
+  try {
+    const { win, canvas } = fakeBrowser();
+    createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+    const down = (code, more = {}) => win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, repeat: false, ...more }));
+    assert.equal(down('Slash'), false, '/ reached the browser');
+    assert.equal(down('KeyF'), false);
+    assert.equal(down('ArrowLeft'), false);
+    assert.equal(down('KeyF', { ctrlKey: true }), true, "Ctrl+F is the browser's");
+    assert.equal(down('KeyZ'), true);
+  } finally {
+    setBindings(defaultBindings());
+  }
+});
+
 test('rebound presses: a secondary pick and the consumable keys follow their actions', () => {
   setBindings(bound(['secondary2', 'KeyG'], ['useConsumable', 'KeyV'], ['nextConsumable', 'Digit1']));
   try {

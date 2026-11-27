@@ -27,7 +27,7 @@ import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
 import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
-import { actionOf, keyText, mergeBindings, setBindings } from './input/bindings.js';
+import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
@@ -880,7 +880,7 @@ function debugKey(e) {
   }
   if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
-    // Its use or refusal shows as F's does; only a wing that came changes the fight.
+    // Its use or refusal shows as a carried one's does; only a wing that came changes the fight.
     if (sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}).length) run.assisted = true;
     return;
   }
@@ -1067,7 +1067,7 @@ window.addEventListener('keydown', (e) => {
     }
     return; // mid-run the dock is its own little screen: no flight, tuning or debug keys behind it
   }
-  const action = actionOf(e.code);
+  const action = pressAction(e); // none for a Shift chord: those are the debug keys below
   if (e.code === 'Escape' || (action === 'pause' && !typing)) { // Esc always pauses, so no binding can lock a player out
     if (mode === 'tuning') {
       panel.close();
@@ -1077,14 +1077,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (typing) return;
-  if (action === 'tuning') {
+  const card = mode === 'route' ? ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) : -1; // the route screen's keys are fixed
+  if (card >= 0) {
+    routeScreen.choose(card);
+  } else if (action === 'tuning') {
     if (mode === 'tuning') play();
     else openTuning();
   } else if (action === 'sound') {
     setMuted(!audio.muted);
-  } else if (mode === 'route') {
-    const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-    if (i >= 0) routeScreen.choose(i);
   } else if (mode === 'playing' || mode === 'hangar') {
     debugKey(e);
   }

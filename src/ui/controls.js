@@ -3,10 +3,12 @@
 // that key, or is refused with the reason, and the action waits on. Esc, Tab, moving away or clicking it again
 // cancels. While open, it takes every key press before the game does (a capture listener on `keys`), so a press
 // meant for a binding never flies the ship, and Esc with nothing waiting closes the section. Each change is made
-// live (bindings.js setBindings) and handed to `onChange` to be saved.
-import { ACTIONS, currentBindings, defaultBindings, keyLabel, rebind, setBindings } from '../input/bindings.js';
+// live (bindings.js setBindings) and handed to `onChange` to be saved. The key that made a binding has its keyup
+// swallowed too, so Space or Enter bound to the focused button does not click it back into waiting. Opening puts
+// focus on the first action, and closing gives it back to what opened the section.
+import { ACTIONS, DEBUG_CODES, currentBindings, defaultBindings, keyLabel, rebind, setBindings } from '../input/bindings.js';
 
-const NOT_BINDABLE = 'Not bindable: a modifier alone, Shift, Ctrl, Alt or Meta chords, Tab, F1–F12, and the debug keys I K J L T Y O N P. Esc always pauses.';
+const NOT_BINDABLE = `Not bindable: a modifier alone, Shift, Ctrl, Alt or Meta chords, Tab, F1–F12, and the debug keys ${DEBUG_CODES.map(keyLabel).join(' ')}. Esc always pauses.`;
 const CAPTURE = { capture: true }; // before the game's own listeners (input.js, main.js)
 const LABELS = Object.fromEntries(ACTIONS.map((a) => [a.id, a.label]));
 
@@ -50,6 +52,8 @@ export function createControls(root, { keys = window, onChange, onClose }) {
   done.setAttribute('type', 'button');
 
   let waiting = null; // the action waiting for a key, or null
+  let swallowUp = null; // the code whose keyup is swallowed: it made a binding
+  let opener = null; // what had focus when the section opened
   let isOpen = false;
 
   function draw() {
@@ -105,6 +109,7 @@ export function createControls(root, { keys = window, onChange, onClose }) {
       cancel();
       return;
     }
+    swallowUp = e.code;
     const id = waiting;
     const r = rebind(currentBindings(), id, e);
     if (r.refused) {
@@ -116,29 +121,49 @@ export function createControls(root, { keys = window, onChange, onClose }) {
     commit(r.bindings, r.swapped ? `${now} ${LABELS[r.swapped]} swapped to ${keyLabel(r.bindings[r.swapped])}.` : now);
   }
 
+  function onKeyUp(e) {
+    if (e.code !== swallowUp) return;
+    swallowUp = null;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
   reset.addEventListener('click', () => {
     waiting = null;
     commit(defaultBindings(), 'Every key is back on its default.');
   });
   function finish() {
+    const back = opener;
     controls.close();
-    onClose();
+    onClose(); // shows the opener again, so it can take the focus
+    back?.focus();
   }
   done.addEventListener('click', finish);
 
   const controls = {
     get isOpen() { return isOpen; },
-    open() {
-      if (!isOpen) keys.addEventListener('keydown', onKey, CAPTURE);
+    /** Open, focus on the first action; `from` gets the focus back when Done or Esc closes the section. */
+    open(from = null) {
+      if (!isOpen) {
+        keys.addEventListener('keydown', onKey, CAPTURE);
+        keys.addEventListener('keyup', onKeyUp, CAPTURE);
+      }
+      opener = from;
+      swallowUp = null;
       isOpen = true;
       waiting = null;
       draw();
       say('');
       root.hidden = false;
+      buttons.get(ACTIONS[0].id).focus();
     },
     /** Close without a word to the caller (the pause screen is going anyway). */
     close() {
-      if (isOpen) keys.removeEventListener('keydown', onKey, CAPTURE);
+      if (isOpen) {
+        keys.removeEventListener('keydown', onKey, CAPTURE);
+        keys.removeEventListener('keyup', onKeyUp, CAPTURE);
+      }
+      opener = null;
       isOpen = false;
       waiting = null;
       root.hidden = true;

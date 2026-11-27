@@ -59,10 +59,14 @@ export function keyLabel(code) {
   return code;
 }
 
+/** A string shaped as a KeyboardEvent.code a key can send (a corrupt save's 'banana' is not). */
+const isKeyCode = (code) => typeof code === 'string'
+  && (Object.hasOwn(NAMES, code) || /^(Key[A-Z]|Digit\d|Numpad\w+|F\d{1,2}|Intl\w+|Tab)$/.test(code));
+
 /** Why `code` may never be `action`'s key, or null. Esc is pause's alone; the rest are no action's. */
 function codeRefusal(action, code) {
-  if (typeof code !== 'string' || code === '' || code === 'Unidentified') return 'That key cannot be told apart';
   if (MODIFIER_CODES.has(code)) return `${keyLabel(code)} is a modifier: it cannot be bound on its own`;
+  if (!isKeyCode(code)) return 'That key cannot be bound'; // a media or system key, or none at all
   if (code === 'Escape') return action === 'pause' ? null : 'Esc always pauses: it can only be the pause key';
   if (code === 'Tab') return 'Tab moves between buttons';
   if (BROWSER_CODE.test(code)) return `${code} is the browser's`;
@@ -154,3 +158,8 @@ export const keyOf = (action) => live[action];
 export const keyText = (action) => keyLabel(live[action]);
 /** The action bound to the key `code`, or null. */
 export const actionOf = (code) => ACTION_IDS.find((id) => live[id] === code) ?? null;
+/**
+ * The action a key press (a KeyboardEvent) asks for, or null: only an unmodified press is one, since bindings are
+ * single keys and a Shift chord is the debug layer, which stays on its physical key whatever is bound there.
+ */
+export const pressAction = (e) => (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey ? null : actionOf(e.code));

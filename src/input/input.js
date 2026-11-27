@@ -11,7 +11,7 @@
 // secondary-pick presses count only without Shift, which is the debug layer (main.js: Shift+C, Shift+R, Shift+1…).
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
-import { MODULE_ACTIONS, SECONDARY_ACTIONS, actionOf, keyOf } from './bindings.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, pressAction } from './bindings.js';
 
 export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window side: a resting hand doesn't drift the aim
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
@@ -163,17 +163,18 @@ export function createInput(element, { tuning, aim }) {
 
   window.addEventListener('keydown', (e) => {
     down.add(e.code);
-    // The secondary picks, and use and next consumable, once a press; with Shift their default keys are debug keys.
-    if (input.active && !e.shiftKey && !e.repeat) {
-      const action = actionOf(e.code);
+    // The secondary picks, and use and next consumable, once a press; a Shift chord is a debug key, no action.
+    const action = pressAction(e);
+    if (input.active && !e.repeat) {
       const slot = SECONDARY_ACTIONS.indexOf(action);
       if (slot >= 0) input.selectSlot = slot;
       if (action === 'useConsumable') input.useConsumable = true;
       if (action === 'nextConsumable') input.nextConsumable = true;
     }
-    // Keep these keys from scrolling or typing in flight, but leave form fields (the tuning panel) alone.
+    // Keep bound keys and the arrows from doing their browser default (scrolling, Quick Find on / and '), but leave
+    // form fields (the tuning panel) alone.
     if (e.target.closest?.('input, textarea, select, button')) return;
-    if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === keyOf('tuning')) e.preventDefault();
+    if (action !== null || e.code.startsWith('Arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => down.delete(e.code));
   window.addEventListener('blur', () => {
