@@ -915,4 +915,11 @@ it), and add new deferred findings here in the PR that defers them.
 - The Reaver warning shares the HUD's one message slot with the raid's message (both at the raid's arrival): the
   raid's "ROGUE RAID" can be cut short by the Reaver's when it spawns at once. Not checked in a browser.
 - Escorts fly station holding fire until the Reaver is hurt; a player who never shoots the Reaver meets them only
-  once it is down. The owner's call whether they should also fight on their own.
+  once it is down. The owner's call whether they should also fight on their own. The harness counts them as darts
+  firing throughout (`shipsOf`), which overstates them: conservative, left so until the owner rules.
+- The harness splits the turret's kinds evenly (`STOLEN`, its starting draw), but in the sim each wreck stripped turns
+  it to that wreck's side, and a held sector's wrecks are mostly its holder's: in Hegemony space it trends kinetic, in
+  Compact space energy. Model it by the sector's holder once the plates are measured (with `REAVER_PLATES`); the deep
+  band sits at 2.199× of its 2.2× ceiling.
+- A hit's weak/strong readout does not count the Reaver's plates (each standing one cuts the hit by 10%); beside the
+  turret's kind not shown, the plates' cover is not read out either.

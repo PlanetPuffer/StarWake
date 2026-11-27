@@ -656,7 +656,7 @@ export function createSim({
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
-      hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
+      hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss, an Aegis, a Reaver)
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
@@ -1020,7 +1020,7 @@ export function createSim({
     },
     /**
      * A wreck hulk of `radius` at `pos`, at rest, left by a ship of `side`, lasting a big wreck's HULK_LIFE (see
-     * breakUp): solid in the obstacle grid at once. For tests and the encounters show. Returns it.
+     * breakUp): solid in the obstacle grid at once. For tests, the encounters show and the Reaver debug key. Returns it.
      */
     addWreck(pos, radius, side = null) {
       const h = createHulk({ pos: pos.clone(), vel: new Vector3(), radius, life: HULK_LIFE.big, side });
@@ -3098,7 +3098,8 @@ export function createSim({
     const dealt = amount * ship.wardTakes * (armoured ? BOSS_ARMOR : 1) * shelled * boost * plated(ship);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const r = applyDamage(ship.dmg, passed, mult);
-    if (ship.escorts) breakOff(ship, by, source);
+    const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
+    if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     const of = ship.mount?.host;
     if (of?.split?.shards.includes(ship)) of.dmg.hull = pooledHull(of.split.shards); // a shard's hit is its boss's (see stepSplit)
@@ -5290,12 +5291,19 @@ export function createSim({
   };
 
   /**
-   * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash: its
+   * Whether `ship` ploughs through the field, breaking every rock it touches: the boss, and any boss-sized hull (big,
+   * hit by its boxes). A smaller ship hit by boxes (an Aegis, its ring outside them; a Reaver, its plates)
+   * meets the field as any.
+   */
+  const grinds = (ship) => ship === sim.boss || (Boolean(ship.hull) && ROLE_STATS[ship.role]?.big === true);
+
+  /**
+   * A boss breaks every rock it touches (see grinds); any other ship is nudged aside by a leviathan's head and body (no crash: its
    * bite is the head's attack, and its body hurts the player by contact, see stepContact), then pushed out of the rocks, hulks, props
    * and boss hull it meets. On a surface the ground then has the last word; in space the bodies and the star's heat do.
    */
   function collideTerrain(ship, dt) {
-    if (ship.hull || ship === sim.boss) grind(ship);
+    if (grinds(ship)) grind(ship);
     else {
       const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
       if (boss && !boss.hull && bodily(boss)) {

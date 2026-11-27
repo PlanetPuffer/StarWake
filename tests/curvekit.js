@@ -493,6 +493,8 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
  * meanwhile), so its combo climbs one a kill up to COMBO_MAX while that is inside COMBO_WINDOW and starts over each
  * wave, else it stays 1. Chips, drops and bounties are left out: chips and drops are alike in every kind of sector; rogue bounties are not
  * (open space pays about 160 a sector, rival space only its raids'), but a front line and rival space have the same raids.
+ * From REAVER_FROM a raid may be a Reaver's instead (160, about a whole open sector's bounties), at REAVER_OPEN_ODDS in
+ * open space and REAVER_ODDS elsewhere: open space's lead grows, which leaving bounties out only understates.
  */
 export function sectorCredits(s, player, territory = null) {
   const { hull, damage } = difficulty(s);

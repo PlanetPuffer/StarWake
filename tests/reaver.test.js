@@ -53,6 +53,19 @@ test("the Reaver's numbers: an armoured frigate, 110 hull and 20 shield, 400 poi
   assert.equal(typeColor('reaver'), TYPE_COLORS.red, 'it shoots bolts');
 });
 
+test('its hit boxes do not make it a boss: it breaks no rock it meets, and is pushed out of a wreck as a gunboat is', () => {
+  for (const role of ['reaver', 'gunboat']) {
+    const sim = quiet();
+    const e = sim.spawnEnemy(role, new Vector3(0, 0, -600), undefined, 3);
+    const rock = sim.asteroids.filter((a) => a.alive && !a.satellite && a.hp !== Infinity).sort((a, b) => a.radius - b.radius)[0];
+    rock.pos.copy(e.flight.position).add(new Vector3(0, 0, -e.radius));
+    const w = sim.addWreck(e.flight.position.clone(), 8, 'rogue'); // (it files the moved rock in the field's grid too)
+    steps(sim, 0.2);
+    assert.ok(rock.alive, `${role}: the rock it met stands`);
+    assert.ok(e.flight.position.distanceTo(w.pos) >= w.radius + e.radius * 0.9, `${role}: pushed out of the wreck, ${e.flight.position.distanceTo(w.pos).toFixed(1)} from its centre`);
+  }
+});
+
 test('its scrap plate: an armoured part of 50 hull and no shield, 50 points', () => {
   assert.deepEqual([ROLE_STATS.scrap.class, ROLE_STATS.scrap.hull, ROLE_STATS.scrap.shield, ROLE_STATS.scrap.fireInterval], ['armoured', 50, 0, Infinity]);
   assert.equal(POINTS.scrap, 50);
@@ -293,6 +306,26 @@ test('two rogue fighters escort it, flying on its flanks, and break off after wh
     assert.equal(e.ai.quarry, rival, 'after whoever hurt it');
     assert.equal(e.ai.quarryT, Infinity, 'held on it while it lives');
   }
+});
+
+test('a plate is its armour: shooting one off brings the escorts after you; and down with plates on, they fall with it', () => {
+  const sim = quiet();
+  sim.addWreck(new Vector3(-25, 0, -700), 6, 'compact');
+  const [r, ...escorts] = reaverAt(sim, new Vector3(0, 0, -720), 3, true);
+  steps(sim, 12);
+  const [plate] = platesOf(r);
+  assert.ok(plate, 'a plate on');
+  assert.ok(escorts.every((e) => e.ai.guard === r), 'still guarding');
+  const out = plate.mount.up.clone();
+  sim.projectiles.spawn({ pos: plate.flight.position.clone().addScaledVector(out, 6), vel: out.multiplyScalar(-600), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  steps(sim, DT * 3);
+  assert.ok(r.dmg.hull === r.dmg.hullMax && r.dmg.shield === r.dmg.shieldMax, 'the hit was the plate\'s');
+  for (const e of escorts) assert.deepEqual([e.ai.guard, e.ai.quarry], [null, sim.player], 'after you');
+  drop(sim, r, 1e6);
+  const events = steps(sim, DT * 3);
+  assert.ok(!r.alive && !plate.alive, 'its plates go down with it');
+  assert.deepEqual(events.filter((e) => e.type === 'bounty').map((e) => e.credits), [ROGUE_BOUNTY.reaver], 'one bounty, the Reaver\'s');
+  assert.ok(!events.some((e) => e.type === 'kill' && e.role === 'scrap'), 'a plate it falls with scores nothing');
 });
 
 test('an escort breaks off after you as well; with its Reaver down it flies as any dart', () => {
