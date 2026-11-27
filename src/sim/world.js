@@ -2160,17 +2160,25 @@ export function createSim({
   const heldNow = (s) => (running(player.ability, 'tractorclamp') && player.ability.held === s) || tetherOf(s) !== null;
 
   /**
+   * Why `q` can't be held by a Tether now (null when it can): `'fast'` for you while cloaked, out of phase,
+   * siege-locked or landing, and for an enemy that is hidden; else an enemy a clamp could not take (see abilities.js
+   * holdRefusal). A wingman always can be. Both the grab and the hold read it.
+   */
+  function holdBar(q) {
+    if (q === player) return player.unseen || phased(player.ability) || running(player.ability, 'siegelock') || player.landing ? 'fast' : null;
+    if (sim.wing.includes(q)) return null;
+    return q.hidden ? 'fast' : holdRefusal(q, anchored(q));
+  }
+
+  /**
    * Why a Tether's tractor can't take `q` now (null when it can): `'none'` when it is gone, `'far'` beyond its reach,
-   * `'arm'` with an arm down, `'held'` when something holds it already, `'fast'` for you while a siege lock holds you
-   * or you are out of phase or landing, and an enemy a clamp could not take (see abilities.js holdRefusal).
+   * `'arm'` with an arm down, `'held'` when something holds it already, else what bars it (see holdBar).
    */
   function tractorRefusal(ship, q) {
     if (!q?.alive) return 'none';
     if (q.flight.position.distanceTo(ship.flight.position) > ROLE_STATS[ship.role].tractor.reach) return 'far';
     if (!armsStand(ship)) return 'arm';
-    if (heldNow(q)) return 'held';
-    if (q === player) return running(player.ability, 'siegelock') || phased(player.ability) || player.landing ? 'fast' : null;
-    return sim.wing.includes(q) ? null : holdRefusal(q, anchored(q));
+    return heldNow(q) ? 'held' : holdBar(q);
   }
 
   /** A Tether's tractor fires at the ship it aimed at (`ai.mark`): it holds it for its `hold`, or misses. */
@@ -2185,12 +2193,20 @@ export function createSim({
     emit({ type: 'tractor', id: ship.id, target: q.id, you: q === player, pos: q.flight.position.clone() });
   }
 
+  /** Tether `e` lets go of what it holds (`why`, see stepTethers) and rests its tractor's `rest`. */
+  function letGo(e, why) {
+    const q = e.ai.held;
+    Object.assign(e.ai, { mode: 'move', held: null, hold: 0, strain: 0, timer: ROLE_STATS[e.role].tractor.rest });
+    emit({ type: 'tractorBreak', id: e.id, target: q.id, why, you: q === player, pos: q.flight.position.clone() });
+  }
+
   /**
    * Each Tether's hold this step: the ship it holds strains against it while boosting (its `strain` seconds of boost
-   * break it free, as a leech is shaken off). The hold ends (`why`) when the Tether is down (`'down'`) or stunned
-   * (`'stun'`), an arm falls (`'arm'`), the ship it holds is gone (`'gone'`), breaks free (`'strain'`), is out of reach
-   * (`'far'`) or slips it (`'lost'`: you, cloaked, out of phase, siege-locked or landing), or its `hold` runs out
-   * (`'time'`); else that ship is reeled toward its hold point before the Tether's nose (see abilities.js reelIn).
+   * break it free, as a leech is shaken off). The hold ends (`why`) when the Tether is stunned (`'stun'`), an arm
+   * falls (`'arm'`), the ship it holds is gone (`'gone'`), breaks free (`'strain'`), is out of reach (`'far'`) or can
+   * no longer be held (`'lost'`, see holdBar), or its `hold` runs out (`'time'`); else that ship is reeled toward its
+   * hold point before the Tether's nose (see abilities.js reelIn). A Tether destroyed lets go as it dies (`'down'`, see
+   * destroy).
    */
   function stepTethers(dt) {
     for (const e of sim.enemies) {
@@ -2199,15 +2215,10 @@ export function createSim({
       const { tractor } = ROLE_STATS[e.role], ai = e.ai;
       if (q.flight.boosting) ai.strain += dt;
       ai.hold -= dt;
-      const slipped = q === player && (player.unseen || phased(player.ability) || running(player.ability, 'siegelock') || player.landing);
-      const why = !e.alive ? 'down' : e.stun > 0 ? 'stun' : !armsStand(e) ? 'arm' : !q.alive ? 'gone' : ai.strain >= tractor.strain ? 'strain'
-        : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : slipped ? 'lost' : ai.hold <= 0 ? 'time' : null;
-      if (why) {
-        Object.assign(ai, { mode: 'move', held: null, hold: 0, strain: 0, timer: tractor.rest });
-        emit({ type: 'tractorBreak', id: e.id, target: q.id, why, you: q === player, pos: q.flight.position.clone() });
-        continue;
-      }
-      reelIn(q, e, forwardOf(e.flight.quaternion, _fwd), dt, tractor.reel);
+      const why = e.stun > 0 ? 'stun' : !armsStand(e) ? 'arm' : !q.alive ? 'gone' : ai.strain >= tractor.strain ? 'strain'
+        : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : holdBar(q) ? 'lost' : ai.hold <= 0 ? 'time' : null;
+      if (why) letGo(e, why);
+      else reelIn(q, e, forwardOf(e.flight.quaternion, _fwd), dt, tractor.reel);
     }
   }
 
@@ -2969,6 +2980,7 @@ export function createSim({
   function destroy(ship, by) {
     if (!ship.alive) return;
     ship.alive = false;
+    if (ship.ai?.held) letGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: bodily(ship) ? breakUp(ship) : null }); // a boss split into shards has no body to break up
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go

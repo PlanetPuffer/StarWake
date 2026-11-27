@@ -165,8 +165,8 @@ const flying = (side) => shipStats({ ...startingProgress(1), side });
 const TRACTOR = ROLE_STATS.tether.tractor;
 
 /** A quiet belt sim flying for `side` against `raiders`, rocks moved far away, the player mortal and deep. */
-function field({ side = null, raiders = 'hegemony', seed = 5 } = {}) {
-  const sim = createSim({ seed, environment: 'belt', loadout: mergeLoadout({}), ship: flying(side), raiders });
+function field({ side = null, raiders = 'hegemony', seed = 5, loadout = {} } = {}) {
+  const sim = createSim({ seed, environment: 'belt', loadout: mergeLoadout(loadout), ship: flying(side), raiders });
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
   const d = sim.player.dmg;
@@ -302,8 +302,66 @@ test('it aims only within its reach, and a hold snaps once you are past it', () 
 
 test('a Tether of your own side never aims its tractor at you', () => {
   const sim = field({ side: 'hegemony', raiders: 'compact' }), t = behind(sim, 150);
-  run(sim, 2, () => { placeAhead(sim, t, -150); return controls(sim); });
+  const events = run(sim, 2, () => { placeAhead(sim, t, -150); return controls(sim); });
+  assert.equal(typed(events, 'tractorCue').length, 0, 'it never cues at you');
   assert.equal(t.ai.mode, 'move');
+});
+
+test('shot down while it holds you, it lets go as it dies, and says so', () => {
+  const sim = field(), t = behind(sim, 150);
+  untilHeld(sim, t);
+  t.dmg.shield = 0;
+  t.dmg.hull = 1;
+  dropOn(sim, t, 1e6);
+  const events = run(sim, 0.2, away(sim));
+  assert.equal(t.alive, false);
+  assert.deepEqual(typed(events, 'tractorBreak').map((e) => [e.why, e.you]), [['down', true]]);
+  assert.equal(t.ai.held, null);
+});
+
+test('cloaking while held slips the hold; a held wingman that dies is let go', () => {
+  const sim = field({ loadout: { modules: [{ id: 'cloak', level: 5 }] } }), t = behind(sim, 150);
+  untilHeld(sim, t);
+  const slip = run(sim, 0.2, (i) => controls(sim, { throttle: 1, modules: [i === 1, false] }));
+  assert.ok(sim.player.cloaked, 'cloaked');
+  assert.deepEqual(typed(slip, 'tractorBreak').map((e) => e.why), ['lost']);
+  const wing = field();
+  const [w, other] = landed(wing.callWing({ elite: false }));
+  other.alive = false;
+  const u = ahead(wing, 'tether', 400);
+  w.flight.position.copy(u.flight.position).add(new Vector3(0, 0, -120));
+  Object.assign(u.ai, { timer: 0, quarry: w, quarryT: Infinity });
+  untilHeld(wing, u, TRACTOR.aim + 1, () => controls(wing));
+  assert.equal(u.ai.held, w);
+  w.alive = false;
+  assert.deepEqual(typed(run(wing, DT, () => controls(wing)), 'tractorBreak').map((e) => e.why), ['gone']);
+});
+
+test('two Tethers on one ship: the second misses', () => {
+  const sim = field(), t = behind(sim, 150), u = ahead(sim, 'tether', -150, 40);
+  u.ai.timer = 0;
+  const events = run(sim, TRACTOR.aim + 0.3, away(sim));
+  assert.equal(typed(events, 'tractor').length, 1, 'one takes hold');
+  assert.deepEqual(typed(events, 'tractorMiss').map((e) => e.why), ['held']);
+  assert.ok([t, u].filter((x) => x.ai.held === sim.player).length === 1);
+});
+
+test('it reels in a rival it takes as quarry, which boosts free; a rival that hides slips it', () => {
+  for (const hide of [false, true]) {
+    const sim = field({ raiders: 'compact' });
+    const rival = ahead(sim, 'dart', 400), t = ahead(sim, 'tether', 400, 120);
+    assert.equal(rival.side, 'compact');
+    Object.assign(t.ai, { timer: 0, quarry: rival, quarryT: Infinity });
+    untilHeld(sim, t, TRACTOR.aim + 1, () => controls(sim));
+    assert.equal(t.ai.held, rival, `hide ${hide}: it took the rival`);
+    if (hide) rival.hidden = true;
+    let why = null;
+    for (let i = 0; i < Math.round(3 / DT) && why === null; i++) {
+      sim.step(DT, controls(sim));
+      why = typed(sim.drainEvents(), 'tractorBreak')[0]?.why ?? null;
+    }
+    assert.equal(why, hide ? 'lost' : 'strain');
+  }
 });
 
 test("one ship, one hold: an allied Tether misses a ship your clamp holds, and your clamp can't take a ship a Tether holds", () => {

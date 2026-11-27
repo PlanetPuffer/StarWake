@@ -956,3 +956,5 @@ it), and add new deferred findings here in the PR that defers them.
   guns. The boost a break-free costs is not modelled.
 - Surface waves never bring a Tether, as with the Aegis.
 - A Tether holding a rival keeps it from flying where it wants, but rivals' infighting is not in the harness.
+- An allied Tether (you fly for the Hegemony) still shows as a danger arrow while it aims at or holds your foes, as an
+  allied Aegis's lance does; the arrow could read the aim's target and show only when it is you.

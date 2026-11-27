@@ -865,14 +865,16 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   arm. Then the world takes the hold (`tractor`) or the tractor misses (`tractorMiss`, with why). It rests 8 s after
   each hold or miss, and waits 2 s before its first.
 - **Breaking free.** A held ship strains while it boosts: **1 s** of boost breaks it free (`'strain'`), as a leech's
-  shake. A held wingman or rival boosts against it, as a ridden ship does. The hold also ends when the Tether dies or is
-  stunned, an arm falls (it then never aims again: it needs both), the held ship dies, is beyond its reach, or (you)
-  cloaks, blinks out of phase, siege-locks or lands, or after 5 s (`tractorBreak`, with why). A stun while it aims
-  loses the aim.
+  shake. A held wingman or rival boosts against it, as a ridden ship does. The hold also ends when the Tether is
+  stunned, an arm falls (it then never aims again: it needs both), the held ship dies or is beyond its reach, the held
+  ship can no longer be held (`'lost'`: you cloaked, out of phase, siege-locked or landing; an enemy hidden or one a
+  clamp could not take; one rule, `holdBar`, for both the grab and the hold), or after 5 s (`tractorBreak`, with why).
+  A Tether destroyed lets go as it dies (`'down'`, in `destroy`), so the event names it before it leaves the field. A
+  stun while it aims loses the aim.
 - **One ship, one hold (my ruling).** A Tether misses a ship your clamp holds or another Tether holds (`'held'`), and
   your clamp can't take a ship a Tether holds (`'fast'`, as a ship the world holds in place). It takes no enemy a clamp
-  could not (`holdRefusal`: big, fenced, a part, anchored), and not you while a siege lock, a phase blink or a landing
-  holds you.
+  could not (`holdRefusal`: big, fenced, a part, anchored) nor a hidden one, and not you while cloaked or while a siege
+  lock, a phase blink or a landing holds you.
 - **No draws (my ruling).** Its first wait and its rest are fixed, so it draws nothing of its own; its guns' spread
   draws from the sim's stream as every enemy's does.
 - **Its look.** `sidekits.js` `tetherFrame`: a broad armoured Hegemony spine (5.6–6.2 long, 1.5 wide) with its flank
@@ -892,4 +894,4 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   for the share of its tractor's cycle it holds you (the model's pilot boosts free in its 1 s strain: 1 of 10.2 s)
   landing as on a ship held still (`LANDS.contact`). Its bolts count among the bolts a refractor turns back and a
   barrier stops. Every band holds for both playable sides over the territory map, unchanged; at sector 12, maxed,
-  the highest kill time is 1.998× (unaligned in Hegemony space; the band 2×) and the thinnest gunned floor 0.916×.
+  the highest kill time is 1.998× (unaligned in Hegemony space; the band 2×) and the thinnest gunned floor 0.903×.
