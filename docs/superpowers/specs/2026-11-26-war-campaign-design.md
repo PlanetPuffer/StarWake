@@ -405,13 +405,13 @@ My rulings, as the builder, are marked as such.
 - **The pace model, re-run** (`tests/warpace.test.js`). It now seats the real cast through `planWaves` and
   `seatPilots`. Ordinary play reaches sectors 4–10 evenly, downs a met pilot at 0.6 and is killed by one at 0.3.
   Weak play reaches sectors 1–4, downs at 0.25 and is killed at 0.5. Over 100 ordinary campaigns:
-  - runs to resolve: mean 9.51, median 9, 10th percentile 6, 90th 13, quickest 4, longest 19;
+  - runs to resolve: mean 9.38, median 9, 10th percentile 6, 90th 13, quickest 4, longest 16;
   - won 100 of 100;
-  - names met a run: mean 1.27, none in 297 of 951 runs, at most 6.
+  - names met a run: mean 1.26, none in 296 of 938 runs, at most 6.
   - Weak play loses 28 of 30, wins none and leaves 2 undecided after 40 runs, with a mean of 26.4 runs to resolve.
 - **The harness** (`tests/curvekit.js`, `tests/curve.test.js`). The model seats every rival due, at each tier, for
   each side wherever the side at war against it fights (its space, the border it shares, the squadron sectors against
-  it), with a fresh roster and with one 10 xp older. Every band holds; the closest is a kill time of 1.961 against 2.0.
+  it), with a fresh roster and with one 10 xp older. Every band holds; the closest is a kill time of 1.974 against 2.0.
   - The threat counts a rookie and a regular as an elite. A veteran counts as an ace by role, the veteran strafer
     the most (5.69× measured, 6 modelled).
 - **On the page:**
