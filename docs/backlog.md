@@ -886,17 +886,15 @@ it), and add new deferred findings here in the PR that defers them.
 - **For the owner, on the bench build (not seen in a browser by the builder):** a Colonel's dress paint and its
   marking bands on each of the six ships, both sides (`playerLook`; set standing to 200 or more); the Shop's side
   cards with the ten-rank ladder (a tall card: fold it if it crowds the Side section); the route screen with four
-  cards (a Brigadier in a front line that drew three).
+  cards (a Brigadier in your space, a squadron's defence, that drew three).
 - The waiting perks' numbers (`ranks.js`: squad slots, recovery, the squads' tier, the extra squad, the bombers'
   1.25 hull, the squad leaders) are starting points for the war and capital PRs, which switch them on in `SYSTEMS`
   and must budget them in the squadron sectors' sizing and the "Your fleet" bound (a sixth on a battle's even odds).
-- **Owner's decision: Corporal's perk reads as a small nerf in the harness.** An elite arrival is half the wingmen,
-  so with a wing of two or four it lands a little less and draws less fire off you; "more often elites" costs a
-  little in the curve. Options: keep it (elites look and survive better); have a rank's extra elites come without
-  halving the arrival; or replace the lift with another ally perk. The elites' extra hull is not modelled (every
-  wingman lived through the measured waves), so modelling their survival under a real pilot would also help.
-- The front line was resized for it (`FRONT_BASE` 0.03, no base field room): the lowest gunned floor across the
-  front lines is now 0.903×, close to the owner's 0.9×, so the next change that eases front lines has little room.
+- ~~Owner's decision: Corporal's perk reads as a small nerf in the harness.~~ Decided (2026-11-27): a rank's extra
+  elites keep the wing's count; built with the sector mix. The elites' extra hull is still not modelled (every
+  wingman lived through the measured waves); modelling their survival under a real pilot would sharpen the curve.
+- ~~The front line was resized for it~~: the sector mix re-balanced the squadron sectors (waves 0.08 + 0.02 a
+  wingman, no base room on the field); see the next section for the room left.
 
 ## Sides: the Reaver (§2, side-unique roles)
 
@@ -969,30 +967,53 @@ it), and add new deferred findings here in the PR that defers them.
 - A raid's Reaver arrives beside a strippable thing 500–900 from you, out of its reach. In a wreck field that is usually a
   derelict, so it is often already on its first plate by the time you look for it.
 
-## Creature expansion, PR 1 (the skimmer, fusions, Bloom space and its borders)
+## Creature expansion, PR 1 (the skimmer, fusions, Bloom space and its borders)
+
+- **Owner's decision: how Bloom space's limits are measured.** Bloom space is built but off the route
+  (`territory.js BLOOM_SPACE = false`): no tuning inside the spec's shapes held its bands. At this PR's numbers the
+  Compact reads 2.00–2.10× at sector 12 (1.33–1.40 of its attrition ceiling), and the Hegemony mass driver's stock
+  and gunned ratios to the Compact beam carbine are 1.60 and 0.50 (the bands need 2.0 and 0.6). The best shape found
+  (all fusions, flesh 0.1, half the creatures, bodies 1.1, field room 1) clears the ratios but sits at 1.50 of the
+  ceiling. Options: give Bloom space bands of its own, or cut its sizes to a human sector's. See the spec's
+  "Built: PR 1".
+- **The harness counts a fusion's fire in full**; in the sim the erratic flight lands 82% of a dart's, 80% of a
+  buzzsaw's and 93–100% of the rest (`erratic.js`). Model it as a per-role share if Bloom space comes back on.
+- **The harness does not model the flesh healing** (`FLESH_HEAL`): a fusion counts its flesh once, as soak. It heals
+  only while unhit, so focused fire takes it as counted; spread fire leaves it more than counted.
+- **The skimmer fires one pass and leaves in the arena tests** (as a dart does there: three shots in 20 s); the
+  harness's `THREAT` takes a dart's and a skimmer's attack cycle as repeating. Worth a sim measurement of both.
+- **Wrecks waking and the rider** are the borders' other half (§1, §2). Until they land a border with the Bloom is its
+  waves alone; rerun the border bands when they do, since both put more on you.
+- **Flying unaligned there is no alien world:** the alien world is where the Bloom is (`bloomIn`), and an unaligned
+  pilot meets no Bloom territory. A Bloom presence for unaligned pilots (or Bloom space back on the route for them)
+  would bring it back.
+- **For the owner, on the bench build (not seen in a browser by the builder):** the skimmer's look and its shoal's
+  dive, a fusion's overgrowth on each of the three hosts' hulls, the flesh colour against each side's paint, and
+  Bloom space by the debug territory key (`Y`).
+- An acid hit has no fling or splash of its own; it reads as a generic hit.
+- `routemodel.js NPC_NAMES` repeats `sidemarks.js`'s side names for the Bloom and the rogues; share one table.
+- In Bloom space a relay's extra group (`world.js`, `extraGroup`) is drawn from the field's `roleMix`, not `bloomMix`,
+  so a relay there calls a rogue group. Decide when Bloom space comes back on the route.
 
-- **Owner's decision: how Bloom space's limits are measured.** Bloom space is built but off the route
-  (`territory.js BLOOM_SPACE = false`): no tuning inside the spec's shapes held its bands. At this PR's numbers the
-  Compact reads 2.00–2.10× at sector 12 (1.33–1.40 of its attrition ceiling), and the Hegemony mass driver's stock
-  and gunned ratios to the Compact beam carbine are 1.60 and 0.50 (the bands need 2.0 and 0.6). The best shape found
-  (all fusions, flesh 0.1, half the creatures, bodies 1.1, field room 1) clears the ratios but sits at 1.50 of the
-  ceiling. Options: give Bloom space bands of its own, or cut its sizes to a human sector's. See the spec's
-  "Built: PR 1".
-- **The harness counts a fusion's fire in full**; in the sim the erratic flight lands 82% of a dart's, 80% of a
-  buzzsaw's and 93–100% of the rest (`erratic.js`). Model it as a per-role share if Bloom space comes back on.
-- **The harness does not model the flesh healing** (`FLESH_HEAL`): a fusion counts its flesh once, as soak. It heals
-  only while unhit, so focused fire takes it as counted; spread fire leaves it more than counted.
-- **The skimmer fires one pass and leaves in the arena tests** (as a dart does there: three shots in 20 s); the
-  harness's `THREAT` takes a dart's and a skimmer's attack cycle as repeating. Worth a sim measurement of both.
-- **Wrecks waking and the rider** are the borders' other half (§1, §2). Until they land a border with the Bloom is its
-  waves alone; rerun the border bands when they do, since both put more on you.
-- **Flying unaligned there is no alien world:** the alien world is where the Bloom is (`bloomIn`), and an unaligned
-  pilot meets no Bloom territory. A Bloom presence for unaligned pilots (or Bloom space back on the route for them)
-  would bring it back.
-- **For the owner, on the bench build (not seen in a browser by the builder):** the skimmer's look and its shoal's
-  dive, a fusion's overgrowth on each of the three hosts' hulls, the flesh colour against each side's paint, and
-  Bloom space by the debug territory key (`Y`).
-- An acid hit has no fling or splash of its own; it reads as a generic hit.
-- `routemodel.js NPC_NAMES` repeats `sidemarks.js`'s side names for the Bloom and the rogues; share one table.
-- In Bloom space a relay's extra group (`world.js`, `extraGroup`) is drawn from the field's `roleMix`, not `bloomMix`,
-  so a relay there calls a rogue group. Decide when Bloom space comes back on the route.
+## The sector mix (solo and squadron sectors)
+
+- **Thin room on two bands at once:** across the squadron sectors at sector 12, kill time 1.996× (the Compact, a wing
+  of two, a Recruit) against 2.0× and gunned 0.913× (the Compact with Aegis bubble, a wing of two) against 0.9×;
+  attrition has room (1.435× against 1.5×). The three bands pull on three levers (the field's room, a wing of two's
+  waves, a wing of four's), and the waves round coarsely near the curve's top. The next change to squadron sectors
+  (named pilots, the squadron's veterans, the waiting rank perks) must re-measure; a finer lever would be sizing the
+  field and waves by the wing's strength rather than its count.
+- **When a special kind lands** (objective sectors, capital raids, fleet battles): add its `[id, share]` to
+  `SPECIAL_KINDS`, give its card words in `routemodel.js holderLines`, and re-run `tests/warpace.test.js`: solo's share
+  falls, so the campaign's pace and the mix-weighted diagnostics move.
+- **Owner's call: the Brigadier's trigger.** Kept as the rank design words it ("in your own territory"), it now
+  fires only after a squadron's defence: 20.7% of cards from sector 3 with the line in the middle, 5.6% pushed
+  forward, 46.2% pushed back (was about 30% everywhere). Keying it on any squadron sector would restore the old rate.
+- **Capital raids are their own draw, not yet a special kind** (`capitalraid.js raidCard`, now solo cards only). Fold
+  them into `SPECIAL_KINDS` as `['raid', share]` (their rarity as the share, the caps and the planet rule kept on the
+  card) and re-tune the raid's bands; until then they come out of solo's share uncounted by `tests/sectormix.test.js`.
+- **Bloom space** (built by the creature expansion's PR 1, off the route: `BLOOM_SPACE`) is rival 2's slot on the
+  solo map (3/14 of solo sectors once on). A squadron never flies there (its attack is into rival 1's space, a
+  playable side's), so turning it on changes solo's share only; re-run `tests/sectormix.test.js`'s and the war's pace
+  models then. Whether the war should send squadrons against the Bloom is the creature expansion's call.
+- `tests/sectormix.test.js`'s model takes about 8 s.

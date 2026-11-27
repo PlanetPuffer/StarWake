@@ -3,6 +3,8 @@
 // a route card holds a capital. The world pins the parts on, flies the fighters and directs the sector (see world.js);
 // the run draws the cards and plans the complement (see run.js). Pure: every draw is from the stream it is handed.
 
+import { isSquadron } from './sectormix.js';
+
 /** The capital ship each side flies, by its design (see gen/capitalplan.js); a side without one has no raid sectors yet. */
 export const CAPITALS = Object.freeze({ compact: 'meridian' });
 
@@ -84,17 +86,18 @@ export function escortOf(groups) {
 }
 
 /**
- * Whether a route card for sector `k` held by `territory` holds a capital raid, and whose: the design of the capital
- * of the side whose space it is (see CAPITALS), or null. Only a rival's space from CAPITAL_RAID_FROM (a solo sector),
- * never a planet sector, while the run has met (and the cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST
- * (`raids` counts both) and none of the cards beside it holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every
- * card, so one card's draw never shifts another's). Only a side in CAPITALS has one: today the Compact, so a pilot
+ * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory` holds a capital raid, and whose:
+ * the design of the capital of the side whose space it is (see CAPITALS), or null. Only a solo sector in a rival's
+ * space from CAPITAL_RAID_FROM (never a squadron's attack there: a raid is a solo sector), never a planet sector,
+ * while the run has met (and the cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both)
+ * and none of the cards beside it holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's
+ * draw never shifts another's). Only a side in CAPITALS has one: today the Compact, so a pilot
  * meets one only where the Compact holds a rival's space (the Hegemony's pilots, and an unaligned one's); a side's
  * capital added there brings its raids with it.
  */
-export function raidCard(rng, { k, territory, planet, raids, drawn = 0 }) {
+export function raidCard(rng, { k, mix, territory, planet, raids, drawn = 0 }) {
   const roll = rng.next();
-  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || territory.kind !== 'rival') return null;
+  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || isSquadron(mix) || territory.kind !== 'rival') return null;
   const design = CAPITALS[territory.sides[0]] ?? null;
   return design && roll < CAPITAL_RAID_ODDS ? design : null;
 }

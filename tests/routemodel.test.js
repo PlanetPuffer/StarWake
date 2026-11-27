@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from '../src/ui/routemodel.js';
 import { bountyFor } from '../src/sim/twists.js';
 
-const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'], wing: 0 });
-const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: RIVAL, ...over });
-const holder = (territory) => cardLines(card(0, { territory })).filter((l) => ['territory', 'front', 'attacker'].includes(l.kind));
+const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
+const SOLO = Object.freeze({ kind: 'solo' });
+const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: RIVAL, mix: SOLO, ...over });
+const holder = (territory, mix = SOLO) => cardLines(card(0, { territory, mix })).filter((l) => ['territory', 'squadron', 'attacker', 'wing'].includes(l.kind));
 
 test('a card reads who holds it, then its environment, planet and boss, one line each', () => {
   assert.deepEqual(cardLines(card(0, { planet: true, biome: 'ocean', boss: 'dreadnought' })), [
@@ -43,18 +44,22 @@ test('a twisted card reads its twist and its reward', () => {
   assert.deepEqual(cardLines(card(0, { twist: null }), 3).map((l) => l.kind), ['territory', 'environment', 'boss']);
 });
 
-test("a card says who holds it: your front line with its attacker and wing, a rival's space, a border's two sides, open space", () => {
-  assert.deepEqual(holder({ kind: 'yours', sides: ['compact'], wing: 3 }), [
-    { kind: 'front', text: 'FRONT LINE · YOUR SPACE' },
+test("a card says who holds it and whether you fly it solo or with a squadron, attacking or defending, with its wing", () => {
+  assert.deepEqual(holder({ kind: 'yours', sides: ['compact'] }, { kind: 'squadron', role: 'defence', wing: 3 }), [
+    { kind: 'squadron', text: 'YOUR SPACE · SQUADRON · DEFENCE' },
     { kind: 'attacker', text: 'COMPACT ATTACKS · 3 WINGMEN' },
   ]);
+  assert.deepEqual(holder(RIVAL, { kind: 'squadron', role: 'attack', wing: 2 }), [
+    { kind: 'squadron', text: 'HEGEMONY SPACE · SQUADRON · ATTACK' },
+    { kind: 'wing', text: '2 WINGMEN FLY WITH YOU' },
+  ]);
   assert.deepEqual(holder(RIVAL), [{ kind: 'territory', text: 'HEGEMONY SPACE · SOLO' }]);
-  assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND ROGUES' }]);
-  assert.deepEqual(holder({ kind: 'border', sides: ['compact', 'hegemony'], wing: 0 }), [{ kind: 'territory', text: 'BORDER · COMPACT AND HEGEMONY' }]);
+  assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'rogue'] }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND ROGUES · SOLO' }]);
+  assert.deepEqual(holder({ kind: 'border', sides: ['compact', 'hegemony'] }), [{ kind: 'territory', text: 'BORDER · COMPACT AND HEGEMONY · SOLO' }]);
   // The Bloom holds space too (the creature expansion, §4): no navy, so its space is the Bloom's, by name.
-  assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'], wing: 0 }), [{ kind: 'territory', text: 'BLOOM SPACE · SOLO' }]);
-  assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'bloom'], wing: 0 }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND BLOOM' }]);
-  assert.deepEqual(holder({ kind: 'open', sides: ['rogue'], wing: 0 }), [{ kind: 'territory', text: 'OPEN SPACE · ROGUES' }]);
+  assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'] }), [{ kind: 'territory', text: 'BLOOM SPACE · SOLO' }]);
+  assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'bloom'] }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND BLOOM · SOLO' }]);
+  assert.deepEqual(holder({ kind: 'open', sides: ['rogue'] }), [{ kind: 'territory', text: 'OPEN SPACE · ROGUES · SOLO' }]);
 });
 
 test("the warp shop's wallet line reads the total, the bank and what this run has earned, a run in the red with a minus", () => {

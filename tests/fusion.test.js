@@ -19,8 +19,8 @@ import { BORDER_FROM } from '../src/sim/territory.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { DT, arena, controls, run } from './simkit.js';
 
-const BLOOM = Object.freeze({ kind: 'rival', sides: ['bloom'], wing: 0 });
-const BORDER = Object.freeze({ kind: 'border', sides: ['hegemony', 'bloom'], wing: 0 });
+const BLOOM = Object.freeze({ kind: 'rival', sides: ['bloom'] });
+const BORDER = Object.freeze({ kind: 'border', sides: ['hegemony', 'bloom'] });
 
 test('flesh is a layer of its own over the hull: it takes a hit at its own multiplier, then the hull at its class', () => {
   const d = createDamageable({ hull: 60, flesh: 40, fleshRate: 4 });

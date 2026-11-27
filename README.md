@@ -80,11 +80,16 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   marks its planet from the start, dimmed until its one wave is down; then
   dive into the atmosphere to fight on the surface.
 - Flying for a side (the Compact or the Hegemony), each card says who holds
-  its sector. **Your space** is a front line: two to four wingmen of your side
-  fly the whole sector with you, down to its surface and back, against bigger
-  waves of the rival named on the card; their kills pay their full points, and
-  a cleared front line earns a point of standing more. **A rival's space** is
-  yours alone against its waves; **a border** (from sector 7) brings both
+  its sector and whether you fly it **SOLO** or with a **SQUADRON**. A
+  squadron's two to four wingmen of your side fly the whole sector with you,
+  down to its surface and back, against bigger waves: in a **defence** the
+  rival named on the card attacks your space, in an **attack** you go into
+  theirs. Their kills pay their full points, and a cleared squadron sector
+  earns a point of standing more. Sectors 1 and 2 are solo; after that about
+  four sectors in ten are squadron sectors, more as the war nears either end,
+  mostly attacks when your side is pushing forward and defences when it is
+  pushed back. A solo sector is never in your space. **A rival's space** solo
+  is yours alone against its waves; **a border** (from sector 7) brings both
   rivals, who fight each other as well as you (flying for a side, those are
   your rival and the Bloom: its skimmer shoals, its fusions, ships of any side
   overgrown with flesh that fire their old guns, and the creatures); **open
@@ -178,7 +183,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   azure box and hull bar on the HUD, an edge arrow at any range, a roster
   line with its seconds to the jump, and a square on the radar.
 - Sometimes allies arrive as **elite wingmen**, half as many (one in place of
-  two, two in place of three or four), a beacon's or a front line's (one time in four in sector 1, one in two from sector 6). It
+  two, two in place of three or four), a beacon's or a squadron's (one time in four in sector 1, one in two from sector 6;
+  the extra elites a Corporal's rank brings keep the whole wing). It
   carries a kit from your own roster (a primary, a secondary, a module and a
   shield at one level, never the cloak or the drone), shows that hardware on
   its ship, and fights it at the enemy it is on as enemy elites fight theirs
@@ -311,7 +317,7 @@ missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pu
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
-environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector with the next territory (front line, rival space, Bloom space even while the route sends no one there, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
+environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space even while the route sends no one there, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
 carry (what is left banks with the run), `Shift+B` call a beacon wing without

@@ -6,6 +6,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, scoreText, signedText } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
 import { ITEMS } from '../sim/arsenal.js';
+import { isSquadron } from '../sim/sectormix.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -21,16 +22,24 @@ function rewardLine(twist, sector) {
 const NPC_NAMES = Object.freeze({ rogue: 'ROGUES', bloom: 'BLOOM' });
 const sideName = (side) => NPC_NAMES[side] ?? SIDES[side].short.toUpperCase();
 
+/** Who holds a sector (see territory.js), in words: your space, a rival's, a border's two sides, or open space. */
+function holderText({ kind, sides }) {
+  if (kind === 'yours') return 'YOUR SPACE';
+  return kind === 'rival' ? `${sideName(sides[0])} SPACE` : kind === 'border' ? `BORDER · ${sides.map(sideName).join(' AND ')}` : 'OPEN SPACE · ROGUES';
+}
+
 /**
- * Who holds a card's sector (see territory.js), as its lines: your front line (kind 'front') with its attacker and
- * wing (kind 'attacker'), or a rival's space, a border's two sides or open space (kind 'territory').
+ * Who holds a card's sector and its mix (see sectormix.js), as its lines: a solo sector's holder and SOLO (kind
+ * 'territory'); a squadron's holder, attack or defence (kind 'squadron'), and its wing: in a defence with who attacks
+ * your space (kind 'attacker', a threat), in an attack on its own (kind 'wing', your allies).
  */
-function holderLines({ kind, sides, wing }) {
-  if (kind === 'yours') {
-    return [{ kind: 'front', text: 'FRONT LINE · YOUR SPACE' }, { kind: 'attacker', text: `${sideName(sides[0])} ATTACKS · ${wing} WINGMEN` }];
-  }
-  const text = kind === 'rival' ? `${sideName(sides[0])} SPACE · SOLO` : kind === 'border' ? `BORDER · ${sides.map(sideName).join(' AND ')}` : 'OPEN SPACE · ROGUES';
-  return [{ kind: 'territory', text }];
+function holderLines(territory, mix) {
+  if (!isSquadron(mix)) return [{ kind: 'territory', text: `${holderText(territory)} · SOLO` }];
+  const defence = mix.role === 'defence';
+  const wing = defence
+    ? { kind: 'attacker', text: `${sideName(territory.sides[0])} ATTACKS · ${mix.wing} WINGMEN` }
+    : { kind: 'wing', text: `${mix.wing} WINGMEN FLY WITH YOU` };
+  return [{ kind: 'squadron', text: `${holderText(territory)} · SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}` }, wing];
 }
 
 /**
@@ -41,7 +50,7 @@ function holderLines({ kind, sides, wing }) {
 export function cardLines(card, sector) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
-    ...holderLines(card.territory),
+    ...holderLines(card.territory, card.mix),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
     card.capital ? { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` } : { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },

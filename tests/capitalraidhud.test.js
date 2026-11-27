@@ -3,12 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardLines } from '../src/ui/routemodel.js';
+import { SOLO } from '../src/sim/sectormix.js';
 import { DOCK_TEXT, capitalReadout, clearText, dockingFighters, lostText, phaseLabel, raidLine, raidText } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { fightersOf, raidSector, watch } from './capitalkit.js';
 
-const card = { index: 0, environment: 'belt', planet: false, biome: null, boss: 'carrier', twist: null, territory: { kind: 'rival', sides: ['compact'], wing: 0 }, capital: 'meridian' };
+const card = { index: 0, environment: 'belt', planet: false, biome: null, boss: 'carrier', twist: null, mix: SOLO, territory: { kind: 'rival', sides: ['compact'] }, capital: 'meridian' };
 
 test('a raid card names its capital ship in the boss\'s place', () => {
   const lines = cardLines(card, 8);

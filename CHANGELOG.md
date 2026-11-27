@@ -54,6 +54,35 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The sector mix: solo and squadron sectors.** Each route card now says
+  whether you fly it SOLO or with a SQUADRON of two to four of your side's
+  wingmen, beside who holds the space. A squadron either defends your space
+  (SQUADRON · DEFENCE, against the rival who attacks it) or attacks into the
+  rival's (SQUADRON · ATTACK): wingmen are no longer only for your own
+  territory. Sectors 1 and 2 are always solo; over a whole run about three
+  sectors in ten are squadron sectors (about four in ten from sector 3 on),
+  more as the war nears either end, and the front line decides which: pushed
+  forward mostly attacks, pushed back mostly defences. Every squadron sector
+  has the front line's larger battle, its wingmen's kills pay in full, and
+  clearing one earns a point of standing. A solo sector is never in your own
+  space, so a Brigadier's extra route choice (in your own space) now comes in
+  a squadron's defence only: from sector 3, about one sector in five with the
+  war in the middle, one in twenty pushed forward, nearly one in two pushed
+  back. Flying unaligned, every sector is solo, and the map has no open-space
+  stand-in for your own space any more: less open space, more rival space. A
+  capital raid is always a solo sector, never a squadron's attack. Objective
+  sectors and fleet battles will take their share of the route as they
+  arrive. The war counts an attack cleared as rival
+  space taken and a defence lost as ground lost; rival space cleared now moves
+  the line 5 (was 7) and a border 2.5 (was 3.5), so a campaign keeps its
+  length. A squadron's waves are a little bigger with a small wing (two
+  wingmen: 1.12 times a solo sector's, was 1.09; four: 1.16, was 1.15), and
+  its field still holds one more enemy a wingman (up to 12 with four). Seeds
+  replay differently.
+- **Corporal: your rank's extra elite wingmen no longer cost you wingmen.** An
+  elite arrival that comes because of Corporal's raised odds keeps the whole
+  wing, every wingman an elite; the ordinary elite roll still brings half as
+  many, as before. A beacon's wing follows the same rule.
 - **The radar and the HUD say whose each ship is.** Every ship's radar blip
   now wears its side's colour and shape: your own side the ally blue dot
   (whichever side you fly for), the Compact an ice-white triangle pointing up,

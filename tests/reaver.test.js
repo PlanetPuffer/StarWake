@@ -571,8 +571,8 @@ test('the catalogue shows it staged with wrecks to strip, in its own rogue look'
   assert.ok(looks.length >= 1);
 });
 
-const RIVAL = { kind: 'rival', sides: ['hegemony'], wing: 0 };
-const OPEN = { kind: 'open', sides: ['rogue'], wing: 0 };
+const RIVAL = { kind: 'rival', sides: ['hegemony'] };
+const OPEN = { kind: 'open', sides: ['rogue'] };
 /** Sector `s`'s waves from `seed`, as the world plans them, held by `territory` (`more` overriding the forks). */
 const plan = (seed, s, territory, more = {}) => planWaves(createRng(seed).fork('waves'), s, environmentOf(seed), {
   eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'), territory,

@@ -97,12 +97,15 @@ export const eliteCount = (count) => Math.ceil(count / 2);
  * (`elite`, true or false, overrides the roll but the roll is still drawn, so forcing shifts nothing), then plans
  * `count` wingmen (eliteCount of them for an elite arrival; see planArrival). Each spec carries `kit`: for an elite, its
  * kit from `kitRng` (the wing kits' own stream, so a kit never shifts a plain wingman's draws), else null. `lift` is your
- * rank's lift to the odds (see eliteOdds); it draws nothing.
+ * rank's lift to the odds (see eliteOdds); it draws nothing. An elite that comes only of the lift (the roll falls between
+ * the plain odds and the lifted ones) keeps the arrival's count, every wingman an elite: the owner's rule, so a rank's
+ * elites add to the wing rather than halve it (the rank perks design, "Built"). A forced elite arrival halves.
  */
 export function planWing(rng, kitRng, count, sector, taken, elite = null, lift = 0) {
-  const rolled = rng.chance(eliteOdds(sector, lift));
-  const isElite = elite ?? rolled;
-  return planArrival(rng, isElite ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman') : null }));
+  const roll = rng.next();
+  const isElite = elite ?? roll < eliteOdds(sector, lift);
+  const halved = isElite && (elite !== null || roll < eliteOdds(sector));
+  return planArrival(rng, halved ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman') : null }));
 }
 
 /** The wing's growth with the sector: half the enemies' (`k`, a difficulty multiplier), so 1 stays 1. */

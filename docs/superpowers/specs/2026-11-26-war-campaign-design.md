@@ -280,6 +280,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   - Rival 2, the border and open space (the flanks) are unchanged at every line. `drawTerritory(rng, side, sector,
     line = 0)` takes the line as one more parameter, with the same three draws.
   - "Pushed forward, more raids" waits for the capital raid card.
+  - *Since replaced:* the sector mix folded this swing into its squadron's attack-or-defence odds, and `MOVES`'
+    `rivalCleared` and `borderCleared` became 5 and 2.5 (see the objective sectors design, "Built: the sector mix").
 - **The harness.** Every band is measured per kind of sector, so each holds wherever the line stands: no band was
   touched. The figures weighted by the map, re-measured at both ends (sector 12, maxed; a new diagnostic test, which
   also holds the mix shift's 2.5% over the map at each end):

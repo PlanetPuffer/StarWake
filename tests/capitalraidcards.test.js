@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { advanceRun, createRun, masteryGained, routeCards, sectorOptions } from '../src/sim/run.js';
 import { CAPITALS, CAPITAL_RAIDS_MOST, CAPITAL_RAID_FROM, raidCard } from '../src/sim/capitalraid.js';
 import { createRng } from '../src/core/rng.js';
+import { SOLO } from '../src/sim/sectormix.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { capitalPay } from '../src/sim/bosspay.js';
 import { DT, controls } from './simkit.js';
@@ -34,6 +35,7 @@ test(`a raid card is a rival's solo space held by the Compact, from sector ${CAP
       const cards = draws.flat(), raids = cards.filter((c) => c.capital);
       for (const c of raids) {
         assert.equal(c.capital, 'meridian');
+        assert.equal(c.mix.kind, 'solo', 'a raid is a solo sector, never a squadron attack');
         assert.deepEqual([c.territory.kind, c.territory.sides], ['rival', ['compact']]);
         assert.equal(c.planet, false);
         assert.equal(c.twist, null, 'a raid card has no twist');
@@ -46,6 +48,15 @@ test(`a raid card is a rival's solo space held by the Compact, from sector ${CAP
       }
     }
   }
+});
+
+test("a squadron's attack into the Compact's space never holds a raid, whatever the roll", () => {
+  const compact = { kind: 'rival', sides: ['compact'] };
+  const attack = { kind: 'squadron', role: 'attack', wing: 3 };
+  for (let seed = 1; seed <= 200; seed++) {
+    assert.equal(raidCard(createRng(seed), { k: 9, mix: attack, territory: compact, planet: false, raids: 0 }), null);
+  }
+  assert.ok(Array.from({ length: 200 }, (_, i) => raidCard(createRng(i + 1), { k: 9, mix: SOLO, territory: compact, planet: false, raids: 0 })).some(Boolean));
 });
 
 test(`a run meets at most ${CAPITAL_RAIDS_MOST}`, () => {

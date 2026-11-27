@@ -4,7 +4,8 @@
 // each role's numbers as the sim exports them. See the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The harness".
 // With sides (docs/superpowers/specs/2026-11-26-sides-design.md, §2 and §3) a sector's territory says who is in its
 // waves: each group's side leans its toughness and types its fire on the pilot's layers, every side's ships draw the
-// quarry roles of every other off you, rogue raids join, and a front line's wing fights beside you; with the creature
+// quarry roles of every other off you, rogue raids join, and a squadron's wing fights beside you (the sector mix: in
+// your space or the rival's, see sectormix.js); with the creature
 // expansion (§7) the creatures that hunt are drawn off you by the other sides' ships in turn.
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -28,7 +29,8 @@ import { SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from 
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BAY, CAPITALS, CRIPPLE_TURRETS, EMITTER, TURRET } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
-import { fieldRoom, raiderSide } from '../src/sim/territory.js';
+import { raiderSide } from '../src/sim/territory.js';
+import { SOLO, fieldRoom, isSquadron } from '../src/sim/sectormix.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import {
   BARB_COUNT, BARB_DAMAGE, BITE_DAMAGE, BROOD, ELITE_HULL, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, FINS_PER_SLOT, LEECH_DRAIN,
@@ -41,11 +43,13 @@ export const REFERENCE_SECTOR = 3;
 /**
  * The side the curve's own raiders fly for: the rogues, who build every role as its stats say (no lean), so the
  * reference is the roles' own numbers. The curve's own sectors hold no territory (null): every raider a rogue, no
- * raids. A real sector's territory decides who is in its waves (see territory.js and run.js planWaves).
+ * raids. A real sector's territory decides who is in its waves (see territory.js and run.js planWaves), and its mix
+ * whether a wing flies with you (see sectormix.js). A sector is modelled as `held`, `{ territory, mix }`, or null for
+ * the curve's own.
  */
 export const REFERENCE_RAIDERS = 'rogue';
 /**
- * A front line's wingmen, as the model takes them, measured in the sim (a plain wing of three, both playable sides,
+ * A squadron's wingmen, as the model takes them, measured in the sim (a plain wing of three, both playable sides,
  * sectors 4, 8 and 12, five seeds each, the wave phase only): each one lands this share of its guns' full damage on
  * enemies (it flies to its fights, misses, and some are shot down: 0.14 to 0.17 of WING_GUN at its growth)…
  */
@@ -53,8 +57,9 @@ export const WING_FIRE = 0.16;
 /** …and is alive, drawing the quarry roles off you, this share of the waves (0.95 to 1 measured). */
 export const WING_PRESENCE = 0.97;
 /**
- * A front line's wing arrives elite at the wing's odds (see wing.js eliteOdds, lifted by your rank: the rank perks
- * design): eliteCount wingmen in place of the wing, each landing this many times a plain wingman's share (its kit gun
+ * A squadron's wing arrives elite at the wing's odds (see wing.js eliteOdds, lifted by your rank: the rank perks
+ * design): at the plain odds eliteCount wingmen in place of the wing, at the rank's lift the whole wing (see
+ * planWing), each landing this many times a plain wingman's share (its kit gun
  * at KIT_DPS and its secondary). Measured in the sim as WING_FIRE was (a wing of three forced plain or elite, both
  * playable sides, sectors 4 and 12, five seeds each, the wave phase: 1.64 to 1.87 times a plain wingman's landed
  * damage, every wingman alive throughout).
@@ -62,12 +67,17 @@ export const WING_PRESENCE = 0.97;
 export const ELITE_WING_FIRE = 1.75;
 
 /**
- * A front line's wing of `count` in sector `s` with your rank's `lift` to its elite odds, as the model takes it on
- * the average over its arrival: `wingmen` beside you and `fire`, their landed guns in plain wingmen.
+ * A squadron's wing of `count` in sector `s` with your rank's `lift` to its elite odds, as the model takes it on the
+ * average over its arrival: `wingmen` beside you and `fire`, their landed guns in plain wingmen. An elite arrival at
+ * the plain odds is eliteCount of them; one that came of the lift keeps the count (see wing.js planWing).
  */
-export function frontWing(s, count, lift = 0) {
-  const p = count > 0 ? eliteOdds(s, lift) : 0, elites = eliteCount(count);
-  return { wingmen: (1 - p) * count + p * elites, fire: (1 - p) * count + p * elites * ELITE_WING_FIRE };
+export function squadronWing(s, count, lift = 0) {
+  if (count === 0) return { wingmen: 0, fire: 0 };
+  const halved = eliteOdds(s), kept = eliteOdds(s, lift) - halved, plain = 1 - halved - kept, elites = eliteCount(count);
+  return {
+    wingmen: (plain + kept) * count + halved * elites,
+    fire: plain * count + (halved * elites + kept * count) * ELITE_WING_FIRE,
+  };
 }
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
@@ -283,11 +293,11 @@ function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage })
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
  *   weapon of another kind is worth what it kills);
  * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt.
- * Its sector is held by `territory` (the reference's rogues, null, unless given), a front line's wing lifted by `lift`
- * (your rank's, see sectorWaves).
+ * Its sector is `held` (see sectorWaves; the reference's rogues, null, unless given), a squadron's wing lifted by
+ * `lift` (your rank's).
  */
-export function armedCost(s, player, territory = null, lift = 0) {
-  const waves = wavesOf(s, player.kind, territory, lift);
+export function armedCost(s, player, held = null, lift = 0) {
+  const waves = wavesOf(s, player.kind, held, lift);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -295,7 +305,7 @@ export function armedCost(s, player, territory = null, lift = 0) {
     slots += w.slots;
     field += w.soak * Math.min(w.slots, waves.field);
   }
-  const work = (kind) => wavesOf(s, kind, territory, lift).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, held, lift).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -316,9 +326,9 @@ export function armedCost(s, player, territory = null, lift = 0) {
 }
 
 const memo = new Map();
-/** sectorWaves (its sector held by `territory`) and bossSoak for sector `s` against `kind`, each worked out once. */
+/** sectorWaves (its sector `held`) and bossSoak for sector `s` against `kind`, each worked out once. */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind, territory = null, lift = 0) => remember(`waves ${s} ${kind} ${JSON.stringify(territory)} ${lift}`, () => sectorWaves(s, { kind, territory, lift }));
+export const wavesOf = (s, kind, held = null, lift = 0) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift}`, () => sectorWaves(s, { kind, held, lift }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks
@@ -422,23 +432,24 @@ function rivalsOf(groups, raiders, wing, field) {
 
 /**
  * Sector `s`'s waves over SEEDS seeds in every environment (no twist, space sectors), as the world plans them (the
- * `waves`, `elites`, `wave sides` and `rogue raid` forks), held by `territory` (null: the curve's own, every raider
+ * `waves`, `elites`, `wave sides` and `rogue raid` forks), `held` as `{ territory, mix }` (null: the curve's own, every raider
  * a rogue and no raids): `waves`, each `{ soak, slots }` against `kind` (soak at hull multiplier 1), `perSlot`, the
  * average threat of one field slot before the damage multiplier, `perSlotBy`, that by the kind it deals (`none` for
- * untyped), `boltPerSlot`, its bolts', `ordnancePerSlot`, its missiles' and mines', and `wingDps`, a front line's
+ * untyped), `boltPerSlot`, its bolts', `ordnancePerSlot`, its missiles' and mines', and `wingDps`, a squadron's
  * wing's damage per second before its growth (its wingmen at WING_FIRE, their energy bolts in the player's kind by the
  * work each kind has in these waves). A quarry role's threat, and a hunting creature's, is its share on you beside the
  * hostile ships of its wave and the wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
- * `lift` is your rank's lift to the wing's elite odds (see frontWing).
+ * `lift` is your rank's lift to the wing's elite odds (see squadronWing).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lift = 0 } = {}) {
-  const raiders = raiderSide(territory), front = frontWing(s, territory?.wing ?? 0, lift), wing = front.wingmen * WING_PRESENCE;
-  const field = MAX_ENEMIES + fieldRoom(territory);
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0 } = {}) {
+  const territory = held?.territory ?? null, mix = held?.mix ?? null;
+  const raiders = raiderSide(territory), squad = squadronWing(s, isSquadron(mix) ? mix.wing : 0, lift), wing = squad.wingmen * WING_PRESENCE;
+  const field = MAX_ENEMIES + fieldRoom(territory, mix);
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
-      const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
+      const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
       const plan = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}) });
       for (const groups of plan) {
         const rivalsFor = rivalsOf(groups, raiders, wing, field);
@@ -460,7 +471,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lif
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
-  const wingDps = front.fire > 0 ? front.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
+  const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
   return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, field, plans: ENVIRONMENTS.length * SEEDS };
 }
 
@@ -480,11 +491,11 @@ export const TURRETS_ON_YOU = 0.25;
 /**
  * A capital raid's fighters in sector `s`, as sectorWaves has a sector's waves: its complement over SEEDS seeds (the
  * `capital complement` fork, as the world plans it), each one wave that keeps the field full while it lasts, every
- * fighter flying for `holder` (no other side on the field, so none drawn off you, and no wing in a rival's space), its
+ * fighter flying for `holder` (no other side on the field, so none drawn off you, and no wing: a raid is solo), its
  * soak RETURN_WORK times.
  */
 export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
-  const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder], wing: 0 });
+  const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder] }, SOLO);
   const waves = [], by = {};
   let threat = 0, bolts = 0, slots = 0;
   for (let seed = 0; seed < SEEDS; seed++) {
@@ -551,7 +562,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
 /**
  * What sector `s` costs `player` (STOCK, MAXED or one like them): `work` (the waves' soak a sector, at the sector's
  * hull multiplier), `bossWork`, `threat` (a full field's damage per second, at its damage multiplier), `killTime` (the
- * waves' work over the damage per second on them, the player's and a front line's wing's, grown as the sim grows it),
+ * waves' work over the damage per second on them, the player's and a squadron's wing's, grown as the sim grows it),
  * `bossTime`, and `attrition`: for each wave its kill time times the threat of the field it keeps, full or not, over
  * the player's effective hull against each kind of it. An index to compare sectors by, not a prediction of deaths.
  * `waves` and `boss` reuse a sectorWaves and a bossSoak.
@@ -576,25 +587,26 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
 }
 
 /**
- * What a cleared sector `s` pays `player` in credits, held by `territory` (see sectorWaves), as the model has it: the
+ * What a cleared sector `s` `held` (see sectorWaves) pays `player` in credits, as the model has it: the
  * waves' points (each ship's POINTS, an elite's ELITE_POINTS times), the clear bonus, the boss's whole take (bossPay,
  * averaged over the pool) and SECTOR_CREDITS, the points at ÷ 10. Of each wave's ships the pilot kills its share of
- * the damage on them, the wing the rest (its kills at WING_SHARE, or in full in a front line, with no combo). The
+ * the damage on them, the wing the rest (its kills at WING_SHARE, or in full in a squadron sector, with no combo). The
  * pilot's kills come one each kill time (a ship's soak over the pilot's damage per second, as the wing kills others
  * meanwhile), so its combo climbs one a kill up to COMBO_MAX while that is inside COMBO_WINDOW and starts over each
  * wave, else it stays 1. Chips, drops and bounties are left out: chips and drops are alike in every kind of sector; rogue bounties are not
- * (open space pays about 160 a sector, rival space only its raids'), but a front line and rival space have the same raids.
+ * (open space pays about 160 a sector, rival space only its raids'), but a squadron sector and rival space have the same raids.
  * From REAVER_FROM a raid may be a Reaver's instead (160, about a whole open sector's bounties), at REAVER_OPEN_ODDS in
  * open space and REAVER_ODDS elsewhere: open space's lead grows, which leaving bounties out only understates.
  */
-export function sectorCredits(s, player, territory = null) {
+export function sectorCredits(s, player, held = null) {
   const { hull, damage } = difficulty(s);
-  const waves = wavesOf(s, player.kind, territory);
+  const territory = held?.territory ?? null, mix = held?.mix ?? null;
+  const waves = wavesOf(s, player.kind, held);
   const wing = waves.wingDps * wingGrowth(damage), mine = player.dps / (player.dps + wing);
   let points = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
-      const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
+      const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
       for (const groups of planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks })) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
@@ -606,7 +618,7 @@ export function sectorCredits(s, player, territory = null) {
         }
         const kills = Math.max(1, Math.round(mine * ships)), gap = (work * hull) / ships / player.dps;
         const combo = gap < COMBO_WINDOW ? Array.from({ length: kills }, (_, k) => Math.min(COMBO_MAX, k + 1)).reduce((a, b) => a + b, 0) / kills : 1;
-        points += pay * (mine * combo + (1 - mine) * (territory?.kind === 'yours' ? 1 : WING_SHARE));
+        points += pay * (mine * combo + (1 - mine) * (isSquadron(mix) ? 1 : WING_SHARE));
       }
     }
   }

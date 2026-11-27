@@ -32,7 +32,8 @@ import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
-import { MAX_FIELD_ROOM, bloomIn, fieldRoom, raiderSide } from './territory.js';
+import { bloomIn, raiderSide } from './territory.js';
+import { MAX_FIELD_ROOM, fieldRoom, isSquadron } from './sectormix.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
@@ -106,7 +107,7 @@ export const EVENT_TYPES = [
   'distress', 'freighterSafe', 'freighterLost',
 ];
 export const MAX_ENEMIES = 8;
-/** The most enemies any field holds at once: MAX_ENEMIES and the most room a territory adds (see territory.js). */
+/** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
 export const MAX_FIELD = MAX_ENEMIES + MAX_FIELD_ROOM;
 const ESCORT_SPAWN = 30; // a Reaver's escorts spawn this far off its flanks (see spawnEscorts)
 const ARRIVE_GAP = 40;   // a raid's Reaver arrives this far off what it has come to strip (see arriveBeside)…
@@ -196,7 +197,7 @@ export const ELITE_HULL = 2;      // an elite wave's enemies have this many time
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
-export const WING_SHARE = 0.25; // a kill by the wing pays this share of its points, with no combo (all of them in a front line)…
+export const WING_SHARE = 0.25; // a kill by the wing pays this share of its points, with no combo (all of them in a squadron sector)…
 const WING_BOUNTY = 0.5;   // …and an ace it kills this share of its bounty
                                   // (an elite here is a kitted ship: a creature in an elite wave gets only ELITE_HULL)
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
@@ -551,10 +552,10 @@ export function spreadDirection(dir, degrees, rng, out) {
  * those).
  *
  * `sector.territory` (see territory.js) is who holds the sector: each wave group flies for the side its plan gives it
- * (see run.js planWaves), and a front line's wing flies with you from its first leg. `raiders` is the side every other
- * raider role flies for (a boss, its parts and adds, an objective, a surface's fliers, a relay's call; the creatures are
- * always the Bloom's): the holder, the territory's first side, or the rogues' in no one's space and in the Bloom's
- * (see territory.js raiderSide).
+ * (see run.js planWaves). `sector.mix` (see sectormix.js) is the sector's kind: a squadron's wing flies with you from
+ * its first leg, in your space or the rival's. `raiders` is the side every other raider role flies for (a boss, its
+ * parts and adds, an objective, a surface's fliers, a relay's call; the creatures are always the Bloom's): the holder,
+ * the territory's first side, or the rogues' in no one's space and in the Bloom's (see territory.js raiderSide).
  */
 export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
@@ -703,14 +704,16 @@ export function createSim({
   const YOURS = Object.freeze({ side: ship.side, class: classFor(ship.side) });
 
   const territory = sector?.territory ?? null;
-  const front = territory?.kind === 'yours'; // a front line: your side's wing flies with you, and its kills pay in full
-  const fieldMax = MAX_ENEMIES + fieldRoom(territory); // the enemies that fly at once: more in a front line or a border
+  const mix = sector?.mix ?? null;
+  const squadron = isSquadron(mix); // a squadron sector: your side's wing flies with you, and its kills pay in full
+  const fieldMax = MAX_ENEMIES + fieldRoom(territory, mix); // the enemies that fly at once: more in a squadron sector or a border
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
   const waves = sector && stage !== 'orbit' && !raidDesign
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
-      territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
+      territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
+      reaverRng: createRng(seed).fork('reaver'),
     })
     : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
@@ -746,6 +749,7 @@ export function createSim({
     ship, // the ship flown (see progress.js shipStats), changed aboard (see changeShip): what a warp mends of it is read from here (see run.js advanceRun)
     raiders, // the holder: the side the raider roles fly for but where a wave plans another (see createSim)
     territory, // who holds the sector (see territory.js), or null
+    mix, // the sector's kind, solo or a squadron's (see sectormix.js), or null
     fieldMax, // the enemies that may fly at once here (see createSim)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
@@ -850,7 +854,7 @@ export function createSim({
     },
     /**
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
-     * unless the field is full (fieldMax: MAX_ENEMIES, and more in a front line or a border). `look` seeds its design and livery: one number from the sim's stream unless
+     * unless the field is full (fieldMax: MAX_ENEMIES, and more in a squadron sector or a border). `look` seeds its design and livery: one number from the sim's stream unless
      * given, so a design never shifts the sim's later draws. A needlefin flies only in a shoal: one alone is a shoal
      * of one, under the shoals' rule (see spawnShoal), else null. `fenced` fences it off from the other sides (see makeShip);
      * `side` and `rings` are addEnemy's.
@@ -1227,7 +1231,7 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
-  if (front && (stage ?? 'space') === 'space') wingArrival(territory.wing); // the sector's first leg: your side's wing is here as you arrive
+  if (squadron && (stage ?? 'space') === 'space') wingArrival(mix.wing); // the sector's first leg: your side's wing is here as you arrive
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
@@ -2335,9 +2339,9 @@ export function createSim({
   }
 
   /**
-   * An arrival of `count` wingmen, whoever calls it (a beacon or a front line), as many as MAX_WING leaves room
+   * An arrival of `count` wingmen, whoever calls it (a beacon or a squadron sector), as many as MAX_WING leaves room
    * for, or sometimes elites in their place (see planWing: half as many, each with a kit; `elite` and `kit` stand in
-   * for its roll and its kit; your rank lifts its odds, see ranks.js): planned from the wing's streams and warping in
+   * for its roll and its kit; your rank lifts its odds, see ranks.js, and an elite arrival of the rank's lift keeps the whole count): planned from the wing's streams and warping in
    * beside you, each marked with `marks`.
    * Returns the wingmen that came.
    */
@@ -3025,7 +3029,7 @@ export function createSim({
   /**
    * `ship` is destroyed, `by` the side whose damage finished it (`'player'`, `'wing'`, or null for anything else: an
    * enemy, the ground, a debug key). The player's kills score, count and drop; the wing's score WING_SHARE (all in a
-   * front line, see scoreWingKill). A rogue you or the wing down pays its bounty (ROGUE_BOUNTY), unless fenced or a part.
+   * squadron sector, see scoreWingKill). A rogue you or the wing down pays its bounty (ROGUE_BOUNTY), unless fenced or a part.
    */
   function destroy(ship, by) {
     if (!ship.alive) return;
@@ -3425,12 +3429,12 @@ export function createSim({
   }
 
   /**
-   * The wing destroyed `ship`: WING_SHARE of its points (pointsOf), rounded, or in a front line all of them (so your
-   * side's front pays about what a solo sector does), and no combo (neither raised nor reset, nor its window
+   * The wing destroyed `ship`: WING_SHARE of its points (pointsOf), rounded, or in a squadron sector all of them (so
+   * it pays about what a solo sector does), and no combo (neither raised nor reset, nor its window
    * restarted). It is not your kill: no kill, defeat or elite is counted.
    */
   function scoreWingKill(ship) {
-    const points = Math.round(pointsOf(ship) * (front ? 1 : WING_SHARE));
+    const points = Math.round(pointsOf(ship) * (squadron ? 1 : WING_SHARE));
     payPlace(ship);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });

@@ -7,6 +7,7 @@ import { advanceRun, createRun, endRun, mergeSummary, routeCards, warReport } fr
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { LINE_END, LOSS_PAY, MOVES, NO_TALLY, WIN_PAY, lineFor, mergeWar, newWar } from '../src/sim/campaign.js';
 import { drawTerritory } from '../src/sim/territory.js';
+import { SOLO, drawMix } from '../src/sim/sectormix.js';
 
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
@@ -15,8 +16,8 @@ const sectorSim = (over = {}) => ({
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
   ...over,
 });
-const RIVAL = { kind: 'rival', sides: ['hegemony'], wing: 0 };
-const FRONT = { kind: 'yours', sides: ['hegemony'], wing: 2 };
+const RIVAL = { kind: 'rival', sides: ['hegemony'] };
+const FRONT = { kind: 'yours', sides: ['hegemony'] };
 /** Progress flying for the Compact in a war whose line stands at `line` (the Compact's view: it is the first side). */
 const atWar = (line = 0, over = {}) => {
   const p = { ...startingProgress(1), side: 'compact' };
@@ -39,15 +40,19 @@ test('a run fixes the line it launched with, and starts its tally at nothing; no
   assert.deepEqual(createRun(1).war, { line: null, ...NO_TALLY });
 });
 
-test("territory is drawn from the run's line: sector 1's and each card's, on the same streams", () => {
+test("each card's mix is drawn from the run's line, and its territory from the mix, on the same streams; sector 1 solo at any line", () => {
   for (const line of [-LINE_END, 0, 60]) {
     const run = createRun(9, [], 'wayfarer', 'hegemony', {}, line);
-    assert.deepEqual(run.territory, drawTerritory(createRng(hashSeed(9, 'territory', 1)), 'hegemony', 1, line));
+    assert.deepEqual(run.territory, drawTerritory(createRng(hashSeed(9, 'territory', 1)), 'hegemony', 1, SOLO));
+    assert.equal(run.mix, SOLO);
     const later = { ...run, sector: 3, route: [1, 0] };
-    const stream = createRng(hashSeed(9, 'territory', 4, '1.0'));
-    for (const card of routeCards(later)) assert.deepEqual(card.territory, drawTerritory(stream, 'hegemony', 4, line));
+    const mixes = createRng(hashSeed(9, 'sector mix', 4, '1.0')), stream = createRng(hashSeed(9, 'territory', 4, '1.0'));
+    for (const card of routeCards(later)) {
+      assert.deepEqual(card.mix, drawMix(mixes, 'hegemony', 4, line));
+      assert.deepEqual(card.territory, drawTerritory(stream, 'hegemony', 4, card.mix));
+    }
   }
-  const strip = (line) => routeCards({ ...createRun(4, [], 'wayfarer', 'compact', {}, line), sector: 5 }).map(({ territory, ...rest }) => rest);
+  const strip = (line) => routeCards({ ...createRun(4, [], 'wayfarer', 'compact', {}, line), sector: 5 }).map(({ territory, mix, ...rest }) => rest);
   assert.deepEqual(strip(-LINE_END), strip(LINE_END), 'the line changes nothing else on a card');
   assert.deepEqual(routeCards(createRun(4, [], 'wayfarer', 'compact', {}, null)), routeCards(createRun(4, [], 'wayfarer', 'compact', {}, 0)), 'no war: the middle');
 });
@@ -65,6 +70,19 @@ test('a warp tallies the sector left: a rival sector cleared, a front line not',
   assert.deepEqual(next.war, { line: 0, ...NO_TALLY, rivalCleared: 1 });
   const lost = advanceRun({ ...run, territory: FRONT }, sectorSim({ cleared: false }), card);
   assert.deepEqual(lost.war, { line: 0, ...NO_TALLY, frontLost: 1 });
+});
+
+// The sector mix: the war counts ground, not company. A squadron's attack is a sector of rival space and its defence
+// one of yours, so each counts as that space does, alone or with a wing.
+test("a squadron's attack cleared counts as rival space cleared, its defence lost as a front line lost; neither counts otherwise", () => {
+  const run = createRun(2, [], 'wayfarer', 'compact', {}, 0);
+  const card = routeCards(run)[0];
+  const attack = { ...run, territory: RIVAL, mix: { kind: 'squadron', role: 'attack', wing: 3 } };
+  const defence = { ...run, territory: FRONT, mix: { kind: 'squadron', role: 'defence', wing: 3 } };
+  assert.deepEqual(advanceRun(attack, sectorSim({ cleared: true }), card).war, { line: 0, ...NO_TALLY, rivalCleared: 1 });
+  assert.deepEqual(advanceRun(attack, sectorSim({ cleared: false }), card).war, { line: 0, ...NO_TALLY });
+  assert.deepEqual(advanceRun(defence, sectorSim({ cleared: false }), card).war, { line: 0, ...NO_TALLY, frontLost: 1 });
+  assert.deepEqual(advanceRun(defence, sectorSim({ cleared: true }), card).war, { line: 0, ...NO_TALLY }, 'a defence held is the line held');
 });
 
 test('banking moves the line once, by the whole run, the last sector too; the summary says what moved and why', () => {

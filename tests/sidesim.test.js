@@ -35,9 +35,9 @@ function boltOn(sim, e, { side, damage = 10, damageKind = null }) {
 test("a sim's raiders fly for its territory's holder (see territory.js), the rogues' with no territory", () => {
   for (const side of [null, ...SIDE_IDS]) assert.equal(field({ side }).raiders, 'rogue', 'no one holds a sim with no sector');
   const held = (territory) => createSim({ seed: 3, sector: { number: 2, boss: 'carrier', hull: null, score: 0, slot: 0, territory } });
-  assert.equal(held({ kind: 'rival', sides: ['hegemony'], wing: 0 }).raiders, 'hegemony');
-  assert.equal(held({ kind: 'yours', sides: ['compact'], wing: 2 }).raiders, 'compact', "a front line's holder is its attacker");
-  assert.equal(held({ kind: 'border', sides: ['compact', 'rogue'], wing: 0 }).raiders, 'compact');
+  assert.equal(held({ kind: 'rival', sides: ['hegemony'] }).raiders, 'hegemony');
+  assert.equal(held({ kind: 'yours', sides: ['compact'] }).raiders, 'compact', "your space's holder is its attacker");
+  assert.equal(held({ kind: 'border', sides: ['compact', 'rogue'] }).raiders, 'compact');
 });
 
 test("raiders fly for the holder's side and creatures for the Bloom; you, your wing and the freighter for yours", () => {

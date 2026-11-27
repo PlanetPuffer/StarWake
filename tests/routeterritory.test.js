@@ -1,10 +1,12 @@
 // Territory on the route (the sides design, §3): each card says who holds its sector, drawn from the run seed and the
-// route on a stream of its own, and the run carries it into the sector.
+// route on a stream of its own (a squadron's attack or defence deciding it, see sectormix.js), and the run carries it
+// into the sector.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { advanceRun, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { bloomIn, drawTerritory } from '../src/sim/territory.js';
+import { SOLO } from '../src/sim/sectormix.js';
 import { TWIST_IDS } from '../src/sim/twists.js';
 
 const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
@@ -14,16 +16,16 @@ test("each card's territory is drawn from the run seed, the sector and the route
     const run = { ...createRun(seed, [], 'wayfarer', 'compact'), sector: 3, route: [seed % 2, 0] };
     const cards = routeCards(run);
     const stream = createRng(hashSeed(seed, 'territory', 4, run.route.join('.')));
-    for (const card of cards) assert.deepEqual(card.territory, drawTerritory(stream, 'compact', 4), `seed ${seed} card ${card.index}`);
+    for (const card of cards) assert.deepEqual(card.territory, drawTerritory(stream, 'compact', 4, card.mix), `seed ${seed} card ${card.index}`);
   }
 });
 
-test("the territory changes nothing else on the card, but that a planet the Bloom holds or borders is the alien world: the same cards, whichever side you fly for", () => {
+test("the territory and the mix change nothing else on the card, but that a planet the Bloom holds or borders is the alien world: the same cards, whichever side you fly for", () => {
   for (let seed = 1; seed <= 20; seed++) {
     const cards = [null, 'compact', 'hegemony'].map((side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 6 }));
     // A card's biome is compared only where no side's card has the Bloom in it (there it is the alien world: see bloomspace.test.js).
     const bloom = cards[0].map((_, i) => cards.some((c) => bloomIn(c[i].territory)));
-    const strip = (c) => c.map(({ territory, biome, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome }));
+    const strip = (c) => c.map(({ territory, mix, biome, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome }));
     assert.deepEqual(strip(cards[1]), strip(cards[0]));
     assert.deepEqual(strip(cards[2]), strip(cards[0]));
   }
@@ -36,12 +38,14 @@ test('the Allied patrol is gone: no card draws it, and the twists are the five',
   }
 });
 
-test("sector 1's territory is drawn from the run seed; a warp carries the card's into the run, and the sector is built with it", () => {
+test("sector 1's territory is drawn from the run seed, solo; a warp carries the card's and its mix into the run, and the sector is built with them", () => {
   const run = createRun(9, [], 'wayfarer', 'hegemony');
-  assert.deepEqual(run.territory, drawTerritory(createRng(hashSeed(9, 'territory', 1)), 'hegemony', 1));
+  assert.deepEqual(run.territory, drawTerritory(createRng(hashSeed(9, 'territory', 1)), 'hegemony', 1, SOLO));
   assert.deepEqual(sectorOptions(run).sector.territory, run.territory);
-  const card = routeCards(run)[1];
+  assert.equal(sectorOptions(run).sector.mix, SOLO);
+  const card = { ...routeCards(run)[1], mix: { kind: 'squadron', role: 'attack', wing: 2 } };
   const next = advanceRun(run, left(), card);
   assert.deepEqual(next.territory, card.territory);
   assert.deepEqual(sectorOptions(next).sector.territory, card.territory);
+  assert.deepEqual(sectorOptions(next).sector.mix, card.mix);
 });

@@ -27,10 +27,19 @@ Shift+' a Reaver.
 
 ## Territory, the route and ranks
 
-- [ ] Route cards showing who holds a sector; front-line sectors with wingmen; a rogue raid arriving.
+- [ ] Route cards showing who holds a sector; a rogue raid arriving.
+- [ ] The sector mix on the route cards (flying for a side, from sector 3): `HEGEMONY SPACE · SQUADRON · ATTACK` with
+      its `N WINGMEN FLY WITH YOU` line, a defence's `X ATTACKS · N WINGMEN` line and their icons and colours; `· SOLO`
+      on the rest; a long line on a narrow window.
+- [ ] A squadron in play: the wingmen fly the whole sector with you, down to the surface and back; the arrival line
+      of an attack and of a defence; the bigger waves feel fair. Debug Y cycles the kinds (squadron defence, squadron
+      attack, rival space, Bloom space, border, open space), and its help text lists them.
+- [ ] How often squadrons come up over a few runs (about four sectors in ten from sector 3, more as the war nears
+      either end), and whether attacks follow your side pushing forward and defences it being pushed back.
 - [ ] The radar's markers by side (colour and shape), the legend, off-screen arrows; a dangerous arrow's red outline.
 - [ ] The ten ranks' ladder in the Shop's Side cards (is it too tall?), the standing line, the title in the dock.
-- [ ] A Colonel's dress paint and marking on all six ships; a Brigadier's fourth route card.
+- [ ] A Colonel's dress paint and marking on all six ships; a Brigadier's fourth route card (now only after a squadron's
+      defence, the one sector in your own space: does it come up often enough?).
 - [ ] The run summary announcing a promotion.
 
 ## The war

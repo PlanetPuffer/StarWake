@@ -7,14 +7,15 @@ import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from 
 const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
 /**
- * An icon per kind of line: a flag for who holds the sector, chevrons for your front line and crossed lines for its
- * attacker, a star for the environment, a ringed world for a planet, a warning diamond for the boss, a long hull with
- * its rings for a capital raid, a bolt for the twist and a coin for its reward.
+ * An icon per kind of line: a flag for who holds a solo sector, chevrons for a squadron's, crossed lines for who
+ * attacks your space in a defence and three dots in a row for an attack's wing, a star for the environment, a ringed world for a planet, a warning diamond for the boss, a long hull with its
+ * rings for a capital raid, a bolt for the twist and a coin for its reward.
  */
 const ICONS = {
   territory: [['path', { d: 'M6 21 V3 M6 4 H18 L15 8 L18 12 H6' }]],
-  front: [['path', { d: 'M4 13 L12 7 L20 13 M4 19 L12 13 L20 19' }]],
+  squadron: [['path', { d: 'M4 13 L12 7 L20 13 M4 19 L12 13 L20 19' }]],
   attacker: [['path', { d: 'M5 5 L19 19 M19 5 L5 19' }], ['circle', { cx: 12, cy: 12, r: 3 }]],
+  wing: [['circle', { cx: 5, cy: 14, r: 2.5 }], ['circle', { cx: 12, cy: 10, r: 2.5 }], ['circle', { cx: 19, cy: 14, r: 2.5 }]],
   environment: [['path', { d: 'M12 2 L13.8 10.2 L22 12 L13.8 13.8 L12 22 L10.2 13.8 L2 12 L10.2 10.2 Z' }]],
   planet: [['circle', { cx: 12, cy: 12, r: 6 }], ['ellipse', { cx: 12, cy: 12, rx: 11, ry: 3.2, transform: 'rotate(-18 12 12)' }]],
   boss: [['path', { d: 'M12 2.5 L21.5 12 L12 21.5 L2.5 12 Z' }], ['path', { d: 'M12 7.5 V13.5 M12 15.8 V16.6' }]],

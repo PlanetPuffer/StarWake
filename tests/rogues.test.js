@@ -91,7 +91,7 @@ function sector(territory, { number = 5, twist = null, seed = 3 } = {}) {
   sim.invincible = true;
   return sim;
 }
-const RIVAL = { kind: 'rival', sides: ['hegemony'], wing: 0 };
+const RIVAL = { kind: 'rival', sides: ['hegemony'] };
 
 test("the bounty twist's ace is a rogue in three rings, and still pays bountyFor; the tag counts the ace's pay alone", async () => {
   const { twistTag } = await import('../src/ui/hud.js');
