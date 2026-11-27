@@ -6,14 +6,14 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
-import { factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
+import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
-import { BOSS_CLEAR_SHARE, bossPay } from './bosspay.js';
+import { BOSS_CLEAR_SHARE, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -38,7 +38,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, VEIL_EXPOSE, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, VEIL_EXPOSE, sideQuarry, visible, interrupt } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -58,11 +58,14 @@ import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { DART_PACK, difficulty, extraGroup, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITAL_GRIND, createCapital, stepCapital } from './capital.js';
+import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
+import {
+  APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, TURRET, crippled, driveOf, escortOf, shielded,
+} from './capitalraid.js';
 import { MAX_CAPITALS, armHull, fightHeading, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
@@ -78,7 +81,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, deckLocal, deckPose, glideAlong, glideEase, glideShare, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, bayOpen, deckLocal, deckPose, glideAlong, glideEase, glideShare, inBay, localTurn, mouthCrossing, straightIn, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -90,7 +93,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -142,6 +145,7 @@ export const POINTS = Object.freeze({
   maelstrom: 3200, clamp: 250,
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
+  pdturret: 60, bay: 300, engine: 300, emitter: 250, // a capital ship's parts, paid as a boss's are (see capitalPay)
 });
 /** After the last wave, the boss arrives this long after its warning. */
 export const BOSS_DELAY = 4;
@@ -478,6 +482,8 @@ const _dragged = [], _crumbled = []; // what a collapse drags in this step, and 
 const _flingAim = new Vector3();
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
+const _slotAt = new Vector3();
+const _slotOpen = new Vector3();
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
@@ -593,6 +599,7 @@ export function createSim({
   const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
   const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
   const capitalBreakRng = createRng(seed).fork('capital break-ups'); // how a capital breaks up (see capitalbreak.js)
+  const capitalLookRng = createRng(seed).fork('capital looks'); // a capital's parts' designs, so they shift no other draw
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
@@ -680,7 +687,9 @@ export function createSim({
   const territory = sector?.territory ?? null;
   const front = territory?.kind === 'yours'; // a front line: your side's wing flies with you, and its kills pay in full
   const fieldMax = MAX_ENEMIES + fieldRoom(territory); // the enemies that fly at once: more in a front line or a border
-  const waves = sector && stage !== 'orbit'
+  // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
+  const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
+  const waves = sector && stage !== 'orbit' && !raidDesign
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
@@ -696,13 +705,15 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
-  const callable = Boolean(sector) && !terrain && stage === null;
+  const callable = Boolean(sector) && !terrain && stage === null && !raidDesign; // nor to a capital raid's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), sector.number, plan.environment, { planet: sector.planet === true })
     : null;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
+  let raid = null; // the capital raid (see openRaid): its capital, its complement aboard and its bays
+  const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
@@ -860,6 +871,21 @@ export function createSim({
       warpIn(host);
       return host;
     },
+    /**
+     * A capital raid opens now (see openRaid): capital ship `design` flown by `side` (its plan's unless given) jumps in
+     * ahead with its escort, its bays launching the rest of its complement. Null with a raid already open or no room.
+     */
+    openCapitalRaid(design = 'meridian', side = CAPITAL_PLANS[design].side) {
+      return openRaid(design, side);
+    },
+    /**
+     * The raid's capital for the HUD: its `design`, `side` and whether it is `crippled`; its fighters `aboard` (ready to
+     * launch), in `repair`, `out` (flying) and `lost` (with a bay that went down); its `bays` and `guns` standing of how
+     * many (`[up, of]`). Null with no raid open.
+     */
+    raidStatus() {
+      return raid ? raidStatus() : null;
+    },
     /** Ship `ship` jumps in from hyperspace now, as a boss, a kitted elite or an ally does (see warpIn). */
     warpIn(ship) {
       warpIn(ship);
@@ -867,15 +893,17 @@ export function createSim({
     /**
      * A capital ship of `design` jumps in at `position`, its nose along `quaternion`'s (see capital.js), and crawls on
      * from there, flown by `side` (its plan's own unless given). With `hull` (a share of a full bar) it carries a hull
-     * bar and can fight another (see capitalfight.js); without, nothing hurts it. Null on a surface or while
+     * bar and can fight another (see capitalfight.js); without, nothing hurts it. With `parts` it carries its parts
+     * (see armParts); its hull still has no health. Null on a surface or while
      * MAX_CAPITALS already fly.
      */
-    warpCapital(position, quaternion, design = 'meridian', { side, hull } = {}) {
+    warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
       const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion, side);
       if (hull !== undefined) armHull(cap, hull);
       sim.capitals.push(cap);
       emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
+      if (parts) armParts(cap);
       return cap;
     },
     /** Launch from the bay the player is aboard (see launch): false unless aboard. */
@@ -1042,6 +1070,11 @@ export function createSim({
     },
     /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
     skipWave() {
+      if (sim.phase === 'raid') { // the raid's capital crippled, unscored
+        for (const p of raid.cap.parts) if (p.alive && (p.role === TURRET || p.role === BAY)) destroy(p, null);
+        compactEnemies();
+        return;
+      }
       if (sim.phase === 'boss') {
         if (sim.boss) destroy(forget(sim.boss), null);
         else sim.phaseTimer = 0;
@@ -1118,9 +1151,10 @@ export function createSim({
 
   /**
    * The kind of damage enemy `ship`'s own fire deals (see sides.js fireKind): a stolen turret's its own (a Reaver's,
-   * see stepStrips), else its side's; none for a fenced ship.
+   * see stepStrips), else its side's; none for a fenced ship but a capital ship's part, which fights only your side
+   * but with its side's guns.
    */
-  const fireOf = (ship) => (ship.fenced ? null : ship.stolen ?? fireKind(ship.side, ship.role));
+  const fireOf = (ship) => (ship.fenced && !ship.mount?.host.capital ? null : ship.stolen ?? fireKind(ship.side, ship.role));
 
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);
@@ -2526,6 +2560,22 @@ export function createSim({
     return part;
   }
 
+  /**
+   * Capital ship `cap`'s parts (its plan's partMounts: turrets, bays, engines and its rings' emitters) pinned on as it
+   * jumps in, on its clock, in its paint, fenced as a boss's are (nothing but you counts one a quarry), of its side, and
+   * sharing by their POINTS its pay less the clear's (see bosspay.js capitalPay). Its hull keeps no health: only its
+   * parts break (see capitalraid.js).
+   */
+  function armParts(cap) {
+    const c = cap.colors;
+    cap.palette = { body: c.hull, accent: c.stripe, glow: c.engine, dark: c.panel, ...RAIDER_FINISH };
+    cap.fenced = true;
+    cap.look = capitalLookRng.int(0, 0xffffffff);
+    cap.parts = [];
+    for (const p of bossParts(cap.plan, cap.look)) addPart(cap, p.plan, mountOn(p.mount, cap.parts)).arrival = cap.arrival;
+    cap.payScale = (10 * capitalPay(sim.sector ?? 1) * (1 - BOSS_CLEAR_SHARE)) / cap.parts.reduce((n, p) => n + POINTS[p.role], 0);
+  }
+
   /** `e` with its hoard (see stepIntakes) forgotten, as it is despawned rather than killed: none of it comes back. */
   function forget(e) {
     if (e.ai?.hoard) e.ai.hoard.length = 0;
@@ -2919,6 +2969,21 @@ export function createSim({
     if (host?.split?.shards.includes(ship) && host.alive) shardDown(host, ship, by);
     for (const part of ship.parts ?? []) destroy(part, null); // a host's parts go down with it, unscored
     if (ship === sim.boss) bossDown(ship);
+    if (host?.capital) capitalPartDown(host, ship, by);
+  }
+
+  /**
+   * Part `part` of capital ship `cap`'s is down, by `by`: its engines' share drives it, a bay takes the fighters aboard
+   * it down with it (see bayLost), and the part that cripples it (see capitalraid.js crippled) says so, and counts it
+   * defeated if it was yours (as a boss's kill does).
+   */
+  function capitalPartDown(cap, part, by) {
+    cap.drive = driveOf(cap);
+    if (part.role === BAY && raid?.cap === cap) bayLost(part);
+    if (cap.crippled || !crippled(cap)) return;
+    cap.crippled = true;
+    if (by === 'player') defeat(cap.design);
+    emit({ type: 'capitalCrippled', id: cap.id, design: cap.design, by, pos: cap.flight.position.clone() });
   }
 
   /** A shard of `boss`'s is down, by `by`: its hull pools what is left, and its last shard takes it down, where it fell. */
@@ -3083,6 +3148,10 @@ export function createSim({
     if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share, a ringfort's ring none
       if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source);
       else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
+      return;
+    }
+    if (ship.mount?.host.capital && shielded(ship)) { // its ring's emitters keep it from harm
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: true, effect: 'weak' });
       return;
     }
     if (ship.jam > 0) { // a jammed gear
@@ -3707,6 +3776,173 @@ export function createSim({
     d.hullMax *= k;
     d.shield *= k;
     d.shieldMax *= k;
+  }
+
+  /**
+   * A capital raid opens (see capitalraid.js): capital ship `design`, flown by `side` and carrying its parts, jumps in
+   * broadside RAID_AHEAD ahead of you, and the first of its complement (see run.js planComplement), its escort (see
+   * escortOf), jumps in ESCORT_OUT off its flank toward you; the rest is aboard, for its bays to launch (see stepBay).
+   * Its fighters fly for its side, unfenced as its waves would be. Null with a raid open or no room for the capital.
+   */
+  function openRaid(design, side) {
+    if (raid) return null;
+    const { position, quaternion } = broadside(player.flight, RAID_AHEAD);
+    const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
+    if (!cap) return null;
+    const groups = planComplement(createRng(seed).fork('capital complement'), sim.sector ?? 1).map((g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) }));
+    const escort = escortOf(groups);
+    raid = {
+      cap, hangar: groups.slice(escort), stowed: [], lost: 0, docked: 0,
+      bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part, clock: 0, launching: null })),
+    };
+    const toward = player.flight.position.clone().sub(position).normalize(), along = forwardOf(quaternion, new Vector3());
+    groups.slice(0, escort).forEach((g, i) => {
+      const at = position.clone().addScaledVector(toward, ESCORT_OUT).addScaledVector(along, (i - (escort - 1) / 2) * ESCORT_SPREAD);
+      for (const e of sim.spawnGroup(g.role, at, g.count, lookRotation(at, player.flight.position, new Quaternion()), g.look, { side: cap.side })) {
+        e.carrier = cap.id;
+        e.elite = false;
+        warpIn(e);
+      }
+    });
+    emit({ type: 'capitalRaid', id: cap.id, design, side: cap.side });
+    return cap;
+  }
+
+  /** The raid's fighters repair aboard, break off for a bay and dock, and its bays standing launch (crippled, none stands). */
+  function stepRaid(dt) {
+    if (!raid || arriving(raid.cap)) return;
+    for (const s of raid.stowed) s.repair = Math.max(0, s.repair - dt);
+    for (const e of sim.enemies) if (e.alive && e.carrier === raid.cap.id) dockFighter(e);
+    for (const b of raid.bays) if (b.part.alive) stepBay(b, dt);
+  }
+
+  /**
+   * Fighter `e` of the raid's: at RETREAT_AT of its hull it breaks off (its fire held, see ai.js docking) for the
+   * nearest bay standing, out in front of its mouth APPROACH off and then in; inside, it is stowed (see stow).
+   */
+  function dockFighter(e) {
+    const cap = raid.cap;
+    if (!e.dock) {
+      if (e.dmg.hull > RETREAT_AT * e.dmg.hullMax) return;
+      const bay = nearestBay(e.flight.position);
+      if (!bay) return;
+      e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
+      interrupt(e); // a charge or a lunge broken off
+      emit({ type: 'fighterRetreat', id: e.id, capital: cap.id, pos: e.flight.position.clone() });
+    }
+    const d = e.dock, slot = cap.plan.bays[d.bay.part.mount.bay];
+    if (inBay(cap, slot, e.flight.position, 0)) {
+      stow(e);
+      return;
+    }
+    if (d.phase === 'approach' && mouthPoint(cap, slot, APPROACH, d.point).distanceTo(e.flight.position) < LINED_UP) d.phase = 'in';
+    if (d.phase === 'in') mouthPoint(cap, slot, -depthOf(slot), d.point); // the slot's middle
+  }
+
+  /** The raid's bay standing nearest `pos`, or null with none. */
+  function nearestBay(pos) {
+    let best = null, bestD = Infinity;
+    for (const b of raid.bays) {
+      const d = b.part.alive ? b.part.flight.position.distanceTo(pos) : Infinity;
+      if (d < bestD) [best, bestD] = [b, d];
+    }
+    return best;
+  }
+
+  /** How deep hangar slot `slot` goes in from its mouth to its middle: its half-size along the way it opens. */
+  const depthOf = (slot) => Math.abs(slot.open[0] * slot.half[0] + slot.open[1] * slot.half[1] + slot.open[2] * slot.half[2]);
+
+  /** The world point `out` off hangar slot `slot`'s mouth (in, for less than 0) of capital `cap`, into `at`. */
+  function mouthPoint(cap, slot, out, at) {
+    _slotAt.fromArray(slot.center).addScaledVector(_slotOpen.fromArray(slot.open), depthOf(slot) + out);
+    return hullPoint(cap, _slotAt, at);
+  }
+
+  /** Fighter `e` is aboard its bay, gone from the field: it is repaired and rearmed there over REPAIR_TIME (see stepBay). */
+  function stow(e) {
+    const cap = raid.cap;
+    raid.stowed.push({ role: e.role, look: e.look, bay: e.dock.bay, repair: REPAIR_TIME });
+    raid.docked++;
+    e.alive = false;
+    emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: raid.docked === 1, pos: e.flight.position.clone() });
+    emit({ type: 'despawn', id: e.id });
+  }
+
+  /**
+   * Bay `b` of the raid's: a group it is launching leaves a ship at a time, LAUNCH_RIPPLE apart, while the field has
+   * room; else, its clock up, it starts its next group, every LAUNCH_EVERY: a fighter of its own repaired aboard it
+   * first, else the complement's next group, once the field has room for all of it (see fieldMax).
+   */
+  function stepBay(b, dt) {
+    const l = b.launching;
+    if (l) {
+      if ((l.t -= dt) > 0 || freeEnemies() >= fieldMax) return;
+      if (!launchFighter(b.part, l.role, l.look)) return; // no room after all: it stays aboard and goes next step
+      l.t = LAUNCH_RIPPLE;
+      if (--l.left <= 0) b.launching = null;
+      return;
+    }
+    b.clock = Math.max(0, b.clock - dt);
+    if (b.clock > 0) return;
+    const ready = raid.stowed.findIndex((s) => s.bay === b && s.repair === 0);
+    const next = ready >= 0 ? { ...raid.stowed[ready], count: 1 } : raid.hangar[0];
+    if (!next || fieldMax - freeEnemies() - launchingNow() < next.count) return;
+    if (ready >= 0) raid.stowed.splice(ready, 1);
+    else raid.hangar.shift();
+    b.launching = { role: next.role, look: next.look, left: next.count, t: 0 };
+    b.clock = LAUNCH_EVERY;
+    emit({ type: 'scramble', id: b.part.id, pos: b.part.flight.position.clone() });
+  }
+
+  /** The fighters the raid's bays have yet to launch of the groups they are launching. */
+  const launchingNow = () => raid.bays.reduce((n, b) => n + (b.launching?.left ?? 0), 0);
+
+  /** A fighter of `role` in `look` leaves bay part `part`'s mouth, LAUNCH_OUT clear of it, at LAUNCH_SPEED on the capital's way. */
+  function launchFighter(part, role, look) {
+    const cap = raid.cap, slot = cap.plan.bays[part.mount.bay];
+    const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
+    const pos = mouthPoint(cap, slot, LAUNCH_OUT, new Vector3());
+    const e = sim.spawnEnemy(role, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), look, { side: cap.side });
+    if (!e) return false;
+    e.flight.position.addScaledVector(out, e.radius);
+    e.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(cap.flight.velocity);
+    e.flight.throttle = 1;
+    e.carrier = cap.id;
+    e.elite = false;
+    return true;
+  }
+
+  /**
+   * Bay part `part` of the raid's is down: the fighters aboard it (repairing, ready or launching) go down with it, and
+   * any making for it turn for the nearest bay standing, or, with none, back to the fight.
+   */
+  function bayLost(part) {
+    const b = raid.bays.find((x) => x.part === part);
+    const aboard = raid.stowed.filter((s) => s.bay === b).length + (b.launching?.left ?? 0);
+    raid.stowed = raid.stowed.filter((s) => s.bay !== b);
+    b.launching = null;
+    raid.lost += aboard;
+    for (const e of sim.enemies) {
+      if (e.dock?.bay !== b) continue;
+      const to = nearestBay(e.flight.position);
+      if (to) Object.assign(e.dock, { bay: to, phase: 'approach' });
+      else e.dock = null;
+    }
+    if (aboard > 0) emit({ type: 'fightersLost', capital: raid.cap.id, count: aboard, pos: part.flight.position.clone() });
+  }
+
+  /** The raid's state for the HUD (see the sim's raidStatus). */
+  function raidStatus() {
+    const { cap } = raid;
+    const count = (role) => [cap.parts.filter((p) => p.role === role && p.alive).length, cap.parts.filter((p) => p.role === role).length];
+    let out = 0;
+    for (const e of sim.enemies) if (e.alive && e.carrier === cap.id) out++;
+    const ready = raid.stowed.filter((s) => s.repair === 0).length;
+    return {
+      design: cap.design, side: cap.side, crippled: cap.crippled, out, lost: raid.lost,
+      aboard: raid.hangar.reduce((n, g) => n + g.count, 0) + ready + launchingNow(), repair: raid.stowed.length - ready,
+      bays: count(BAY), guns: count(TURRET),
+    };
   }
 
   /** A hangar bay launches up to two fighters out of its mouth, while its carrier has fewer than CARRIER_FIGHTERS out. */
@@ -5095,7 +5331,7 @@ export function createSim({
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
-      const bay = cap.plan.bays.find((b) => mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel));
+      const bay = cap.plan.bays.find((b, i) => bayOpen(cap, i) && mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel));
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {
         emit({ type: 'bayRefused', capital: cap.id });
@@ -5717,6 +5953,17 @@ export function createSim({
     }
     if (sim.phase === 'descend') {
       if (divingIn()) leaveLeg(true);
+      return;
+    }
+    if (raidDesign && sim.phase === 'arrive') { // a capital raid jumps in as the sector opens, flown by the side holding it
+      if (openRaid(raidDesign, territory?.kind === 'rival' ? territory.sides[0] : CAPITAL_PLANS[raidDesign].side)) sim.phase = 'raid';
+      return;
+    }
+    if (sim.phase === 'raid') { // cleared once its capital is crippled; its fighters still out fight on
+      if (!raid.cap.crippled || player.landing) return;
+      payClear(Math.round(10 * capitalPay(sim.sector) * BOSS_CLEAR_SHARE), raid.cap.design);
+      deliver(supplyKind(), 'boss');
+      openGate();
       return;
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
@@ -6491,6 +6738,7 @@ export function createSim({
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
     stepCapitals(dt);
+    stepRaid(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepWells(dt);
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);

@@ -13,12 +13,14 @@ import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../sr
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 45, in six sections, each once', () => {
-  assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
+const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
+
+test('the encounters are 46, in seven sections, each once', () => {
+  assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 45);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 45);
-  const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
+  assert.equal(ENCOUNTER_IDS.length, 46);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 46);
+  assert.deepEqual(ids('Capital ships'), ['meridian']);
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);

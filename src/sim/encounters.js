@@ -1,7 +1,8 @@
 // The encounters: the enemies and breakable structures the dock's Encounters tab lists, and the record of how many
 // of each you have destroyed. A defeat is a player kill, a structure brought down or a derelict satellite your fire
 // broke open; a boss counts when the boss
-// itself dies (its parts are described in its entry, never counted on their own).
+// itself dies (its parts are described in its entry, never counted on their own), and a capital ship when your fire
+// breaks the part that cripples it (see capitalraid.js).
 
 /** The sections of the Encounters tab, in order, and the ids in each. */
 export const ENCOUNTER_SECTIONS = Object.freeze([
@@ -11,6 +12,7 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
   { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'spitter', 'eggsac', 'tank', 'pod', 'mast', 'silo'] },
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'] },
+  { title: 'Capital ships', ids: ['meridian'] },
 ]);
 
 export const ENCOUNTER_IDS = Object.freeze(ENCOUNTER_SECTIONS.flatMap((s) => s.ids));

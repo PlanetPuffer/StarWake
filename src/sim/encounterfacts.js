@@ -15,7 +15,9 @@ import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
-import { bossPay } from './bosspay.js';
+import { bossPay, capitalPay } from './bosspay.js';
+import { CAPITAL_PLANS } from '../gen/capitalplan.js';
+import { CAPITALS, CAPITAL_RAID_FROM, CRIPPLE_TURRETS, REPAIR_TIME } from './capitalraid.js';
 import { SIDES, ownSide } from './sides.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
@@ -206,6 +208,10 @@ const ENTRIES = {
     name: 'Prism', description: 'A towering crystal that hangs off you, turning its face to you. Mirror plates on its front facets send your bolts straight back along their line. It charges a lance and splits it through its facets into a fan of beams that sweeps round it. Hurt, it sweeps twice; nearly broken, it shatters into three shards that fight on, each with a lance of its own, and fuse back together if you leave them long enough.',
     tip: "Don't spray its face: hit its points, the edges between its facets, or get round behind it. Missiles and explosives crack the mirrors. When the lance charges, turn square to its line and hold, or boost. When it shatters, kill the shards before they fuse: each fuse heals it.",
   },
+  meridian: {
+    name: 'Meridian carrier', description: `The Compact's capital ship, ${CAPITAL_PLANS.meridian.length} long: its hull takes no harm, but its parts break. It carries a complement of fighters, launches them from its bays, and takes its hurt ones back in to repair them. With ${CRIPPLE_TURRETS} of its turrets and every bay down it is crippled: silent, drifting, and the sector is yours.`,
+    tip: `Its rings' emitters shield their section: break them first. A fighter that limps home is back in ${REPAIR_TIME} s, whole: catch it before it reaches its bay, or take the bay.`,
+  },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It lumbers after you, turning its front onto you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. Its prow is a thresher: two saw rings that hurt to touch, each throwing a blade that curves out to where you will be and comes back; between them an intake that pulls you, rocks, wreckage and drops into its maw, where it chews them up and spits them back as a blast of shrapnel, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, its jaws unlock: they open glowing, then slam shut on whatever is before them.',
     tip: 'It is armoured while a vent in its belly stands. Break its banks: each one lost slows the charge, and with none left it cannot fire. When the line shows, change course hard, or put a rock between you. Boost away from a machine whose dish glows, or shoot it first; and fire missiles past its waves, not through them. Keep off its front: cruise out of the intake\'s pull, change course as the blades fly, and get out from before its jaws when they open. Shoot a gear on its flank to jam the saw or the jaws it drives for a few seconds.',
@@ -235,6 +241,10 @@ const ENTRIES = {
   pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },
   clamp: { name: 'Containment clamp', description: "Holds the maelstrom's captive core on one of its arcs. Destroying it tears into the hull." },
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
+  pdturret: { name: 'Point-defence turret', description: "One of a capital ship's many small guns. It fires its side's bolts at you while you are on its side of the hull." },
+  bay: { name: 'Bay', description: "A capital ship's hangar: it launches its fighters and takes its hurt ones in to repair them. Destroyed, it does neither, and the fighters aboard it are lost." },
+  engine: { name: 'Engine', description: 'One of its three engines. Each one down slows it and its turn; with all three down it stops dead.' },
+  emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets and bays of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it, but does not tear into the hull." },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
@@ -250,6 +260,11 @@ const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's 
 
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
 function statsOf(id) {
+  if (Object.hasOwn(CAPITAL_PLANS, id)) { // a capital ship's hull takes no harm: what breaks is its parts, summed
+    const parts = bossParts(CAPITAL_PLANS[id], 0).map((p) => ROLE_STATS[p.role]);
+    const sum = (k) => parts.reduce((n, s) => n + s[k], 0);
+    return { class: 'armoured', hull: sum('hull'), shield: sum('shield'), explodes: false, points: 0 };
+  }
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
@@ -310,6 +325,10 @@ function foundOf(id, section) {
   if (section === 'Satellites') {
     const byCount = Object.keys(SATELLITE_COUNTS).sort((a, b) => SATELLITE_COUNTS[b][1] - SATELLITE_COUNTS[a][1]);
     return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };
+  }
+  if (section === 'Capital ships') {
+    const side = Object.keys(CAPITALS).find((s) => CAPITALS[s] === id);
+    return { from: CAPITAL_RAID_FROM, places: [`A capital raid in ${SIDES[side].short} space, rare and solo: a pilot whose rival it is meets it`] };
   }
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
@@ -380,8 +399,9 @@ function eliteOf(id) {
  * shatters into, if it does (see shatter.js); each with what it is and its weaknesses. None for a ship with no mounts.
  */
 function partsOf(id) {
-  const shards = ROLE_STATS[id].shatter?.into, plating = ROLE_STATS[id].plating?.into;
-  const roles = [...new Set(bossParts(planRole(createRng(0), id), 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
+  const shards = ROLE_STATS[id]?.shatter?.into, plating = ROLE_STATS[id]?.plating?.into;
+  const plan = CAPITAL_PLANS[id] ?? planRole(createRng(0), id);
+  const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
@@ -398,8 +418,9 @@ export function encounterFacts(id) {
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
-    points: section === 'Bosses' ? 10 * bossPay(id, found.from) : stats.points, // a boss's pay grows with the sector (see bosspay.js)
-    weaknesses: weaknessesOf(stats), found, parts: ROLE_STATS[id] && (hostsParts(planRole(createRng(0), id)) || ROLE_STATS[id].plating) ? partsOf(id) : [],
+    // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
+    points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
+    weaknesses: weaknessesOf(stats), found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planRole(createRng(0), id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

@@ -14,6 +14,7 @@ import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { drawTerritory } from './territory.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
+import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -60,9 +61,11 @@ const descentBiome = (seed, sector) => {
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `territory` (who holds it, see territory.js) is drawn apart again, from the side the run flies
  * for and the front line it launched with (the war design: never what the run has done since), so the rest of the
- * card is the same whoever you fly for and wherever the line stands. Your rank's `perks` (see ranks.js; none by
- * default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the rest from its own stream
- * (see extraCard), so no other card's draw shifts.
+ * card is the same whoever you fly for and wherever the line stands. A card in a rival's space may hold a capital raid
+ * (see capitalraid.js raidCard, drawn apart once more; at most one card of a draw): `capital` is its capital ship's
+ * design (null for none), and such a card has no twist and its boss never comes. Your rank's `perks` (see ranks.js;
+ * none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the rest from its own
+ * stream (see extraCard), so no other card's draw shifts.
  */
 export function routeCards(run, perks = NO_PERKS) {
   const k = run.sector + 1;
@@ -82,12 +85,17 @@ export function routeCards(run, perks = NO_PERKS) {
   const bosses = bossPool(k).filter((b) => b !== run.boss);
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
   const territories = createRng(hashSeed(run.seed, 'territory', k, route));
+  const raids = createRng(hashSeed(run.seed, 'capital raid', k, route));
+  let drawn = 0; // capital raids among these cards
   const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
+    const territory = drawTerritory(territories, run.side, k, run.war.line ?? 0);
+    const capital = raidCard(raids, { k, territory, planet, raids: run.capitalRaids, drawn });
+    if (capital) drawn++;
     return {
-      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist,
-      territory: drawTerritory(territories, run.side, k, run.war.line ?? 0),
+      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses),
+      twist: capital ? null : twist, territory, capital,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
@@ -106,7 +114,7 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
   return {
     index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist,
-    territory: drawTerritory(rng, run.side, k, run.war.line ?? 0),
+    territory: drawTerritory(rng, run.side, k, run.war.line ?? 0), capital: null, // never a capital raid's
   };
 }
 
@@ -389,6 +397,16 @@ export function planWaves(rng, s, environment = null, {
 }
 
 /**
+ * A capital raid's complement (see capitalraid.js) in sector `s`, from `rng`: its groups (`{ role, count }`, a dart pack
+ * of up to DART_PACK), in the order they come out, COMPLEMENT_SHARE of what the sector's waves would weigh (WAVE_WEIGHT),
+ * from its raider mix with no creatures: its own side's line squadrons, with no elites.
+ */
+export function planComplement(rng, s) {
+  const weight = Array.from({ length: waveCount(s) }, (_, w) => waveSize(s, w)).reduce((a, b) => a + b, 0);
+  return planWave(rng, roleMix(s), Math.round(COMPLEMENT_SHARE * weight));
+}
+
+/**
  * A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool,
  * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected (its sim moves that
  * to the first kind with one left, see consumables.js cleanPick), in the ship `ship` (its id), for the side `side`
@@ -415,6 +433,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
+    capital: null, // this sector's capital raid: its capital ship's design (see capitalraid.js), or null
+    capitalRaids: 0, // capital raid sectors flown
     territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, line ?? 0), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
@@ -466,6 +486,8 @@ export function advanceRun(run, sim, card) {
     boss: card.boss,
     twist: card.twist,
     territory: card.territory,
+    capital: card.capital,
+    capitalRaids: run.capitalRaids + (card.capital ? 1 : 0),
     arena: ARENA_RADIUS,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
@@ -558,6 +580,7 @@ export function sectorOptions(run, { biome = null } = {}) {
     seed,
     sector: {
       number: run.sector, boss: run.boss, twist: run.twist, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
+      capital: run.capital,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick,
     },
@@ -612,7 +635,7 @@ export const masteryGained = (run, sim) => (run.assisted ? 0 : masteryEarned(run
 /** The mastery the run has earned if it ends now in `sim`'s sector (see masteryGained), assisted or not. */
 function masteryEarned(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
-  const bosses = Object.keys(BOSS_FROM).reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0);
+  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(CAPITALS)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
 

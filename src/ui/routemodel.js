@@ -2,7 +2,7 @@
 // no card can be chosen and nothing bought until the cards have faded in (so a click or key held over from the gate
 // does nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { BOSS_NAMES, scoreText, signedText } from './hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, scoreText, signedText } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -34,8 +34,8 @@ function holderLines({ kind, sides, wing }) {
 
 /**
  * A card's lines for sector `sector`, one per thing it tells: who holds it, its environment, its planet (a planet
- * sector only), its boss, and its twist and what the twist pays (a twisted card only; a salvage field pays nothing
- * more).
+ * sector only), its boss (or, on a capital raid's card, its capital ship, which comes in the boss's place), and its
+ * twist and what the twist pays (a twisted card only; a salvage field pays nothing more).
  */
 export function cardLines(card, sector) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
@@ -43,7 +43,7 @@ export function cardLines(card, sector) {
     ...holderLines(card.territory),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
-    { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },
+    card.capital ? { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` } : { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),
   ];

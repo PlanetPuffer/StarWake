@@ -66,7 +66,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the Meridian carrier; resized to 900 long with detail and gun mounts | merged #148, #160 |
-| PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | building |
+| PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | merged #175 |
 | PR 3 the Bastion (Hegemony) | next, after PR 2 |
 | PR 4 your side's capital in squadron sectors | next, after PR 2 |
 | PR 5 the Hive-ark (Bloom) | later, after Bloom space |
@@ -139,5 +139,5 @@ fusion types (parked until the sides have been played); a full branching route m
 ## Debug keys worth knowing
 
 Shift+H warps in a Meridian carrier of your side (fly into a bay to land). Shift+X stages two capitals fighting in a
-battle-size sector. O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
+battle-size sector. Shift+Z rebuilds the sector as a capital raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
 rest (`DEBUG_KEYS` in `src/main.js`).

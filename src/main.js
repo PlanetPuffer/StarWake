@@ -33,7 +33,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, RAID_TEXT, reaverText, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { fillTerritory } from './sim/territory.js';
@@ -87,9 +87,10 @@ const DEBUG_KEYS = [
   ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['Shift+H', "Warp in a Meridian carrier (a capital ship) of your side's ahead, broadside, crawling across your view: fly into one of its bays at anything short of boost to land"],
+  ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital and its fighters, no waves and no boss (the Hegemony has no capital yet, so a Compact pilot meets a Meridian in Hegemony paint, standing in for the Bastion); again for a plain sector"],
   ['Shift+X', 'A fleet exchange: in a battle-size sector, a Compact and a Hegemony carrier ahead trade broadsides (bars at 15%); shoot the exposed core to finish one'],
   ['K', 'Destroy all enemies'],
-  ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
+  ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
@@ -246,7 +247,11 @@ function route(ev) {
     case 'launch': if (ev.forced) thrownOut(); break;
     case 'bayRefused': hud.message('TOO FAST TO LAND', 1.5); break;
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
-    case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
+    case 'sectorClear': hud.message(clearText(ev), GATE_NOTE_DELAY); break;
+    case 'capitalRaid': hud.message(raidText(ev), 3.5); break;
+    case 'fighterDocked': if (ev.first) hud.message(DOCK_TEXT, 3); break;
+    case 'fightersLost': hud.message(lostText(ev), 2.5); break;
+    case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
     case 'bossWarning':
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
       audio.bossAlarm();
@@ -834,6 +839,22 @@ function debugTwist() {
   if (!run.twist) hud.message('NO TWIST', 1.5);
 }
 
+/**
+ * Debug: this sector again from its space leg, as the run entered it, as a capital raid in the run's first rival's
+ * space (see capitalraid.js), or, from one, as a plain sector again; says which. The raid's capital flies for the side
+ * holding the space: a side without a capital of its own yet (the Hegemony's Bastion is to come) sends the Meridian in
+ * its paint. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ */
+function debugCapitalRaid() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  run = run.capital
+    ? restartSector(run, { capital: null })
+    : restartSector(run, { capital: 'meridian', twist: null, planet: false, territory: fillTerritory('rival1', run.side, {}) });
+  buildSector();
+  hud.message(run.capital ? 'CAPITAL RAID' : 'NO CAPITAL RAID', 1.5);
+}
+
 /** The territories debug key Y cycles through (see debugTerritory): their map slots. */
 const DEBUG_SLOTS = Object.freeze(['yours', 'rival1', 'border', 'open']);
 
@@ -918,6 +939,10 @@ function debugKey(e) {
   }
   if (e.shiftKey && e.code === 'KeyX') {
     debugExchange();
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyZ') {
+    debugCapitalRaid();
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {
