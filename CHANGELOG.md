@@ -18,6 +18,10 @@ All notable changes to Starwake are recorded here. The format follows
   raider only when it is much nearer to them than you are, which also makes
   spores, mimics, barbshells and jellies come for you more often than before.
   Your flares no longer go after a creature that is on a raider.
+- **The pause screen's Loadout changes this run only.** Its picks still take
+  effect at the next sector, or when you land in a bay, but they no longer
+  change the loadout you launch with next time; set that in the hangar between
+  runs.
 - **Spores, mimics, barbshells and jellies hunt every ship of another side,**
   not only you. Each still goes for you first when you are about as near, but a
   raider beside it may draw it off: a spore homes on a raider and pops on it, a
@@ -284,6 +288,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Refit and change ship aboard your capital.** Landed in a bay of your side's
+  capital, the bay panel's **Loadout** opens the dock's Loadout tab: refit
+  anything you own, free and at once, consumable kinds included. Gear you fit
+  comes aboard empty (a secondary with no charges, a module cooling down), and
+  Rearm fills it; a kind you take out goes back to your stock. Below it, a card
+  for each other ship you own changes to it, once per landing: it launches fully
+  armed at full hull and shield, for the full repair of the ship you leave plus a
+  fee (150, rising with the sector and each landing), all of it or nothing. Change
+  back later in the same sector and the ship you left has the hull you left it
+  with. All of it is for the run only: your saved loadouts and the hangar's ship
+  are untouched.
+- **Mastery goes to the ship that flew each sector.** A sector's mastery goes to
+  the ship flying as it ended, and the run summary shows a mastery line for each
+  ship that gained some. Standing is unchanged.
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; then

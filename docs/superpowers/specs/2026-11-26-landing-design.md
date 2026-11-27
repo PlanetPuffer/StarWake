@@ -213,3 +213,54 @@ from the capital's plan, never fixed in the code or the tests, so a resized carr
   inside the bay with "LANDING", the bay panel over the view out of the bay with the strip and prices, and the HUD's bay
   line after launching. That check was of the first build (limit 35); the forgiving approach is covered by the sim
   tests only. Frame rate was not measured.
+
+### PR 2: loadout and ship changes aboard, and mastery by sector
+
+- **The run carries its own ship and loadouts (the root).** Until now the run's ship was the hangar's selected one
+  (`progress.ship`) and its loadout the saved one, read afresh at every sector build; `run.ship` only named the launch
+  ship for mastery. Now `createRun(seed, consumables, ship, side, loadouts)` takes its own copy of every owned ship's
+  saved loadout (`run.loadouts`), `run.ship` is the ship flown now, and `main.js` builds each sector from
+  `run.loadouts[run.ship]` and `shipStats(progress, run.ship)`. Nothing mid-run reads the saved loadouts or
+  `progress.ship`; what read the flown ship's carry from the progress (the warp shop, debug fill) reads `sim.ship`.
+  Saved loadouts and the hangar's selected ship change only between runs.
+- *(My call)* **The pause screen's Loadout edits the run's loadout too**, never the saved one: one rule mid-run. Its
+  changes still wait for the next sector, as before; its note now says they are for this run only. This changes what
+  it did before (a pause-screen pick used to be saved for later runs as well). *(My call)* A pick made in flight is
+  fitted on landing too (`landing.js pendingRefit`, a refit as any other), so aboard the dock always shows what is
+  fitted; paused while landed, the pause screen's Loadout is the aboard one, each pick a refit at once.
+- **The sim's ship can change in place.** `createSim`'s ship is reassigned aboard, so every rule of the flown ship
+  reads the new one; `sim.refit(loadout, consumables)` and `sim.changeShip(ship, loadout, consumables)` (aboard only)
+  re-arm the player in place, renew its flight numbers and look, and emit `refit` with the player's id: the view
+  rebuilds the player's mesh in place, keeping its entry first among the ships so its jets still draw first (a
+  despawn and spawn would have moved it last).
+- **Loadout aboard:** the bay panel's "Loadout · refit for free" opens the dock's Loadout tab (the same model and UI,
+  `aboard` mode) over the view, the fight running on; every pick is a refit at once, free, of anything you own as the
+  between-runs screen allows for your side, the consumable kinds included. "Back to the bay" returns to the bay panel;
+  Esc pauses, as it does everywhere aboard (§1). *(My calls)* An item left in its slot (the same item at the same
+  level) is kept as it is, all its state with it (charges, a module's run and cooldown, the ability's clamp or strike
+  in flight, a Shade window); one newly fitted arrives spent (a secondary empty, a module or the ability cooling down
+  from the start), so a refit is never a free Rearm; a module or the ability taken out while running ends. The hull is
+  untouched, the shield and the boost no fuller than they were; the secondary selected and the consumable kind picked
+  stay selected while they are fitted. A consumable kind taken out goes
+  back to the stock (off `took`), one put in comes aboard empty for Rearm to restock (Rearm's restock is free); a kind
+  only picked up mid-run, not in the loadout, is returned the same way when the kinds are changed.
+- **Ship aboard:** a card per other owned ship, "Change to the Gunship · 412 cr", once per landing
+  (`player.landing.swapped`). *(My call)* **Price:** the full repair of the ship you leave at this landing's rates
+  (`repairQuote().toFull`) plus `SWAP_FEE` = 150 times the landing factor, refused short of the whole price. The new
+  ship launches fully armed (charges, modules, ability, boost) at full shield and full hull in the run's own loadout of
+  it (its saved one unless refitted earlier in the run); its carry is rebuilt for its kinds as at launch (what the
+  ship you leave carried goes back to the stock, each kind is taken from the stock less what the run took, up to its
+  carry). The ship you leave stays aboard (`sim.leftAboard`, the sector's): change back to it later in the same sector
+  and its hull is as you left it (the spec's words: its price paid its repair's worth, but it is not mended); in a
+  later sector it comes at full hull. The run's `ship` changes, the hangar's selected ship does not.
+- **Mastery by sector:** `run.mastery` holds what the sectors behind credited, per ship. At each sector's end
+  (`advanceRun`) and at `endRun`, what the run has earned and not yet credited goes to `run.ship`, the ship flying as
+  the sector ended. An assisted run credits none. Standing is the run's total, as before. The summary's `mastery` is a
+  list, a line per ship that gained, in the order they gained; a saved summary with the old single line reads back as
+  a list of one.
+- **Left alone:** a Rearm with an empty wallet is still free (the owner's open question from PR 1).
+- **Checked in a browser** (the bench build on a port of its own): landed on Shift+H's carrier, refitted the module
+  slot (out and back in: the cloak came back cooling down), changed to a bought Gunship (its mesh swapped, full hull,
+  150 cr, the card then "changed on this landing"), launched, the pause screen's Loadout showing the Gunship, N to the
+  next sector still in the Gunship, End run with the hangar's selected ship still the Wayfarer. The aboard kind change
+  and the summary's per-ship lines are covered by the tests only. Frame rate was not measured.

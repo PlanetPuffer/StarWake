@@ -1,6 +1,7 @@
 // The bay panel: the dock aboard your side's capital (see the landing design), in the dock's look, set to one side so
-// the view out of the bay shows behind it while the fight goes on. Repair and Rearm with their prices, the fight's
-// strip (the enemies left and your allies out), the credits, and Launch; closing it launches too. It is built once and
+// the view out of the bay shows behind it while the fight goes on. Repair and Rearm with their prices, Loadout (the
+// dock's Loadout tab, for a refit), a card per other ship you own to change to, the fight's strip (the enemies left and
+// your allies out), the credits, and Launch; closing it launches too. It is built once and
 // updated in place every frame from landing.js bayModel, so a button keeps its focus. Esc is main.js's: it pauses, as
 // it does in flight.
 import { scoreText } from './hud.js';
@@ -26,8 +27,11 @@ const count = (n, one, many) => (n === 0 ? `no ${many}` : `${n} ${n === 1 ? one 
 /** The strip's line: the enemies left and your allies out. */
 const stripText = ({ enemies, allies }) => `${count(enemies, 'enemy', 'enemies')} left · ${count(allies, 'ally', 'allies')} out`;
 
-/** `onRepair()`, `onRearm()` and `onLaunch()` ask main.js to act; it then hands the panel the new model with `update`. */
-export function createBay(root, { onRepair, onRearm, onLaunch }) {
+/**
+ * `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`) and `onLaunch()` ask main.js to act; it then hands the
+ * panel the new model with `update`. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
+ */
+export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onLaunch }) {
   const box = el('div', 'dock-box bay-box', root);
   box.dataset.tab = 'bay';
   box.setAttribute('role', 'dialog');
@@ -41,7 +45,9 @@ export function createBay(root, { onRepair, onRearm, onLaunch }) {
   const jobs = el('div', 'bay-jobs', box);
   const repair = button(jobs, 'card bay-job', '', 'repair');
   const rearm = button(jobs, 'card bay-job', '', 'rearm');
-  el('p', 'dock-note', box, 'The fight goes on while you are aboard. Rearm restocks your consumables from your stock for free.');
+  button(jobs, 'card bay-job', 'Loadout · refit for free', 'loadout');
+  const ships = el('div', 'bay-jobs bay-ships', box); // a card per other ship you own, made as the model first names them
+  el('p', 'dock-note', box, 'The fight goes on while you are aboard. Rearm restocks your consumables from your stock for free. What you refit comes aboard empty: Rearm fills it. A change of ship launches it fully armed.');
   const foot = el('div', 'dock-foot', box);
   const wallet = el('div', 'dock-wallet bay-wallet', foot);
   const launch = button(foot, 'dock-launch', 'Launch', 'launch');
@@ -49,19 +55,37 @@ export function createBay(root, { onRepair, onRearm, onLaunch }) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b || !root.contains(b) || b.disabled) return;
-    if (b.dataset.act === 'repair') onRepair();
-    else if (b.dataset.act === 'rearm') onRearm();
+    const act = b.dataset.act;
+    if (act === 'repair') onRepair();
+    else if (act === 'rearm') onRearm();
+    else if (act === 'loadout') onLoadout();
+    else if (act === 'swap') onSwap(b.dataset.ship);
     else onLaunch(); // Launch, or closing the dock
   });
 
-  /** Put `model` (landing.js bayModel) on the panel, in place; the strip, read out as it changes, only when it does. */
+  /**
+   * Put `model` (landing.js bayModel) on the panel, in place; the strip, read out as it changes, only when it does. The
+   * ship cards are made again only when the ships named change, so a card keeps its focus; a focus on a card made
+   * again or disabled (a change of ship) goes to Launch.
+   */
   function update(model) {
+    const onCard = ships.contains(document.activeElement);
     const line = stripText(model.strip);
     if (strip.textContent !== line) strip.textContent = line;
     repair.textContent = model.repair.label;
     repair.disabled = model.repair.disabled;
     rearm.textContent = model.rearm.label;
     rearm.disabled = model.rearm.disabled;
+    if ([...ships.children].map((c) => c.dataset.ship).join() !== model.ships.map((s) => s.id).join()) {
+      ships.replaceChildren();
+      for (const s of model.ships) button(ships, 'card bay-job', '', 'swap').dataset.ship = s.id;
+    }
+    const cards = [...ships.children];
+    model.ships.forEach((s, i) => {
+      cards[i].textContent = s.label;
+      cards[i].disabled = s.disabled;
+    });
+    if (onCard && (!ships.contains(document.activeElement) || document.activeElement.disabled)) launch.focus();
     wallet.textContent = `Credits ${scoreText(model.wallet)}`;
   }
 

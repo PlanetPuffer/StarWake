@@ -320,11 +320,12 @@ export function planWaves(rng, s, environment = null, {
 /**
  * A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool,
  * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected (its sim moves that
- * to the first kind with one left, see consumables.js cleanPick), in the ship `ship` (its id; the ship is fixed for the
- * run), for the side `side` (fixed for the run too; null for none). What it took is recorded, so the stock is settled
- * only when the run banks (see endRun).
+ * to the first kind with one left, see consumables.js cleanPick), in the ship `ship` (its id), for the side `side`
+ * (fixed for the run; null for none), with `loadouts` (`{ [ship]: loadout }`, the saved ones), of which the run takes
+ * its own copy: from launch the run's ship and loadouts are its own, changed aboard your capital (see landing.js) and
+ * never written back. What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -351,8 +352,10 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
-    ship,          // the ship it was launched in, which its mastery goes to (see masteryGained)
+    ship,          // the ship flown now (a change of ship aboard changes it), which each sector's mastery goes to
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
+    loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
+    mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
   });
 }
 
@@ -377,12 +380,14 @@ const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twis
 /**
  * The run after warping out of `sim`'s sector by `card` (one of routeCards(run)): the card's sector (a planet sector
  * or not, from its space leg) with its boss and twist, and the score, kills, defeats, hull and consumables carried on
- * (and those stowed, see endRun); what the sector's twist paid is banked. A running overcharge or scan ends at the warp.
+ * (and those stowed, see endRun); what the sector's twist paid is banked, and its mastery credited to the ship flying
+ * (see creditMastery). A running overcharge or scan ends at the warp.
  */
 export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
   return entering({
     ...run,
+    mastery: creditMastery(run, sim),
     planet: card.planet,
     boss: card.boss,
     twist: card.twist,
@@ -527,8 +532,10 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
  * downed (a cleared sector has downed its boss, so it is worth 2; a boss you die after, 1). An assisted run earns
  * none, so the debug keys can't farm it.
  */
-export function masteryGained(run, sim) {
-  if (run.assisted) return 0;
+export const masteryGained = (run, sim) => (run.assisted ? 0 : masteryEarned(run, sim));
+
+/** The mastery the run has earned if it ends now in `sim`'s sector (see masteryGained), assisted or not. */
+function masteryEarned(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
   const bosses = Object.keys(BOSS_FROM).reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0);
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
@@ -542,6 +549,16 @@ const frontsCleared = (run, sim) => run.frontsCleared + (sim.cleared && run.terr
  * line cleared (the sides design, §1). None for an assisted run.
  */
 const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + frontsCleared(run, sim));
+
+/**
+ * The run's credited mastery (`run.mastery`) as `sim`'s sector ends: what it has earned and the sectors behind have not
+ * credited goes to the ship flying now (`run.ship`), the one that was flying when the sector ended.
+ */
+function creditMastery(run, sim) {
+  const owed = masteryEarned(run, sim) - Object.values(run.mastery).reduce((n, p) => n + p, 0);
+  const had = Object.hasOwn(run.mastery, run.ship) ? run.mastery[run.ship] : 0;
+  return owed > 0 ? { ...run.mastery, [run.ship]: had + owed } : run.mastery;
+}
 
 /**
  * `mastery` with `gain` more points on ship `ship` (a known one; unchanged otherwise, or for no gain): its perks kept,
@@ -583,10 +600,11 @@ function masteryLine(mastery, ship, gained) {
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
- * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the ship it
- * was launched in gains its masteryGained, and the side it was launched for as much standing (the sides design: a
- * side earns standing as a ship earns mastery) and a point more for each front line cleared. Null when the run was
- * already banked.
+ * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); each sector's
+ * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery), none
+ * for an assisted run; and the side it was launched for gains as much standing as all its ships (masteryGained: the
+ * sides design, a side earns standing as a ship earns mastery) and a point more for each front line cleared. Null
+ * when the run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -595,8 +613,8 @@ export function endRun(run, sim, progress) {
   const credits = net(e);
   const newBest = !run.assisted && score > progress.best;
   const best = newBest ? score : progress.best;
-  const gained = masteryGained(run, sim);
-  const mastery = addMastery(progress.mastery, run.ship, gained);
+  const gains = run.assisted ? [] : Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
+  const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
   const stood = standingGained(run, sim);
   const standing = addStanding(progress.standing, run.side, stood);
   return {
@@ -612,13 +630,19 @@ export function endRun(run, sim, progress) {
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
       kills: run.kills + sim.kills, credits, ...e, assisted: run.assisted,
-      mastery: mastery === progress.mastery ? null : masteryLine(mastery, run.ship, gained),
+      mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
     },
   };
 }
 
-/** A saved summary's mastery line (see masteryLine), repaired; null when it names no known ship or no gain. */
+/**
+ * A saved summary's mastery lines (see masteryLine), each repaired, those naming no known ship or no gain dropped; a
+ * summary saved before a run could change ship has one line, not a list, read as a list of it.
+ */
+const mergeMasteryLines = (saved) => (Array.isArray(saved) ? saved : [saved]).map(mergeMasteryLine).filter(Boolean);
+
+/** A saved mastery line (see masteryLine), repaired; null when it names no known ship or no gain. */
 function mergeMasteryLine(saved) {
   if (!isRecord(saved) || !SHIP_IDS.includes(saved.ship)) return null;
   const gained = cleanAmount(saved.gained), points = cleanAmount(saved.points);
@@ -639,8 +663,9 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
  * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing; a summary from
  * before the Allied patrol went may hold a negative `fromTwists`, its cut, which now reads 0); the sector at least 1;
- * flags only when true; the mastery line for a known ship that gained some, its rank as its points reach (else none),
- * and the standing line likewise for a playable side. Null when it is not a record.
+ * flags only when true; a mastery line for each known ship that gained some, its rank as its points reach (see
+ * mergeMasteryLines), and the standing line for a playable side that gained some (else none). Null when it is not a
+ * record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -650,7 +675,7 @@ export function mergeSummary(saved) {
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
     fromRescues: n('fromRescues'), spent: n('spent'), assisted: saved.assisted === true,
-    mastery: mergeMasteryLine(saved.mastery),
+    mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
   };
 }

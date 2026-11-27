@@ -313,7 +313,7 @@ test('a save from a page closed mid-run survives the update', () => {
   const loadouts = mergeLoadouts(null, structuredClone(legacy), p);
   assert.deepEqual(loadouts.interceptor, mergeLoadout(legacy), "the flown ship's loadout is the old one");
   assert.deepEqual(armedLoadout(p, loadouts.interceptor).primary, { id: 'scatter', level: 2 });
-  assert.deepEqual(mergeSummary(structuredClone(lastRun)), { ...lastRun, mastery: null, standing: null }, 'the waiting summary reads as before, with no mastery or standing line');
+  assert.deepEqual(mergeSummary(structuredClone(lastRun)), { ...lastRun, mastery: [], standing: null }, 'the waiting summary reads as before, with no mastery or standing line');
 });
 
 test('saved loadouts are kept per ship, and a ship with none starts on the default', () => {

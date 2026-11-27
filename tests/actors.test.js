@@ -33,6 +33,24 @@ function frame(actors, time, alpha = 1) {
   return events;
 }
 
+test("a refit or a change of ship aboard rebuilds the player's mesh in place: the new one drawn, the old one gone", async () => {
+  const { aboard } = await import('./landingkit.js');
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const { shipStats, startingProgress } = await import('../src/sim/progress.js');
+  const { sim } = aboard();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  frame(actors, DT);
+  const old = actors.meshOf(sim.player);
+  sim.changeShip(shipStats({ ...startingProgress(1), side: 'compact' }, 'gunship'), mergeLoadout({}), []);
+  const events = frame(actors, 2 * DT);
+  assert.ok(events.some((e) => e.type === 'refit' && e.id === sim.player.id));
+  const now = actors.meshOf(sim.player);
+  assert.notEqual(now, old, 'a new mesh');
+  assert.ok(under(root, now), 'drawn');
+  assert.ok(!under(root, old), 'the old one gone');
+});
+
 test('the player is drawn at once; an enemy arrives by its spawn event and goes by its despawn', () => {
   const sim = arena();
   const root = new THREE.Group();

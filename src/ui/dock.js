@@ -2,7 +2,8 @@
 // the side you fly for and sells ships, upgrades, items, consumables and slots, with the viewed ship turning beside
 // the cards: the one you fly, or another picked by its name, whose own upgrades and slots the shop then sells.
 // Loadout (cyan) draws your ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
-// (fixed mid-run), and the chosen slot's cards and numbers under those.
+// (fixed from the pause screen, open aboard your capital), and the chosen slot's cards and numbers under those. Mid-run
+// it is the run's ship and the run's own loadouts, never the saved ones.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one. The side pane shows the
 // chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
@@ -139,13 +140,16 @@ function drawMastery(parent, panel, ship, where) {
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
  * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
- * `refresh`. `onLoadout(loadout)` gets the flown ship's saved loadout after every slot pick: the pick applied to what was
- * saved (see loadout.js pickLoadout), so another side's gear in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and
- * `onResume()` flies on mid-run. Esc is main.js's: mid-run it goes back to the pause screen.
+ * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
+ * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
+ * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
+ * back to the bay). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
 export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
-  let loadouts = null;   // every owned ship's loadout (see progress.js mergeLoadouts); `draft` is the flown one's, armed
+  let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
+  let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
+  let loadouts = null;   // every owned ship's loadout (the saved ones between runs, the run's mid-run); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
   let run = null;  // mid-run, what the run has destroyed so far ({ defeated, elites }), banked only when it ends
   let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
@@ -234,7 +238,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     } else if (!midRun) {
       button(actions, null, 'Reset progress', { act: 'reset' });
     }
-    button(foot, 'dock-launch', midRun ? 'Resume' : 'Launch', { act: midRun ? 'resume' : 'launch' });
+    button(foot, 'dock-launch', aboard ? 'Back to the bay' : midRun ? 'Resume' : 'Launch', { act: midRun ? 'resume' : 'launch' });
   }
 
   /**
@@ -242,9 +246,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    * loadout, on the Loadout tab the flown one.
    */
   function updateLook() {
-    const id = tab === 'shop' ? viewed : progress.ship;
+    const id = tab === 'shop' ? viewed : flown;
     const ship = shipStats(progress, id);
-    const loadout = id === progress.ship ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
+    const loadout = id === flown ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
     const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, loadout]); // the side is its paint
     if (key === shownKey) return;
     shownKey = key;
@@ -260,7 +264,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    * staged afresh only when one of those, the ship or the loadout changed.
    */
   function updateShow() {
-    const id = entry, shown = variantsOf()[variant], ship = shipStats(progress);
+    const id = entry, shown = variantsOf()[variant], ship = shipStats(progress, flown);
     const key = JSON.stringify(['show', id, shown?.key ?? null, phase, ship, draft]);
     if (key === shownKey) return;
     shownKey = key;
@@ -476,14 +480,19 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     cardEntry = entry;
   }
 
-  /** The Consumables row under the blueprint: a button per kind slot, which mid-run only shows what the run carries. */
+  /** Whether the consumable kinds can be chosen: between runs, and aboard; from the pause screen they are fixed. */
+  const kindsOpen = () => !midRun || aboard;
+
+  /** The Consumables row under the blueprint: a button per kind slot, which from the pause screen only shows what the run carries. */
   function drawKinds(kinds) {
     const sectionEl = el('section', 'dock-section', body);
-    el('h3', null, sectionEl, midRun ? 'Consumables · carried this run' : `Consumables · ${USE_KEY.slice(3)} uses, ${NEXT_KEY.slice(3)} switches`);
+    const title = aboard ? 'Consumables · a kind put in comes aboard empty: Rearm restocks it'
+      : midRun ? 'Consumables · carried this run' : `Consumables · ${USE_KEY.slice(3)} uses, ${NEXT_KEY.slice(3)} switches`;
+    el('h3', null, sectionEl, title);
     const grid = el('div', 'dock-cards', sectionEl);
     for (const k of kinds) {
       const on = selected.group === 'consumable' && selected.index === k.slot;
-      const b = button(grid, 'card', '', { act: 'slot', group: 'consumable', index: String(k.slot) }, { pressed: on, disabled: midRun });
+      const b = button(grid, 'card', '', { act: 'slot', group: 'consumable', index: String(k.slot) }, { pressed: on, disabled: !kindsOpen() });
       el('span', 'card-name', b, k.name);
       if (k.note) el('span', 'card-level', b, k.note);
     }
@@ -506,17 +515,19 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   function drawLoadout() {
-    const ship = shipStats(progress);
+    const ship = shipStats(progress, flown);
     const rows = loadoutRows(draft, tuning, ship);
-    const kinds = consumableSlots(draft, progress, ship, midRun ? carrying : null);
+    const kinds = consumableSlots(draft, progress, ship, midRun ? carrying : null, aboard);
     const valid = selected.group === 'consumable'
-      ? !midRun && selected.index < kinds.length
+      ? kindsOpen() && selected.index < kinds.length
       : rows.some((r) => r.group === selected.group && r.slot === selected.index);
     if (!valid) selected = { group: 'primary', index: 0 };
-    el('p', 'dock-note', body, midRun
-      ? 'Pick a slot on your ship to change what is in it. Changes apply at the next sector.'
-      : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
-    drawSheet(el('div', 'dock-band', body), shipSheet(progress, progress.ship), true);
+    el('p', 'dock-note', body, aboard
+      ? 'Pick a slot on your ship to refit it, for free, at once: the items you own. What you fit comes aboard empty, and Rearm fills it. A refit is for this run only.'
+      : midRun
+        ? 'Pick a slot on your ship to change what is in it. Changes are for this run only, and apply at the next sector or when you land.'
+        : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
+    drawSheet(el('div', 'dock-band', body), shipSheet(progress, flown), true);
     const blueprint = el('div', 'dock-blueprint', body);
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
     if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
@@ -662,9 +673,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       case 'pick': {
-        const saved = pickLoadout(loadouts[progress.ship] ?? null, { group: d.group, slot: Number(d.slot), id: d.id });
-        loadouts = { ...loadouts, [progress.ship]: saved };
-        draft = armedLoadout(progress, saved);
+        const saved = pickLoadout(loadouts[flown] ?? null, { group: d.group, slot: Number(d.slot), id: d.id });
+        loadouts = { ...loadouts, [flown]: saved };
+        draft = armedLoadout(progress, saved, flown);
         onLoadout(saved);
         render();
         break;
@@ -711,18 +722,21 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   return {
     get isOpen() { return !root.hidden; },
     /**
-     * Show the dock on `tab` for `p` (the player's progress) with `l`, every owned ship's loadout; `midRun` from the
-     * pause screen, with what the run carries now (`carrying`) and what it has destroyed so far (`run`: `{ defeated,
-     * elites }`, which the Encounters tab counts with the banked record). The Shop opens on the flown ship.
+     * Show the dock on `tab` for `p` (the player's progress) with `l`, every owned ship's loadout, flying `ship` (the
+     * hangar's selected one unless given); `midRun` from the pause screen or, `aboard`, landed on your capital, with
+     * the run's own loadouts and ship, what the run carries now (`carrying`) and what it has destroyed so far (`run`:
+     * `{ defeated, elites }`, which the Encounters tab counts with the banked record). The Shop opens on the flown ship.
      */
-    open({ progress: p, loadouts: l, midRun: m, tab: t, carrying: c = null, run: r = null }) {
+    open({ progress: p, loadouts: l, ship = p.ship, midRun: m, aboard: a = false, tab: t, carrying: c = null, run: r = null }) {
       run = r;
       progress = p;
       seen = recordSeen();
       loadouts = l;
-      viewed = p.ship;
-      draft = armedLoadout(p, l[p.ship]);
+      flown = ship;
+      viewed = ship;
+      draft = armedLoadout(p, l[ship] ?? null, ship);
       midRun = m;
+      aboard = a;
       carrying = c;
       tab = t;
       confirming = false;
@@ -732,13 +746,18 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       render();
       foot.querySelector('.dock-launch').focus();
     },
-    /** Redraw for changed progress and loadouts (after a purchase, a ship choice or a reset; see viewAfter). */
-    refresh(p, l) {
+    /**
+     * Redraw for changed progress and loadouts (after a purchase, a ship choice or a reset; see viewAfter), and aboard
+     * after a refit, with the carry `c` it leaves.
+     */
+    refresh(p, l, c = carrying) {
       viewed = viewAfter(viewed, progress, p);
+      if (!midRun) flown = p.ship; // between runs the flown ship is the hangar's selected one
       progress = p;
       seen = recordSeen();
       loadouts = l;
-      draft = armedLoadout(p, l[p.ship]);
+      carrying = c;
+      draft = armedLoadout(p, l[flown] ?? null, flown);
       render();
     },
     close() {

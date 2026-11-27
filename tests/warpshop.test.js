@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { advanceRun, createRun, endRun, routeCards, runCredits } from '../src/sim/run.js';
 import { affords, buyOffer, drawOffers, offerRefusal, pay, spendable, walletOf, warpOffers, warpPrice, warpShop } from '../src/sim/warpshop.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
-import { BASE_SHIP, PRICES, startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -124,6 +124,16 @@ test('the shop refuses what the wallet cannot pay, a kind at its cap, a kind wit
   assert.equal(offerRefusal(run, warping(run, {}, three), bank(5000), b), null, 'a kind carried still counts up');
   assert.equal(offerRefusal(run, warping(run), bank(5000), missing), 'unknown');
   assert.equal(offerRefusal(run, warping(run), bank(5000), 'pulse'), 'unknown');
+});
+
+test("the carry checked is the ship flying, not the hangar's selected one: a ship changed to aboard carries by its own traits", () => {
+  const run = flown(6, 1);
+  const [a] = warpOffers(run).map((o) => o.id);
+  const tender = shipStats(startingProgress(1), 'tendership'); // Quartermaster: one more of each
+  const three = [{ id: a, count: 3 }];
+  assert.equal(offerRefusal(run, warping(run, {}, three), bank(5000), a), 'full', 'in a Wayfarer, 3 of a kind is its cap');
+  assert.equal(offerRefusal(run, warping(run, { ship: tender }, three), bank(5000), a), null, 'in a Tender, the hangar still on the Wayfarer, room for a fourth');
+  assert.deepEqual(buyOffer(run, warping(run, { ship: tender }, three), bank(5000), a).consumables, [{ id: a, count: 4 }]);
 });
 
 test("the strip's model: the wallet and each offer with what you hold and why it can't be bought", () => {
