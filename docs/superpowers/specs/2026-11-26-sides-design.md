@@ -476,8 +476,7 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
 
 - **Scope (the brief's fallback).** Twelve abilities do not fit one PR at a finished standard, so this one builds
   the first three of each ladder (ranks 1 and 2), each with its runtime, its look, its sound, its harness model and its
-  tests. **Remaining, not built:** Compact aegis bubble (rank 3), call Needles (rank 4) and barrier (rank 5);
-  Hegemony ram prow (rank 3), call Talons (rank 4) and siege lock (rank 5). Their rungs are open; nothing names them yet.
+  tests. The remaining three of each (ranks 3 to 5) are built in "the rest of each ladder" below.
 - **The slot.** Every ship has one side-ability slot, on key **X** (`ABILITY_KEY`), shown in the HUD after the modules
   with its key and cooldown, in the module rows' pattern. An ability runs as a module does (`modules.js`): a press
   starts it, it runs its `duration` (0 for an instant one) and then cools down. `stepModule` takes a `canStart`; a
@@ -617,3 +616,88 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   Hegemony space (2.9%). The band was not loosened; the map figures are a diagnostic in the test.
 - **Refit parity over the territory map**: Compact ×1.141, Hegemony ×1.025, about a 12% edge. Against the rogue
   reference parity holds (×1.116, ×1.097). It stands until the Bloom holds territory; see the backlog.
+
+### Side abilities (§5), the rest of each ladder
+
+The last three rungs of each side's ladder, on #155's pattern: an item of kind `ability` in `arsenal.js`, its rules in
+`abilities.js`, the world applying them from `world.js` `stepAbility`, a look, a sound, a harness model and tests
+(`tests/abilitiessim2.test.js`).
+
+- **The ladders are whole.** Compact: arc burst, phase blink (rank 1), beam surge (2), aegis bubble (3), call
+  Needles (4), barrier (5). Hegemony: tractor clamp, armour surge (1), mortar strike (2), ram prow (3), call Talons
+  (4), siege lock (5). *(My call)* **Prices** go on 200 a rank from #155's: 900 at rank 3, 1,100 at rank 4, 1,300 at
+  rank 5.
+- **No swap.** Neither call duplicates the Wing beacon: the beacon's two wingmen fight on their own judgement (whatever
+  shoots them, then whatever is near), while each call's fighters are their side's own, built in its kit
+  (`planSideShip`, the `dart` frame) and paint (`wornPalette`, the ally lights), with one set job and no judgement:
+  the Needles screen, the Talons strike. The Talons' job (your target) is the drone module's too; they differ as two
+  fighters on the wing system that chase it anywhere, against one drone at your side. Siege lock's guns are
+  overdrive's in kind; it is kept as the spec names it, its trade (stopped dead, ended by a thrust) its own.
+- **The rules, one line each** (numbers level 1 to level 5):
+  - **Aegis bubble** (Compact, rank 3): for 4–5 s a bubble of 30–50 over every wingman within 350 of you as it goes up,
+    and of 6–8 over you, takes each hit (as a shield does, by the matchup's shield row) before the shield; what is left
+    goes at its end. Cooldown 50–44 s.
+  - **Call Needles** (Compact, rank 4; energy): two Compact interceptors (`NEEDLE 1`, `NEEDLE 2`) warp in for 10–14 s,
+    hold spots 35 off your left and right wings (`FORMATION_RANGE`), never chase, each shoot down the nearest enemy
+    missile or mine within 220 of you or of it every 0.5 s, and fire wingmen's bolts at what crosses their noses; they
+    warp out when it ends. Cooldown 85–75 s.
+  - **Barrier** (Compact, rank 5): for 2–2.5 s a wall of radius 34, 26 before your nose and moving with you, stops every
+    enemy shot (bolts, barbs, spew) and every missile, mine and flak shell that passes it from ahead; beams, blasts,
+    rings, contact and a buzzsaw's blade go through. Cooldown 55–50 s.
+  - **Ram prow** (Hegemony, rank 3; kinetic): for 6–8 s, while you boost, each enemy you touch (as a contact does) is
+    struck once for 80–140, and held, jammed, for 1.5–2.5 s if a clamp could take it (`holdRefusal`: nothing big,
+    fenced or held in place). You take nothing from it; a strike breaks a cloak. Cooldown 24–18 s.
+  - **Call Talons** (Hegemony, rank 4; kinetic): two Hegemony strike fighters (`TALON 1`, `TALON 2`) warp in for
+    18–26 s and go for your target wherever it is (no roam), else the enemy nearest you, firing 3 kinetic shots a
+    second of 8–10 (grown as the wing's are); they warp out when it ends. Cooldown 60–50 s.
+  - **Siege lock** (Hegemony, rank 5): for 5–6 s you stop dead and are held where you stopped (no throttle, knock or
+    pull moves you), your primary firing ×1.25–1.4 as fast and hitting ×1.2–1.3 as hard (on top of overdrive), until
+    you thrust or boost afresh (a throttle held through the press does not count) or its time is up. Cooldown 34–30 s.
+- **Rulings (mine):**
+  - **The calls refuse, costing nothing,** with the wing full (`MAX_WING`: "WING FULL · NO ROOM") or no fight left
+    (the beacon's calm phases: "NO FIGHTERS NOW"). With room for one, one comes. They take their room under `MAX_WING`
+    as any wingman does, and can be shot down.
+  - **A called fighter is a wingman with a `job`** (`'screen'` or `'strike'`), the `called` ability, how it was
+    `built` and its `gun`: `wing.js` `think` hands a jobbed one to its job's mind, and `world.js` builds and arms it
+    from a stream of its own (`side fighters`), so a call shifts no wing draw. Its kills are the wing's, at
+    `WING_SHARE`.
+  - **The aegis's two sizes.** A bubble the size a wingman needs (its shield is 40) would be worth several times the
+    floor's budget on you, so the bubble on you is small (6–8) and the one on each wingman (30–50) is the ability's
+    weight. It covers the wingmen near as it goes up, not the freighter. A hit it soaks whole leaves the shield's wait
+    as it was.
+  - **The barrier's wall** is a disc whose own motion counts (each shot's path against the wall's middle at the
+    step's start and end), so a wall flown into a resting mine pops it, harmlessly.
+  - **A running ability carried into a planet sector's next leg** keeps its time: a siege lock locks down where the
+    leg begins, a ram prow has struck nothing there yet, and a call's fighters come with you (`foldLeg` carries their
+    job) and leave when it ends. An aegis bubble does not come along.
+  - **The fighters are built on the dart frame** because a wingman aims from its middle (see the backlog): the
+    wide-set guns of the strafer's frame missed a stunned dart outright.
+- **The look and the sound.** The barrier is drawn as a ring before the nose and each bubble as a ring round its
+  ship, flat in its wings (`render/lines.js` `abilityLines`; the line pool grows from 16 to 80); a stopped shot
+  sparks; a Needle's kill is a beam in the ally colour; a ram sparks and throws debris; a siege lock throws a
+  shockwave; an aegis ripples out to its reach. Sounds reuse the game's: repair's for the bubble and the wall, the
+  lock tone for a call (its fighters' warp-in is heard as any ally's), the boost for the prow, the mine's arming for
+  the lock, flak for a Needle's kill, a small blast for a ram.
+- **The harness** (`tests/curvekit.js`, the abilities' model, extended), each still over its cycle, used when ready:
+  - Aegis bubble: its bubble on you takes what lands in its time, at most its size; the wing's are not counted (the
+    curve has no wing). Needles: the field's missiles and mines (the frigates' and minelayers', a new `ordnance`
+    share) fall by `NEEDLE_STOPS` (0.8) while they are out, and their guns add two wingmen's bolts at `ESCORT_FINDS`
+    (0.15), with no side's lean (it is not your ship's fire). Barrier: the field's bolts, missiles and mines fall by
+    `FRONT_SHARE` (0.5, those from ahead) while it stands. Ram prow: `RAM_FINDS` (1) ship struck a run, for its damage
+    and silenced for its hold. Talons: two fighters' guns landing `TALON_LANDS` (0.35) of the time. Siege lock: the
+    gun times its rate and damage while it runs, and the field's damage on you times `SIEGE_EXPOSED` (1.6): a ship
+    stopped dead is easier to hit than `LANDS` has it.
+  - **Every band holds with each fitted**, each side against its rival (sector 12, maxed; attrition, kill time,
+    gunned): aegis bubble 1.212×, 1.868×, 0.901×; Needles 1.212×, 1.856×, 0.902×; barrier 1.212×, 1.868×, 0.900×;
+    ram prow 1.319×, 1.680×, 0.987×; Talons 1.320×, 1.661×, 0.990×; siege lock 1.325×, 1.515×, 0.985×.
+  - **Rung against rung, within 5%** (a maxed Wayfarer's gain in sector 12 at level 5, against the rogue
+    reference): rung 4 aegis bubble ×1.013, ram prow ×1.040; rung 5 Needles ×1.013, Talons ×1.041; rung 6 barrier
+    ×1.014, siege lock ×1.033.
+  - **The gap, for the owner (not decided here).** A Compact flying against the Hegemony sits at 0.913× on the
+    gunned floor with no ability (floor 0.9×, the owner's), so a Compact ability may be worth about 1.4% at most; each
+    of the three is tuned to about 1.3%, no band loosened. In the harness's terms that is about a third of a point of
+    damage a second at sector 12, where the field deals you about 21: a bubble of 8 on you every 49 s, two Needles
+    out for 14 s in 89, a wall for 2.5 s in 52. The Hegemony's three are tuned to 3.3–4.1%, as its first three, so
+    its gains are about three times the Compact's while the rungs pass the parity test as ratios. The Compact's three
+    carry their weight where the harness does not look: the bubbles on the wing, the Needles' screen over the wing,
+    a wall raised as a volley comes. The owner's options are as #155's backlog lists them.
