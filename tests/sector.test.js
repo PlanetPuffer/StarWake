@@ -7,7 +7,7 @@ import {
 import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { DT, controls, run, killPlayer } from './simkit.js';
 import { forwardOf } from '../src/sim/flight.js';
 
@@ -159,7 +159,7 @@ test('waves run in order with a breather, then the boss is warned of and arrives
   assert.equal(ofType(ev, 'spawn').length, 0, 'nothing more spawns once the gate is open');
 });
 
-test('the gate opens clear of rocks, hulks, bodies and the edge', () => {
+test('the gate opens clear of rocks, hulks, bodies and the edge, at the battle arena\'s size too', () => {
   const places = {
     'facing the star': (sim) => {
       const f = sim.player.flight;
@@ -174,16 +174,17 @@ test('the gate opens clear of rocks, hulks, bodies and the edge', () => {
     },
     'at the edge facing out': (sim) => {
       const f = sim.player.flight;
-      f.position.set(0, 0, 1300);
-      f.quaternion.copy(facing(f.position, new Vector3(0, 0, 2000)));
+      f.position.set(0, 0, sim.plan.arena - 300);
+      f.quaternion.copy(facing(f.position, new Vector3(0, 0, sim.plan.arena + 400)));
     },
   };
-  for (const environment of ['belt', 'corona', 'wrecks']) {
-    for (let seed = 1; seed <= 4; seed++) {
+  for (const [arena, seeds] of [[ARENA_RADIUS, 4], [BATTLE_ARENA_RADIUS, 2]]) for (const environment of ['belt', 'corona', 'wrecks']) {
+    for (let seed = 1; seed <= seeds; seed++) {
       for (const [where, place] of Object.entries(places)) {
-        const sim = sectorSim(1, { seed, environment });
+        const sim = sectorSim(1, { seed, environment, arena });
+        assert.equal(sim.plan.arena, arena);
         const ev = clearSector(sim, place);
-        const label = `${environment} seed ${seed} ${where}`;
+        const label = `${environment} arena ${arena} seed ${seed} ${where}`;
         assert.equal(ofType(ev, 'gateOpen').length, 1, label);
         const g = sim.gate.pos;
         for (const a of [...sim.asteroids.filter((x) => x.alive), ...sim.hulks]) {

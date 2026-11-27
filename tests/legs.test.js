@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, BOSS_DELAY } from '../src/sim/world.js';
-import { ATMOSPHERE_SHELL } from '../src/gen/scene.js';
+import { ARENA_RADIUS, ATMOSPHERE_SHELL, BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { DT, controls } from './simkit.js';
 
 const SEED = 11;
+const BOSS_EDGE = 300; // a boss arrives at least this far inside the boundary (world.js)
 const leg = (stage, extra = {}) => createSim({
   seed: SEED, surface: stage === 'surface' ? { biome: 'rocky' } : null,
   sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, planet: true, stage, ...extra },
@@ -96,9 +97,11 @@ test('climbing past the ceiling leaves a surface leg once; a sandbox surface tur
   assert.ok(events.some((e) => e.type === 'boundary' && !e.inside));
 });
 
-test('the orbit leg starts beside the planet, heading away, inside the arena, with the boss warned and on its way', () => {
-  for (const seed of [1, 2, 3, 4, 5, 11, 20, 33]) {
-    const sim = createSim({ seed, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0, planet: true, stage: 'orbit' } });
+test('the orbit leg starts beside the planet, heading away, inside the arena, with the boss warned and on its way, clear of the edge; at the battle size too', () => {
+  for (const [arena, seeds] of [[ARENA_RADIUS, [1, 2, 3, 4, 5, 11, 20, 33]], [BATTLE_ARENA_RADIUS, [1, 2, 3, 11]]]) for (const s of seeds) {
+    const sim = createSim({ seed: s, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0, planet: true, stage: 'orbit', arena } });
+    const seed = `${s} (arena ${arena})`;
+    assert.equal(sim.plan.arena, arena, `seed ${seed}`);
     sim.invincible = true;
     const { center, radius } = descentOf(sim);
     const p = sim.player.flight.position;
@@ -108,9 +111,11 @@ test('the orbit leg starts beside the planet, heading away, inside the arena, wi
     assert.ok(forwardOf(sim.player.flight.quaternion, new Vector3()).dot(p.clone().sub(center).normalize()) > 0.9, `seed ${seed}: not heading away`);
     assert.ok(sim.player.flight.velocity.dot(p.clone().sub(center)) > 0, `seed ${seed}: falling back`);
     assert.equal(sim.phase, 'boss');
-    const events = play(sim, BOSS_DELAY + 1);
+    let arrived = null; // where the boss is the first step it is there
+    const events = play(sim, BOSS_DELAY + 1, () => { if (sim.boss && !arrived) arrived = sim.boss.flight.position.clone(); });
     assert.equal(events.filter((e) => e.type === 'bossWarning').length, 1, `seed ${seed}: warned`);
-    assert.ok(sim.boss, `seed ${seed}: no boss`);
+    assert.ok(sim.boss && arrived, `seed ${seed}: no boss`);
+    assert.ok(arrived.length() < arena - BOSS_EDGE, `seed ${seed}: the boss arrived ${arrived.length().toFixed(0)} out`);
   }
 });
 

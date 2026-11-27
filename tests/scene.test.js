@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, CITY_FROM, ALIEN_FROM, nextBiome,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, BATTLE_ARENA_RADIUS, CITY_FROM, ALIEN_FROM, nextBiome,
 } from '../src/gen/scene.js';
 import { SLAB_HALF, planField } from '../src/gen/field.js';
 import { createRng } from '../src/core/rng.js';
@@ -103,12 +103,13 @@ test('the ringed giant lines its rings up with a thin debris disc, seen at a sla
   }
 });
 
-test("the corona's heat reaches into the field but not the spawn", () => {
-  for (let seed = 1; seed <= 10; seed++) {
-    const { star } = planSector(seed, 'corona');
-    assert.ok(star.radius >= 500 && star.radius <= 700, `radius ${star.radius}`);
+test("the corona's heat reaches into the field but not the spawn, at the battle arena's size too (its field as much larger)", () => {
+  for (const arena of [ARENA_RADIUS, BATTLE_ARENA_RADIUS]) for (let seed = 1; seed <= 10; seed++) {
+    const { star } = planSector(seed, 'corona', { arena }), scale = arena / ARENA_RADIUS, at = `arena ${arena} seed ${seed}`;
+    assert.ok(star.radius >= 500 && star.radius <= 700, `${at}: radius ${star.radius}`);
     const edge = len(star.pos) - star.radius * STAR_HEAT_RANGE;
-    assert.ok(edge >= 500 && edge < FIELD_RADIUS, `heat edge at ${edge}`);
+    assert.ok(edge >= 500 * scale && edge < FIELD_RADIUS * scale, `${at}: heat edge at ${edge}`);
+    assert.ok(len(star.pos) - star.radius > FIELD_RADIUS * scale, `${at}: the star inside the field`);
   }
 });
 
