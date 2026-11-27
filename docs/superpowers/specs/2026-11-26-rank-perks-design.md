@@ -34,11 +34,24 @@ bosses, objectives and battles). **Rank** is the titled step those points have r
 | 3 | Lieutenant | A third squadron slot (two before). |
 | 4 | Captain | Your side's downed pilots recover one run sooner (never less than one), and rookies arrive as regulars. |
 | 5 | Major | Aboard costs 20% less in all (replacing Sergeant's 10%), and a ship change aboard has no flat fee. |
-| 6 | Colonel | Your side's dress paint and a personal marking on your ships (a look, nothing more). |
+| 6 | Colonel | **Your side's other squads fly a tier better** (see Your fleet below): the fighters your capital launches in squadron sectors and fleet battles are regulars, not rookies. Also your side's dress paint and a personal marking on your ships. |
 | 7 | Brigadier | An extra route choice whenever you are in your own territory. |
-| 8 | General | Your capital launches an extra fighter group in squadron sectors and fleet battles. |
-| 9 | Marshal | A fourth squadron slot. |
-| 10 | Grand Marshal | Your squadron mates arrive as veterans, and your title and callsign show to rivals who have fought you. |
+| 8 | General | Your capital launches an extra squad in squadron sectors and fleet battles. |
+| 9 | Marshal | A fourth squadron slot, and your side's bombers in a fleet battle are tougher (they survive longer on a bombing run). |
+| 10 | Grand Marshal | Your squadron mates arrive as veterans, each of your side's other squads is led by an elite, and your title and callsign show to rivals who have fought you. |
+
+### Your fleet (the owner's: "there's other squads. Can we integrate upgrading those in the rank perks as well?")
+
+In a fleet battle, and in a squadron sector with your capital present, you fly with two groups of your side's ships:
+your own **squadron** (the named pilots you picked, up to three or four) and your side's **other squads** (the
+fighters your capital launches in groups, and its bombers in a battle). Rank upgrades the other squads as well as your
+own squadron: Colonel raises their tier, General adds a squad, Marshal toughens the bombers, Grand Marshal gives each
+squad an elite leader.
+
+These are the only perks that tilt a fight, and they tilt it through your side's ships, never your own. They are
+bounded (my call): at Grand Marshal the whole ladder moves a fleet battle's even odds by no more than about a sixth in
+your side's favour, so a battle is still decided by what you do in it, and the harness budgets the better squads in a
+squadron sector's sizing.
 
 - Your title shows in the hangar, on the side-choice and Shop's Side section, and on the run summary; reaching a rank
   is announced on the summary of the run that reached it.
@@ -48,8 +61,8 @@ bosses, objectives and battles). **Rank** is the titled step those points have r
 
 ## Non-goals
 
-- Perks that raise your ship's own damage or toughness (the refits and abilities do that; a rank must not make a side
-  strictly stronger in a fight). Perks for sides you are not flying for. Different titles per side (may come later as
+- Perks that raise your ship's own damage or toughness (the refits and abilities do that; rank strengthens the ships
+  around you, within the bound above). Perks for sides you are not flying for. Different titles per side (may come later as
   flavour).
 
 ## Constraints
