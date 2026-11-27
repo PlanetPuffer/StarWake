@@ -77,6 +77,8 @@ One PR, as the rules and calls above say. What it is, and the rulings made while
   focus back to the Controls button. The keyup of the key that made a binding is swallowed, so Space bound to the
   focused button cannot click it back into waiting. On the route screen, 1–3 pick cards before sound or tuning is
   read, whatever those are bound to. The "not bindable" note is built from the debug key table.
+- **After rebasing on landing PR 2**: aboard with the dock open, the pause key pauses as Esc does. Esc alone still
+  closes the dock over the pause screen, since closing a menu is Esc's job.
 - **Not checked**: screen-reader speech (the live region and `aria-pressed` are in place; a real reader was not run).
   Checked in a browser on the bench build: open Controls, swap Module 1 onto W, a debug key refused with its reason,
   Esc cancelling then closing, the HUD module key showing W in flight, and a pause key rebound to Z pausing. The
