@@ -49,7 +49,10 @@ import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStat
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
-import { ATTACKS, CLAMP_GAP, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, phased, reelShare, shellLeaves, strikePattern, surgePierce, takenMul } from './abilities.js';
+import {
+  ATTACKS, CALLS, CLAMP_GAP, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, freshMove, holdRefusal, movingOf, phased, reelShare, running,
+  shellLeaves, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing,
+} from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
@@ -85,7 +88,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
-  'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark',
+  'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
@@ -688,6 +691,7 @@ export function createSim({
   const reflectRng = createRng(seed).fork('reflect'); // a reflected shot's stray, so a mirror shifts no other draw
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
   const wingKitRng = createRng(seed).fork('wing kits'); // elite wingmen's kits, so a kit shifts no plain wingman's draw
+  const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
   const callable = Boolean(sector) && !terrain && stage === null;
@@ -1102,6 +1106,7 @@ export function createSim({
   player.selected = 0;          // the one the right mouse fires
   player.modules = [];          // one runtime state per filled, open module slot (see modules.js)
   player.ability = null;        // the side ability in its slot (see abilities.js), or none
+  player.aegis = 0;             // what is left of an aegis bubble over the ship (see abilities.js soakBubble)
   player.shield = null;         // the equipped shield's numbers on this ship (see modules.js shieldFor)
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running
@@ -1719,11 +1724,15 @@ export function createSim({
   }
 
   const _boost = { rateMul: 1, damageMul: 1 };
-  /** The primary's multipliers this step: a running overdrive's, its damage times a running overcharge's and Shade's. */
+  /**
+   * The primary's multipliers this step: a running overdrive's times a running siege lock's, its damage times a
+   * running overcharge's and Shade's too.
+   */
   function primaryBoost() {
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
-    _boost.rateMul = m ? m.stats.rateMul : 1;
-    _boost.damageMul = (m ? m.stats.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * shadeMul();
+    const siege = siegeBoost(player.ability); // a siege lock's, on top of overdrive
+    _boost.rateMul = (m ? m.stats.rateMul : 1) * (siege ? siege.rateMul : 1);
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * shadeMul();
     return _boost;
   }
 
@@ -1848,25 +1857,48 @@ export function createSim({
     if (player.ability?.active > 0) endAbility();
   }
 
-  /** The running ability stops now (its time is up, the ship died, a clamped ship is gone): a clamp lets go. */
+  /** The running ability stops now (the ship died, a clamped ship is gone, a siege lock's ship moved). */
   function endAbility() {
-    const a = player.ability;
-    endModule(a);
+    endModule(player.ability);
+    letGo(player.ability);
+  }
+
+  /**
+   * A running ability's effect is over (its time is up, or it was ended): a clamp lets go, an aegis bubble's ships lose
+   * what is left of it, a call's fighters warp out, and a siege lock lets the ship move.
+   */
+  function letGo(a) {
     a.held = null;
+    for (const s of a.warded ?? []) s.aegis = 0;
+    a.warded = null;
+    a.struck = null;
+    a.anchor = null;
+    for (const w of sim.wing) if (w.alive && w.called === a.id) warpOut(w);
     emit({ type: 'ability', id: a.id, on: false });
   }
 
   /**
-   * The side ability this step (key X; see abilities.js): a press starts it, as a module's does, but a tractor clamp
-   * with nothing it can take refuses (`abilityRefused`, with why) and spends nothing. Its start does what it does at
-   * once (an arc burst's ring, a blink's jump, a clamp's grip, a strike's mark), and an attack's (abilities.js ATTACKS)
-   * breaks a cloak; a strike's shells fall on their time, whatever the ability does meanwhile.
+   * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
+   * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING).
+   */
+  function abilityRefusal(a, t) {
+    if (a.id === 'tractorclamp') return clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && anchored(t));
+    if (!CALLS[a.id]) return null;
+    return CALM.has(sim.phase) ? 'phase' : sim.wing.filter((w) => w.alive).length >= MAX_WING ? 'wing' : null;
+  }
+
+  /**
+   * The side ability this step (key X; see abilities.js): a press starts it, as a module's does, but one with nothing
+   * to act on refuses (`abilityRefused`, with why; see abilityRefusal) and spends nothing. Its start does what it does
+   * at once (an arc burst's ring, a blink's jump, a clamp's grip, a strike's mark, a bubble, a call, a lock), and an
+   * attack's (abilities.js ATTACKS) breaks a cloak; a strike's shells fall on their time, whatever the ability does
+   * meanwhile.
    */
   function stepAbility(controls, dt) {
     const a = player.ability;
     if (!a) return;
     const t = player.target && targetable(player.target) ? player.target : null;
-    const refusal = a.id === 'tractorclamp' ? clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && anchored(t)) : null;
+    const refusal = abilityRefusal(a, t);
     const was = a.active > 0;
     const r = stepModule(a, player.alive && controls.ability === true, dt, refusal === null);
     if (r === 'refused') emit({ type: 'abilityRefused', id: a.id, reason: refusal });
@@ -1877,12 +1909,137 @@ export function createSim({
       else if (a.id === 'phaseblink') blink(a.stats);
       else if (a.id === 'tractorclamp') grip(a, t);
       else if (a.id === 'mortarstrike') markStrike(a, t);
+      else if (a.id === 'aegisbubble') raiseBubble(a);
+      else if (CALLS[a.id]) callFighters(a);
+      else if (a.id === 'siegelock') lockDown(a, controls);
     }
-    if (r === 'end') {
-      a.held = null;
-      emit({ type: 'ability', id: a.id, on: false });
-    } else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
+    if (r === 'end') letGo(a);
+    else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
     if (a.strike) stepStrike(a, dt);
+  }
+
+  /**
+   * An aegis bubble goes up: its `own` over the ship, and its `capacity` over every wingman within its `radius`, each
+   * taking hits before the shield does (see abilities.js soakBubble) until the bubble is spent or its time is up.
+   */
+  function raiseBubble(a) {
+    const { own, capacity, radius } = a.stats, at = player.flight.position;
+    player.aegis = own;
+    a.warded = [player];
+    for (const w of sim.wing) {
+      if (!w.alive || w.flight.position.distanceTo(at) > radius) continue;
+      w.aegis = capacity;
+      a.warded.push(w);
+    }
+    emit({ type: 'aegis', pos: at.clone(), radius, ids: a.warded.map((s) => s.id) });
+  }
+
+  /**
+   * A call (Needles or Talons, see abilities.js CALLS): FIGHTERS of its side's fighters, as many as the wing has room
+   * for, warp in beside you as a beacon's wingmen do, on its job, with its guns, each leaving when the call ends.
+   */
+  function callFighters(a) {
+    const call = CALLS[a.id], room = MAX_WING - sim.wing.filter((w) => w.alive).length;
+    const spots = ['left', 'right'];
+    const gun = a.id === 'talons' ? { rate: a.stats.rate, damage: a.stats.damage, kind: ITEMS.talons.damageKind } : null;
+    arrive(Array.from({ length: Math.min(FIGHTERS, room) }, (_, k) => ({
+      ship: call.ship, look: fighterRng.int(0, 0xffffffff), callsign: `${call.callsign} ${k + 1}`,
+      temper: { roam: Infinity, repick: 0, linger: Infinity, spot: spots[k] }, kit: null,
+      job: call.job, called: a.id, built: { role: call.role, side: ITEMS[a.id].side }, gun,
+    })));
+  }
+
+  /** A siege lock: the ship stops dead where it is, held there (see holdAnchor) until it moves afresh or its time is up. */
+  function lockDown(a, controls) {
+    a.anchor = player.flight.position.clone();
+    a.moving = movingOf(controls);
+    player.flight.velocity.set(0, 0, 0);
+    emit({ type: 'siegeLock', pos: a.anchor.clone() });
+  }
+
+  /**
+   * A running siege lock holds the ship where it stopped, after it has flown: no throttle, knock or pull moves it. A
+   * thrust or boost pressed since the lock (see abilities.js freshMove) ends it instead, and the ship flies.
+   */
+  function holdAnchor(controls) {
+    const a = player.ability;
+    if (!running(a, 'siegelock')) return;
+    if (!a.anchor) lockDown(a, controls); // carried into a planet sector's next leg running: locked where it begins
+    else if (freshMove(a.moving, controls)) {
+      endAbility();
+      return;
+    }
+    a.moving = movingOf(controls);
+    player.flight.position.copy(a.anchor);
+    player.flight.velocity.set(0, 0, 0);
+  }
+
+  /**
+   * A running ram prow, while the ship boosts: each enemy it touches (as a contact does, see stepContact) and has not
+   * struck this run is struck for its `damage` (kinetic, as a player's hit), and held, jammed, for its `hold` if a
+   * clamp could take it (see abilities.js holdRefusal). The ship takes nothing from it; a strike breaks a cloak.
+   */
+  function stepRam() {
+    const a = player.ability, p = player.flight;
+    if (!running(a, 'ramprow') || !player.alive || !p.boosting) return;
+    a.struck ??= new Set(); // this run's (letGo clears it), and so a run carried into a planet sector's next leg's
+    const reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
+    for (const e of sim.enemies) {
+      if (!e.alive || arriving(e) || a.struck.has(e.id) || shipGap(e, p.position, 1) > reach) continue;
+      a.struck.add(e.id);
+      const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
+      if (holdRefusal(e, anchored(e)) === null) e.stun = Math.max(e.stun, a.stats.hold);
+      emit({ type: 'ram', id: e.id, pos: at.clone() });
+      breakCloak();
+      hurt(e, a.stats.damage, at, dir, 'player', ITEMS.ramprow.damageKind, player.id);
+    }
+  }
+
+  /**
+   * A running barrier stops each enemy shot in `pool` (the bolts, or the ordnance) that crossed its wall this step
+   * from ahead (see abilities.js wallCrossing): the wall stands its `ahead` before the nose, `width` its radius, and
+   * moves with the ship. A blade is steel and goes through, as it does a shot.
+   */
+  function stepBarrier(pool) {
+    const a = player.ability;
+    if (!running(a, 'barrier') || !player.alive) return;
+    const { ahead, width } = a.stats, f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    _v.copy(_prevPos).addScaledVector(_fwd, ahead);
+    _w.copy(f.position).addScaledVector(_fwd, ahead);
+    pool.forEachActive((o) => {
+      if (o.owner !== 'enemy' || o.kind === 'blade') return;
+      _from.copy(o.prev).sub(_v);
+      _to.copy(o.pos).sub(_w);
+      const t = wallCrossing(_from, _to, _fwd, width);
+      if (t === null) return;
+      emit({ type: 'barrierStop', pos: _from.lerp(_to, t).add(_w).clone() });
+      pool.kill(o);
+    });
+  }
+
+  /**
+   * Each called Needle on its screen (see abilities.js CALLS): once its `gap` since its last is up, it shoots down the
+   * nearest enemy missile or mine within its call's `screen` of you or of it.
+   */
+  function stepScreens(dt) {
+    const a = player.ability;
+    for (const w of sim.wing) {
+      if (!w.alive || w.job !== 'screen' || arriving(w)) continue;
+      w.screenT = Math.max(0, (w.screenT ?? 0) - dt);
+      if (w.screenT > 0 || a?.id !== 'needles') continue;
+      const { screen, gap } = a.stats;
+      let best = null, bestD = Infinity;
+      sim.ordnance.forEachActive((o) => {
+        if (o.owner !== 'enemy' || (o.kind !== 'missile' && o.kind !== 'mine')) return;
+        const d = o.pos.distanceTo(w.flight.position);
+        if (d < bestD && (d <= screen || o.pos.distanceTo(player.flight.position) <= screen)) [best, bestD] = [o, d];
+      });
+      if (!best) continue;
+      emit({ type: 'screenShot', id: w.id, from: w.flight.position.clone(), to: best.pos.clone() });
+      sim.ordnance.kill(best);
+      w.screenT = gap;
+    }
   }
 
   /**
@@ -2056,7 +2213,7 @@ export function createSim({
   function addWingman(spec, at) {
     const kit = spec.kit ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
-    const plan = planShip(look, spec.ship, null, kit && kitLoadout(kit));
+    const plan = spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit));
     const palette = wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
     const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const dmg = createDamageable({
@@ -2076,6 +2233,9 @@ export function createSim({
       wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true, params,
       attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
       mind: createMind(),
+      // A called side fighter's (see abilities.js CALLS): its job (see wing.js), the ability that called it, how its
+      // side built it, and its guns (`{ rate, damage, kind }`; null: a wingman's).
+      job: spec.job ?? null, called: spec.called ?? null, built: spec.built ?? null, gun: spec.gun ?? null, aegis: 0,
     });
     if (kit) {
       armKit(w, kit);
@@ -2178,8 +2338,9 @@ export function createSim({
   }
 
   /**
-   * Wingman `w`'s shot along `aim`, from its next gun: an elite's kit primary `shot` (see fireKit), else a bolt of
-   * energy damage grown at the wing's rate; owner `'wing'`.
+   * Wingman `w`'s shot along `aim`, from its next gun: an elite's kit primary `shot` (see fireKit), else a bolt of its
+   * guns' damage and kind (a called Talon's, see callFighters; else WING_GUN's, energy) grown at the wing's rate;
+   * owner `'wing'`.
    */
   function fireWing(w, aim, shot) {
     nextMuzzle(w, _v);
@@ -2188,8 +2349,8 @@ export function createSim({
       return;
     }
     _w.copy(aim).multiplyScalar(tuning.boltSpeed).add(w.flight.velocity);
-    const damage = WING_GUN.damage * wingGrowth(sim.difficulty.damage);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner: 'wing', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('pulse'), source: w.id })) {
+    const damage = (w.gun?.damage ?? WING_GUN.damage) * wingGrowth(sim.difficulty.damage);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner: 'wing', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: w.gun?.kind ?? kindOf('pulse'), source: w.id })) {
       emit({ type: 'shot', owner: 'wing', id: w.id, pos: _v.clone(), dir: aim.clone() });
     }
   }
@@ -2855,11 +3016,13 @@ export function createSim({
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
-    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost, mult);
+    const dealt = amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost;
+    const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
+    const r = applyDamage(ship.dmg, passed, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     const of = ship.mount?.host;
     if (of?.split?.shards.includes(ship)) of.dmg.hull = pooledHull(of.split.shards); // a shard's hit is its boss's (see stepSplit)
-    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
+    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect });
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
@@ -2927,7 +3090,7 @@ export function createSim({
       return;
     }
     if (!player.alive || unhit()) return;
-    const r = applyDamage(player.dmg, amount * braced());
+    const r = applyDamage(player.dmg, soakBubble(player, amount * braced()));
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
   }
@@ -6137,6 +6300,7 @@ export function createSim({
       fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
       pull(player, dt);
       keepInside(player, dt);
+      holdAnchor(controls); // a siege lock holds it where it stopped
       boardBay();
     }
     sim.enemies.forEach((e, i) => {
@@ -6189,8 +6353,9 @@ export function createSim({
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
       const w = sim.wing[i], gun = kitGun(w);
-      if (trigger(w, c.fire, gun ? gun.period : 1 / WING_GUN.rate, dt) && w.alive) fireWing(w, c.aim, gun);
+      if (trigger(w, c.fire, gun ? gun.period : 1 / (w.gun?.rate ?? WING_GUN.rate), dt) && w.alive) fireWing(w, c.aim, gun);
     });
+    stepScreens(dt);
     stepSecondaries(controls, dt);
     stepEnemyKits(dt);
     stepWingKits(dt);
@@ -6214,15 +6379,18 @@ export function createSim({
     }
     bendShots(dt);
     sim.projectiles.step(dt);
+    stepBarrier(sim.projectiles); // a barrier stops what met it, before it can land
     soakBolts();
     collideBolts();
     pullMissiles(); // before the pool homes, so a missile turns the step it comes in range
     sim.ordnance.step(dt, expireOrdnance);
+    stepBarrier(sim.ordnance);
     soakOrdnance();
     collideOrdnance();
     detonateRammers();
     if (player.alive && !player.landing) collideTerrain(player, dt);
     stepContact();
+    stepRam();
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);

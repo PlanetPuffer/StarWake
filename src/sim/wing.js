@@ -179,6 +179,10 @@ function pickSpot(w, rng) {
  * stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
+  if (w.job) {
+    jobThink(w, sim);
+    return;
+  }
   const m = w.mind;
   m.think -= dt;
   if (m.doing === 'escort') m.linger -= dt;
@@ -197,6 +201,38 @@ export function think(w, sim, rng, dt) {
   if (m.doing !== 'escort' || m.spot === null || m.linger <= 0) pickSpot(w, rng);
   m.doing = 'escort';
   m.foe = null;
+}
+
+/** A called side fighter's spot on your wing is this far off: close formation. */
+export const FORMATION_RANGE = 35;
+
+/**
+ * A called side fighter's mind (see abilities.js CALLS), every step, in place of a wingman's judgement: on a `'screen'`
+ * it holds its spot on your wing, close, and never fights (its gun takes only what crosses its nose); on a `'strike'`
+ * it goes for your target wherever it is, else the enemy nearest you, and flies its spot only with neither.
+ */
+function jobThink(w, sim) {
+  const m = w.mind, foe = w.job === 'strike' ? strikeFoe(w, sim) : null;
+  if (foe !== m.foe) m.pass = 0;
+  m.foe = foe;
+  m.doing = foe ? 'hunt' : 'escort';
+  if (foe) return;
+  m.spot = w.temper.spot;
+  m.range = FORMATION_RANGE;
+  m.linger = Infinity;
+}
+
+/** What a striking fighter `w` goes for: your target while it may (see huntable), else the fair enemy nearest you (not an ace). */
+function strikeFoe(w, sim) {
+  const p = sim.player, t = p.target;
+  if (t && huntable(w, t, sim)) return t;
+  let best = null, bestD = Infinity;
+  for (const e of sim.enemies) {
+    if (!fair(e) || e.ace) continue;
+    const d = e.flight.position.distanceTo(p.flight.position);
+    if (d < bestD) [best, bestD] = [e, d];
+  }
+  return best;
 }
 
 /**

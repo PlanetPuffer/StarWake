@@ -14,12 +14,17 @@ export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp']);
 
 /**
  * Ability `id` at `level`, ready: a module's state (see modules.js createModule), and what its effect holds while it
- * runs: the ship a clamp holds (`held`), and a mortar strike's mark (`strike`: `{ at, t, sent, spots }`, its spot, the
- * seconds since it was marked, the shells sent and where each lands), which outlives the press.
+ * runs: the ship a clamp holds (`held`), a mortar strike's mark (`strike`: `{ at, t, sent, spots }`, its spot, the
+ * seconds since it was marked, the shells sent and where each lands), which outlives the press, the ships an aegis
+ * bubble covers (`warded`), the ids of the ships a ram prow has struck (`struck`), and where a siege lock holds the
+ * ship (`anchor`) with whether the throttle and boost were held on the last step (`moving`, see freshMove).
  */
-export const createAbility = (id, level) => ({ ...createModule(id, level, ABILITY_SLOT), held: null, strike: null });
+export const createAbility = (id, level) => ({
+  ...createModule(id, level, ABILITY_SLOT), held: null, strike: null, warded: null, struck: null, anchor: null, moving: null,
+});
 
-const running = (a, id) => a !== null && a.id === id && a.active > 0;
+/** Whether ability `a` (or none) is `id` and running now. */
+export const running = (a, id) => a !== null && a.id === id && a.active > 0;
 
 /** What damage to the ship is multiplied by: armour surge's `cut` off it while it runs, else 1. */
 export const takenMul = (a) => (running(a, 'armoursurge') ? 1 - a.stats.cut : 1);
@@ -41,9 +46,17 @@ export const CLAMP_GAP = 14;
  */
 export function clampRefusal(a, target, distance, anchored = false) {
   if (!target) return 'none';
+  return holdRefusal(target, anchored) ?? (distance > a.stats.reach ? 'far' : null);
+}
+
+/**
+ * Why an ability can't hold `target` (null when it can): `'big'` for a boss, a part, an emplacement or anything else
+ * big, or a ship that fights only you, and `'fast'` for one the world holds in place (see clampRefusal). A ram prow
+ * holds only what a clamp could take.
+ */
+export function holdRefusal(target, anchored = false) {
   if (ROLE_STATS[target.role]?.big || target.fenced || target.mount) return 'big';
-  if (anchored) return 'fast';
-  return distance > a.stats.reach ? 'far' : null;
+  return anchored ? 'fast' : null;
 }
 
 /** The share of the way to its hold point a clamped ship is reeled this step: about all of it over the clamp's `reel`. */
@@ -68,3 +81,54 @@ export function strikePattern(n, radius) {
 
 /** The seconds after the mark at which shell `k` of a strike with `delay` is sent, to land at `delay` + k gaps. */
 export const shellLeaves = (delay, k) => delay - STRIKE_FALL + k * STRIKE_GAP;
+
+/**
+ * An aegis bubble of `ship.aegis` meets `amount` of damage: it takes what it can, as a shield takes it (`shieldMul`,
+ * the damage's matchup on a shield), and what it can't hold goes on. Returns what goes on; the bubble is spent by what
+ * it took.
+ */
+export function soakBubble(ship, amount, shieldMul = 1) {
+  if (!(ship.aegis > 0) || amount <= 0) return amount;
+  const took = Math.min(ship.aegis, amount * shieldMul);
+  ship.aegis -= took;
+  return amount - took / shieldMul;
+}
+
+/**
+ * Where a shot crosses a barrier from ahead, or null: `from` and `to` are where it was and is, each against where the
+ * wall's middle was and is (so the wall's own motion counts), `fwd` the wall's facing (the nose) and `width` its
+ * radius. It stops a shot that passes from in front of the wall's plane to behind it within `width` of its middle;
+ * returns how far along (0–1) it met the wall.
+ */
+export function wallCrossing(from, to, fwd, width) {
+  const was = from.dot(fwd), now = to.dot(fwd);
+  if (was <= 0 || now > 0) return null;
+  const t = was / (was - now);
+  const x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t, z = from.z + (to.z - from.z) * t;
+  const along = x * fwd.x + y * fwd.y + z * fwd.z;
+  return x * x + y * y + z * z - along * along <= width * width ? t : null;
+}
+
+/** How many fighters a call brings (Needles or Talons), as the wing has room. */
+export const FIGHTERS = 2;
+
+/**
+ * Each call's fighters (see world.js callFighters): its wingmen's `job` (see wing.js), the ship whose flight they fly,
+ * the role their side's kit builds them as, and their callsign.
+ */
+export const CALLS = Object.freeze({
+  needles: Object.freeze({ job: 'screen', ship: 'interceptor', role: 'dart', callsign: 'NEEDLE' }),
+  talons: Object.freeze({ job: 'strike', ship: 'gunship', role: 'dart', callsign: 'TALON' }),
+});
+
+/** A running siege lock's numbers (its `rateMul` and `damageMul` on the primary), or null while none runs. */
+export const siegeBoost = (a) => (running(a, 'siegelock') ? a.stats : null);
+
+/**
+ * Whether `controls` thrust or boost afresh against what was held on the last step (`moving`, `{ throttle, boost }`):
+ * a throttle or boost pressed since, not one held through the press that started a siege lock.
+ */
+export const freshMove = (moving, controls) => (controls.throttle !== 0 && !moving.throttle) || (controls.boost === true && !moving.boost);
+
+/** What `controls` hold, as freshMove reads it next step. */
+export const movingOf = (controls) => ({ throttle: controls.throttle !== 0, boost: controls.boost === true });
