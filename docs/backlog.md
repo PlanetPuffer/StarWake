@@ -665,7 +665,6 @@ it), and add new deferred findings here in the PR that defers them.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
 - An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
   as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.
-<<<<<<< HEAD
 ## Landing, PR 1 (landing and launching, repair and rearm, the cost)
 
 - Owner to try landing on the bench build: launch a run, press Shift+H for a Meridian carrier of your side's, and fly
@@ -685,7 +684,6 @@ it), and add new deferred findings here in the PR that defers them.
   landing paid and the restock in `took` (neither is in run.js `BANKED`) while the carry and the sector's earnings go
   back to the entry snapshot, so the stock loses the restock and the wallet can go below nothing. Debug only (the run
   is marked assisted); snapshot `spent` and `took` with the sector's entry if it ever matters.
-=======
 
 ## Creature expansion, PR 8 (leech, needlefin and veilwing hunt)
 
@@ -724,4 +722,3 @@ it), and add new deferred findings here in the PR that defers them.
 - Adjacent cleanup: ai.js `visible` and `goalOf` each restate `preyShip`'s rule ("its side quarry, else you if it may
   come for you"); they could call it.
 - Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
->>>>>>> 529dfff (Creature expansion, PR 8: leech, needlefin and veilwing hunt every hostile ship (§7))
