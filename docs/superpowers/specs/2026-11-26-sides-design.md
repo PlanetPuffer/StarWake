@@ -692,13 +692,14 @@ The last three rungs of each side's ladder, on #155's pattern: an item of kind `
     and silenced for its hold. Talons: two fighters' guns landing `TALON_LANDS` (0.35) of the time. Siege lock: the
     gun times its rate and damage while it runs, and the field's damage on you times `SIEGE_EXPOSED` (1.6): a ship
     stopped dead is easier to hit than `LANDS` has it.
-  - **Every band holds with each fitted**, each side against its rival (sector 12, maxed; attrition, kill time,
-    gunned): aegis bubble 1.212×, 1.868×, 0.901×; Needles 1.212×, 1.856×, 0.902×; barrier 1.212×, 1.868×, 0.900×;
-    ram prow 1.319×, 1.680×, 0.987×; Talons 1.320×, 1.661×, 0.990×; siege lock 1.325×, 1.515×, 0.985×.
+  - **Every band holds with each fitted, in every territory** (PR 3's test), the tightest being each side in its
+    rival's space (sector 12, maxed; attrition, kill time, gunned): aegis bubble 1.214×, 1.898×, 0.902×; Needles
+    1.214×, 1.886×, 0.904×; barrier 1.213×, 1.898×, 0.902×; ram prow 1.310×, 1.711×, 0.980×; Talons 1.311×, 1.692×,
+    0.983×; siege lock 1.316×, 1.544×, 0.978×.
   - **Rung against rung, within 5%** (a maxed Wayfarer's gain in sector 12 at level 5, against the rogue
     reference): rung 4 aegis bubble ×1.013, ram prow ×1.040; rung 5 Needles ×1.013, Talons ×1.041; rung 6 barrier
     ×1.014, siege lock ×1.033.
-  - **The gap, for the owner (not decided here).** A Compact flying against the Hegemony sits at 0.913× on the
+  - **The gap, for the owner (not decided here).** A Compact flying against the Hegemony sat at 0.913× (before PR 3's territory) on the
     gunned floor with no ability (floor 0.9×, the owner's), so a Compact ability may be worth about 1.4% at most; each
     of the three is tuned to about 1.3%, no band loosened. In the harness's terms that is about a third of a point of
     damage a second at sector 12, where the field deals you about 21: a bubble of 8 on you every 49 s, two Needles

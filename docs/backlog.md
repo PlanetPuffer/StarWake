@@ -791,7 +791,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Owner's decision, still open: the gap.** #155's decision above now covers six rungs. Each Compact ability
   (aegis bubble, call Needles, barrier) is tuned to about 1.3% (×1.013–1.014 against the rogue reference) to keep a
-  Compact against the Hegemony above the 0.9× gunned floor (0.900–0.902× with each fitted); each Hegemony one (ram
+  Compact against the Hegemony above the 0.9× gunned floor (0.902–0.904× with each fitted, in Hegemony space); each Hegemony one (ram
   prow, call Talons, siege lock) is worth 3.3–4.1%. Rung parity passes as ratios; in gains the Hegemony's are about
   three times the Compact's. Same three options as above.
 - **Not checked in a browser.** Owner to try on the bench build: reach rank 3–5 with a side (30, 40 or 50 standing),
@@ -816,7 +816,7 @@ it), and add new deferred findings here in the PR that defers them.
   - The harness's aegis ignores the shield matchup `soakBubble` applies, and `FRONT_SHARE` (0.5) is generous against
     the wall's geometry (about a 53° half-angle). Both overstate the Compact's value (a stricter floor test, not a
     looser one); refine them with the shield regen.
-  - The Compact barrier sits at exactly 0.900× on the gunned floor: no room for any later tweak.
+  - The Compact abilities sit 0.2–0.4% above the gunned floor: little room for any later tweak.
   - Untested in the sim: the calls' `'phase'` refusal, the Talons' fallback to the enemy nearest you, the Needles on
     mines, the barrier letting a blade through, one fighter coming with room for one, and the aegis draining by the
     shield matchup.

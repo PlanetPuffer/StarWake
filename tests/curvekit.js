@@ -19,7 +19,6 @@ import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
-import { WING_GUN, wingGrowth } from '../src/sim/wing.js';
 import { classFor, fireKind, leanRole } from '../src/sim/sides.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
