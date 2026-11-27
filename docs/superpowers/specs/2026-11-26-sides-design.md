@@ -916,10 +916,13 @@ The owner, on the Tether's light build: "Make it tougher, not rarer." Plan:
   At 110 and 30 a weight of 3 still took unaligned Hegemony space's sector 12 to 2.003× of the 2× band; 4 holds it.
   None of its own other numbers (guns, hold, rest) moves kill time, so none was touched.
 - **Its share: 0.018** (was 0.015), so it is no rarer. Measured: a Tether drawn when its wave has less room left than
-  its weight becomes a dart pack (`planWave`), so weight 4 at the old share brought 15% fewer a sector (0.260 against
-  0.305 in Hegemony space over sectors 8 to 15). At 0.018 it is 0.311, as often as the Compact's Aegis in its space
-  (0.305, the old share and weight). "At most one a wave" stands. On a border with the Compact it is 0.221 a sector
-  against 0.220 before, and the Aegis there 0.095 against 0.094. *(Ruling: the owner's "not rarer" is how often it
+  its weight becomes a dart pack (`planWave`), so weight 4 at the old share brought about 15% fewer a sector (0.260
+  against 0.305 in Hegemony space over sectors 8 to 15, every environment, 400 seeds). At 0.018 it is 0.311, as often
+  as the Compact's Aegis in its space (0.305, the old share and weight; the test samples 100 seeds, where it is 0.323
+  against 0.313). "At most one a wave" stands. On a border with the Compact it is 0.221 a sector against 0.220 before
+  (300 seeds), and the Aegis there 0.095 against 0.094; the review measured front lines and an elite twist's sectors
+  alike, none rarer. The share's rise comes out of the heavier raiders' (`ownRoles`), so Hegemony waves hold a little
+  under 1% fewer gunboats, frigates and the like: part of why kill time fell. *(Ruling: the owner's "not rarer" is how often it
   comes; the share is the means to that, so it rose rather than the Tether coming less.)* The Aegis test that counts
   Aegises on that border over 40 seeds now counts 120: at about one a ten sectors, the shifted draws left the first
   40 with none.
@@ -931,8 +934,8 @@ The owner, on the Tether's light build: "Make it tougher, not rarer." Plan:
 - **The hold, measured in the sim.** A pilot fighting a Tether in its reach (closing to 200 or standing at 300, firing,
   five seeds, three minutes each) who boosts as the hold lands is held its 1 s strain, and it takes a hold every cycle
   (about every 10 s): the harness's `THREAT.tether` (a hold a cycle, boosted free at once) is the sim's own, so it is
-  unchanged. A pilot who reacts in 0.3 s is held 1.3 s (12.3% of the time against the model's 9.8%), in 0.5 s 1.5 s
-  (14.3%); a human's reaction is not the sim's to measure, so the model keeps the instant boost (the lock tone sounds
+  unchanged. A pilot who reacts in 0.3 s is held 1.3 s (about 12% of the time against the model's 9.8%), in 0.5 s 1.5 s
+  (about 14%); a human's reaction is not the sim's to measure, so the model keeps the instant boost (the lock tone sounds
   1.2 s before the hold, as the aim starts).
 
 ### The Reaver's follow-up: its escorts fight on their own, and it strips derelicts
