@@ -11,7 +11,7 @@
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
-import { NEXT_KEY, USE_KEY } from '../input/input.js';
+import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { ENCOUNTER_IDS, addCounts } from '../sim/encounters.js';
@@ -487,7 +487,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawKinds(kinds) {
     const sectionEl = el('section', 'dock-section', body);
     const title = aboard ? 'Consumables · a kind put in comes aboard empty: Rearm restocks it'
-      : midRun ? 'Consumables · carried this run' : `Consumables · ${USE_KEY.slice(3)} uses, ${NEXT_KEY.slice(3)} switches`;
+      : midRun ? 'Consumables · carried this run' : `Consumables · ${keyText('useConsumable')} uses, ${keyText('nextConsumable')} switches`;
     el('h3', null, sectionEl, title);
     const grid = el('div', 'dock-cards', sectionEl);
     for (const k of kinds) {

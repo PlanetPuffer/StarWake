@@ -849,3 +849,17 @@ it), and add new deferred findings here in the PR that defers them.
   builds `createHud`. A small DOM test for them would need the HUD's fake document.
 - A boss's fighters and a relay's pack wear their side's mark and count in the legend, though fenced to fight only you.
   The owner's call whether a fenced ship should keep a look of its own.
+## Key rebinding (the Controls section)
+
+- Key labels are US-layout names of the physical key (AZERTY sees Q for the key printed A). `navigator.keyboard
+  .getLayoutMap()` (Chromium only) could name the printed key; the owner to say if it is wanted.
+- The held actions (throttle, roll, boost) still count with Shift down, so a held action bound onto a Shift debug
+  key (e.g. throttle on C) also throttles during Shift+C. Debug use only; the presses already ignore Shift.
+- Comments in `src/sim/world.js` (module step, consumables step, ability step) still name the default keys Q/E/C,
+  F, R and X; left to avoid conflicts with the sim builds running in parallel.
+- No DOM test drives `createHud` to show the consumables' use and next keys (`data-key`, `.supply-next`) following
+  a rebind; the pure rows are tested.
+- Not checked with a real screen reader: the Controls section's live region and `aria-pressed`. Owner to check on
+  the bench build. Also check in Firefox that binding Space to the focused action does not re-enter waiting (the
+  keyup is swallowed for this; only Chromium was tried), and that focus lands on the first action on opening and back
+  on the Controls button on closing.

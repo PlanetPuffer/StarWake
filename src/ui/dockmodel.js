@@ -2,7 +2,7 @@
 // mastery panel, how each slot is named,
 // where on your ship each open slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the
 // Encounters tab's tiles and kinds of damage.
-import { ABILITY_KEY, MODULE_KEYS } from '../input/input.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { loadoutRows } from './loadout.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
@@ -198,7 +198,7 @@ export function paneCaption(progress, viewed) {
   return `${SHIPS[viewed].name} · ${state}`;
 }
 
-const keyName = (slot) => MODULE_KEYS[slot].slice(3);
+const keyName = (slot) => keyText(MODULE_ACTIONS[slot]);
 
 /**
  * How the dock names each group's slots: each slot's title, the first slot that may be empty (none for the primary
@@ -206,10 +206,10 @@ const keyName = (slot) => MODULE_KEYS[slot].slice(3);
  */
 export const SLOT_GROUPS = {
   primary: { title: () => 'Primary · left mouse' },
-  secondary: { title: (slot) => `Slot ${slot + 1} · key ${slot + 1}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
+  secondary: { title: (slot) => `Slot ${slot + 1} · key ${keyText(SECONDARY_ACTIONS[slot])}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
   shield: { title: () => 'Shield' },
   module: { title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`, emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}` },
-  ability: { title: () => `Side ability · key ${ABILITY_KEY.slice(3)}`, emptyFrom: 0 }, // one slot: nothing is ever "taken"
+  ability: { title: () => `Side ability · key ${keyText('ability')}`, emptyFrom: 0 }, // one slot: nothing is ever "taken"
 };
 
 /**

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { controlsFromInput, createInput, cursorSteer, AIM_LEASH, MODULE_KEYS, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
+import { controlsFromInput, createInput, cursorSteer, AIM_LEASH, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
+import { defaultBindings, rebind, setBindings } from '../src/input/bindings.js';
 import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -91,7 +92,6 @@ test('keys map to throttle and boost', () => {
 });
 
 test('Q, E and C are the module keys; F and R are not', () => {
-  assert.deepEqual(MODULE_KEYS, ['KeyQ', 'KeyE', 'KeyC']);
   const modules = (held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT).modules;
   assert.deepEqual(modules([]), [false, false, false]);
   assert.deepEqual(modules(['KeyQ']), [true, false, false]);
@@ -475,4 +475,70 @@ test('F and R presses are taken while flying, once per press: not on a key repea
   key('KeyR');
   assert.equal(input.useConsumable, true);
   assert.equal(input.nextConsumable, true);
+});
+
+/** The bindings with each [action, code] rebound in turn. */
+const bound = (...pairs) => pairs.reduce((b, [action, code]) => rebind(b, action, code).bindings, defaultBindings());
+
+test('rebound keys drive the controls: throttle, roll, boost, a module and the ability read their actions', () => {
+  setBindings(bound(['throttleUp', 'ArrowUp'], ['rollLeft', 'KeyZ'], ['boost', 'KeyB'], ['module1', 'KeyD'], ['ability', 'KeyG']));
+  try {
+    const c = (held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT);
+    assert.equal(c(['ArrowUp']).throttle, 1);
+    assert.equal(c(['KeyW']).throttle, 0, 'the old throttle key does nothing');
+    assert.equal(c(['KeyB']).boost, true);
+    assert.equal(c(['Space']).boost, false);
+    assert.deepEqual(c(['KeyD']).modules, [true, false, false], 'module 1 swapped onto D');
+    assert.equal(c(['KeyG']).ability, true);
+    assert.equal(c(['KeyX']).ability, false);
+    const rolled = (held) => {
+      const aim = createAimFrame();
+      controlsFromInput(fakeInput({ held }), aim, shipFacing(), TUNING_DEFAULTS, DT);
+      return aim.up(new Vector3()).x;
+    };
+    assert.ok(rolled(['KeyQ']) !== 0, 'roll right took Q in the swap');
+    assert.ok(rolled(['KeyZ']) !== 0, 'roll left is on Z');
+    assert.equal(rolled(['KeyA']), 0);
+  } finally {
+    setBindings(defaultBindings());
+  }
+});
+
+test("a bound key's browser default is kept from flight (a / bound would open Quick Find); a Ctrl chord or an unbound key is left alone", () => {
+  setBindings(bound(['boost', 'Slash']));
+  try {
+    const { win, canvas } = fakeBrowser();
+    createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+    const down = (code, more = {}) => win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, repeat: false, ...more }));
+    assert.equal(down('Slash'), false, '/ reached the browser');
+    assert.equal(down('KeyF'), false);
+    assert.equal(down('ArrowLeft'), false);
+    assert.equal(down('KeyF', { ctrlKey: true }), true, "Ctrl+F is the browser's");
+    assert.equal(down('KeyZ'), true);
+  } finally {
+    setBindings(defaultBindings());
+  }
+});
+
+test('rebound presses: a secondary pick and the consumable keys follow their actions', () => {
+  setBindings(bound(['secondary2', 'KeyG'], ['useConsumable', 'KeyV'], ['nextConsumable', 'Digit1']));
+  try {
+    const { win, canvas } = fakeBrowser();
+    const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+    input.active = true;
+    key(win, 'KeyG');
+    assert.equal(input.selectSlot, 1);
+    input.selectSlot = null;
+    key(win, 'Digit2');
+    assert.equal(input.selectSlot, null, 'the old pick key does nothing');
+    key(win, 'KeyV');
+    assert.equal(input.useConsumable, true);
+    key(win, 'Digit1');
+    assert.equal(input.nextConsumable, true, 'next consumable swapped onto 1');
+    assert.equal(input.selectSlot, null, '1 no longer picks');
+    key(win, 'KeyR');
+    assert.equal(input.selectSlot, 0, 'secondary 1 took R in the swap');
+  } finally {
+    setBindings(defaultBindings());
+  }
 });

@@ -7,22 +7,16 @@
 // That steering waits until the cursor has been to the centre since flight
 // started, because launch, resume and closing a panel leave it wherever the last
 // click was, and turning toward that would yank the aim.
+// Keys are read as their bound actions (bindings.js), never as raw codes. The module, ability, consumable and
+// secondary-pick presses count only without Shift, which is the debug layer (main.js: Shift+C, Shift+R, Shift+1…).
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, pressAction } from './bindings.js';
 
 export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window side: a resting hand doesn't drift the aim
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
 export const STEER_POWER = 1.5;                 // response past the dead zone: fine control near the centre
 export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
-/**
- * Module slots 1, 2 and 3 (a ship with two never reads C); the HUD, dock and pause screen show them as Q, E and C.
- * None counts while Shift is down, as with the number keys, F and R: Shift+C is a debug key (main.js).
- */
-export const MODULE_KEYS = ['KeyQ', 'KeyE', 'KeyC'];
-/** The side ability's key (see sim/abilities.js); like the module keys, none while Shift is down. */
-export const ABILITY_KEY = 'KeyX';
-export const USE_KEY = 'KeyF';  // uses the selected consumable
-export const NEXT_KEY = 'KeyR'; // selects the next consumable carried
 const WHEEL_STEP = 50;                           // pixels of wheel travel for one selection step (a mouse notch is ~100)
 const WHEEL_QUIET_MS = 120;                      // a gap this long ends a wheel gesture
 const WHEEL_MODE_SCALE = [1, 40, 800];           // deltaMode pixels, lines, pages → pixels
@@ -51,7 +45,8 @@ export const cursorSteering = (input) => !input.locked && !input.lockPending && 
  * It also keeps `input.steerArmed`: a death disarms it, and the cursor resting in the dead zone arms it.
  */
 export function controlsFromInput(input, aim, player, tuning, dt) {
-  const k = (code) => (input.isDown(code) ? 1 : 0);
+  const held = (action) => input.isDown(keyOf(action));
+  const k = (action) => (held(action) ? 1 : 0);
   const shift = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
   if (!player.alive) input.steerArmed = false;
   if (cursorSteering(input)) {
@@ -60,24 +55,24 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     if (!s.x && !s.y) input.steerArmed = true;
     else if (input.steerArmed) aim.rotate(s.x * rate, (tuning.invertY ? -s.y : s.y) * rate);
   }
-  const roll = k('KeyD') - k('KeyA');
+  const roll = k('rollRight') - k('rollLeft');
   if (roll) aim.roll(roll * tuning.rollRate * dt);
   if (player.alive) aim.leash(forwardOf(player.flight.quaternion, _nose), AIM_LEASH);
   return {
     aimDir: aim.forward(new Vector3()),
     aimUp: aim.up(new Vector3()),
-    throttle: k('KeyW') - k('KeyS'),
-    boost: input.isDown('Space'),
+    throttle: k('throttleUp') - k('throttleDown'),
+    boost: held('boost'),
     fire: input.fire,
     secondary: input.secondary,
     ...takeSelection(input, player),
-    modules: MODULE_KEYS.map((code) => input.isDown(code) && !shift),
-    ability: input.isDown(ABILITY_KEY) && !shift,
+    modules: MODULE_ACTIONS.map((action) => held(action) && !shift),
+    ability: held('ability') && !shift,
     ...takeConsumable(input),
   };
 }
 
-/** F's and R's presses since last step, each handed over once, so holding F uses one consumable. */
+/** The use and next consumable presses since last step, each handed over once, so holding the use key uses one. */
 function takeConsumable(input) {
   const { useConsumable, nextConsumable } = input;
   input.useConsumable = false;
@@ -86,7 +81,7 @@ function takeConsumable(input) {
 }
 
 /**
- * What a number key or the wheel asked for since last step, handed over once: `select`, the secondary to switch to
+ * What a secondary pick key or the wheel asked for since last step, handed over once: `select`, the secondary to switch to
  * as an index into `player.secondaries` (null if none or no change), and `emptySlot`, the loadout slot whose key
  * was pressed while nothing is in it (null otherwise), so the HUD can say why nothing changed.
  */
@@ -132,17 +127,17 @@ export function createInput(element, { tuning, aim }) {
     viewport: { width: window.innerWidth, height: window.innerHeight },
     fire: false,
     secondary: false, // right mouse: the selected secondary's trigger
-    selectSlot: null, // a secondary slot asked for by 1 to 4, until the next step takes it
+    selectSlot: null, // a secondary slot asked for by its pick key, until the next step takes it
     selectStep: 0,    // the wheel's +1 / -1 through the equipped secondaries, likewise
-    useConsumable: false,  // F was pressed, until the next step takes it
-    nextConsumable: false, // R was pressed, likewise
+    useConsumable: false,  // the use key was pressed, until the next step takes it
+    nextConsumable: false, // the next-consumable key was pressed, likewise
     locked: false,
     lockPending: false,
     lockFailed: false,
     lockWorked: false,
     isDown: (code) => down.has(code),
     /**
-     * Drop the presses not yet taken (the game pauses or warps): F's and R's, a number key's and the wheel's, so none
+     * Drop the presses not yet taken (the game pauses or warps): the consumable keys', a pick key's and the wheel's, so none
      * is spent once flight goes on.
      */
     dropPresses() {
@@ -168,14 +163,18 @@ export function createInput(element, { tuning, aim }) {
 
   window.addEventListener('keydown', (e) => {
     down.add(e.code);
-    // 1 to 4 pick a secondary slot; with Shift they are debug keys (main.js).
-    if (input.active && !e.shiftKey && !e.repeat && /^Digit[1234]$/.test(e.code)) input.selectSlot = Number(e.code.slice(5)) - 1;
-    // F uses the selected consumable and R picks the next one, once a press; Shift+R is a debug key (main.js).
-    if (input.active && !e.shiftKey && !e.repeat && e.code === USE_KEY) input.useConsumable = true;
-    if (input.active && !e.shiftKey && !e.repeat && e.code === NEXT_KEY) input.nextConsumable = true;
-    // Keep these keys from scrolling or typing in flight, but leave form fields (the tuning panel) alone.
+    // The secondary picks, and use and next consumable, once a press; a Shift chord is a debug key, no action.
+    const action = pressAction(e);
+    if (input.active && !e.repeat) {
+      const slot = SECONDARY_ACTIONS.indexOf(action);
+      if (slot >= 0) input.selectSlot = slot;
+      if (action === 'useConsumable') input.useConsumable = true;
+      if (action === 'nextConsumable') input.nextConsumable = true;
+    }
+    // Keep bound keys and the arrows from doing their browser default (scrolling, Quick Find on / and '), but leave
+    // form fields (the tuning panel) alone.
     if (e.target.closest?.('input, textarea, select, button')) return;
-    if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Backquote') e.preventDefault();
+    if (action !== null || e.code.startsWith('Arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => down.delete(e.code));
   window.addEventListener('blur', () => {

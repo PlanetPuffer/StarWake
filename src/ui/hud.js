@@ -6,10 +6,10 @@
 // as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
-// for the lance. Modules (Q/E/C) get a row above it, the side ability (X) last in it: an icon per module with its
+// for the lance. Modules get a row above it, the side ability last in it, each with its bound key: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 // Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
-// the selected one keyed F (R switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
+// the selected one keyed with the use key (the next key switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
@@ -25,7 +25,8 @@ import { SHIPS } from '../sim/progress.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
-import { ABILITY_KEY, MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
+import { STEER_DEAD_ZONE } from '../input/input.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
@@ -160,7 +161,7 @@ export function chargeState(s) {
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
 export function secondaryRows(player) {
   return player.secondaries.map((s, i) => ({
-    key: String(s.slot + 1),
+    key: keyText(SECONDARY_ACTIONS[s.slot]),
     name: ITEMS[s.id].name.toUpperCase(),
     level: s.level,
     charges: s.charges,
@@ -181,10 +182,10 @@ export function panelLayout(rows) {
  * still to run (1 just after the end, 0 ready).
  */
 export function moduleRows(player) {
-  const row = (m, key) => {
+  const row = (m, action) => {
     const state = m.active > 0 ? 'active' : m.cooldown > 0 ? 'cooling' : 'ready';
     return {
-      key: key.slice(3),
+      key: keyText(action),
       id: m.id,
       name: ITEMS[m.id].name.toUpperCase(),
       state,
@@ -192,8 +193,8 @@ export function moduleRows(player) {
       sweep: state === 'cooling' ? m.cooldown / m.stats.cooldown : 0,
     };
   };
-  const rows = player.modules.map((m) => row(m, MODULE_KEYS[m.slot]));
-  if (player.ability) rows.push(row(player.ability, ABILITY_KEY));
+  const rows = player.modules.map((m) => row(m, MODULE_ACTIONS[m.slot]));
+  if (player.ability) rows.push(row(player.ability, 'ability'));
   return rows;
 }
 
@@ -919,14 +920,19 @@ export function createHud(root) {
         svg('path', { d: CONSUMABLE_ICONS[r.id] }, icon);
         return { cell, count: el('span', 'supply-count', cell) };
       });
-      supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar, NEXT_KEY.slice(3)) : null;
+      supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar) : null;
     }
-    if (supplyNext) supplyNext.hidden = rows.filter((r) => !r.out).length < 2; // R switches, when there is a choice
+    if (supplyNext) {
+      supplyNext.hidden = rows.filter((r) => !r.out).length < 2; // the next key switches, when there is a choice
+      const next = keyText('nextConsumable'); // read each frame: a rebind changes no layout here
+      if (supplyNext.textContent !== next) supplyNext.textContent = next;
+    }
+    const use = keyText('useConsumable');
     rows.forEach((r, i) => {
       const ui = supplyUi[i];
       ui.cell.classList.toggle('selected', r.selected);
       ui.cell.classList.toggle('out', r.out);
-      ui.cell.dataset.key = r.selected ? USE_KEY.slice(3) : '';
+      ui.cell.dataset.key = r.selected ? use : '';
       ui.count.textContent = `×${r.count}`;
     });
   }

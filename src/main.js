@@ -27,6 +27,7 @@ import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
 import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
+import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
@@ -96,13 +97,14 @@ const DEBUG_KEYS = [
   ['Shift+V', 'Call an elite beacon wing, spending no beacon'],
   ['Shift+G', 'Bring a distress call now: a freighter and its raid (in a sector, in space)'],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
-  ['M', 'Sound on / off'],
-  ['`', 'Open / close this panel'],
 ];
+/** The tuning panel's key list: the debug keys, then the two bound keys it is handy to see there. */
+const panelKeys = () => [...DEBUG_KEYS, [keyText('sound'), 'Sound on / off'], [keyText('tuning'), 'Open / close this panel']];
 
 const canvas = document.getElementById('game');
 const storage = createStorage('starwake');
 const tuning = mergeTuning(storage.get('tuning', null));
+setBindings(mergeBindings(storage.get('bindings', null))); // before anything names a key
 let progress = mergeProgress(storage.get('progress', null), randomSeed());
 storage.set('progress', progress); // at once, so a newly rolled ship seed sticks
 // A loadout per owned ship; a save from before them has one 'loadout', which every owned ship takes (and which is
@@ -491,6 +493,7 @@ function pause() {
   setMode('paused');
   stopPlaying();
   screens.showPause();
+  if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
 /** Whether the player is landed in a bay (aboard, whatever screen is over it). */
@@ -877,7 +880,7 @@ function debugKey(e) {
   }
   if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
-    // Its use or refusal shows as F's does; only a wing that came changes the fight.
+    // Its use or refusal shows as a carried one's does; only a wing that came changes the fight.
     if (sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}).length) run.assisted = true;
     return;
   }
@@ -960,6 +963,10 @@ const screens = createScreens(document.getElementById('screen'), {
   onChooseSide(id) {
     takeSide(id);
     openHangar();
+  },
+  onBindings(bindings) {
+    storage.set('bindings', bindings);
+    soundToggle.set(audio.muted); // they name the sound key
   },
 });
 
@@ -1046,21 +1053,23 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
   },
   onChange: () => storage.set('tuning', tuning),
   onClose: play,
-  debugKeys: DEBUG_KEYS,
+  debugKeys: panelKeys,
 });
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
+  const action = pressAction(e); // none for a Shift chord: those are the debug keys below
+  const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
   if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
-    if (e.code === 'Escape' && mode === 'aboard') pause(); // aboard, Esc pauses (the landing design's §1)
+    if (pausing && mode === 'aboard') pause(); // aboard, Esc or the pause key pauses (the landing design's §1)
     else if (e.code === 'Escape') {
       dock.close();
       screens.show();
     }
     return; // mid-run the dock is its own little screen: no flight, tuning or debug keys behind it
   }
-  if (e.code === 'Escape') {
+  if (pausing) {
     if (mode === 'tuning') {
       panel.close();
       setMode('paused');
@@ -1069,14 +1078,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (typing) return;
-  if (e.code === 'Backquote') {
+  const card = mode === 'route' ? ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) : -1; // the route screen's keys are fixed
+  if (card >= 0) {
+    routeScreen.choose(card);
+  } else if (action === 'tuning') {
     if (mode === 'tuning') play();
     else openTuning();
-  } else if (e.code === 'KeyM') {
+  } else if (action === 'sound') {
     setMuted(!audio.muted);
-  } else if (mode === 'route') {
-    const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-    if (i >= 0) routeScreen.choose(i);
   } else if (mode === 'playing' || mode === 'hangar') {
     debugKey(e);
   }

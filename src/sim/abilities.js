@@ -1,6 +1,6 @@
 // Side abilities' runtime (the sides design, docs/superpowers/specs/2026-11-26-sides-design.md, §5). An ability runs
 // as a module does (modules.js: a press starts it, its effect runs its `duration`, then it cools down; an instant one
-// cools down from the press) in a slot of its own, on its own key (input.js ABILITY_KEY). Its numbers are its item's
+// cools down from the press) in a slot of its own, on its own key (the ability action, input/bindings.js). Its numbers are its item's
 // at its level (arsenal.js): the ship's module perks (Relay, Workshop, Steady supply, Spare parts) are a module's,
 // not an ability's. Each ability's rules are here, pure; the world applies them (world.js stepAbility).
 import { ROLE_STATS } from './ai.js';

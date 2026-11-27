@@ -1,4 +1,4 @@
-// Tuning panel (Backquote): a slider for every number the sim reads, the
+// Tuning panel (` by default; a bound key): a slider for every number the sim reads, the
 // invert-Y switch, the sector seed (rebuild it, or roll a new one), copy/reset, and the debug key list.
 import { randomSeed } from '../core/rng.js';
 import { TUNING_ZERO_OK } from '../sim/tuning.js';
@@ -40,7 +40,7 @@ function el(tag, attrs, parent, text) {
  * @param onSeed(seed)  rebuild the sector with this seed (the one typed in, or a new random one)
  * @param onChange()    a value changed (persist it)
  * @param onClose()     the close button was pressed
- * @param debugKeys     [[key, description], ...] for the reference list
+ * @param debugKeys()   [[key, description], ...] for the reference list, read as the panel opens
  */
 export function createTuningPanel(root, { tuning, defaults, getSeed, onSeed, onChange, onClose, debugKeys }) {
   root.replaceChildren();
@@ -126,9 +126,13 @@ export function createTuningPanel(root, { tuning, defaults, getSeed, onSeed, onC
   const keys = el('section', {}, body);
   el('h3', {}, keys, 'Debug keys');
   const list = el('dl', { class: 'tuning-keys' }, keys);
-  for (const [k, desc] of debugKeys) {
-    el('dt', {}, list, k);
-    el('dd', {}, list, desc);
+  /** The key list, drawn as each opening finds it: some of its keys are bound ones, which a rebind changes. */
+  function drawKeys() {
+    list.replaceChildren();
+    for (const [k, desc] of debugKeys()) {
+      el('dt', {}, list, k);
+      el('dd', {}, list, desc);
+    }
   }
 
   const panel = {
@@ -143,6 +147,7 @@ export function createTuningPanel(root, { tuning, defaults, getSeed, onSeed, onC
     },
     open() {
       panel.refresh();
+      drawKeys();
       note.textContent = '';
       fallback.hidden = true;
       root.hidden = false;
