@@ -7,6 +7,7 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf } from './progress.js';
 import { SIDE_IDS, ownSide, standingRank } from './sides.js';
+import { NO_PERKS } from './ranks.js';
 import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -59,9 +60,11 @@ const descentBiome = (seed, sector) => {
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `territory` (who holds it, see territory.js) is drawn apart again, from the side the run flies
  * for and the front line it launched with (the war design: never what the run has done since), so the rest of the
- * card is the same whoever you fly for and wherever the line stands.
+ * card is the same whoever you fly for and wherever the line stands. Your rank's `perks` (see ranks.js; none by
+ * default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the rest from its own stream
+ * (see extraCard), so no other card's draw shifts.
  */
-export function routeCards(run) {
+export function routeCards(run, perks = NO_PERKS) {
   const k = run.sector + 1;
   const route = run.route.join('.');
   const rng = createRng(hashSeed(run.seed, 'route', k, route));
@@ -79,7 +82,7 @@ export function routeCards(run) {
   const bosses = bossPool(k).filter((b) => b !== run.boss);
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
   const territories = createRng(hashSeed(run.seed, 'territory', k, route));
-  return planets.map((planet, index) => {
+  const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
     return {
@@ -87,6 +90,24 @@ export function routeCards(run) {
       territory: drawTerritory(territories, run.side, k, run.war.line ?? 0),
     };
   });
+  const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
+  for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
+  return cards;
+}
+
+/**
+ * A rank's extra route card (see routeCards), the `index`-th, in `environment` (the next of the route's shuffled
+ * environments, so none repeats): drawn as a card is, its planet, boss, twist and territory from its own stream.
+ */
+function extraCard(run, k, route, index, environment, allowed, bosses) {
+  const rng = createRng(hashSeed(run.seed, 'rank card', k, route, index));
+  const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
+  const planet = allowed && rng.chance(PLANET_ODDS);
+  const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
+  return {
+    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist,
+    territory: drawTerritory(rng, run.side, k, run.war.line ?? 0),
+  };
 }
 
 /** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4; one before the descent in a planet sector. */
@@ -244,9 +265,10 @@ function withLoneElite(rng, groups) {
 
 /**
  * A front line's waves (your territory, see territory.js) are a bigger battle: 1 + FRONT_BASE + FRONT_STEP for each
- * wingman times a solo sector's, so the more of your side fights, the bigger the battle.
+ * wingman times a solo sector's, so the more of your side fights, the bigger the battle. (FRONT_BASE was 0.06 until the
+ * harness counted the wing's elites: see the rank perks design, "Built".)
  */
-export const FRONT_BASE = 0.06;
+export const FRONT_BASE = 0.03;
 export const FRONT_STEP = 0.03;
 /** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
 export const BORDER_SHARE = 0.3;

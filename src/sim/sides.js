@@ -41,17 +41,26 @@ export const SIDES = Object.freeze({
   },
 });
 
-/** The standing points at which a side's ranks 1 to 5 are reached. */
-export const STANDING_RANKS = Object.freeze([10, 30, 60, 100, 150]);
+/**
+ * The standing points at which a side's ranks 1 to 10 are reached (the rank perks design): ranks 1 to 5 where they
+ * were before titles, so nothing already earned moves, then a rank every fifty to 400. Every side climbs the same ladder.
+ */
+export const STANDING_RANKS = Object.freeze([10, 30, 60, 100, 150, 200, 250, 300, 350, 400]);
 
-/** How many ranks `points` of standing reach (0–5; see STANDING_RANKS). */
+/** Each rank's title, from rank 0 (a Recruit, before the first) to rank 10. What each rank brings is ranks.js's. */
+export const RANK_TITLES = Object.freeze(['Recruit', 'Corporal', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'Brigadier', 'General', 'Marshal', 'Grand Marshal']);
+
+/** How many ranks `points` of standing reach (0–10; see STANDING_RANKS). */
 export const standingRank = (points) => STANDING_RANKS.filter((at) => points >= at).length;
 
-/** Standing in a line: its rank, its points and the next rank's (none past rank 5), e.g. "Rank 2 · 34 standing · rank 3 at 60". */
+/** The title `points` of standing have reached. */
+export const titleOf = (points) => RANK_TITLES[standingRank(points)];
+
+/** Standing in a line: its title, its points and the next title's threshold (none at the top), e.g. "Captain · 104 standing · Major at 150". */
 export function standingText(points) {
   const rank = standingRank(points);
-  const next = rank < STANDING_RANKS.length ? ` · rank ${rank + 1} at ${STANDING_RANKS[rank]}` : '';
-  return `Rank ${rank} · ${points} standing${next}`;
+  const next = rank < STANDING_RANKS.length ? ` · ${RANK_TITLES[rank + 1]} at ${STANDING_RANKS[rank]}` : '';
+  return `${RANK_TITLES[rank]} · ${points} standing${next}`;
 }
 
 /**

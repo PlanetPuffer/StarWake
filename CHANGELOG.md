@@ -363,6 +363,25 @@ All notable changes to Starwake are recorded here. The format follows
   debug key Shift+Y spawns one. A given seed's Compact waves from sector 8 change.
 - **A warded target says so:** the line under its bracket reads WARDED and what
   wards it (an Aegis, or a shield drone).
+- **Ten titled ranks with each side, Corporal to Grand Marshal,** and a Recruit
+  before the first. Ranks 1 to 5 are reached where they were (10, 30, 60, 100
+  and 150 standing) and unlock what they did; ranks 6 to 10 follow at 200, 250,
+  300, 350 and 400. Your title shows in the dock, on the side choice, on the
+  Shop's side cards ("Captain · 104 standing · Major at 150") and on the run
+  summary, which announces a promotion. Each side card lists every rank's title,
+  perk and unlocks, the ones you hold marked.
+- **Rank perks, while you fly for that side:** as a Corporal your wingmen are
+  more often elites; as a Sergeant repair and rearm aboard your capital cost 10%
+  less, and from Major 20% less with no flat fee on a ship change aboard; a
+  Colonel's ships wear the side's dress paint with a personal marking; a
+  Brigadier gets an extra route choice in their own territory. The perks that
+  need the squadron, the capital's fighters or fleet battle bombers are listed
+  as coming. No perk makes
+  your own ship stronger. Older saves keep their standing and read their rank
+  from it.
+- **Front lines are a little smaller:** their waves are about 3% smaller and the
+  field holds one enemy fewer at once, now that the difficulty curve counts the
+  elites in your side's wing.
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; then

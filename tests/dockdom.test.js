@@ -167,7 +167,7 @@ test("the Shop's side card switches sides: it asks main.js, which saves and refr
   buy('side:hegemony').click();
   assert.deepEqual(chosen, ['hegemony']);
   const card = buy('side:compact').parentElement.parentElement;
-  assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Rank 0 · 0 standing · rank 1 at 10'), 'the standing shows on its card');
+  assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Recruit · 0 standing · Corporal at 10'), 'the standing shows on its card');
 });
 
 /** A dock with a gunship owned besides the Wayfarer (the hangar's selected ship), open mid-run on the Loadout tab flying `ship`. */

@@ -9,8 +9,11 @@ import { encounterFacts } from '../sim/encounterfacts.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
-import { SIDE_IDS } from '../sim/sides.js';
+import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, standingOf, startingProgress, trackIds } from '../sim/progress.js';
+import { SIDES, SIDE_IDS, titleOf } from '../sim/sides.js';
+
+/** Your title with the side you fly for, as the dock's foot shows it ("Captain of the Compact"), or null unaligned. */
+export const titleLine = (progress) => (progress.side ? `${titleOf(standingOf(progress, progress.side))} of the ${SIDES[progress.side].short}` : null);
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 

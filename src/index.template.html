@@ -507,6 +507,14 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .card[aria-pressed="true"] .card-blurb, .card[aria-pressed="true"] .card-level, .card[aria-pressed="true"] .card-matchup { color: var(--void); opacity: 0.8; }
 .card:disabled { opacity: 0.35; cursor: not-allowed; }
 .card-empty { align-content: center; }
+/* A side card's ladder: every rank's title, perk and unlocks, the earned ones lit (see dock.js drawLadder). */
+.side-ranks { display: grid; gap: 6px; margin: 4px 0 0; padding: 8px 0 0; list-style: none; border-top: 1px solid var(--accent-dim); }
+.rank-row { display: grid; gap: 2px; padding-left: 8px; border-left: 2px solid transparent; opacity: 0.55; }
+.rank-row.earned { border-left-color: var(--accent); opacity: 1; }
+.rank-title { font: 600 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.rank-perk, .rank-unlocks { font: 400 10px/1.4 var(--font-mono); color: var(--ink); }
+.rank-perk.coming { font-style: italic; opacity: 0.7; }
+.rank-unlocks { color: var(--hull); }
 .dock-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }
 .dock-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dock-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }

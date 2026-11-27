@@ -24,7 +24,7 @@ import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
 import { SECTOR_CREDITS, bossPool, difficulty, planWaves } from '../src/sim/run.js';
-import { WING_GUN, wingGrowth } from '../src/sim/wing.js';
+import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { fieldRoom } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import {
@@ -49,6 +49,23 @@ export const REFERENCE_RAIDERS = 'rogue';
 export const WING_FIRE = 0.16;
 /** …and is alive, drawing the quarry roles off you, this share of the waves (0.95 to 1 measured). */
 export const WING_PRESENCE = 0.97;
+/**
+ * A front line's wing arrives elite at the wing's odds (see wing.js eliteOdds, lifted by your rank: the rank perks
+ * design): eliteCount wingmen in place of the wing, each landing this many times a plain wingman's share (its kit gun
+ * at KIT_DPS and its secondary). Measured in the sim as WING_FIRE was (a wing of three forced plain or elite, both
+ * playable sides, sectors 4 and 12, five seeds each, the wave phase: 1.64 to 1.87 times a plain wingman's landed
+ * damage, every wingman alive throughout).
+ */
+export const ELITE_WING_FIRE = 1.75;
+
+/**
+ * A front line's wing of `count` in sector `s` with your rank's `lift` to its elite odds, as the model takes it on
+ * the average over its arrival: `wingmen` beside you and `fire`, their landed guns in plain wingmen.
+ */
+export function frontWing(s, count, lift = 0) {
+  const p = count > 0 ? eliteOdds(s, lift) : 0, elites = eliteCount(count);
+  return { wingmen: (1 - p) * count + p * elites, fire: (1 - p) * count + p * elites * ELITE_WING_FIRE };
+}
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
 /** A sector planned with no mix shift (see run.js mixShift): the creatures' shares and the elites' odds as they were. */
@@ -167,7 +184,7 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  */
 export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null } = {}) {
   const tracks = { hull: level, engines: level, boost: level, tractor: level, rate: guns, range: guns, damage: guns };
-  const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side });
+  const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const gun = createPrimary(primary, level), kind = kindOf(primary);
   const dpsAt = (r) => {
     gun.ramp = r;
@@ -237,10 +254,11 @@ function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage })
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
  *   weapon of another kind is worth what it kills);
  * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt.
- * Its sector is held by `territory` (the reference's rogues, null, unless given).
+ * Its sector is held by `territory` (the reference's rogues, null, unless given), a front line's wing lifted by `lift`
+ * (your rank's, see sectorWaves).
  */
-export function armedCost(s, player, territory = null) {
-  const waves = wavesOf(s, player.kind, territory);
+export function armedCost(s, player, territory = null, lift = 0) {
+  const waves = wavesOf(s, player.kind, territory, lift);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -248,7 +266,7 @@ export function armedCost(s, player, territory = null) {
     slots += w.slots;
     field += w.soak * Math.min(w.slots, waves.field);
   }
-  const work = (kind) => wavesOf(s, kind, territory).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, territory, lift).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -271,7 +289,7 @@ export function armedCost(s, player, territory = null) {
 const memo = new Map();
 /** sectorWaves (its sector held by `territory`) and bossSoak for sector `s` against `kind`, each worked out once. */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind, territory = null) => remember(`waves ${s} ${kind} ${JSON.stringify(territory)}`, () => sectorWaves(s, { kind, territory }));
+export const wavesOf = (s, kind, territory = null, lift = 0) => remember(`waves ${s} ${kind} ${JSON.stringify(territory)} ${lift}`, () => sectorWaves(s, { kind, territory, lift }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks
@@ -375,9 +393,10 @@ function rivalsOf(groups, raiders, wing, field) {
  * wing's damage per second before its growth (its wingmen at WING_FIRE, their energy bolts in the player's kind by the
  * work each kind has in these waves). A quarry role's threat, and a hunting creature's, is its share on you beside the
  * hostile ships of its wave and the wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
+ * `lift` is your rank's lift to the wing's elite odds (see frontWing).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = {}) {
-  const raiders = territory?.sides[0] ?? REFERENCE_RAIDERS, wingmen = territory?.wing ?? 0, wing = wingmen * WING_PRESENCE;
+export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lift = 0 } = {}) {
+  const raiders = territory?.sides[0] ?? REFERENCE_RAIDERS, front = frontWing(s, territory?.wing ?? 0, lift), wing = front.wingmen * WING_PRESENCE;
   const field = MAX_ENEMIES + fieldRoom(territory);
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0;
@@ -405,7 +424,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = 
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
-  const wingDps = wingmen > 0 ? wingmen * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
+  const wingDps = front.fire > 0 ? front.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
   return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, field, plans: ENVIRONMENTS.length * SEEDS };
 }
 
