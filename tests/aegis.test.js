@@ -280,7 +280,8 @@ test('a stun loses its charge', () => {
 test("a sector's waves hold Aegises only where the Compact flies them, and each spawns the Compact's", () => {
   const holds = (territory) => {
     let n = 0;
-    for (let seed = 1; seed <= 40; seed++) {
+    // 120 seeds: on a border with the Hegemony about one sector in ten brings one, so 40 can bring none.
+    for (let seed = 1; seed <= 120; seed++) {
       const sim = createSim({ seed, environment: 'belt', loadout: mergeLoadout({}), sector: { number: 10, boss: 'carrier', hull: null, score: 0, slot: 0, territory } });
       n += sim.waves.flat().filter((g) => g.role === 'aegis' && g.side === 'compact').length;
     }

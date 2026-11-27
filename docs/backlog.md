@@ -947,11 +947,10 @@ it), and add new deferred findings here in the PR that defers them.
 - Owner to look at the Tether on the bench build (debug key Shift+U, flying unaligned or for the Compact; or its
   Encounters show): its spine and arms in the Hegemony's paint, the faint aim line, the beams from its arms, the pull
   and the TRACTOR LOCK warning, and whether a second of boost feels right to break free. No browser was used to build it.
-- Kill time is the bound: unaligned in Hegemony space sector 12 sits at 1.999× against the 2× band, so the Tether is
-  lighter (70 hull, 20 shield) than an armoured frigate would read. If it should be tougher, its share is the other
-  knob (fewer of them).
-- The model takes a hold a cycle and the pilot boosting free at once; a pilot who never boosts is held 5 s under its
-  guns. The boost a break-free costs is not modelled.
+- The model takes a hold a cycle and the pilot boosting free at once. Measured in the sim ("The Tether, tougher"):
+  that is what a pilot who boosts as the hold lands gets (held 1 s a cycle). A 0.3 s reaction holds you 1.3 s (about
+  12% of the time against the model's 9.8%); a pilot who never boosts is held 5 s under its guns. A human's reaction
+  and the boost a break-free costs are not modelled.
 - Surface waves never bring a Tether, as with the Aegis.
 - A Tether holding a rival keeps it from flying where it wants, but rivals' infighting is not in the harness.
 - An allied Tether (you fly for the Hegemony) still shows as a danger arrow while it aims at or holds your foes, as an

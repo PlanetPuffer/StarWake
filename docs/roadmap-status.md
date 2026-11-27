@@ -31,7 +31,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 territory, front lines, rogue raids, bounties | merged #156 |
 | Side abilities, all six per side | merged #155, #164 |
 | The Aegis (Compact frigate) | merged #169 |
-| The Tether (Hegemony frigate) | merged #176; being made tougher (the owner) |
+| The Tether (Hegemony frigate) | merged #176; tougher, not rarer: merged #182 |
 | The Reaver (rogue frigate) | merged #170, #178 |
 
 ### Ranks (`2026-11-26-rank-perks-design.md`)

@@ -899,6 +899,46 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   barrier stops. Every band holds for both playable sides over the territory map, unchanged; at sector 12, maxed,
   the highest kill time is 1.999× (unaligned in Hegemony space; the band 2×) and the thinnest plain gunned floor
   0.909× (a Compact front line against the Hegemony; the band 0.9×).
+- **Superseded:** its numbers, weight and share since "The Tether, tougher" below (110 hull, 30 shield, arms 50,
+  `WAVE_WEIGHT` 4, share 0.018).
+
+### The Tether, tougher (not rarer)
+
+The owner, on the Tether's light build: "Make it tougher, not rarer." Plan:
+`docs/superpowers/plans/2026-11-27-tether-tougher.md`. My rulings, as the builder:
+
+- **Its numbers.** Hull **110**, shield **30** (was 70 and 20): the numbers its build first meant, 140 in all, past the
+  Aegis's 100 (75 and 25) and the Hegemony's armoured frigate's 90 (60 and 30), short of the gunboat's 200 (140 and
+  60). Its clamp arms **50** hull (was 40), as the Aegis's ring: cutting one stays the quick way out, but not a
+  trivial one beside the tougher body. Its guns (a bolt every 0.5 s), its tractor and its 375 points are unchanged.
+- **Its weight in a wave: 4** (was 2, as the Aegis's). Kill time is the waves' work alone, so only the weight could pay
+  for the hull: the wave that brings a Tether brings two ships' worth fewer others, and its toughness takes their place.
+  At 110 and 30 a weight of 3 still took unaligned Hegemony space's sector 12 to 2.003× of the 2× band; 4 holds it.
+  None of its own other numbers (guns, hold, rest) moves kill time, so none was touched.
+- **Its share: 0.018** (was 0.015), so it is no rarer. Measured: a Tether drawn when its wave has less room left than
+  its weight becomes a dart pack (`planWave`), so weight 4 at the old share brought about 15% fewer a sector (0.260
+  against 0.305 in Hegemony space over sectors 8 to 15, every environment, 400 seeds). At 0.018 it is 0.311, as often
+  as the Compact's Aegis in its space (0.305, the old share and weight; the test samples 100 seeds, where it is 0.323
+  against 0.313). "At most one a wave" stands. On a border with the Compact it is 0.221 a sector against 0.220 before
+  (300 seeds), and the Aegis there 0.095 against 0.094; the review measured front lines and an elite twist's sectors
+  alike, none rarer. The share's rise comes out of the heavier raiders' (`ownRoles`), so Hegemony waves hold a little
+  under 1% fewer gunboats, frigates and the like: part of why kill time fell. *(Ruling: the owner's "not rarer" is how often it
+  comes; the share is the means to that, so it rose rather than the Tether coming less.)* The Aegis test that counts
+  Aegises on that border over 40 seeds now counts 120: at about one a ten sectors, the shifted draws left the first
+  40 with none.
+- **The bands, none touched.** At sector 12, maxed: unaligned in Hegemony space the kill time 1.990× (was 1.999×; the
+  band 2×) and attrition 1.448× (1.453×; the band 1.5×); to sector 15 the deep kill time 2.187× (2.195×; the band 2.2×).
+  The cost is the gunned floor where the Hegemony's waves are, since they bring fewer ships and so less fire: built
+  on main before the sector mix (#180), a Compact front line (2 wingmen) went from 0.909× to 0.905× (the band 0.9×);
+  rebased on it, the thinnest is the Compact with an ability in Hegemony space, 0.903× (was 0.907×; main's thinnest
+  0.905×), and the kill time above is unchanged by the rebase. Every band holds for every pilot in every territory,
+  with every fit and ability.
+- **The hold, measured in the sim.** A pilot fighting a Tether in its reach (closing to 200 or standing at 300, firing,
+  five seeds, three minutes each) who boosts as the hold lands is held its 1 s strain, and it takes a hold every cycle
+  (about every 10 s): the harness's `THREAT.tether` (a hold a cycle, boosted free at once) is the sim's own, so it is
+  unchanged. A pilot who reacts in 0.3 s is held 1.3 s (about 12% of the time against the model's 9.8%), in 0.5 s 1.5 s
+  (about 14%); a human's reaction is not the sim's to measure, so the model keeps the instant boost (the lock tone sounds
+  1.2 s before the hold, as the aim starts).
 
 ### The Reaver's follow-up: its escorts fight on their own, and it strips derelicts
 
