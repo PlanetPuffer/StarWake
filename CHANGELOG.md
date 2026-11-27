@@ -372,10 +372,11 @@ All notable changes to Starwake are recorded here. The format follows
   perk and unlocks, the ones you hold marked.
 - **Rank perks, while you fly for that side:** as a Corporal your wingmen are
   more often elites; as a Sergeant repair and rearm aboard your capital cost 10%
-  less, and from Major 20% less; a Colonel's ships wear the side's dress paint
-  with a personal marking; a Brigadier gets an extra route choice in their own
-  territory. The perks that need the squadron, the capital's fighters, fleet
-  battle bombers or the ship change aboard are listed as coming. No perk makes
+  less, and from Major 20% less with no flat fee on a ship change aboard; a
+  Colonel's ships wear the side's dress paint with a personal marking; a
+  Brigadier gets an extra route choice in their own territory. The perks that
+  need the squadron, the capital's fighters or fleet battle bombers are listed
+  as coming. No perk makes
   your own ship stronger. Older saves keep their standing and read their rank
   from it.
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly

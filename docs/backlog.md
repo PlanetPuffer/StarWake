@@ -890,8 +890,6 @@ it), and add new deferred findings here in the PR that defers them.
 - The waiting perks' numbers (`ranks.js`: squad slots, recovery, the squads' tier, the extra squad, the bombers'
   1.25 hull, the squad leaders) are starting points for the war and capital PRs, which switch them on in `SYSTEMS`
   and must budget them in the squadron sectors' sizing and the "Your fleet" bound (a sixth on a battle's even odds).
-- Major's "no flat fee on a ship change" waits on landing PR 2: when it merges, set `SYSTEMS.shipChange.built` and
-  read `perks.changeFee` where the fee is charged.
 - In the harness an elite arrival is a slightly weaker front-line wing (fewer ships drawing fire, a little less
   landed), so Corporal's lift makes a front line a touch harder by the curve's measure; the elites' extra hull, which
   keeps them alive longer under a real pilot, is not modelled (every wingman lived through the measured waves).

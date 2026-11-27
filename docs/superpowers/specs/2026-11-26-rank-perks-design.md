@@ -86,7 +86,7 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   150 included). What ranks 1 to 5 unlock is unchanged: every item keeps its `rank`.
 - **The one table** (`src/sim/ranks.js` `RANKS`). Each rank's perk is one or more parts, each `{ text, effect, needs }`.
   `effect` is the values the part sets in your perks; `needs` names the system it waits on (`SYSTEMS`: the squadron,
-  capital fighters, fleet battle bombers, rival pilots, the ship change aboard), each `built: false` today.
+  capital fighters, fleet battle bombers, rival pilots), each `built: false` today.
   `rankPerks(rank)` folds every live part up to the rank, a later rank's value replacing an earlier one's (Major's 20%
   replaces Sergeant's 10%); a waiting part brings nothing. `shipStats` carries `rank` and `perks` for the side flown
   (none unaligned), so a perk applies only flying for its side and is kept with its standing when you switch away and
@@ -97,8 +97,6 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   fleet" bound, a sixth on a battle's even odds over the whole ladder):
   - Lieutenant `squadSlots: 3`, Marshal `squadSlots: 4` (the squadron);
   - Captain `recovery: 1` (runs sooner, never below one) and `rookies: 'regular'` (the squadron);
-  - Major `changeFee: false` (the ship change aboard: landing PR 2's fee was not on main when this was built, so it
-    is listed as coming);
   - Colonel `squadTier: 'regular'`, General `extraSquads: 1`, Grand Marshal `squadLeader: 'elite'` (capital fighters);
   - Marshal `bomberHull: 1.25` (fleet battle bombers);
   - Grand Marshal `mates: 'veteran'` (the squadron) and `known: true` (rival pilots).
@@ -106,9 +104,12 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   odds (`wing.js eliteOdds(sector, lift)`), its cap lifted alike (0.35 in sector 1, 0.6 from sector 6). It lifts every
   arrival of your allies, a front line's wing and the beacon's alike, through `planWing`'s `lift`, which draws nothing
   more from the wing's stream.
-- **Sergeant and Major: costs aboard.** The landing factor (`landing.js factorOf`) is multiplied by
-  `1 − perks.aboard`, so repair's price per hull point and rearm's price are 10% less from Sergeant and 20% from
-  Major, and the bay panel shows the cut prices.
+- **Sergeant and Major: costs aboard.** Repair's and rearm's factor (`landing.js serviceFactor`) is the landing
+  factor times `1 − perks.aboard`, so repair's price per hull point and rearm's price are 10% less from Sergeant and
+  20% from Major, and the bay panel shows the cut prices. *(Ruling)* Sergeant's cut is repair and rearm only, as its
+  line says; a ship change's flat fee keeps the plain landing factor (its repair of the ship you leave is cut, being a
+  repair). From Major the fee is gone (`perks.changeFee` false: landing PR 2's fee merged before this did, so the part
+  is built, not waiting), and a change costs the leaving ship's repair alone.
 - **Colonel: dress paint and a personal marking** (a look only). `wornPalette(rng, side, ally, dress)` gives the
   side's dress paint over the same draw (*ruling*: the Compact bright ivory `#eeeae0` and deep azure `#1f5fb0`, marked
   in gold `#d8b450`; the Hegemony black graphite `#2c2f34` and polished bronze `#d9a85a`, marked in crimson

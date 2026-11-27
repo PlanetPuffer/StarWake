@@ -32,9 +32,9 @@ test('one row a rank, 1 to 10, with its title, threshold and a perk of one or mo
   });
 });
 
-test('the parts built now: ranks 1, 2, 5 (its discount), 6 (its paint) and 7; the rest wait on their systems', () => {
+test('the parts built now: ranks 1, 2, 5, 6 (its paint) and 7; the rest wait on their systems', () => {
   const live = RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p) === null).map((p) => `${r.rank}:${Object.keys(p.effect).join()}`));
-  assert.deepEqual(live, ['1:allyElites', '2:aboard', '5:aboard', '6:dress', '7:routeExtra']);
+  assert.deepEqual(live, ['1:allyElites', '2:aboard', '5:aboard', '5:changeFee', '6:dress', '7:routeExtra']);
   for (const r of RANKS) for (const p of r.parts) if (comingWith(p)) assert.equal(SYSTEMS[p.needs].built, false);
   assert.equal(comingWith(RANKS[2].parts[0]), 'the squadron');
 });
@@ -47,6 +47,8 @@ test('a rank brings every live perk up to it; a later value replaces an earlier 
   assert.equal(rankPerks(4).aboard, 0.1);
   assert.equal(rankPerks(5).aboard, 0.2); // Major's 20% in all, not 30%
   assert.equal(rankPerks(5).dress, false);
+  assert.equal(rankPerks(4).changeFee, true);
+  assert.equal(rankPerks(5).changeFee, false);
   assert.equal(rankPerks(6).dress, true);
   assert.equal(rankPerks(6).routeExtra, 0);
   assert.equal(rankPerks(7).routeExtra, 1);
@@ -222,4 +224,25 @@ test("the extra card flies like any other", () => {
   assert.equal(next.sector, 6);
   assert.equal(next.sectorSeed, extra.sectorSeed);
   assert.deepEqual(next.territory, extra.territory);
+});
+
+test("Major's ship change aboard has no flat fee; below Major the fee is whole (Sergeant's cut is repair and rearm only)", async () => {
+  const { aboard } = await import('./landingkit.js');
+  const { buy } = await import('../src/sim/progress.js');
+  const { SWAP_FEE, repairQuote, swapQuote } = await import('../src/sim/landing.js');
+  const { sim } = aboard();
+  sim.player.dmg.hull = sim.player.dmg.hullMax - 30;
+  const owner = (points) => buy({ ...flying('compact', points), credits: 1e6 }, { kind: 'ship', id: 'gunship' }).progress;
+  const run = createRun(7, [], 'wayfarer', 'compact');
+  const quote = (points) => {
+    sim.ship = shipStats(owner(points));
+    const p = owner(points);
+    return { swap: swapQuote(run, sim, p, 'gunship').price, repair: repairQuote(run, sim, p).toFull };
+  };
+  for (const points of [0, 30, 149]) {
+    const q = quote(points);
+    assert.equal(q.swap, q.repair + SWAP_FEE, `${points}: the leaving ship's repair (cut from Sergeant) and the whole fee`);
+  }
+  const major = quote(150);
+  assert.equal(major.swap, major.repair, 'a Major pays the repair alone');
 });

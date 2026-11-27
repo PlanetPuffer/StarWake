@@ -15,7 +15,6 @@ export const SYSTEMS = Object.freeze({
   fighters: { built: false, name: 'capital fighters' },     // your capital launching squads in squadron sectors and fleet battles
   bombers: { built: false, name: 'fleet battle bombers' },  // your side's bombers on a fleet battle's bombing runs
   rivals: { built: false, name: 'rival pilots' },           // the war: rivals who remember the pilots they fought
-  shipChange: { built: false, name: 'the ship change aboard' }, // landing PR 2: changing ships aboard your capital
 });
 
 /**
@@ -34,7 +33,7 @@ const PERKS = [
   [part("Your side's downed pilots recover one run sooner (never less than one), and rookies arrive as regulars.", { recovery: 1, rookies: 'regular' }, 'squadron')],
   [
     part('Aboard costs 20% less in all.', { aboard: 0.2 }),
-    part('A ship change aboard has no flat fee.', { changeFee: false }, 'shipChange'),
+    part('A ship change aboard has no flat fee.', { changeFee: false }),
   ],
   [
     part("Your side's other squads fly a tier better: your capital's fighters launch as regulars, not rookies.", { squadTier: 'regular' }, 'fighters'),

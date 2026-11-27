@@ -48,17 +48,17 @@ const ROUNDING = 1e-9;    // a price is rounded up, past this float error
  */
 export const landingFactor = (sector, visit) => (1 + SECTOR_STEP * (sector - 1)) * (1 + VISIT_STEP * (visit - 1));
 
-/**
- * `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing, less your rank's share
- * off costs aboard (see ranks.js: Sergeant's, then Major's).
- */
-const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings)) * (1 - sim.ship.perks.aboard);
+/** `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing. */
+const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings));
+
+/** Repair's and rearm's factor in `sim` now: the landing factor less your rank's share off them (see ranks.js: Sergeant's, then Major's). */
+const serviceFactor = (sim) => factorOf(sim) * (1 - sim.ship.perks.aboard);
 
 /**
  * What a hull point mended aboard costs in `sim` now: a warp-shop repair kit's price over the hull it restores on the
- * flown ship, so mending aboard and carrying kits cost about the same, times the landing factor.
+ * flown ship, so mending aboard and carrying kits cost about the same, times repair's factor (see serviceFactor).
  */
-export const hullPointPrice = (sim) => (warpPrice('repairkit') / (statsFor('repairkit').heal * sim.player.dmg.hullMax)) * factorOf(sim);
+export const hullPointPrice = (sim) => (warpPrice('repairkit') / (statsFor('repairkit').heal * sim.player.dmg.hullMax)) * serviceFactor(sim);
 
 /**
  * Repair's quote: the hull `missing`, the price `toFull`, and what one press gives within the wallet: `points` mended
@@ -84,8 +84,8 @@ export function repairAboard(run, sim, progress) {
   return { ok: true, run: pay(run, q.price), hull: Math.min(sim.player.dmg.hullMax, sim.player.dmg.hull + q.points) };
 }
 
-/** Rearm's price in `sim` now: REARM_PRICE times the landing factor, rounded. */
-export const rearmPrice = (sim) => Math.round(REARM_PRICE * factorOf(sim));
+/** Rearm's price in `sim` now: REARM_PRICE times rearm's factor (see serviceFactor), rounded. */
+export const rearmPrice = (sim) => Math.round(REARM_PRICE * serviceFactor(sim));
 
 /** What a rearm takes from the wallet now: its price (see rearmPrice), or what can be spent (see spendable) when that is less. */
 const rearmCharge = (run, sim, progress) => Math.min(rearmPrice(sim), spendable(run, sim, progress));
@@ -159,12 +159,13 @@ export function pendingRefit(run, sim, progress) {
 
 /**
  * A change of ship's quote, to ship `id`: its `price`, the full repair of the ship you leave at this landing's rates
- * (what its missing hull would cost, see repairQuote) and SWAP_FEE times the landing factor; and the `reason` it is
+ * (what its missing hull would cost, see repairQuote) and SWAP_FEE times the landing factor (none for a Major and above:
+ * see ranks.js); and the `reason` it is
  * refused, or null: 'ship' for a ship you do not own or the one flown, 'swapped' once the ship has changed on this
  * landing, 'credits' short of the whole price (it is never paid in part).
  */
 export function swapQuote(run, sim, progress, id) {
-  const price = repairQuote(run, sim, progress).toFull + Math.round(SWAP_FEE * factorOf(sim));
+  const price = repairQuote(run, sim, progress).toFull + (sim.ship.perks.changeFee ? Math.round(SWAP_FEE * factorOf(sim)) : 0);
   const reason = !ownsShip(progress, id) || id === sim.ship.id ? 'ship'
     : sim.player.landing?.swapped ? 'swapped'
       : affords(run, sim, progress, price) ? null : 'credits';
