@@ -1,0 +1,67 @@
+# Verify checklist
+
+Things built without anyone looking at them in a browser, for the owner to check on the bench build (port 5182). The
+owner cannot use a browser until about 2026-12-05, so everything built until then lands here. Each build appends its
+own items when it merges; tick an item or note what was wrong.
+
+How to reach things: start a run for a side; the debug keys are listed on the title screen (`DEBUG_KEYS` in
+`src/main.js`). The ones used below: Shift+H your side's capital, Shift+X two capitals fighting, Shift+Z a capital
+raid (J cripples it), O a battle-size sector, Y cycle the sector's territory, Shift+Y an Aegis, Shift+U a Tether,
+Shift+' a Reaver.
+
+## Sides
+
+- [ ] The side-choice screen on a fresh save, and switching sides in the Shop's Side section.
+- [ ] Your ship's and your wingmen's paint for each side; the refits feel different (Compact shield, Hegemony hull).
+- [ ] Each side's raider looks in play: Compact (ivory, blade wings, ring emitters), Hegemony (graphite, bronze,
+      prongs), rogues (black and yellow, a sound symmetrical airframe with patched panels, a red bounty ring).
+- [ ] Rivals fighting each other and creatures in a border sector: does it read, and is it fair?
+- [ ] Side gear in the Shop and in play: beam carbine, refractor shield (Compact); mass driver, siege mortar (Hegemony).
+- [ ] The six abilities per side on key X: each one's effect, look and sound (many sounds are reused ones).
+      Compact: arc burst, phase blink, beam surge, aegis bubble, call Needles, barrier.
+      Hegemony: tractor clamp, armour surge, mortar strike, ram prow, call Talons, siege lock.
+- [ ] The Aegis (Shift+Y): the ring's ward on nearby ships, the beam lance's warning, the "WARDED · AEGIS" line.
+- [ ] The Tether (Shift+U): the tractor's warning and pull, boosting free in about a second, shooting an arm off.
+- [ ] The Reaver (Shift+'): stripping a wreck and a derelict hulk, plates appearing, its escorts coming for you within
+      about 450 without being shot, the bounty.
+
+## Territory, the route and ranks
+
+- [ ] Route cards showing who holds a sector; front-line sectors with wingmen; a rogue raid arriving.
+- [ ] The radar's markers by side (colour and shape), the legend, off-screen arrows; a dangerous arrow's red outline.
+- [ ] The ten ranks' ladder in the Shop's Side cards (is it too tall?), the standing line, the title in the dock.
+- [ ] A Colonel's dress paint and marking on all six ships; a Brigadier's fourth route card.
+- [ ] The run summary announcing a promotion.
+
+## The war
+
+- [ ] The war line under the warp screen's title, the "From the war" rows on the run summary, the Shop's War card.
+
+## Creatures
+
+- [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
+      the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.
+- [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).
+
+## Capital ships, landing and fleet battles
+
+- [ ] The Meridian carrier at 900 long (Shift+H): does it feel big enough, is the detail right, frame rate around it.
+- [ ] Landing: flying into a bay at cruise speed, "TOO FAST TO LAND" when boosting, the HUD's bay cue.
+- [ ] Aboard: repair, rearm, refit (new gear arrives spent), changing ship, launching; the panel on a short window.
+- [ ] The capital raid (Shift+Z): turrets firing, ring emitters shielding their section, fighters launching in view
+      and returning to repair, the fighter count on the HUD, the crippled look; frame rate with everything out.
+- [ ] Two capitals fighting (Shift+X): broadsides, the exposed core's glow, finishing it, the break-up; frame rate.
+- [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.
+
+## Controls
+
+- [ ] Key rebinding in the pause menu's Controls: swapping two keys, a refused key's message, reset, hints following.
+- [ ] Controls in Firefox, and with a screen reader, if either matters to you.
+
+## Decisions recorded 2026-11-27 (no check needed)
+
+- Key labels stay as a US keyboard layout.
+- The pause screen's Loadout affects only the current run; saved loadouts change only in the hangar.
+- A boss's own fighters keep their side's radar marker.
+- The Tether is to be made tougher, not rarer.
+- The Compact's abilities are to be tuned up if they are still obviously weaker once Bloom space is in.
