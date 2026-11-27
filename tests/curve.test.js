@@ -218,17 +218,17 @@ for (const side of PILOTS) {
   for (const territory of territoriesOf(side)) {
     const ranks = side && territory.kind === 'yours' ? RANK_STEPS : [null];
     for (const rank of ranks) {
-    const lift = rank === null ? undefined : rankPerks(rank).allyElites;
-    test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(territory)}${ranked(lift, rank)}`, (t) => {
-      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
-      const of = sectors.map((s) => {
-        const waves = sectorWaves(s, { territory, lift }), boss = at(s).boss;
-        return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
+      const lift = rank === null ? undefined : rankPerks(rank).allyElites;
+      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(territory)}${ranked(lift, rank)}`, (t) => {
+        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+        const of = sectors.map((s) => {
+          const waves = sectorWaves(s, { territory, lift }), boss = at(s).boss;
+          return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
+        });
+        const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
+        t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        holdsBands(of, g, firstOf(territory));
       });
-      const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
-      t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-      holdsBands(of, g, firstOf(territory));
-    });
     }
   }
 }
@@ -310,15 +310,21 @@ const GEAR_FITS = Object.freeze({
   compact: [['beamcarbine', {}], ['pulse', { shield: 'refractor' }], ['beamcarbine', { shield: 'refractor' }]],
   hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
 });
+/**
+ * The lift to a front line's elite odds (rank 1's perk) of a pilot who can fly `ids` (items; the stock ones have no
+ * rank): the perks of the lowest rank that sells every side item among them, since side gear is bought by rank.
+ */
+const liftFor = (ids) => rankPerks(Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0))).allyElites;
 const fitName = (primary, fit) => [primary, fit.shield, fit.secondary].filter(Boolean).join(' + ');
 
 for (const [side, fits] of Object.entries(GEAR_FITS)) {
   for (const [primary, fit] of fits) {
     test(`the bands hold for the ${SIDES[side].short} with its gear fitted, in every territory: ${fitName(primary, fit)}`, (t) => {
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
+      const lift = liftFor([primary, fit.shield, fit.secondary]);
       for (const territory of territoriesOf(side)) {
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, territory), maxed: armedCost(s, maxed, territory) }));
-        const g = armedCost(12, gunned, territory);
+        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, territory, lift), maxed: armedCost(s, maxed, territory, lift) }));
+        const g = armedCost(12, gunned, territory, lift);
         t.diagnostic(`${named(territory)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
         holdsBands(of, g, firstOf(territory));
       }
@@ -371,9 +377,10 @@ for (const [side, ids] of Object.entries(LADDERS)) {
     test(`the bands hold for the ${SIDES[side].short} with ${ITEMS[ability].name} fitted, in every territory`, (t) => {
       const fit = { ability };
       const stock = pilot(1, 1, side, 'pulse', fit), maxed = pilot(5, 1, side, 'pulse', fit), gunned = pilot(5, 5, side, 'pulse', fit);
+      const lift = liftFor([ability]);
       for (const territory of territoriesOf(side)) {
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, territory), maxed: armedCost(s, maxed, territory) }));
-        const g = armedCost(12, gunned, territory);
+        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, territory, lift), maxed: armedCost(s, maxed, territory, lift) }));
+        const g = armedCost(12, gunned, territory, lift);
         t.diagnostic(`${named(territory)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
         holdsBands(of, g, firstOf(territory));
       }

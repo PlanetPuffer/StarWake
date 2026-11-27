@@ -254,10 +254,11 @@ function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage })
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
  *   weapon of another kind is worth what it kills);
  * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt.
- * Its sector is held by `territory` (the reference's rogues, null, unless given).
+ * Its sector is held by `territory` (the reference's rogues, null, unless given), a front line's wing lifted by `lift`
+ * (your rank's, see sectorWaves).
  */
-export function armedCost(s, player, territory = null) {
-  const waves = wavesOf(s, player.kind, territory);
+export function armedCost(s, player, territory = null, lift = 0) {
+  const waves = wavesOf(s, player.kind, territory, lift);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -265,7 +266,7 @@ export function armedCost(s, player, territory = null) {
     slots += w.slots;
     field += w.soak * Math.min(w.slots, waves.field);
   }
-  const work = (kind) => wavesOf(s, kind, territory).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, territory, lift).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -288,7 +289,7 @@ export function armedCost(s, player, territory = null) {
 const memo = new Map();
 /** sectorWaves (its sector held by `territory`) and bossSoak for sector `s` against `kind`, each worked out once. */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind, territory = null) => remember(`waves ${s} ${kind} ${JSON.stringify(territory)}`, () => sectorWaves(s, { kind, territory }));
+export const wavesOf = (s, kind, territory = null, lift = 0) => remember(`waves ${s} ${kind} ${JSON.stringify(territory)} ${lift}`, () => sectorWaves(s, { kind, territory, lift }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks

@@ -379,6 +379,9 @@ All notable changes to Starwake are recorded here. The format follows
   as coming. No perk makes
   your own ship stronger. Older saves keep their standing and read their rank
   from it.
+- **Front lines are a little smaller:** their waves are about 3% smaller and the
+  field holds one enemy fewer at once, now that the difficulty curve counts the
+  elites in your side's wing.
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; then

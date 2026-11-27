@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { NO_PERKS } from '../src/sim/ranks.js';
 
 // Enough of a 2D canvas for the engine glow texture; `getContext('webgl2'/'webgl')` gives null, as with no WebGL.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -23,7 +24,7 @@ const fullKit = () => ({
   shield: item('bulwark'), moduleSlots: 2, modules: [item('drone'), item('overdrive')],
 });
 const look = (id, seed = 2) => {
-  const { plan } = playerLook({ id, seed }, fullKit());
+  const { plan } = playerLook({ id, seed, perks: NO_PERKS }, fullKit());
   return { plan, palette: { ...wornPalette(createRng(seed), null), finish: 'flesh' } }; // flesh: no panel texture
 };
 

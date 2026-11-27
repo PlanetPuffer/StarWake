@@ -2,7 +2,7 @@
 // parts built now live, the parts waiting on a system listed as coming, and the ship record carrying them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLY_ELITE_LIFT, NO_PERKS, RANKS, SYSTEMS, comingWith, sidePerks, rankPerks } from '../src/sim/ranks.js';
+import { ALLY_ELITE_LIFT, NO_PERKS, RANKS, SYSTEMS, comingWith, rankPerks } from '../src/sim/ranks.js';
 import { eliteOdds, planWing } from '../src/sim/wing.js';
 import { createRng } from '../src/core/rng.js';
 import { createSim } from '../src/sim/world.js';
@@ -11,10 +11,10 @@ import { wornPalette } from '../src/gen/palettes.js';
 import { playerLook } from '../src/gen/playerlook.js';
 import { REARM_PRICE, hullPointPrice, landingFactor, rearmPrice } from '../src/sim/landing.js';
 
-const NONE_TAKEN = { callsigns: [], spots: [] };
 import { RANK_TITLES, SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
 import { mergeProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 
+const NONE_TAKEN = { callsigns: [], spots: [] };
 const flying = (side, points) => ({ ...startingProgress(3), side, standing: points > 0 ? { [side]: { points } } : {} });
 
 test('one row a rank, 1 to 10, with its title, threshold and a perk of one or more parts, each with its text', () => {
@@ -70,26 +70,20 @@ test('no perk touches your own ship: no part edits its damage, hull or shield', 
   }
 });
 
-test('perks are the flown side\'s only: kept with its standing while you fly for the other, none unaligned', () => {
+test("perks are the flown side's only: kept with its standing while you fly for the other, none unaligned", () => {
   const p = { ...flying('compact', 260), standing: { compact: { points: 260 }, hegemony: { points: 12 } } };
-  assert.deepEqual(sidePerks(p, 'compact'), rankPerks(7));
-  assert.deepEqual(sidePerks(p, 'hegemony'), rankPerks(1));
-  assert.deepEqual(sidePerks(p, null), NO_PERKS);
-  assert.equal(shipStats(p).rank, 7);
   assert.deepEqual(shipStats(p).perks, rankPerks(7));
-  const switched = { ...p, side: 'hegemony' };
-  assert.equal(shipStats(switched).rank, 1);
-  assert.deepEqual(shipStats(switched).perks, rankPerks(1));
+  assert.deepEqual(shipStats({ ...p, side: 'hegemony' }).perks, rankPerks(1));
+  assert.deepEqual(shipStats({ ...p, side: 'compact' }).perks, rankPerks(7), 'switching back finds them');
   assert.deepEqual(shipStats({ ...p, side: null }).perks, NO_PERKS);
-  assert.equal(shipStats({ ...p, side: null }).rank, 0);
 });
 
 test('an older save needs nothing: its standing reads its rank, the new ranks above 150 included', () => {
   const saved = { side: 'hegemony', standing: { hegemony: { points: 104 }, compact: { points: 320 } } };
   const p = mergeProgress(saved, 1);
   assert.deepEqual(p.standing, saved.standing, 'standing is unchanged');
-  assert.equal(shipStats(p).rank, 4);
-  assert.equal(shipStats({ ...p, side: 'compact' }).rank, 8);
+  assert.deepEqual(shipStats(p).perks, rankPerks(4));
+  assert.deepEqual(shipStats({ ...p, side: 'compact' }).perks, rankPerks(8));
 });
 
 // ---- Rank 1: your wingmen are more often elites ----
@@ -192,7 +186,7 @@ test('the dress is yours alone: a Colonel\'s wingmen wear the worn ally paint', 
 // ---- Rank 7: an extra route choice in your own territory ----
 
 /** A Compact run in sector `s` of seed `seed`, held by `kind` (a front line is your own territory). */
-const runIn = (seed, s, kind) => ({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: s, territory: { kind, sides: kind === 'yours' ? ['hegemony'] : ['hegemony'], wing: kind === 'yours' ? 3 : 0 } });
+const runIn = (seed, s, kind) => ({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: s, territory: { kind, sides: ['hegemony'], wing: kind === 'yours' ? 3 : 0 } });
 
 test("a Brigadier in their own territory gets one more route card; every other card is drawn as it was", () => {
   const brigadier = rankPerks(7), colonel = rankPerks(6);
@@ -235,8 +229,8 @@ test("Major's ship change aboard has no flat fee; below Major the fee is whole (
   const owner = (points) => buy({ ...flying('compact', points), credits: 1e6 }, { kind: 'ship', id: 'gunship' }).progress;
   const run = createRun(7, [], 'wayfarer', 'compact');
   const quote = (points) => {
-    sim.ship = shipStats(owner(points));
     const p = owner(points);
+    sim.ship = shipStats(p);
     return { swap: swapQuote(run, sim, p, 'gunship').price, repair: repairQuote(run, sim, p).toFull };
   };
   for (const points of [0, 30, 149]) {

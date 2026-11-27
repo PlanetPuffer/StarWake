@@ -890,6 +890,10 @@ it), and add new deferred findings here in the PR that defers them.
 - The waiting perks' numbers (`ranks.js`: squad slots, recovery, the squads' tier, the extra squad, the bombers'
   1.25 hull, the squad leaders) are starting points for the war and capital PRs, which switch them on in `SYSTEMS`
   and must budget them in the squadron sectors' sizing and the "Your fleet" bound (a sixth on a battle's even odds).
-- In the harness an elite arrival is a slightly weaker front-line wing (fewer ships drawing fire, a little less
-  landed), so Corporal's lift makes a front line a touch harder by the curve's measure; the elites' extra hull, which
-  keeps them alive longer under a real pilot, is not modelled (every wingman lived through the measured waves).
+- **Owner's decision: Corporal's perk reads as a small nerf in the harness.** An elite arrival is half the wingmen,
+  so with a wing of two or four it lands a little less and draws less fire off you; "more often elites" costs a
+  little in the curve. Options: keep it (elites look and survive better); have a rank's extra elites come without
+  halving the arrival; or replace the lift with another ally perk. The elites' extra hull is not modelled (every
+  wingman lived through the measured waves), so modelling their survival under a real pilot would also help.
+- The front line was resized for it (`FRONT_BASE` 0.03, no base field room): the lowest gunned floor across the
+  front lines is now 0.903×, close to the owner's 0.9×, so the next change that eases front lines has little room.

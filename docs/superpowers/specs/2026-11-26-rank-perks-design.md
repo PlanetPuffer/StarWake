@@ -88,7 +88,7 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   `effect` is the values the part sets in your perks; `needs` names the system it waits on (`SYSTEMS`: the squadron,
   capital fighters, fleet battle bombers, rival pilots), each `built: false` today.
   `rankPerks(rank)` folds every live part up to the rank, a later rank's value replacing an earlier one's (Major's 20%
-  replaces Sergeant's 10%); a waiting part brings nothing. `shipStats` carries `rank` and `perks` for the side flown
+  replaces Sergeant's 10%); a waiting part brings nothing. `shipStats` carries `perks` for the side flown
   (none unaligned), so a perk applies only flying for its side and is kept with its standing when you switch away and
   back. No part has an effect on your own ship's hull, shield, damage or speed (tested).
 - **The seam for waiting perks.** A PR that builds a system sets its `SYSTEMS` entry `built: true` and reads the
@@ -133,10 +133,24 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   any arrival does. It now arrives elite at the wing's odds (lifted by your rank): `frontWing` takes the average over
   the arrival, `eliteCount` wingmen each landing `ELITE_WING_FIRE` = 1.75 times a plain wingman's share. That figure
   is measured in the sim as `WING_FIRE` was (a wing of three forced plain or elite, both playable sides, sectors 4 and
-  12, five seeds, the wave phase: 1.64 to 1.87; every wingman alive throughout). An elite arrival is fewer ships, so
-  it draws less fire off you and lands a little less in all: in the harness the elites make a front line slightly
-  harder, not easier, and Corporal's lift makes it a little harder again. The front-line bands are measured at every
-  rank the harness can tell apart (Recruit, and Corporal and above), both sides, wings of two and four; every band
-  holds and none was loosened. At sector 12 the tightest is the Compact against the Hegemony, kill time 1.992× to
-  1.997× (the ceiling 2.0×), gunned 0.991× to 1.017×. No other live perk changes a fight: costs aboard, paint and
-  routes are not in the curve. The beacon's wing, a consumable, was never in the harness.
+  12, five seeds, the wave phase: 1.64 to 1.87; every wingman alive throughout). `sectorWaves`, `wavesOf` and
+  `armedCost` take the rank's `lift`. The front-line bands are measured at every rank the harness can tell apart
+  (Recruit, and Corporal and above), both sides, wings of two and four; the side gear and side abilities, which need
+  rank 1 or more, are measured at the lift of the rank that sells them.
+- **For the owner: by the harness, Corporal's perk makes a front line a little harder, not easier.** An elite arrival
+  is half as many ships, each landing 1.75 times a plain one: with a wing of two or four that is less fire and fewer
+  ships drawing raiders off you (a wing of three lands a little more). The elites' extra hull, which keeps them alive
+  longer under fire, is not in the model; in the measured waves every wingman lived anyway. So "more often elites"
+  reads as better allies on screen (kitted, tougher, strobing) but costs a little in the curve. The perk is built as
+  the spec words it; whether elites should come without halving the arrival for a rank's lift is the owner's call
+  (see the backlog).
+- *(Ruling, from the harness: the front line resized, no band loosened)* Counting the elites, and Corporal's lift on
+  the gear-fitted pilots, broke two bands the owner set: the Compact with the beam carbine at sector 12's kill-time
+  ceiling (2.00×) and the Hegemony with the mass driver at sector 12's attrition ceiling (1.53×, against 1.5×). The
+  front line is resized, both numbers PR 3's builder's: **`FRONT_BASE` 0.06 → 0.03** (a front line's waves 1.09× to
+  1.15× a solo sector's, from 1.12× to 1.18×) and **the field's base room 1 → 0** (`FRONT_FIELD_BASE` removed: the
+  field holds `FRONT_FIELD` = 1 more a wingman, so a wing of four meets up to 12 at once, `MAX_FIELD`). Halving the
+  waves' base alone moved sector 12 little (its waves are rounded and near the curve's top); the field's base did the
+  rest. After it, every band in tests/curve.test.js holds. Across the front lines measured (every pilot, gear and
+  ability fit, rank and wing), sector 12's worst attrition is 1.43×, worst kill time 1.97× and lowest gunned 0.903×;
+  a front line still pays 0.96× to 1.11× a solo sector's credits; the step into the first border holds.

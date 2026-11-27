@@ -6,9 +6,9 @@ import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refus
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
-import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
+import { SIDES, SIDE_IDS, standingRank, standingText } from '../sim/sides.js';
 import { warCard } from './warmodel.js';
-import { RANKS, comingWith, rankWith } from '../sim/ranks.js';
+import { RANKS, comingWith } from '../sim/ranks.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -26,7 +26,7 @@ const LOCKED = Object.freeze({ owned: false, purchase: null, price: null, afford
  * the side's items it `unlocks` (its gear and abilities of that rank).
  */
 function ladderOf(progress, id) {
-  const held = rankWith(progress, id);
+  const held = standingRank(standingOf(progress, id));
   return RANKS.map(({ rank, title, at, parts }) => ({
     rank, title, at, earned: rank <= held,
     perks: parts.map((p) => ({ text: p.text, coming: comingWith(p) })),

@@ -7,7 +7,7 @@
 // `needs`; until that system's `built` is true here it brings nothing and the Shop lists it as coming. A PR that
 // builds the system switches it on here and reads the part's effect where it applies: that is the whole seam.
 // No part touches your own ship's damage or toughness: rank strengthens the ships around you, never yours.
-import { RANK_TITLES, STANDING_RANKS, standingRank } from './sides.js';
+import { RANK_TITLES, STANDING_RANKS } from './sides.js';
 
 /** The systems a waiting perk leans on: whether each is built, and its name as the Shop says it ("coming with …"). */
 export const SYSTEMS = Object.freeze({
@@ -72,9 +72,3 @@ export function rankPerks(rank) {
   for (const r of RANKS.slice(0, rank)) for (const p of r.parts) if (comingWith(p) === null) Object.assign(out, p.effect);
   return out;
 }
-
-/** The rank you hold with `side` in `progress` (0 unaligned; see progress.js standingOf, which this mirrors so the two modules need not import each other). */
-export const rankWith = (progress, side) => (side && Object.hasOwn(progress.standing, side) ? standingRank(progress.standing[side].points) : 0);
-
-/** The perks you have flying for `side` (null: unaligned, none). */
-export const sidePerks = (progress, side) => rankPerks(rankWith(progress, side));

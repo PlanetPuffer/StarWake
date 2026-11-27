@@ -9,7 +9,7 @@ import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL,
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
 import { SIDES, SIDE_IDS, standingRank } from './sides.js';
-import { rankWith, sidePerks } from './ranks.js';
+import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
 
@@ -585,7 +585,8 @@ export function shipStats(progress, id = progress.ship) {
   const reach = trait('longreach')?.reach ?? 1;
   const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster');
   const record = {
-    id, seed: progress.shipSeed, side: progress.side, rank: rankWith(progress, progress.side), perks: sidePerks(progress, progress.side),
+    id, seed: progress.shipSeed, side: progress.side,
+    perks: rankPerks(standingRank(standingOf(progress, progress.side))), // the rank perks of the side flown (none unaligned: see ranks.js)
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),
     boostRefill: 1,
     hull: s.hull * lift('hull'), shield: s.shield * lift('plating'), shieldDelay: 0,

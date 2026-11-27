@@ -159,10 +159,9 @@ export function pendingRefit(run, sim, progress) {
 
 /**
  * A change of ship's quote, to ship `id`: its `price`, the full repair of the ship you leave at this landing's rates
- * (what its missing hull would cost, see repairQuote) and SWAP_FEE times the landing factor (none for a Major and above:
- * see ranks.js); and the `reason` it is
- * refused, or null: 'ship' for a ship you do not own or the one flown, 'swapped' once the ship has changed on this
- * landing, 'credits' short of the whole price (it is never paid in part).
+ * (what its missing hull would cost, see repairQuote) and SWAP_FEE times the landing factor (none for a Major and
+ * above: see ranks.js); and the `reason` it is refused, or null: 'ship' for a ship you do not own or the one flown,
+ * 'swapped' once the ship has changed on this landing, 'credits' short of the whole price (it is never paid in part).
  */
 export function swapQuote(run, sim, progress, id) {
   const price = repairQuote(run, sim, progress).toFull + (sim.ship.perks.changeFee ? Math.round(SWAP_FEE * factorOf(sim)) : 0);

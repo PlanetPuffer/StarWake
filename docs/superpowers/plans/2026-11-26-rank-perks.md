@@ -10,12 +10,11 @@ Spec: `docs/superpowers/specs/2026-11-26-rank-perks-design.md` (with #165's "You
   the live parts' effects of every rank reached, a later rank's value replacing an earlier one's (Major's 20%
   replacing Sergeant's 10%). Switching a waiting part on is one line in `SYSTEMS` plus reading its effect where it
   applies: that is the seam.
-- `shipStats` carries `rank` and `perks` for the side flown (none unaligned), so the sim, the look and the dock read
+- `shipStats` carries `perks` for the side flown (none unaligned), so the sim, the look and the dock read
   them from the ship record; `routeCards(run, perks)` takes them from the caller.
-- Built now: rank 1 (ally elite odds), rank 2 and 5's discount (landing factor), rank 6's dress paint and marking
+- Built now: rank 1 (ally elite odds), rank 2 and 5's discount (landing factor) and rank 5's no fee on a ship change, rank 6's dress paint and marking
   (`wornPalette`'s dress, `playerLook`), rank 7 (an extra route card in your own territory, its own stream).
-- Waiting: rank 3, 4, 8, 9, 10 (squadron, pilots, capital fighters, bombers, rivals), rank 5's no flat fee (landing
-  PR 2's ship change: not on main), rank 6's squads a tier better.
+- Waiting: rank 3, 4, 8, 9, 10 (squadron, pilots, capital fighters, bombers, rivals), rank 6's squads a tier better.
 
 ## Steps (test first each)
 

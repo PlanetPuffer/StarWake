@@ -265,9 +265,10 @@ function withLoneElite(rng, groups) {
 
 /**
  * A front line's waves (your territory, see territory.js) are a bigger battle: 1 + FRONT_BASE + FRONT_STEP for each
- * wingman times a solo sector's, so the more of your side fights, the bigger the battle.
+ * wingman times a solo sector's, so the more of your side fights, the bigger the battle. (FRONT_BASE was 0.06 until the
+ * harness counted the wing's elites: see the rank perks design, "Built".)
  */
-export const FRONT_BASE = 0.06;
+export const FRONT_BASE = 0.03;
 export const FRONT_STEP = 0.03;
 /** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
 export const BORDER_SHARE = 0.3;

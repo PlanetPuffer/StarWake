@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { BORDER_FROM, FRONT_FIELD, FRONT_FIELD_BASE, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom, territoryMap } from '../src/sim/territory.js';
+import { BORDER_FROM, FRONT_FIELD, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom, territoryMap } from '../src/sim/territory.js';
 import { LINE_END } from '../src/sim/campaign.js';
 
 const draws = (side, n = 4000, sector = BORDER_FROM) => Array.from({ length: n }, (_, seed) => drawTerritory(createRng(seed), side, sector));
@@ -104,8 +104,8 @@ test('a territory drawn at a line: the same three draws, more front line pushed 
   assert.ok(!Array.from({ length: 400 }, (_, seed) => drawTerritory(createRng(seed), null, BORDER_FROM, -LINE_END)).some((t) => t.kind === 'yours'), 'unaligned holds none at any line');
 });
 
-test("a front line's field holds FRONT_FIELD_BASE more and FRONT_FIELD a wingman, a border's BORDER_FIELD more, any other sector's none", () => {
-  assert.equal(fieldRoom({ kind: 'yours', sides: ['hegemony'], wing: 3 }), FRONT_FIELD_BASE + 3 * FRONT_FIELD);
+test("a front line's field holds FRONT_FIELD more a wingman, a border's BORDER_FIELD more, any other sector's none", () => {
+  assert.equal(fieldRoom({ kind: 'yours', sides: ['hegemony'], wing: 3 }), 3 * FRONT_FIELD);
   assert.ok(fieldRoom({ kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 }) > 0);
   assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'], wing: 0 }), 0);
   assert.equal(fieldRoom({ kind: 'open', sides: ['rogue'], wing: 0 }), 0);
