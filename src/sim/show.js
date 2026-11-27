@@ -13,6 +13,7 @@ import { planKit } from './kits.js';
 import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { OPENING, showControls } from './showpilot.js';
+import { ownSide } from './sides.js';
 
 export { OPENING };
 export const SHOW_LOOP = 40;   // a show restarts from its seed this often…
@@ -31,10 +32,10 @@ const RUN_IN = [90, 420];      // over a ground entry the stand-in starts this h
 const BROOD_SPREAD = 8;        // a brood of spores is staged this far apart, as freshly burst
 const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this far behind the group it guards
 /**
- * The encounters that guard others, and the group each is staged behind to guard: a shield drone a dart pack, a pulse
- * drone a gunboat (it screens only ships it can keep up with, so never darts).
+ * The encounters that guard others, and the group each is staged behind to guard: a shield drone and an Aegis a dart
+ * pack, a pulse drone a gunboat (it screens only ships it can keep up with, so never darts).
  */
-const ESCORTS = Object.freeze({ shielder: 'dart', pulsedrone: 'gunboat' });
+const ESCORTS = Object.freeze({ shielder: 'dart', aegis: 'dart', pulsedrone: 'gunboat' });
 /** The drops staged past an encounter that hunts them (a scavenger), BAIT_GAP beyond it and BAIT_SPREAD apart. */
 const BAIT = Object.freeze({ scavenger: Object.freeze(['credits', 'hull', 'credits']) });
 const BAIT_GAP = 60;
@@ -107,9 +108,12 @@ export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
   const onGround = section === 'Ground';
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
+  // A side-unique role's escort flies for its side, as its own side's waves would hold it; and the stand-in, if it
+  // flies for that side, flies unaligned, so the two still fight.
+  const own = ownSide(id);
   const sim = createSim({
-    seed: hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship,
-    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks },
+    seed: hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: own && ship.side === own ? { ...ship, side: null } : ship,
+    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks }, ...(own ? { raiders: own } : {}),
   });
   let bossFloor = null;
   if (onGround) {

@@ -8,6 +8,7 @@ import { SATELLITE_DESIGNS } from '../src/gen/satellites.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { designLooks, encounterVariants } from '../src/sim/encountervariants.js';
+import { KITS } from '../src/sim/kits.js';
 
 const SHIPS = ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids;
 const BOSSES = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
@@ -43,7 +44,7 @@ test("a role's variants are its designs, each built by its look", () => {
 });
 
 test("a Ship's elites follow its designs, only once one is met", () => {
-  for (const id of SHIPS) {
+  for (const id of SHIPS.filter((s) => Object.hasOwn(KITS, s))) {
     const plain = encounterVariants(id, {});
     assert.ok(plain.every((v) => !v.elite), `${id}: an elite before one is met`);
     const met = encounterVariants(id, { [id]: 2 });

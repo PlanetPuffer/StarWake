@@ -78,6 +78,15 @@ export function fireKind(side, role) {
   return BLASTERS.has(role) ? 'explosive' : 'kinetic';
 }
 
+/**
+ * The side-unique roles (§2, "Side-unique roles"), each with the one side that flies it: shared types are built by
+ * every side, these by theirs alone.
+ */
+export const OWN_SIDE = Object.freeze({ aegis: 'compact' });
+
+/** The side that alone flies `role`, or null for a role any side may build. */
+export const ownSide = (role) => (Object.hasOwn(OWN_SIDE, role) ? OWN_SIDE[role] : null);
+
 /** The share of a Compact role's hull that becomes shield (see leanRole). */
 export const SHIELD_SHARE = 0.25;
 

@@ -1,11 +1,11 @@
-// Glowing lines drawn fresh each frame: a sniper's aim line (red, brightening as it charges, blinking once it
-// locks), a shield drone's tether to each ship it wards (blue), and a swept beam (a dreadnought's, each of a prism's fan:
-// its red charge line, then a wide red-orange glow round a hot core while it sweeps), your tractor clamp's beam to
-// the ship it holds (amber), and your barrier's wall and aegis bubbles as rings (azure). One instanced open tube,
-// scaled per line.
+// Glowing lines drawn fresh each frame: a lance's aim line (a sniper's, an Aegis's: red, brightening as it charges,
+// blinking once it locks), a warder's tether (a shield drone's, an Aegis's) to each ship it wards (blue), and a swept
+// beam (a dreadnought's, each of a prism's fan: its red charge line, then a wide red-orange glow round a hot core
+// while it sweeps), your tractor clamp's beam to the ship it holds (amber), and your barrier's wall and aegis bubbles
+// as rings (azure). One instanced open tube, scaled per line.
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
-import { RAIL } from '../sim/ai.js';
+import { RAIL, ROLE_STATS } from '../sim/ai.js';
 import { BEAMS } from '../sim/boss.js';
 
 const AIM = new THREE.Color(1.6, 0.18, 0.12);
@@ -113,8 +113,8 @@ export function abilityLines(lines, sim, poseOf) {
 }
 
 /**
- * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
- * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, each beam of a
+ * The raiders' lines for this frame into `lines` (anything with add()): each aiming lance's line (a sniper's, an Aegis's) from its barrel
+ * along its aim to where its beam would stop, a tether from each warder (a shield drone, an Aegis) to every ship it wards, each beam of a
  * swept beam's fan (see beam.js: a dreadnought's, a prism's) from its emitter along its aim to where it stops, a beam
  * tower's aiming line (blinking once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked
  * aim (blinking) through its lock, and a beam from each standing pylon of a ringfort to its core, flickering.
@@ -123,7 +123,7 @@ export function abilityLines(lines, sim, poseOf) {
 export function raiderLines(lines, sim, poseOf, time) {
   for (const e of sim.enemies) {
     if (!e.alive) continue;
-    if (e.role === 'sniper' && e.ai.mode === 'aim') {
+    if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') {
       const pose = poseOf(e), g = e.plan.guns[0];
       _from.set(g[0], g[1], g[2]).applyQuaternion(pose.quaternion).add(pose.position);
       _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
@@ -162,8 +162,8 @@ export function raiderLines(lines, sim, poseOf, time) {
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.55 + 0.45 * Math.sin(time * 40)), CHARGE_WIDTH);
     }
     if (e.role === 'pylon') lines.add(poseOf(e).position, poseOf(e.mount.host).position, _color.copy(PYLON_BEAM).multiplyScalar(0.75 + 0.25 * Math.sin(time * 7 + e.id)), PYLON_WIDTH);
-    const drone = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);
-    if (drone) lines.add(poseOf(drone).position, poseOf(e).position, TETHER, TETHER_WIDTH);
+    const warder = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);
+    if (warder) lines.add(poseOf(warder).position, poseOf(e).position, TETHER, TETHER_WIDTH);
   }
 }
 

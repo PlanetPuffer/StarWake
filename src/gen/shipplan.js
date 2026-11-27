@@ -15,6 +15,7 @@ export const ROLE_RADIUS = {
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
+  aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
@@ -2505,6 +2506,21 @@ function sawDesign(r) {
 }
 
 /**
+ * An Aegis's shield ring, its axis (+Y) along its mount's normal (the Aegis's spine): an accent band lit inside by a
+ * glowing one, with four emitter nodes glowing round it. The world turns it slowly on its mount.
+ */
+function aegisRingDesign() {
+  const parts = [
+    part('ring', 'ring', [2, 2, 0.14], [0, 0, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('ring', 'ring', [1.8, 1.8, 0.06], [0, 0, 0], { rot: UPRIGHT, material: 'glow' }),
+    part('node', 'box', [0.22, 0.2, 0.22], [1, 0, 0], { mirror: true, material: 'glow' }),
+    part('node', 'box', [0.22, 0.2, 0.22], [0, 0, 1], { material: 'glow' }),
+    part('node', 'box', [0.22, 0.2, 0.22], [0, 0, -1], { material: 'glow' }),
+  ];
+  return { design: 'halo', parts, engines: [], guns: [] };
+}
+
+/**
  * A jammable gear, its axis (+Y) out along its mount's normal: a toothed wheel of dark iron on a collar, its hub
  * glowing (sparking as it jams; see the view). A spur gear is a solid wheel with square teeth; a spoked one is a rim on
  * four spokes, its teeth longer.
@@ -2532,7 +2548,7 @@ const DESIGNS = {
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
-  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign], buzzsaw: [buzzsawDesign], buzzblade: [sawDesign],
+  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign], buzzsaw: [buzzsawDesign], buzzblade: [sawDesign], aegisring: [aegisRingDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],

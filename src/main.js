@@ -81,6 +81,7 @@ const DEBUG_KEYS = [
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
+  ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['Shift+H', "Warp in a Meridian carrier (a capital ship) of your side's ahead, broadside, crawling across your view: fly into one of its bays at anything short of boost to land"],
   ['Shift+X', 'A fleet exchange: in a battle-size sector, a Compact and a Hegemony carrier ahead trade broadsides (bars at 15%); shoot the exposed core to finish one'],
@@ -714,7 +715,7 @@ function spawnAhead(role) {
 // With Shift; plain 1–3 pick a secondary.
 const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
-  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw',
+  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis',
 };
 
 /** Debug: a boss of `role` ahead, unless a boss already flies. */

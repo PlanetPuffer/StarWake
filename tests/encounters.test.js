@@ -5,20 +5,21 @@ import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, isEncounter } from '../sr
 import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfacts.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
-import { ROLE_STATS, SHOAL_SIZE } from '../src/sim/ai.js';
+import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
-import { WARD_FACTOR, targetKinds } from '../src/sim/world.js';
+import { targetKinds } from '../src/sim/world.js';
 import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 43, in six sections, each once', () => {
+test('the encounters are 44, in six sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 43);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 43);
+  assert.equal(ENCOUNTER_IDS.length, 44);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 44);
   const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
+  assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'aegis']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
   assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);

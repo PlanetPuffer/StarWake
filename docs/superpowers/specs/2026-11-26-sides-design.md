@@ -707,3 +707,73 @@ The last three rungs of each side's ladder, on #155's pattern: an item of kind `
     its gains are about three times the Compact's while the rungs pass the parity test as ratios. The Compact's three
     carry their weight where the harness does not look: the bubbles on the wing, the Needles' screen over the wing,
     a wall raised as a volley comes. The owner's options are as #155's backlog lists them.
+### PR 5a: the Aegis (§2, side-unique roles)
+
+The Compact's own frigate, the first of the side-unique roles. Plan: `docs/superpowers/plans/2026-11-28-sides-aegis.md`.
+
+- **Who flies it.** `sides.js` `OWN_SIDE` names each side-unique role's one side (`ownSide(role)`); the Aegis is the
+  Compact's. An Aegis is always the Compact's ship, in the Compact's kit, paint and lean, whoever the sector's raiders
+  are (a debug spawn, a show), and `planSideShip` refuses to build it for any other side.
+- **The spawn rule, written against the groups' sides (rebased onto territory, PR 3).** `run.js` `OWN_ROLES` gives
+  each its share and first sector. `waveSides(territory)` says which sides fly a sector's raider groups and in what
+  share (a holder alone, or on a border 1 − `BORDER_SHARE` and `BORDER_SHARE`); `roleMix(s, env, growth, sides)` adds
+  each side-unique role at its share times its side's share, taken from the heavier raiders' (never the darts' or
+  strafers', so the creatures' room is untouched); and `planWaves` gives such a group its own side, not one drawn from
+  `sideRng` (the draw is skipped for it). So a Compact-held sector, a Compact attack on your front line and a border
+  with the Compact bring it; a Hegemony or rogue sector, a rogue raid, a relay's extra group and a sim with no territory
+  never do. Where the Compact flies none, the plans are exactly as before.
+- **The odds (my ruling, tuned to the bands).** From **sector 8**, a share of **0.015** of a Compact space wave's mix,
+  `WAVE_CAP` 1 (one a wave at most) and `WAVE_WEIGHT` 2. About one Compact wave in twelve holds one (on a border, three
+  tenths as many). It was to come from sector 7 at 0.025; before the territory rebase sector 7's step from 6 left no
+  room (the "no wall" band, 8%), and the Hegemony's mass driver against Compact raiders sat 1.485× in sector 12
+  against the 1.5× band without it, so the share and the Aegis's numbers came down until both held. No band was
+  loosened.
+- **Space waves only (my ruling).** `surfaceMix` passes no side, so a planet's surface never brings one (backlog).
+- **Its numbers.** A light frigate of hull 75 and shield 25 (100 together, a little over the missile frigate's 90),
+  points 350; its flight a slow frigate's (max speed 70). Its ring (`aegisring`) is a breakable part of hull 50, no
+  shield, 100 points; it is not a guard, so losing it tears nothing off the hull. Type colour green, as the shield
+  drone's: a ship to kill first.
+- **The ward, the shield drone's own (built on, not copied).** A role's `ward` (`{ radius, takes, from }`) is now
+  data: the shield drone's is `{ radius: WARD_RADIUS 70, takes: WARD_FACTOR 0.25 }`, the Aegis's `{ radius 150, takes
+  0.1, from: 'aegisring' }`. The world's one `ward()` serves both: each step a live, unstunned warder wards every
+  other ship of its own side in its radius that no warder has taken yet, and one with a `from` wards only while a part
+  of that role stands (as `shieldFrom`'s pylons refill a core). A warded ship takes its warder's `takes` of every hit
+  (`wardTakes`). `WARD_RADIUS` and `WARD_FACTOR` moved to `ai.js` with the data.
+- **No warder is warded, nor a warder's own parts (my ruling, from the review).** So an Aegis's ring takes every shot
+  in full, and an Aegis and a shield drone side by side each stand bare: there is always a target to kill first. Two
+  shield drones once warded each other; they no longer do.
+- **Its station (my ruling).** The shield drone's pick generalised (`shelter`): it sits `AEGIS_GAP` 60 beyond the ally
+  with most others about it, its ward over them, and with no ally it keeps `AEGIS_ALONE` 450 from you, inside its
+  lance's reach. A shelterer never counts another warder as a ship to shelter, and shelters only its own side (the
+  shield drone, too, now picks only its own side's ships to sit by: before, it could sit by a creature group it could
+  never ward).
+- **The lance, the sniper's own.** A role's `lance` (`{ aim, lock, range, reach, damage, rest }`) is data; the
+  sniper's is its old numbers (`SNIPER_LANCE`), and one `lancer` aims, charges, locks and fires for both, with the
+  world's `traceAim` and `fireSnipe` reading the role's lance. The Aegis's: aims 2.2 s (the last 0.5 locked), reach
+  650, range 800, damage 30, then 6–8 s before the next. Its muzzle is at its nose, so the beam runs along its spine.
+  It cues (`snipe`) as a sniper does; a stun loses the charge. It aims at you only (it is not a quarry role), and
+  never while you fly for its own side, but its beam hurts every foe on its line, as the sniper's does. Its draws (its
+  first wait, each rest) are on the sim's own stream as the sniper's are: they happen only once an Aegis is on the
+  field, which already changes that stream.
+- **Its look.** `sidekits.js` `aegisFrame`: a long Compact spine (7.2–8 long, under 0.9 wide) with a prow, the lance
+  barrel under the keel to an emitter at the nose, blade wings aft with twin engines and a tower, and four struts
+  holding the ring round its middle, facing along the spine. The ring's design (`halo`, `shipplan.js`) is an accent
+  hoop with glowing nodes, turning about the spine. The Aegis is hit by boxes (its spine and wings), so a shot at its
+  ring meets the ring.
+- **`planRole` (sidekits).** Plans any role: a side-unique one as its side builds it, any other as `planShip` does.
+  The catalogue (encounter facts, variants) and the tests use it.
+- **Encounters.** An entry in Ships after the gunboat (44 encounters), its ring a part ("Shield ring"), found "Only in
+  Compact raids, rarely" from sector 8 in every environment. It carries no kit, so it never flies as a kitted elite
+  and has no elite variants; in an elite twist's wave it is made elite (twice the hull) as every ship there is, a
+  creature included. Its show stages it behind a dart pack to shelter, the darts flying for the Compact; a stand-in that
+  flies for the Compact flies unaligned there, so the two still fight.
+- **The HUD and the lines.** Its charge is a danger arrow and its aim line draws as a sniper's (both now read any
+  role with a `lance`); its tether to each ship it wards is the shield drone's. A warded target's bracket line reads
+  `WARDED · AEGIS` (or `WARDED · SHIELD DRONE`), after its kit line if it has one.
+- **Debug key Shift+Y** spawns an Aegis ahead: the Compact's whoever the raiders are, so an ally while you fly for
+  the Compact (it shelters nothing of yours, as wingmen are not in its ward, and never aims at you).
+- **The harness.** `THREAT.aegis` is its lance as a beam (damage over aim plus mean rest, half landing); `sideOf`
+  gives a side-unique role its own side; `sectorWaves` plans with the territory, as the world does. The ward is
+  modelled as the player killing the Aegis (or its ring) first, adding no work. Every band holds for both playable
+  sides over the territory map, unchanged; at sector 12, maxed, the thinnest gunned floor is 0.914× (the band 0.9×)
+  and the highest kill time 1.993× (the band 2×).

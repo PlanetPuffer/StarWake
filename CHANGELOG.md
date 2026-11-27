@@ -49,6 +49,10 @@ All notable changes to Starwake are recorded here. The format follows
   effect at the next sector, or when you land in a bay, but they no longer
   change the loadout you launch with next time; set that in the hangar between
   runs.
+- **A shield drone keeps to its own side's ships,** sitting only by ships it can
+  ward (before, it could sit by a creature group it never sheltered), and two
+  shield drones side by side no longer ward each other. A given seed's fights
+  with a shield drone and creatures change.
 - **Spores, mimics, barbshells and jellies hunt every ship of another side,**
   not only you. Each still goes for you first when you are about as near, but a
   raider beside it may draw it off: a spore homes on a raider and pops on it, a
@@ -329,6 +333,18 @@ All notable changes to Starwake are recorded here. The format follows
 - **Mastery goes to the ship that flew each sector.** A sector's mastery goes to
   the ship flying as it ended, and the run summary shows a mastery line for each
   ship that gained some. Standing is unchanged.
+- **The Aegis, the Compact's own frigate.** From sector 8 the Compact's waves
+  may bring one, now and then, in its space, on a border it shares or in its
+  attack on your front line (never more than one a wave; no other side flies it).
+  It is a long spine with a shield ring round its middle: while the ring stands,
+  the Compact ships near it take a tenth of the damage, a blue tether to each.
+  It keeps among them and charges a lance along its spine at you, its aim line
+  showing and its arrow warning, as a sniper's does; the beam hurts whatever it
+  crosses. Shoot the ring off (100 points) or kill the Aegis (350) to drop the
+  shelter; a stun loses its charge. It has its Encounters entry and show, and
+  debug key Shift+Y spawns one. A given seed's Compact waves from sector 8 change.
+- **A warded target says so:** the line under its bracket reads WARDED and what
+  wards it (an Aegis, or a shield drone).
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; then

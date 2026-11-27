@@ -855,3 +855,14 @@ it), and add new deferred findings here in the PR that defers them.
   the bench build. Also check in Firefox that binding Space to the focused action does not re-enter waiting (the
   keyup is swallowed for this; only Chromium was tried), and that focus lands on the first action on opening and back
   on the Controls button on closing.
+
+## Sides, PR 5a (the Aegis)
+
+- Owner to look at the Aegis on the bench build (debug key Shift+Y, flying unaligned or for the Hegemony; or its
+  Encounters show): its spine, ring and wings in the Compact's paint, the ring turning, the aim line from its muzzle,
+  the tethers to the ships it wards and the WARDED line under a warded target. No browser was used to build it.
+- The ward's tether is drawn from the Aegis's centre, not from its ring.
+- The ward is not in the harness: the model's pilot kills the Aegis (or its ring) first, so the ships it shelters cost
+  what they always did. A pilot who leaves it standing pays about ten times as much for the ships within 150 of it.
+- Surface waves never bring an Aegis: `surfaceMix` passes no side. If the Compact should defend its worlds with one,
+  give surfaceMix the wave's side.

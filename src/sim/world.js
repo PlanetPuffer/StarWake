@@ -28,7 +28,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
-import { ROGUE_BOUNTY, ROGUE_RINGS, classFor, fireKind, hostile, leanRole } from './sides.js';
+import { ROGUE_BOUNTY, ROGUE_RINGS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
 import { MAX_FIELD_ROOM, fieldRoom } from './territory.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, cutPlan, wreckClass } from './wreck.js';
@@ -38,7 +38,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, VEIL_EXPOSE, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -130,7 +130,7 @@ export const GATE_CLEAR = 60;
  * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
  */
 export const POINTS = Object.freeze({
-  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
+  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
@@ -273,8 +273,7 @@ const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 2.5 }
 const isLob = (o) => o.kind === 'glob' && o.blast > 0;
 const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
 const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
-export const SNIPE_DAMAGE = 30; // a sniper's beam (times the sector's damage scale)…
-const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
+const SNIPE_BEAM = 1.5;        // a lance's beam (a sniper's, an Aegis's) hits a ship within its radius plus this of the line
 const RAIL_SHOVE = 40;         // a rail shot shoves the player it hurts this fast along its line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
@@ -326,7 +325,6 @@ export const DECOY_LIFT = 3;    // over a surface it is held at least this high 
 const DECOY_RADIUS = 1;         // a missile homing on it goes off this close (plus MISSILE_FUSE)
 const _rel0 = new Vector3(), _rel1 = new Vector3(), ORIGIN = new Vector3(); // flareOn's paths, relative to a flare's
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
-export const WARD_FACTOR = 0.25; // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
 const BOSS_BODY = 120;         // …and this far beyond a body's heat
@@ -654,7 +652,8 @@ export function createSim({
       jam: 0, // seconds a gear has left jammed (see jamGear)
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
-      wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
+      wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
+      wardTakes: 1,   // …and the share of the damage it takes (see ward)
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
@@ -2528,21 +2527,21 @@ export function createSim({
   /**
    * An enemy of `role` at `pos`, facing `quaternion` (or the player), in its look (see spawnEnemy). A creature wears
    * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden; a
-   * veiled one (a veilwing) starts hidden and flies. A creature is the Bloom's, any other role `side`'s (the holder's,
-   * `raiders`, unless given), its toughness leaned as that side builds it (see sides.js leanRole); a `fenced` one (see
-   * makeShip) keeps its role's own. A rogue wears `rings` bounty rings (ROGUE_RINGS: a plain rogue's unless given), but
-   * a fenced one none: it carries no bounty (see destroy).
+   * veiled one (a veilwing) starts hidden and flies. A creature is the Bloom's, a side-unique role its own side's (see
+   * sides.js ownSide), any other role `side`'s (the holder's, `raiders`, unless given), its toughness leaned as that
+   * side builds it (see sides.js leanRole); a `fenced` one (see makeShip) keeps its role's own. A rogue wears `rings`
+   * bounty rings (ROGUE_RINGS: a plain rogue's unless given), but a fenced one none: it carries no bounty (see destroy).
    */
   function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings = ROGUE_RINGS.plain } = {}) {
-    const side = isCreature(role) ? 'bloom' : given ?? raiders;
+    const side = isCreature(role) ? 'bloom' : ownSide(role) ?? given ?? raiders;
     const stats = fenced ? ROLE_STATS[role] : { ...ROLE_STATS[role], ...leanRole(side, ROLE_STATS[role]) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
     // A raider role wears its side's look; in a bare sim (the Encounters catalogue's show, which still draws the roles'
-    // own designs) its role's own.
-    const built = !bare && SIDE_ROLES.has(role);
+    // own designs) its role's own. A side-unique role has no look but its side's.
+    const built = (!bare && SIDE_ROLES.has(role)) || ownSide(role) !== null;
     const shipPlan = built ? planSideShip(looks, role, side, { bounty: fenced ? 0 : rings }) : planShip(looks, role);
     const palette = built ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
@@ -3036,10 +3035,10 @@ export function createSim({
     const mult = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, ship.class) };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
     const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
-    const warded = ship.wardedBy !== null;
+    const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
-    const dealt = amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost;
+    const dealt = amount * ship.wardTakes * (armoured ? BOSS_ARMOR : 1) * shelled * boost;
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const r = applyDamage(ship.dmg, passed, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -3883,21 +3882,26 @@ export function createSim({
     });
   }
 
-  /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk, prop or body on it. */
+  /**
+   * Where an aiming lance's line runs to (a sniper's, an Aegis's: its role's `lance`): its range along its aim, or the
+   * first rock, hulk, prop or body on it.
+   */
   function traceAim(ship) {
+    const { range } = ROLE_STATS[ship.role].lance;
     muzzle(ship, 0, _from);
-    _to.copy(ship.ai.aim).multiplyScalar(SNIPE_RANGE).add(_from);
-    ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : SNIPE_RANGE;
+    _to.copy(ship.ai.aim).multiplyScalar(range).add(_from);
+    ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : range;
   }
 
   /**
-   * A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting
-   * every foe on it (see foesOf), of its side's kind; with a charge in its kit's lance, the lance fires along the aim instead.
+   * A lance's beam (a sniper's, an Aegis's) along its locked aim, stopped by rocks, hulks, props and bodies (which it
+   * does not cut), hurting every foe on it (see foesOf) its lance's damage, of its side's kind; with a charge in its
+   * kit's lance (a sniper's), the kit's lance fires along the aim instead.
    */
   function fireSnipe(ship) {
-    const lance = actItem(ship);
+    const lance = actItem(ship), spec = ROLE_STATS[ship.role].lance;
     if (lance) {
-      fireLance(ship, { ...lance.stats, range: SNIPE_RANGE }, kindOf('lance'), 0, ship.ai.aim); // no farther than its aim line
+      fireLance(ship, { ...lance.stats, range: spec.range }, kindOf('lance'), 0, ship.ai.aim); // no farther than its aim line
       spendCharge(lance);
       kitFired(ship);
       return;
@@ -3907,7 +3911,7 @@ export function createSim({
     const hits = [];
     for (const e of foesOf('enemy', firesFor(ship))) {
       const t = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + SNIPE_BEAM);
-      if (t !== null) hits.push({ ship: e, amount: SNIPE_DAMAGE * sim.difficulty.damage, at: _from.clone().lerp(_to, t), from: ship.ai.aim.clone().negate() });
+      if (t !== null) hits.push({ ship: e, amount: spec.damage * sim.difficulty.damage, at: _from.clone().lerp(_to, t), from: ship.ai.aim.clone().negate() });
     }
     strike(hits, null, fireOf(ship), ship.id);
     emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });
@@ -4399,11 +4403,11 @@ export function createSim({
     bite: (ship) => ship.flight.velocity.copy(enemyAim(sim).velocity), // a buzzsaw's saw bites: its dash spent, it holds on at their speed
   };
 
+  /** Whether host `e` has a part of `role` standing; true when no role is named. */
+  const stands = (e, role) => !role || (e.parts ?? []).some((p) => p.alive && p.role === role);
+
   /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
-  const refills = (e) => {
-    const from = ROLE_STATS[e.role].shieldFrom;
-    return !from || e.parts.some((p) => p.alive && p.role === from);
-  };
+  const refills = (e) => stands(e, ROLE_STATS[e.role].shieldFrom);
 
   /**
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
@@ -4612,18 +4616,27 @@ export function createSim({
   }
 
   /**
-   * Each enemy is warded by the first live, unstunned shield drone of its own side within WARD_RADIUS of it, if any. A
-   * drone that starts to shelter some (none the step before) sends a `ward`.
+   * Each enemy is warded by the first live, unstunned warder (a role with a `ward`: a shield drone, an Aegis) of its own
+   * side within its ward's `radius` of it, if any, taking the ward's `takes` of the damage. No warder is warded (as ai.js
+   * `shelters` never shelters one), nor a warder's own parts. A ward that comes `from` a
+   * part (an Aegis's ring) holds only while a part of that role of its warder's stands. A warder that starts to shelter
+   * some (none the step before) sends a `ward`.
    */
   function ward() {
-    for (const e of sim.enemies) e.wardedBy = null;
+    for (const e of sim.enemies) {
+      e.wardedBy = null;
+      e.wardTakes = 1;
+    }
     for (const d of sim.enemies) {
-      if (d.role !== 'shielder') continue;
+      const w = ROLE_STATS[d.role].ward;
+      if (!w) continue;
       let sheltered = 0;
-      if (d.alive && d.stun <= 0 && !arriving(d)) {
+      if (d.alive && d.stun <= 0 && !arriving(d) && stands(d, w.from)) {
         for (const e of sim.enemies) {
-          if (e !== d && e.side === d.side && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
+          if (e !== d && e.mount?.host !== d && !ROLE_STATS[e.role].ward && e.side === d.side && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null
+            && e.flight.position.distanceTo(d.flight.position) <= w.radius) {
             e.wardedBy = d.id;
+            e.wardTakes = w.takes;
             sheltered++;
           }
         }
@@ -6440,7 +6453,7 @@ export function createSim({
         } else fireEnemy(e, gun);
       }
       if (c.act && e.alive) ACTS[c.act](e, dt);
-      if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
+      if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') traceAim(e);
       if (e.ai?.beam && e.ai.beam.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.ai.stream > 0 && e.alive) traceStream(e);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);

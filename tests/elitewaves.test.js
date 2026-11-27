@@ -6,6 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { CURVE_TOP, ELITE_FROM, advanceRun, createRun, eliteOdds, endRun, foldLeg, mixShift, planWaves } from '../src/sim/run.js';
 import { KITS, planKit } from '../src/sim/kits.js';
+import { ownSide } from '../src/sim/sides.js';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
@@ -240,7 +241,7 @@ function fakeSim() {
 
 test('mergeElites keeps only the ships, by role, with a whole count above 0', () => {
   const ships = ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids;
-  assert.deepEqual([...ships].sort(), Object.keys(KITS).sort(), 'every ship is a kit role');
+  assert.deepEqual(ships.filter((s) => ownSide(s) === null).sort(), Object.keys(KITS).sort(), 'every shared ship is a kit role (a side-unique one flies no elites)');
   assert.deepEqual(mergeElites({ rammer: 2, leech: 1, battery: 1 }), { rammer: 2 });
   assert.deepEqual(mergeElites(null), {});
   assert.deepEqual(mergeElites([1]), {});

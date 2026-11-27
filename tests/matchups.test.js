@@ -2,12 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES, KINDS, effectOf, kindOf, matchupLine, multiplier, structureClass } from '../src/sim/matchups.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS, WARD_FACTOR } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
 import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { BOSS_ARMOR } from '../src/sim/boss.js';
-import { WARD_FACTOR } from '../src/sim/world.js';
 import { Vector3 } from 'three';
 import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
 
@@ -25,7 +24,7 @@ test('every weapon names its kind, and nothing else does', () => {
 
 test('every role has a class, and every breakable structure', () => {
   const want = {
-    light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone'],
+    light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
     armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'broadside', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade'],
     creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland'],
     structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'ringfort', 'ring', 'pylon', 'prism', 'shard'],

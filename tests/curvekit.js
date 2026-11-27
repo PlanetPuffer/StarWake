@@ -11,7 +11,7 @@ import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
-  SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
+  SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, SNIPE_DAMAGE, STRAFER_BURST_TIME,
   STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_ROLES, QUARRY_YOU, PREY_YOU,
 } from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
@@ -19,7 +19,7 @@ import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
-import { classFor, fireKind, leanRole } from '../src/sim/sides.js';
+import { classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
@@ -29,7 +29,7 @@ import { fieldRoom } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import {
   BARB_COUNT, BARB_DAMAGE, BITE_DAMAGE, BROOD, ELITE_HULL, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, FINS_PER_SLOT, LEECH_DRAIN,
-  CLEAR_BONUS, COMBO_MAX, COMBO_WINDOW, ELITE_POINTS, MAX_ENEMIES, POINTS, WING_SHARE, RAKE_DAMAGE, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
+  CLEAR_BONUS, COMBO_MAX, COMBO_WINDOW, ELITE_POINTS, MAX_ENEMIES, POINTS, WING_SHARE, RAKE_DAMAGE, RAMMER_BLAST_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { bossPay } from '../src/sim/bosspay.js';
 
@@ -87,6 +87,9 @@ export const THREAT = Object.freeze({
   veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + RAKE_TIME, 'contact'),     // a rake a pass
   barbshell: at(BARB_COUNT * BARB_DAMAGE, SHELL_EVERY + SHELL_TELL + SHELL_OPEN, 'barb'), // a volley each time it opens
   mimic: at(BITE_DAMAGE, MIMIC_GAP + LUNGE_TIME, 'contact'),                    // a bite a lunge
+  // Aims its spine's lance, then rests. Its ward adds no work: the model's pilot kills the Aegis (or its ring) first,
+  // so the ships it shelters take what they always did.
+  aegis: at(ROLE_STATS.aegis.lance.damage, ROLE_STATS.aegis.lance.aim + mid(ROLE_STATS.aegis.lance.rest), 'beam'),
 });
 
 /** The roles whose damage is their body's (a bite, a nip, a rake, a pop, a grind, a drain): untyped, whoever's they are. */
@@ -283,8 +286,11 @@ const soak = (role, tough, kind, side = null) => {
   return tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, cls));
 };
 
-/** The side `role` in group `g` flies for: a creature the Bloom's, else its group's, else the `raiders`'. */
-const sideOf = (role, g, raiders) => (ROLE_STATS[role].creature ? 'bloom' : g.side ?? raiders);
+/**
+ * The side `role` in group `g` flies for: a creature the Bloom's, a side-unique role its own side's, else its group's,
+ * else the `raiders`'.
+ */
+const sideOf = (role, g, raiders) => (ROLE_STATS[role].creature ? 'bloom' : ownSide(role) ?? g.side ?? raiders);
 
 /**
  * Of a ship's threat, the share that falls on you with `rivals` hostile ships beside it on the field (see rivalsOf): a

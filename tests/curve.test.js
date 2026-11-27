@@ -6,11 +6,11 @@ import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
-  SHOAL_TELL, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU,
+  SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU,
 } from '../src/sim/ai.js';
 import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
-  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
+  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
 import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
@@ -110,6 +110,7 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
     mimic: (BITE_DAMAGE / (MIMIC_GAP + LUNGE_TIME)) * LANDS.contact,
     pulsedrone: (ROLE_STATS.pulsedrone.wave.damage / ROLE_STATS.pulsedrone.pulse.every) * LANDS.ring,
     scavenger: ((ROLE_STATS.scavenger.spew.damage * ROLE_STATS.scavenger.spew.count) / SCAVENGER_SPEW) * LANDS.bolt,
+    aegis: (ROLE_STATS.aegis.lance.damage / (ROLE_STATS.aegis.lance.aim + mid(ROLE_STATS.aegis.lance.rest))) * LANDS.beam,
     buzzsaw: ((BUZZ_CONTACT.damage * (BUZZ_GRIND / BUZZ_CONTACT.rest)) / ((BUZZ_ORBIT - BUZZ_FLOOR) / BUZZ_CLOSE + BUZZ_TELL + BUZZ_DASH)) * LANDS.contact,
   };
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);

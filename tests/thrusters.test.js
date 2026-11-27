@@ -6,13 +6,13 @@ import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { Euler, Quaternion as Q, Vector3 as V } from 'three';
 import { APPENDAGES, BIG_RADIUS } from '../src/gen/thrusters.js';
-import { RAIDER_SIDES, SIDE_ROLES, planSideShip } from '../src/gen/sidekits.js';
+import { RAIDER_SIDES, SIDE_ROLES, planRole, planSideShip } from '../src/gen/sidekits.js';
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i);
 const near = (a, b) => Math.abs(a - b) < 1e-9;
-/** Every plan `role` and `seed` give: its own, and for a shared raider role each side's (sidekits.js). */
+/** Every plan `role` and `seed` give: its own (a side-unique role's its side's), and for a shared raider role each side's (sidekits.js). */
 const plansOf = (role, seed) => [
-  planShip(createRng(seed), role),
+  planRole(createRng(seed), role),
   ...(SIDE_ROLES.has(role) ? RAIDER_SIDES.map((side) => planSideShip(createRng(seed), role, side)) : []),
 ];
 /** The jets of `plan` exhausting along `dir`, with `where` true of their position. */
@@ -138,7 +138,7 @@ test('a sideways push fires the jets on the far side, at the nose and the tail',
 });
 
 test('a turn fires only the jets for its own axis: no retro, and no jet for another axis', () => {
-  const small = Object.keys(ROLE_RADIUS).flatMap((role) => SEEDS.slice(0, 4).map((seed) => planShip(createRng(seed), role)))
+  const small = Object.keys(ROLE_RADIUS).flatMap((role) => SEEDS.slice(0, 4).map((seed) => planRole(createRng(seed), role)))
     .filter((p) => p.thrusters.length > 0 && p.radius < BIG_RADIUS);
   for (const plan of small) for (const [turn, axis] of [['pitch', 0], ['yaw', 1], ['roll', 2]]) {
     const levels = levelsOver({ ...HOLD, [turn]: 1 }, { plan }), at = `${plan.role} (${plan.design}) ${turn}`;
