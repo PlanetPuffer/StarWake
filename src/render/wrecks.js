@@ -13,6 +13,7 @@ const NOSE = 0.85; // where the tapered end closes, past the end centres
 const RIB = 0.95, RIB_WIDTH = 0.12;
 const GREEBLE_BASE = 0.8, GREEBLE_TOP = 0.93, GREEBLE_HALF = 0.2; // keep the corners inside the sphere they sit on
 const HULL_SHADE = new THREE.Color(0x5a6068), RIB_SHADE = new THREE.Color(0x3f444b), GREEBLE_SHADE = new THREE.Color(0x7a7f86);
+const STRIPPED_SHADE = 0.55; // a stripped hulk's panels, this bright: scorched bare metal
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Paint every triangle of a non-indexed geometry `shade`, varied per panel by `rng`. */
@@ -29,8 +30,11 @@ function paint(geometry, shade, rng) {
   return geometry;
 }
 
-/** The parts of one piece, built along +y around its midpoint, then turned onto its axis. */
-function pieceParts(piece, rng) {
+/**
+ * The parts of one piece, built along +y around its midpoint, then turned onto its axis. `stripped` (a Reaver took its
+ * plating, see the sim's stepStrips): its greebles are drawn but left off, so its panels' shades are the whole hulk's.
+ */
+function pieceParts(piece, rng, stripped) {
   const R = piece.radius, n = piece.centers.length;
   const half = piece.centers[0].reduce((s, v, i) => s + (piece.centers[n - 1][i] - v) ** 2, 0) ** 0.5 / 2;
   const ends = half + NOSE * R;
@@ -53,7 +57,9 @@ function pieceParts(piece, rng) {
     normal.set(Math.sin(phi), 0, Math.cos(phi));
     x.crossVectors(normal, UP);
     m.makeBasis(x, normal, UP).setPosition(normal.clone().multiplyScalar(R * GREEBLE_BASE + height / 2).add(new THREE.Vector3(0, -half + at * step, 0)));
-    parts.push(paint(box.applyMatrix4(m), GREEBLE_SHADE, rng));
+    const greeble = paint(box.applyMatrix4(m), GREEBLE_SHADE, rng);
+    if (stripped) greeble.dispose();
+    else parts.push(greeble);
   }
   const first = new THREE.Vector3(...piece.centers[0]), last = new THREE.Vector3(...piece.centers[n - 1]);
   const place = new THREE.Matrix4().compose(
@@ -65,21 +71,42 @@ function pieceParts(piece, rng) {
   return parts;
 }
 
-/** One hulk's hull, ribs and greebles as a single non-indexed geometry with per-panel colours. */
-export function hulkGeometry(wreck) {
+/**
+ * One hulk's hull, ribs and greebles as a single non-indexed geometry with per-panel colours; `stripped`, bare: its
+ * greebles torn off and every panel STRIPPED_SHADE as bright.
+ */
+export function hulkGeometry(wreck, { stripped = false } = {}) {
   const rng = createRng(wreck.seed);
-  const parts = wreck.pieces.flatMap((piece) => pieceParts(piece, rng));
+  const parts = wreck.pieces.flatMap((piece) => pieceParts(piece, rng, stripped));
   const merged = mergeGeometries(parts);
   for (const p of parts) p.dispose();
+  if (stripped) {
+    const c = merged.attributes.color.array;
+    for (let i = 0; i < c.length; i++) c[i] *= STRIPPED_SHADE;
+  }
   return merged;
 }
 
-export function createWrecks(wrecks) {
+/**
+ * The field's derelict hulks, one mesh each; `records` the sim's (its `derelictHulks`, in the same order): `update`
+ * redraws one bare (see hulkGeometry) once its record is stripped.
+ */
+export function createWrecks(wrecks, records = []) {
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, metalness: 0.4 });
   for (const w of wrecks) group.add(new THREE.Mesh(hulkGeometry(w), material));
+  const bare = wrecks.map(() => false);
   return {
     object: group,
+    update() {
+      records.forEach((r, i) => {
+        if (!r.stripped || bare[i]) return;
+        bare[i] = true;
+        const mesh = group.children[i];
+        mesh.geometry.dispose();
+        mesh.geometry = hulkGeometry(wrecks[i], { stripped: true });
+      });
+    },
     dispose() {
       for (const mesh of group.children) mesh.geometry.dispose();
       material.dispose();

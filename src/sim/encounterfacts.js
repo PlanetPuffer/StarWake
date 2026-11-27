@@ -7,7 +7,7 @@ import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
-import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
+import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
@@ -233,10 +233,10 @@ const ENTRIES = {
   gear: { name: 'Gear', description: "An exposed gear on the Ironmaw's flank, driving a saw ring or its jaws. Nothing breaks it: shoot it through and it jams what it drives, stopped, for a few seconds, taking no more damage until it runs again." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
   reaver: {
-    name: 'Reaver', description: `The rogues' own frigate: a stolen Compact frigate, its shield ring broken off and Hegemony armour bolted round it. It jumps in with a rogue raid and two rogue fighters, strips the wrecks of the fight, bolting each one's plating onto its hull (up to ${countWords(ROLE_STATS.reaver.plating.most)}), and fires one stolen turret whose damage is the last wreck's side's: energy from the Compact's, kinetic from the Hegemony's. Its escorts break off after whoever hurts it. It never runs, and it carries a big bounty.`,
-    tip: `Get to it before it strips the wrecks: each plate standing takes ${Math.round(ROLE_STATS.reaver.plating.cover * 100)}% off every hit on it, and a plate shot away it can only replace from another wreck. Hurting it brings its escorts after you.`,
+    name: 'Reaver', description: `The rogues' own frigate: a stolen Compact frigate, its shield ring broken off and Hegemony armour bolted round it. It jumps in with a rogue raid and two rogue fighters beside a wreck or a derelict hulk, strips them, bolting each one's plating onto its hull (up to ${countWords(ROLE_STATS.reaver.plating.most)}), and fires one stolen turret whose damage is the last wreck's side's: energy from the Compact's, kinetic from the Hegemony's. Its escorts and its turret turn on any hostile ship that comes within ${ESCORT_REACH} of it, and on whoever hurts it. It never runs, and it carries a big bounty.`,
+    tip: `Get to it before it strips the wrecks: each plate standing takes ${Math.round(ROLE_STATS.reaver.plating.cover * 100)}% off every hit on it, and a plate shot away it can only replace from another wreck or hulk. In a wreck field it has hulks all round it. Come within its reach and its escorts come for you.`,
   },
-  scrap: { name: 'Scrap plate', description: "Plating a Reaver tore off a wreck and bolted onto its flank. While it stands every hit on the Reaver lands lighter; shot away, it pays no bounty, and the Reaver bolts on another only from a fresh wreck." },
+  scrap: { name: 'Scrap plate', description: "Plating a Reaver tore off a wreck or a derelict hulk and bolted onto its flank. While it stands every hit on the Reaver lands lighter; shot away, it pays no bounty, and the Reaver bolts on another only from a fresh one." },
   plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
   shard: { name: 'Prism shard', description: "One of the three pieces a prism shatters into, nearly broken. Each circles you sweeping a lance of its own; together they are the prism's hull, and when the last falls the prism is down. Left long enough, they fly together and fuse back into it." },
   reflector: { name: 'Mirror plate', description: "A mirror on one of the prism's front facets. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles and blasts hurt it in full. Breaking it bares that facet." },

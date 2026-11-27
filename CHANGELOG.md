@@ -404,13 +404,18 @@ All notable changes to Starwake are recorded here. The format follows
   two rogue fighters and the warning "REAVER · STRIPPING WRECKS · BOUNTY 160". It
   is a stolen Compact frigate in rogue black and hazard yellow, its shield ring
   broken off and Hegemony armour collars bolted on, with three red bounty rings.
-  It flies to the wrecks of the fight and strips them: each takes it three
-  seconds, leaves half the wreck drifting (used up: no Reaver strips it again),
-  and bolts a scrap plate onto its flank, up to four. Every plate standing takes
-  10% off each hit on it; a plate can be shot away (it scores, but pays no
+  It jumps in beside a wreck or a derelict hulk, out of reach of you, and strips
+  it: each takes it three seconds and bolts a scrap plate onto its flank, up to
+  four. A wreck of the fight is left half its size, drifting; a wreck field's
+  derelict hulks are stripped too, each left bare and darker but still solid.
+  Whatever it strips is used up: no Reaver strips it again. Every plate standing
+  takes 10% off each hit on it; a plate can be shot away (it scores, but pays no
   bounty). Its one stolen turret fires energy after it strips a Compact wreck and
-  kinetic after a Hegemony one, starting on either. Its escorts fly on its flanks
-  and break off after whoever hurts it. It never runs. Down it for a 160-credit
+  kinetic after a Hegemony one, starting on either; a derelict was one side's or
+  the other's. Its escorts fly on its flanks until you, a wingman or any ship
+  hostile to rogues comes within 450 of it: then they break off for that ship and
+  its turret fires on it, and they fall back once nothing is in reach. Hurting it
+  brings them after you wherever you are. It never runs. Down it for a 160-credit
   bounty. It has its Encounters entry under Ships, staged with two wrecks to
   strip; debug key Shift+' spawns one ahead with its escorts and
   two wrecks.
