@@ -88,7 +88,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -205,11 +205,11 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's, a saw's or a gear's (its axis), a pylon's, a plate's, a gland's, a clamp's or a reflector's top (+Y), or a hangar bay's, a vent's or a battery's face
+ * a ring's, a saw's or a gear's (its axis), a pylon's, a plate's, a gland's, a clamp's, a reflector's or a Reaver's scrap plate's top (+Y), or a hangar bay's, a vent's or a battery's face
  * (-Z), to face along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring or a saw is turned `spin` about its axis past its rest, and
  * the world turns it on in the way of `turn` (1 or -1; 0 holds it): a ring by its host's phase, a saw by its own. A turret fires at a player

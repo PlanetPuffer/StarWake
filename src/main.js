@@ -33,7 +33,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, RAID_TEXT, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, RAID_TEXT, reaverText, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { fillTerritory } from './sim/territory.js';
@@ -84,6 +84,7 @@ const DEBUG_KEYS = [
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
+  ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['Shift+H', "Warp in a Meridian carrier (a capital ship) of your side's ahead, broadside, crawling across your view: fly into one of its bays at anything short of boost to land"],
   ['Shift+X', 'A fleet exchange: in a battle-size sector, a Compact and a Hegemony carrier ahead trade broadsides (bars at 15%); shoot the exposed core to finish one'],
@@ -236,6 +237,8 @@ function route(ev) {
       break;
     case 'bounty': hud.message(bountyText(ev), ev.name ? 2.5 : 1.2); break; // a rogue's is small change, said briefly
     case 'rogueRaid': hud.message(RAID_TEXT, 2.5); break;
+    case 'reaverArrive': hud.message(reaverText(ev), 3); break;
+    case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break; // a wreck torn apart
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landing': hud.message('LANDING', GLIDE_TIME); break;
@@ -723,6 +726,20 @@ const SPAWN_KEYS = {
   Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis',
 };
 
+/** Debug (Shift+'): a Reaver and its escorts ahead, a Compact and a Hegemony wreck either side of it to strip. */
+function reaverAhead() {
+  const p = sim.player;
+  if (!p.alive) return;
+  const f = p.flight, at = forwardOf(f.quaternion, new Vector3()).multiplyScalar(SPAWN_AHEAD).add(f.position);
+  if (sim.spawnGroup('reaver', at).length === 0) {
+    hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+    return;
+  }
+  const right = rightOf(f.quaternion, new Vector3());
+  sim.addWreck(at.clone().addScaledVector(right, 80), 8, 'compact');
+  sim.addWreck(at.clone().addScaledVector(right, -80), 8, 'hegemony');
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 function spawnBossAhead(role) {
   const p = sim.player;
@@ -878,6 +895,11 @@ function debugKey(e) {
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
     run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);
+    return;
+  }
+  if (e.shiftKey && e.code === 'Quote') {
+    run.assisted = true;
+    reaverAhead();
     return;
   }
   if (e.shiftKey && e.code === 'KeyR') {

@@ -28,17 +28,17 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
-import { ROGUE_BOUNTY, ROGUE_RINGS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
+import { ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
 import { MAX_FIELD_ROOM, fieldRoom } from './territory.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
-import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, cutPlan, wreckClass } from './wreck.js';
+import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
 import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, VEIL_EXPOSE, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, VEIL_EXPOSE, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -91,7 +91,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
+  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -101,6 +101,7 @@ export const EVENT_TYPES = [
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a territory adds (see territory.js). */
 export const MAX_FIELD = MAX_ENEMIES + MAX_FIELD_ROOM;
+const ESCORT_SPAWN = 30; // a Reaver's escorts spawn this far off its flanks (see spawnEscorts)
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
 /** A sector: seconds of quiet on arrival, and between waves. */
@@ -140,6 +141,7 @@ export const POINTS = Object.freeze({
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
+  reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
 });
 /** After the last wave, the boss arrives this long after its warning. */
 export const BOSS_DELAY = 4;
@@ -668,6 +670,7 @@ export function createSim({
       // is its role's own, unleaned. So rivals never carry you through a boss or an objective.
       fenced,
       latch: null, // the host it rides and its spot there, while latched on (see latch.js)
+      stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
     };
   }
 
@@ -680,7 +683,7 @@ export function createSim({
   const waves = sector && stage !== 'orbit'
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
-      territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
+      territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
     })
     : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
@@ -920,7 +923,8 @@ export function createSim({
      * `limit` caps the group size (the director passes what is left of the group); `quaternion` is the
      * lead's heading, which the wingmen share; `look` the group's design and livery, else one drawn from the sim's
      * stream; `fenced` fences it off from the other sides (see makeShip); `side` the side it flies for (see addEnemy),
-     * `rings` its lead's bounty rings and `mates` its mates' (a rogue's, see addEnemy). Returns what spawned.
+     * `rings` its lead's bounty rings and `mates` its mates' (a rogue's, see addEnemy). A Reaver comes with its
+     * escorts, whatever the limit (see spawnEscorts). Returns what spawned.
      */
     spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false, side, rings, mates = rings } = {}) {
       if (limit < 1) return [];
@@ -931,6 +935,7 @@ export function createSim({
       const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings });
       if (!lead) return [];
       const group = [lead];
+      if (role === 'reaver') return [...group, ...spawnEscorts(lead, fenced)];
       if (role !== 'dart') return group;
       for (let i = 0; i < DART_PACK - 1 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
@@ -1012,6 +1017,16 @@ export function createSim({
     /** A drop of `kind` at `pos` moving at `vel` now, if the pool has room: the pickup, else null (see addPickup). */
     addPickup(kind, pos, vel, salvage = false, item = null) {
       return addPickup(kind, pos, vel, salvage, item);
+    },
+    /**
+     * A wreck hulk of `radius` at `pos`, at rest, left by a ship of `side`, lasting a big wreck's HULK_LIFE (see
+     * breakUp): solid in the obstacle grid at once. For tests and the encounters show. Returns it.
+     */
+    addWreck(pos, radius, side = null) {
+      const h = createHulk({ pos: pos.clone(), vel: new Vector3(), radius, life: HULK_LIFE.big, side });
+      wreckHulks.push(h);
+      rebuildObstacleGrid();
+      return h;
     },
     /** Ship `ship` sends a shockwave of `wave`'s numbers now (see emitWave). */
     emitWave(ship, wave) {
@@ -1101,8 +1116,11 @@ export function createSim({
   /** The side `ship`'s fire is for, whose rivals it hurts (see foesOf): its own, or null for a fenced ship, which fights only your side. */
   const firesFor = (ship) => (ship.fenced ? null : ship.side);
 
-  /** The kind of damage enemy `ship`'s own fire deals (see sides.js fireKind): its side's, or none for a fenced ship. */
-  const fireOf = (ship) => (ship.fenced ? null : fireKind(ship.side, ship.role));
+  /**
+   * The kind of damage enemy `ship`'s own fire deals (see sides.js fireKind): a stolen turret's its own (a Reaver's,
+   * see stepStrips), else its side's; none for a fenced ship.
+   */
+  const fireOf = (ship) => (ship.fenced ? null : ship.stolen ?? fireKind(ship.side, ship.role));
 
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);
@@ -2531,10 +2549,13 @@ export function createSim({
    * veiled one (a veilwing) starts hidden and flies. A creature is the Bloom's, a side-unique role its own side's (see
    * sides.js ownSide), any other role `side`'s (the holder's, `raiders`, unless given), its toughness leaned as that
    * side builds it (see sides.js leanRole); a `fenced` one (see makeShip) keeps its role's own. A rogue wears `rings`
-   * bounty rings (ROGUE_RINGS: a plain rogue's unless given), but a fenced one none: it carries no bounty (see destroy).
+   * bounty rings (ROGUE_RINGS: a plain rogue's unless given; a side-unique rogue its own, a Reaver's three), but a
+   * fenced one none: it carries no bounty (see destroy). A Reaver's stolen turret starts on one of the playable sides'
+   * kinds, drawn from its look.
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings = ROGUE_RINGS.plain } = {}) {
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain } = {}) {
     const side = isCreature(role) ? 'bloom' : ownSide(role) ?? given ?? raiders;
+    const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const stats = fenced ? ROLE_STATS[role] : { ...ROLE_STATS[role], ...leanRole(side, ROLE_STATS[role]) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
@@ -2554,6 +2575,8 @@ export function createSim({
     if (stats.well) enemy.well = createWell(stats.well, shipPlan); // a gravity well it carries (see wells.js)
     if (stats.zone) enemy.zone = createZone(stats.zone, enemy); // a danger zone it carries (see zones.js)
     if (stats.disguised) enemy.flight.throttle = 0;
+    if (stats.strip) enemy.stolen = createRng(look).fork('stolen').pick(SIDE_IDS.map((s) => fireKind(s, role)));
+    if (stats.plating) enemy.bolted = 0; // the plates it has bolted on (see plate)
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
     if (hostsParts(shipPlan)) mountParts(enemy);
@@ -2705,8 +2728,41 @@ export function createSim({
     return null;
   }
 
-  /** The room under fieldMax a group of `count` `role` takes: a needlefin group is a whole shoal. */
-  const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : count);
+  /** The room under fieldMax a group of `count` `role` takes: a needlefin group is a whole shoal, a Reaver its escorts too. */
+  const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : role === 'reaver' ? count * (1 + REAVER_ESCORTS) : count);
+
+  /**
+   * A Reaver's escorts (REAVER_ESCORTS plain rogue darts of one look, drawn from its own): one on each of its flanks,
+   * facing as it does, each guarding it (see ai.js escort) until it breaks off (see breakOff). Fenced with it. What
+   * spawned, under fieldMax.
+   */
+  function spawnEscorts(reaver, fenced) {
+    const look = createRng(reaver.look).fork('escorts').int(0, 0xffffffff), f = reaver.flight;
+    reaver.escorts = [];
+    for (let i = 0; i < REAVER_ESCORTS; i++) {
+      const flank = i % 2 ? -1 : 1;
+      const at = f.position.clone().add(_v.set(flank * ESCORT_SPAWN, 0, ESCORT_SPAWN / 2).applyQuaternion(f.quaternion));
+      const e = sim.spawnEnemy('dart', at, f.quaternion, look, { fenced, side: reaver.side, rings: ROGUE_RINGS.plain });
+      if (!e) break;
+      Object.assign(e.ai, { guard: reaver, flank });
+      reaver.escorts.push(e);
+    }
+    return reaver.escorts;
+  }
+
+  /**
+   * `reaver` is hurt by `by` (see destroy) with a shot from ship `source` (its id; -1: none): its escorts still guarding
+   * it break off after whoever that was (the player, a wingman, the freighter or another side's ship), held on them as
+   * their quarry while they live (see ai.js stepQuarry). Nothing of its own side.
+   */
+  function breakOff(reaver, by, source) {
+    const who = by === 'player' ? player : [player, ...sim.wing, sim.freighter, ...sim.enemies].find((s) => s?.id === source);
+    if (!who?.alive || !hostile(who.side, reaver.side)) return;
+    for (const e of reaver.escorts) {
+      if (!e.alive || e.ai.guard !== reaver) continue;
+      Object.assign(e.ai, { guard: null, quarry: who, quarryT: Infinity });
+    }
+  }
 
   /**
    * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES.
@@ -2802,7 +2858,7 @@ export function createSim({
   /**
    * `ship` is destroyed, `by` the side whose damage finished it (`'player'`, `'wing'`, or null for anything else: an
    * enemy, the ground, a debug key). The player's kills score, count and drop; the wing's score WING_SHARE (all in a
-   * front line, see scoreWingKill). A rogue you or the wing down pays its bounty (ROGUE_BOUNTY), unless fenced.
+   * front line, see scoreWingKill). A rogue you or the wing down pays its bounty (ROGUE_BOUNTY), unless fenced or a part.
    */
   function destroy(ship, by) {
     if (!ship.alive) return;
@@ -2841,8 +2897,8 @@ export function createSim({
         sim.bounty += credits;
         sim.acePaid += credits;
         emit({ type: 'bounty', name: ship.ace, credits, by });
-      } else if (ship.side === 'rogue' && !ship.fenced) {
-        const credits = ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain; // a rogue's bounty, whoever of yours downed it
+      } else if (ship.side === 'rogue' && !ship.fenced && !ship.mount) { // a part (a Reaver's plate) is its host's: none of its own
+        const credits = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain); // a rogue's bounty, whoever of yours downed it: a Reaver's its own
         sim.bounty += credits;
         emit({ type: 'bounty', name: null, credits, by });
       }
@@ -2893,7 +2949,7 @@ export function createSim({
       if (ships.some((s) => pos.distanceTo(s.flight.position) < radius + s.radius * COLLIDE_SCALE)) continue;
       const out = pos.clone().sub(f.position);
       const vel = velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(out.lengthSq() > 1e-9 ? out.normalize() : out, HULK_KICK);
-      cell.hulk = { pos, vel, radius, base: radius, life: HULK_LIFE[kind], hp: Infinity, hpMax: Infinity, alive: true };
+      cell.hulk = createHulk({ pos, vel, radius, life: HULK_LIFE[kind], side: ship.side });
       wreckHulks.push(cell.hulk);
     }
     const over = wreckHulks.length - MAX_WRECK_HULKS;
@@ -2919,7 +2975,7 @@ export function createSim({
       }
       h.pos.addScaledVector(h.vel, dt);
       h.vel.multiplyScalar(drag);
-      h.radius = h.base * Math.min(1, h.life / HULK_FADE);
+      h.radius = hulkRadius(h);
     }
     gridMoved = true;
   }
@@ -3039,9 +3095,10 @@ export function createSim({
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
-    const dealt = amount * ship.wardTakes * (armoured ? BOSS_ARMOR : 1) * shelled * boost;
+    const dealt = amount * ship.wardTakes * (armoured ? BOSS_ARMOR : 1) * shelled * boost * plated(ship);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const r = applyDamage(ship.dmg, passed, mult);
+    if (ship.escorts) breakOff(ship, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     const of = ship.mount?.host;
     if (of?.split?.shards.includes(ship)) of.dmg.hull = pooledHull(of.split.shards); // a shard's hit is its boss's (see stepSplit)
@@ -3072,6 +3129,12 @@ export function createSim({
     gear.jam = jam;
     if (drives && typeof drives === 'object') drives.stun = Math.max(drives.stun, jam);
     emit({ type: 'gearJam', id: gear.id, pos: gear.flight.position.clone() });
+  }
+
+  /** What a hit on `ship` is multiplied by for the plates standing on it (see the Reaver's `plating`): its cover less a plate. */
+  function plated(ship) {
+    const plating = ROLE_STATS[ship.role]?.plating; // the player's, a wingman's and the freighter's roles have no stats
+    return plating ? 1 - plating.cover * standingPlates(ship) : 1;
   }
 
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
@@ -4926,6 +4989,43 @@ export function createSim({
     return true;
   }
 
+  /**
+   * Each ship that strips wrecks (a Reaver, see its role's `strip`) takes apart the wreck its AI is on (see ai.js
+   * wreckOf) while within its `reach` of it, past both their hulls, and neither stunned nor still jumping in: what is
+   * `left` of the wreck falls from whole to the strip's `left` over its `time`, its sphere with it (see hulkRadius).
+   * Then the wreck is `stripped`, used up (no Reaver takes it again; the creature expansion's waking reads it), its husk
+   * drifting on to its end, and the ship bolts a plate (a part of its plating's role) into its first slot clear (see
+   * the plan's `slots`); a wreck of a playable side's turns its stolen turret to that side's kind (a rogue's leaves it
+   * as it was). Emits `stripped { id, pos, radius, kind, plates }`.
+   */
+  function stepStrips(dt) {
+    for (const e of sim.enemies) {
+      const strip = ROLE_STATS[e.role].strip, w = e.ai?.wreck;
+      if (!strip || !e.alive || !w?.alive || w.stripped || e.stun > 0 || arriving(e)) continue;
+      if (e.flight.position.distanceTo(w.pos) > w.radius + e.radius + strip.reach) continue;
+      w.left = Math.max(strip.left, w.left - ((1 - strip.left) * dt) / strip.time);
+      if (w.left > strip.left) continue;
+      w.stripped = true;
+      e.ai.wreck = null;
+      if (SIDE_IDS.includes(w.side)) e.stolen = fireKind(w.side, e.role);
+      plate(e);
+      emit({ type: 'stripped', id: e.id, pos: w.pos.clone(), radius: w.radius, kind: e.stolen, plates: standingPlates(e) });
+    }
+  }
+
+  /**
+   * A plate bolted onto `ship` (see stepStrips): a part of its plating's role, in the first of its plan's slots with no
+   * plate standing, its look drawn from the ship's by how many it has bolted on, so the sim's own stream shifts not.
+   */
+  function plate(ship) {
+    const { into } = ROLE_STATS[ship.role].plating;
+    ship.bolted++;
+    const taken = new Set((ship.parts ?? []).filter((p) => p.alive && p.role === into).map((p) => p.slot));
+    const slot = ship.plan.slots.findIndex((_, i) => !taken.has(i));
+    const part = addPart(ship, planShip(createRng(ship.look).fork(`plate ${ship.bolted}`), into), ship.plan.slots[slot]);
+    part.slot = slot;
+  }
+
   /** A wreck hulk crushed: gone at once. */
   function crushHulk(h) {
     h.alive = false;
@@ -5658,6 +5758,7 @@ export function createSim({
         raided = true;
         emit({ type: 'rogueRaid' });
       }
+      if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
       if (lead) {
         next.lead = false; // the rest of the group, if it waits for room, flies plain
         emit({ type: 'eliteArrive', role: next.role });
@@ -6478,6 +6579,7 @@ export function createSim({
     stepDebrisField(dt); // these move rocks, hulks and debris before the shots move, so they meet them where they are now
     stepCollapses(dt);
     stepIntakes(dt);
+    stepStrips(dt);
     stepWrecks(dt);
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose

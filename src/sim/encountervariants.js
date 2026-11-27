@@ -8,6 +8,7 @@ import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
+import { KITS } from './kits.js';
 
 const SCAN = 32;       // looks tried for a role's designs; every role's come up well within it
 const HOST_SCAN = 512; // looks tried at most for a host's combinations; every host's come up well within it
@@ -105,11 +106,12 @@ const variantsCache = new Map();
  * Encounter `id`'s variants in the order its arrows step through them: `[{ key, look, elite, design, label }]`.
  * `look` builds it (null for a derelict or a structure, drawn by `design`); `design` is its design (a host's: its
  * own and each part kind's, as a list). `elites` is the record of kitted ships shot down by role: a Ship's
- * designs come again as elites once it holds one of that role. Worked out once for each entry with and without its
+ * designs come again as elites once it holds one of that role, if the role flies kitted at all (see kits.js KITS: a
+ * Reaver never does). Worked out once for each entry with and without its
  * elites, and frozen, since every caller shares the list.
  */
 export function encounterVariants(id, elites) {
-  const met = SHIPS.has(id) && Object.hasOwn(elites, id) && elites[id] > 0;
+  const met = SHIPS.has(id) && Object.hasOwn(KITS, id) && Object.hasOwn(elites, id) && elites[id] > 0;
   const key = `${id}:${met}`;
   if (!variantsCache.has(key)) variantsCache.set(key, Object.freeze(buildVariants(id, met).map((v) => Object.freeze(v))));
   return variantsCache.get(key);

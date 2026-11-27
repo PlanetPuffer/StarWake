@@ -382,6 +382,21 @@ All notable changes to Starwake are recorded here. The format follows
 - **Front lines are a little smaller:** their waves are about 3% smaller and the
   field holds one enemy fewer at once, now that the difficulty curve counts the
   elites in your side's wing.
+- **The Reaver: the rogues' own frigate.** From sector 8 a rogue raid may be a Reaver's:
+  half the raids in open space, a quarter elsewhere. The Reaver jumps in with
+  two rogue fighters and the warning "REAVER · STRIPPING WRECKS · BOUNTY 160". It
+  is a stolen Compact frigate in rogue black and hazard yellow, its shield ring
+  broken off and Hegemony armour collars bolted on, with three red bounty rings.
+  It flies to the wrecks of the fight and strips them: each takes it three
+  seconds, leaves half the wreck drifting (used up: no Reaver strips it again),
+  and bolts a scrap plate onto its flank, up to four. Every plate standing takes
+  10% off each hit on it; a plate can be shot away (it scores, but pays no
+  bounty). Its one stolen turret fires energy after it strips a Compact wreck and
+  kinetic after a Hegemony one, starting on either. Its escorts fly on its flanks
+  and break off after whoever hurts it. It never runs. Down it for a 160-credit
+  bounty. It has its Encounters entry under Ships, staged with two wrecks to
+  strip; debug key Shift+' spawns one ahead with its escorts and
+  two wrecks.
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; then

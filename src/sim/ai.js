@@ -175,6 +175,19 @@ export const ROLE_STATS = {
     class: 'armoured', hull: 60, shield: 0, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 85, minSpeed: 20, accel: 50, boostSpeed: 140, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.6, alignRate: 2.8 }, // it outflies a cruising ship; a boosting one outruns its dash
   },
+  // The Reaver: the rogues' own frigate (the sides design, §2), a stolen Compact frigate refitted with Hegemony armour.
+  // It hunts wrecks within its `strip` range and takes one apart over its `time` once within its `reach` of it (past
+  // both their hulls), leaving its `left` of it (see the world's stepStrips): each bolts a `plating` plate (a part of
+  // role `into`) onto its hull, up to `most`, and while they stand its hull takes `cover` less a plate. Its one stolen
+  // turret tracks its quarry wherever it flies (see reaverGuns). It never flees.
+  reaver: {
+    class: 'armoured', hull: 110, shield: 20, fireInterval: 0.4,
+    strip: Object.freeze({ range: 900, reach: 10, time: 3, left: 0.5 }),
+    plating: Object.freeze({ into: 'scrap', most: 4, cover: 0.1 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 65, minSpeed: 0, accel: 35, pitchRate: 1.1, yawRate: 1.0, rollRate: 1.4, alignRate: 1.8 }, // it can hang still over a wreck it strips
+  },
+  // A Reaver's scrap plate, bolted on from a wreck it stripped: it breaks.
+  scrap: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A jammable gear: it never breaks; a hit that would break it jams what its mount `drives` for `jam` seconds instead
   // (see the world's jamGear and boss.js jammed), and it takes no damage until the jam ends.
   gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
@@ -305,6 +318,11 @@ const DRONE_ALONE = 300;       // with no allies it keeps this far from the play
 const AEGIS_GAP = 60;          // an Aegis sits this far beyond the ally it shelters, its ward over them…
 const AEGIS_ALONE = 450;       // …and with none keeps this far from the player, inside its lance's reach
 const ALLY_RANGE = 600;
+export const REAVER_SIDE = 260; // a Reaver with no wreck to strip holds this far off its quarry's side…
+export const REAVER_RANGE = 450; // …and its turret fires at its quarry this close
+export const REAVER_ESCORTS = 2; // the rogue darts that fly with one (see escort)…
+const ESCORT_GAP = 30;           // …this far off its flank…
+const ESCORT_BACK = 12;          // …and this far behind it
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
 export const SALVO_FIRST = 3;  // a dreadnought launches its first salvo this long into the phase that brings them…
@@ -678,7 +696,7 @@ export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES)
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -807,7 +825,22 @@ export function throttleFor(f, params, speed) {
   return clamp1((want - f.throttle) * 5);
 }
 
+/**
+ * A dart escorting a ship (its `guard`: a Reaver's, see the world's spawnGroup) flies ESCORT_GAP off its flank (its
+ * `flank`, 1 right or -1 left) and ESCORT_BACK behind, at its speed, holding fire, until it breaks off (see the
+ * world's breakOff) or its guard is down; then it flies as any dart.
+ */
+function escort(ship, sim) {
+  const g = ship.ai.guard.flight;
+  _way.copy(g.position)
+    .addScaledVector(rightOf(g.quaternion, _right), ESCORT_GAP * ship.ai.flank)
+    .addScaledVector(forwardOf(g.quaternion, _fwd), -ESCORT_BACK);
+  return closeOn(ship, sim, _way, g.velocity, ROLE_STATS.dart.flight, 1.5);
+}
+
 function dart(ship, sim, dt) {
+  if (ship.ai.guard && !ship.ai.guard.alive) ship.ai.guard = null;
+  if (ship.ai.guard) return escort(ship, sim);
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
   // Darts hold a set margin over their quarry's speed (yours, or a wingman's), so they can always get back in front
@@ -1072,8 +1105,60 @@ function gunboatGuns(ship, sim, dt) {
   return t.position.distanceTo(ship.flight.position) <= GUNBOAT_RANGE && left < ON_AIM;
 }
 
-/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's domes. */
-const GUNS = { gunboat: gunboatGuns };
+/** The plates standing on `ship`, a ship whose role bolts them on (see the Reaver's `plating`); 0 for any other. */
+export function standingPlates(ship) {
+  const into = ROLE_STATS[ship.role].plating?.into;
+  return into ? (ship.parts ?? []).filter((p) => p.alive && p.role === into).length : 0;
+}
+
+/**
+ * The wreck a Reaver strips (see its `strip`): with room for a plate, the one it is on while that stands unstripped,
+ * else the nearest within its range that is whole and not the Bloom's (flesh: nothing to bolt on); null with none.
+ * Only a big ship's wreck hulks count (`wreckHulks`), not the field's derelicts. Draws nothing.
+ */
+function wreckOf(ship, sim) {
+  const { strip, plating } = ROLE_STATS[ship.role], held = ship.ai.wreck;
+  if (standingPlates(ship) >= plating.most) return null;
+  const strippable = (h) => h.alive && !h.stripped && h.side !== 'bloom';
+  if (held && strippable(held)) return held;
+  const pos = ship.flight.position;
+  let best = null, bestD = strip.range;
+  for (const h of sim.wreckHulks) {
+    const d = h.pos.distanceTo(pos);
+    if (strippable(h) && d <= bestD) [best, bestD] = [h, d];
+  }
+  return best;
+}
+
+/**
+ * A Reaver flies for the wreck it strips (wreckOf) and hangs off it, half its reach past both their hulls, while the
+ * world takes it apart (see stepStrips); with none, it holds REAVER_SIDE off its quarry's side, as a gunboat does. Its
+ * turret is its guns pass's (see reaverGuns). Whatever its hull, it never breaks off: it fights to the end.
+ */
+function reaver(ship, sim) {
+  const ai = ship.ai, stats = ROLE_STATS.reaver, f = ship.flight;
+  const w = (ai.wreck = wreckOf(ship, sim));
+  if (w) {
+    _b.copy(f.position).sub(w.pos);
+    if (_b.lengthSq() < 1e-9) _b.set(0, 0, 1);
+    _way.copy(w.pos).addScaledVector(_b.normalize(), w.radius + ship.radius + stats.strip.reach / 2);
+    return closeOn(ship, sim, _way, w.vel, stats.flight, 0.5);
+  }
+  const t = quarry(ship, sim);
+  playerFrame(t, ai.axis);
+  _way.copy(t.position).addScaledVector(_right, REAVER_SIDE * ai.side);
+  return flyTo(ship, sim, _way, stats.flight, 2);
+}
+
+/** A Reaver's stolen turret: while it sees its quarry it turns after its lead, and fires inside REAVER_RANGE once on it. */
+function reaverGuns(ship, sim, dt) {
+  if (!visible(sim, ship)) return false;
+  const t = quarry(ship, sim), left = track(ship, sim, dt, t);
+  return t.position.distanceTo(ship.flight.position) <= REAVER_RANGE && left < ON_AIM;
+}
+
+/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's domes, a Reaver's turret. */
+const GUNS = { gunboat: gunboatGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -2258,7 +2343,8 @@ export function createAiState(role, rng) {
 }
 
 function roleState(role, rng) {
-  if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
+  if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1, guard: null, flank: 0 }; // `guard`: the ship it escorts (see escort)
+  if (role === 'reaver') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), wreck: null }; // `wreck`: what it strips (see wreckOf)
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
@@ -2320,7 +2406,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

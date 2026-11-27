@@ -413,6 +413,7 @@ export function createActors(sim, root) {
       case 'debrisBreak': effects.debris(ev.pos, ev.radius); break; // a piece of a host's debris breaks to dust
       case 'hulkCrush': effects.debris(ev.pos, ev.radius); effects.explosion(ev.pos, ev.radius * 0.3); break; // crushed in a collapse
       case 'debrisFling': effects.sparks(ev.pos, false); break; // a piece leaves its orbit
+      case 'stripped': effects.debris(ev.pos, ev.radius); effects.sparks(ev.pos, false); break; // a Reaver tears a wreck's plating off
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;

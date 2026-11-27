@@ -8,6 +8,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { createWell, placeWell, wellDrag, wellPull } from '../src/sim/wells.js';
 import { CHIP_CREDITS, DROP_LIFE, MAX_PICKUPS } from '../src/sim/world.js';
+import { createHulk } from '../src/sim/wreck.js';
 import { DT, arena, controls } from './simkit.js';
 
 const INTAKE = Object.freeze({ strength: 20, core: 50, reach: 300, swirl: 0, bend: 0, at: [0, 0, -5], pulse: null, cone: Math.PI / 4, drift: 30, bite: 15 });
@@ -71,7 +72,7 @@ test('it drags rocks and hulks in its cone toward its centre and chews them up a
   const front = sim.player.flight.position.clone().sub(e.flight.position).normalize();
   const rock = sim.asteroids.find((a) => a.alive && !a.satellite);
   rock.pos.copy(e.flight.position).addScaledVector(front, 120);
-  const hulk = { pos: e.flight.position.clone().addScaledVector(front, 90).add(new Vector3(20, 0, 0)), vel: new Vector3(), radius: 6, base: 6, life: 100, hp: Infinity, hpMax: Infinity, alive: true };
+  const hulk = createHulk({ pos: e.flight.position.clone().addScaledVector(front, 90).add(new Vector3(20, 0, 0)), vel: new Vector3(), radius: 6, life: 100 });
   sim.wreckHulks.push(hulk);
   const behind = sim.asteroids.find((a) => a.alive && !a.satellite && a !== rock);
   behind.pos.copy(e.flight.position).addScaledVector(front, -120);
@@ -159,7 +160,7 @@ test("an intake with a `most` drags only rocks and hulks no bigger than it; with
   small.pos.copy(before(sim, e, 100, -30));
   big.pos.copy(before(sim, e, 100, 30));
   const bigAt = big.pos.clone();
-  const hulk = { pos: before(sim, e, 80), vel: new Vector3(), radius: 9, base: 9, life: 100, hp: Infinity, hpMax: Infinity, alive: true };
+  const hulk = createHulk({ pos: before(sim, e, 80), vel: new Vector3(), radius: 9, life: 100 });
   sim.wreckHulks.push(hulk);
   const hulkAt = hulk.pos.clone();
   holding(sim, e, 10);

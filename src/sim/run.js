@@ -279,6 +279,14 @@ export const RAID_ODDS = 0.25;
 /** …or in open space, the rogues' own haunt, these. */
 export const OPEN_RAID_ODDS = 0.6;
 export const RAID_SIZE = 4;
+/**
+ * A Reaver (the rogues' own frigate, see ai.js) is an event of the late sectors: from REAVER_FROM it joins a sector's
+ * rogue raid with REAVER_ODDS (REAVER_OPEN_ODDS in open space, the rogues' haunt): a Reaver's raid is the Reaver and
+ * its escorts in place of the RAID_SIZE plain rogues, so a raid weighs about the same either way.
+ */
+export const REAVER_FROM = 8;
+export const REAVER_ODDS = 0.25;
+export const REAVER_OPEN_ODDS = 0.5;
 
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
 export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
@@ -331,10 +339,11 @@ export function extraGroup(rng, mix, groups) {
  * flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's with
  * BORDER_SHARE, drawn group by group from `sideRng`. A front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times as large. With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
- * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave. Neither stream shifts the waves' rosters.
+ * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
+ * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). No stream shifts the waves' rosters.
  */
 export function planWaves(rng, s, environment = null, {
-  planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, sideRng = null, raidRng = null,
+  planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, sideRng = null, raidRng = null, reaverRng = null,
 } = {}) {
   const mix = roleMix(s, environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
@@ -370,8 +379,11 @@ export function planWaves(rng, s, environment = null, {
       g.side = CREATURE_ROLES.has(g.role) ? 'bloom' : g.ace ? 'rogue' : ownSide(g.role) ?? (territory.kind === 'border' && sideRng.chance(BORDER_SHARE) ? other : holder);
     }
   }
-  if (raidRng && s >= RAID_FROM && raidRng.chance(territory?.kind === 'open' ? OPEN_RAID_ODDS : RAID_ODDS)) {
-    waves[Math.floor(total / 2)].push(...planWave(raidRng, roleMix(s), RAID_SIZE).map((g) => ({ ...g, side: 'rogue', raid: true })));
+  const open = territory?.kind === 'open';
+  if (raidRng && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
+    const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
+    const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s), RAID_SIZE);
+    waves[Math.floor(total / 2)].push(...raid.map((g) => ({ ...g, side: 'rogue', raid: true })));
   }
   return waves;
 }

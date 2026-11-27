@@ -12,6 +12,7 @@ import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { WAVE_WEIGHT, extraGroup, planWave, planWaves, roleMix } from '../src/sim/run.js';
 import { CHIP_CREDITS, POINTS, createSim } from '../src/sim/world.js';
+import { createHulk } from '../src/sim/wreck.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { dangerous } from '../src/ui/hud.js';
@@ -80,7 +81,7 @@ test('it hunts a small wreck hulk and chews it up; one bigger than its most it l
   const sim = quiet();
   const e = sim.spawnEnemy('scavenger', new Vector3(0, 0, -500));
   const hulk = (pos, radius) => {
-    const h = { pos, vel: new Vector3(), radius, base: radius, life: 100, hp: Infinity, hpMax: Infinity, alive: true };
+    const h = createHulk({ pos, vel: new Vector3(), radius, life: 100 });
     sim.wreckHulks.push(h);
     return h;
   };

@@ -91,7 +91,7 @@ export function fireKind(side, role) {
  * The side-unique roles (§2, "Side-unique roles"), each with the one side that flies it: shared types are built by
  * every side, these by theirs alone.
  */
-export const OWN_SIDE = Object.freeze({ aegis: 'compact' });
+export const OWN_SIDE = Object.freeze({ aegis: 'compact', reaver: 'rogue' });
 
 /** The side that alone flies `role`, or null for a role any side may build. */
 export const ownSide = (role) => (Object.hasOwn(OWN_SIDE, role) ? OWN_SIDE[role] : null);
@@ -114,7 +114,9 @@ export function leanRole(side, stats) {
  * Every rogue carries a bounty (§3), paid when you or your wing down it (never when another side does), its red rings
  * showing how big: ROGUE_RINGS by its rank, the bounty twist's ace's the most. A sector of rogues (open space, about
  * twenty raiders) pays about one warp-shop consumable in bounties, so a rogue is small change: a plain one a third of
- * a credit chip, an elite three times that. The ace pays its twist's bountyFor (see twists.js).
+ * a credit chip, an elite three times that. The ace pays its twist's bountyFor (see twists.js). A Reaver (the rogues'
+ * own frigate) pays a sector of open space's bounties in one, about a warp-shop consumable: more than an elite, under
+ * any ace's (sector 1's is 200), and it wears the ace's three rings.
  */
-export const ROGUE_BOUNTY = Object.freeze({ plain: 8, elite: 24 });
-export const ROGUE_RINGS = Object.freeze({ plain: 1, elite: 2, ace: 3 });
+export const ROGUE_BOUNTY = Object.freeze({ plain: 8, elite: 24, reaver: 160 });
+export const ROGUE_RINGS = Object.freeze({ plain: 1, elite: 2, ace: 3, reaver: 3 });
