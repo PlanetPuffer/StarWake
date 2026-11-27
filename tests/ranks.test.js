@@ -6,7 +6,7 @@ import { ALLY_ELITE_LIFT, NO_PERKS, RANKS, SYSTEMS, comingWith, sidePerks, rankP
 import { eliteOdds, planWing } from '../src/sim/wing.js';
 import { createRng } from '../src/core/rng.js';
 import { createSim } from '../src/sim/world.js';
-import { createRun, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { wornPalette } from '../src/gen/palettes.js';
 import { playerLook } from '../src/gen/playerlook.js';
 import { REARM_PRICE, hullPointPrice, landingFactor, rearmPrice } from '../src/sim/landing.js';
@@ -185,4 +185,41 @@ test('the dress is yours alone: a Colonel\'s wingmen wear the worn ally paint', 
   assert.equal(w.palette.finish, 'worn');
   assert.equal(sim.player.palette.finish, 'clean');
   assert.ok(sim.player.plan.parts.some((p) => p.material === 'mark'));
+});
+
+// ---- Rank 7: an extra route choice in your own territory ----
+
+/** A Compact run in sector `s` of seed `seed`, held by `kind` (a front line is your own territory). */
+const runIn = (seed, s, kind) => ({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: s, territory: { kind, sides: kind === 'yours' ? ['hegemony'] : ['hegemony'], wing: kind === 'yours' ? 3 : 0 } });
+
+test("a Brigadier in their own territory gets one more route card; every other card is drawn as it was", () => {
+  const brigadier = rankPerks(7), colonel = rankPerks(6);
+  for (let seed = 0; seed < 40; seed++) {
+    const run = runIn(seed, 2 + (seed % 8), 'yours');
+    const plain = routeCards(run, colonel), more = routeCards(run, brigadier);
+    assert.equal(more.length, plain.length + 1, `seed ${seed}`);
+    assert.deepEqual(more.slice(0, plain.length), plain, `seed ${seed}: the others are unchanged`);
+    assert.deepEqual(routeCards(run), plain, 'no perks is a Recruit\'s draw');
+    const extra = more.at(-1);
+    assert.equal(extra.index, plain.length);
+    assert.ok(!plain.some((c) => c.environment === extra.environment), `seed ${seed}: a fresh environment`);
+    assert.ok(!plain.some((c) => c.sectorSeed === extra.sectorSeed));
+    assert.deepEqual(routeCards(run, brigadier), more, 'seeded: the same each time');
+  }
+});
+
+test("outside your own territory a Brigadier's route is anyone's", () => {
+  for (const kind of ['rival', 'border', 'open']) for (let seed = 0; seed < 10; seed++) {
+    const run = runIn(seed, 6, kind);
+    assert.deepEqual(routeCards(run, rankPerks(10)), routeCards(run), `${kind} ${seed}`);
+  }
+});
+
+test("the extra card flies like any other", () => {
+  const run = runIn(3, 5, 'yours'), sim = createSim(sectorOptions(run));
+  const extra = routeCards(run, rankPerks(7)).at(-1);
+  const next = advanceRun(run, sim, extra);
+  assert.equal(next.sector, 6);
+  assert.equal(next.sectorSeed, extra.sectorSeed);
+  assert.deepEqual(next.territory, extra.territory);
 });

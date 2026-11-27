@@ -665,7 +665,7 @@ function enterRoute() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
-  routeScreen.show(routeCards(run), run.sector + 1, warpShop(run, sim, progress), routeWarText(warReadout(progress, run, sim)));
+  routeScreen.show(routeCards(run, sim.ship.perks), run.sector + 1, warpShop(run, sim, progress), routeWarText(warReadout(progress, run, sim)));
 }
 
 /**
@@ -794,7 +794,7 @@ function debugRebuild(seed) {
   if (!sim.player.alive) return false;
   run.assisted = true;
   if (seed === undefined) {
-    run = advanceRun(run, sim, routeCards(run)[0]);
+    run = advanceRun(run, sim, routeCards(run, sim.ship.perks)[0]);
     buildSector();
   } else {
     run = restartSector(run, { sectorSeed: seed });
