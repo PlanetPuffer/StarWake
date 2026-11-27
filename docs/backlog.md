@@ -897,6 +897,7 @@ it), and add new deferred findings here in the PR that defers them.
   wingman lived through the measured waves), so modelling their survival under a real pilot would also help.
 - The front line was resized for it (`FRONT_BASE` 0.03, no base field room): the lowest gunned floor across the
   front lines is now 0.903×, close to the owner's 0.9×, so the next change that eases front lines has little room.
+
 ## Sides: the Reaver (§2, side-unique roles)
 
 - Owner to look at the Reaver on the bench build. Not checked in a browser in the PR. Steps: press Shift+' in a
