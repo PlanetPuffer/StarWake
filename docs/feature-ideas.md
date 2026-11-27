@@ -26,10 +26,17 @@ battles projects are already designed and are not listed here.
 | Standing with consequences (defecting brings hunters) | "No need." |
 | Daily run, challenges, medals | "Meh, no need." |
 
+## Decided later on 2026-11-26
+
+- **The war, named pilots and the squadron:** designed, `docs/superpowers/specs/2026-11-26-war-campaign-design.md`.
+- **Escort, defend and intercept sectors:** designed, `2026-11-26-objective-sectors-design.md`. Intercept: "Yes."
+- **Rank perks:** designed, `2026-11-26-rank-perks-design.md`.
+- **The Encounters tab under sides:** "Update encounters tab too." Designed, `2026-11-26-encounters-sides-design.md`.
+- **A first-run introduction:** "parked for later."
+- **Rearm aboard is free on an empty wallet:** "fine."
+- **Difficulty jumps of up to 1.23x between kinds of sector:** "fine."
+
 ## Not yet answered
 
-- Intercept sectors (catch a fleeing courier before it warps out).
-- A tutorial and a first-run introduction to sides, counters and territory.
 - A difficulty setting (parked earlier).
-- The Encounters tab under sides (it still lists the old one-look raiders; logged in the backlog).
 - Hand-made fusion types and side-only player ships (both parked as "later").
