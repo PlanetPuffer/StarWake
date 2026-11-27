@@ -55,6 +55,12 @@ const SHOWN = {
     ['shells', 'Shells', round2], ['damage', 'Damage per shell', round2], ['blast', 'Burst radius', round2],
     ['delay', 'Delay', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Reach', round2],
   ],
+  aegisbubble: [...TIMED, ['capacity', 'Bubble on each wingman', round2], ['own', 'Bubble on you', round2], ['radius', 'Reach', round2]],
+  needles: [...TIMED, ['screen', 'Screen reach', round2], ['gap', 'Shoots one down every', seconds]],
+  barrier: [...TIMED, ['width', 'Wall radius', round2]],
+  ramprow: [...TIMED, ['damage', 'Ram damage', round2], ['hold', 'Hold', seconds]],
+  talons: [...TIMED, ['damage', 'Damage', round2], ['rate', 'Fire rate', perSecond]],
+  siegelock: [...TIMED, ['rateMul', 'Fire rate', times], ['damageMul', 'Damage', times]],
 };
 
 /**

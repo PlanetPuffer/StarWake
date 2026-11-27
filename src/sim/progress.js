@@ -162,9 +162,12 @@ export const PRICES = {
     beamcarbine: 800, massdriver: 800,
     refractor: 1000, siegemortar: 1000,
     // Side abilities (arsenal.js kind 'ability'): a rank-1 rung at a module's price, a rank-2 one above the drone,
-    // the dearest module.
+    // the dearest module, and 200 more a rank after.
     arcburst: 500, phaseblink: 500, tractorclamp: 500, armoursurge: 500,
     beamsurge: 700, mortarstrike: 700,
+    aegisbubble: 900, ramprow: 900,
+    needles: 1100, talons: 1100,
+    barrier: 1300, siegelock: 1300,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
   ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600 },
