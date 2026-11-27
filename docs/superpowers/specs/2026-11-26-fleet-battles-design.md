@@ -206,14 +206,9 @@ Semver: minor each.
   has its shells still in flight land on nothing, so when both bars near zero together the first to fall loses and
   the other, still standing, is the one whose guns may finish it. Events `broadside` (the shots, for the view) and `broadsideHit`.
 - **Turning to bear.** `fightHeading` turns a capital (at `CAPITAL_TURN`, through a `toward` argument to
-  `stepCapital`) to its beam on the foe nearest its heading, turned toward the foe by up to 45° beyond `HOLD_RANGE`
-  (900) and away inside it, so the two close slowly and hold about 900 flank to flank. Nose to nose, the first
-  broadside comes after about 25 s of turning. *(Amended with the carrier at 900 long.)* The edge's turn-back is the
-  fight's own: it turns for the centre, and any turn of more than a quarter goes round away from the foe, the long
-  way if need be, holding that way round (`turnSense`) until a quarter turn off. Turned for the centre the shorter
-  way, as at first, two side by side met the edge one after the other and the outer one's turn swept its hull into
-  the inner (two 900-long hulls touched; the 550-long ones cleared by 4). A test steps two through the edge from
-  four layouts and holds them over 100 apart hull to hull, every hull point inside the arena.
+  `stepCapital`; the edge's turn-back still wins) to its beam on the foe nearest its heading, turned toward the foe by
+  up to 45° beyond `HOLD_RANGE` (900) and away inside it, so the two close slowly and hold about 900 flank to flank.
+  Nose to nose, the first broadside comes after about 25 s of turning.
 - **The seam for PR 3.** `cap.guns.scale` (1) multiplies a capital's broadside damage, floored at `GUN_FLOOR` (0.5);
   the battle will drive it from parts broken and engines down.
 - **The exposed core.** At zero the capital's core is exposed (`coreExposed`): `cap.core = { hp, left, foe }`, the

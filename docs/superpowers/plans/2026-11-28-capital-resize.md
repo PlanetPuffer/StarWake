@@ -69,7 +69,7 @@ size }]` (`size` a main battery's housing radius, a point-defence mount's base r
   1,600 arena, heading out at 0°, 30°, 60° and 90° off radial, every hull bounding-box corner stays inside 1,600 for
   ten minutes; new test: two capitals stepped with `stepCapital` in a 2,600 arena, 1,200 apart on opposite headings,
   each stays inside it and their hulls never come within 600.
-- [ ] `CAPITAL_TURN_BACK` 700 (from 500; 780 after review, for a fight's long way round), `CAPITAL_TURN` stays 1.5°/s (turn radius 229); run; commit.
+- [ ] `CAPITAL_TURN_BACK` 700 (from 500), `CAPITAL_TURN` stays 1.5°/s (turn radius 229); run; commit.
 - [ ] Bench fixture broadside 250; run `tests/capitalperf.test.js` and `npm run bench`; record numbers.
 
 ### Task 3: The look

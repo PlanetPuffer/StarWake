@@ -768,6 +768,19 @@ it), and add new deferred findings here in the PR that defers them.
   blocks), not from the six main batteries drawn on the back, belly and rings (the plan's `mounts`): shells come out
   of bare flank. Fire them from the batteries' muzzles, keeping `guns`' (y, z) only as the foe's aim points, or drop
   `guns` for the mounts.
+- **Two fighting capitals' hulls can pass through each other** (fleet battles PR 2's steering, made worse by the
+  bigger hull). A seeded sweep of 120 random layouts in the 2,600 arena, both armed and stepped 900 s by
+  `stepCapital` with `fightHeading`: on main (the 550-long carrier) 55 had their hulls touch, at the new size 71, by up
+  to 50 (nothing stops them; they pass through). The cause is the steering's shape: each holds its beam on the other
+  and turns at 1.5°/s, while the edge's turn-back wins over the fight and turns for the centre the shorter way, blind
+  to the foe, so the outer of two ships side by side swings its hull into the inner, or rides the edge into it. Tried
+  in this PR and dropped: turning back inside the fight with any big turn latched away from the foe fixed the touching
+  (4 of 120) but let a ship turning the long way at the edge spiral out of the arena (to 2,736); checking that way's
+  whole circle fits first brought the touching back (8 of 120), as did opening the range more steeply. The real fix is
+  a steering design that plans each turn against both hulls' sweep and the edge (for one, the two circling the arena's
+  centre opposite each other, broadside, which fits and never closes); a test should sweep random layouts. Only the
+  debug exchange (Shift+X) puts two in a fight today, and its 15% bars end it in about a minute and a half, mostly
+  before either reaches the edge.
 - The ring batteries' housings (36 round) are wider than the ring's face (30), so each overhangs its ring's edges by 3
   fore and aft. Solid as drawn, so honest to fly into, but it reads as perched; a saddle under it, or a ring battery
   of radius 14, would seat it. Left: a look call for the owner, not a fault.

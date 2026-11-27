@@ -278,9 +278,9 @@ sizes are amended to about 900 long for all three capitals. What changed (number
   is one to fly through. About 26,000 triangles at high quality, 11,000 at low, which drops the windows, plating,
   panel lines and ribs and draws round parts with 24 sides; built once in about 55 ms as it first appears.
 - **Movement:** still 6 a second (a tenth of cruise) and 1.5° a second (a turn about 229 round); it now turns for the
-  centre past 780 inside the arena's edge (from 500), so every part of its hull keeps a 1,600 arena whichever way it
-  heads out (a test), and a fight's long way round (below) keeps a 2,600 one. Two keep a 2,600 battle arena, starting
-  1,200 apart on opposite headings, never within 600 hull to hull over five minutes (a test).
+  centre past 700 inside the arena's edge (from 500), so every part of its hull keeps a 1,600 arena whichever way it
+  heads out (a test). Two keep a 2,600 battle arena, starting 1,200 apart on opposite headings, never within 600 hull
+  to hull over five minutes (a test).
 - **The arrival** slides in from three lengths (2,700) behind; its streaks are laid as a ship 50 round lays one and
   its flashes are 80 across. **The debug key** warps it in 300 ahead (from 650): too near for its 900 to fit the
   view, so you look along it; its near ring face is 100 off.

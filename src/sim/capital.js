@@ -16,7 +16,7 @@ import { capitalPaint } from '../gen/capitalplan.js';
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
 export const CAPITAL_ARRIVAL = 2.5;                          // seconds it takes to jump in
-export const CAPITAL_TURN_BACK = 780;                        // past the arena's edge less this, it turns for the centre: its whole hull keeps the arena, turning the long way round in a fight
+export const CAPITAL_TURN_BACK = 700;                        // past the arena's edge less this, it turns for the centre: its whole hull keeps a 1,600 arena
 export const CAPITAL_GRIND = 0.25; // seconds between its breaking the rocks it meets: it crawls a step's 0.1, and a sweep of its bulk costs
 
 const AVOID_MOST = 12; // the most points along a ship's path ahead it feels the hull at
@@ -43,7 +43,6 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
-    turnSense: 0, // in a fight, the way round it is turning more than a quarter turn: 1 right, -1 left (see capitalfight.js fightHeading)
   };
 }
 
@@ -57,24 +56,18 @@ export function broadside(flight, distance) {
   return { position, quaternion: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(position, toward, upOf(flight.quaternion, new Vector3()))) };
 }
 
-/** Whether `cap` is past `boundary` less CAPITAL_TURN_BACK and heading out: it must turn back in. */
-export function turningBack(cap, boundary) {
-  const f = cap.flight;
-  return f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0;
-}
-
 /**
- * One step of a capital ship's course: straight on at CAPITAL_SPEED, turning to `toward` (a unit vector: its fight's,
- * see capitalfight.js fightHeading, which turns it back in itself) if it is given one, or else for the centre while it
- * is turning back (see turningBack); it turns at CAPITAL_TURN, its top kept up.
+ * One step of a capital ship's course: straight on at CAPITAL_SPEED, unless it is past `boundary` less
+ * CAPITAL_TURN_BACK and heading out, when it turns for the centre, or else is given a way to turn to (`toward`, a unit
+ * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up.
  */
 export function stepCapital(cap, dt, boundary, toward = null) {
   const f = cap.flight;
-  if (toward) {
-    _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
-    f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
-  } else if (turningBack(cap, boundary)) {
+  if (f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0) {
     _home.setFromRotationMatrix(_mat.lookAt(f.position, ORIGIN, upOf(f.quaternion, _n))); // its nose (-Z) at the centre
+    f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
+  } else if (toward) {
+    _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
     f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
   }
   f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED);
