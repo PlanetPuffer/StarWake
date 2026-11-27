@@ -38,7 +38,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, VEIL_EXPOSE, sideQuarry, visible, interrupt } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, VEIL_EXPOSE, sideQuarry, visible, interrupt } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -50,7 +50,7 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
-  ATTACKS, CALLS, CLAMP_GAP, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, freshMove, holdRefusal, movingOf, phased, reelShare, running,
+  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, freshMove, holdRefusal, movingOf, phased, reelIn, running,
   shellLeaves, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing,
 } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
@@ -95,6 +95,7 @@ export const EVENT_TYPES = [
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
+  'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -134,7 +135,7 @@ export const GATE_CLEAR = 60;
  * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
  */
 export const POINTS = Object.freeze({
-  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
+  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
@@ -1945,7 +1946,7 @@ export function createSim({
    * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING).
    */
   function abilityRefusal(a, t) {
-    if (a.id === 'tractorclamp') return clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && anchored(t));
+    if (a.id === 'tractorclamp') return clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
     if (!CALLS[a.id]) return null;
     return CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'wing' : null;
   }
@@ -2142,17 +2143,83 @@ export function createSim({
   }
 
   /**
-   * A clamped ship is reeled toward its hold point, CLAMP_GAP beyond both hulls before the nose, and carried along with
-   * the ship's velocity, about all the way in over the clamp's `reel`.
+   * A clamped ship is reeled toward its hold point before the nose (see abilities.js reelIn) over the clamp's `reel`,
+   * and carried along with the ship's velocity.
    */
   function holdClamped(dt) {
     const a = player.ability, e = a?.held;
     if (!e?.alive || !player.alive) return;
     const f = player.flight;
-    forwardOf(f.quaternion, _fwd);
-    _to.copy(f.position).addScaledVector(_fwd, player.radius + e.radius + CLAMP_GAP);
-    e.flight.position.lerp(_to, reelShare(dt, a.stats.reel));
+    reelIn(e, player, forwardOf(f.quaternion, _fwd), dt, a.stats.reel);
     e.flight.velocity.copy(f.velocity);
+  }
+
+  /** The Tether that holds `s` in its tractor (see stepTethers), or null. */
+  const tetherOf = (s) => sim.enemies.find((e) => e.ai?.held === s) ?? null;
+  /** Whether `s` is held: in your tractor clamp, or in a Tether's tractor. */
+  const heldNow = (s) => (running(player.ability, 'tractorclamp') && player.ability.held === s) || tetherOf(s) !== null;
+
+  /**
+   * Why `q` can't be held by a Tether now (null when it can): `'fast'` for you while cloaked, out of phase,
+   * siege-locked or landing, and for an enemy that is hidden; else an enemy a clamp could not take (see abilities.js
+   * holdRefusal). A wingman always can be. Both the grab and the hold read it.
+   */
+  function holdBar(q) {
+    if (q === player) return player.unseen || phased(player.ability) || running(player.ability, 'siegelock') || player.landing ? 'fast' : null;
+    if (sim.wing.includes(q)) return null;
+    return q.hidden ? 'fast' : holdRefusal(q, anchored(q));
+  }
+
+  /**
+   * Why a Tether's tractor can't take `q` now (null when it can): `'none'` when it is gone, `'far'` beyond its reach,
+   * `'arm'` with an arm down, `'held'` when something holds it already, else what bars it (see holdBar).
+   */
+  function tractorRefusal(ship, q) {
+    if (!q?.alive) return 'none';
+    if (q.flight.position.distanceTo(ship.flight.position) > ROLE_STATS[ship.role].tractor.reach) return 'far';
+    if (!armsStand(ship)) return 'arm';
+    return heldNow(q) ? 'held' : holdBar(q);
+  }
+
+  /** A Tether's tractor fires at the ship it aimed at (`ai.mark`): it holds it for its `hold`, or misses. */
+  function grabTractor(ship) {
+    const q = ship.ai.mark, why = tractorRefusal(ship, q);
+    ship.ai.mark = null;
+    if (why) {
+      emit({ type: 'tractorMiss', id: ship.id, why, pos: ship.flight.position.clone() });
+      return;
+    }
+    Object.assign(ship.ai, { mode: 'hold', held: q, hold: ROLE_STATS[ship.role].tractor.hold, strain: 0 });
+    emit({ type: 'tractor', id: ship.id, target: q.id, you: q === player, pos: q.flight.position.clone() });
+  }
+
+  /** Tether `e` lets go of what it holds (`why`, see stepTethers) and rests its tractor's `rest`. */
+  function tractorLetGo(e, why) {
+    const q = e.ai.held;
+    Object.assign(e.ai, { mode: 'move', held: null, hold: 0, strain: 0, timer: ROLE_STATS[e.role].tractor.rest });
+    emit({ type: 'tractorBreak', id: e.id, target: q.id, why, you: q === player, pos: q.flight.position.clone() });
+  }
+
+  /**
+   * Each Tether's hold this step: the ship it holds strains against it while boosting (its `strain` seconds of boost
+   * break it free, as a leech is shaken off). The hold ends (`why`) when the Tether is stunned (`'stun'`), an arm
+   * falls (`'arm'`), the ship it holds is gone (`'gone'`), breaks free (`'strain'`), is out of reach (`'far'`) or can
+   * no longer be held (`'lost'`, see holdBar), or its `hold` runs out (`'time'`); else that ship is reeled toward its
+   * hold point before the Tether's nose (see abilities.js reelIn). A Tether destroyed lets go as it dies (`'down'`, see
+   * destroy).
+   */
+  function stepTethers(dt) {
+    for (const e of sim.enemies) {
+      const q = e.ai?.held;
+      if (!q) continue;
+      const { tractor } = ROLE_STATS[e.role], ai = e.ai;
+      if (q.flight.boosting) ai.strain += dt;
+      ai.hold -= dt;
+      const why = e.stun > 0 ? 'stun' : !armsStand(e) ? 'arm' : !q.alive ? 'gone' : ai.strain >= tractor.strain ? 'strain'
+        : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : holdBar(q) ? 'lost' : ai.hold <= 0 ? 'time' : null;
+      if (why) tractorLetGo(e, why);
+      else reelIn(q, e, forwardOf(e.flight.quaternion, _fwd), dt, tractor.reel);
+    }
   }
 
   /**
@@ -2913,6 +2980,7 @@ export function createSim({
   function destroy(ship, by) {
     if (!ship.alive) return;
     ship.alive = false;
+    if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: bodily(ship) ? breakUp(ship) : null }); // a boss split into shards has no body to break up
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
@@ -4652,6 +4720,8 @@ export function createSim({
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
+    tractorCue: (ship) => emit({ type: 'tractorCue', id: ship.id, target: ship.ai.mark.id, you: ship.ai.mark === player, pos: ship.flight.position.clone() }),
+    tractor: grabTractor,
     shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
     snipe: fireSnipe,
     mine: layEnemyMine,
@@ -6743,8 +6813,9 @@ export function createSim({
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
-    const ridden = hostsOf(sim.enemies); // a ship ridden (see latch.js) boosts to shake it off, unless stunned
-    const shaking = (s, c) => (ridden.has(s) && !(s.stun > 0) ? { ...c, boost: true } : c);
+    const ridden = hostsOf(sim.enemies); // a ship ridden (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned
+    const reeled = new Set(sim.enemies.map((e) => e.ai?.held).filter(Boolean));
+    const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, aiControls(e, sim, dt))));
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
@@ -6839,6 +6910,7 @@ export function createSim({
     stepWrecks(dt);
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose
+    stepTethers(dt); // and a Tether's tractor reels in what it holds
     if (gridMoved) {
       rebuildObstacleGrid();
       gridMoved = false;

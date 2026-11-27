@@ -467,12 +467,39 @@ function reaverFrame(r) {
   return { parts, hull, engines: pair(...engine), guns, pivots: [{ ...GUNBOAT_MOUNT, at: [0, axis, tz], guns: [0, 1] }], slots, boxes: hitBoxes(parts) };
 }
 
+/** A Tether's clamp arm (its `tetherarm` part), as a share of its radius. */
+export const TETHER_ARM = 0.36;
+
+/**
+ * The Tether (the Hegemony's own, see sim/sides.js OWN_SIDE): a broad armoured spine, its two cannons side by side
+ * under a squared nose, a clamp arm (a breakable `tetherarm` part) reaching forward from each front corner on a bronze
+ * shoulder, a terraced tower and stub wings aft, twin engines.
+ */
+function tetherFrame(r, kit) {
+  const L = r.range(5.6, 6.2), W = 1.5, H = 1, parts = [];
+  const hull = kit.hull(parts, { L, W, H, taper: 0.8 });
+  const front = -L / 2, gy = -H * 0.18, gx = W * 0.17;
+  const muzzle = cannon(parts, [gx, gy, front + 0.25], 1.3, 0.1);
+  parts.push(eye(0.22, [0, H * 0.28, front - 0.01]));
+  const sz = front + L * 0.12, [hw] = halfAt(hull, sz), sx = hw + 0.2;
+  parts.push(
+    part('shoulder', 'chamfer', [0.5, H * 0.6, 0.9], [sx, 0, sz], { mirror: true, material: 'accent' }),
+    part('shoulder', 'box', [0.36, H * 0.4, 0.06], [sx, 0, sz - 0.46], { mirror: true, material: 'dark' }),
+  );
+  const wz = L * 0.25;
+  kit.wings(parts, { x0: halfAt(hull, wz)[0] - SINK, span: r.range(1.2, 1.4), z: wz, chord: r.range(1.1, 1.3) });
+  kit.tower(parts, { z: L * 0.18, w: W * 0.55, l: L * 0.24, top: H / 2, eyes: 2 });
+  const engine = kit.engine(parts, [W * 0.26, 0, L / 2 + 0.25], 0.26, 0.6);
+  const arm = (x) => ({ kind: 'tetherarm', size: TETHER_ARM, pos: [x, 0, sz - 0.5], normal: [0, 0, -1] });
+  return { parts, hull, engines: pair(...engine), guns: pair(...muzzle), mounts: [arm(sx), arm(-sx)] };
+}
+
 const FRAMES = {
   dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, frigate: frigateFrame,
   shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
-const OWN_FRAMES = { aegis: aegisFrame, reaver: reaverFrame };
+const OWN_FRAMES = { aegis: aegisFrame, reaver: reaverFrame, tether: tetherFrame };
 
 /** The shared raider roles: the ones every side builds in its own look. */
 export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));
@@ -486,7 +513,7 @@ const KITS = { compact: () => compact, hegemony: () => hegemony, rogue: rogueKit
  */
 export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
   const own = ownSide(role);
-  if (own && own !== side) throw new Error(`the ${own} alone builds an ${role}`);
+  if (own && own !== side) throw new Error(`the ${own} alone builds the ${role}`);
   if (!own && !SIDE_ROLES.has(role)) throw new Error(`no side builds a ${role}`);
   if (!Object.hasOwn(KITS, side)) throw new Error(`no side ${side}`);
   const kit = KITS[side](rng);

@@ -72,6 +72,10 @@ const ENTRIES = {
     name: 'Aegis', description: `A Compact frigate: a long spine with a shield ring round it. While its ring stands, the Compact ships within its reach take ${shareWords(ROLE_STATS.aegis.ward.takes)} of the damage. It keeps among them and charges a lance along its spine; a cue shows before the beam fires, and the beam hurts whatever it crosses.`,
     tip: 'Shoot the ring off its spine, or kill the Aegis, and its shelter falls. Turn off its line when the cue shows: a stunned Aegis loses its charge.',
   },
+  tether: {
+    name: 'Tether', description: `A Hegemony frigate: an armoured spine with two long clamp arms reaching forward. It closes on you, guns firing, and a faint amber line shows as it aims its tractor; then the beam takes hold and reels you in before its guns for up to ${ROLE_STATS.tether.tractor.hold} seconds. It reels in your wingmen too.`,
+    tip: `Boost hard against the pull: ${ROLE_STATS.tether.tractor.strain} second of boost breaks you free. Or shoot an arm off: it lets go at once and never takes hold again. A stun breaks its hold, and loses an aim it is charging.`,
+  },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour.',
@@ -221,6 +225,7 @@ const ENTRIES = {
     tip: 'Its hull is armoured while a containment clamp stands: break the clamps on its arcs first. When its core brightens the pull is about to surge, so boost away. When a piece glows, keep moving across its line, or shoot it down. Aim at the lead pip, which leads round the bend, and stay outside the red rim, which grows in its collapse.',
   },
   // A boss's, a machine's or a frigate's parts, described in its entry.
+  tetherarm: { name: 'Clamp arm', description: "One of the two arms reaching forward from the Tether's nose, its claw round a tractor pad. Destroy either and the Tether lets go of what it holds, and can never take hold again; it fights on with its guns." },
   aegisring: { name: 'Shield ring', description: "The emitter ring round the Aegis's spine. While it stands the Compact ships near the Aegis are sheltered; destroying it drops their shelter, but the Aegis fights on." },
   buzzblade: { name: 'Saw', description: "The buzzsaw's saw ring, whirling across its nose. Touching it grinds you, again and again while you stay on it, and throws you off its face. Nothing breaks it; a hit on it passes half to the hull. An EMP stops it." },
   capacitor: { name: 'Capacitor bank', description: "Feeds the Ironmaw's railgun, lighting in its turn as the rail charges. Each one destroyed slows the charge; with all of them gone the rail cannot fire." },

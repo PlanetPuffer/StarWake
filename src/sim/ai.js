@@ -71,6 +71,12 @@ export const WARD_FACTOR = 0.25; // …and they take this share of the damage
  * the damage while it lives, unstunned, and (with `from`) while a part of that role of its stands.
  */
 const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' });
+/**
+ * A Tether's tractor: it aims for `aim` seconds at a quarry within `reach`, then holds it up to `hold` seconds, reeled
+ * in before its nose over `reel` (see abilities.js reelIn), while both its `from` parts stand. A held ship breaks free
+ * with `strain` seconds of boost; the Tether rests `rest` seconds after each hold or miss.
+ */
+const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
@@ -115,6 +121,14 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 12, pitchRate: 1.1, yawRate: 1.0, rollRate: 1.5, alignRate: 1.8 },
   },
   aegisring: { class: 'light', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  // The Tether (the Hegemony's alone, see sides.js OWN_SIDE): an armoured frigate that takes a quarry, its kinetic guns
+  // at its nose, whose `tractor` reels its quarry in before them while both its clamp arms (`tetherarm`, breakable
+  // parts) stand.
+  tether: {
+    class: 'armoured', hull: 70, shield: 20, fireInterval: 0.5, tractor: TETHER_TRACTOR,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 65, minSpeed: 8, pitchRate: 1.0, yawRate: 0.9, rollRate: 1.4, alignRate: 1.6 },
+  },
+  tetherarm: { class: 'armoured', hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, hull: 1200, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
@@ -326,6 +340,10 @@ const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, 
 const DRONE_ALONE = 300;       // with no allies it keeps this far from the player
 const AEGIS_GAP = 60;          // an Aegis sits this far beyond the ally it shelters, its ward over them…
 const AEGIS_ALONE = 450;       // …and with none keeps this far from the player, inside its lance's reach
+const TETHER_STAND = 120;      // a Tether slows inside this of what it flies at…
+const TETHER_FIRE = 400;       // …and fires its guns within this of it…
+const TETHER_CONE = 0.15;      // …once its nose is this close (radians) to their lead
+const TETHER_FIRST = 2;        // a Tether aims its first tractor no sooner than this after it comes (no draw: see the spec's Built notes)
 const ALLY_RANGE = 600;
 export const REAVER_SIDE = 260; // a Reaver with no wreck to strip holds this far off its quarry's side…
 export const REAVER_RANGE = 450; // …and its turret fires at its quarry this close
@@ -705,7 +723,7 @@ export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES)
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1016,6 +1034,71 @@ function sniper(ship, sim, dt) {
 /** An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see lancer). */
 const aegis = (ship, sim, dt) => lancer(ship, sim, dt, aegisStation);
 const aegisStation = (ship, sim) => shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
+
+/** Whether `ship` (a role with a `tractor`: a Tether) has all its clamp arms (its tractor's `from` parts) standing. */
+export function armsStand(ship) {
+  const { from } = ROLE_STATS[ship.role].tractor;
+  const arms = (ship.parts ?? []).filter((p) => p.role === from);
+  return arms.length > 0 && arms.every((p) => p.alive);
+}
+
+/**
+ * The ship a Tether's tractor would take: its side quarry (see sideQuarry), else you; only a ship of a side hostile to
+ * its own, and only you, a wingman or another enemy (never a decoy or the freighter). Null with none.
+ */
+export function tractorMark(ship, sim) {
+  const q = sideQuarry(ship, sim) ?? (sim.player.alive ? sim.player : null);
+  if (!q || !hostile(ship.side, q.side)) return null;
+  return q === sim.player || sim.wing.includes(q) || sim.enemies.includes(q) ? q : null;
+}
+
+/**
+ * A Tether closes on its quarry with its nose on their lead, slowing inside TETHER_STAND, its guns firing once on
+ * aim. With both arms standing and a ship to take (see tractorMark) inside its tractor's reach, it aims the tractor
+ * for its `aim` (`act`: `tractorCue` as it starts), losing it if that ship goes out of reach or out of sight, it loses
+ * an arm, or its quarry changes; then `act: 'tractor'`, and the world takes the hold (`hold` mode, `ai.held`) or it
+ * misses. While it holds, its nose stays on what it holds; the world ends the hold (see stepTethers). It rests its
+ * `rest` after each.
+ */
+function tether(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, { flight: params, tractor } = ROLE_STATS.tether;
+  const t = ai.mode === 'hold' ? ai.held.flight : ai.mode === 'aim' ? ai.mark.flight : quarry(ship, sim);
+  const dist = t.position.distanceTo(f.position);
+  _rel.copy(t.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+  const dir = _aim.sub(f.position).normalize();
+  const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
+  const speed = ai.mode === 'hold' || dist < TETHER_STAND ? params.minSpeed : params.maxSpeed;
+  const c = { ...steer(ship, sim, dir, 1.2), throttle: throttleFor(f, params, speed), boost: false, fire: visible(sim, ship) && angle < TETHER_CONE && dist < TETHER_FIRE };
+  if (ai.mode === 'hold') return c;
+  if (ai.mode === 'aim') {
+    if (ai.mark !== tractorMark(ship, sim) || !ai.mark.alive || !visible(sim, ship) || !armsStand(ship) || dist > tractor.reach) {
+      loseTractor(ai);
+      return c;
+    }
+    ai.charge = Math.min(1, ai.charge + dt / tractor.aim);
+    if (ai.charge < 1) return c;
+    ai.mode = 'move';
+    ai.charge = 0;
+    ai.timer = tractor.rest;
+    return { ...c, act: 'tractor' }; // the world takes `ai.mark` (or misses) and lets the mark go
+  }
+  ai.timer -= dt;
+  const mark = tractorMark(ship, sim);
+  if (ai.timer > 0 || !mark || !visible(sim, ship) || !armsStand(ship) || mark.flight.position.distanceTo(f.position) > tractor.reach) return c;
+  ai.mode = 'aim';
+  ai.charge = 0;
+  ai.mark = mark;
+  return { ...c, act: 'tractorCue' };
+}
+
+/** A Tether's aim is lost (see tether): it may aim afresh in a second. */
+function loseTractor(ai) {
+  ai.mode = 'move';
+  ai.charge = 0;
+  ai.mark = null;
+  ai.timer = 1;
+}
 
 /**
  * A minelayer runs up to one side of the player's path a little ahead of them, then crosses it to the other
@@ -2358,6 +2441,7 @@ function roleState(role, rng) {
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
+  if (role === 'tether') return { mode: 'move', timer: TETHER_FIRST, charge: 0, mark: null, held: null, hold: 0, strain: 0 }; // what it aims at, holds, and for how long; how long it has been boosted against
   if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
@@ -2416,7 +2500,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   pdturret: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
@@ -2445,6 +2529,7 @@ const loseCharge = (ai) => { ai.mode = 'move'; ai.charge = 0; ai.locked = false;
 const INTERRUPTS = {
   sniper: loseCharge,
   aegis: loseCharge,
+  tether(ai) { if (ai.mode === 'aim') loseTractor(ai); }, // a hold it has the world lets go (see stepTethers)
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
   veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes

@@ -40,12 +40,13 @@ import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 
 /**
- * An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake, pulse or spit, coming with its
- * saw, or opening to fire.
+ * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
+ * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire.
  */
 export function dangerous(e) {
   const { mode } = e.ai;
   return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
+    || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell');
 }
@@ -465,6 +466,12 @@ export function lockWarning(sim) {
   return sim.lockingPlayer.length > 0 ? 'LOCK' : '';
 }
 
+/** The warning under the reticle while a Tether's tractor holds you (see the world's stepTethers), or ''. */
+export function tractorWarning(sim) {
+  for (const e of sim.enemies) if (e.alive && e.ai?.held === sim.player) return 'TRACTOR LOCK · BOOST TO BREAK FREE';
+  return '';
+}
+
 /** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */
 export const MISSILE_URGENT = 1;
 /** The most missiles homing on the player that get a marker or an edge arrow, the soonest first. */
@@ -863,9 +870,10 @@ export function createHud(root) {
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
-  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, and MISSILE under it
+  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, and a Tether's TRACTOR LOCK
   const lockWarnEl = el('div', 'lock-warn', warnings);
   const missileWarnEl = el('div', 'missile-warn', warnings);
+  const tractorWarnEl = el('div', 'lock-warn', warnings);
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
@@ -1112,6 +1120,7 @@ export function createHud(root) {
       lockWarnEl.textContent = lockWarning(sim);
       missileWarnEl.textContent = missileWarning(incoming);
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
+      tractorWarnEl.textContent = tractorWarning(sim);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
       const bar = bossBar(sim);
       bossEl.hidden = bar === null;

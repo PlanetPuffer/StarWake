@@ -943,3 +943,18 @@ it), and add new deferred findings here in the PR that defers them.
   the campaign's length is next retuned (see the war, PR 1).
 - A Compact pilot meets no raid until the Bastion (PR 3) fills the Hegemony's slot in `CAPITALS`; the debug key's
   stand-in (the Meridian in Hegemony paint) goes then.
+
+## Sides, PR 5b (the Tether)
+
+- Owner to look at the Tether on the bench build (debug key Shift+U, flying unaligned or for the Compact; or its
+  Encounters show): its spine and arms in the Hegemony's paint, the faint aim line, the beams from its arms, the pull
+  and the TRACTOR LOCK warning, and whether a second of boost feels right to break free. No browser was used to build it.
+- Kill time is the bound: unaligned in Hegemony space sector 12 sits at 1.999× against the 2× band, so the Tether is
+  lighter (70 hull, 20 shield) than an armoured frigate would read. If it should be tougher, its share is the other
+  knob (fewer of them).
+- The model takes a hold a cycle and the pilot boosting free at once; a pilot who never boosts is held 5 s under its
+  guns. The boost a break-free costs is not modelled.
+- Surface waves never bring a Tether, as with the Aegis.
+- A Tether holding a rival keeps it from flying where it wants, but rivals' infighting is not in the harness.
+- An allied Tether (you fly for the Hegemony) still shows as a danger arrow while it aims at or holds your foes, as an
+  allied Aegis's lance does; the arrow could read the aim's target and show only when it is you.

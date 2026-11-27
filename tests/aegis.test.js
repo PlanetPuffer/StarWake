@@ -115,7 +115,7 @@ test("the Aegis's numbers: a light frigate, its ring a breakable part, its ward 
 
 test("only the Compact builds it: a long spine in the Compact's kit, its lance's muzzle at the nose, its ring mounted round its middle", () => {
   assert.ok(!SIDE_ROLES.has('aegis'), 'not a shared role');
-  for (const side of ['hegemony', 'rogue']) assert.throws(() => planSideShip(createRng(1), 'aegis', side), /the compact alone builds an aegis/);
+  for (const side of ['hegemony', 'rogue']) assert.throws(() => planSideShip(createRng(1), 'aegis', side), /the compact alone builds the aegis/);
   for (let seed = 0; seed < 20; seed++) {
     const p = planSideShip(createRng(seed), 'aegis', 'compact');
     assert.deepEqual(planRole(createRng(seed), 'aegis'), p, "its own plan is the Compact's");

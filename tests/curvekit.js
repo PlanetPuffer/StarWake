@@ -83,6 +83,8 @@ const mid = ([lo, hi]) => (lo + hi) / 2;
 /** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
 const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
 const STRAFER_RUN = 1.5; // up to RUN_TIME 3.5, most end when its burst is done or it closes
+/** The share of a Tether's tractor cycle (its aim, a hold boosted free in its `strain`, its rest) it holds you. */
+const TETHER_HELD = (({ aim, strain, rest }) => strain / (aim + strain + rest))(ROLE_STATS.tether.tractor);
 /**
  * Each role's damage per second on the field, before the sector's damage multiplier: one cycle of its attack over the
  * cycle's length (the sim's own numbers, from ai.js and world.js), times the share that lands.
@@ -110,6 +112,9 @@ export const THREAT = Object.freeze({
   // so the ships it shelters take what they always did.
   aegis: at(ROLE_STATS.aegis.lance.damage, ROLE_STATS.aegis.lance.aim + mid(ROLE_STATS.aegis.lance.rest), 'beam'),
   reaver: at(BOLT, ROLE_STATS.reaver.fireInterval, 'bolt'),                     // its stolen turret, held on the player, as a gunboat's
+  // Its guns, held on the player as a gunboat's turret is; for the share of its tractor's cycle it holds you (the
+  // model's pilot boosts free in its `strain`: a hold a cycle) they land as on a ship held still.
+  tether: at(BOLT, ROLE_STATS.tether.fireInterval, 'bolt') * (1 - TETHER_HELD) + at(BOLT, ROLE_STATS.tether.fireInterval, 'contact') * TETHER_HELD,
 });
 
 /**
@@ -143,8 +148,8 @@ const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 
  * the share is the shield's as if it were always up in that proportion.
  */
 export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
-/** The roles whose attacks are projectiles, which a refractor turns back: bolts, a scavenger's spew and barbs. */
-const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver']);
+/** The roles whose attacks are projectiles, which a refractor turns back: bolts (a Reaver's and a Tether's too), a scavenger's spew and barbs. */
+const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
 const ORDNANCE_ROLES = new Set(['frigate', 'minelayer']);
 
