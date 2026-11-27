@@ -12,12 +12,16 @@ import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
-import { drawTerritory } from './territory.js';
+import { BORDER_FROM, bloomHeld, bloomIn, drawTerritory } from './territory.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
+/** Skimmers (the Bloom's fighters) arrive in shoals of between these many, uneven by design (see planWaves). */
+export const SKIMMER_SHOAL = Object.freeze([2, 5]);
+/** The most of `role` that spawn together as one group: a dart pack, a skimmer shoal at its biggest, else one. */
+export const packOf = (role) => (role === 'dart' ? DART_PACK : role === 'skimmer' ? SKIMMER_SHOAL[1] : 1);
 export const PLANET_FROM = 3;      // planet sectors start at this sector…
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 /**
@@ -46,9 +50,9 @@ const TWIST_ODDS = 1 / 2; // …with these odds
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
 
-/** The type of the planet a planet sector from `seed`, as sector `sector`, descends to. */
-const descentBiome = (seed, sector) => {
-  const plan = planSector(seed, null, { descent: true, sector });
+/** The type of the planet a planet sector from `seed`, as sector `sector` held by `territory`, descends to. */
+const descentBiome = (seed, sector, territory) => {
+  const plan = planSector(seed, null, { descent: true, sector, alien: bloomIn(territory) });
   return plan.planets[plan.descent].type;
 };
 
@@ -57,7 +61,8 @@ const descentBiome = (seed, sector) => {
  * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
- * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type.
+ * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
+ * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `territory` (who holds it, see territory.js) is drawn apart again, from the side the run flies
  * for and the front line it launched with (the war design: never what the run has done since), so the rest of the
@@ -94,7 +99,7 @@ export function routeCards(run, perks = NO_PERKS) {
     const capital = raidCard(raids, { k, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
     return {
-      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses),
+      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, territory) : null, boss: rng.pick(bosses),
       twist: capital ? null : twist, territory, capital,
     };
   });
@@ -162,8 +167,8 @@ const CREATURE_STEP = 0.05;
 const CREATURE_TOP = 1.5;  // …up to this many times their own, the room coming from the darts and strafers alone;
 const SECOND_STEP = 0.15;  // and a wave holding a lone elite may hold a second, with odds this much a sector past
 const SECOND_TOP = 0.6;    // CURVE_TOP, up to these
-/** The raiders that give the creatures' growth its room. */
-const GIVES_ROOM = new Set(['dart', 'strafer']);
+/** The raiders that give the creatures' growth its room (in Bloom space, its skimmers: see bloomMix). */
+const GIVES_ROOM = new Set(['dart', 'strafer', 'skimmer']);
 
 /**
  * Sector `s`'s mix shift: `creatures`, what its creatures' shares are multiplied by, and `secondElite`, the odds of a
@@ -214,8 +219,18 @@ export function waveSides(territory) {
  * room goes: a growth past it gives them all of it.
  */
 export function roleMix(s, environment = null, growth = mixShift(s).creatures, sides = null) {
-  const raiders = ownRoles(MIXES[Math.min(s, MIXES.length) - 1], s, sides);
-  const found = environment ? CREATURES[environment].filter(([, , from = CREATURES_FROM]) => s >= from) : NONE;
+  return grownMix(ownRoles(MIXES[Math.min(s, MIXES.length) - 1], s, sides), environment ? arrived(CREATURES[environment], s) : NONE, growth);
+}
+
+/** Of a list of creatures ([role, share, from]), those come by sector `s` (each from its `from`, else CREATURES_FROM). */
+const arrived = (list, s) => list.filter(([, , from = CREATURES_FROM]) => s >= from);
+
+/**
+ * `raiders` ([role, share], summing to 1) shrunk to make room for the creatures `found` ([role, share]), whose shares
+ * are multiplied by `growth`, their growth coming out of the shares of the raiders that give room (GIVES_ROOM) alone,
+ * and only as far as that room goes: a growth past it gives them all of it.
+ */
+function grownMix(raiders, found, growth) {
   const base = found.reduce((n, [, p]) => n + p, 0);
   const share = 1 - base;
   const light = share * raiders.reduce((n, [role, p]) => n + (GIVES_ROOM.has(role) ? p : 0), 0);
@@ -227,13 +242,67 @@ export function roleMix(s, environment = null, growth = mixShift(s).creatures, s
   ];
 }
 
-const CREATURE_ROLES = new Set(Object.values(CREATURES).flatMap((list) => list.map(([role]) => role)));
+// Bloom space (the creature expansion, §4): an infestation, not a navy. Its waves are the Bloom's own fighters, the
+// skimmers, and its fusions (fusion.js), which field the raider roles, fusionShare of its raider part in the sector's
+// raider mix (see bloomRaiders); and the existing creatures together whatever the field (BLOOM_CREATURES, each from its
+// sector as in a field's mix), the mix shift growing the creatures out of the skimmers', darts' and strafers' shares.
+// In a border the Bloom's raider groups are skimmer shoals and fusions at the same share (see planWaves).
+/**
+ * The fusions' share of the Bloom's raider part in sector `s`, the skimmers' the rest: FUSION_SHARE at BORDER_FROM (the
+ * first border), FUSION_STEP more each sector after it and less each before, from 0 to FUSION_MAX. (Measured: a
+ * fusion draws less fire off you than the rogue it replaces, so with a flat half the step into the first border was
+ * a wall, 21% up from a front line, while late borders needed the fusions to stay above the gunned floor.)
+ */
+export const FUSION_SHARE = 0.3;
+export const FUSION_STEP = 0.01;
+export const FUSION_MAX = 0.7;
+export const fusionShare = (s) => Math.max(0, Math.min(FUSION_MAX, FUSION_SHARE + FUSION_STEP * (s - BORDER_FROM)));
+const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic', 0.06], ['needlefin', 0.08], ['barbshell', 0.07, 3], ['veilwing', 0.07, 4]]);
+/** The hosts a fusion is drawn from: the other sides, each building its raiders its own way (see gen/sidekits.js). */
+export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
+
+/** Bloom space's raider part in sector `s`: skimmers, and fusions of the sector's raider roles at fusionShare. */
+const bloomRaiders = (s) => [['skimmer', 1 - fusionShare(s)], ...MIXES[Math.min(s, MIXES.length) - 1].map(([role, p]) => [role, p * fusionShare(s)])];
+
+/** Sector `s`'s role odds in Bloom space (see bloomRaiders), its creatures' shares multiplied by `growth` (see roleMix). */
+export const bloomMix = (s, growth = mixShift(s).creatures) => grownMix(bloomRaiders(s), arrived(BLOOM_CREATURES, s), growth);
+
+/**
+ * Bloom space is crowded with smaller, softer things: its waves weigh this many times a human side's (WAVE_WEIGHT)…
+ * …and arrive in uneven clumps, not even waves: each wave's share of the sector's weight swings by up to BLOOM_SWING of
+ * itself either way (the sector's total kept), its skimmer shoals are of uneven sizes (SKIMMER_SHOAL), and each group
+ * after a wave's first comes on the heels of the one before (`clump`, see world.js CLUMP_GAP) with CLUMP_ODDS.
+ */
+export const BLOOM_BODIES = 1.3;
+export const BLOOM_SWING = 0.4;
+export const CLUMP_ODDS = 0.5;
+
+/**
+ * Bloom space's `total` wave sizes in sector `s`, from `rng`: BLOOM_BODIES times a human side's sector's weight in all,
+ * split over its waves unevenly, each its own wave's share swung by up to BLOOM_SWING either way (at least 1 each).
+ */
+function bloomSizes(rng, s, total) {
+  const even = Array.from({ length: total }, (_, w) => waveSize(s, w));
+  const swung = even.map((n) => n * rng.range(1 - BLOOM_SWING, 1 + BLOOM_SWING));
+  const all = BLOOM_BODIES * even.reduce((a, b) => a + b, 0), sum = swung.reduce((a, b) => a + b, 0);
+  return swung.map((n) => Math.max(1, Math.round((all * n) / sum)));
+}
+
+/**
+ * Bloom space's fliers on a surface, with no mix shift (see surfaceMix): its skimmers and creatures. Its fusions stay in
+ * space for now: a surface's fliers spawn one role at a time with no host to draw (see world.js directSurface).
+ */
+const BLOOM_SURFACE = (s) => grownMix([['skimmer', 1]], arrived(BLOOM_CREATURES, s), 1);
+
+/** Every creature role a mix may hold: the fields', and Bloom space's skimmers and creatures. */
+const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES), BLOOM_CREATURES].flatMap((list) => list.map(([role]) => role))]);
 /**
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
  * of its creatures in a city, which has nothing alive (so there they sum to less than 1).
  */
-export const surfaceMix = (s, environment, biome) => roleMix(s, environment, 1).filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
+export const surfaceMix = (s, environment, biome, territory = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
+  .filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
@@ -300,17 +369,18 @@ export const REAVER_OPEN_ODDS = 0.5;
 export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
 
 /**
- * One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. A role past its WAVE_CAP, or
- * heavier than what is left (by WAVE_WEIGHT), becomes a dart pack. An escort (ESCORTS) drawn first goes second.
+ * One wave of `size` from `mix`: a dart pack of up to three, a skimmer shoal of SKIMMER_SHOAL (its size drawn, so
+ * uneven), or one of any other role. A role past its WAVE_CAP, or heavier than what is left (by WAVE_WEIGHT), becomes
+ * the `filler`'s pack: a dart pack, or in Bloom space a skimmer shoal. An escort (ESCORTS) drawn first goes second.
  */
-export function planWave(rng, mix, size) {
+export function planWave(rng, mix, size, filler = 'dart', shoalRng = rng) {
   const groups = [];
   const flown = {};
   for (let left = size; left > 0;) {
     let role = pickRole(rng, mix);
     const weight = WAVE_WEIGHT[role] ?? 1;
-    if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = 'dart';
-    const count = role === 'dart' ? Math.min(DART_PACK, left) : 1;
+    if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = filler;
+    const count = role === 'dart' ? Math.min(DART_PACK, left) : role === 'skimmer' ? Math.min(shoalRng.int(...SKIMMER_SHOAL), left) : 1;
     flown[role] = (flown[role] ?? 0) + count;
     groups.push({ role, count });
     left -= count * (WAVE_WEIGHT[role] ?? 1);
@@ -353,16 +423,20 @@ export function extraGroup(rng, mix, groups) {
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, sideRng = null, raidRng = null, reaverRng = null,
 } = {}) {
-  const mix = roleMix(s, environment, shift.creatures, waveSides(territory));
+  const bloom = bloomHeld(territory);
+  const mix = bloom ? bloomMix(s, shift.creatures) : roleMix(s, environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
   const front = territory?.kind === 'yours' ? 1 + FRONT_BASE + FRONT_STEP * territory.wing : 1;
+  // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
+  const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(front * waveSize(s, w)));
+  const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
-    const size = Math.round(front * waveSize(s, w));
-    const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * size) : size);
-    waves.push(elite ? groups.map((g) => ({ ...g, elite: true })) : groups);
+    const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals);
+    const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
+    waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
   if (twist === 'bounty') {
     const role = ACE_ROLES.find((r) => mix.some(([m, p]) => m === r && p > 0));
@@ -383,8 +457,15 @@ export function planWaves(rng, s, environment = null, {
   }
   if (territory) {
     const [holder, other = holder] = territory.sides;
+    const fusions = sideRng.fork('fusions'); // which of the Bloom's raider groups are fusions, and their hosts
     for (const g of waves.flat()) {
-      g.side = CREATURE_ROLES.has(g.role) ? 'bloom' : g.ace ? 'rogue' : ownSide(g.role) ?? (territory.kind === 'border' && sideRng.chance(BORDER_SHARE) ? other : holder);
+      const creature = CREATURE_ROLES.has(g.role);
+      g.side = creature ? 'bloom' : g.ace ? 'rogue' : ownSide(g.role) ?? (territory.kind === 'border' && sideRng.chance(BORDER_SHARE) ? other : holder);
+      if (g.side !== 'bloom' || creature) continue;
+      // The Bloom fields a raider role as a fusion. In a border its raider groups are its own, as Bloom space's are (see
+      // bloomRaiders): a skimmer shoal (SKIMMER_SHOAL) but at fusionShare; an elite or a lead (its kit its host's) stays.
+      if (!bloom && !g.elite && !g.lead && !fusions.chance(fusionShare(s))) Object.assign(g, { role: 'skimmer', count: fusions.int(...SKIMMER_SHOAL) });
+      else g.host = fusions.pick(FUSION_HOSTS);
     }
   }
   const open = territory?.kind === 'open';
@@ -572,7 +653,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
   let surface = null;
   if (run.planet && run.leg === 'surface') {
-    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena });
+    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: bloomIn(run.territory) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
   }

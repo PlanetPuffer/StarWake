@@ -47,7 +47,9 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
   - **Side:** the Bloom.
   - **Look:** the host side's hull (Compact, Hegemony or rogue build) with flesh grown over part of it and glowing
     veins; the host is still recognisable. The Graft on the concept sheet is what a fused frigate looks like.
-  - **Fire:** its role's guns, dealing acid.
+  - **Fire:** its host's guns, dealing its host's kind (a fused Compact ship fires energy, a fused Hegemony ship
+    kinetic or explosive by role, a fused rogue by role): the Bloom wakes a wreck's old guns. Only the true creatures
+    and skimmers spit acid. *(The owner's decision, in PR 1: it replaced "its role's guns, dealing acid".)*
   - **Toughness:** part of its hull becomes creature-class flesh (builder's share, total toughness unchanged), and it
     heals slowly while not being hit. It has no shield.
   - **Flight:** its role's behaviour, made erratic: jittered headings and timings from its own rng stream.
@@ -349,3 +351,83 @@ only fenced creatures (a boss's brood or shoal, a hive's or egg sac's spores) an
 - **The jelly's `AREA` ruling stays an upper bound.** A sim measurement of its ring's hits on you with raiders about
   needs a representative fight (field geometry, your flying), which is not cheap and would be a model of its own; it
   is not made here. See docs/backlog.md for what the bands read with the jelly split at `PREY_YOU`.
+
+## Built: PR 1 (§3 the skimmer, §1 fusions without waking wrecks, §4 Bloom space and its borders)
+
+Built on sides PR 3 (territory), the war's PR 1 and the ranks. The owner moved fusions (PR 2's first half) into this PR
+so Bloom space would have its raider roles. Numbers as above unless named here.
+
+- **Not in this PR:** wrecks waking (§1, the rest of PR 2), the rider, the Bloom playable, Bloom gear. Riders and
+  wrecks are what §4 names for the borders; until they land, a border with the Bloom is its waves alone.
+- **The owner's decision: a fusion fires its host's kind** (§1 "Fire", amended above): the Bloom wakes a wreck's old
+  guns, so a fused Compact ship fires energy and a fused Hegemony or rogue ship kinetic or explosive by role
+  (`world.js fireOf`, `sides.js fireKind` of the host). Only the true creatures and skimmers spit acid. No band was
+  loosened and the matchup table is unchanged.
+- **The owner's decision: Bloom space is built but off the route** (`territory.js BLOOM_SPACE = false`). No tuning
+  inside the spec's shapes held its harness bands (§4's last line), while its borders do. So a side pilot's rival-2
+  slot is open space, its borders (your rival and the Bloom, from `BORDER_FROM`) are on the route, and the debug
+  territory key (`Y`) still flies Bloom space. Turning the switch on puts it back on the map at rival 2's odds from
+  `BLOOM_FROM`, and the curve's per-territory bands then measure it again. What was measured (sector 12, maxed,
+  against the curve's reference; bands: attrition at most 1.5×, upgrades at least 3×, the gun tracks at least 0.9×):
+  - At this PR's numbers, with fusions firing their host's kind: the Compact 2.00–2.10× (1.33–1.40 of its attrition
+    ceiling), the Hegemony 1.33–1.90×. The Hegemony mass driver's stock sector 8 and gunned figures also fail against
+    the Compact beam carbine's maxed attrition in the same space (a ratio of 1.60 where the bands need 2.0, and 0.50
+    where they need 0.6). Uniform numbers (bodies, the field's room) move every pilot together, so they cannot move
+    that ratio; only the mix can.
+  - The best shape found: all fusions (no skimmers in the raider part), flesh at 0.1, Bloom space's creatures at half
+    their shares, its bodies at 1.1 and its field room at 1. The ratios then clear (2.27 and 0.63) but the level does
+    not: the Compact beam carbine at 2.25× (1.50 of its ceiling), and the step from sector to sector about 1.08.
+  - The harness counts a fusion's fire in full; the sim lands 80% to 100% of it (see "The erratic" below). That is
+    worth a few per cent, not the third that Bloom space is over.
+  - For the owner: how Bloom space's limits should be measured. It is a chaos sector by design (§4: more bodies,
+    uneven clumps), so either its bands are its own (a Bloom-space ceiling), or its sizes are cut to a human sector's
+    until it holds, which makes a quieter sector than §4 asks for.
+- **The skimmer** (`ai.js ROLE_STATS.skimmer`): creature class, hull 12, no shield, an acid bolt every 0.9 s
+  (`fireInterval`), faster than a dart (125 top speed). It flies a dart's dive, break-off and pass on its own
+  numbers, in shoals of two to five (`run.js SKIMMER_SHOAL`, one group as a dart pack is), and hunts any ship hostile
+  to the Bloom (`PREY_ROLES`, at `PREY_YOU` like the other hunters). It scores 60 and has an Encounters entry, found in
+  borders with the Bloom. Its look is a manta of violet flesh and aqua veins. Debug: `Shift+F` spawns a shoal.
+  *(My call, from the harness)* It fires slower than a dart: at 0.3 and then 0.6 s the step into the first border was
+  a wall, and at 1.0 s (with shoals) the late borders fell to the gun tracks' floor.
+- **Fusions** (`fusion.js`, `erratic.js`, `gen/fusion.js`):
+  - **Toughness:** `FLESH_SHARE` (0.4) of the host build's hull and shield together is creature-class flesh, the
+    rest hull of the host build's class, with no shield. The flesh is a layer between shield and hull (`damage.js`),
+    takes each hit at its own matchup (kinetic bites it), and heals `FLESH_HEAL` (5%) of itself a second once its
+    regen delay has passed unhit. The hull does not heal.
+  - **The erratic:** headings jittered by up to `ERRATIC_TURN` (0.06) of a full turn input, redrawn every 0.4–1.4 s,
+    and the behaviour's clock at a pace within 35% of its own, from the fusion's own stream (`fork('erratic <id>')`, so
+    a pack's mates, one look, jitter apart). *(My call, measured)* At
+    0.35 a fused dart landed 3% of its plain twin's damage on a still pilot and a strafer 26%: toothless. At 0.06 a
+    dart lands 82%, a buzzsaw 80%, the rest 93–100% (120 and 30 seeds).
+  - **Look:** its host's hull (`planSideShip` of the host) overgrown with three to five flesh lumps and veins on its
+    body, accent, patch and scrap parts (`overgrow`, its own `fork('overgrowth')`), with no paint bounty.
+  - **Where:** the Bloom's raider groups. A raider group that a border gives the Bloom (`BORDER_SHARE`, unchanged) is
+    a skimmer shoal (its size drawn from `SKIMMER_SHOAL`), or at `fusionShare(s)` a fusion of a host drawn from the Compact, the Hegemony
+    and the rogues (`FUSION_HOSTS`); an elite or a lead (its kit its host's) is always a fusion. In Bloom space the
+    raider part is skimmers and fusions of the sector's raider mix at the same share. The new draws are each on a fork
+    of their own (`fusions` off the wave sides' stream; `bloom sizes`, `shoals` and `clumps` off the waves'), so their
+    numbers never reshuffle the rest of a plan. *(My call, from the harness)* `fusionShare` is 0.3 at `BORDER_FROM`,
+    0.01 more a sector after it, at most 0.7. A fusion draws less fire off you
+    than the rogue it replaces (it is on the creatures' side), so at a flat half the step into the first border was
+    21% up from a front line, while with too few the late borders fell under the gun tracks' floor.
+- **Bloom space** (built, off the route): the Bloom's mix (`run.js bloomMix`: skimmers and fusions, and every
+  existing creature whatever the field, `BLOOM_CREATURES`); its waves `BLOOM_BODIES` (1.3) times a human sector's
+  weight, each wave's share swung by up to `BLOOM_SWING` (0.4); its groups clumped at `CLUMP_ODDS` (0.5), `CLUMP_GAP`
+  (0.25 s) behind the one before; its field `BLOOM_FIELD` (3) larger; from `BLOOM_FROM` (3). Its other raider roles (a
+  boss's fighters, a surface's fliers, a distress call's raid) are the rogues' (`raiderSide`), and a surface's fliers
+  there are skimmers and creatures, not fusions.
+- *(My call)* **The alien world is where the Bloom is** (`territory.js bloomIn`: its space or a border with it),
+  replacing `ALIEN_ODDS`; a descent planet there is always the alien world. With Bloom space off the route that means
+  the Bloom's borders, from sector 7, and only for a side pilot: flying unaligned you meet no Bloom territory, so no
+  alien world for now. Its ground creatures are listed from `BLOOM_MET_FROM`. One pinned route card (seed
+  2494309000) went back from alien to desert.
+- **Measured with this PR** (the curve's diagnostics, every band holding):
+  - The borders with the Bloom, sector 12: the Compact's abilities' gunned floors 0.916× and up, the Hegemony's
+    0.917–0.928×; the step into the first border at most 7.1% (the Compact, from a front line of two; band 8%).
+  - The abilities' gunned floors over every territory: the Compact 0.903–0.907× (in Hegemony space), the Hegemony
+    0.917–0.928× (in its border with the Bloom, which now sets the Hegemony's floor). The Compact's gap is where it
+    was: the Bloom's border is not its floor.
+  - Refit parity over the territory map (each kind at its odds): the Compact on pulse ×1.136, the Hegemony on
+    scatter ×1.026 (×1.132–1.140 and ×1.024–1.027 at either end of the war's line). Bloom space's slot is open space
+    for now, so this is close to main's.
+  - The mix shift over the map: unaligned 4.5%, the Compact 7.5%, the Hegemony 6.2% (band 2.5%).

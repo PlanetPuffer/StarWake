@@ -17,8 +17,9 @@ function rewardLine(twist, sector) {
   return reward !== 0 ? { kind: 'reward', text: `REWARD · ${signedText(reward)}% CREDITS` } : null;
 }
 
-/** A side's name on a card: the short name, or the rogues. */
-const sideName = (side) => (side === 'rogue' ? 'ROGUES' : SIDES[side].short.toUpperCase());
+/** A side's name on a card: the short name, or the NPC sides' (which are not in SIDES): the rogues, the Bloom. */
+const NPC_NAMES = Object.freeze({ rogue: 'ROGUES', bloom: 'BLOOM' });
+const sideName = (side) => NPC_NAMES[side] ?? SIDES[side].short.toUpperCase();
 
 /**
  * Who holds a card's sector (see territory.js), as its lines: your front line (kind 'front') with its attacker and

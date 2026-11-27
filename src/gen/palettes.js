@@ -111,6 +111,7 @@ const TYPE_GROUP = {
   leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
   scavenger: 'red', // a scavenger's spit is bolts
+  skimmer: 'red', // a skimmer spits bolts of acid
   buzzsaw: 'amber', // a buzzsaw hurts on contact, as a rammer does
   aegis: 'green', // an Aegis wards the ships about it, as a shield drone does: kill it first
   reaver: 'red', // a Reaver's stolen turret fires bolts

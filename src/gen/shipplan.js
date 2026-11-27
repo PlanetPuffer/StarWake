@@ -25,7 +25,7 @@ export const ROLE_RADIUS = {
   // A capital ship's parts (see gen/capitalplan.js): a point-defence turret on a mount 6 across, a bay at the back of a
   // hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick.
   pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8],
-  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4],
+  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5],
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
@@ -2269,6 +2269,32 @@ function veilwingDesign(r) {
   return { design: 'veilwing', parts, engines: [], guns: [] };
 }
 
+/**
+ * A skimmer: a manta of flesh, a flat body under broad wings swept to their tips, two horn-like fins at its mouth, a
+ * whip of a tail, eyes either side of the mouth (where its acid leaves) and glowing aqua veins (`vein`) branching out
+ * along each wing: the Bloom's own look, whatever its type colour (its eyes').
+ */
+function skimmerDesign(r) {
+  const L = r.range(1.9, 2.2), H = L * 0.22;
+  const tip = (L * r.range(1.15, 1.35)) / 2 + 0.4; // half the span
+  const sweep = r.range(0.15, 0.3); // how far back the tips sit, as a share of the length
+  const parts = [
+    part('body', 'sphere', [0.9, H, L], [0, 0, 0]),
+    plate('wing', [[0.25, -L * 0.38], [tip, L * sweep], [tip - 0.2, L * (sweep + 0.12)], [0.25, L * 0.36]], 0.06, 0, { mirror: true }),
+    part('horn', 'cone', [0.14, 0.1, L * 0.3], [0.3, 0, -L * 0.55], { mirror: true, rot: [0, 0.25, 0], material: 'accent' }),
+    part('tail', 'cone', [0.1, 0.08, L * 0.9], [0, 0, L * 0.9], { rot: [0, Math.PI, 0], material: 'accent' }),
+    eye(0.14, [0.22, H * 0.25, -L / 2 + 0.05], { mirror: true }),
+  ];
+  // The veins: from the wing's root out toward its tip, each a thin glowing line over the flesh.
+  for (const k of [0.2, 0.5, 0.8]) {
+    const z0 = -L * 0.2 + L * 0.15 * k, x1 = 0.3 + (tip - 0.45) * (0.55 + 0.4 * k), z1 = L * sweep * (0.4 + 0.6 * k);
+    const len = Math.hypot(x1 - 0.3, z1 - z0);
+    parts.push(part('vein', 'box', [0.04, 0.03, len], [(0.3 + x1) / 2, 0.05, (z0 + z1) / 2], { mirror: true, rot: [0, -Math.atan2(x1 - 0.3, z1 - z0), 0], material: 'vein' }));
+  }
+  parts.push(part('vein', 'box', [0.05, 0.03, L * 0.7], [0, H / 2, 0], { material: 'vein' })); // and one down its back
+  return { design: 'skimmer', parts, engines: [], guns: [[0, -H * 0.1, -L / 2 - 0.05]] };
+}
+
 /** The designs a role picks from (for tests). */
 export const designsOf = (role) => DESIGNS[role];
 
@@ -2587,7 +2613,7 @@ const DESIGNS = {
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   pdturret: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
-  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],
+  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],

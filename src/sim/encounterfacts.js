@@ -2,7 +2,8 @@
 // weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
-import { ALIEN_FROM, ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { BLOOM_MET_FROM, BLOOM_SPACE, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { planRole } from '../gen/sidekits.js';
@@ -11,7 +12,7 @@ import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
@@ -91,6 +92,10 @@ const ENTRIES = {
   scavenger: {
     name: 'Scavenger', description: 'A small machine that sucks up drops and wreckage before you reach them, and spits what it has chewed back at you as shrapnel. Destroy it and everything it took spills out again.',
     tip: 'Get to the drops first, or kill it near them: it gives back all it took. Keep out of its nose when its maw flares: its pull is weak and its spit is short. Explosives and kinetic shots tear its armour.',
+  },
+  skimmer: {
+    name: 'Skimmer', description: `The Bloom's own fighter: a manta of soft flesh veined with glowing aqua, in shoals of ${countWords(SKIMMER_SHOAL[0])} to ${countWords(SKIMMER_SHOAL[1])}. Fast and frail, it dives in spitting acid, then wheels away for another pass. It hunts anything that is not the Bloom's, not only you.`,
+    tip: 'Kinetic weapons tear creatures, and acid eats shields: get your shots in as a shoal wheels round, and let a rival soak its spit.',
   },
   leech: {
     name: 'Leech', description: 'Flies straight at you and latches on, draining your shield, then your hull.',
@@ -308,7 +313,7 @@ function groundPlaces(id) {
   const replaces = Object.values(GROUND_CREATURES).flatMap((swaps) => Object.keys(swaps).filter((role) => swaps[role] === id));
   if (replaces.length) {
     const [role] = replaces;
-    return { from: Math.max(groundPlaces(role).from, ALIEN_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
+    return { from: Math.max(groundPlaces(role).from, BLOOM_MET_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
   }
   const list = [];
   const target = planetSectors((s) => targetKinds(s, true).includes(id));
@@ -360,7 +365,11 @@ function foundOf(id, section) {
   const own = ownSide(id);
   const firstIn = (env) => sectorsWhere((s) => roleMix(s, env, undefined, own ? { [own]: 1 } : null).some(([role]) => role === id))[0];
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
-  const from = Math.min(...envs.map(firstIn));
+  // A creature of Bloom space's mix (see run.js bloomMix) is met there too, whatever the field, while the route sends you
+  // there (territory.js BLOOM_SPACE); a skimmer is met there and in the Bloom's borders (see run.js planWaves) alone.
+  const bloom = BLOOM_SPACE ? sectorsWhere((s) => s >= BLOOM_MET_FROM && bloomMix(s).some(([role]) => role === id))[0] : undefined;
+  const border = id === 'skimmer' ? BORDER_FROM : undefined;
+  const from = Math.min(...envs.map(firstIn), bloom ?? Infinity, border ?? Infinity);
   if (section === 'Ships' || section === 'Machines') {
     const where = envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]);
     return { from, places: own ? [`Only in ${SIDES[own].short} raids, rarely`, ...where] : where };
@@ -368,10 +377,20 @@ function foundOf(id, section) {
   // A mimic lies dormant on a surface whose mix has mimics (see world.js's groundRoles; surfaceMix keeps creatures off
   // a city).
   const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => BIOMES.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];
-  return {
-    from,
-    places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(dormant.length ? [dormant[0] > from ? `Lying dormant on planet surfaces from sector ${dormant[0]}` : 'Lying dormant on planet surfaces'] : [])],
+  const later = [
+    ...(bloom === undefined ? [] : [{ from: bloom, text: 'Bloom space' }]), ...(border === undefined ? [] : [{ from: border, text: 'borders with the Bloom' }]),
+    ...(dormant.length ? [{ from: dormant[0], text: 'lying dormant on planet surfaces' }] : []),
+  ];
+  // Places met from one later sector share a place ("Bloom space, and lying dormant on planet surfaces, from sector 3"),
+  // so no sector is named twice.
+  const bySector = new Map();
+  for (const p of later) bySector.set(p.from, [...(bySector.get(p.from) ?? []), p.text]);
+  const placeOf = (at, texts) => {
+    const text = texts.join(', and ');
+    const named = text[0].toUpperCase() + text.slice(1);
+    return at > from ? `${named}${texts.length > 1 ? ',' : ''} from sector ${at}` : named;
   };
+  return { from, places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...[...bySector].map(([at, texts]) => placeOf(at, texts))] };
 }
 
 /** `ids` by item name, lower case but for a name in capitals (EMP), as "a, b or c". */

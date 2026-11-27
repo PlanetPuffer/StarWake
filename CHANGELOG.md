@@ -25,6 +25,21 @@ All notable changes to Starwake are recorded here. The format follows
   the Hegemony's Bastion when it comes. The Encounters tab gains a Capital ships
   section. Debug: Shift+Z rebuilds the sector as a capital raid.
 
+- **The Bloom on the route: skimmers, fusions and borders with the Bloom.**
+  Flying for a side, from sector 7 a border can be your rival and the Bloom:
+  its waves bring skimmers (the Bloom's own fighter, a fast, soft manta that
+  arrives in shoals and spits acid), the existing creatures, and fusions,
+  ships of the Compact, the Hegemony or the rogues overgrown with violet flesh
+  and glowing veins. A fusion has no shield; part of its hull is creature
+  flesh, which kinetic fire bites and which heals slowly while it is not hit.
+  It flies its role erratically and fires its host's old guns (a fused Compact
+  ship fires energy, a fused Hegemony ship kinetic or explosive). A planet in
+  a sector the Bloom borders is the alien world, which no longer turns up at
+  random odds (flying unaligned you meet no Bloom borders, so no alien world
+  for now). The Bloom's own space (a crowded sector of uneven clumps) is
+  built but kept off the route for now; the debug territory key (`Y`) flies
+  it, and `Shift+F` calls a skimmer shoal.
+
 - **Key rebinding: a Controls section in the pause menu.** It lists every
   action with its key; click one (or press Enter on it) and press the key you
   want. A key another action had swaps with it; Reset to defaults puts every key

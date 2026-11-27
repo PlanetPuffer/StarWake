@@ -10,7 +10,7 @@ test('shields absorb first and overflow reaches the hull', () => {
   const r = applyDamage(d, 25);
   assert.equal(d.shield, 0);
   assert.equal(d.hull, 85);
-  assert.deepEqual(r, { shieldDamage: 10, hullDamage: 15, destroyed: false, shieldBroken: true });
+  assert.deepEqual(r, { shieldDamage: 10, fleshDamage: 0, hullDamage: 15, destroyed: false, shieldBroken: true });
 });
 
 test('destroyed is reported once and a dead target ignores damage', () => {

@@ -50,12 +50,6 @@ const TRIES = 20;
 /** The sector a planet sector's descent planet may first be a city from, and how often it is one. */
 export const CITY_FROM = 5;
 const CITY_ODDS = 1 / 6;
-/**
- * The sector a planet sector's descent planet may first be an alien world from (the first planet sector), and how
- * often one that is not a city is: uncommon, for now. A later PR ties the alien world to the Bloom's territory.
- */
-export const ALIEN_FROM = 3;
-export const ALIEN_ODDS = 0.1;
 
 /**
  * The biome after `biome` in BIOMES at run sector `sector` (debug `L` on a surface): round them in turn, past the city
@@ -276,9 +270,9 @@ function descentPlanet(r, planets, star, field, arena) {
 /**
  * The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. With `descent` (a planet
  * sector), `descent` is the index of the planet it descends to (see descentPlanet), drawn apart from the rest so the
- * sector is otherwise the same; without, null. From sector CITY_FROM (`sector`, the run's sector number; 0 outside a
- * run) the descent planet is a city one time in six, and from ALIEN_FROM one that is not is an alien world at
- * ALIEN_ODDS, each drawn from a fork of its own so nothing else changes.
+ * sector is otherwise the same; without, null. With `alien` (a sector the Bloom holds or borders: see sim/territory.js
+ * bloomIn) the descent planet is the alien world, the Bloom's; else from sector CITY_FROM (`sector`, the run's sector
+ * number; 0 outside a run) it is a city one time in six. Each is drawn from a fork of its own, so nothing else changes.
  * Its derelict satellites (see satellites.js) come from a fork of their own too, twice as many with `salvage`.
  *
  * `arena` is the sector's arena radius (ARENA_RADIUS, or BATTLE_ARENA_RADIUS for a fleet battle). The field's radius,
@@ -286,7 +280,7 @@ function descentPlanet(r, planets, star, field, arena) {
  * they are over a default one; their counts do not grow, so a larger sector's field is thinner and costs what a
  * default one does. The draws are the same, so a default sector is unchanged.
  */
-export function planSector(seed, environment = null, { descent = false, sector = 0, salvage = false, arena = ARENA_RADIUS } = {}) {
+export function planSector(seed, environment = null, { descent = false, sector = 0, salvage = false, arena = ARENA_RADIUS, alien = false } = {}) {
   if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
   const env = environment ?? environmentOf(seed);
@@ -301,8 +295,8 @@ export function planSector(seed, environment = null, { descent = false, sector =
     planets[descentIndex] = { ...planets[descentIndex], type, colors: palettes[ground].slice(), ground };
     return true;
   };
-  const city = descent && sector >= CITY_FROM && turn('city', 'city', CITY_ODDS);
-  if (descent && !city && sector >= ALIEN_FROM) turn('alien', 'alien', ALIEN_ODDS);
+  if (descent && alien) turn('alien', 'alien', 1);
+  else if (descent && sector >= CITY_FROM) turn('city', 'city', CITY_ODDS);
   const wr = root.fork('wrecks');
   const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6), field) : [];
 

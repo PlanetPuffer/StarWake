@@ -4,13 +4,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { BORDER_SHARE, FRONT_BASE, FRONT_STEP, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, WAVE_WEIGHT, planWaves, roleMix, waveSize } from '../src/sim/run.js';
+import {
+  ACE_ROLES, BLOOM_BODIES, FUSION_HOSTS, BORDER_SHARE, FRONT_BASE, FRONT_STEP, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, SKIMMER_SHOAL, WAVE_WEIGHT, bloomMix, planWaves, roleMix, waveCount, waveSize,
+} from '../src/sim/run.js';
+import { ENVIRONMENTS } from '../src/gen/scene.js';
+import { PREY_ROLES } from '../src/sim/ai.js';
 
 const T = {
   rival: { kind: 'rival', sides: ['hegemony'], wing: 0 },
   front: { kind: 'yours', sides: ['hegemony'], wing: 3 },
   border: { kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 },
   open: { kind: 'open', sides: ['rogue'], wing: 0 },
+  bloom: { kind: 'rival', sides: ['bloom'], wing: 0 },
+  bloomBorder: { kind: 'border', sides: ['hegemony', 'bloom'], wing: 0 },
 };
 const forks = (seed) => ({ eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'), sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid') });
 const plan = (seed, s, env, territory, extra = {}) => planWaves(createRng(seed).fork('waves'), s, env, { ...forks(seed), territory, ...extra });
@@ -94,4 +100,93 @@ test("open space, the rogues' own haunt, is raided more often: with OPEN_RAID_OD
 
 test('a raid needs its stream: without one no sector is raided', () => {
   for (let seed = 0; seed < 50; seed++) assert.ok(!plan(seed, 6, null, T.rival, { raidRng: null }).flat().some((g) => g.raid));
+});
+
+// ---- Bloom space (the creature expansion, §4): an infestation, not a navy ----
+
+test("Bloom space is the Bloom's alone: skimmers, creatures and fusions (its raider roles, each with a host), but for a rogue raid and a bounty's ace", () => {
+  for (let seed = 0; seed < 60; seed++) {
+    for (const g of plan(seed, 8, 'belt', T.bloom, { twist: seed % 2 ? 'bounty' : null }).flat()) {
+      if (g.raid || g.ace) {
+        assert.equal(g.side, 'rogue');
+        assert.ok(!creature(g), g.role);
+        continue;
+      }
+      assert.ok(creature(g) || FUSION_HOSTS.includes(g.host), `${g.role} in Bloom space, unfused`);
+      assert.equal(g.host === undefined, creature(g), `${g.role}: a fusion's host is a raider role's alone`);
+      assert.equal(g.side, 'bloom');
+    }
+  }
+});
+
+test('in Bloom space every creature may come, whatever the field: the skimmers and the seven, each from its sector', () => {
+  const seen = (env) => new Set(Array.from({ length: 80 }, (_, seed) => plan(seed, 9, env, T.bloom)).flat(2).filter((g) => !g.raid && !g.ace).map((g) => g.role));
+  const hunters = PREY_ROLES.filter((r) => r !== 'spore'); // a spore comes from a jelly's brood, as everywhere
+  for (const env of ENVIRONMENTS) {
+    const roles = seen(env);
+    for (const role of hunters) assert.ok(roles.has(role), `${role} in Bloom space in a ${env}`);
+  }
+  assert.ok(!bloomMix(3).some(([r]) => r === 'veilwing'), 'a veilwing still only from its sector');
+  assert.ok(Math.abs(bloomMix(9).reduce((n, [, p]) => n + p, 0) - 1) < 1e-9);
+});
+
+test("more bodies than a human side's sector: its waves weigh BLOOM_BODIES as much, over the sector, and hold more ships", () => {
+  assert.ok(BLOOM_BODIES > 1);
+  const ships = (waves) => plain(waves).flat().reduce((n, g) => n + g.count, 0);
+  let bloom = 0, rival = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    for (const s of [4, 9]) {
+      const waves = plain(plan(seed, s, 'nebula', T.bloom));
+      const want = Math.round(BLOOM_BODIES * Array.from({ length: waveCount(s) }, (_, w) => waveSize(s, w)).reduce((a, b) => a + b, 0));
+      assert.ok(Math.abs(waves.reduce((n, w) => n + weight(w), 0) - want) <= waveCount(s), `seed ${seed} sector ${s}`);
+      bloom += ships(waves);
+      rival += ships(plan(seed, s, 'nebula', T.rival));
+    }
+  }
+  assert.ok(bloom > rival * 1.15, `${bloom} ships against ${rival}`);
+});
+
+test('uneven clumps, not even waves: its wave sizes swing seed to seed, its shoals are of uneven size, and groups come in clumps', () => {
+  const firsts = new Set(), shoals = new Set();
+  let clumps = 0, groups = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const waves = plain(plan(seed, 6, 'ringed', T.bloom));
+    firsts.add(weight(waves[0]));
+    for (const w of waves) {
+      assert.ok(!w[0].clump, 'a wave opens on its own');
+      for (const g of w) {
+        groups++;
+        if (g.clump) clumps++;
+        if (g.role === 'skimmer') shoals.add(g.count);
+      }
+    }
+  }
+  assert.ok(firsts.size >= 4, `first waves weigh ${[...firsts]}`);
+  for (let n = SKIMMER_SHOAL[0]; n <= SKIMMER_SHOAL[1]; n++) assert.ok(shoals.has(n), `a shoal of ${n}: ${[...shoals]}`);
+  assert.ok(clumps > groups * 0.25 && clumps < groups * 0.75, `${clumps} of ${groups} groups clumped`);
+  // A human side's waves are as even as ever: no clumps.
+  assert.ok(!plan(3, 6, 'ringed', T.rival).flat().some((g) => g.clump));
+});
+
+test("a bounty's ace in Bloom space is a rogue, unfused, of a raider role its fusions fly", () => {
+  for (let seed = 0; seed < 10; seed++) {
+    const ace = plan(seed, 5, 'belt', T.bloom, { twist: 'bounty' }).flat().find((g) => g.ace);
+    assert.equal(ace.side, 'rogue');
+    assert.ok(ACE_ROLES.includes(ace.role), ace.role);
+  }
+});
+
+test("a border with the Bloom: its Bloom raider groups are skimmer shoals or fusions, never a plain raider, about BORDER_SHARE of the raider groups", () => {
+  let bloom = 0, all = 0;
+  for (let seed = 0; seed < 80; seed++) {
+    for (const g of plain(plan(seed, 8, null, T.bloomBorder)).flat()) {
+      if (g.ace) continue;
+      assert.ok(creature(g) ? g.side === 'bloom' : g.side === 'hegemony' ? g.host === undefined : g.side === 'bloom' && FUSION_HOSTS.includes(g.host), `${g.role} for ${g.side}`);
+      const raider = g.role === 'skimmer' || g.host !== undefined || g.side === 'hegemony'; // a skimmer here is a raider group the Bloom took
+      if (!raider) continue;
+      all++;
+      if (g.side === 'bloom') bloom++;
+    }
+  }
+  assert.ok(Math.abs(bloom / all - BORDER_SHARE) < 0.05, `${(bloom / all).toFixed(3)} of the raider groups the Bloom's`);
 });

@@ -25,6 +25,7 @@ import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
+import { erraticControls } from './erratic.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -302,6 +303,12 @@ export const ROLE_STATS = {
   barbshell: {
     class: 'creature', hull: 75, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, boostSpeed: 8, boostMax: 1000, boostMinStart: 1, pitchRate: 0.6, yawRate: 0.6, rollRate: 0.8, alignRate: 1 },
+  },
+  // A skimmer: the Bloom's own fighter, a manta of flesh that arrives in shoals (see run.js SKIMMER_SHOAL), fast and
+  // soft, spitting acid (the Bloom's fire, see sides.js fireKind). It flies as a dart does, from its own numbers.
+  skimmer: {
+    class: 'creature', hull: 12, shield: 0, fireInterval: 0.9, creature: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 125, minSpeed: 30, accel: 65, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.6, alignRate: 3.2 },
   },
   mimic: {
     class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
@@ -731,7 +738,7 @@ export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat
  * PREY_YOU), and never for its own side. Its effect lands on its prey (see the world's stepCreatures and stepRings).
  * A needlefin hunts with its shoal (see createShoal), a latched leech its host (see stepQuarry).
  */
-export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing']);
+export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing', 'skimmer']);
 /** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood, a ground hive's spore or an ovarch's shoal stays on you, as before). */
 export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
 /** `ship` takes a quarry: a raider role of QUARRY_ROLES (fenced or not: see pickQuarry), or a creature that hunts. */
@@ -880,6 +887,7 @@ function onWatch(ship, sim) {
   return t.flight.position.distanceTo(ship.ai.guard.flight.position) <= ESCORT_REACH;
 }
 
+/** A dart's dive, break-off and pass, and a skimmer's (the Bloom's fighter flies as a dart does, on its own numbers). */
 function dart(ship, sim, dt) {
   if (ship.ai.guard && !ship.ai.guard.alive) ship.ai.guard = null;
   if (ship.ai.guard && !onWatch(ship, sim)) return escort(ship, sim);
@@ -887,7 +895,7 @@ function dart(ship, sim, dt) {
   const dist = t.position.distanceTo(f.position);
   // Darts hold a set margin over their quarry's speed (yours, or a wingman's), so they can always get back in front
   // of a ship at full throttle for another pass; a boosting one still leaves them behind.
-  const throttle = throttleFor(f, ROLE_STATS.dart.flight, Math.max(DART_CRUISE, t.velocity.length() + DART_SPEED_MARGIN));
+  const throttle = throttleFor(f, ROLE_STATS[ship.role].flight, Math.max(DART_CRUISE, t.velocity.length() + DART_SPEED_MARGIN));
   if (ai.mode === 'attack') ai.rearm -= dt;
   if (ai.mode === 'attack' && dist < DART_BREAK_DIST && ai.rearm <= 0) {
     ai.mode = 'breakoff';
@@ -2471,7 +2479,7 @@ export function createAiState(role, rng) {
 }
 
 function roleState(role, rng) {
-  if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1, guard: null, flank: 0 }; // `guard`: the ship it escorts (see escort)
+  if (role === 'dart' || role === 'skimmer') return { mode: 'attack', timer: 0, rearm: 0, side: 1, guard: null, flank: 0 }; // `guard`: the ship it escorts (see escort)
   if (role === 'reaver') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), wreck: null }; // `wreck`: what it strips (see wreckOf)
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
@@ -2543,7 +2551,7 @@ const BEHAVIOURS = {
   ironmaw, capacitor: () => HOLD, pulser, saw, gear: () => HOLD,
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
-  leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
+  leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
@@ -2596,7 +2604,9 @@ export function aiControls(ship, sim, dt) {
   }
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
-  const c = BEHAVIOURS[ship.role](ship, sim, dt);
+  // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
+  const e = ship.erratic;
+  const c = e ? erraticControls(e, BEHAVIOURS[ship.role](ship, sim, dt * e.pace), dt) : BEHAVIOURS[ship.role](ship, sim, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
   return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });

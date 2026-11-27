@@ -20,6 +20,7 @@ import { kindOf, multiplier } from '../src/sim/matchups.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
 import { classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
+import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
@@ -27,7 +28,7 @@ import { SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from 
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BAY, CAPITALS, CRIPPLE_TURRETS, EMITTER, TURRET } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
-import { fieldRoom } from '../src/sim/territory.js';
+import { fieldRoom, raiderSide } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import {
   BARB_COUNT, BARB_DAMAGE, BITE_DAMAGE, BROOD, ELITE_HULL, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, FINS_PER_SLOT, LEECH_DRAIN,
@@ -91,6 +92,7 @@ const TETHER_HELD = (({ aim, strain, rest }) => strain / (aim + strain + rest))(
  */
 export const THREAT = Object.freeze({
   dart: at(BOLT * (REARM_TIME / ROLE_STATS.dart.fireInterval), REARM_TIME + DART_BREAK, 'bolt'), // attacks REARM_TIME, then breaks off
+  skimmer: at(BOLT * (REARM_TIME / ROLE_STATS.skimmer.fireInterval), REARM_TIME + DART_BREAK, 'bolt'), // flies as a dart does (see ai.js dart), spitting acid bolts
   strafer: at(BOLT * Math.round(STRAFER_BURST_TIME / ROLE_STATS.strafer.fireInterval), STRAFER_RUN + mid(STRAFER_ORBIT), 'bolt'), // a burst on a run, then its ring
   gunboat: at(BOLT, ROLE_STATS.gunboat.fireInterval, 'bolt'),                   // its turret, held on the player
   rammer: at(RAMMER_BLAST_DAMAGE, RUN_UP, 'blast'),                              // one blast a run-up
@@ -154,7 +156,7 @@ const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 
  */
 export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts (a Reaver's and a Tether's too), a scavenger's spew and barbs. */
-const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
+const BOLT_ROLES = new Set(['dart', 'skimmer', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
 const ORDNANCE_ROLES = new Set(['frigate', 'minelayer']);
 
@@ -323,13 +325,19 @@ export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer h
 export const GUNNED = pilot(5, 5); // and its gun tracks maxed too
 
 /**
- * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks: its shield, then its class,
- * as `side` builds it (see sides.js leanRole; null: as its stats say, a boss's), in environment `env` (see platesIn).
+ * `role`'s toughness (`{ class, hull, shield, flesh }`) as `side` builds it (see sides.js leanRole; null: as its stats
+ * say, a boss's), or fused from `host` (see fusion.js): its flesh creature-class, its hull its host build's.
  */
-const soak = (role, tough, kind, side = null, env = null) => {
-  const { hull, shield, class: cls } = side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role];
+const buildOf = (role, side = null, host = null) => (host ? fusionStats(role, host) : { flesh: 0, ...(side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role]) });
+
+/**
+ * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks, built so (see buildOf), layer
+ * by layer, in environment `env` (see platesIn).
+ */
+const soak = (role, tough, kind, side = null, host = null, env = null) => {
+  const { hull, shield, flesh, class: cls } = buildOf(role, side, host);
   const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
-  return (tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, cls))) / plated;
+  return (tough * (shield / multiplier(kind, 'shield') + flesh / multiplier(kind, 'creature') + hull / multiplier(kind, cls))) / plated;
 };
 
 /**
@@ -380,9 +388,9 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
   const byKind = {};
   for (const [role, n, elite] of shipsOf(g)) {
     const side = sideOf(role, g, raiders);
-    work += n * soak(role, elite ? ELITE_HULL : 1, kind, side, env);
+    work += n * soak(role, elite ? ELITE_HULL : 1, kind, side, g.host, env);
     const dps = n * THREAT[role] * (elite ? ELITE_THREAT : 1) * onYou(role, rivals);
-    for (const [k, share] of threatKinds(role, side)) byKind[k] = (byKind[k] ?? 0) + dps * share;
+    for (const [k, share] of threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
@@ -402,8 +410,8 @@ function rivalsOf(groups, raiders, wing, field) {
   let all = 0, slots = 0;
   for (const g of groups) {
     for (const [role, n, elite] of shipsOf(g)) {
-      const side = sideOf(role, g, raiders), { hull, shield } = leanRole(side, ROLE_STATS[role]);
-      const work = n * (elite ? ELITE_HULL : 1) * (hull + shield);
+      const side = sideOf(role, g, raiders), { hull, shield, flesh } = buildOf(role, side, g.host);
+      const work = n * (elite ? ELITE_HULL : 1) * (hull + shield + flesh);
       all += work;
       bySide[side] = (bySide[side] ?? 0) + work;
     }
@@ -424,7 +432,7 @@ function rivalsOf(groups, raiders, wing, field) {
  * `lift` is your rank's lift to the wing's elite odds (see frontWing).
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lift = 0 } = {}) {
-  const raiders = territory?.sides[0] ?? REFERENCE_RAIDERS, front = frontWing(s, territory?.wing ?? 0, lift), wing = front.wingmen * WING_PRESENCE;
+  const raiders = raiderSide(territory), front = frontWing(s, territory?.wing ?? 0, lift), wing = front.wingmen * WING_PRESENCE;
   const field = MAX_ENEMIES + fieldRoom(territory);
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0;
@@ -594,7 +602,7 @@ export function sectorCredits(s, player, territory = null) {
             pay += n * (POINTS[role] ?? 0) * (elite ? ELITE_POINTS : 1);
             ships += n;
           }
-          work += groupCost(g, player.kind, { raiders: territory?.sides[0] ?? REFERENCE_RAIDERS, env }).soak;
+          work += groupCost(g, player.kind, { raiders: raiderSide(territory), env }).soak;
         }
         const kills = Math.max(1, Math.round(mine * ships)), gap = (work * hull) / ships / player.dps;
         const combo = gap < COMBO_WINDOW ? Array.from({ length: kills }, (_, k) => Math.min(COMBO_MAX, k + 1)).reduce((a, b) => a + b, 0) / kills : 1;

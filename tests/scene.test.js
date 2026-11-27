@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, BATTLE_ARENA_RADIUS, CITY_FROM, ALIEN_FROM, nextBiome,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, BATTLE_ARENA_RADIUS, CITY_FROM, nextBiome,
 } from '../src/gen/scene.js';
 import { SLAB_HALF, planField } from '../src/gen/field.js';
 import { createRng } from '../src/core/rng.js';
@@ -262,7 +262,6 @@ test('a city is a descent planet from sector CITY_FROM only, about one in six, a
   for (let seed = 1; seed <= 200; seed++) {
     const before = planSector(seed, null, { descent: true, sector: CITY_FROM - 1 });
     const at = planSector(seed, null, { descent: true, sector: CITY_FROM });
-    assert.deepEqual(planSector(seed, null, { descent: true }), planSector(seed, null, { descent: true, sector: ALIEN_FROM - 1 }), `seed ${seed}: no sector is not sector ${ALIEN_FROM - 1}`);
     assert.ok(before.planets.every((p) => p.type !== 'city'), `seed ${seed}: a city before sector ${CITY_FROM}`);
     at.planets.forEach((p, i) => {
       if (i !== at.descent) return assert.deepEqual(p, before.planets[i], `seed ${seed}: planet ${i} changed`);

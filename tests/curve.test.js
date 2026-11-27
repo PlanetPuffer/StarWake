@@ -17,7 +17,7 @@ import { CAPITALS, CAPITAL_RAID_FROM } from '../src/sim/capitalraid.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
-import { BORDER_FROM, TERRITORY_MAP, fillTerritory, territoryMap } from '../src/sim/territory.js';
+import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory, territoryMap } from '../src/sim/territory.js';
 import { LINE_END } from '../src/sim/campaign.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -205,14 +205,16 @@ function holdsBands(of, gunned, from = 6) {
 // territory.js): a front line (with the fewest wingmen and the most), a rival's space, a border and open space. Each
 // brings its sides' leans on the raiders, their typed fire on the pilot's layers, infighting between every pair of
 // sides (the Bloom's creatures among them), rogue raids, and on a front line its larger waves and the wing, all
-// measured against the curve's own reference (a stock unaligned Wayfarer against the rogues, with no territory).
+// measured against the curve's own reference (a stock unaligned Wayfarer against the rogues, with no territory). A side
+// pilot's second rival is the Bloom (the creature expansion, §4): a border with it, and its own space while the route
+// sends you there (territory.js BLOOM_SPACE; off, its slot is open space, so its bands are not measured here).
 const SLOTS = [['yours', 2], ['yours', 4], ['rival1'], ['rival2'], ['border'], ['open']];
-/** Every territory a pilot flying for `side` can meet, each once (unaligned, "yours" and "rival 2" are other kinds). */
+/** Every territory a pilot flying for `side` can meet, each once (unaligned, "yours" is open space and "rival 2" the other side's). */
 const territoriesOf = (side) => {
   const all = SLOTS.map(([slot, wing = 0]) => fillTerritory(slot, side, { attacker: SIDE_IDS.find((r) => r !== side), wing }));
   return all.filter((t, i) => all.findIndex((u) => JSON.stringify(u) === JSON.stringify(t)) === i);
 };
-const named = (t) => (t.kind === 'yours' ? `a front line (${t.wing} wingmen) against the ${SIDES[t.sides[0]].short}` : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space');
+const named = (t) => (t.kind === 'yours' ? `a front line (${t.wing} wingmen) against the ${SIDES[t.sides[0]].short}` : bloomHeld(t) ? 'Bloom space' : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space');
 const PILOTS = [null, ...SIDE_IDS];
 /**
  * The ranks the bands are measured at (the rank perks design): every rank 0 to 10 whose perks the harness can tell
@@ -292,7 +294,9 @@ test('no wall into the first border: from any kind of sector before it, at most 
 });
 
 test('the territories measured are every kind each pilot can meet', () => {
-  assert.deepEqual(territoriesOf('compact').map((t) => t.kind), ['yours', 'yours', 'rival', 'open', 'border']);
+  assert.deepEqual(territoriesOf('compact').map(named), [
+    'a front line (2 wingmen) against the Hegemony', 'a front line (4 wingmen) against the Hegemony', 'Hegemony space', 'open space', 'a border (hegemony and bloom)',
+  ]);
   assert.deepEqual(territoriesOf(null).map((t) => t.kind), ['open', 'rival', 'rival', 'border']);
 });
 

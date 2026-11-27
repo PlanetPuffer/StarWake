@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { BORDER_FROM, FRONT_FIELD, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom, territoryMap } from '../src/sim/territory.js';
+import {
+  BLOOM_FIELD, BLOOM_FROM, BLOOM_SPACE, BORDER_FROM, FRONT_FIELD, FRONT_WING, MAX_FIELD_ROOM, TERRITORY_MAP, bloomHeld, bloomIn, drawTerritory, fieldRoom, fillTerritory, raiderSide, territoryMap,
+} from '../src/sim/territory.js';
 import { LINE_END } from '../src/sim/campaign.js';
 
 const draws = (side, n = 4000, sector = BORDER_FROM) => Array.from({ length: n }, (_, seed) => drawTerritory(createRng(seed), side, sector));
@@ -25,22 +27,57 @@ test('flying for a side: your territory is a front line against the other side, 
   }
 });
 
-test("with one rival human side, rival 2's slot falls to the rogues: its sector is open space, and a border is the rival and the rogues", () => {
+test("flying for a side, rival 2 is the Bloom: a border is the rival and the Bloom, and its own space is open space while BLOOM_SPACE is off", () => {
+  assert.equal(BLOOM_SPACE, false, 'Bloom space is off the route (see territory.js BLOOM_SPACE)');
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
     const all = draws(side);
     const kinds = new Set(all.map((t) => t.kind));
     assert.deepEqual([...kinds].sort(), ['border', 'open', 'rival', 'yours']);
     for (const t of all) {
-      if (t.kind === 'rival') assert.deepEqual(t.sides, [rival]);
-      if (t.kind === 'border') assert.deepEqual(t.sides, [rival, 'rogue']);
+      if (t.kind === 'rival') assert.deepEqual(t.sides, [rival], JSON.stringify(t));
+      if (t.kind === 'border') assert.deepEqual(t.sides, [rival, 'bloom']);
       if (t.kind === 'open') assert.deepEqual(t.sides, ['rogue']);
       if (t.kind !== 'yours') assert.equal(t.wing, 0);
     }
-    const share = (k) => all.filter((t) => t.kind === k).length / all.length;
+    const share = (test) => all.filter(test).length / all.length;
     const odds = Object.fromEntries(TERRITORY_MAP);
-    assert.ok(Math.abs(share('yours') - odds.yours) < 0.03, `yours ${share('yours')}`);
-    assert.ok(Math.abs(share('open') - (odds.rival2 + odds.open)) < 0.03, `open ${share('open')}`);
+    assert.ok(Math.abs(share((t) => t.kind === 'yours') - odds.yours) < 0.03);
+    assert.ok(!all.some(bloomHeld), 'no Bloom space on the route');
+    assert.ok(Math.abs(share((t) => t.kind === 'open') - (odds.open + odds.rival2)) < 0.03, "open space at its own odds and rival 2's");
   }
+});
+
+test("before BLOOM_FROM the Bloom holds nothing (its borders open only later still): rival 2's slot is open space, the rest of the draw the same", () => {
+  assert.ok(BLOOM_FROM > 1 && BLOOM_FROM < BORDER_FROM);
+  for (const side of ['compact', 'hegemony']) {
+    for (let seed = 0; seed < 400; seed++) {
+      const late = drawTerritory(createRng(seed), side, BLOOM_FROM), early = drawTerritory(createRng(seed), side, BLOOM_FROM - 1);
+      assert.ok(!bloomIn(early), JSON.stringify(early));
+      if (bloomHeld(late)) assert.deepEqual(early, { kind: 'open', sides: ['rogue'], wing: 0 });
+      else assert.deepEqual(early, late);
+    }
+  }
+  // With Bloom space on, rival 2's slot is the Bloom's from BLOOM_FROM, the rogues' open space before it.
+  const at = (bloom) => fillTerritory('rival2', 'compact', { attacker: 'hegemony', wing: 3, bloom, bloomSpace: true });
+  assert.deepEqual(at(true), { kind: 'rival', sides: ['bloom'], wing: 0 });
+  assert.deepEqual(at(false), { kind: 'open', sides: ['rogue'], wing: 0 });
+});
+
+test("Bloom space is the Bloom's alone: bloomHeld, bloomIn its space and its borders, and its raider roles built by the rogues (raiderSide)", () => {
+  const bloom = fillTerritory('rival2', 'compact', { attacker: 'hegemony', wing: 3, bloomSpace: true });
+  assert.deepEqual(bloom, { kind: 'rival', sides: ['bloom'], wing: 0 });
+  assert.ok(bloomHeld(bloom) && bloomIn(bloom));
+  const border = fillTerritory('border', 'compact', { attacker: 'hegemony', wing: 3 });
+  assert.ok(!bloomHeld(border) && bloomIn(border), 'a border with the Bloom is not its space, but the Bloom is in it');
+  for (const slot of ['yours', 'rival1', 'open']) assert.ok(!bloomIn(fillTerritory(slot, 'compact', { attacker: 'hegemony', wing: 3 })), slot);
+  assert.ok(!bloomIn(fillTerritory('border', null, { attacker: 'hegemony', wing: 3 })), 'unaligned, a border is the two playable sides');
+  assert.ok(!bloomHeld(null) && !bloomIn(null));
+  assert.equal(raiderSide(bloom), 'rogue');
+  assert.equal(raiderSide({ kind: 'rival', sides: ['hegemony'], wing: 0 }), 'hegemony');
+  assert.equal(raiderSide({ kind: 'border', sides: ['compact', 'bloom'], wing: 0 }), 'compact');
+  assert.equal(raiderSide(null), 'rogue');
+  // With the Bloom held back (before BLOOM_FROM) rival 2's slot falls to the rogues, and its border is theirs too.
+  assert.deepEqual(fillTerritory('border', 'compact', { attacker: 'hegemony', wing: 3, bloom: false }), { kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 });
 });
 
 test('unaligned there is no territory of yours: that slot is open space, and the two rivals are the two playable sides', () => {
@@ -95,7 +132,8 @@ test('a territory drawn at a line: the same three draws, more front line pushed 
     assert.equal(rng.next(), ref.next());
   }
   assert.deepEqual(draws('compact').map((t) => t.kind), Array.from({ length: 4000 }, (_, seed) => drawTerritory(createRng(seed), 'compact', BORDER_FROM, 0).kind), 'no line: the middle');
-  const share = (line, kind) => Array.from({ length: 4000 }, (_, seed) => drawTerritory(createRng(seed), 'hegemony', BORDER_FROM, line)).filter((t) => t.kind === kind).length / 4000;
+  // Bloom space (rival 2) is a rival's space too, but the line moves only the playable rival's.
+  const share = (line, kind) => Array.from({ length: 4000 }, (_, seed) => drawTerritory(createRng(seed), 'hegemony', BORDER_FROM, line)).filter((t) => t.kind === kind && !bloomHeld(t)).length / 4000;
   const map = (line) => Object.fromEntries(territoryMap(line));
   for (const line of [-LINE_END, LINE_END]) {
     assert.ok(Math.abs(share(line, 'yours') - map(line).yours) < 0.03, `yours at ${line}`);
@@ -104,10 +142,12 @@ test('a territory drawn at a line: the same three draws, more front line pushed 
   assert.ok(!Array.from({ length: 400 }, (_, seed) => drawTerritory(createRng(seed), null, BORDER_FROM, -LINE_END)).some((t) => t.kind === 'yours'), 'unaligned holds none at any line');
 });
 
-test("a front line's field holds FRONT_FIELD more a wingman, a border's BORDER_FIELD more, any other sector's none", () => {
+test("a front line's field holds FRONT_FIELD more a wingman, a border's BORDER_FIELD more, Bloom space BLOOM_FIELD more, any other sector's none", () => {
   assert.equal(fieldRoom({ kind: 'yours', sides: ['hegemony'], wing: 3 }), 3 * FRONT_FIELD);
   assert.ok(fieldRoom({ kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 }) > 0);
   assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'], wing: 0 }), 0);
+  assert.equal(fieldRoom({ kind: 'rival', sides: ['bloom'], wing: 0 }), BLOOM_FIELD, 'Bloom space holds more bodies at once');
+  assert.ok(BLOOM_FIELD > 0 && BLOOM_FIELD <= MAX_FIELD_ROOM);
   assert.equal(fieldRoom({ kind: 'open', sides: ['rogue'], wing: 0 }), 0);
   assert.equal(fieldRoom(null), 0);
 });
