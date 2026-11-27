@@ -65,7 +65,7 @@ function flankAt(p, z, y, h, d) {
 const collarAt = (p, z) => ({ at: [p.pos[0], p.pos[1], z], hw: halfAt(p, z)[0], hh: halfAt(p, z)[1] });
 
 /** A panel `d` long on side `side` (±1) of tapered part `p`, centred at (y, z), turned to lie along the taper. */
-function sidePanel(kind, p, side, y, z, h, d, opts) {
+export function sidePanel(kind, p, side, y, z, h, d, opts) {
   const slope = (halfAt(p, z + d / 2)[0] - halfAt(p, z - d / 2)[0]) / d;
   return part(kind, 'chamfer', [0.05, h, d], [side * (halfAt(p, z)[0] - 0.01), y, z], { ...opts, rot: [0, side * Math.atan(slope), 0] });
 }

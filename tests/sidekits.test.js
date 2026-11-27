@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRng } from '../src/core/rng.js';
-import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, halfAt, planShip } from '../src/gen/shipplan.js';
 import { RAIDER_SIDES, SIDE_ROLES, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { RAIDER_FINISH, pickPalette, typeColor } from '../src/gen/palettes.js';
@@ -146,6 +146,23 @@ test('a rogue flies a sound airframe of one kit, symmetrical, its patching in pa
   assert.equal(kits.size, 2, 'either kit gives the airframe');
   const three = planSideShip(createRng(3), 'dart', 'rogue', { bounty: 3 });
   assert.equal(three.parts.filter((x) => x.material === 'mark').length, 3, 'a ring per bounty');
+});
+
+test("a rogue's graphite plate lies along its flank, fore and aft, turned to the hull's taper", () => {
+  let turned = 0;
+  for (const role of ROLES) for (let seed = 0; seed < 20; seed++) {
+    const p = planSideShip(createRng(seed), role, 'rogue'), at = `${role} ${seed}`;
+    const hull = p.parts.find((x) => x.kind === 'hull'), plate = p.parts.find((x) => x.material === 'scrap');
+    const side = Math.sign(plate.pos[0]), yaw = plate.rot[1], half = plate.size[2] / 2;
+    for (const end of [-1, 1]) { // each end of its length, turned by its yaw, against the flank there
+      const x = plate.pos[0] + end * half * Math.sin(yaw), z = plate.pos[2] + end * half * Math.cos(yaw);
+      const off = Math.abs(x) - halfAt(hull, z)[0];
+      assert.ok(Math.abs(off) < 0.02, `${at}: its ${end < 0 ? 'fore' : 'aft'} end ${off.toFixed(3)} off the flank`);
+    }
+    assert.ok(Math.sign(yaw) === side || yaw === 0, `${at}: turned the wrong way`);
+    if (yaw !== 0) turned++;
+  }
+  assert.ok(turned > 0, 'no hull tapers under a plate');
 });
 
 test("each side's paint: its own hull, trim and engines; its lights and rim its role's type colour", () => {

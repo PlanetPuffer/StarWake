@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { CRATER, OVERLAYS, OVERLAY_BANDS, RIVER, SHAPING, START_CLEAR, overlayReach, riverPoint } from '../src/gen/overlays.js';
+import { CRATER, OVERLAYS, OVERLAY_BANDS, RIVER, SHAPING, START_CLEAR, overlaid, overlayReach, riverPoint } from '../src/gen/overlays.js';
 import { PAD_RADIUS, planSites } from '../src/gen/sites.js';
 import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
 import { createSim } from '../src/sim/world.js';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { DT, controls, inRun, run } from './simkit.js';
-import { sampleRatio } from './timekit.js';
+import { counted, perSample } from './workkit.js';
 
 /** The biomes whose ground an overlay can reshape, and a surface's plan when its overlay is one that does. */
 const OVERLAID = BIOMES.filter((b) => OVERLAYS[b].some((kind) => SHAPING.includes(kind)));
@@ -296,10 +296,22 @@ test("the sim flies over the overlay's ground: it is the height it collides with
   assert.ok(Math.abs(f.position.y - (base.heightAt(c.x, c.z) + 1)) < 1, 'it met ground the crater took away');
 });
 
-test('an overlay costs a height sample little, in every biome, the cheaper ice and lava noise included', () => {
-  for (const biome of OVERLAID) for (const kind of SHAPING.filter((k) => OVERLAYS[biome].includes(k))) {
-    const plan = planSurface(seedsWith(biome, kind, 1)[0], biome);
-    const ratio = sampleRatio(createTerrain(bare(plan)), createTerrain(plan));
-    assert.ok(ratio < 1.3, `${biome} ${kind}: ${ratio.toFixed(2)} times the bare ground's cost`);
+// At these bounds, by the costs in workkit.js, an overlay costs the cheapest ground it lies on (ice's, 7 octaves)
+// under 1.3 of its own: 2.5 crater tests a sample come to 7% more, the meander on 45% of samples to 18%.
+const CRATER_TESTS = 2.5;   // crater tests a sample, on average over the arena
+const MEANDER_SHARE = 0.45; // the share of samples inside the river's band, which work out its meander
+
+test('an overlay costs a height sample little, in every biome: one sample of the ground, and few crater tests or meanders', () => {
+  for (const biome of OVERLAID) for (const kind of SHAPING.filter((k) => OVERLAYS[biome].includes(k))) for (const seed of seedsWith(biome, kind, 5)) {
+    const plan = planSurface(seed, biome), o = plan.overlay, ground = createTerrain(bare(plan)).heightAt, where = `${biome} ${kind} seed ${seed}`;
+    const tally = { n: 0 }, grounds = { n: 0 }, count = () => tally.n;
+    const shaped = kind === 'river'
+      ? Object.defineProperty({ ...o }, 'waves', { get() { tally.n++; return o.waves; } }) // read once a meander
+      : { ...o, craters: counted(o.craters, 'x', tally) };
+    const heightAt = overlaid(shaped, (x, z) => { grounds.n++; return ground(x, z); });
+    assert.equal(perSample(heightAt, () => grounds.n), 1, `${where}: the ground sampled more than once`);
+    const work = perSample(heightAt, count);
+    if (kind === 'river') assert.ok(work < MEANDER_SHARE, `${where}: the meander on ${(100 * work).toFixed(0)}% of samples`);
+    else assert.ok(work < CRATER_TESTS, `${where}: ${work.toFixed(2)} crater tests a sample`);
   }
 });

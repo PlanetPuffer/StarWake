@@ -318,8 +318,10 @@ pads come last, so a site levels whatever ground it stands on, overlay and all.
 **Cost.** The shapes are drawn once with the plan (some 50 µs). A height sample, which the sim takes every frame
 (collision, terrain-follow, shots meeting the ground), pays one distance check past the overlay: the craters'
 bounding circle, or the river's meander band, outside which it skips the meander's sines. Measured over 80,000
-samples, an overlaid sample costs 0.95–1.10 of the base's with craters and 1.15–1.19 with a river; a test holds it
-under 1.3 in every biome.
+samples, an overlaid sample costs 0.95–1.10 of the base's with craters and 1.15–1.19 with a river. A test holds it
+under 1.3 in every biome by counting the work, not timing it (a wall-clock ratio swung past 1.3 with the suite's
+files running in parallel): one ground sample, under 2.5 crater tests a sample, the meander on under 45% of samples
+(`tests/workkit.js` gives what each costs).
 
 **PR B: overgrowth and ruins (built).** These two stand on the ground rather than reshape it: `overlaid` returns
 the base for them and `overlayReach` is Infinity, so no height of theirs reaches the one height function. The calls
@@ -372,10 +374,14 @@ below are mine.
   and hurt, and `avoidance` (which enemies and wingmen steer by) pushes off them. Each pad (with its rim) is a
   clearing, so formations, the scatter, vents and mimics keep off. `sim.ruins` is the cluster; the view draws its
   pieces as one prop mesh in the ground material. A bare sim has none.
-- **Cost.** A height sample with the ruins' pads costs under 1.3 of the ground without them (the test holds it, as
-  PR A's does); overgrowth leaves the height function as it is. Planning the ruins takes about 1 ms (some 1,900
-  height samples on average, 7,300 at most over 40 surfaces; the test holds the mean under 8,000). An overgrown chunk's props cost at most 6,000
-  height samples, no more a prop than a bare chunk's.
+- **Cost.** A height sample with the ruins' pads costs under 1.3 of the ground without them; overgrowth leaves the
+  height function as it is. Planning the ruins takes about 1 ms (some 1,900 height samples on average, 7,300 at most
+  over 40 surfaces; the test holds the mean under 8,000). An overgrown chunk's props cost at most 6,000 height
+  samples, no more a prop than a bare chunk's.
+- **Cost, later (backlog pass, sides 1).** The ruins' pads made every height sample on the map test each of them
+  (1.13–1.24 of the ground's cost, timed), against the one bounding check PR A's design gives a sample. `createTerrain`
+  now files its pads by the 128-unit cells their reach meets, so a sample tests only the pads near it, to the same
+  heights; the ruins add under half a pad test a sample, and the test counts that rather than timing it.
 
 ## How it would be built (each PR leaves something playable)
 

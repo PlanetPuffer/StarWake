@@ -52,7 +52,7 @@ export function summaryRows(s) {
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
   for (const m of s.mastery) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
   const st = s.standing;
-  if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `rank ${st.rank} reached` : `${st.points} points`}`]);
+  if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `rank ${st.rank} reached` : `${st.points} standing`}`]); // as the Shop and the side cards say it (standingText)
   return rows;
 }
 

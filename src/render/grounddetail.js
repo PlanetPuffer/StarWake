@@ -209,8 +209,10 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float width = max(uCrust.y, footprint / uCrust.x);
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
     col = mix(col, col * 0.4, crack);
-    // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses.
-    float breath = 1.0 + uCrustPulse * sin(uTime * 1.7 + dnoise(p * 0.02) * 6.2832);
+    // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses (only
+    // there is the breath's noise worked out: lava's cracks do not pulse).
+    float breath = 1.0;
+    if (uCrustPulse > 0.0) breath += uCrustPulse * sin(uTime * 1.7 + dnoise(p * 0.02) * 6.2832);
     crackGlow = uCrustLight.rgb * uCrust.z * crack * breath * (1.0 - smoothstep(uCrust.w, uCrust.w + uCrustLight.w, p.y));
   }
   if (uStreet.z > 0.0) {

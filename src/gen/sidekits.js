@@ -9,7 +9,7 @@
 
 import { SINK, cannon, pair, part } from './parts.js';
 import { SIDE_IDS } from '../sim/sides.js';
-import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, plate, shockEmitter, topAt } from './shipplan.js';
+import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
 
 /** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
 export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
@@ -158,12 +158,13 @@ function touches(a, b) {
 }
 
 /**
- * A plate of graphite bolted to the hull's flank on `side`: at the foremost station along the flank that nothing
- * else covers (its bounty rings, a prong's root, armour), else a third of the way back from its nose.
+ * A plate of graphite bolted to the hull's flank on `side`, turned to lie along its taper: at the foremost station
+ * along the flank that nothing else covers (its bounty rings, a prong's root, armour), else a third of the way back
+ * from its nose.
  */
 function boltedPlate(parts, hull, side) {
   const [, y, z] = hull.pos, [, H, L] = hull.size;
-  const at = (pz) => part('patch', 'chamfer', [0.05, H * 0.55, L * 0.16], [side * (halfAt(hull, pz)[0] + 0.01), y, pz], { material: 'scrap' });
+  const at = (pz) => sidePanel('patch', hull, side, y, pz, H * 0.55, L * 0.16, { material: 'scrap' });
   for (let k = -8; k <= 8; k++) {
     const plate = at(z + L * 0.05 * k);
     if (!parts.some((x) => x !== hull && touches(plate, x))) return plate;

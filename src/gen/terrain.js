@@ -100,6 +100,32 @@ export function planSurface(seed, biome, ground = null) {
   return plan;
 }
 
+const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
+const NO_PADS = Object.freeze([]);
+
+/**
+ * `(x, z) => the pads that may reach (x, z)`, for one pad or more: the pads filed by the cells of a grid (PAD_CELL
+ * square, over the box their reaches span) that each one's reach (radius and rim) meets, each cell's in the pads' own
+ * order, as they level in turn. A pad left out of a cell cannot reach a point in it, so a sample tests only the few
+ * near it and levels to what testing them all gives.
+ */
+function padGrid(pads) {
+  const reach = (p) => p.radius + p.rim;
+  const x0 = Math.min(...pads.map((p) => p.x - reach(p))), z0 = Math.min(...pads.map((p) => p.z - reach(p)));
+  const cell = (v, v0) => Math.floor((v - v0) / PAD_CELL);
+  const cols = Math.max(...pads.map((p) => cell(p.x + reach(p), x0))) + 1, rows = Math.max(...pads.map((p) => cell(p.z + reach(p), z0))) + 1;
+  const cells = Array.from({ length: cols * rows }, () => []);
+  for (const p of pads) {
+    for (let j = cell(p.z - reach(p), z0); j <= cell(p.z + reach(p), z0); j++) {
+      for (let i = cell(p.x - reach(p), x0); i <= cell(p.x + reach(p), x0); i++) cells[j * cols + i].push(p);
+    }
+  }
+  return (x, z) => {
+    const i = cell(x, x0), j = cell(z, z0);
+    return i >= 0 && j >= 0 && i < cols && j < rows ? cells[j * cols + i] : NO_PADS; // NaN, no point, is in no cell
+  };
+}
+
 /**
  * The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling.
  * The height is the biome's noise, the plan's overlay laid over it, then the pads: each of `pads` ({ x, z, radius,
@@ -152,9 +178,10 @@ export function createTerrain(plan, pads = []) {
   };
 
   const shape = plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome];
-  const heightAt = pads.length === 0 ? shape : (x, z) => {
+  const padsAt = pads.length === 0 ? null : padGrid(pads);
+  const heightAt = !padsAt ? shape : (x, z) => {
     let h = shape(x, z);
-    for (const p of pads) {
+    for (const p of padsAt(x, z)) {
       const d = Math.hypot(x - p.x, z - p.z);
       if (d < p.radius + p.rim) h = p.level + (h - p.level) * smooth(p.radius, p.radius + p.rim, d);
     }

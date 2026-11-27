@@ -12,7 +12,7 @@ import { createProps, fieldChunks } from '../src/gen/props.js';
 import { createSim } from '../src/sim/world.js';
 import { avoidance } from '../src/sim/ai.js';
 import { DT, controls, inRun, run } from './simkit.js';
-import { sampleRatio } from './timekit.js';
+import { counted, perSample } from './workkit.js';
 
 const BIOMES = ['rocky', 'ice', 'desert', 'ocean'];
 /** The first `count` seeds from `from` whose `biome` surface has ruins. */
@@ -250,11 +250,13 @@ test('planning the ruins is cheap: a few thousand height samples', () => {
   assert.ok(sum / n < 8000 && most < 30000, `${(sum / n).toFixed(0)} samples on average, ${most} at most`);
 });
 
-test("the ruins cost a height sample little: within PR A's bound of the ground without them", () => {
-  for (const biome of BIOMES) {
-    const sim = inRun(biome, 6, ruinSeeds(biome, 1)[0]), { plan } = sim.terrain;
-    const without = createTerrain({ ...plan, overlay: null }, sim.sites.map((s) => s.pad));
-    const ratio = sampleRatio(without, sim.terrain);
-    assert.ok(ratio < 1.3, `${biome}: ${ratio.toFixed(2)} times the ground's cost`);
+test("the ruins cost a height sample little: under half a pad test more than the ground without them (see workkit.js)", () => {
+  for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 3)) {
+    const sim = inRun(biome, 6, seed), { plan, pads } = sim.terrain, tally = { n: 0 };
+    const sites = sim.sites.map((s) => s.pad), count = () => tally.n;
+    const without = perSample(createTerrain({ ...plan, overlay: null }, counted(sites, 'x', tally)).heightAt, count);
+    const extra = perSample(createTerrain(plan, counted(pads, 'x', tally)).heightAt, count) - without;
+    assert.ok(pads.length > sites.length, `${biome} seed ${seed}: no ruin pads`);
+    assert.ok(extra < 0.5, `${biome} seed ${seed}: ${extra.toFixed(2)} more pad tests a sample`);
   }
 });
