@@ -192,8 +192,8 @@ test('the Side section comes first: a card per playable side with its refit and 
   assert.equal(compact.blurb, 'Fights in formation and at range, behind heavy shields, with energy weapons.');
   assert.equal(compact.effect, '+15% shield, −10% hull; energy weapons +5%.');
   assert.equal(compact.level, null);
-  assert.equal(compact.standing, 'Rank 2 · 34 standing · rank 3 at 60');
-  assert.equal(hegemony.standing, 'Rank 0 · 0 standing · rank 1 at 10');
+  assert.equal(compact.standing, 'Sergeant · 34 standing · Lieutenant at 60');
+  assert.equal(hegemony.standing, 'Recruit · 0 standing · Corporal at 10');
   const none = hangarSections(startingProgress(1))[0].cards;
   assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for'], 'no side yet: both on offer');
 });

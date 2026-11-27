@@ -8,6 +8,7 @@ import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
 import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
 import { warCard } from './warmodel.js';
+import { RANKS, comingWith, rankWith } from '../sim/ranks.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -20,13 +21,28 @@ function offer(progress, purchase, verb) {
 const LOCKED = Object.freeze({ owned: false, purchase: null, price: null, affordable: false, action: null, label: 'Locked' });
 
 /**
- * A side's card: how it fights, its refit (`effect`) and your standing with it (`standing`); the side you fly for says
- * so, and any other is a free switch (`action` 'side').
+ * Side `id`'s ladder as its card lists it: each rank's `rank`, `title`, the standing it is reached `at`, whether you
+ * have `earned` it, its perk's parts (`text`, and the system it is `coming` with, null when it is in) and the names of
+ * the side's items it `unlocks` (its gear and abilities of that rank).
+ */
+function ladderOf(progress, id) {
+  const held = rankWith(progress, id);
+  return RANKS.map(({ rank, title, at, parts }) => ({
+    rank, title, at, earned: rank <= held,
+    perks: parts.map((p) => ({ text: p.text, coming: comingWith(p) })),
+    unlocks: Object.values(ITEMS).filter((i) => i.side === id && i.rank === rank).map((i) => i.name),
+  }));
+}
+
+/**
+ * A side's card: how it fights, its refit (`effect`), your standing with it (`standing`) and its ladder (`ranks`, see
+ * ladderOf); the side you fly for says so, and any other is a free switch (`action` 'side').
  */
 function sideCard(progress, id) {
   const chosen = progress.side === id;
   return {
     key: `side:${id}`, name: SIDES[id].name, blurb: SIDES[id].fights, effect: SIDES[id].refitLine, standing: standingText(standingOf(progress, id)),
+    ranks: ladderOf(progress, id),
     level: null, maxLevel: null, owned: chosen, chosen, purchase: null, price: null, affordable: false,
     action: chosen ? null : 'side', label: chosen ? 'Flying for' : 'Fly for',
   };

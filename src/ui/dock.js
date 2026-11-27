@@ -24,7 +24,7 @@ import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, paneCaption,
-  masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+  masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, titleLine, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
@@ -225,7 +225,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawFoot() {
     foot.replaceChildren();
     const wallet = el('div', 'dock-wallet', foot);
-    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)]]) {
+    const title = titleLine(progress);
+    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)], ...(title ? [['Rank', title]] : [])]) {
       const item = el('span', 'dock-stat', wallet);
       el('span', 'dock-stat-label', item, label);
       el('span', 'dock-stat-value', item, value);
@@ -351,7 +352,23 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         el('span', 'card-blurb', cardEl, c.blurb);
         if (c.effect) el('span', 'card-effect', cardEl, c.effect);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
+        if (c.ranks) drawLadder(cardEl, c.ranks);
       }
+    }
+  }
+
+  /**
+   * A side card's ladder (see hangar.js ladderOf): a row a rank, its title and threshold, its perk (a part still to
+   * come says what with) and what it unlocks; the ranks earned marked.
+   */
+  function drawLadder(cardEl, ranks) {
+    const list = el('ol', 'side-ranks', cardEl);
+    for (const r of ranks) {
+      const row = el('li', 'rank-row', list);
+      row.classList.toggle('earned', r.earned);
+      el('span', 'rank-title', row, `${r.title} · ${r.at}`);
+      for (const p of r.perks) el('span', p.coming ? 'rank-perk coming' : 'rank-perk', row, p.coming ? `${p.text} Coming with ${p.coming}.` : p.text);
+      if (r.unlocks.length) el('span', 'rank-unlocks', row, `Unlocks ${r.unlocks.join(', ')}`);
     }
   }
 
