@@ -58,7 +58,7 @@ test('it joins only the Compact\'s waves, from sector 8, at a share an event: ou
 });
 
 /** A sector held as `kind` by `sides` (see territory.js fillTerritory). */
-const held = (sides, kind = 'rival') => ({ kind, sides, wing: kind === 'yours' ? 2 : 0 });
+const held = (sides, kind = 'rival') => ({ kind, sides });
 /** Sector `s`'s waves at `seed`, held by `territory`, as the world plans them. */
 const wavesOf = (seed, s, territory) => planWaves(createRng(seed), s, 'belt', { territory, sideRng: createRng(seed).fork('wave sides') });
 

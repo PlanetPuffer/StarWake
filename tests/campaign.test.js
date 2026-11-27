@@ -11,10 +11,10 @@ import { ENVIRONMENTS } from '../src/gen/scene.js';
 
 const ZERO = Object.freeze({ rivalCleared: 0, borderCleared: 0, frontLost: 0 });
 const tally = (t) => ({ ...ZERO, ...t });
-const RIVAL = { kind: 'rival', sides: ['hegemony'], wing: 0 };
-const BORDER = { kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 };
-const FRONT = { kind: 'yours', sides: ['hegemony'], wing: 3 };
-const OPEN = { kind: 'open', sides: ['rogue'], wing: 0 };
+const RIVAL = { kind: 'rival', sides: ['hegemony'] };
+const BORDER = { kind: 'border', sides: ['hegemony', 'rogue'] };
+const FRONT = { kind: 'yours', sides: ['hegemony'] };
+const OPEN = { kind: 'open', sides: ['rogue'] };
 
 test('a new war: one campaign between the two playable sides, the line in the middle, nothing flown, no history', () => {
   const war = newWar(7);
@@ -189,7 +189,7 @@ test('rounding is even-handed: the same push forward and back moves the line as 
 
 test('the path keeps the last PATH_MAX runs', () => {
   let war = newWar(2);
-  for (let i = 0; i < PATH_MAX + 5; i++) war = bankWar(war, fakeRun({ war: { line: 0, ...tally({ rivalCleared: 1, frontLost: 1 }) } }), tally({ rivalCleared: 1, frontLost: 1 })).war;
+  for (let i = 0; i < PATH_MAX + 5; i++) war = bankWar(war, fakeRun({ war: { line: 0, ...tally({ rivalCleared: 2, frontLost: 1 }) } }), tally({ rivalCleared: 2, frontLost: 1 })).war;
   assert.equal(war.campaign.path.length, PATH_MAX);
   assert.equal(war.campaign.runs, PATH_MAX + 5);
 });

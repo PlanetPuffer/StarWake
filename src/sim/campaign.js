@@ -20,14 +20,17 @@ export const LINE_END = 100;
  * tallies them sector by sector (see tallySector).
  * - `rivalCleared`: a sector of the rival's space cleared;
  * - `borderCleared`: a border cleared, the rival's space shared with the rogues, so half of it;
- * - `frontLost`: a front line (your space) entered and not cleared: you died there, or left it.
+ * - `frontLost`: your space (a squadron's defence) entered and not cleared: you died there, or left it.
  * The rest are not on the route yet, so they are 0 until their sectors land (the war design, §1), when the campaign's
  * length is tuned again: a raid on the rival's capital (the capital ships project), a fleet battle won or lost (the
  * fleet battles project), and a sector left through a warp hole.
  * The named pilots' push (PR 2) is not a run's: it joins shiftOf's reasons there.
+ * The war counts ground, not company (the sector mix): a squadron's attack is rival space and its defence your space.
+ * `rivalCleared` was 7 and `borderCleared` 3.5 until the sector mix, whose attacks and solo map bring more rival space
+ * to a run; at 5 and 2.5 a campaign keeps its length (tests/warpace.test.js).
  */
 export const MOVES = Object.freeze({
-  rivalCleared: 7, borderCleared: 3.5, frontLost: -9,
+  rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
   capitalRaid: 0, fleetWon: 0, fleetLost: 0, warpHole: 0,
 });
 
@@ -114,7 +117,8 @@ export function lineFor(campaign, side) {
 
 /**
  * Tally `tally` after a sector held by `territory` (see territory.js; null for none) was left, `cleared` or not: a
- * rival's space or a border cleared, or a front line not. Today the rival there is always the side at war.
+ * rival's space (solo, or a squadron's attack) or a border cleared, or your space (a squadron's defence) not. Today
+ * the rival there is always the side at war.
  */
 export function tallySector(tally, territory, cleared) {
   const kind = territory?.kind;

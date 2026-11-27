@@ -13,6 +13,7 @@ import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { BORDER_FROM, bloomHeld, bloomIn, drawTerritory } from './territory.js';
+import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
 
@@ -64,13 +65,14 @@ const descentBiome = (seed, sector, territory) => {
  * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
  * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
- * for none. Each card's `territory` (who holds it, see territory.js) is drawn apart again, from the side the run flies
- * for and the front line it launched with (the war design: never what the run has done since), so the rest of the
- * card is the same whoever you fly for and wherever the line stands. A card in a rival's space may hold a capital raid
- * (see capitalraid.js raidCard, drawn apart once more; at most one card of a draw): `capital` is its capital ship's
- * design (null for none), and such a card has no twist and its boss never comes. Your rank's `perks` (see ranks.js;
- * none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the rest from its own
- * stream (see extraCard), so no other card's draw shifts.
+ * for none. Each card's `mix` (solo or a squadron's attack or defence, see sectormix.js) and `territory` (who holds it,
+ * see territory.js, partly decided by the mix) are drawn apart again, each on its own stream, from the side the run
+ * flies for and the front line it launched with (the war design: never what the run has done since), so the rest of
+ * the card is the same whoever you fly for and wherever the line stands. A solo card in a rival's space may hold a
+ * capital raid (see capitalraid.js raidCard, drawn apart once more; at most one card of a draw): `capital` is its
+ * capital ship's design (null for none), and such a card has no twist and its boss never comes. Your rank's `perks`
+ * (see ranks.js; none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the
+ * rest from its own stream (see extraCard), so no other card's draw shifts.
  */
 export function routeCards(run, perks = NO_PERKS) {
   const k = run.sector + 1;
@@ -90,17 +92,19 @@ export function routeCards(run, perks = NO_PERKS) {
   const bosses = bossPool(k).filter((b) => b !== run.boss);
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
   const territories = createRng(hashSeed(run.seed, 'territory', k, route));
+  const mixes = createRng(hashSeed(run.seed, 'sector mix', k, route));
   const raids = createRng(hashSeed(run.seed, 'capital raid', k, route));
   let drawn = 0; // capital raids among these cards
   const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
-    const territory = drawTerritory(territories, run.side, k, run.war.line ?? 0);
-    const capital = raidCard(raids, { k, territory, planet, raids: run.capitalRaids, drawn });
+    const mix = drawMix(mixes, run.side, k, run.war.line ?? 0);
+    const territory = drawTerritory(territories, run.side, k, mix);
+    const capital = raidCard(raids, { k, mix, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, territory) : null, boss: rng.pick(bosses),
-      twist: capital ? null : twist, territory, capital,
+      twist: capital ? null : twist, mix, territory, capital,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
@@ -110,16 +114,17 @@ export function routeCards(run, perks = NO_PERKS) {
 
 /**
  * A rank's extra route card (see routeCards), the `index`-th, in `environment` (the next of the route's shuffled
- * environments, so none repeats): drawn as a card is, its planet, boss, twist and territory from its own stream.
+ * environments, so none repeats): drawn as a card is, its planet, boss, twist, mix and territory from its own stream.
  */
 function extraCard(run, k, route, index, environment, allowed, bosses) {
   const rng = createRng(hashSeed(run.seed, 'rank card', k, route, index));
   const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
   const planet = allowed && rng.chance(PLANET_ODDS);
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
+  const boss = rng.pick(bosses), mix = drawMix(rng, run.side, k, run.war.line ?? 0);
   return {
-    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist,
-    territory: drawTerritory(rng, run.side, k, run.war.line ?? 0), capital: null, // never a capital raid's
+    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss, twist,
+    mix, territory: drawTerritory(rng, run.side, k, mix), capital: null, // never a capital raid's
   };
 }
 
@@ -340,13 +345,6 @@ function withLoneElite(rng, groups) {
   return groups.map((g) => (g === pick ? { ...g, lead: true } : g));
 }
 
-/**
- * A front line's waves (your territory, see territory.js) are a bigger battle: 1 + FRONT_BASE + FRONT_STEP for each
- * wingman times a solo sector's, so the more of your side fights, the bigger the battle. (FRONT_BASE was 0.06 until the
- * harness counted the wing's elites: see the rank perks design, "Built".)
- */
-export const FRONT_BASE = 0.03;
-export const FRONT_STEP = 0.03;
 /** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
 export const BORDER_SHARE = 0.3;
 /** From this sector a sector may hold a rogue raid… */
@@ -413,33 +411,35 @@ export function extraGroup(rng, mix, groups) {
  * sector's mix shift (see mixShift).
  *
  * With a `territory` (who holds the sector, see territory.js) each group flies for a `side`: a creature the Bloom's,
- * the ace a rogue, a side-unique role its own side's (see sides.js ownSide: the mix holds it only as far as its side
- * flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's with
- * BORDER_SHARE, drawn group by group from `sideRng`. A front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times as large. With `raidRng`,
+ * the ace a rogue, a side-unique role its own side's (see sides.js ownSide: the role mix holds it only as far as its
+ * side flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's
+ * with BORDER_SHARE, drawn group by group from `sideRng`. A squadron's waves (its `mix`, see sectormix.js waveScale)
+ * are larger. With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
  * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). No stream shifts the waves' rosters.
  */
 export function planWaves(rng, s, environment = null, {
-  planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, sideRng = null, raidRng = null, reaverRng = null,
+  planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
+  reaverRng = null,
 } = {}) {
   const bloom = bloomHeld(territory);
-  const mix = bloom ? bloomMix(s, shift.creatures) : roleMix(s, environment, shift.creatures, waveSides(territory));
+  const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const front = territory?.kind === 'yours' ? 1 + FRONT_BASE + FRONT_STEP * territory.wing : 1;
+  const scale = waveScale(mix);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
-  const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(front * waveSize(s, w)));
+  const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(scale * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
-    const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals);
+    const groups = planWave(rng, roles, elite ? Math.round(ELITE_SHARE * sizes[w]) : sizes[w], bloom ? 'skimmer' : 'dart', shoals);
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
   if (twist === 'bounty') {
-    const role = ACE_ROLES.find((r) => mix.some(([m, p]) => m === r && p > 0));
+    const role = ACE_ROLES.find((r) => roles.some(([m, p]) => m === r && p > 0));
     waves[Math.floor(total / 2)].push({ role, count: 1, ace: true });
   }
   if (eliteRng && s >= ELITE_FROM) {
@@ -494,7 +494,7 @@ export function planComplement(rng, s) {
  * (fixed for the run; null for none), with `loadouts` (`{ [ship]: loadout }`, the saved ones), of which the run takes
  * its own copy: from launch the run's ship and loadouts are its own, changed aboard your capital (see landing.js) and
  * never written back. The war's front line is at `line` (from the side's view, see campaign.js lineFor; null when it
- * is not at war), fixed for the run too: its territory is drawn from it, and the line moves only when the run banks.
+ * is not at war), fixed for the run too: its cards' mixes are drawn from it, and the line moves only when the run banks.
  * What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
 export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null) {
@@ -503,7 +503,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
   return entering({
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
-    frontsCleared: 0, // front lines cleared (your territory, see territory.js), each a point of standing more
+    squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
     elites: {},   // of those, the kitted ships, by role
     planet: false, // this sector centres on a planet
@@ -516,7 +516,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
     capital: null, // this sector's capital raid: its capital ship's design (see capitalraid.js), or null
     capitalRaids: 0, // capital raid sectors flown
-    territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, line ?? 0), // who holds this sector (see territory.js)
+    mix: SOLO,     // this sector's mix (see sectormix.js): sector 1 is solo
+    territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, SOLO), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
     twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
@@ -566,6 +567,7 @@ export function advanceRun(run, sim, card) {
     planet: card.planet,
     boss: card.boss,
     twist: card.twist,
+    mix: card.mix,
     territory: card.territory,
     capital: card.capital,
     capitalRaids: run.capitalRaids + (card.capital ? 1 : 0),
@@ -585,7 +587,7 @@ export function advanceRun(run, sim, card) {
     defeated: addCounts(run.defeated, sim.defeated),
     elites: addCounts(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
-    frontsCleared: frontsCleared(run, sim),
+    squadronsCleared: squadronsCleared(run, sim),
     war: tallied(run, sim),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
@@ -660,7 +662,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   return {
     seed,
     sector: {
-      number: run.sector, boss: run.boss, twist: run.twist, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
+      number: run.sector, boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick,
@@ -720,14 +722,14 @@ function masteryEarned(run, sim) {
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
 
-/** The front lines the run has cleared if it ends now in `sim`'s sector: those behind, and this one once cleared. */
-const frontsCleared = (run, sim) => run.frontsCleared + (sim.cleared && run.territory?.kind === 'yours' ? 1 : 0);
+/** The squadron sectors the run has cleared if it ends now in `sim`'s sector: those behind, and this one once cleared. */
+const squadronsCleared = (run, sim) => run.squadronsCleared + (sim.cleared && isSquadron(run.mix) ? 1 : 0);
 
 /**
- * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each front
- * line cleared (the sides design, §1). None for an assisted run.
+ * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each
+ * squadron sector cleared (the sides design, §1, and the sector mix). None for an assisted run.
  */
-const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + frontsCleared(run, sim));
+const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim));
 
 /** The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js). */
 const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared);
@@ -792,7 +794,7 @@ function masteryLine(mastery, ship, gained) {
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery), none
  * for an assisted run; and the side it was launched for gains as much standing as all its ships (masteryGained: the
- * sides design, a side earns standing as a ship earns mastery) and a point more for each front line cleared. The
+ * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport), and a campaign it ends pays its credits
  * (`fromWar`) and standing. Null when the run was already banked.
  */

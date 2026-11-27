@@ -106,13 +106,36 @@ test("an arrival planned with the lift is elite as often as the lifted odds say,
   assert.equal(a.next(), b.next(), 'the lift draws nothing more');
 });
 
-test("a front line's wing and a beacon's roll at your rank's odds flying for your side", () => {
-  const territory = { kind: 'yours', sides: ['hegemony'], wing: 3 };
+// The owner's call (after the ranks build found an elite arrival, half as many ships, made the perk cost a little): an
+// elite that comes only because of the rank's lift keeps the arrival's count. The ordinary roll halves it as before.
+test("an elite arrival that came of the rank's lift keeps its count, every wingman kitted; the ordinary roll's still halves it", () => {
+  const seen = { halved: 0, kept: 0, plain: 0 };
+  for (let i = 0; i < 2000; i++) {
+    const roll = createRng(i).fork('wing').next(), base = eliteOdds(3), lifted = eliteOdds(3, ALLY_ELITE_LIFT);
+    const specs = planWing(createRng(i).fork('wing'), createRng(i).fork('wing kits'), 4, 3, NONE_TAKEN, null, ALLY_ELITE_LIFT);
+    if (roll < base) {
+      seen.halved++;
+      assert.equal(specs.length, 2, `seed ${i}: the ordinary elite roll`);
+    } else if (roll < lifted) {
+      seen.kept++;
+      assert.equal(specs.length, 4, `seed ${i}: the rank's elite`);
+    } else {
+      seen.plain++;
+      assert.equal(specs.length, 4);
+    }
+    assert.ok(specs.every((s) => Boolean(s.kit) === roll < lifted), `seed ${i}`);
+    assert.deepEqual(planWing(createRng(i).fork('wing'), createRng(i).fork('wing kits'), 4, 3, NONE_TAKEN, true, ALLY_ELITE_LIFT).length, 2, 'a forced elite arrival halves');
+  }
+  assert.ok(seen.kept > 100 && seen.halved > 400, JSON.stringify(seen));
+});
+
+test("a squadron's wing and a beacon's roll at your rank's odds flying for your side", () => {
+  const territory = { kind: 'yours', sides: ['hegemony'] }, mix = { kind: 'squadron', role: 'defence', wing: 3 };
   const count = (points) => {
     const ship = shipStats(flying('compact', points));
     let n = 0;
     for (let seed = 0; seed < 120; seed++) {
-      const sim = createSim({ ...sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: 3, twist: null, territory }), ship });
+      const sim = createSim({ ...sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: 3, twist: null, territory, mix }), ship });
       if (sim.wing.some((w) => w.kit)) n++;
     }
     return n;
@@ -122,7 +145,7 @@ test("a front line's wing and a beacon's roll at your rank's odds flying for you
   const beacon = (points) => {
     const ship = shipStats(flying('compact', points));
     let n = 0;
-    for (let seed = 0; seed < 200; seed++) if (createSim({ seed, environment: 'belt', ship }).callWing().length === 1) n++;
+    for (let seed = 0; seed < 200; seed++) if (createSim({ seed, environment: 'belt', ship }).callWing().some((w) => w.kit)) n++;
     return n;
   };
   assert.ok(beacon(10) > beacon(0));
@@ -185,8 +208,11 @@ test('the dress is yours alone: a Colonel\'s wingmen wear the worn ally paint', 
 
 // ---- Rank 7: an extra route choice in your own territory ----
 
-/** A Compact run in sector `s` of seed `seed`, held by `kind` (a front line is your own territory). */
-const runIn = (seed, s, kind) => ({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: s, territory: { kind, sides: ['hegemony'], wing: kind === 'yours' ? 3 : 0 } });
+/** A Compact run in sector `s` of seed `seed`, held by `kind` (your own territory a squadron's defence, the rest solo). */
+const runIn = (seed, s, kind) => ({
+  ...createRun(seed, [], 'wayfarer', 'compact'), sector: s, territory: { kind, sides: ['hegemony'] },
+  mix: kind === 'yours' ? { kind: 'squadron', role: 'defence', wing: 3 } : { kind: 'solo' },
+});
 
 test("a Brigadier in their own territory gets one more route card; every other card is drawn as it was", () => {
   const brigadier = rankPerks(7), colonel = rankPerks(6);
@@ -218,6 +244,7 @@ test("the extra card flies like any other", () => {
   assert.equal(next.sector, 6);
   assert.equal(next.sectorSeed, extra.sectorSeed);
   assert.deepEqual(next.territory, extra.territory);
+  assert.deepEqual(next.mix, extra.mix, 'with its own mix');
 });
 
 test("Major's ship change aboard has no flat fee; below Major the fee is whole (Sergeant's cut is repair and rearm only)", async () => {

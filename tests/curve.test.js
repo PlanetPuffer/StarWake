@@ -17,7 +17,8 @@ import { CAPITALS, CAPITAL_RAID_FROM } from '../src/sim/capitalraid.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
-import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory, territoryMap } from '../src/sim/territory.js';
+import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
+import { SOLO, mixOdds } from '../src/sim/sectormix.js';
 import { LINE_END } from '../src/sim/campaign.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -160,17 +161,8 @@ test('the mix earns its place: sector 12\'s maxed attrition is at least 2.5% abo
   const plain = cost(12, MAXED, { waves: sectorWaves(12, { shift: NO_SHIFT }) });
   const gain = at(12).maxed.attrition / plain.attrition;
   assert.ok(gain >= 1.025, `the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
-  // With territory's mix (sides, PR 3), for the record: each kind of sector at its odds on the map, a front line's
-  // wing at three (every kind alone held 2.5% when measured: the least 2.8%).
-  for (const side of PILOTS) {
-    const p = pilot(5, 1, side), attacker = SIDE_IDS.find((r) => r !== side);
-    const mapped = TERRITORY_MAP.reduce((n, [slot, odds]) => {
-      const territory = fillTerritory(slot, side, { attacker, wing: 3 });
-      const shifted = cost(12, p, { waves: sectorWaves(12, { territory }), boss: at(12).boss }).attrition;
-      return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { territory, shift: NO_SHIFT }), boss: at(12).boss }).attrition - 1);
-    }, 0);
-    t.diagnostic(`${side ?? 'unaligned'} over the territory map: the mix shift adds ${(mapped * 100).toFixed(1)}%`);
-  }
+  // With the sector mix (each kind of sector at its odds in sector 12, a squadron's wing at three), for the record.
+  for (const side of PILOTS) t.diagnostic(`${side ?? 'unaligned'} over the sector mix: the mix shift adds ${(mixShiftOver(side, 0) * 100).toFixed(1)}%`);
 });
 
 test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3× the reference', () => {
@@ -200,63 +192,92 @@ function holdsBands(of, gunned, from = 6) {
   assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${x(gunned.attrition, ref.attrition).toFixed(2)}×`);
 }
 
-// The sides design. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and every band holds for
-// every pilot (each playable side in its refit, and unaligned) in every kind of sector its territory can send it (see
-// territory.js): a front line (with the fewest wingmen and the most), a rival's space, a border and open space. Each
-// brings its sides' leans on the raiders, their typed fire on the pilot's layers, infighting between every pair of
-// sides (the Bloom's creatures among them), rogue raids, and on a front line its larger waves and the wing, all
-// measured against the curve's own reference (a stock unaligned Wayfarer against the rogues, with no territory). A side
-// pilot's second rival is the Bloom (the creature expansion, §4): a border with it, and its own space while the route
-// sends you there (territory.js BLOOM_SPACE; off, its slot is open space, so its bands are not measured here).
-const SLOTS = [['yours', 2], ['yours', 4], ['rival1'], ['rival2'], ['border'], ['open']];
-/** Every territory a pilot flying for `side` can meet, each once (unaligned, "yours" is open space and "rival 2" the other side's). */
+// The sides design and the sector mix. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and
+// every band holds for every pilot (each playable side in its refit, and unaligned) in every kind of sector a run can
+// send it (see sectormix.js and territory.js): a squadron's defence of your space and its attack into the rival's (each
+// with the fewest wingmen and the most), and solo in a rival's space, a border and open space. Each brings its sides'
+// leans on the raiders, their typed fire on the pilot's layers, infighting between every pair of sides (the Bloom's
+// creatures among them), rogue raids, and in a squadron sector its larger waves and the wing, all measured against
+// the curve's own reference (a stock unaligned Wayfarer against the rogues, with no territory). A side pilot's second
+// rival is the Bloom (the creature expansion, §4): a border with it, and its own space while the route sends you there
+// (territory.js BLOOM_SPACE; off, its slot is open space, so its bands are not measured here).
+const squad = (role, wing) => Object.freeze({ kind: 'squadron', role, wing });
+const KINDS = [['yours', squad('defence', 2)], ['yours', squad('defence', 4)], ['rival1', squad('attack', 2)], ['rival1', squad('attack', 4)], ['rival1', SOLO], ['rival2', SOLO], ['border', SOLO], ['open', SOLO]];
+/** Sector `slot` of mix `mix` for a pilot flying for `side`, as the harness takes it: `{ territory, mix }`. */
+const heldBy = (side, slot, mix) => ({ territory: fillTerritory(slot, side, SIDE_IDS.find((r) => r !== side)), mix });
+/** Every kind of sector a pilot flying for `side` can meet, each once (unaligned: solo only, and "rival 2" another kind). */
 const territoriesOf = (side) => {
-  const all = SLOTS.map(([slot, wing = 0]) => fillTerritory(slot, side, { attacker: SIDE_IDS.find((r) => r !== side), wing }));
+  const all = KINDS.filter(([, mix]) => side || mix === SOLO).map(([slot, mix]) => heldBy(side, slot, mix));
   return all.filter((t, i) => all.findIndex((u) => JSON.stringify(u) === JSON.stringify(t)) === i);
 };
-const named = (t) => (t.kind === 'yours' ? `a front line (${t.wing} wingmen) against the ${SIDES[t.sides[0]].short}` : bloomHeld(t) ? 'Bloom space' : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space');
+const isSquad = (held) => held.mix.kind === 'squadron';
+const named = ({ territory: t, mix }) => {
+  if (isSquad({ mix })) return `a squadron's ${mix.role} (${mix.wing} wingmen) ${mix.role === 'defence' ? 'against' : 'into'} the ${SIDES[t.sides[0]].short}`;
+  return bloomHeld(t) ? 'Bloom space' : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space';
+};
 const PILOTS = [null, ...SIDE_IDS];
+
+/**
+ * Each kind of sector a pilot flying for `side` meets in sector 12 with the front line at `line`, and its odds there
+ * (see sectormix.js mixOdds; the share held for the special kinds is solo's until they land), a squadron's wing at
+ * three: `[[held, odds]]`.
+ */
+function sectorOdds(side, line) {
+  const o = mixOdds(line), squadron = side ? o.squadron : 0;
+  const solo = TERRITORY_MAP.map(([slot, p]) => [heldBy(side, slot, SOLO), (1 - squadron) * p]);
+  if (!side) return solo;
+  return [[heldBy(side, 'rival1', squad('attack', 3)), squadron * o.attack], [heldBy(side, 'yours', squad('defence', 3)), squadron * (1 - o.attack)], ...solo];
+}
+
+/** What sector 12's mix shift adds to a maxed pilot flying for `side`'s attrition, over the sector mix at `line`. */
+function mixShiftOver(side, line) {
+  const p = pilot(5, 1, side);
+  return sectorOdds(side, line).reduce((n, [held, odds]) => {
+    const shifted = cost(12, p, { waves: sectorWaves(12, { held }), boss: at(12).boss }).attrition;
+    return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { held, shift: NO_SHIFT }), boss: at(12).boss }).attrition - 1);
+  }, 0);
+}
 /**
  * The ranks the bands are measured at (the rank perks design): every rank 0 to 10 whose perks the harness can tell
- * apart, the lowest of each, by the lift to a front line's elite odds (rank 1's; no other live perk changes a fight).
+ * apart, the lowest of each, by the lift to a squadron's elite odds (rank 1's; no other live perk changes a fight).
  */
 const RANK_STEPS = Array.from({ length: RANK_TITLES.length }, (_, r) => r).filter((r) => r === 0 || rankPerks(r).allyElites !== rankPerks(r - 1).allyElites);
 const ranked = (lift, rank) => (lift === undefined ? '' : ` as a ${RANK_TITLES[rank]}${rank > 0 && rank < RANK_TITLES.length - 1 ? ' or above' : ''}`);
 for (const side of PILOTS) {
-  for (const territory of territoriesOf(side)) {
-    const ranks = side && territory.kind === 'yours' ? RANK_STEPS : [null];
+  for (const held of territoriesOf(side)) {
+    const ranks = isSquad(held) ? RANK_STEPS : [null];
     for (const rank of ranks) {
       const lift = rank === null ? undefined : rankPerks(rank).allyElites;
-      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(territory)}${ranked(lift, rank)}`, (t) => {
+      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}${ranked(lift, rank)}`, (t) => {
         const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
         const of = sectors.map((s) => {
-          const waves = sectorWaves(s, { territory, lift }), boss = at(s).boss;
+          const waves = sectorWaves(s, { held, lift }), boss = at(s).boss;
           return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
         });
         const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
         t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(territory));
+        holdsBands(of, g, firstOf(held));
       });
     }
   }
 }
 
 // A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2", and curvekit.js
-// raidCost) is a rival's space held by a side with a capital ship, so a pilot meets one only where that space is its
-// rival's: today only the Compact has one, so only a Hegemony or an unaligned pilot. For each, every band holds over
-// the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its fighters'), and the step
-// into one from that rival's space the sector before is no wall.
-const raidersOf = (side) => territoriesOf(side).filter((t) => t.kind === 'rival' && CAPITALS[t.sides[0]]);
+// raidCost) is a solo sector in a rival's space held by a side with a capital ship, so a pilot meets one only where
+// that space is its rival's: today only the Compact has one, so only a Hegemony or an unaligned pilot. For each, every
+// band holds over the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its
+// fighters'), and the step into one from that rival's space the sector before is no wall.
+const raidersOf = (side) => territoriesOf(side).filter((h) => !isSquad(h) && h.territory.kind === 'rival' && CAPITALS[h.territory.sides[0]]);
 
 test('a capital raid is met only by a pilot whose rival holds a capital ship: today a Hegemony or an unaligned pilot, in Compact space', () => {
-  const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((t) => t.sides[0])]));
+  const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((h) => h.territory.sides[0])]));
   assert.deepEqual(met, { unaligned: ['compact'], compact: [], hegemony: ['compact'] });
 });
 
 for (const side of PILOTS) {
-  for (const territory of raidersOf(side)) {
-    const holder = territory.sides[0];
-    test(`the bands hold over a capital raid flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(territory)}`, (t) => {
+  for (const held of raidersOf(side)) {
+    const holder = held.territory.sides[0];
+    test(`the bands hold over a capital raid flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}`, (t) => {
       const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
       const raids = sectors.filter((s) => s >= CAPITAL_RAID_FROM).map((s) => ({ s, stock: raidCost(s, stock, holder), maxed: raidCost(s, maxed, holder) }));
       const g = raidCost(12, gunned, holder);
@@ -265,8 +286,8 @@ for (const side of PILOTS) {
         const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
         assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
         assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
-        const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { territory }), boss: 0 }).attrition;
-        assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(territory)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
+        const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held }), boss: 0 }).attrition;
+        assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
         if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder).attrition <= BANDS.step, `sector ${s}: a wall from the raid before`);
         if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);
       }
@@ -275,8 +296,8 @@ for (const side of PILOTS) {
   }
 }
 
-/** The first sector whose step into the next the bands check for `territory`'s kind: a border's BORDER_FROM, any other's 6. */
-function firstOf(territory) {
+/** The first sector whose step into the next the bands check for a sector `held`: a border's BORDER_FROM, any other's 6. */
+function firstOf({ territory }) {
   return territory.kind === 'border' ? BORDER_FROM : 6;
 }
 
@@ -284,34 +305,35 @@ function firstOf(territory) {
 // before it, is no wall either.
 test('no wall into the first border: from any kind of sector before it, at most 8% up', () => {
   for (const side of PILOTS) {
-    const kinds = territoriesOf(side), border = kinds.find((t) => t.kind === 'border'), maxed = pilot(5, 1, side);
-    const into = cost(BORDER_FROM, maxed, { waves: sectorWaves(BORDER_FROM, { territory: border }), boss: at(BORDER_FROM).boss }).attrition;
-    for (const before of kinds.filter((t) => t.kind !== 'border')) {
-      const was = cost(BORDER_FROM - 1, maxed, { waves: sectorWaves(BORDER_FROM - 1, { territory: before }), boss: at(BORDER_FROM - 1).boss }).attrition;
+    const kinds = territoriesOf(side), border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
+    const into = cost(BORDER_FROM, maxed, { waves: sectorWaves(BORDER_FROM, { held: border }), boss: at(BORDER_FROM).boss }).attrition;
+    for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {
+      const was = cost(BORDER_FROM - 1, maxed, { waves: sectorWaves(BORDER_FROM - 1, { held: before }), boss: at(BORDER_FROM - 1).boss }).attrition;
       assert.ok(into / was <= BANDS.step, `${side} from ${named(before)}: ${((into / was - 1) * 100).toFixed(1)}%`);
     }
   }
 });
 
-test('the territories measured are every kind each pilot can meet', () => {
-  assert.deepEqual(territoriesOf('compact').map(named), [
-    'a front line (2 wingmen) against the Hegemony', 'a front line (4 wingmen) against the Hegemony', 'Hegemony space', 'open space', 'a border (hegemony and bloom)',
-  ]);
-  assert.deepEqual(territoriesOf(null).map((t) => t.kind), ['open', 'rival', 'rival', 'border']);
+test('the sectors measured are every kind each pilot can meet', () => {
+  const kinds = (side) => territoriesOf(side).map((h) => `${h.territory.kind} ${h.mix.role ?? 'solo'}`);
+  assert.deepEqual(kinds('compact'), ['yours defence', 'yours defence', 'rival attack', 'rival attack', 'rival solo', 'open solo', 'border solo']);
+  assert.equal(named(territoriesOf('compact').at(-1)), 'a border (hegemony and bloom)', "a side pilot's border is its rival and the Bloom");
+  assert.deepEqual(kinds(null), ['rival solo', 'rival solo', 'border solo', 'open solo']);
 });
 
-// A front line earns about what a solo sector does (the sides design, §3): its larger waves pay more points, the wing
-// takes its share of the kills (paying you in full, with no combo) and your combo climbs less high.
-test("a front line pays about what a solo sector does: its credits within a fifth of its rival's space's", (t) => {
+// A squadron sector earns about what a solo sector does (the sides design, §3): its larger waves pay more points, the
+// wing takes its share of the kills (paying you in full, with no combo) and your combo climbs less high.
+test("a squadron sector, defence or attack, pays about what a solo sector does: its credits within a fifth of its rival's space's", (t) => {
   for (const side of SIDE_IDS) {
-    const rival = SIDE_IDS.find((r) => r !== side);
     for (const level of [1, 5]) {
       const p = pilot(level, 1, side);
       for (const s of [3, 6, 9, 12]) {
-        const solo = sectorCredits(s, p, fillTerritory('rival1', side, { attacker: rival, wing: 0 }));
-        const fronts = [2, 3, 4].map((wing) => sectorCredits(s, p, fillTerritory('yours', side, { attacker: rival, wing })));
-        t.diagnostic(`${side} level ${level} sector ${s}: solo ${Math.round(solo)}, front ${fronts.map((f) => `${Math.round(f)} (×${(f / solo).toFixed(2)})`).join(' / ')}`);
-        for (const f of fronts) assert.ok(f / solo >= 0.8 && f / solo <= 1.2, `${side} level ${level} sector ${s}: ×${(f / solo).toFixed(2)}`);
+        const solo = sectorCredits(s, p, heldBy(side, 'rival1', SOLO));
+        for (const [slot, role] of [['yours', 'defence'], ['rival1', 'attack']]) {
+          const squads = [2, 3, 4].map((wing) => sectorCredits(s, p, heldBy(side, slot, squad(role, wing))));
+          t.diagnostic(`${side} level ${level} sector ${s}: solo ${Math.round(solo)}, ${role} ${squads.map((f) => `${Math.round(f)} (×${(f / solo).toFixed(2)})`).join(' / ')}`);
+          for (const f of squads) assert.ok(f / solo >= 0.8 && f / solo <= 1.2, `${side} ${role} level ${level} sector ${s}: ×${(f / solo).toFixed(2)}`);
+        }
       }
     }
   }
@@ -320,13 +342,13 @@ test("a front line pays about what a solo sector does: its credits within a fift
 /**
  * What sector 12 costs a maxed Wayfarer flying `primary` unaligned, over the same flying for `side` (its refit and
  * its class under the shield), both against the reference's rogue raiders: what flying for it gains. Against the
- * rogues, not the side's rival, by the owner's call (the sides design, "Built: PR 2"), or in a sector held by
- * `territory`: against its rival the Compact's refit gains more than the Hegemony's, an edge that stands until the
- * Bloom holds territory (see the diagnostics below and the backlog).
+ * rogues, not the side's rival, by the owner's call (the sides design, "Built: PR 2"), or in a sector `held`: against
+ * its rival the Compact's refit gains more than the Hegemony's, an edge that stands until the Bloom holds territory
+ * (see the diagnostics below and the backlog).
  */
-function refitGain(side, primary, territory = null) {
+function refitGain(side, primary, held = null) {
   const kind = pilot(5, 1, null, primary).kind;
-  const waves = sectorWaves(12, { kind, territory }), boss = bossSoak(12, { kind });
+  const waves = sectorWaves(12, { kind, held }), boss = bossSoak(12, { kind });
   return cost(12, pilot(5, 1, null, primary), { waves, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
 }
 
@@ -335,9 +357,9 @@ function refitGain(side, primary, territory = null) {
 // same ship unaligned within 5% of the other side's.
 test("neither side's refit is worth more than the other's, each on its own weapons: within 5%", (t) => {
   const compact = refitGain('compact', 'pulse');
-  // Over the territory map (each kind at its odds, a front line's wing at three): the edge that stands, for the record.
-  const mixed = (side, primary) => TERRITORY_MAP.reduce((n, [slot, p]) => n + p * refitGain(side, primary, fillTerritory(slot, side, { attacker: SIDE_IDS.find((r) => r !== side), wing: 3 })), 0);
-  t.diagnostic(`over the territory map: Compact on pulse ×${mixed('compact', 'pulse').toFixed(3)}, Hegemony on scatter ×${mixed('hegemony', 'scatter').toFixed(3)}`);
+  // Over the sector mix (each kind at its odds in sector 12, a squadron's wing at three): the edge that stands, for the record.
+  const mixed = (side, primary) => sectorOdds(side, 0).reduce((n, [held, p]) => n + p * refitGain(side, primary, held), 0);
+  t.diagnostic(`over the sector mix: Compact on pulse ×${mixed('compact', 'pulse').toFixed(3)}, Hegemony on scatter ×${mixed('hegemony', 'scatter').toFixed(3)}`);
   for (const primary of ['scatter', 'rail']) {
     const hegemony = refitGain('hegemony', primary);
     t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Hegemony on ${primary} ×${hegemony.toFixed(3)}`);
@@ -355,7 +377,7 @@ const GEAR_FITS = Object.freeze({
   hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
 });
 /**
- * The lift to a front line's elite odds (rank 1's perk) of a pilot who can fly `ids` (items; the stock ones have no
+ * The lift to a squadron's elite odds (rank 1's perk) of a pilot who can fly `ids` (items; the stock ones have no
  * rank): the perks of the lowest rank that sells every side item among them, since side gear is bought by rank.
  */
 const liftFor = (ids) => rankPerks(Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0))).allyElites;
@@ -366,11 +388,11 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
     test(`the bands hold for the ${SIDES[side].short} with its gear fitted, in every territory: ${fitName(primary, fit)}`, (t) => {
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
       const lift = liftFor([primary, fit.shield, fit.secondary]);
-      for (const territory of territoriesOf(side)) {
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, territory, lift), maxed: armedCost(s, maxed, territory, lift) }));
-        const g = armedCost(12, gunned, territory, lift);
-        t.diagnostic(`${named(territory)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(territory));
+      for (const held of territoriesOf(side)) {
+        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift), maxed: armedCost(s, maxed, held, lift) }));
+        const g = armedCost(12, gunned, held, lift);
+        t.diagnostic(`${named(held)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        holdsBands(of, g, firstOf(held));
       }
     });
   }
@@ -422,11 +444,11 @@ for (const [side, ids] of Object.entries(LADDERS)) {
       const fit = { ability };
       const stock = pilot(1, 1, side, 'pulse', fit), maxed = pilot(5, 1, side, 'pulse', fit), gunned = pilot(5, 5, side, 'pulse', fit);
       const lift = liftFor([ability]);
-      for (const territory of territoriesOf(side)) {
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, territory, lift), maxed: armedCost(s, maxed, territory, lift) }));
-        const g = armedCost(12, gunned, territory, lift);
-        t.diagnostic(`${named(territory)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(territory));
+      for (const held of territoriesOf(side)) {
+        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift), maxed: armedCost(s, maxed, held, lift) }));
+        const g = armedCost(12, gunned, held, lift);
+        t.diagnostic(`${named(held)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        holdsBands(of, g, firstOf(held));
       }
     });
   }
@@ -463,22 +485,15 @@ test('the model takes no ability as none, and beam surge as nothing on a kinetic
   assert.equal(armedCost(12, pilot(5, 1, 'compact', 'rail', { ability: 'beamsurge' })).attrition, armedCost(12, rail).attrition);
 });
 
-// The war (the war design, §1): territory is drawn from the front line's position (territory.js territoryMap), which
-// moves only the odds between your space and rival 1's. Every band above is measured per kind of sector, so it holds
-// wherever the line stands; what the line moves are the figures weighted by the map. For the record, at the middle
-// (today's map) and at either end.
-test("the war's line at either end: the map-weighted figures, for the record", (t) => {
+// The war (the war design, §1, and the sector mix): the front line's position sets the squadron's share and whether it
+// attacks or defends (sectormix.js mixOdds). Every band above is measured per kind of sector, so it holds wherever the
+// line stands; what the line moves are the figures weighted by the mix. For the record, at the middle and either end.
+test("the war's line at either end: the mix-weighted figures, for the record", (t) => {
   for (const line of [-LINE_END, 0, LINE_END]) {
-    const map = territoryMap(line);
     for (const side of SIDE_IDS) {
-      const p = pilot(5, 1, side), attacker = SIDE_IDS.find((r) => r !== side);
-      const mix = map.reduce((n, [slot, odds]) => {
-        const territory = fillTerritory(slot, side, { attacker, wing: 3 });
-        const shifted = cost(12, p, { waves: sectorWaves(12, { territory }), boss: at(12).boss }).attrition;
-        return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { territory, shift: NO_SHIFT }), boss: at(12).boss }).attrition - 1);
-      }, 0);
+      const mix = mixShiftOver(side, line);
       const primary = side === 'compact' ? 'pulse' : 'scatter';
-      const refit = map.reduce((n, [slot, odds]) => n + odds * refitGain(side, primary, fillTerritory(slot, side, { attacker, wing: 3 })), 0);
+      const refit = sectorOdds(side, line).reduce((n, [held, odds]) => n + odds * refitGain(side, primary, held), 0);
       t.diagnostic(`line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%; refit on ${primary} ×${refit.toFixed(3)}`);
       assert.ok(mix >= 0.025, `line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%`);
     }

@@ -1,22 +1,23 @@
-// Who is in a sector's waves, by who holds it (the sides design, §3): every group flies for a side, a front line's
-// waves are larger, a border's groups come from both its sides, and a rogue raid joins some sectors mid-way.
+// Who is in a sector's waves, by who holds it (the sides design, §3): every group flies for a side, a squadron's
+// waves are larger (the sector mix), a border's groups come from both its sides, and a rogue raid joins some sectors mid-way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { SQUADRON_BASE, SQUADRON_STEP } from '../src/sim/sectormix.js';
 import {
-  ACE_ROLES, BLOOM_BODIES, FUSION_HOSTS, BORDER_SHARE, FRONT_BASE, FRONT_STEP, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, SKIMMER_SHOAL, WAVE_WEIGHT, bloomMix, planWaves, roleMix, waveCount, waveSize,
+  ACE_ROLES, BLOOM_BODIES, FUSION_HOSTS, BORDER_SHARE, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, SKIMMER_SHOAL, WAVE_WEIGHT, bloomMix, planWaves, roleMix, waveCount, waveSize,
 } from '../src/sim/run.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { PREY_ROLES } from '../src/sim/ai.js';
 
 const T = {
-  rival: { kind: 'rival', sides: ['hegemony'], wing: 0 },
-  front: { kind: 'yours', sides: ['hegemony'], wing: 3 },
-  border: { kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 },
-  open: { kind: 'open', sides: ['rogue'], wing: 0 },
-  bloom: { kind: 'rival', sides: ['bloom'], wing: 0 },
-  bloomBorder: { kind: 'border', sides: ['hegemony', 'bloom'], wing: 0 },
+  rival: { kind: 'rival', sides: ['hegemony'] },
+  yours: { kind: 'yours', sides: ['hegemony'] },
+  border: { kind: 'border', sides: ['hegemony', 'rogue'] },
+  open: { kind: 'open', sides: ['rogue'] },
+  bloom: { kind: 'rival', sides: ['bloom'] },
+  bloomBorder: { kind: 'border', sides: ['hegemony', 'bloom'] },
 };
 const forks = (seed) => ({ eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'), sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid') });
 const plan = (seed, s, env, territory, extra = {}) => planWaves(createRng(seed).fork('waves'), s, env, { ...forks(seed), territory, ...extra });
@@ -41,13 +42,17 @@ test("the sides change no one's role: a rival's space, a border's and open space
   }
 });
 
-test("a front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times a solo sector's", () => {
-  assert.ok(FRONT_BASE > 0 && FRONT_STEP > 0);
+test("a squadron's waves, defence or attack, are 1 + SQUADRON_BASE + SQUADRON_STEP a wingman times a solo sector's", () => {
+  assert.ok(SQUADRON_BASE > 0 && SQUADRON_STEP > 0);
   for (let seed = 0; seed < 30; seed++) {
     for (const wing of [2, 3, 4]) {
-      plain(plan(seed, 4, 'belt', { ...T.front, wing })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + FRONT_BASE + FRONT_STEP * wing) * waveSize(4, i)), `seed ${seed} wave ${i}`));
+      for (const [territory, role] of [[T.yours, 'defence'], [T.rival, 'attack']]) {
+        const mix = { kind: 'squadron', role, wing };
+        plain(plan(seed, 4, 'belt', territory, { mix })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + SQUADRON_BASE + SQUADRON_STEP * wing) * waveSize(4, i)), `seed ${seed} wave ${i}`));
+      }
     }
     plain(plan(seed, 4, 'belt', T.rival)).forEach((w, i) => assert.equal(weight(w), waveSize(4, i)));
+    plain(plan(seed, 4, 'belt', T.yours, { mix: { kind: 'solo' } })).forEach((w, i) => assert.equal(weight(w), waveSize(4, i), 'who holds it sizes nothing'));
   }
 });
 

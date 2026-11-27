@@ -158,15 +158,15 @@ test('a plain beacon wing is two wingmen with no kit; an elite one is one wingma
   assert.ok(elite[0].kit, 'an elite wingman is armed');
 });
 
-test("a front line's wing rolls for an elite as a beacon wing does: half as many elites in place of its wingmen, staying the sector", () => {
+test("a squadron's wing rolls for an elite as a beacon wing does: half as many elites in place of its wingmen, staying the sector", () => {
   const seen = { elite: 0, plain: 0 };
-  const territory = { kind: 'yours', sides: ['hegemony'], wing: 3 };
+  const territory = { kind: 'yours', sides: ['hegemony'] }, mix = { kind: 'squadron', role: 'defence', wing: 3 };
   for (let seed = 0; seed < 40; seed++) {
-    const sim = createSim(sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: 3, twist: null, territory }));
+    const sim = createSim(sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact'), sector: 3, twist: null, territory, mix }));
     if (sim.wing.some((w) => w.kit)) {
       seen.elite++;
       assert.equal(sim.wing.length, eliteCount(3), `seed ${seed}`);
-      assert.ok(sim.wing.every((w) => w.kit && !w.beacon), `seed ${seed}: every front-line elite is armed`);
+      assert.ok(sim.wing.every((w) => w.kit && !w.beacon), `seed ${seed}: every squadron elite is armed`);
     } else {
       seen.plain++;
       assert.equal(sim.wing.length, 3);

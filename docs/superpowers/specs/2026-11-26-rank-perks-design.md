@@ -29,7 +29,7 @@ bosses, objectives and battles). **Rank** is the titled step those points have r
 
 | Rank | Title | Perk |
 |---|---|---|
-| 1 | Corporal | Your wingmen are more often elites (the elite odds for your allies rise a step). |
+| 1 | Corporal | Your wingmen are more often elites (the elite odds for your allies rise a step); an elite arrival that comes of the rank keeps the wing's count (the owner's, 2026-11-27). |
 | 2 | Sergeant | Repair and rearm aboard your capital cost 10% less. |
 | 3 | Lieutenant | A third squadron slot (two before). |
 | 4 | Captain | Your side's downed pilots recover one run sooner (never less than one), and rookies arrive as regulars. |
@@ -121,7 +121,8 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
 - **Colonel: the other squads a tier better** waits on capital fighters, as the table says.
 - **Brigadier: an extra route choice in your own territory.** `routeCards(run, perks)` (main.js passes the flown
   ship's perks) adds `routeExtra` cards when the sector you are in is your own territory (`run.territory.kind ===
-  'yours'`, a front line). *(Ruling)* The extra card takes the next of the route's already shuffled environments
+  'yours'`, a front line; since the sector mix, a squadron's defence, which comes less often: see that design's
+  "Built: the sector mix"). *(Ruling)* The extra card takes the next of the route's already shuffled environments
   (none repeats) and draws its planet, twist, boss and territory from its own stream (`'rank card'`), after the
   others: every other card's draw is unchanged, and with no perks the route is exactly as before (tested).
 - **Screens.** The dock's foot shows your title ("Captain of the Compact") beside your credits; the side-choice cards
@@ -154,3 +155,21 @@ One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each i
   rest. After it, every band in tests/curve.test.js holds. Across the front lines measured (every pilot, gear and
   ability fit, rank and wing), sector 12's worst attrition is 1.45×, worst kill time 1.97× and lowest gunned 0.903× (rebased onto the war's PR 1, #172);
   a front line still pays 0.96× to 1.11× a solo sector's credits; the step into the first border holds.
+
+### The sector mix's change to Corporal (2026-11-27)
+
+Built with the objective sectors design's "The sector mix" (see its "Built: the sector mix").
+
+- **The owner's rule, answering the "For the owner" note above:** elites that arrive because of the rank's lift do not
+  halve the arrival. `planWing` draws one number, as before: under the plain odds (`eliteOdds(sector)`) an elite
+  arrival is `eliteCount` wingmen, as today; between the plain odds and the lifted ones it is the whole wing, every
+  wingman an elite; above, the plain wing. The stream draws nothing more, and a forced elite arrival (a caller's
+  `elite: true`) halves as before. A beacon's wing follows the same rule (it arrives through the same call).
+- **The harness** (`squadronWing`, which replaced `frontWing`): the halved share at the plain odds, the kept share at
+  the lift, each elite at `ELITE_WING_FIRE`. Corporal's wing is now stronger than a Recruit's, so the gunned floor,
+  not the ceilings, was what broke: the Compact's abilities at their rank sat at 0.88× to 0.89× in squadron sectors.
+  *(Ruling)* Re-sized: the field keeps no base room (1 a wingman) and the waves' size moved into the base,
+  `SQUADRON_BASE` 0.03 → 0.08 and `SQUADRON_STEP` 0.03 → 0.02 (a wing of two's waves 1.12×, a wing of four's 1.16×),
+  so a wing of two fights a big enough battle for the gunned floor and a wing of four stays inside the kill time
+  (the objective sectors design's "Built: the sector mix" has the probes). Across the squadron sectors (every pilot,
+  fit, rank and wing), sector 12: lowest gunned 0.913× (from 0.903×), worst kill time 1.996×, worst attrition 1.435×.

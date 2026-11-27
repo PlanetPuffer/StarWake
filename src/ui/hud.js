@@ -24,6 +24,7 @@ import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
+import { isSquadron } from '../sim/sectormix.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
@@ -407,18 +408,21 @@ export function placeLabel(sim) {
  */
 export function arrivalText(sim) {
   const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
-  return [line, frontNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
+  return [line, squadronNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
 }
 
 /**
- * A front line's note (your territory, see territory.js), '' anywhere else: who attacks, and the wing that flies with
- * you (from `sim.wing`, leaving out a beacon's), its elites said so (see planWing).
+ * A squadron sector's note (see sectormix.js), '' anywhere else: a defence and who attacks your space, or an attack
+ * and whose space it goes into, and the wing that flies with you (from `sim.wing`, leaving out a beacon's), its elites
+ * said so (see planWing).
  */
-export function frontNote(sim) {
-  if (sim.territory?.kind !== 'yours') return '';
+export function squadronNote(sim) {
+  if (!isSquadron(sim.mix)) return '';
   const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
   const flies = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
-  return `FRONT LINE · THE ${SIDES[sim.territory.sides[0]].short.toUpperCase()} ATTACKS${n > 0 ? ` · ${flies}` : ''}`;
+  const holder = SIDES[sim.territory.sides[0]].short.toUpperCase();
+  const what = sim.mix.role === 'defence' ? `DEFENCE · THE ${holder} ATTACKS` : `ATTACK · INTO ${holder} SPACE`;
+  return `SQUADRON · ${what}${n > 0 ? ` · ${flies}` : ''}`;
 }
 
 const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;

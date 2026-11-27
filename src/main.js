@@ -37,6 +37,7 @@ import { BOSS_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, l
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
+import { SOLO, isSquadron } from './sim/sectormix.js';
 import { lineFor } from './sim/campaign.js';
 import { routeWarText, warReadout } from './ui/warmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -96,7 +97,7 @@ const DEBUG_KEYS = [
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
-  ['Y', 'Rebuild this sector with the next territory (front line, rival space, Bloom space even while the route sends no one there, border, open space)'],
+  ['Y', 'Rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space even while the route sends no one there, border, open space)'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
@@ -846,39 +847,51 @@ function debugTwist() {
 
 /**
  * Debug: this sector again from its space leg, as the run entered it, as a capital raid in the run's first rival's
- * space (see capitalraid.js), or, from one, as a plain sector again; says which. The raid's capital flies for the side
- * holding the space: a side without a capital of its own yet (the Hegemony's Bastion is to come) sends the Meridian in
- * its paint. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * space (see capitalraid.js; a solo sector, as a raid always is), or, from one, as a plain sector again; says which.
+ * The raid's capital flies for the side holding the space: a side without a capital of its own yet (the Hegemony's
+ * Bastion is to come) sends the Meridian in its paint. Marks the run assisted. Once the ship is destroyed it does
+ * nothing (see debugRebuild).
  */
 function debugCapitalRaid() {
   if (!sim.player.alive) return;
   run.assisted = true;
   run = run.capital
     ? restartSector(run, { capital: null })
-    : restartSector(run, { capital: 'meridian', twist: null, planet: false, territory: fillTerritory('rival1', run.side, {}) });
+    : restartSector(run, { capital: 'meridian', twist: null, planet: false, mix: SOLO, territory: fillTerritory('rival1', run.side) });
   buildSector();
   hud.message(run.capital ? 'CAPITAL RAID' : 'NO CAPITAL RAID', 1.5);
 }
 
-/** The territories debug key Y cycles through (see debugTerritory): their map slots. */
-const DEBUG_SLOTS = Object.freeze(['yours', 'rival1', 'rival2', 'border', 'open']);
+/**
+ * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot and mix (see sectormix.js): a
+ * squadron's defence and attack (a wing of three), then solo in a rival's space, rival 2's (the Bloom's, whether or
+ * not the route sends you there, BLOOM_SPACE; unaligned, the other playable side's), a border and open space.
+ * Unaligned, the solo ones only.
+ */
+const DEBUG_SECTORS = Object.freeze([
+  ['SQUADRON · DEFENCE', 'yours', { kind: 'squadron', role: 'defence', wing: 3 }],
+  ['SQUADRON · ATTACK', 'rival1', { kind: 'squadron', role: 'attack', wing: 3 }],
+  ['RIVAL SPACE', 'rival1', SOLO],
+  ['BLOOM SPACE', 'rival2', SOLO],
+  ['BORDER', 'border', SOLO],
+  ['OPEN SPACE', 'open', SOLO],
+]);
 
 /**
- * Debug: this sector again from its space leg, as the run entered it, held by the next of DEBUG_SLOTS filled in for
- * the run's side (a front line against your first rival, with a wing of three; see territory.js), Bloom space among
- * them whether or not the route sends you there (BLOOM_SPACE); says which. Marks the run assisted. Once the ship is
- * destroyed it does nothing (see debugRebuild).
+ * Debug: this sector again from its space leg, as the run entered it, as the next of DEBUG_SECTORS filled in for the
+ * run's side (your space attacked by your first rival; see territory.js); says which. Marks the run assisted. Once
+ * the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugTerritory() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  const front = { attacker: SIDE_IDS.find((id) => id !== run.side), wing: 3, bloomSpace: true };
-  const kinds = DEBUG_SLOTS.map((slot) => fillTerritory(slot, run.side, front));
-  const key = (t) => `${t.kind} ${t.sides.join(' ')}`; // a side pilot's two rival spaces differ by their holder
-  const next = kinds.findIndex((t, i) => i > kinds.findIndex((u) => key(u) === key(run.territory)) && key(t) !== key(run.territory));
-  run = restartSector(run, { territory: kinds[next === -1 ? 0 : next] }); // unaligned, "yours" fills as open space
+  const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side), { bloomSpace: true });
+  const kinds = DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO);
+  const same = ([, slot, mix]) => JSON.stringify([held(slot), mix]) === JSON.stringify([run.territory, run.mix]);
+  const [label, slot, mix] = kinds[(kinds.findIndex(same) + 1) % kinds.length];
+  run = restartSector(run, { territory: held(slot), mix, capital: isSquadron(mix) ? null : run.capital }); // a raid is solo
   buildSector();
-  hud.message(run.territory.kind === 'yours' ? 'FRONT LINE' : bloomHeld(run.territory) ? 'BLOOM SPACE' : run.territory.kind.toUpperCase(), 1.5);
+  hud.message(slot === 'rival2' && !bloomHeld(run.territory) ? 'RIVAL SPACE' : label, 1.5); // unaligned, rival 2 is a side
 }
 
 /**

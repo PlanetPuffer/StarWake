@@ -135,3 +135,125 @@ Semver: minor each.
 - Every number: odds, convoy and station health, attacker sizing, timers, the bonus.
 - The station's and the courier's looks, within each side's kit.
 - How the weighting by the front line is read before the war's first PR has merged (use the middle of the line).
+
+## Built: the sector mix
+
+Only "The sector mix" above; the objective sectors themselves are their own PRs. My rulings, as the builder, are
+marked as such; nobody was there to ask.
+
+- **Solo or squadron is the sector's own** (`src/sim/sectormix.js`). Each card carries a `mix`: `{ kind: 'solo' }`,
+  `{ kind: 'squadron', role: 'attack' | 'defence', wing }`, or a special kind's `{ kind: id }` once one lands. It is
+  drawn on its own stream, `hashSeed(seed, 'sector mix', sector, route)`, always three draws (the kind, the role, the
+  wing of two to four); the run carries it as `run.mix` and the sim as `sim.mix`. A Brigadier's extra card draws its
+  mix on its own `'rank card'` stream, after its boss.
+- **Who holds the space follows from it** (`territory.js`). A defence is fought in your space against your rival; an
+  attack in rival 1's space (the side at war). A solo sector's holder is drawn from the map, which has lost its
+  `yours` slot: rival 1 5/14, rival 2 3/14 (open space while a side has one rival), border 3/14, open 3/14, the old
+  odds without your space. *(Ruling)* A solo sector is never in your own space: your space is where your side's ships
+  are, so a sector there is a squadron's defence. A territory is now `{ kind, sides }` and two draws (slot, attacker).
+- **Replaced at the root (sides PR 3's rule that wingmen come only in your own territory).** Everything that read
+  "your territory" as "wingmen" reads the mix: the wing's arrival, wing kills paying in full, the waves' size
+  (`waveScale`), the field's room (`fieldRoom(territory, mix)`), the extra standing point (`run.squadronsCleared`,
+  which replaces `frontsCleared`), the HUD's arrival line and the route card. The squadron's sizing constants moved to
+  `sectormix.js` as `SQUADRON_WING`, `SQUADRON_BASE`, `SQUADRON_STEP`, `SQUADRON_FIELD`; the
+  old `FRONT_*` names are gone. A Brigadier's extra card still comes when the sector you are in is your own space,
+  which is now a squadron's defence.
+- **The card** reads `HEGEMONY SPACE · SOLO`, `BORDER · HEGEMONY AND ROGUES · SOLO`, `OPEN SPACE · ROGUES · SOLO`,
+  or for a squadron `YOUR SPACE · SQUADRON · DEFENCE` with `HEGEMONY ATTACKS · 3 WINGMEN` under it, and
+  `HEGEMONY SPACE · SQUADRON · ATTACK` with `3 WINGMEN FLY WITH YOU`. The arrival line is
+  `SQUADRON · DEFENCE · THE HEGEMONY ATTACKS · …` or `SQUADRON · ATTACK · INTO HEGEMONY SPACE · …`. The debug Y key
+  cycles defence, attack, rival space, border and open space (the solo ones only, unaligned).
+- **The shares.** `SECTOR_MIX` is the owner's 40 / 30 / 30. *(Ruling)* "A run of ordinary length" is the war's pace
+  model's: reaching sector 4 to 10, evenly (`ORDINARY_REACH`). Since sectors 1 and 2 are solo (`MIX_FROM` = 3), a
+  share of a run is lifted into odds from sector 3 by the sectors flown over those drawn (49 / 35 = 1.4): a squadron
+  0.42 a sector, the special share 0.42 held, solo the rest. Measured over the real route cards
+  (`tests/sectormix.test.js`, 800 runs a line, either side the same):
+
+  | Line | Solo | Squadron | Attack | Defence |
+  |---|---|---|---|---|
+  | −99 | 62.9% | 37.1% | 3.7% | 33.4% |
+  | 0 | 69.6% | 30.4% | 15.2% | 15.2% |
+  | +99 | 61.1% | 38.9% | 34.8% | 4.1% |
+
+  Today solo takes the special share, so the middle measures about 70 / 30; once every special kind has claimed its
+  part it is 40 / 30 / 30. Unaligned, every sector is solo.
+- **How a special kind claims its part, with no change to the draw's shape.** `SPECIAL_KINDS` is a list of
+  `[id, share]`, each share a run share out of `SECTOR_MIX.special` (together no more than 0.3). The draw's one number
+  falls in the squadron's slice first, then each listed kind's in order (its share lifted as the squadron's is), then
+  solo, which keeps whatever of the held share no kind has claimed. So the PR that lands capital raids adds, say,
+  `['raid', 0.05]`: those sectors come out of solo's odds, no squadron's draw moves, and its cards carry
+  `mix: { kind: 'raid' }`, for that PR to build in the sim and to word on the card (routemodel's `holderLines` reads
+  any mix that is not a squadron's as SOLO until then). Fleet battles and raids take the rarity their own designs set
+  as their share; objectives take what is left. Their own rules (no raid on a planet card and the like) are theirs to
+  apply to the card. *(Ruling)* An unaligned pilot gets solo only, the special kinds included; a special kind that
+  should come to one changes `drawMix`'s guard.
+- **Capital raids, which landed beside this (capital ships PR 2), are not yet a special kind.** They keep their own
+  draw (`capitalraid.js raidCard`, its own stream, its own odds and caps), now only on a **solo** card in a rival's
+  space: a squadron's attack into the Compact's space never holds one (the capital design's "a rare solo sector").
+  So today they come out of solo's share, which is where the held special share sits until claimed, and the measured
+  shares above count them as solo. *(Ruling)* Moving them into `SPECIAL_KINDS` would change their odds and the
+  bands PR 2 tuned around them, so it is left to the next capital PR or the objective sectors' first PR (backlog). The
+  debug keys agree: Shift+Z's raid is solo, and Y onto a squadron clears a raid. Their draw is unchanged, but the
+  cards it can land on did change: measured on sector 9's cards (4,000 runs, the caps applied), a Hegemony pilot meets
+  one on 3.2% of cards with the line in the middle and 2.5% at either end (fewer forward, since an attack into the
+  Compact's space is a squadron's and never a raid: war PR 1's "pushed forward, more raids" now runs the other way),
+  an unaligned pilot on 5.4%. The capital design's "one or two a run" still holds (`CAPITAL_RAIDS_MOST`).
+- **What else moved with "a solo sector is never in your own space"** *(for the owner)*:
+  - **The Brigadier's extra route choice** (the rank perks' "whenever you are in your own territory", kept as
+    worded: `run.territory.kind === 'yours'`) now comes only after a squadron's defence, so never from sectors 1 and
+    2, and from sector 3 on a card is your space 20.7% of the time with the line in the middle, 5.6% pushed forward
+    and 46.2% pushed back (it was about 30% at every sector, ±15% with the line). The owner may prefer it keyed on
+    any squadron sector, which would give back its old rate; it is left as the rank design words it (backlog).
+  - **An unaligned pilot's map** lost the open space that stood in for "your space": rival 1 5/14, rival 2 3/14,
+    border 3/14, open 3/14 (open space was 45%), so a little less open space and its bounties, more rival space.
+- **The war decides around it** (`mixOdds(line)`; *rulings, the numbers mine*):
+  - the line's distance from the middle raises the squadron's share, out of solo's, evenly to ×1.25 at either end
+    (`SQUADRON_SWING`): the war at an end is all-in. Its run share runs 0.30 to 0.375, inside the owner's half to one
+    and a half; solo's, once the special kinds are all claimed, 0.40 to 0.325, inside its bounds too, and its odds
+    from sector 3 are still 0.055 at the ends. A bigger swing would leave almost no late solo sectors once the
+    specials land, because sectors 1 and 2 are already 29% of an ordinary run;
+  - a squadron attacks with odds 0.5 + 0.4 × line / 100 (`ATTACK_SWING`), 10% to 90%, so both still come at the ends.
+  - **Folded (the double count):** war PR 1's `LINE_SWING` moved the map's odds between your space and rival 1's
+    with the line, the same axis as attack against defence. It is deleted, with `territoryMap`: the line moves who
+    holds the space only through the squadron's role, and the solo map is the same at every line.
+- **The war's tally** *(ruling)*: the war counts ground, not company. An attack is rival space: cleared it moves the
+  line forward as any rival sector does, lost it moves nothing. A defence is your space: lost it is a front line lost,
+  held it moves nothing. **`MOVES` re-tuned** to keep PR 1's campaign length: the attacks, and a solo map with none of
+  your space, bring more rival space to a run, and at the old +7 a campaign took 6.7 runs on average.
+  **`rivalCleared` 7 → 5, `borderCleared` 3.5 → 2.5**, `frontLost` −9 as it was. The pace model: mean 9.1 runs,
+  median 9, 10th percentile 7, 90th 11, quickest 6, longest 15; a forward run moves the line 15.5 from the middle and
+  7.2 from 70 on (PR 1: 8.8, 9, 16.8, 7.5). A pilot reaching sectors 1 to 4 wins 5 of 20 in 40 runs and loses none:
+  a war is still lost only by front lines, which PR 2's pilots' push is to change.
+- **The harness** (`tests/curvekit.js`, `tests/curve.test.js`): a sector is modelled as `held`, `{ territory, mix }`.
+  Every band is measured for each kind a run can send each pilot: a squadron's defence and attack, each with a wing
+  of two and of four and at every rank the harness can tell apart, and solo in rival space, a border and open space;
+  for the unaligned pilot solo only. An attack measures exactly as a defence against the same rival (its waves fly
+  for the same holder; who holds the space is read by no wave), so the new attack sectors hold where the defences do.
+  The mix-weighted diagnostics are now weighted by the sector mix in sector 12: the mix shift adds 7.5% (Compact) and
+  6.0% (Hegemony) at the middle, 7.7% and 6.3% at either end (2.5% held); refit ×1.143 and ×1.019 at the middle. A
+  squadron sector pays ×0.97 to ×1.06 a solo sector's credits in sector 12 (0.8–1.2 held).
+- **The squadron's sizing, re-balanced for Corporal (the owner's addition) and for what landed beside it.** An elite
+  that arrives because of the rank's lift keeps the wing's count (`wing.js planWing`; see the rank perks design). The
+  stronger wing first broke the gunned floor (the Compact's abilities at Corporal: 0.88× to 0.89×), which putting the
+  field's base room back mended (one more enemy, the waves 1.03 + 0.03 a wingman). Then the Reaver and capital ships
+  PR 2 landed on main and that sizing broke the attrition ceiling (the Hegemony on the mass driver, a wing of two:
+  1.501× against 1.5×), with no wave size able to mend it (a wing of two's waves round alike from 1.06 to 1.09). The
+  three bands pull three ways: the field's room is attrition's lever, a wing of two's waves the gunned floor's, a
+  wing of four's waves the kill time's. *(Ruling)* **No base room on the field (`SQUADRON_FIELD` 1 a wingman, so a
+  wing of four meets up to 12 at once, `MAX_FIELD`), and the waves' size mostly in the base: `SQUADRON_BASE` 0.08,
+  `SQUADRON_STEP` 0.02** (a wing of two 1.12×, of four 1.16×). No band was loosened. Probed: 0.06 + 0.03 holds with
+  kill time 1.997×; 0.07 + 0.02 with gunned 0.902×; 0.04 + 0.025 fails the gunned floor; 0.08 + 0.03 the kill time.
+  **The squadron sectors' floors** (measured again once the Tether, #176, and the Reaver's follow-up, #178, landed),
+  across every squadron sector (both sides, every gear and ability fit, every rank the harness tells apart, wings of
+  two and four, attack and defence), sector 12: worst attrition 1.435× (the
+  Hegemony on the mass driver, a wing of two, against the Compact) against 1.5×; worst kill time 1.996× (the Compact,
+  a wing of two, against the Hegemony, a Recruit) against 2.0×; lowest gunned 0.913× (the Compact with Aegis bubble,
+  a wing of two) against 0.9×. In the bands' own tests the lowest gunned in a squadron sector is 0.926×, in any sector
+  0.919× (solo, the Compact in Hegemony space). The room is thin on kill time and the gunned floor at once, so the
+  next change to squadron sectors (named pilots, the squadron's veterans, the waiting rank perks) must re-measure.
+- **Bloom space** (the creature expansion's PR 1, merged just before this) is rival 2's slot on the solo map for a
+  side pilot, and its borders the border slot: the merge keeps its rules (`bloom`, `bloomSpace`, `BLOOM_FROM`) in
+  `fillTerritory` and its field room in `sectormix.js fieldRoom`. While `BLOOM_SPACE` is off that slot is open space,
+  so a side pilot's solo map is rival 1 5/14, open space 6/14, a border with the Bloom 3/14. A squadron never flies
+  into Bloom space: its attack is into rival 1's, a playable side's.
+- **Seeds replay differently** (a new stream, new draw counts), as the house rules accept.

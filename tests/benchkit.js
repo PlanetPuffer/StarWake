@@ -74,7 +74,7 @@ export function capitalSector({ seed = 7, capital = true } = {}) {
 export function capitalRaid({ seed = 7, seconds = 25 } = {}) {
   const sim = createSim({
     seed, environment: 'belt',
-    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, capital: 'meridian', territory: { kind: 'rival', sides: ['compact'], wing: 0 } },
+    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, capital: 'meridian', territory: { kind: 'rival', sides: ['compact'] } },
   });
   sim.invincible = true;
   for (let i = 0; i < seconds / DT; i++) {

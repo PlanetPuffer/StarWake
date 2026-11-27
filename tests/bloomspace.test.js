@@ -11,8 +11,8 @@ import { CLUMP_GAP, MAX_ENEMIES, RELAY_GAP, createSim } from '../src/sim/world.j
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DT, controls } from './simkit.js';
 
-const BLOOM = Object.freeze({ kind: 'rival', sides: ['bloom'], wing: 0 });
-const HEGEMONY = Object.freeze({ kind: 'rival', sides: ['hegemony'], wing: 0 });
+const BLOOM = Object.freeze({ kind: 'rival', sides: ['bloom'] });
+const HEGEMONY = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 
 /** A sector-`n` sim held by `territory`, its player invincible and held still at the start. */
 const sectorSim = (territory, n = 6, seed = 1, extra = {}) => {

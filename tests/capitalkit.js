@@ -2,6 +2,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { SOLO } from '../src/sim/sectormix.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 export const AT = new Vector3(0, 0, -700);
@@ -32,7 +33,7 @@ export function breakPart(sim, part, damage = 1e6) {
 export function raidSector(seed = 3, number = 8, holder = 'compact') {
   const sim = createSim({
     seed, environment: 'belt',
-    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, capital: 'meridian', territory: { kind: 'rival', sides: [holder], wing: 0 } },
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, capital: 'meridian', mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
   });
   sim.invincible = true;
   return sim;

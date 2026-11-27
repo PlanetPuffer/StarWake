@@ -24,7 +24,7 @@ test('the line in words: forward, back or at the middle, of the hundred to the e
 
 test("the warp screen: the front, the line from your side's view as it stood at launch, this run's number and what it has earned so far", () => {
   const progress = atWar(-20, 'hegemony');
-  const run = { ...createRun(1, [], 'wayfarer', 'hegemony', {}, 20), sector: 5, territory: { kind: 'rival', sides: ['compact'], wing: 0 }, war: { line: 20, ...NO_TALLY, rivalCleared: 1 } };
+  const run = { ...createRun(1, [], 'wayfarer', 'hegemony', {}, 20), sector: 5, territory: { kind: 'rival', sides: ['compact'] }, war: { line: 20, ...NO_TALLY, rivalCleared: 1 } };
   const r = warReadout(progress, run, sim(true));
   assert.deepEqual(r, { name: 'Ostrel Narrows', line: 20, run: 4, pending: 2 * MOVES.rivalCleared });
   assert.equal(routeWarText(r), `WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · +${2 * MOVES.rivalCleared} PENDING`);

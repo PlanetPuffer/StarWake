@@ -33,7 +33,7 @@ import { raiderLines } from '../src/render/lines.js';
 const share = (mix, role) => mix.find(([r]) => r === role)?.[1] ?? 0;
 const total = (mix) => mix.reduce((n, [, p]) => n + p, 0);
 /** A sector held as `kind` by `sides` (see territory.js fillTerritory). */
-const held = (sides, kind = 'rival') => ({ kind, sides, wing: kind === 'yours' ? 2 : 0 });
+const held = (sides, kind = 'rival') => ({ kind, sides });
 /** Sector `s`'s waves at `seed`, held by `territory`, as the world plans them. */
 const wavesOf = (seed, s, territory) => planWaves(createRng(seed), s, 'belt', { territory, sideRng: createRng(seed).fork('wave sides') });
 
