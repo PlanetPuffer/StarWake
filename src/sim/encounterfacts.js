@@ -18,7 +18,8 @@ import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITALS, CAPITAL_RAID_FROM, CRIPPLE_TURRETS, REPAIR_TIME } from './capitalraid.js';
+import { CAPITALS, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
+import { DOOR_HOLD } from './capitaldoors.js';
 import { SIDES, ownSide } from './sides.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
@@ -218,8 +219,12 @@ const ENTRIES = {
     tip: "Don't spray its face: hit its points, the edges between its facets, or get round behind it. Missiles and explosives crack the mirrors. When the lance charges, turn square to its line and hold, or boost. When it shatters, kill the shards before they fuse: each fuse heals it.",
   },
   meridian: {
-    name: 'Meridian carrier', description: `The Compact's capital ship, ${CAPITAL_PLANS.meridian.length} long: its hull takes no harm, but its parts break. It carries a complement of fighters, launches them from its bays, and takes its hurt ones back in to repair them. With ${CRIPPLE_TURRETS} of its turrets and every bay down it is crippled: silent, drifting, and the sector is yours.`,
+    name: 'Meridian carrier', description: `The Compact's capital ship, ${CAPITAL_PLANS.meridian.length} long: its hull takes no harm, but its parts break. It carries a complement of fighters, launches them from its bays, and takes its hurt ones back in to repair them. With ${CAPITAL_PLANS.meridian.cripple} of its turrets and every bay down it is crippled: silent, drifting, and the sector is yours.`,
     tip: `Its rings' emitters shield their section: break them first. A fighter that limps home is back in ${REPAIR_TIME} s, whole: catch it before it reaches its bay, or take the bay.`,
+  },
+  bastion: {
+    name: 'Bastion', description: `The Hegemony's capital ship, ${CAPITAL_PLANS.bastion.length} long: a terraced fortress with a forge glowing at its heart. Its hull takes no harm, but its parts break. It carries a complement of fighters and takes its hurt ones back in to repair them, through hangar bays behind armoured doors: a bay behind its shut door takes no damage. A door opens to launch fighters or take one in, and stays open about ${DOOR_HOLD} s. Destroying the battery on the terrace above a bay jams its door open for good. With ${CAPITAL_PLANS.bastion.cripple} of its turrets (its terrace batteries count) and every bay down it is crippled: silent, drifting, and the sector is yours.`,
+    tip: `Break a bay's terrace battery to jam its door open, or hit the bay as its door opens to launch. The batteries fire explosive shells, the point defence kinetic: fight it with your shield up. A fighter that limps home is back in ${REPAIR_TIME} s, whole.`,
   },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It lumbers after you, turning its front onto you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. Its prow is a thresher: two saw rings that hurt to touch, each throwing a blade that curves out to where you will be and comes back; between them an intake that pulls you, rocks, wreckage and drops into its maw, where it chews them up and spits them back as a blast of shrapnel, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, its jaws unlock: they open glowing, then slam shut on whatever is before them.',
@@ -253,7 +258,8 @@ const ENTRIES = {
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
   pdturret: { name: 'Point-defence turret', description: "One of a capital ship's many small guns. It fires its side's bolts at you while you are on its side of the hull." },
   bay: { name: 'Bay', description: "A capital ship's hangar: it launches its fighters and takes its hurt ones in to repair them. Destroyed, it does neither, and the fighters aboard it are lost." },
-  engine: { name: 'Engine', description: 'One of its three engines. Each one down slows it and its turn; with all three down it stops dead.' },
+  engine: { name: 'Engine', description: 'One of its engines. Each one down slows it and its turn; with all of them down it stops dead.' },
+  terracegun: { name: 'Terrace battery', description: "A heavy gun on the Bastion's sponson roof, over one of its bays. It fires explosive shells at you while you are on its side of the hull. Destroying it jams the door of the bay below it open for good." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets and bays of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it, but does not tear into the hull." },

@@ -72,7 +72,7 @@ test('each instance stands where its turret\'s own mesh would, its guns turned a
 });
 
 test('a capital carrying its parts is drawn with its point-defence mounts bare, for its live turrets', () => {
-  assert.ok(triangles(buildCapitalMesh(MERIDIAN, 'low', MERIDIAN.colors, false)) < triangles(buildCapitalMesh(MERIDIAN, 'low')));
+  assert.ok(triangles(buildCapitalMesh(MERIDIAN, 'low', false)) < triangles(buildCapitalMesh(MERIDIAN, 'low')));
 });
 
 test('crippled, its marker lamps go dark and its lights burn low', () => {

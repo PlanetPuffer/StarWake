@@ -23,8 +23,9 @@ export const ROLE_RADIUS = {
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
   carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
   // A capital ship's parts (see gen/capitalplan.js): a point-defence turret on a mount 6 across, a bay at the back of a
-  // hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick.
-  pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8],
+  // hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick, and the Bastion's terrace
+  // battery on a sponson roof 64 across.
+  pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [9, 10],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5],
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
@@ -2611,7 +2612,7 @@ const DESIGNS = {
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
   pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign], buzzsaw: [buzzsawDesign], buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],

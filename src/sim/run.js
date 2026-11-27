@@ -101,7 +101,7 @@ export function routeCards(run, perks = NO_PERKS) {
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
     const mix = drawMix(mixes, run.side, k, run.war.line ?? 0);
     const territory = drawTerritory(territories, run.side, k, mix);
-    const capital = raidCard(raids, { k, mix, territory, planet, raids: run.capitalRaids, drawn });
+    const capital = raidCard(raids, { k, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, territory) : null, boss: rng.pick(bosses),

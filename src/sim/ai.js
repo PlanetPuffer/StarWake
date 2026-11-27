@@ -214,6 +214,9 @@ export const ROLE_STATS = {
   // armour outside a fleet battle. A turret picks its shots, one every 4.7 s: there are 36 (the bands put the interval
   // there, with the complement, see tests/curve.test.js).
   pdturret: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: 4.7, flight: FLIGHT_DEFAULTS },
+  // The Bastion's terrace battery, over each of its bays (see gen/capitalplan.js): a heavy turret, firing the
+  // Hegemony's explosive shells (see sides.js fireKind); destroyed, it jams its bay's door open (see capitaldoors.js).
+  terracegun: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: 1, flight: FLIGHT_DEFAULTS },
   bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   emitter: { class: 'structure', big: true, hull: 100, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -2543,7 +2546,7 @@ function roleState(role, rng) {
   }
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
   if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
-  if (role === 'turret' || role === 'pdturret' || role === 'flak' || role === 'spitter') return {};
+  if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -2565,7 +2568,7 @@ function roleState(role, rng) {
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
-  pdturret: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent
+  pdturret: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

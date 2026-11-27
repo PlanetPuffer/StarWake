@@ -20,10 +20,27 @@ All notable changes to Starwake are recorded here. The format follows
   Down 24 turrets and every bay and it is crippled: its guns go silent, it
   launches nothing more, and it drifts dark. That clears the sector, pays the
   top of the sector's boss pay, and counts as a boss for mastery and standing.
-  A destroyed bay cannot be landed in. Only the Compact has a capital ship so
-  far, so Hegemony and unaligned pilots meet raids; Compact pilots will meet
-  the Hegemony's Bastion when it comes. The Encounters tab gains a Capital ships
-  section. Debug: Shift+Z rebuilds the sector as a capital raid.
+  A destroyed bay cannot be landed in. Hegemony pilots meet the Meridian in the
+  Compact's space, and Compact pilots meet the Hegemony's Bastion (below).
+  Unaligned pilots meet only the Meridian. The Encounters tab gains a Capital
+  ships section. Debug: Shift+Z rebuilds the sector as a capital raid.
+
+- **The Bastion: the Hegemony's capital ship.** A terraced fortress 900 long in
+  graphite and bronze, with a forge glowing in a canyon amidships, two prongs
+  reaching forward and armoured hangar bays on both flanks. Its hull is the
+  solids it is drawn from, so every gap you see you can fly through. Compact
+  pilots now meet it in capital raids in Hegemony space. Its bays sit behind
+  armoured doors: a shut bay launches nothing and takes no damage. A door opens
+  to launch fighters or take a hurt one back in and stays open about 4 seconds,
+  when the bay can be hit (not while the door is still swinging); destroying
+  the battery on the terrace above a bay jams its door open for good. It has no
+  ring shields. Down 21 of its 32 turrets (the terrace batteries count) and
+  every bay to cripple it. In the Hegemony's own Bastion a door opens for you as
+  you line up on a bay, so landing is as easy as on the Meridian. In a fleet
+  fight its forge core is struck from above, down the canyon. Debug: Shift+H
+  warps in your side's capital, Shift+X now stages the Meridian against the
+  Bastion, and Shift+Z builds the raid with the capital you meet in the first
+  rival's space.
 
 - **The Bloom on the route: skimmers, fusions and borders with the Bloom.**
   Flying for a side, from sector 7 a border can be your rival and the Bloom:

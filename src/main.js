@@ -24,6 +24,7 @@ import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, ro
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
+import { CAPITALS, raidCapital } from './sim/capitalraid.js';
 import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
@@ -33,7 +34,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -52,7 +53,7 @@ const HEARING_RANGE = 650; // units at which distant shots and explosions fade o
 const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
-const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its rings 100 off
+const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 // The debug exchange (Shift+X): two capitals this far ahead, this far apart across the view, flank to flank, their
 // hull bars at this share, so the exchange runs about a minute to the exposed core.
 const EXCHANGE_DEBUG = Object.freeze({ ahead: 900, apart: 1300, hull: 0.15 });
@@ -89,9 +90,9 @@ const DEBUG_KEYS = [
   ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
   ['Shift+U', "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)"],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
-  ['Shift+H', "Warp in a Meridian carrier (a capital ship) of your side's ahead, broadside, crawling across your view: fly into one of its bays at anything short of boost to land"],
-  ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital and its fighters, no waves and no boss (the Hegemony has no capital yet, so a Compact pilot meets a Meridian in Hegemony paint, standing in for the Bastion); again for a plain sector"],
-  ['Shift+X', 'A fleet exchange: in a battle-size sector, a Compact and a Hegemony carrier ahead trade broadsides (bars at 15%); shoot the exposed core to finish one'],
+  ['Shift+H', "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)"],
+  ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector"],
+  ['Shift+X', "A fleet exchange: in a battle-size sector, the Compact's Meridian and the Hegemony's Bastion ahead trade broadsides (bars at 15%); shoot the exposed core to finish one"],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -763,16 +764,17 @@ function spawnBossAhead(role) {
 }
 
 /**
- * Debug: a Meridian carrier of your side's warps in CAPITAL_AHEAD_DEBUG ahead of the player, broadside (its nose along
- * their right), unless one already flies or the player is on a surface. Marks the run assisted.
+ * Debug: your side's capital ship (an unaligned pilot's, a Meridian carrier) warps in CAPITAL_AHEAD_DEBUG ahead of the
+ * player, broadside (its nose along their right), unless one already flies or the player is on a surface. Marks the
+ * run assisted.
  */
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
-  const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG);
-  if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, 'meridian', { side: sim.ship.side })) { // your side's, so you can land on it
+  const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG), design = CAPITALS[sim.ship.side] ?? 'meridian';
+  if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, design, { side: sim.ship.side })) { // your side's, so you can land on it
     run.assisted = true;
-    hud.message('MERIDIAN CARRIER INBOUND', 2);
+    hud.message(`${CAPITAL_NAMES[design]} INBOUND`, 2);
     return;
   }
   hud.message(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES', 1.5);
@@ -780,7 +782,7 @@ function warpCapitalAhead() {
 
 /**
  * Debug: two capitals' exchange to watch (the fleet battles design, PR 2): this sector rebuilt in the battle arena as O
- * does, unless it is one already, then a Compact and a Hegemony Meridian carrier warp in EXCHANGE_DEBUG.ahead ahead,
+ * does, unless it is one already, then the Compact's Meridian and the Hegemony's Bastion warp in EXCHANGE_DEBUG.ahead ahead,
  * EXCHANGE_DEBUG.apart apart across the view, flank to flank, their hull bars at EXCHANGE_DEBUG.hull, so they trade
  * broadsides at once. Not on a surface, nor with a capital already here. Marks the run assisted.
  */
@@ -798,9 +800,9 @@ function debugExchange() {
   const f = sim.player.flight, { ahead, apart, hull } = EXCHANGE_DEBUG;
   const mid = forwardOf(f.quaternion, new Vector3()).multiplyScalar(ahead).add(f.position);
   const across = rightOf(f.quaternion, new Vector3()).multiplyScalar(apart / 2);
-  sim.warpCapital(mid.clone().sub(across), f.quaternion, 'meridian', { side: 'compact', hull });
-  sim.warpCapital(mid.clone().add(across), f.quaternion, 'meridian', { side: 'hegemony', hull });
-  hud.message('FLEET EXCHANGE · COMPACT AGAINST HEGEMONY', 2);
+  sim.warpCapital(mid.clone().sub(across), f.quaternion, CAPITALS.compact, { side: 'compact', hull });
+  sim.warpCapital(mid.clone().add(across), f.quaternion, CAPITALS.hegemony, { side: 'hegemony', hull });
+  hud.message(`FLEET EXCHANGE · ${CAPITAL_NAMES[CAPITALS.compact]} AGAINST ${CAPITAL_NAMES[CAPITALS.hegemony]}`, 2);
 }
 
 /**
@@ -850,16 +852,17 @@ function debugTwist() {
 /**
  * Debug: this sector again from its space leg, as the run entered it, as a capital raid in the run's first rival's
  * space (see capitalraid.js; a solo sector, as a raid always is), or, from one, as a plain sector again; says which.
- * The raid's capital flies for the side holding the space: a side without a capital of its own yet (the Hegemony's
- * Bastion is to come) sends the Meridian in its paint. Marks the run assisted. Once the ship is destroyed it does
+ * The raid's capital is the one the run's pilot meets there (see capitalraid.js raidCapital): a Compact pilot meets the
+ * Bastion, a Hegemony or unaligned pilot the Meridian. Marks the run assisted. Once the ship is destroyed it does
  * nothing (see debugRebuild).
  */
 function debugCapitalRaid() {
   if (!sim.player.alive) return;
   run.assisted = true;
+  const territory = fillTerritory('rival1', run.side);
   run = run.capital
     ? restartSector(run, { capital: null })
-    : restartSector(run, { capital: 'meridian', twist: null, planet: false, mix: SOLO, territory: fillTerritory('rival1', run.side) });
+    : restartSector(run, { capital: raidCapital(run.side, territory.sides[0]), twist: null, planet: false, mix: SOLO, territory });
   buildSector();
   hud.message(run.capital ? 'CAPITAL RAID' : 'NO CAPITAL RAID', 1.5);
 }

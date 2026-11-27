@@ -1,20 +1,23 @@
-// How a capital ship is drawn (see sim/capital.js and gen/capitalplan.js): its hull built from the very solids it
-// collides as (a box as a box, a cylinder as a cylinder, a ring as a ring), so every gap drawn is a gap to fly through,
-// and the fittings on them, none standing more than a few units off a solid: plating and panel lines, ribs inside its
-// rings and round its spokes, engine fins, antenna and sensor clusters, its guns (main batteries drawn over their own
-// solids, point-defence mounts at their mount points) and azure markings at its scale. All of it is merged into one
-// geometry painted by vertex colour; its lights (windows, engine mouths, bay lamps and glow, running lights, strip
-// lights) into a second; its blinking marker lamps into a third: three draw calls a ship. At low quality its round
-// parts get fewer sides and it has no windows, plating, panel lines or ribs. It arrives from hyperspace as other ships
-// do, at its size: drawn sliding in along its heading from three lengths behind its spot, braking hard into it,
-// streaks of light laid along the way its stern and ring tips came, and flashes along its length as it arrives.
-// One carrying its parts (see sim/capitalraid.js) has its point-defence mounts bare, its live turrets drawn apart (see
-// turrets.js); crippled, its marker lamps go dark and its lights burn low.
+// How a capital ship is drawn (see sim/capital.js and gen/capitalplan.js), in its own colours: its hull built from the
+// very solids it collides as (a box as a box, a cylinder as a cylinder, a ring as a ring), so every gap drawn is a gap
+// to fly through, and the fittings on them, none standing more than a few units off a solid: plating and panel lines,
+// engine bands, antenna and sensor clusters, its guns (main batteries drawn over their own solids, point-defence mounts
+// and terrace batteries at their mount points) and its markings at its scale, with what each design has of its own (the
+// Meridian's ribs inside its rings and round its spokes, the Bastion's buttresses, keel ribs and its forge's rim).
+// All of it is merged into one geometry painted by vertex colour; its lights (windows, engine mouths, bay lamps and
+// glow, running lights, strip lights, the Bastion's forge) into a second; its blinking marker lamps into a third:
+// three draw calls a ship, and a fourth for a Bastion's bay doors, each two halves that slide apart into the decks over
+// and under its bay as the sim opens it. At low quality its round parts get fewer sides and it has no windows,
+// plating, panel lines or ribs. It arrives from hyperspace as other ships do, at its size: drawn sliding in along its
+// heading from three lengths behind its spot, braking hard into it, streaks of light laid along the way its stern and
+// widest flanks came, and flashes along its length as it arrives. One carrying its parts (see sim/capitalraid.js) has
+// its point-defence and terrace mounts bare, its live turrets drawn apart (see turrets.js and actors.js); crippled, its
+// marker lamps go dark and its lights burn low.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { hullGap, hullOf } from '../sim/boss.js';
-import { basis } from '../gen/capitalplan.js';
+import { PD_SIZE, basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 
 const GLOW_BOOST = 2.2;
@@ -30,10 +33,12 @@ const PLATE = { long: 22, wide: 14, seam: 0.6, proud: 0.5 }; // a hull plate's s
 const PANEL_LINE = { every: 4, half: 0.4, proud: 0.8 };      // a dark panel line at every fourth plate seam
 const WINDOW = { half: [0.8, 0.5], proud: 0.9, every: 4, lit: 0.72 }; // a window's half-sizes, rise, spacing, share lit
 const MARK = 1;                      // markings and stripes stand this proud of the hull
+const MOUNT_RISE = 1.6;              // a bigger mount (a terrace battery) stands no taller than this many point-defence mounts
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _c = new THREE.Color();
+const PLATED = new Set(['spine', 'keep', 'keel', 'terrace', 'prong', 'sponson', 'deck', 'bulkhead', 'engine', 'bridge']);
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 
 /** How far behind its spot a capital ship of `length` is drawn with `left` seconds of its arrival to go. */
@@ -112,7 +117,7 @@ function quadBatch() {
 
 /** The geometries a solid is drawn as, each painted (a main battery's barrels as three gun tubes in their box). */
 function solidPieces(spec, sides, colors) {
-  const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun }[spec.part] ?? colors.hull;
+  const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
   if (spec.type === 'cylinder') return [seat(paint(tube(spec.radius, spec.half, sides), color), spec)];
@@ -144,27 +149,32 @@ function turretFittings(spec, sides, colors) {
   ].map((g) => seat(g, spec));
 }
 
-/** A point-defence mount at its mount point, in its own frame (y up from the hull, z along its aim): base, dome, twin guns. */
-function pdPieces(m, colors) {
-  const s = m.size;
+/**
+ * A point-defence mount or a terrace battery at its mount point, in its own frame (y up from the hull, z along its
+ * aim): base, dome, twin guns, as wide and long as its size (a point-defence mount's size is the scale they are given
+ * at) and no taller than MOUNT_RISE point-defence mounts, so a terrace battery sits low on its roof.
+ */
+function mountPieces(m, colors) {
+  const s = m.size, k = s / PD_SIZE, h = Math.min(k, MOUNT_RISE);
   const parts = [
-    paint(new THREE.CylinderGeometry(s, s, 1.5, 10), colors.gun).translate(0, 0.75, 0),
-    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), colors.trim).translate(0, 1.5, 0),
-    ...[-0.8, 0.8].map((x) => paint(block(0.35, 0.35, 2.5), colors.gun).translate(x, 2.4, 2.3)),
+    paint(new THREE.CylinderGeometry(s, s, 1.5 * h, 10), colors.gun).translate(0, 0.75 * h, 0),
+    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / k, 1), colors.trim).translate(0, 1.5 * h, 0),
+    ...[-0.8, 0.8].map((x) => paint(block(0.35 * k, 0.35 * h, 2.5 * k), colors.gun).translate(x * k, 2.4 * h, 2.3 * k)),
   ];
   const turn = basis(m.up, m.aim);
   return parts.map((g) => seat(g, { turn, center: m.pos }));
 }
 
 /**
- * The outward box faces that carry plating, panel lines and windows: every side and top of the spine's blocks, decks,
- * bulkheads, the engine block and the bridge (not the core, whose faces the decks share), as `{ c, n, u, v, hu, hv,
- * spec }`: its centre, outward normal, the axes along it (u × v = n) and its half-sizes along them.
+ * The outward box faces that carry plating, panel lines and windows: every side and top of the Meridian's spine blocks
+ * and the Bastion's keep, keel, terraces, prongs and sponsons, their decks and bulkheads, the engine block and the
+ * bridge (not the Meridian's core, whose faces the decks share), as `{ c, n, u, v, hu, hv, spec }`: its centre, outward
+ * normal, the axes along it (u × v = n) and its half-sizes along them.
  */
 function outerFaces(plan) {
   const faces = [];
   for (const spec of plan.solids) {
-    if (spec.type !== 'box' || spec.turn || !['spine', 'deck', 'bulkhead', 'engine', 'bridge'].includes(spec.part)) continue;
+    if (spec.type !== 'box' || spec.turn || !PLATED.has(spec.part)) continue;
     for (const [axis, uAxis, vAxis] of [[0, 1, 2], [1, 2, 0]]) for (const sign of [1, -1]) {
       const n = AXES[axis].clone().multiplyScalar(sign);
       const u = AXES[sign > 0 ? uAxis : vAxis], v = AXES[sign > 0 ? vAxis : uAxis];
@@ -183,7 +193,7 @@ function plating(plan, ship, batch, colors) {
   let plates = 0;
   const panel = new THREE.Color(colors.panel);
   for (const f of outerFaces(plan)) {
-    const base = new THREE.Color(f.spec.part === 'bridge' || f.spec.part === 'engine' ? colors.trim : colors.hull);
+    const base = new THREE.Color(['bridge', 'engine', 'keel'].includes(f.spec.part) ? colors.trim : colors.hull);
     const long = f.hu >= f.hv;
     const nu = Math.max(1, Math.round((2 * f.hu) / (long ? PLATE.long : PLATE.wide)));
     const nv = Math.max(1, Math.round((2 * f.hv) / (long ? PLATE.wide : PLATE.long)));
@@ -204,6 +214,17 @@ function plating(plan, ship, batch, colors) {
   return plates;
 }
 
+/** The heights of a flank's rows of windows, by its solid's part: none on a part without them. */
+function windowRows(spec) {
+  const cy = spec.center[1], hy = spec.half[1], top = cy + hy;
+  if (spec.part === 'deck') return [8, 16, 24].map((d) => (cy > 0 ? cy - hy + d : top - d));
+  if (spec.part === 'spine' && spec.half[2] > 40) return spec.center[2] < 0 ? [-40, -32, -24, -16] : [-40, -32, -24, -16, 16, 24, 32, 40];
+  if (spec.part === 'bridge') return [top - 18, top - 12, top - 6];
+  if (spec.part === 'terrace') return [top - 10, top - 18, top - 26, top - 34];
+  if (spec.part === 'keep' || spec.part === 'prong') return [top - 8, top - 16];
+  return [];
+}
+
 /** Windows in rows along the hull's flanks, the bridge and round each ring's outer face, a share of them lit; how many. */
 function windows(plan, ship, batch, colors) {
   const lit = new THREE.Color(colors.window), near = plan.mounts.map((m) => new THREE.Vector3(...m.pos));
@@ -216,10 +237,7 @@ function windows(plan, ship, batch, colors) {
   };
   for (const f of outerFaces(plan)) {
     if (Math.abs(f.n.x) !== 1) continue; // the flanks: rows along z
-    const spec = f.spec, top = spec.center[1] + spec.half[1];
-    const rows = spec.part === 'deck' ? [8, 16, 24].map((d) => (spec.center[1] > 0 ? spec.center[1] - spec.half[1] + d : spec.center[1] + spec.half[1] - d))
-      : spec.part === 'spine' && spec.half[2] > 40 ? (spec.center[2] < 0 ? [-40, -32, -24, -16] : [-40, -32, -24, -16, 16, 24, 32, 40])
-        : spec.part === 'bridge' ? [top - 18, top - 12, top - 6] : [];
+    const spec = f.spec, rows = windowRows(spec).filter((y) => Math.abs(y - spec.center[1]) < spec.half[1] - 1); // on its face
     const step = spec.part === 'bridge' ? 3 : WINDOW.every, x = f.c.x + f.n.x * WINDOW.proud;
     for (const y of rows) for (let z = spec.center[2] - spec.half[2] + step; z <= spec.center[2] + spec.half[2] - step; z += step) put(new THREE.Vector3(x, y, z), AXES[2], AXES[1]);
   }
@@ -230,57 +248,24 @@ function windows(plan, ship, batch, colors) {
   return n;
 }
 
-/** The azure markings at its scale: down its back and belly, its flanks' lintels and bands, round each ring and the prow, and a hull code on the fore block. */
-function markings(plan, sides, batch, colors) {
-  const c = new THREE.Color(colors.stripe), out = [];
-  const [X, Y, Z] = AXES;
-  const fore = plan.solids.find((s) => s.part === 'spine' && s.center[2] < -100), aft = plan.solids.find((s) => s.part === 'spine' && s.center[2] > 100);
-  const sx = fore.half[0], sy = fore.half[1], from = fore.center[2] - fore.half[2], to = aft.center[2] + aft.half[2];
-  for (const y of [sy, -sy]) batch.add(new THREE.Vector3(0, y + Math.sign(y) * MARK, (from + to) / 2), y > 0 ? Z : X, y > 0 ? X : Z, y > 0 ? (to - from) / 2 : 8, y > 0 ? 8 : (to - from) / 2, c);
-  for (const side of [1, -1]) {
-    const [u, v] = side > 0 ? [Y, Z] : [Z, Y], x = side * (sx + MARK);
-    const flank = (y, z, hy, hz) => batch.add(new THREE.Vector3(x, y, z), u, v, side > 0 ? hy : hz, side > 0 ? hz : hy, c);
-    for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > 0)) flank(s.center[1] - s.half[1] + 2.5, s.center[2], 1.25, s.half[2]); // over the bays
-    flank(0, aft.center[2], 4, aft.half[2] - 2);                                       // the aft block's band
-    for (let i = 0; i < 3; i++) flank(25, from + 12 + i * 11, 15, 3.5);                 // the hull code: three bars…
-    for (let i = 0; i < 4; i++) flank(32, from + 48 + i * 9, 3.5, 3.5);                 // …and four blocks
-  }
-  for (const r of plan.rings) out.push(paint(tube(r.outer + MARK, 4, sides, false), colors.stripe).translate(0, 0, r.z));
-  const prow = plan.solids.find((s) => s.part === 'prow');
-  out.push(paint(tube(prow.radius + MARK, 4, sides, false), colors.stripe).translate(prow.center[0], prow.center[1], prow.center[2] - prow.half + 20));
-  return out;
-}
+/** A thin mast with a crossbar, `h` tall, standing at (x, y, z). */
+const mast = (out, colors, x, y, z, h) => out.push(paint(new THREE.CylinderGeometry(0.5, 0.5, h, 6), colors.trim).translate(x, y + h / 2, z), paint(block(2.5, 0.25, 0.25), colors.trim).translate(x, y + h * 0.7, z));
+/** A small sensor dish on a stalk, standing at (x, y, z). */
+const dish = (out, colors, x, y, z) => out.push(paint(new THREE.CylinderGeometry(0.8, 0.8, 2, 6), colors.trim).translate(x, y + 1, z), paint(new THREE.ConeGeometry(4, 1.5, 12).rotateX(Math.PI), colors.hull).translate(x, y + 2.75, z));
 
-/** Ribs inside each ring and bands round its spokes, engine fins and bands, antenna and sensor clusters. */
-function structure(plan, quality, sides, colors) {
-  const out = [], high = quality === 'high';
-  for (const r of plan.rings) {
-    if (high) for (let k = 0; k < 24; k++) out.push(paint(block(1.5, 1, r.half), colors.panel).translate(r.inner - 1.5, 0, 0).rotateZ(((k + 0.5) * Math.PI) / 12).translate(0, 0, r.z));
-  }
-  if (high) for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
-    for (let x = -s.half[0] + 11; x < s.half[0] - 5; x += 11) out.push(seat(paint(block(0.6, s.half[1] + 0.6, s.half[2] + 0.6), colors.panel).translate(x, 0, 0), s));
-  }
+/** Bands round its engine block's top, belly and flanks, and round each nozzle. */
+function engineBands(plan, sides, colors, out) {
   const engine = plan.solids.find((s) => s.part === 'engine'), [ex, ey, ez] = engine.half, [cx, cy, cz] = engine.center;
   for (let x = -ex + 20; x <= ex - 20; x += 30) for (const y of [ey, -ey]) out.push(paint(block(0.6, 2.5, ez - 3), colors.panel).translate(cx + x, cy + y + Math.sign(y) * 2.5, cz));
   for (let y = -ey + 20; y <= ey - 20; y += 20) for (const x of [ex, -ex]) out.push(paint(block(2.5, 0.6, ez - 3), colors.panel).translate(cx + x + Math.sign(x) * 2.5, cy + y, cz));
   for (const n of plan.solids.filter((d) => d.part === 'nozzle')) {
     for (const dz of [-n.half + 3, 0, n.half - 3]) out.push(paint(tube(n.radius + 1, 1.2, sides, false), colors.panel).translate(n.center[0], n.center[1], n.center[2] + dz));
   }
-  const bridge = plan.solids.find((s) => s.part === 'bridge'), prow = plan.solids.find((s) => s.part === 'prow');
-  const roof = bridge.center[1] + bridge.half[1], nose = prow.center[2];
-  const mast = (x, y, z, h) => out.push(paint(new THREE.CylinderGeometry(0.5, 0.5, h, 6), colors.trim).translate(x, y + h / 2, z), paint(block(2.5, 0.25, 0.25), colors.trim).translate(x, y + h * 0.7, z));
-  const dish = (x, y, z) => out.push(paint(new THREE.CylinderGeometry(0.8, 0.8, 2, 6), colors.trim).translate(x, y + 1, z), paint(new THREE.ConeGeometry(4, 1.5, 12).rotateX(Math.PI), colors.hull).translate(x, y + 2.75, z));
-  for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(x, roof, bridge.center[2] + z, 4.5);
-  dish(0, roof, bridge.center[2] + 4);
-  for (const x of [-4, 4]) mast(x, prow.radius, nose + 10, 4.5);
-  dish(0, prow.radius, nose - 12);
-  for (const x of [-70, 70]) dish(cx + x, cy + ey, cz);
-  return out;
+  return engine;
 }
 
-/** Its lights: engine mouths and their glow, the bays' lamps and back walls, running lights, strip lights in its rings and along its spokes. */
-function lightPieces(plan, sides, c) {
-  const out = [];
+/** Its engine mouths and their rims, and each bay's lamp along the top of its opening and its back wall's glow. */
+function engineAndBayLights(plan, sides, c, out) {
   for (const e of plan.engines) {
     out.push(paint(new THREE.CircleGeometry(e.radius, sides), c.engine).translate(e.pos[0], e.pos[1], e.pos[2] + 0.2));
     out.push(paint(new THREE.RingGeometry(e.radius, e.radius + 4, sides), c.stripe).translate(e.pos[0], e.pos[1], e.pos[2] + 0.3));
@@ -290,45 +275,200 @@ function lightPieces(plan, sides, c) {
     out.push(paint(block(0.5, 0.4, hz - 2), c.stripe).translate(edge - b.open[0] * 1, y + hy - 0.6, z)); // its lamp, along the top of the opening
     out.push(paint(block(0.2, hy - 3, hz - 3), c.bayGlow).translate(x - b.open[0] * (hx - 0.3), y, z)); // its back wall's glow, dim at the far end of the slot
   }
-  for (const r of plan.rings) {
-    for (const side of [1, -1]) out.push(paint(block(0.5, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + 0.4), 0, r.z)); // running lights
-    for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - 0.4, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
-  }
-  for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
-    for (const z of [s.half[2] + 0.3, -s.half[2] - 0.3]) out.push(seat(paint(block(s.half[0] - 6, 0.5, 0.2), c.engine).translate(0, 0, z), s));
-  }
-  return out;
 }
 
-/** Its marker lamps: at its nose, on the engine block's corners, its masts' tips and its rings' outer faces. */
-function lampPieces(plan, colors) {
-  const out = [], c = colors.marker, lamp = (x, y, z) => out.push(paint(block(0.8, 0.8, 0.8), c).translate(x, y, z));
-  const prow = plan.solids.find((s) => s.part === 'prow'), engine = plan.solids.find((s) => s.part === 'engine');
-  const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
-  for (const y of [prow.radius * 0.6, -prow.radius * 0.6]) lamp(0, y, prow.center[2] - prow.half - 0.1);
-  for (const x of [1, -1]) for (const y of [1, -1]) lamp(x * (engine.half[0] - 4), y * (engine.half[1] - 4), engine.center[2] - engine.half[2] - 0.8);
-  for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + 5, bridge.center[2] + z);
-  plan.rings.forEach((r, i) => lamp(0, (i % 2 ? 1 : -1) * (r.outer + 0.8), r.z + r.half - 3));
-  return out;
+/** A marker lamp on each corner of its engine block's after face. */
+function engineLamps(plan, lamp) {
+  const engine = plan.solids.find((s) => s.part === 'engine'), [cx, cy] = engine.center;
+  for (const x of [1, -1]) for (const y of [1, -1]) lamp(cx + x * (engine.half[0] - 4), cy + y * (engine.half[1] - 4), engine.center[2] - engine.half[2] - 0.8);
 }
+
+const [AX, AY, AZ] = AXES;
+
+/** A flat marking on a flank (`side` 1 starboard, −1 port) at x, `hy` up and down and `hz` along it. */
+function flankMark(batch, color, side, x, y, z, hy, hz) {
+  const [u, v] = side > 0 ? [AY, AZ] : [AZ, AY];
+  batch.add(new THREE.Vector3(x, y, z), u, v, side > 0 ? hy : hz, side > 0 ? hz : hy, color);
+}
+
+const MERIDIAN_DETAIL = {
+  /** The azure markings at its scale: down its back and belly, its flanks' lintels and bands, round each ring and the prow, and a hull code on the fore block. */
+  markings(plan, sides, batch, colors) {
+    const c = new THREE.Color(colors.stripe), out = [];
+    const fore = plan.solids.find((s) => s.part === 'spine' && s.center[2] < -100), aft = plan.solids.find((s) => s.part === 'spine' && s.center[2] > 100);
+    const sx = fore.half[0], sy = fore.half[1], from = fore.center[2] - fore.half[2], to = aft.center[2] + aft.half[2];
+    for (const y of [sy, -sy]) batch.add(new THREE.Vector3(0, y + Math.sign(y) * MARK, (from + to) / 2), y > 0 ? AZ : AX, y > 0 ? AX : AZ, y > 0 ? (to - from) / 2 : 8, y > 0 ? 8 : (to - from) / 2, c);
+    for (const side of [1, -1]) {
+      const flank = (y, z, hy, hz) => flankMark(batch, c, side, side * (sx + MARK), y, z, hy, hz);
+      for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > 0)) flank(s.center[1] - s.half[1] + 2.5, s.center[2], 1.25, s.half[2]); // over the bays
+      flank(0, aft.center[2], 4, aft.half[2] - 2);                                       // the aft block's band
+      for (let i = 0; i < 3; i++) flank(25, from + 12 + i * 11, 15, 3.5);                 // the hull code: three bars…
+      for (let i = 0; i < 4; i++) flank(32, from + 48 + i * 9, 3.5, 3.5);                 // …and four blocks
+    }
+    for (const r of plan.rings) out.push(paint(tube(r.outer + MARK, 4, sides, false), colors.stripe).translate(0, 0, r.z));
+    const prow = plan.solids.find((s) => s.part === 'prow');
+    out.push(paint(tube(prow.radius + MARK, 4, sides, false), colors.stripe).translate(prow.center[0], prow.center[1], prow.center[2] - prow.half + 20));
+    return out;
+  },
+
+  /** Ribs inside each ring and bands round its spokes, engine bands, antenna and sensor clusters. */
+  structure(plan, quality, sides, colors) {
+    const out = [], high = quality === 'high';
+    for (const r of plan.rings) {
+      if (high) for (let k = 0; k < 24; k++) out.push(paint(block(1.5, 1, r.half), colors.panel).translate(r.inner - 1.5, 0, 0).rotateZ(((k + 0.5) * Math.PI) / 12).translate(0, 0, r.z));
+    }
+    if (high) for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
+      for (let x = -s.half[0] + 11; x < s.half[0] - 5; x += 11) out.push(seat(paint(block(0.6, s.half[1] + 0.6, s.half[2] + 0.6), colors.panel).translate(x, 0, 0), s));
+    }
+    const engine = engineBands(plan, sides, colors, out), [cx, cy, cz] = engine.center, ey = engine.half[1];
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), prow = plan.solids.find((s) => s.part === 'prow');
+    const roof = bridge.center[1] + bridge.half[1], nose = prow.center[2];
+    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z, 4.5);
+    dish(out, colors, 0, roof, bridge.center[2] + 4);
+    for (const x of [-4, 4]) mast(out, colors, x, prow.radius, nose + 10, 4.5);
+    dish(out, colors, 0, prow.radius, nose - 12);
+    for (const x of [-70, 70]) dish(out, colors, cx + x, cy + ey, cz);
+    return out;
+  },
+
+  /** Its lights: engine mouths and their glow, the bays' lamps and back walls, running lights, strip lights in its rings and along its spokes. */
+  lights(plan, sides, c) {
+    const out = [];
+    engineAndBayLights(plan, sides, c, out);
+    for (const r of plan.rings) {
+      for (const side of [1, -1]) out.push(paint(block(0.5, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + 0.4), 0, r.z)); // running lights
+      for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - 0.4, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
+    }
+    for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
+      for (const z of [s.half[2] + 0.3, -s.half[2] - 0.3]) out.push(seat(paint(block(s.half[0] - 6, 0.5, 0.2), c.engine).translate(0, 0, z), s));
+    }
+    return out;
+  },
+
+  /** Its marker lamps: at its nose, on the engine block's corners, its masts' tips and its rings' outer faces. */
+  lamps(plan, colors) {
+    const out = [], lamp = (x, y, z) => out.push(paint(block(0.8, 0.8, 0.8), colors.marker).translate(x, y, z));
+    const prow = plan.solids.find((s) => s.part === 'prow');
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
+    for (const y of [prow.radius * 0.6, -prow.radius * 0.6]) lamp(0, y, prow.center[2] - prow.half - 0.1);
+    engineLamps(plan, lamp);
+    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + 5, bridge.center[2] + z);
+    plan.rings.forEach((r, i) => lamp(0, (i % 2 ? 1 : -1) * (r.outer + 0.8), r.z + r.half - 3));
+    return out;
+  },
+};
+
+/** The ends of a box solid along each axis: [min, max]. */
+const extent = (s, i) => [s.center[i] - s.half[i], s.center[i] + s.half[i]];
+
+const BASTION_DETAIL = {
+  /**
+   * Its bronze markings: a band along the top of each terrace's flanks and of the keep's, two stripes down the upper
+   * terrace's top, a lintel over each bay's mouth, a band across each prong's nose and the citadel's face, and a hull
+   * code on each prong's outer flank.
+   */
+  markings(plan, sides, batch, colors) {
+    const c = new THREE.Color(colors.stripe);
+    for (const s of plan.solids.filter((d) => d.part === 'terrace' || d.part === 'keep')) {
+      const top = s.center[1] + s.half[1];
+      for (const side of [1, -1]) flankMark(batch, c, side, side * (s.half[0] + MARK), top - 3.5, s.center[2], 1.5, s.half[2] - 2);
+    }
+    const upper = Math.max(...plan.terraces.map((t) => t.top));
+    for (const s of plan.solids.filter((d) => d.part === 'terrace' && d.center[1] + d.half[1] === upper)) {
+      for (const x of [-40, 40]) batch.add(new THREE.Vector3(x, upper + MARK, s.center[2]), AZ, AX, s.half[2] - 4, 3, c);
+    }
+    for (const b of plan.bays) {
+      const side = b.open[0], edge = b.center[0] + side * b.half[0];
+      flankMark(batch, c, side, edge + side * MARK, b.center[1] + b.half[1] + 3, b.center[2], 1.25, b.half[2]);
+    }
+    for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face
+      const [, top] = extent(s, 1), [front] = extent(s, 2);
+      batch.add(new THREE.Vector3(s.center[0], top - 13, front - MARK), AY, AX, 2, s.half[0] - 4, c);
+    }
+    for (const s of plan.solids.filter((d) => d.part === 'prong')) {
+      const side = Math.sign(s.center[0]), x = s.center[0] + side * (s.half[0] + MARK), [front] = extent(s, 2);
+      for (let i = 0; i < 3; i++) flankMark(batch, c, side, x, s.center[1] - 5, front + 22 + i * 11, 15, 3.5); // three bars…
+      for (let i = 0; i < 4; i++) flankMark(batch, c, side, x, s.center[1] + 20, front + 58 + i * 9, 3.5, 3.5); // …and four blocks
+    }
+    return [];
+  },
+
+  /** Engine bands; buttresses down each terrace's flanks and ribs down the keel's; its forge's rim and ribs; masts and dishes on the citadel, prongs and engine block. */
+  structure(plan, quality, sides, colors) {
+    const out = [], high = quality === 'high';
+    const engine = engineBands(plan, sides, colors, out), [cx, cy, cz] = engine.center, ey = engine.half[1];
+    if (high) {
+      for (const s of plan.solids.filter((d) => d.part === 'terrace')) {
+        const [from, to] = extent(s, 2);
+        for (let z = from + 20; z <= to - 20; z += 40) for (const side of [1, -1]) out.push(paint(block(2, s.half[1] - 6, 2.5), colors.panel).translate(side * (s.half[0] + 2), s.center[1] - 2, z));
+      }
+      const keel = plan.solids.find((s) => s.part === 'keel'), [from, to] = extent(keel, 2);
+      for (let z = from + 15; z <= to - 15; z += 30) for (const side of [1, -1]) out.push(paint(block(1.5, keel.half[1] - 4, 2), colors.panel).translate(side * (keel.half[0] + 1.5), keel.center[1], z));
+    }
+    const forge = plan.solids.find((s) => s.part === 'forge'), [fx, fy, fz] = forge.center, rim = fy + forge.half;
+    out.push(paint(tube(forge.radius + 2, 1.5, sides, false), colors.trim).rotateX(Math.PI / 2).translate(fx, rim - 1.5, fz));
+    if (high) for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8;
+      out.push(paint(block(1.2, forge.half - 2, 1.2), colors.panel).translate(fx + Math.cos(a) * (forge.radius + 1), fy, fz + Math.sin(a) * (forge.radius + 1)));
+    }
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
+    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z, 4.5);
+    dish(out, colors, 0, roof, bridge.center[2] + 4);
+    for (const s of plan.solids.filter((d) => d.part === 'prong')) mast(out, colors, s.center[0], s.center[1] + s.half[1], extent(s, 2)[0] + 15, 4.5);
+    for (const x of [-70, 70]) dish(out, colors, cx + x, cy + ey, cz);
+    return out;
+  },
+
+  /** Its lights: engine mouths, the bays' lamps and back walls, its forge's glowing crown and the canyon's glow round it, running lights at its sponsons' noses. */
+  lights(plan, sides, c) {
+    const out = [];
+    engineAndBayLights(plan, sides, c, out);
+    const forge = plan.solids.find((s) => s.part === 'forge'), [fx, fy, fz] = forge.center, floor = fy - forge.half;
+    out.push(paint(new THREE.CircleGeometry(forge.radius - 3, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, fy + forge.half + 0.2, fz));
+    out.push(paint(new THREE.RingGeometry(forge.radius + 1, forge.radius + 5, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, floor + 0.3, fz));
+    for (const z of [-40, 40]) for (const side of [1, -1]) out.push(paint(block(27.5, 0.2, 1.5), c.forge).translate(fx + side * 72.5, floor + 0.3, fz + z));
+    for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
+      const side = Math.sign(s.center[0]), [, top] = extent(s, 1), [front] = extent(s, 2);
+      out.push(paint(block(0.5, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 0.4), top - 4, front + 5));
+    }
+    return out;
+  },
+
+  /** Its marker lamps: at its prongs' noses, on the engine block's corners, its masts' tips and its sponsons' outer corners. */
+  lamps(plan, colors) {
+    const out = [], lamp = (x, y, z) => out.push(paint(block(0.8, 0.8, 0.8), colors.marker).translate(x, y, z));
+    for (const s of plan.solids.filter((d) => d.part === 'prong')) for (const dx of [-1, 1]) lamp(s.center[0] + dx * (s.half[0] - 6), s.center[1] + s.half[1] - 6, extent(s, 2)[0] - 0.1);
+    engineLamps(plan, lamp);
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
+    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + 5, bridge.center[2] + z);
+    for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
+      const side = Math.sign(s.center[0]), [, top] = extent(s, 1);
+      for (const z of extent(s, 2)) lamp(s.center[0] + side * (s.half[0] + 0.8), top - 1, z - Math.sign(z - s.center[2]) * 3);
+    }
+    return out;
+  },
+};
+
+/** What each design draws of its own: its markings, structure, lights and marker lamps. */
+const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL };
 
 /**
- * A capital ship's mesh from its plan at `quality` ('high' or 'low'), painted in `colors` (its side's, see
- * gen/capitalplan.js capitalPaint): its hull, its lights and its marker lamps, three meshes; `userData` counts its
- * `windows`, `plates` and gun `mounts` drawn. Without `pd`, its point-defence mounts are left bare: one carrying its
- * parts (see sim/capitalraid.js) has live turrets there, drawn apart (see turrets.js).
+ * A capital ship's mesh from its plan at `quality` ('high' or 'low'), in its plan's colours: its hull, its lights and
+ * its marker lamps, three meshes, and a fourth, `doors`, for a plan with bay doors (posed shut, see setDoors);
+ * `userData` counts its `windows`, `plates` and gun `mounts` drawn. Without `pd`, its point-defence and terrace mounts
+ * are left bare: one carrying its parts (see sim/capitalraid.js) has live turrets there, drawn apart.
  */
-export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors, pd = true) {
-  const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high';
+export function buildCapitalMesh(plan, quality = 'high', pd = true) {
+  const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), panes = quadBatch();
   const plates = high ? plating(plan, ship, skin, colors) : 0;
   const hullPieces = [
     ...plan.solids.flatMap((s) => solidPieces(s, sides, colors)),
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => turretFittings(s, sides, colors)),
-    ...(pd ? plan.mounts.filter((m) => m.kind === 'pd').flatMap((m) => pdPieces(m, colors)) : []),
-    ...markings(plan, sides, skin, colors),
-    ...structure(plan, quality, sides, colors),
+    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m) => mountPieces(m, colors)) : []),
+    ...detail.markings(plan, sides, skin, colors),
+    ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
   ];
   const lit = high ? windows(plan, ship, panes, colors) : 0;
@@ -338,13 +478,42 @@ export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors, p
   hull.name = 'hull';
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   glow.color.setScalar(GLOW_BOOST);
-  const lights = new THREE.Mesh(mergeGeometries([...lightPieces(plan, sides, colors), panes.geometry()]), glow);
+  const lights = new THREE.Mesh(mergeGeometries([...detail.lights(plan, sides, colors), panes.geometry()]), glow);
   lights.name = 'lights';
-  const lamps = new THREE.Mesh(mergeGeometries(lampPieces(plan, colors)), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  const lamps = new THREE.Mesh(mergeGeometries(detail.lamps(plan, colors)), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   lamps.name = 'lamps';
   group.add(hull, lights, lamps);
-  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material, lights: glow };
+  const doors = plan.doors.length ? doorMesh(plan) : null;
+  if (doors) group.add(doors);
+  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material, lights: glow, doors };
+  if (doors) setDoors(group, plan.doors.map(() => 0));
   return group;
+}
+
+/** Its bay doors: each door two halves, upper and lower, one instanced mesh. */
+function doorMesh(plan) {
+  const [hx, hy, hz] = plan.doors[0].half;
+  const mesh = new THREE.InstancedMesh(block(hx, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
+  mesh.name = 'doors';
+  mesh.frustumCulled = false;
+  mesh.userData.specs = plan.doors;
+  return mesh;
+}
+
+const _m4 = new THREE.Matrix4();
+
+/**
+ * Pose a capital mesh's bay doors by how far each is open (`shares`, one a door, 0 shut to 1 open): its halves slide
+ * apart from the middle of its mouth, the upper up and the lower down, into the decks over and under its bay.
+ */
+export function setDoors(group, shares) {
+  const mesh = group.userData.doors;
+  if (!mesh) return;
+  mesh.userData.specs.forEach((d, i) => {
+    const hy = d.half[1], slide = hy * Math.min(1, Math.max(0, shares[i]));
+    for (const [k, side] of [[0, 1], [1, -1]]) mesh.setMatrixAt(2 * i + k, _m4.makeTranslation(d.center[0], d.center[1] + side * (hy / 2 + slide), d.center[2]));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
 }
 
 /**
@@ -368,7 +537,7 @@ export function buildSectionMesh(solids, colors, material, quality = 'high') {
 export function createCapitals(sim, root, effects) {
   const drawn = new Map();
   function add(cap, quality) {
-    const mesh = buildCapitalMesh(cap.plan, quality, cap.colors, !cap.parts);
+    const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
     root.add(mesh);
     drawn.set(cap.id, {
       cap, mesh, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
@@ -380,14 +549,12 @@ export function createCapitals(sim, root, effects) {
     d.mesh.traverse((o) => {
       o.geometry?.dispose();
       o.material?.dispose();
+      if (o.isInstancedMesh) o.dispose(); // its doors' instance buffer
     });
     drawn.delete(d.cap.id);
   }
-  /** Where along its length its streaks are laid: its stern, and its middle ring's tips port and starboard. */
-  const tails = (cap) => {
-    const r = cap.plan.rings[1].outer, s = cap.plan.length / 2;
-    return [[0, 0, s], [r, 0, 0], [-r, 0, 0]];
-  };
+  /** Where its streaks are laid: its stern, and its widest flanks port and starboard. */
+  const tails = (cap) => [[0, 0, cap.hull.max.z], [cap.hull.max.x, 0, 0], [cap.hull.min.x, 0, 0]];
   return {
     beforeStep() {
       for (const d of drawn.values()) {
@@ -406,6 +573,7 @@ export function createCapitals(sim, root, effects) {
         mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? CRIPPLED_LIGHTS : 1));
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
+        if (cap.doors.length) setDoors(mesh, cap.doors.map((door) => door.swing)); // each door as far open as the sim has it
         const left = d.prevArrival + (cap.arrival - d.prevArrival) * alpha, back = capitalSlide(left, cap.plan.length);
         if (back <= 0) {
           d.streaks = null;

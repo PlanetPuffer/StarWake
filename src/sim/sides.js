@@ -72,7 +72,7 @@ export const hostile = (a, b) => a !== b;
 /** The class under your shield flying for `side` (see matchups.js): its own, or null unaligned (untyped, as before sides). */
 export const classFor = (side) => SIDES[side]?.class ?? null;
 
-const BLASTERS = new Set(['frigate', 'minelayer', 'rammer']); // the roles whose fire is missiles, mines or a blast
+const BLASTERS = new Set(['frigate', 'minelayer', 'rammer', 'terracegun']); // the roles whose fire is missiles, mines or a blast (a Bastion's terrace battery's shells)
 const EMITTERS = new Set(['sniper', 'pulsedrone']);           // the rogues' stolen Compact lances and emitters
 
 /**

@@ -145,10 +145,11 @@ test('every encounter, at every variant, acts within 20 s, and nothing staged di
         if (ev.some((e) => isAct(e, own)) || unveiled || hit || died) actedAt = show.sim.time;
       });
       assert.ok(actedAt !== null, `${id} ${variant.key}: no act in 20 s (${[...new Set(events.map((e) => e.type))].join(', ')})`);
-      if (!show.ended) play(show, SHOW_LOOP - 20);
+      if (!show.ended) events.push(...play(show, SHOW_LOOP - 20));
       assert.ok(show.sim.player.alive, `${id} ${variant.key}: the stand-in died`);
       if (DIES.has(id)) continue;
-      const dead = [...start.ships.filter((e) => !e.alive).map((e) => e.role), ...start.structures.filter((s) => !s.alive).map((s) => s.kind)];
+      const docked = new Set(events.filter((e) => e.type === 'fighterDocked').map((e) => e.id)); // a capital's fighter gone aboard its bay, to launch again: not dead
+      const dead = [...start.ships.filter((e) => !e.alive && !docked.has(e.id)).map((e) => e.role), ...start.structures.filter((s) => !s.alive).map((s) => s.kind)];
       assert.deepEqual(dead, [], `${id} ${variant.key}: died in its show`);
     }
   }

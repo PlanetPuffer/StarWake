@@ -8,10 +8,10 @@
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { hullOf, nearHull, shipHit, toLocal } from './boss.js';
+import { nearHull, shipHit, toLocal } from './boss.js';
 import { solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
-import { capitalPaint } from '../gen/capitalplan.js';
+import { doorsHull } from './capitaldoors.js';
 import { CRIPPLED_ROLL, DRIFT_DRAG } from './capitalraid.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
@@ -34,13 +34,14 @@ const _home = new Quaternion();
 
 /**
  * A capital ship of `plan` with id `id` at `position`, facing along `quaternion`'s nose, jumping in now, flown by
- * `side` (an id of sides.js; the plan's own unless given), painted for it (see capitalPaint), and the side whose ships
- * land in its bays (see landing.js). It has no hull bar (see capitalfight.js armHull): nothing hurts it.
+ * `side` (an id of sides.js; the plan's own unless given), in its plan's colours, and the side whose ships land in its
+ * bays (see landing.js). Its bays' doors, if its plan has them, are shut (see capitaldoors.js). It has no hull bar (see
+ * capitalfight.js armHull): nothing hurts it.
  */
 export function createCapital(id, plan, position, quaternion, side = plan.side) {
-  const hull = hullOf(plan);
+  const { hull, doors } = doorsHull(plan);
   return {
-    id, design: plan.design, side, colors: capitalPaint(plan, side), plan, hull, radius: hull.reach, alive: true, capital: true,
+    id, design: plan.design, side, colors: plan.colors, plan, hull, doors, radius: hull.reach, alive: true, capital: true,
     hullBar: null,
     drive: 1,        // the share of its engines standing, its speed and its turn (see capitalraid.js driveOf)
     crippled: false, // with its parts (see the world's armParts): crippled, it drifts and rolls, its guns silent

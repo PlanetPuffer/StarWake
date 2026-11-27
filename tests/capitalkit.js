@@ -2,6 +2,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { CAPITALS } from '../src/sim/capitalraid.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -10,10 +11,10 @@ export const ALONG = new Quaternion();
 export const typed = (events, type) => events.filter((e) => e.type === type);
 export const partsOf = (cap, role) => cap.parts.filter((p) => p.role === role);
 
-/** An arena with a hostile Meridian carrier at AT carrying its parts, arrived; the player unaligned. */
-export function withParts(seed = 5) {
+/** An arena with a hostile capital of `design` (a Meridian carrier unless named) at AT carrying its parts, arrived; the player unaligned. */
+export function withParts(seed = 5, design = 'meridian') {
   const sim = arena({}, {}, seed);
-  const cap = sim.warpCapital(AT, ALONG, 'meridian', { parts: true });
+  const cap = sim.warpCapital(AT, ALONG, design, { parts: true });
   run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
   return { sim, cap };
 }
@@ -29,11 +30,11 @@ export function breakPart(sim, part, damage = 1e6) {
   return sim.drainEvents();
 }
 
-/** A capital raid sector `number` in `holder`'s space (its Meridian carrier), the player unaligned and unhurt. */
+/** A capital raid sector `number` in `holder`'s space (its capital: the Compact's Meridian carrier, the Hegemony's Bastion), the player unaligned and unhurt. */
 export function raidSector(seed = 3, number = 8, holder = 'compact') {
   const sim = createSim({
     seed, environment: 'belt',
-    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, capital: 'meridian', mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, capital: CAPITALS[holder], mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
   });
   sim.invincible = true;
   return sim;

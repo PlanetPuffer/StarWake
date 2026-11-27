@@ -2,11 +2,19 @@
 // §1, §2 and "Built: PR 2"): the numbers, the crippled rule, the fighters it carries and how they come and go, and when
 // a route card holds a capital. The world pins the parts on, flies the fighters and directs the sector (see world.js);
 // the run draws the cards and plans the complement (see run.js). Pure: every draw is from the stream it is handed.
+import { doorShut } from './capitaldoors.js';
 
 import { isSquadron } from './sectormix.js';
+import { SIDE_IDS } from './sides.js';
 
-/** The capital ship each side flies, by its design (see gen/capitalplan.js); a side without one has no raid sectors yet. */
-export const CAPITALS = Object.freeze({ compact: 'meridian' });
+/** The capital ship each side flies, by its design (see gen/capitalplan.js); a side without one has no raid sectors. */
+export const CAPITALS = Object.freeze({ compact: 'meridian', hegemony: 'bastion' });
+/**
+ * The capitals an unaligned pilot meets in a raid: only the Meridian (the coordinating session's ruling on capital
+ * ships PR 3, see its "Built"). Every player picks a side on first launch, so an unaligned pilot flies only in tests,
+ * the harness and the title's backdrop; a side's pilot meets the other playable side's capital.
+ */
+export const UNALIGNED_MEETS = Object.freeze(new Set(['meridian']));
 
 /**
  * A capital raid is a rival's space from this sector (the bands put it here, see tests/curve.test.js: from sector 7 a
@@ -18,10 +26,12 @@ export const CAPITAL_RAID_ODDS = 0.3;
 /** …and a run meets at most this many. */
 export const CAPITAL_RAIDS_MOST = 2;
 
-/** Crippled with this many of its point-defence turrets down (two thirds of the Meridian's 36) and every bay. */
-export const CRIPPLE_TURRETS = 24;
-/** The roles of its parts. */
-export const TURRET = 'pdturret', BAY = 'bay', ENGINE = 'engine', EMITTER = 'emitter';
+/** The roles of its parts: its point-defence turrets, the Bastion's terrace batteries, its bays, engines and ring emitters. */
+export const TURRET = 'pdturret', BATTERY = 'terracegun', BAY = 'bay', ENGINE = 'engine', EMITTER = 'emitter';
+/** Its guns: what its crippled rule counts (see crippled). */
+export const TURRETS = Object.freeze(new Set([TURRET, BATTERY]));
+/** Its bays, as a set of roles alongside TURRETS. */
+export const BAYS = Object.freeze(new Set([BAY]));
 
 /** Crippled, it drifts: its way slows by this share a second (from its crawl, about 60 more at most)… */
 export const DRIFT_DRAG = 0.1;
@@ -55,14 +65,14 @@ export const ESCORT_SPREAD = 40;
 /** A raid's capital warps in this far ahead of you as the sector opens, broadside, so you watch it come. */
 export const RAID_AHEAD = 750;
 
-/** Whether `cap` (one carrying parts) is crippled: CRIPPLE_TURRETS of its turrets down and all its bays. */
+/** Whether `cap` (one carrying parts) is crippled: its plan's `cripple` of its turrets (see TURRETS) down and all its bays. */
 export function crippled(cap) {
   let down = 0, bays = 0;
   for (const p of cap.parts) {
-    if (p.role === TURRET && !p.alive) down++;
+    if (TURRETS.has(p.role) && !p.alive) down++;
     else if (p.role === BAY && p.alive) bays++;
   }
-  return down >= CRIPPLE_TURRETS && bays === 0;
+  return down >= cap.plan.cripple && bays === 0;
 }
 
 /** The share of its engines standing (1 with none planned): its speed and its turn. */
@@ -78,6 +88,9 @@ export function shielded(p) {
   return p.mount.host.parts.some((e) => e.alive && e.role === EMITTER && e.mount.shields === section);
 }
 
+/** Whether part `p` of a capital is a bay behind its shut door (see capitaldoors.js): it takes no damage. */
+export const behindDoor = (p) => p.role === BAY && doorShut(p.mount.host, p.mount.bay);
+
 /** How many of `groups`, from the first, make its escort: up to ESCORT_SIZE ships, one group at least. */
 export function escortOf(groups) {
   let n = 0, ships = 0;
@@ -86,18 +99,24 @@ export function escortOf(groups) {
 }
 
 /**
- * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory` holds a capital raid, and whose:
- * the design of the capital of the side whose space it is (see CAPITALS), or null. Only a solo sector in a rival's
- * space from CAPITAL_RAID_FROM (never a squadron's attack there: a raid is a solo sector), never a planet sector,
- * while the run has met (and the cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both)
- * and none of the cards beside it holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's
- * draw never shifts another's). Only a side in CAPITALS has one: today the Compact, so a pilot
- * meets one only where the Compact holds a rival's space (the Hegemony's pilots, and an unaligned one's); a side's
- * capital added there brings its raids with it.
+ * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory`, drawn for a pilot of `side` (a
+ * side's id, null unaligned), holds a capital raid, and whose: the design of the capital of the side whose space it is
+ * (see CAPITALS), or null. Only a solo sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
+ * there: a raid is a solo sector), never a planet sector, while the run has met (and the cards beside it hold, `drawn`)
+ * fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it holds one, with
+ * CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
+ * CAPITALS has one, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the Bastion, a
+ * Hegemony or an unaligned pilot the Meridian.
  */
-export function raidCard(rng, { k, mix, territory, planet, raids, drawn = 0 }) {
+export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0 }) {
   const roll = rng.next();
   if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || isSquadron(mix) || territory.kind !== 'rival') return null;
-  const design = CAPITALS[territory.sides[0]] ?? null;
+  const design = raidCapital(side, territory.sides[0]);
   return design && roll < CAPITAL_RAID_ODDS ? design : null;
+}
+
+/** The capital a pilot of `side` (null unaligned) meets in a raid in `holder`'s space (see raidCard), or null: none. */
+export function raidCapital(side, holder) {
+  const design = CAPITALS[holder] ?? null;
+  return design && (SIDE_IDS.includes(side) || UNALIGNED_MEETS.has(design)) ? design : null;
 }

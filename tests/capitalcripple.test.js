@@ -7,12 +7,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
-import { CRIPPLE_TURRETS, crippled } from '../src/sim/capitalraid.js';
+import { crippled } from '../src/sim/capitalraid.js';
+import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { riding } from '../src/sim/boss.js';
 import { approachOf } from '../src/sim/landing.js';
 import { DT, arena, controls, run } from './simkit.js';
 import { ALONG, AT, breakPart, partsOf, typed, withParts } from './capitalkit.js';
 import { approach, flyIn, quiet } from './landingkit.js';
+
+const CRIPPLE_TURRETS = MERIDIAN.cripple;
 
 test('with parts, every part mount carries its part, pinned on, fenced and of its side; without them none', () => {
   const { sim, cap } = withParts();

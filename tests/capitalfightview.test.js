@@ -1,12 +1,12 @@
-// How two capitals fighting are drawn (see src/render/capitalfight.js and src/render/capital.js): each painted for its
-// side; a broadside as a few glowing shells crossing between them; an exposed core glowing; the break-up's sections
+// How two capitals fighting are drawn (see src/render/capitalfight.js and src/render/capital.js): each in its own
+// colours; a broadside as a few glowing shells crossing between them; an exposed core glowing; the break-up's sections
 // drawn from their own solids, scorched, where the sim has them, and gone when they go; the broken capital's own mesh
 // gone with it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Quaternion, Vector3 } from 'three';
-import { CAPITAL_PAINTS, MERIDIAN } from '../src/gen/capitalplan.js';
+import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, buildSectionMesh, createCapitals } from '../src/render/capital.js';
 import { CORE_GLOW, MAX_SHELLS, createCapitalFight } from '../src/render/capitalfight.js';
 import { capitalReadout } from '../src/ui/hud.js';
@@ -38,11 +38,11 @@ function colorsOf(object) {
 
 const hexOf = (h) => new THREE.Color(h).getHex();
 
-test("a capital is drawn in its side's paint", () => {
-  const own = colorsOf(buildCapitalMesh(MERIDIAN, 'low')), heg = colorsOf(buildCapitalMesh(MERIDIAN, 'low', CAPITAL_PAINTS.hegemony));
-  assert.ok(own.has(hexOf(MERIDIAN.colors.hull)));
-  assert.ok(heg.has(hexOf(CAPITAL_PAINTS.hegemony.hull)) && heg.has(hexOf(CAPITAL_PAINTS.hegemony.stripe)));
-  assert.ok(!heg.has(hexOf(MERIDIAN.colors.hull)) && !heg.has(hexOf(MERIDIAN.colors.stripe)), 'none of the Compact\'s ivory or azure');
+test('each capital is drawn in its own colours: the Meridian ivory and azure, the Bastion graphite and bronze', () => {
+  const meridian = colorsOf(buildCapitalMesh(MERIDIAN, 'low')), bastion = colorsOf(buildCapitalMesh(BASTION, 'low'));
+  assert.ok(meridian.has(hexOf(MERIDIAN.colors.hull)) && meridian.has(hexOf(MERIDIAN.colors.stripe)));
+  assert.ok(bastion.has(hexOf(BASTION.colors.hull)) && bastion.has(hexOf(BASTION.colors.stripe)));
+  assert.ok(!bastion.has(hexOf(MERIDIAN.colors.hull)) && !bastion.has(hexOf(MERIDIAN.colors.stripe)), "none of the Compact's ivory or azure");
 });
 
 test('a section is drawn from its own solids, as big as it collides, scorched', () => {
@@ -56,11 +56,11 @@ test('a section is drawn from its own solids, as big as it collides, scorched', 
   for (const hex of colorsOf(mesh)) assert.ok(new THREE.Color(hex).getHSL({}).l < hull0.getHSL({}).l * 0.7, 'darkened by fire');
 });
 
-/** A sim with two hostile capitals fighting, the first on its last broadside's worth of hull, and a view of both. */
+/** A sim with a Meridian and a Bastion fighting, the Meridian on its last broadside's worth of hull, and a view of both. */
 function fightView() {
   const sim = arena();
   const a = sim.warpCapital(new Vector3(-550, 0, -900), new Quaternion(), 'meridian', { side: 'compact', hull: BROADSIDE_DAMAGE / 7000 });
-  sim.warpCapital(new Vector3(550, 0, -900), new Quaternion(), 'meridian', { side: 'hegemony', hull: 1 });
+  sim.warpCapital(new Vector3(550, 0, -900), new Quaternion(), 'bastion', { hull: 1 });
   const root = new THREE.Group(), effects = stubEffects();
   const capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects);
   let time = 0;
@@ -85,6 +85,9 @@ test("an exposed core's glow is bigger than the hub it sits in, so it shows past
     const surface = out.distanceTo(core) * (1 - t);
     assert.ok(CORE_GLOW > surface + 5, `the glow (${CORE_GLOW}) reaches past the hull ${surface.toFixed(0)} out along ${dir}`);
   }
+  const bastion = { hull: hullOf(BASTION), flight: host.flight }, forge = new Vector3(...BASTION.core);
+  const above = forge.clone().add(new Vector3(0, 200, 0)), surface = above.distanceTo(forge) * (1 - shipHit(bastion, above, forge, 0, 1));
+  assert.ok(CORE_GLOW > surface + 5, `the Bastion's forge glows up out of its canyon past the hull ${surface.toFixed(0)} above it`);
 });
 
 test('the HUD reads out both hull bars in a line, and an exposed core\'s time left; nothing without bars', () => {

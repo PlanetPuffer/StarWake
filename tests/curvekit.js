@@ -27,7 +27,7 @@ import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
 import { SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from '../src/sim/run.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
-import { BAY, CAPITALS, CRIPPLE_TURRETS, EMITTER, TURRET } from '../src/sim/capitalraid.js';
+import { BATTERY, BAY, CAPITALS, EMITTER, TURRETS } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { raiderSide } from '../src/sim/territory.js';
 import { SOLO, fieldRoom, isSquadron } from '../src/sim/sectormix.js';
@@ -535,34 +535,46 @@ export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
 }
 
 /**
- * A capital's parts as the work to cripple it, at hull multiplier 1, against `kind`: CRIPPLE_TURRETS of its turrets,
- * every bay and every ring emitter (each bay sits in a section its ring shields), averaged over `looks` looks; and
- * `turrets`, how many it carries.
+ * A capital's parts as the work to cripple it, at hull multiplier 1, against `kind`: every terrace battery (a
+ * Bastion's: each is the way to its bay, whose door it jams open), then the cheapest of its other turrets up to its
+ * plan's `cripple`, every bay and every ring emitter (each bay sits in a section its ring shields), averaged over
+ * `looks` looks; and `standing`, by turret role, how many stand on average while you break them: its batteries from all
+ * to none, its others from all to all but those the cripple count takes.
  */
 export function capitalParts(design, { kind = STOCK.kind, looks = 6 } = {}) {
   const plan = CAPITAL_PLANS[design];
-  let work = 0, turrets = 0;
+  let work = 0;
+  const standing = {};
   for (let look = 1; look <= looks; look++) {
-    const parts = bossParts(plan, look), each = (role) => parts.filter((p) => p.role === role).map((p) => soak(role, 1, kind));
-    const guns = each(TURRET).sort((a, b) => a - b);
-    work += guns.slice(0, CRIPPLE_TURRETS).reduce((a, b) => a + b, 0) + [...each(BAY), ...each(EMITTER)].reduce((a, b) => a + b, 0);
-    turrets += guns.length;
+    const parts = bossParts(plan, look), each = (match) => parts.filter((p) => match(p.role)).map((p) => soak(p.role, 1, kind));
+    const sum = (list) => list.reduce((a, b) => a + b, 0);
+    const batteries = each((r) => r === BATTERY), others = each((r) => TURRETS.has(r) && r !== BATTERY).sort((a, b) => a - b);
+    const rest = plan.cripple - batteries.length;
+    work += sum(batteries) + sum(others.slice(0, rest)) + sum(each((r) => r === BAY || r === EMITTER));
+    for (const role of TURRETS) {
+      const n = parts.filter((p) => p.role === role).length;
+      standing[role] = (standing[role] ?? 0) + (role === BATTERY ? n / 2 : n - rest / 2) / looks;
+    }
   }
-  return { work: work / looks, turrets: turrets / looks };
+  return { work: work / looks, standing };
 }
 
 /**
  * What a capital raid in sector `s` costs `player`, in a rival's space held by `holder`: cost over its fighters
- * (raidWaves) with its parts as the boss's work, and to its attrition the turrets' fire while you break the parts (the
- * time that work takes, alongside the fighters' own), TURRETS_ON_YOU of those standing on average (from all of them to
- * all but CRIPPLE_TURRETS) at a bolt each fire interval, typed by its side, at the sector's damage multiplier.
+ * (raidWaves) with its parts as the boss's work (capitalParts), and to its attrition the turrets' fire while you break
+ * the parts (the time that work takes, alongside the fighters' own), TURRETS_ON_YOU of those standing on average, each
+ * role a bolt each fire interval, typed by its side, at the sector's damage multiplier.
  */
 export function raidCost(s, player, holder) {
   const parts = capitalParts(CAPITALS[holder], { kind: player.kind });
   const c = cost(s, player, { waves: raidWaves(s, holder, { kind: player.kind }), boss: parts.work });
-  const standing = parts.turrets - CRIPPLE_TURRETS / 2;
-  const fire = TURRETS_ON_YOU * standing * at(BOLT, ROLE_STATS[TURRET].fireInterval, 'bolt') * difficulty(s).damage;
-  return { ...c, attrition: c.attrition + c.bossTime * (fire / player.against(threatKind(TURRET, holder))), turretFire: fire };
+  let fire = 0, felt = 0;
+  for (const [role, n] of Object.entries(parts.standing)) {
+    const dps = TURRETS_ON_YOU * n * at(BOLT, ROLE_STATS[role].fireInterval, 'bolt') * difficulty(s).damage;
+    fire += dps;
+    felt += dps / player.against(threatKind(role, holder));
+  }
+  return { ...c, attrition: c.attrition + c.bossTime * felt, turretFire: fire };
 }
 
 /** The boss's soak in sector `s` at hull multiplier 1: host and parts, averaged over its pool and `looks` looks each. */
