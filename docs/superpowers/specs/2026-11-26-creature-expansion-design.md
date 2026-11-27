@@ -422,12 +422,13 @@ so Bloom space would have its raider roles. Numbers as above unless named here.
   alien world for now. Its ground creatures are listed from `BLOOM_MET_FROM`. One pinned route card (seed
   2494309000) went back from alien to desert.
 - **Measured with this PR** (the curve's diagnostics, every band holding):
-  - The borders with the Bloom, sector 12: the Compact's abilities' gunned floors 0.916× and up, the Hegemony's
+  - The borders with the Bloom, sector 12: the Compact's abilities' gunned floors 0.920× and up, the Hegemony's
     0.917–0.928×; the step into the first border at most 7.1% (the Compact, from a front line of two; band 8%).
-  - The abilities' gunned floors over every territory: the Compact 0.903–0.907× (in Hegemony space), the Hegemony
+  - The abilities' gunned floors over every territory: the Compact 0.905–0.910× (on a front line of two, since the
+    Tether), the Hegemony
     0.917–0.928× (in its border with the Bloom, which now sets the Hegemony's floor). The Compact's gap is where it
     was: the Bloom's border is not its floor.
   - Refit parity over the territory map (each kind at its odds): the Compact on pulse ×1.136, the Hegemony on
     scatter ×1.026 (×1.132–1.140 and ×1.024–1.027 at either end of the war's line). Bloom space's slot is open space
     for now, so this is close to main's.
-  - The mix shift over the map: unaligned 4.5%, the Compact 7.5%, the Hegemony 6.2% (band 2.5%).
+  - The mix shift over the map: unaligned 4.6%, the Compact 7.6%, the Hegemony 6.1% (band 2.5%).
