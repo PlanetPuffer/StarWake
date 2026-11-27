@@ -1,7 +1,7 @@
 // Sides (the sides design, §1): the side you fly for, its standing and ranks, and how a save keeps them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIDES, SIDE_IDS, STANDING_RANKS, standingRank, standingText } from '../src/sim/sides.js';
+import { RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS, standingRank, standingText, titleOf } from '../src/sim/sides.js';
 import { BASE_SHIP, SHIPS, chooseSide, mergeProgress, resetProgress, shipStats, standingOf, startingProgress } from '../src/sim/progress.js';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
@@ -22,16 +22,23 @@ test('two playable sides, the Compact and the Hegemony, each named with how it f
   assert.equal(SIDES.hegemony.name, 'Corvane Hegemony');
 });
 
-test('five standing ranks at 10, 30, 60, 100 and 150 points', () => {
-  assert.deepEqual(STANDING_RANKS, [10, 30, 60, 100, 150]);
-  assert.deepEqual([0, 9, 10, 29, 30, 149, 150, 999].map(standingRank), [0, 0, 1, 1, 2, 4, 5, 5]);
+test('ten standing ranks: 10, 30, 60, 100 and 150 as before, then 200 to 400 by fifties', () => {
+  assert.deepEqual(STANDING_RANKS, [10, 30, 60, 100, 150, 200, 250, 300, 350, 400]);
+  assert.deepEqual([0, 9, 10, 29, 30, 149, 150, 199, 200, 399, 400, 999].map(standingRank), [0, 0, 1, 1, 2, 4, 5, 5, 6, 9, 10, 10]);
 });
 
-test('standing reads as its rank, its points and the next rank, or no next at rank 5', () => {
-  assert.equal(standingText(0), 'Rank 0 · 0 standing · rank 1 at 10');
-  assert.equal(standingText(34), 'Rank 2 · 34 standing · rank 3 at 60');
-  assert.equal(standingText(150), 'Rank 5 · 150 standing');
-  assert.equal(standingText(400), 'Rank 5 · 400 standing');
+test('ten titles, Corporal to Grand Marshal, and a Recruit before the first', () => {
+  assert.deepEqual(RANK_TITLES, ['Recruit', 'Corporal', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'Brigadier', 'General', 'Marshal', 'Grand Marshal']);
+  assert.deepEqual([0, 10, 104, 400].map(titleOf), ['Recruit', 'Corporal', 'Captain', 'Grand Marshal']);
+});
+
+test('standing reads as its title, its points and the next title with its threshold, or no next at the top', () => {
+  assert.equal(standingText(0), 'Recruit · 0 standing · Corporal at 10');
+  assert.equal(standingText(34), 'Sergeant · 34 standing · Lieutenant at 60');
+  assert.equal(standingText(104), 'Captain · 104 standing · Major at 150');
+  assert.equal(standingText(150), 'Major · 150 standing · Colonel at 200');
+  assert.equal(standingText(400), 'Grand Marshal · 400 standing');
+  assert.equal(standingText(999), 'Grand Marshal · 999 standing');
 });
 
 test('a fresh start has no side yet, so the game asks, and no standing', () => {

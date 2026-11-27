@@ -83,8 +83,11 @@ export function planArrival(rng, count, taken = { callsigns: [], spots: [] }) {
   return out;
 }
 
-/** How often an arrival of allies is elite in `sector`: 1 in 4 in sector 1, rising to 1 in 2 by sector 6. */
-export const eliteOdds = (sector) => Math.min(ELITE_ODDS_MAX, ELITE_ODDS + ELITE_ODDS_STEP * (sector - 1));
+/**
+ * How often an arrival of allies is elite in `sector`: 1 in 4 in sector 1, rising to 1 in 2 by sector 6; `lift` (your
+ * rank's, see ranks.js ALLY_ELITE_LIFT) raises the odds and their cap alike.
+ */
+export const eliteOdds = (sector, lift = 0) => Math.min(ELITE_ODDS_MAX, ELITE_ODDS + ELITE_ODDS_STEP * (sector - 1)) + lift;
 
 /** How many elites an arrival of `count` wingmen brings: one elite for two, rounded up (so one for one, none for none). */
 export const eliteCount = (count) => Math.ceil(count / 2);
@@ -93,10 +96,11 @@ export const eliteCount = (count) => Math.ceil(count / 2);
  * An arrival of allies, as every caller brings one: it rolls elite at eliteOdds(`sector`) from the wing's stream `rng`
  * (`elite`, true or false, overrides the roll but the roll is still drawn, so forcing shifts nothing), then plans
  * `count` wingmen (eliteCount of them for an elite arrival; see planArrival). Each spec carries `kit`: for an elite, its
- * kit from `kitRng` (the wing kits' own stream, so a kit never shifts a plain wingman's draws), else null.
+ * kit from `kitRng` (the wing kits' own stream, so a kit never shifts a plain wingman's draws), else null. `lift` is your
+ * rank's lift to the odds (see eliteOdds); it draws nothing.
  */
-export function planWing(rng, kitRng, count, sector, taken, elite = null) {
-  const rolled = rng.chance(eliteOdds(sector));
+export function planWing(rng, kitRng, count, sector, taken, elite = null, lift = 0) {
+  const rolled = rng.chance(eliteOdds(sector, lift));
   const isElite = elite ?? rolled;
   return planArrival(rng, isElite ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman') : null }));
 }

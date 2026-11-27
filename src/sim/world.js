@@ -2197,12 +2197,13 @@ export function createSim({
   /**
    * An arrival of `count` wingmen, whoever calls it (a beacon or a front line), as many as MAX_WING leaves room
    * for, or sometimes elites in their place (see planWing: half as many, each with a kit; `elite` and `kit` stand in
-   * for its roll and its kit): planned from the wing's streams and warping in beside you, each marked with `marks`.
+   * for its roll and its kit; your rank lifts its odds, see ranks.js): planned from the wing's streams and warping in
+   * beside you, each marked with `marks`.
    * Returns the wingmen that came.
    */
   function wingArrival(count, marks = {}, elite = null, kit = null) {
     const room = MAX_WING - sim.wing.filter((w) => w.alive).length;
-    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.sector ?? 1, takenByWing(), elite);
+    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.sector ?? 1, takenByWing(), elite, sim.ship.perks.allyElites);
     return arrive(specs.map((s) => ({ ...s, kit: kit ?? s.kit, ...marks })));
   }
 
