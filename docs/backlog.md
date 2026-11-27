@@ -525,6 +525,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Side gear (§6)
 
+- Off-side gear in secondary slot 1 arms the seeker there, and `cleanSlots` then empties a later slot that also
+  holds the seeker. As the Hegemony with `[siegemortar, seeker]`, switch to the Compact: slot 1 arms the seeker and
+  slot 2 shows Empty, though the save keeps both (switching back restores them). Only one seeker can ever be armed
+  (a slot never repeats an item), and slot 1 is never empty, so the fix this line first suggested (leave the
+  off-side slot empty) cannot hold; what it leaves is how the Loadout tab shows it. The owner's call: keep it as it
+  is (and delete this line), or show the seeker in the slot it was saved in.
 - A mortar's shell does not add the player's velocity to its own. Its lead is exact either way, but flying fast
   toward the target, the shell leaves slower than the ship and looks to fall back.
 - The harness leaves out the refractor's regen delay (3.5 s): its share of the effective hull is taken as up in

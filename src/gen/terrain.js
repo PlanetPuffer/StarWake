@@ -104,13 +104,12 @@ const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
 const NO_PADS = Object.freeze([]);
 
 /**
- * `(x, z) => the pads that may reach (x, z)`: the pads filed by the cells of a grid (PAD_CELL square, over the box
- * their reaches span) that each one's reach (radius and rim) meets, each cell's in the pads' own order, as they level
- * in turn. A pad left out of a cell cannot reach a point in it, so a sample tests only the few near it and levels to
- * what testing them all gives.
+ * `(x, z) => the pads that may reach (x, z)`, for one pad or more: the pads filed by the cells of a grid (PAD_CELL
+ * square, over the box their reaches span) that each one's reach (radius and rim) meets, each cell's in the pads' own
+ * order, as they level in turn. A pad left out of a cell cannot reach a point in it, so a sample tests only the few
+ * near it and levels to what testing them all gives.
  */
 function padGrid(pads) {
-  if (pads.length === 0) return () => NO_PADS;
   const reach = (p) => p.radius + p.rim;
   const x0 = Math.min(...pads.map((p) => p.x - reach(p))), z0 = Math.min(...pads.map((p) => p.z - reach(p)));
   const cell = (v, v0) => Math.floor((v - v0) / PAD_CELL);
@@ -123,7 +122,7 @@ function padGrid(pads) {
   }
   return (x, z) => {
     const i = cell(x, x0), j = cell(z, z0);
-    return i < 0 || j < 0 || i >= cols || j >= rows ? NO_PADS : cells[j * cols + i];
+    return i >= 0 && j >= 0 && i < cols && j < rows ? cells[j * cols + i] : NO_PADS; // NaN, no point, is in no cell
   };
 }
 
@@ -179,8 +178,8 @@ export function createTerrain(plan, pads = []) {
   };
 
   const shape = plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome];
-  const padsAt = padGrid(pads);
-  const heightAt = pads.length === 0 ? shape : (x, z) => {
+  const padsAt = pads.length === 0 ? null : padGrid(pads);
+  const heightAt = !padsAt ? shape : (x, z) => {
     let h = shape(x, z);
     for (const p of padsAt(x, z)) {
       const d = Math.hypot(x - p.x, z - p.z);

@@ -19,7 +19,13 @@ pad, everywhere on the map, though the spec's design is one bounding check past 
   for the ruins, crater tests and meander evaluations per sample for the overlays, each bounded so that, at the
   bound, the cost stays under PR A's 1.3 of the ground by the per-operation costs measured once and written down.
 - The capital, fleet and arena step-time tests: checked under load; reported, changed only if they share the
-  weakness.
+  weakness. **Result:** they hold. Run 8 times beside 26 busy threads on the 28-core bench machine (with the terrain
+  and overlay tests), they passed every time, while the old ruins timing failed 3 of 4. They compare the medians of
+  20 interleaved 30-step chunks, so a load burst falls on every sim alike, and their measured margins are wide: the
+  capital sector at −66% against +15%, the arena at −17% against +15%, the exchange at −28% against +15%; the
+  tightest are the stacked carrier (+17% against +40%) and the capitals' own share (32% against 50%). Left as they
+  are; the capital and fleet files are also the capital builds'. `tests/scene.test.js`'s "generation over many seeds
+  finishes quickly" is a plain wall-clock bound, 6 s for what takes about 0.12 s; it passed under the same load.
 
 ## Part 2: the backlog sections
 

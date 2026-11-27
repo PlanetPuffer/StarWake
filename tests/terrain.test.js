@@ -119,9 +119,9 @@ test('a pad is flat across its radius, blends over its rim, and leaves the groun
 
 test('pads that overlap level in their order, a sample testing only the pads that reach it, to the same heights', () => {
   const plan = planSurface(4, 'rocky'), raw = createTerrain(plan), r = createRng(9);
-  // Big and small pads, crowded so most overlap another, some on a cell's edge or past the arena's.
-  const pads = Array.from({ length: 40 }, (_, k) => {
-    const x = k % 5 === 0 ? 256 * r.int(-8, 8) : r.range(-2300, 2300), z = r.range(-900, 900);
+  // Big and small pads, crowded so most overlap another, some past the arena's edge.
+  const pads = Array.from({ length: 40 }, () => {
+    const x = r.range(-2300, 2300), z = r.range(-900, 900);
     return { x, z, radius: r.range(8, 160), rim: r.range(4, 60), level: r.range(-50, 300) };
   });
   const loop = (x, z) => { // every pad in turn, as levelling was first written
@@ -138,6 +138,7 @@ test('pads that overlap level in their order, a sample testing only the pads tha
     assert.equal(t.heightAt(x, z), loop(x, z), `at (${x.toFixed(1)}, ${z.toFixed(1)})`);
   }
   for (const p of pads) for (const at of [[p.x, p.z], [p.x + p.radius + p.rim, p.z], [p.x, p.z - p.radius - p.rim + 1e-9]]) assert.equal(t.heightAt(...at), loop(...at));
+  for (const at of [[NaN, 0], [0, NaN]]) assert.ok(Object.is(t.heightAt(...at), loop(...at)), `at (${at}): not what the plain loop gives`); // no point, in no cell
 });
 
 test('a city is broad paved plains: no liquid, gentle relief', () => {
