@@ -3,7 +3,7 @@
 // and slots are the viewed ship's own: the one flown, or another picked in the Ships section.
 import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf } from '../sim/arsenal.js';
 import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
-import { MODULE_KEYS } from '../input/input.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
 import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
@@ -90,8 +90,8 @@ function consumableCard(progress, id) {
 }
 
 const SLOT_GROUPS = [
-  { group: 'secondary', field: 'secondarySlots', name: 'Secondary slot', key: (n) => String(n) },
-  { group: 'module', field: 'moduleSlots', name: 'Module slot', key: (n) => MODULE_KEYS[n - 1].slice(3) },
+  { group: 'secondary', field: 'secondarySlots', name: 'Secondary slot', key: (n) => keyText(SECONDARY_ACTIONS[n - 1]) },
+  { group: 'module', field: 'moduleSlots', name: 'Module slot', key: (n) => keyText(MODULE_ACTIONS[n - 1]) },
 ];
 
 /**

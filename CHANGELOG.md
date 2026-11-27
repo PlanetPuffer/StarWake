@@ -6,6 +6,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Key rebinding: a Controls section in the pause menu.** It lists every
+  action with its key; click one (or press Enter on it) and press the key you
+  want. A key another action had swaps with it; Reset to defaults puts every key
+  back. Your keys are saved with your settings, and every hint names them: the
+  controls list, the HUD's module, ability, secondary and consumable keys, the
+  dock's slot titles, the sound button and the tuning panel. Throttle, roll,
+  boost, the modules, the side ability, the consumables, the secondary picks,
+  pause, sound and the tuning panel can all move; the mouse and the debug keys
+  stay as they are. Esc always pauses, whatever pause is bound to, so you can
+  never lock yourself out. A modifier alone, Shift/Ctrl/Alt chords, Tab, F1–F12
+  and the debug keys cannot be bound, and the section says why.
+
 ### Changed
 
 - **The radar and the HUD say whose each ship is.** Every ship's radar blip

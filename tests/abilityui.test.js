@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion } from 'three';
-import { ABILITY_KEY, MODULE_KEYS, controlsFromInput } from '../src/input/input.js';
+import { controlsFromInput } from '../src/input/input.js';
+import { MODULE_ACTIONS, defaultBindings } from '../src/input/bindings.js';
 import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createModule } from '../src/sim/modules.js';
@@ -24,8 +25,9 @@ const fakeInput = (held = []) => ({
 const ship = { alive: true, flight: { quaternion: new Quaternion() } };
 
 test('X is the side ability\'s key, no module\'s, and not with Shift', () => {
-  assert.equal(ABILITY_KEY, 'KeyX');
-  assert.ok(!MODULE_KEYS.includes(ABILITY_KEY));
+  const d = defaultBindings();
+  assert.equal(d.ability, 'KeyX');
+  assert.ok(!MODULE_ACTIONS.some((m) => d[m] === d.ability));
   const ability = (held) => controlsFromInput(fakeInput(held), createAimFrame(), ship, TUNING_DEFAULTS, DT).ability;
   assert.equal(ability([]), false);
   assert.equal(ability(['KeyX']), true);

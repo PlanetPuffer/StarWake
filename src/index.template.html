@@ -168,7 +168,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* The consumables and the modules side by side, right-aligned; too wide for the bay (three kinds and a module), the
    modules wrap under the consumables rather than run off the screen's edge. */
 .kit-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 18px; }
-/* Consumables: an icon per kind carried with its count; the selected one is lit and keyed F, and R switches. */
+/* Consumables: an icon per kind carried with its count; the selected one is lit and keyed with the use key, and the next key switches. */
 .supplies { display: flex; align-items: center; gap: 10px; }
 .supplies:empty { display: none; }
 .supplies.supply-flash { animation: supply-flash 0.5s ease-out; }
@@ -596,6 +596,17 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 }
 .screen-extra { margin-top: -8px; }
 
+/* The pause screen's Controls section: a button per action, its key on the right; the waiting one lit. */
+#controls { display: grid; gap: 14px; width: min(620px, 100%); max-height: 70vh; overflow-y: auto; text-align: left; }
+.controls-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--hud-dim); }
+.controls-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.controls-key { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 12px; letter-spacing: 0.08em; }
+.controls-bound { font-family: var(--font-mono); color: var(--ink); text-transform: none; }
+.controls-key[aria-pressed="true"] { border-color: var(--hull); color: var(--hull); }
+.controls-key[aria-pressed="true"] .controls-bound { color: var(--hull); animation: pulse 1.2s ease-in-out infinite; }
+.controls-status { min-height: 1.4em; font: 12px var(--font-mono); color: var(--ink); }
+.controls-foot { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+
 /* Side choice: a card per playable side, its paint as swatches over its name, story, fight and refit. */
 #sides { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
 .side-card { display: grid; gap: 8px; width: min(340px, 90vw); padding: 18px 20px; text-align: left; font-weight: 400; line-height: 1.4; letter-spacing: normal; text-transform: none; }
@@ -656,13 +667,14 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
       <dt data-keys="modules"></dt><dd>Modules</dd>
       <dt data-keys="ability"></dt><dd>Side ability</dd>
       <dt data-keys="consumables"></dt><dd>Use a consumable / switch</dd>
-      <dt>W / S</dt><dd>Throttle up / down</dd>
-      <dt>A / D</dt><dd>Roll</dd>
-      <dt>Space</dt><dd>Boost</dd>
-      <dt>Esc</dt><dd>Pause</dd>
-      <dt>M</dt><dd>Sound on / off</dd>
-      <dt>`</dt><dd>Tuning panel</dd>
+      <dt data-keys="throttle"></dt><dd>Throttle up / down</dd>
+      <dt data-keys="roll"></dt><dd>Roll</dd>
+      <dt data-keys="boost"></dt><dd>Boost</dd>
+      <dt data-keys="pause"></dt><dd>Pause</dd>
+      <dt data-keys="sound"></dt><dd>Sound on / off</dd>
+      <dt data-keys="tuning"></dt><dd>Tuning panel</dd>
     </dl>
+    <section id="controls" aria-label="Controls" hidden></section>
     <div id="screen-action">CLICK TO START</div>
     <div id="sides" hidden></div>
     <div class="screen-buttons" hidden>
@@ -671,7 +683,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
       <button type="button" class="sound-toggle off" aria-pressed="false">Sound off · M</button>
       <button type="button" id="btn-endrun">End run</button>
     </div>
-    <div class="screen-extra" hidden><button type="button" id="btn-loadout">Loadout</button></div>
+    <div class="screen-extra" hidden><button type="button" id="btn-loadout">Loadout</button> <button type="button" id="btn-controls">Controls</button></div>
     <div id="summary" hidden>
       <dl></dl>
       <button type="button" id="btn-continue">Continue</button>

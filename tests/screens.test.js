@@ -33,7 +33,8 @@ test('the run summary ends with the standing the run earned its side, after the 
 });
 
 test("the controls list names the secondary and module keys of every slot a ship has, and the consumables' keys", () => {
-  assert.deepEqual(controlKeys(), { secondaries: '1 / 2 / 3 / 4 · wheel', modules: 'Q / E / C', ability: 'X', consumables: 'F / R' });
+  const k = controlKeys();
+  assert.deepEqual({ secondaries: k.secondaries, modules: k.modules, ability: k.ability, consumables: k.consumables }, { secondaries: '1 / 2 / 3 / 4 · wheel', modules: 'Q / E / C', ability: 'X', consumables: 'F / R' });
 });
 
 test('the run summary lists the score, best, sectors, kills and the credits with their breakdown', () => {

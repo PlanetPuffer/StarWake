@@ -25,7 +25,8 @@ import { SHIPS } from '../sim/progress.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
-import { ABILITY_KEY, MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
+import { STEER_DEAD_ZONE } from '../input/input.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
@@ -160,7 +161,7 @@ export function chargeState(s) {
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
 export function secondaryRows(player) {
   return player.secondaries.map((s, i) => ({
-    key: String(s.slot + 1),
+    key: keyText(SECONDARY_ACTIONS[s.slot]),
     name: ITEMS[s.id].name.toUpperCase(),
     level: s.level,
     charges: s.charges,
@@ -181,10 +182,10 @@ export function panelLayout(rows) {
  * still to run (1 just after the end, 0 ready).
  */
 export function moduleRows(player) {
-  const row = (m, key) => {
+  const row = (m, action) => {
     const state = m.active > 0 ? 'active' : m.cooldown > 0 ? 'cooling' : 'ready';
     return {
-      key: key.slice(3),
+      key: keyText(action),
       id: m.id,
       name: ITEMS[m.id].name.toUpperCase(),
       state,
@@ -192,8 +193,8 @@ export function moduleRows(player) {
       sweep: state === 'cooling' ? m.cooldown / m.stats.cooldown : 0,
     };
   };
-  const rows = player.modules.map((m) => row(m, MODULE_KEYS[m.slot]));
-  if (player.ability) rows.push(row(player.ability, ABILITY_KEY));
+  const rows = player.modules.map((m) => row(m, MODULE_ACTIONS[m.slot]));
+  if (player.ability) rows.push(row(player.ability, 'ability'));
   return rows;
 }
 
@@ -919,14 +920,19 @@ export function createHud(root) {
         svg('path', { d: CONSUMABLE_ICONS[r.id] }, icon);
         return { cell, count: el('span', 'supply-count', cell) };
       });
-      supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar, NEXT_KEY.slice(3)) : null;
+      supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar) : null;
     }
-    if (supplyNext) supplyNext.hidden = rows.filter((r) => !r.out).length < 2; // R switches, when there is a choice
+    if (supplyNext) {
+      supplyNext.hidden = rows.filter((r) => !r.out).length < 2; // the next key switches, when there is a choice
+      const next = keyText('nextConsumable'); // read each frame: a rebind changes no layout here
+      if (supplyNext.textContent !== next) supplyNext.textContent = next;
+    }
+    const use = keyText('useConsumable');
     rows.forEach((r, i) => {
       const ui = supplyUi[i];
       ui.cell.classList.toggle('selected', r.selected);
       ui.cell.classList.toggle('out', r.out);
-      ui.cell.dataset.key = r.selected ? USE_KEY.slice(3) : '';
+      ui.cell.dataset.key = r.selected ? use : '';
       ui.count.textContent = `×${r.count}`;
     });
   }
