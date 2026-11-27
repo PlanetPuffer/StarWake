@@ -50,6 +50,27 @@ export const BUZZ_CONTACT = Object.freeze({ damage: 6, shove: 20, rest: 0.3 });
 // spitter where a flak gun would stand, a hatching sac (`eggsac`) where a hive would (see gen/sites.js GROUND_CREATURES).
 const FLAK_STATS = { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS };
 const HIVE_STATS = { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, sends: 'spore', flight: FLIGHT_DEFAULTS };
+export const AIM_TIME = 1.6;   // a sniper aims this long before it fires…
+const LOCK_TIME = 0.35;        // …the last of it locked: the aim stops following the player
+export const SNIPER_REST = Object.freeze([3, 5]); // it moves this long between shots
+export const SNIPE_RANGE = 700;
+export const SNIPE_DAMAGE = 30; // its beam (times the sector's damage scale)
+const SNIPER_REACH = 600;      // it starts a charge only this close
+/**
+ * A beam lance, a sniper's or an Aegis's (see lancer): it aims `aim` seconds, its aim following the player but for the
+ * last `lock`, then fires a beam `range` long (to the first rock, hulk, prop or body on it) hurting every foe on it
+ * `damage` (times the sector's damage scale); it starts a charge only within `reach` of the player, and moves `rest`
+ * seconds between shots.
+ */
+const SNIPER_LANCE = Object.freeze({ aim: AIM_TIME, lock: LOCK_TIME, range: SNIPE_RANGE, reach: SNIPER_REACH, damage: SNIPE_DAMAGE, rest: SNIPER_REST });
+const AEGIS_LANCE = Object.freeze({ aim: 2.2, lock: 0.5, range: 800, reach: 650, damage: 30, rest: Object.freeze([6, 8]) });
+export const WARD_RADIUS = 70;   // a shield drone wards the other enemies this close…
+export const WARD_FACTOR = 0.25; // …and they take this share of the damage
+/**
+ * A ward (a shield drone's, an Aegis's; see the world's ward): the ships of its side within `radius` take `takes` of
+ * the damage while it lives, unstunned, and (with `from`) while a part of that role of its stands.
+ */
+const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
@@ -68,7 +89,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 15, boostSpeed: 125, boostMax: 1000, boostMinStart: 1, pitchRate: 1.6, yawRate: 1.5, alignRate: 3.5 },
   },
   sniper: {
-    class: 'light', hull: 25, shield: 10, fireInterval: Infinity,
+    class: 'light', hull: 25, shield: 10, fireInterval: Infinity, lance: SNIPER_LANCE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 15, pitchRate: 1.6, yawRate: 1.5, rollRate: 2.0, alignRate: 2.5 },
   },
   minelayer: {
@@ -80,13 +101,20 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 15, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
   },
   shielder: {
-    class: 'light', hull: 30, shield: 0, fireInterval: Infinity,
+    class: 'light', hull: 30, shield: 0, fireInterval: Infinity, ward: Object.freeze({ radius: WARD_RADIUS, takes: WARD_FACTOR }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 100, minSpeed: 10, accel: 50, pitchRate: 2.2, yawRate: 2.0, rollRate: 3.0, alignRate: 3.0 },
   },
   gunboat: {
     class: 'armoured', hull: 140, shield: 60, fireInterval: 0.35,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
   },
+  // The Aegis (the Compact's alone, see sides.js OWN_SIDE): a frigate whose ring (`aegisring`, a breakable part) wards
+  // the ships of its side within its `ward`'s reach while it stands, and whose beam `lance` fires along its spine.
+  aegis: {
+    class: 'light', hull: 75, shield: 25, fireInterval: Infinity, ward: AEGIS_WARD, lance: AEGIS_LANCE,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 12, pitchRate: 1.1, yawRate: 1.0, rollRate: 1.5, alignRate: 1.8 },
+  },
+  aegisring: { class: 'light', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, hull: 1200, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
@@ -262,14 +290,9 @@ export const ROLE_STATS = {
   tender: { class: 'structure', big: true, hull: 60, shield: 10, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
 };
 
-export const AIM_TIME = 1.6;   // a sniper aims this long before it fires…
-const LOCK_TIME = 0.35;        // …the last of it locked: the aim stops following the player
-export const SNIPER_REST = Object.freeze([3, 5]); // it moves this long between shots
-export const SNIPE_RANGE = 700;
 const AIM_TRACK = 8;           // per second: an unlocked aim keeps up with the player, so only the lock can be dodged
 const SNIPER_AHEAD = 300;      // a sniper's station: this far ahead of the player…
 const SNIPER_SIDE = 200;       // …and this far to one side
-const SNIPER_REACH = 600;      // it starts a charge only this close
 const LAY_AHEAD = 200;         // a minelayer crosses the player's path this far ahead of them…
 const LAY_SIDE = 130;          // …from this far out on one side to as far out on the other
 export const LAY_TIME = 4;     // it lays for this long, a mine every MINE_GAP
@@ -277,9 +300,10 @@ export const MINE_GAP = 0.9;
 export const RUN_UP = 8;       // at most this long flying to the start of a pass
 export const FRIGATE_RELOAD = Object.freeze([5, 7]); // seconds between a frigate's launches
 const FRIGATE_NEAR = 300, FRIGATE_FAR = 450, FRIGATE_REACH = 600;
-export const WARD_RADIUS = 70; // a shield drone wards the other enemies this close
 const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, away from the player
 const DRONE_ALONE = 300;       // with no allies it keeps this far from the player
+const AEGIS_GAP = 60;          // an Aegis sits this far beyond the ally it shelters, its ward over them…
+const AEGIS_ALONE = 450;       // …and with none keeps this far from the player, inside its lance's reach
 const ALLY_RANGE = 600;
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
@@ -894,42 +918,62 @@ function closeOn(ship, sim, point, velocity, params, avoidWeight) {
 }
 
 /**
- * A sniper holds a station well ahead of the player and off to one side, then aims: its aim swings after the
- * player with a lag, locks for the last LOCK_TIME, and the beam fires along it (`act`: `cue` when a charge
- * starts, `snipe` when it fires). The world traces where the aim line stops (`ai.reach`).
+ * A lancer (a role with a `lance`: a sniper, an Aegis) aims and fires its lance at the player, else flies its
+ * `station`: aiming, its aim swings after the player with a lag, locks for the lance's last `lock`, and the beam fires
+ * along it (`act`: `cue` when a charge starts, `snipe` when it fires); then it moves its lance's `rest` before the
+ * next. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side.
  */
-function sniper(ship, sim, dt) {
+function lancer(ship, sim, dt, station) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
-  const params = ROLE_STATS.sniper.flight;
+  const { flight: params, lance } = ROLE_STATS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   if (ai.mode === 'aim') {
     if (!visible(sim, ship)) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; ai.timer = 1; }
     else {
-      ai.charge = Math.min(1, ai.charge + dt / AIM_TIME);
-      ai.locked = ai.charge > 1 - LOCK_TIME / AIM_TIME;
+      ai.charge = Math.min(1, ai.charge + dt / lance.aim);
+      ai.locked = ai.charge > 1 - lance.lock / lance.aim;
       if (!ai.locked && dist > 1e-6) ai.aim.lerp(_b.divideScalar(dist), 1 - Math.exp(-AIM_TRACK * dt)).normalize();
       const c = { ...steer(ship, sim, ai.aim, 0.5), throttle: throttleFor(f, params, params.minSpeed), boost: false, fire: false };
       if (ai.charge < 1) return c;
       ai.mode = 'move';
       ai.charge = 0;
       ai.locked = false;
-      ai.timer = sim.rng.range(...SNIPER_REST);
-      ai.side = -ai.side;
+      ai.timer = sim.rng.range(...lance.rest);
       return { ...c, act: 'snipe' };
     }
   }
   ai.timer -= dt;
-  if (ai.timer <= 0 && visible(sim, ship) && dist < SNIPER_REACH) {
+  if (ai.timer <= 0 && hostile(ship.side, sim.player.side) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
     ai.mode = 'aim';
     ai.charge = 0;
     ai.aim.copy(_b).divideScalar(Math.max(dist, 1e-6));
     return { ...steer(ship, sim, ai.aim, 0.5), throttle: throttleFor(f, params, params.minSpeed), boost: false, fire: false, act: 'cue' };
   }
-  playerFrame(t, ai.axis);
-  _way.copy(t.position).addScaledVector(_fwd, SNIPER_AHEAD).addScaledVector(_right, SNIPER_SIDE * ai.side);
-  return flyTo(ship, sim, _way, params);
+  return station(ship, sim);
 }
+
+/** A sniper's station: well ahead of the player and off to one side (see lancer). */
+function sniperStation(ship, sim) {
+  const t = target(sim);
+  playerFrame(t, ship.ai.axis);
+  _way.copy(t.position).addScaledVector(_fwd, SNIPER_AHEAD).addScaledVector(_right, SNIPER_SIDE * ship.ai.side);
+  return flyTo(ship, sim, _way, ROLE_STATS.sniper.flight);
+}
+
+/**
+ * A sniper holds a station well ahead of the player and off to one side, and aims its lance from there (see lancer),
+ * swapping sides (`ai.side`) each time it fires.
+ */
+function sniper(ship, sim, dt) {
+  const c = lancer(ship, sim, dt, sniperStation);
+  if (c.act === 'snipe') ship.ai.side = -ship.ai.side;
+  return c;
+}
+
+/** An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see lancer). */
+const aegis = (ship, sim, dt) => lancer(ship, sim, dt, aegisStation);
+const aegisStation = (ship, sim) => shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
 
 /**
  * A minelayer runs up to one side of the player's path a little ahead of them, then crosses it to the other
@@ -978,33 +1022,37 @@ function frigate(ship, sim, dt) {
   return { ...c, act: 'launch' };
 }
 
-const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.role !== 'shielder';
+/** Whether warder `ship` may shelter `e`: another live, showing ship of its side, not a warder itself. */
+const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.side === ship.side && !ROLE_STATS[e.role].ward;
 
 /**
- * A shield drone shelters the ally with the most others within WARD_RADIUS of it (the nearest, among equals),
- * sitting just beyond it on the far side from the player; alone, it keeps its distance.
+ * A warder (a shield drone, an Aegis) shelters the ally with the most others within its ward's radius (the nearest,
+ * among equals), sitting `gap` beyond it on the far side from the player; alone, it keeps `alone` from the player.
  */
-function shielder(ship, sim) {
-  const f = ship.flight, t = target(sim);
+function shelter(ship, sim, gap, alone) {
+  const f = ship.flight, t = target(sim), { flight, ward } = ROLE_STATS[ship.role];
   let best = null, most = -1, nearest = Infinity;
   for (const e of sim.enemies) {
     if (!shelters(e, ship)) continue;
     const d = e.flight.position.distanceTo(f.position);
     if (d > ALLY_RANGE) continue;
     let n = 0;
-    for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= WARD_RADIUS) n++;
+    for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= ward.radius) n++;
     if (n > most || (n === most && d < nearest)) { best = e; most = n; nearest = d; }
   }
   if (best) {
     _b.copy(best.flight.position).sub(t.position);
-    _way.copy(best.flight.position).addScaledVector(_b.normalize(), WARD_GAP);
+    _way.copy(best.flight.position).addScaledVector(_b.normalize(), gap);
   } else {
     _b.copy(f.position).sub(t.position);
     if (_b.lengthSq() < 1e-6) _b.set(0, 0, 1);
-    _way.copy(t.position).addScaledVector(_b.normalize(), DRONE_ALONE);
+    _way.copy(t.position).addScaledVector(_b.normalize(), alone);
   }
-  return flyTo(ship, sim, _way, ROLE_STATS.shielder.flight);
+  return flyTo(ship, sim, _way, flight);
 }
+
+/** A shield drone sits just beyond the ally it shelters (see shelter). */
+const shielder = (ship, sim) => shelter(ship, sim, WARD_GAP, DRONE_ALONE);
 
 /** A gunboat holds station off its quarry's side; its domes are its guns pass's (see gunboatGuns). */
 function gunboat(ship, sim) {
@@ -2213,6 +2261,7 @@ function roleState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
+  if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
   if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
@@ -2271,7 +2320,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
@@ -2288,13 +2337,17 @@ const BEHAVIOURS = {
   tender,
 };
 
+/** A lancer's charge is lost (see lancer): it aims afresh. */
+const loseCharge = (ai) => { ai.mode = 'move'; ai.charge = 0; ai.locked = false; };
+
 /**
- * What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge and a veilwing's
- * tell or rake end; a barbshell opening loses its volley and stays open; a buzzsaw's rev, dash or grind ends, and it
- * swings out to circle again.
+ * What a stun interrupts, per role: a lancer's (a sniper's, an Aegis's) charge is lost, and it aims afresh; a mimic's
+ * lunge and a veilwing's tell or rake end; a barbshell opening loses its volley and stays open; a buzzsaw's rev, dash
+ * or grind ends, and it swings out to circle again.
  */
 const INTERRUPTS = {
-  sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
+  sniper: loseCharge,
+  aegis: loseCharge,
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
   veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes

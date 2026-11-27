@@ -5,17 +5,18 @@ import { createRng } from '../core/rng.js';
 import { ALIEN_FROM, ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
-import { planShip } from '../gen/shipplan.js';
+import { planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
-import { ROLE_STATS, SHOAL_SIZE } from './ai.js';
+import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
 import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
-import { POINTS, WARD_FACTOR, rockHp, targetKinds } from './world.js';
+import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay } from './bosspay.js';
+import { SIDES, ownSide } from './sides.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
 
@@ -28,7 +29,7 @@ export function countWords(n) {
 
 /** A share as the prose writes it ("a quarter of the damage"). */
 export function shareWords(x) {
-  const words = { 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' };
+  const words = { 0.1: 'a tenth', 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' };
   if (!Object.hasOwn(words, x)) throw new Error(`no words for ${x}`);
   return words[x];
 }
@@ -64,6 +65,10 @@ const ENTRIES = {
   shielder: {
     name: 'Shield drone', description: `Shelters the ships around it: while it lives they take ${shareWords(WARD_FACTOR)} of the damage.`,
     tip: 'Kill the drone first, then its friends.',
+  },
+  aegis: {
+    name: 'Aegis', description: `A Compact frigate: a long spine with a shield ring round it. While its ring stands, the Compact ships within its reach take ${shareWords(ROLE_STATS.aegis.ward.takes)} of the damage. It keeps among them and charges a lance along its spine; a cue shows before the beam fires, and the beam hurts whatever it crosses.`,
+    tip: 'Shoot the ring off its spine, or kill the Aegis, and its shelter falls. Turn off its line when the cue shows: a stunned Aegis loses its charge.',
   },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
@@ -209,7 +214,8 @@ const ENTRIES = {
     name: 'Maelstrom', description: 'A colossal ship of broken arcs held round a captive black hole. It holds its ground, turning slowly, turrets riding its arcs. It pulls everything toward its core, and every few seconds the pull surges: cruising cannot hold you off then. Unguided shots bend in the pull, and inside its event horizon your ship burns, faster the deeper you are. Rocks and wreckage orbit it, and it flings them at you, one glowing just before it goes. Hurt, it surges and flings more often, and at the last it collapses: it drags the field in, crushing it at the horizon, and the horizon swells.',
     tip: 'Its hull is armoured while a containment clamp stands: break the clamps on its arcs first. When its core brightens the pull is about to surge, so boost away. When a piece glows, keep moving across its line, or shoot it down. Aim at the lead pip, which leads round the bend, and stay outside the red rim, which grows in its collapse.',
   },
-  // A boss's or a machine's parts, described in its entry.
+  // A boss's, a machine's or a frigate's parts, described in its entry.
+  aegisring: { name: 'Shield ring', description: "The emitter ring round the Aegis's spine. While it stands the Compact ships near the Aegis are sheltered; destroying it drops their shelter, but the Aegis fights on." },
   buzzblade: { name: 'Saw', description: "The buzzsaw's saw ring, whirling across its nose. Touching it grinds you, again and again while you stay on it, and throws you off its face. Nothing breaks it; a hit on it passes half to the hull. An EMP stops it." },
   capacitor: { name: 'Capacitor bank', description: "Feeds the Ironmaw's railgun, lighting in its turn as the rail charges. Each one destroyed slows the charge; with all of them gone the rail cannot fire." },
   saw: { name: 'Saw ring', description: "One of the two saw rings spinning across the Ironmaw's prow. Touching one hurts and throws you off it, and each throws a blade that curves out and comes back. Nothing breaks it; a hit on it passes half to the hull. The gear that drives it jams it, stopped and harmless, for a while." },
@@ -229,6 +235,9 @@ const ENTRIES = {
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
+
+/** An encounter's (or a part's) name alone, for a line drawn every frame: none of encounterFacts' work. */
+export const encounterName = (id) => ENTRIES[id].name;
 
 export const CLASS_NAMES = Object.freeze({ light: 'Light ship', armoured: 'Armoured', creature: 'Creature', structure: 'Structure' });
 const LAYOUT_NAMES = { outpost: 'Outposts', camp: 'Mining camps', nest: 'Nests round hives' };
@@ -315,10 +324,15 @@ function foundOf(id, section) {
       ...[...bySector].map(([from, names]) => ({ from, text: `Sent by ${names.join(' and ')}` })),
     ]);
   }
-  const firstIn = (env) => sectorsWhere((s) => roleMix(s, env).some(([role]) => role === id))[0];
+  // A side-unique role is in its own side's waves alone (see run.js ownRoles).
+  const own = ownSide(id);
+  const firstIn = (env) => sectorsWhere((s) => roleMix(s, env, undefined, own ? { [own]: 1 } : null).some(([role]) => role === id))[0];
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
   const from = Math.min(...envs.map(firstIn));
-  if (section === 'Ships' || section === 'Machines') return { from, places: envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]) };
+  if (section === 'Ships' || section === 'Machines') {
+    const where = envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]);
+    return { from, places: own ? [`Only in ${SIDES[own].short} raids, rarely`, ...where] : where };
+  }
   // A mimic lies dormant on a surface whose mix has mimics (see world.js's groundRoles; surfaceMix keeps creatures off
   // a city).
   const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => BIOMES.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];
@@ -359,7 +373,7 @@ function eliteOf(id) {
  */
 function partsOf(id) {
   const shards = ROLE_STATS[id].shatter?.into;
-  const roles = [...new Set(bossParts(planShip(createRng(0), id), 0).map((p) => p.role)), ...(shards ? [shards] : [])];
+  const roles = [...new Set(bossParts(planRole(createRng(0), id), 0).map((p) => p.role)), ...(shards ? [shards] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
@@ -377,7 +391,7 @@ export function encounterFacts(id) {
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : stats.points, // a boss's pay grows with the sector (see bosspay.js)
-    weaknesses: weaknessesOf(stats), found, parts: ROLE_STATS[id] && hostsParts(planShip(createRng(0), id)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), found, parts: ROLE_STATS[id] && hostsParts(planRole(createRng(0), id)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

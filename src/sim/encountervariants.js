@@ -3,7 +3,7 @@
 // combination of a host's (a boss's, a machine's with parts) hull and part designs. Read from the game's own plans;
 // nothing here draws from a sim.
 import { createRng } from '../core/rng.js';
-import { planShip } from '../gen/shipplan.js';
+import { planRole } from '../gen/sidekits.js';
 import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { bossParts, hostsParts } from './bossparts.js';
@@ -18,9 +18,9 @@ const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
  * hangs), and each kind of part.
  */
 const HOST_NOUNS = { leviathan: 'head', ringfort: 'hub', ovarch: 'sac', prism: 'crystal' };
-const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', saw: 'saws', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors' };
+const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', saw: 'saws', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring' };
 /** Whether ship `id` carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
-const hosts = (id) => hostsParts(planShip(createRng(0), id));
+const hosts = (id) => hostsParts(planRole(createRng(0), id));
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -30,7 +30,7 @@ export function designLooks(role) {
   if (!looksCache.has(role)) {
     const firsts = new Map();
     for (let look = 0; look < SCAN; look++) {
-      const { design } = planShip(createRng(look), role);
+      const { design } = planRole(createRng(look), role);
       if (!firsts.has(design)) firsts.set(design, look);
     }
     looksCache.set(role, [...firsts.values()]);
@@ -40,7 +40,7 @@ export function designLooks(role) {
 
 /** Host `role` at `look`: its own design, then each kind of part's, in bossParts order, with the kinds. */
 function hostDesigns(role, look) {
-  const host = planShip(createRng(look), role);
+  const host = planRole(createRng(look), role);
   const parts = bossParts(host, look);
   const kinds = [...new Set(parts.map((p) => p.role))];
   return { kinds, designs: [host.design, ...kinds.map((k) => parts.find((p) => p.role === k).plan.design)] };
@@ -124,7 +124,7 @@ function buildVariants(id, met) {
     return combos.map(({ look, designs }) => ({ key: designs.join('-'), look, elite: false, design: Object.freeze([...designs]), label: hostLabel(id, kinds, designs) }));
   }
   const plain = designLooks(id).map((look) => {
-    const { design } = planShip(createRng(look), id);
+    const { design } = planRole(createRng(look), id);
     return { key: design, look, elite: false, design, label: capital(design) };
   });
   return met ? [...plain, ...plain.map((v) => ({ ...v, key: `${v.key}-elite`, elite: true, label: `${v.label} · elite` }))] : plain;

@@ -6,7 +6,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf } from './progress.js';
-import { SIDE_IDS, standingRank } from './sides.js';
+import { SIDE_IDS, ownSide, standingRank } from './sides.js';
 import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -144,12 +144,46 @@ export function mixShift(s) {
 }
 
 /**
- * Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures (each from its
- * sector), whose shares are multiplied by `growth` (mixShift's `creatures`), what they grow by coming out of the
- * darts' and strafers' shares alone. They grow only as far as that room goes: a growth past it gives them all of it.
+ * The side-unique roles in the waves (see sides.js OWN_SIDE): each joins only the groups its own side flies, from
+ * sector `from`, at `share` of the raiders' mix of a wave all its side's, kept an event.
  */
-export function roleMix(s, environment = null, growth = mixShift(s).creatures) {
-  const raiders = MIXES[Math.min(s, MIXES.length) - 1];
+export const OWN_ROLES = Object.freeze({ aegis: Object.freeze({ share: 0.015, from: 8 }) });
+
+/**
+ * The raiders' mix `raiders` of sector `s` for waves whose raider groups fly for `sides` (`{ [side]: share }`, the
+ * shares summing to 1; null for none): with each side-unique role (OWN_ROLES) come by then, at its share times its
+ * own side's share of the groups, taken out of the heavier raiders' (in proportion), never the darts' and strafers',
+ * which give the creatures their room. Unchanged where its side flies none.
+ */
+function ownRoles(raiders, s, sides) {
+  const own = Object.entries(OWN_ROLES)
+    .map(([role, { share, from }]) => [role, s >= from ? share * (sides?.[ownSide(role)] ?? 0) : 0])
+    .filter(([, p]) => p > 0);
+  if (own.length === 0) return raiders;
+  const taken = own.reduce((n, [, p]) => n + p, 0);
+  const heavy = raiders.reduce((n, [role, p]) => n + (GIVES_ROOM.has(role) ? 0 : p), 0);
+  const keep = 1 - taken / heavy;
+  return [...raiders.map(([role, p]) => [role, GIVES_ROOM.has(role) ? p : p * keep]), ...own];
+}
+
+/**
+ * The sides a sector's raider groups fly for, held by `territory` (see planWaves), each with its share of them:
+ * `{ [side]: share }`; null with no territory.
+ */
+export function waveSides(territory) {
+  if (!territory) return null;
+  const [holder, other = holder] = territory.sides;
+  return territory.kind === 'border' && other !== holder ? { [holder]: 1 - BORDER_SHARE, [other]: BORDER_SHARE } : { [holder]: 1 };
+}
+
+/**
+ * Sector `s`'s role odds in `environment`: the raiders' (with the side-unique roles of `sides`, see ownRoles), shrunk
+ * to make room for the field's creatures (each from its sector), whose shares are multiplied by `growth` (mixShift's
+ * `creatures`), what they grow by coming out of the darts' and strafers' shares alone. They grow only as far as that
+ * room goes: a growth past it gives them all of it.
+ */
+export function roleMix(s, environment = null, growth = mixShift(s).creatures, sides = null) {
+  const raiders = ownRoles(MIXES[Math.min(s, MIXES.length) - 1], s, sides);
   const found = environment ? CREATURES[environment].filter(([, , from = CREATURES_FROM]) => s >= from) : NONE;
   const base = found.reduce((n, [, p]) => n + p, 0);
   const share = 1 - base;
@@ -171,12 +205,12 @@ const CREATURE_ROLES = new Set(Object.values(CREATURES).flatMap((list) => list.m
 export const surfaceMix = (s, environment, biome) => roleMix(s, environment, 1).filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
 /** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
 const ESCORTS = new Set(['pulsedrone']);
 
 /** What a role counts for toward a wave's size (1 unless listed). */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, needlefin: 3 }); // a needlefin group is a whole shoal
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, needlefin: 3 }); // a needlefin group is a whole shoal
 
 export function pickRole(rng, mix) {
   let x = rng.next();
@@ -269,15 +303,16 @@ export function extraGroup(rng, mix, groups) {
  * sector's mix shift (see mixShift).
  *
  * With a `territory` (who holds the sector, see territory.js) each group flies for a `side`: a creature the Bloom's,
- * the ace a rogue, any other the holder's (its first side), or on a border its second side's with BORDER_SHARE, drawn
- * group by group from `sideRng`. A front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times as large. With `raidRng`,
+ * the ace a rogue, a side-unique role its own side's (see sides.js ownSide: the mix holds it only as far as its side
+ * flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's with
+ * BORDER_SHARE, drawn group by group from `sideRng`. A front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times as large. With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave. Neither stream shifts the waves' rosters.
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, sideRng = null, raidRng = null,
 } = {}) {
-  const mix = roleMix(s, environment, shift.creatures);
+  const mix = roleMix(s, environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
@@ -308,7 +343,7 @@ export function planWaves(rng, s, environment = null, {
   if (territory) {
     const [holder, other = holder] = territory.sides;
     for (const g of waves.flat()) {
-      g.side = CREATURE_ROLES.has(g.role) ? 'bloom' : g.ace ? 'rogue' : territory.kind === 'border' && sideRng.chance(BORDER_SHARE) ? other : holder;
+      g.side = CREATURE_ROLES.has(g.role) ? 'bloom' : g.ace ? 'rogue' : ownSide(g.role) ?? (territory.kind === 'border' && sideRng.chance(BORDER_SHARE) ? other : holder);
     }
   }
   if (raidRng && s >= RAID_FROM && raidRng.chance(territory?.kind === 'open' ? OPEN_RAID_ODDS : RAID_ODDS)) {

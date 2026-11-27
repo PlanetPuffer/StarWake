@@ -31,7 +31,7 @@ import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
-import { encounterFacts } from '../sim/encounterfacts.js';
+import { encounterFacts, encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, radarBlips } from './radarmodel.js';
@@ -45,7 +45,7 @@ import { approachOf } from '../sim/landing.js';
  */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (e.role === 'sniper' && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
+  return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell');
 }
@@ -530,6 +530,15 @@ export function kitLine(ship) {
   const module = kit.module && (kit.module.throws > 0 ? `${name(kit.module.id)} ${'●'.repeat(kit.module.throws)}` : name(kit.module.id));
   const items = [kit.primary && name(kit.primary.id), ...kit.secondaries.map((s) => name(s.id)), module, kit.shield && name(kit.shield)];
   return [ship.ace ? 'ACE' : 'ELITE', ...items.filter(Boolean)].join(' · ');
+}
+
+/**
+ * The line under a target's bracket while another ship wards it (a shield drone's tether, an Aegis's ring): WARDED and
+ * what wards it, to kill first. '' for an unwarded ship, or none.
+ */
+export function wardLine(ship, sim) {
+  const warder = ship?.wardedBy == null ? null : sim.enemies.find((e) => e.id === ship.wardedBy && e.alive);
+  return warder ? `WARDED · ${encounterName(warder.role).toUpperCase()}` : '';
 }
 
 /**
@@ -1265,7 +1274,7 @@ export function createHud(root) {
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
         tint(bracket, markOf(target, sim));
-        kitText.textContent = kitLine(target);
+        kitText.textContent = [kitLine(target), wardLine(target, sim)].filter(Boolean).join(' · ');
         kitText.setAttribute('x', s.x); kitText.setAttribute('y', s.y + Math.max(size / 2, target.ace ? ACE_LABEL_Y : 0) + 14); // under an ace's name
         kitText.style.display = '';
         const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns

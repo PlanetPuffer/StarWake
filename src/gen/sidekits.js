@@ -8,8 +8,8 @@
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
 import { SINK, cannon, pair, part } from './parts.js';
-import { SIDE_IDS } from '../sim/sides.js';
-import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
+import { SIDE_IDS, ownSide } from '../sim/sides.js';
+import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
 
 /** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
 export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
@@ -392,10 +392,52 @@ function buzzsawFrame(r, kit) {
   return { parts, hull, engines: fork ? [engine] : pair(...engine), guns: [], mounts: [mount] };
 }
 
+/** How far a natural design's parts reach from its centre, as finishPlan measures it. */
+const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+
+/** An Aegis's shield ring (its `aegisring` part), as a share of its radius. */
+export const AEGIS_RING = 0.32;
+
+/**
+ * The Aegis (the Compact's own, see sim/sides.js OWN_SIDE): a long spine narrowing to its needle nose, its lance's
+ * barrel down its keel to an emitter at the muzzle, a shield ring (its breakable `aegisring` part) mounted round its
+ * middle on four struts, swept blade wings and a sleek tower aft, twin engines.
+ */
+function aegisFrame(r, kit) {
+  const L = r.range(7.2, 8), W = 0.85, H = 0.62, parts = [];
+  const hull = kit.hull(parts, { L, W, H, taper: 0.32 });
+  kit.prow(parts, { z: -L / 2, W, H });
+  const front = -L / 2, by = -H / 2 - 0.09, B = L * 0.55, back = front + L * 0.3, tip = back - B; // its muzzle just past the needle nose
+  parts.push(
+    part('gun', 'cylinder', [0.17, 0.17, B], [0, by, back - B / 2], { material: 'dark' }),
+    eye(0.2, [0, H * 0.3, front - 0.01]),
+  );
+  kit.emitter(parts, [0, by, tip + 0.2], 0.4);
+  const wz = L * 0.27;
+  const span = r.range(1.7, 2.1), chord = r.range(1.1, 1.3);
+  kit.wings(parts, { x0: halfAt(hull, wz)[0] - SINK, span, z: wz, chord });
+  kit.tower(parts, { z: L * 0.2, w: W * 0.6, l: L * 0.17, top: H / 2, eyes: 1 });
+  const engine = kit.engine(parts, [W * 0.24, 0, L / 2 + 0.22], 0.24, 0.55);
+  const rz = -L * 0.06, R = AEGIS_RING * reachOf(parts), [hw, hh] = halfAt(hull, rz); // the ring's radius before scaling
+  parts.push(
+    part('strut', 'chamfer', [R - hw, 0.08, 0.16], [(R + hw) / 2, 0, rz], { mirror: true, material: 'dark' }),
+    part('strut', 'chamfer', [0.08, R - hh, 0.16], [0, (R + hh) / 2, rz], { material: 'dark' }),
+    part('strut', 'chamfer', [0.08, R - hh, 0.16], [0, -(R + hh) / 2, rz], { material: 'dark' }),
+  );
+  const ring = { kind: 'aegisring', size: AEGIS_RING, pos: [0, 0, rz], normal: [0, 0, -1], turn: 1 };
+  // Hit as its spine (nose to engines, its lance under it) and its wings, so its ring (a part of its own, hit as a
+  // sphere) stands out of it to be shot.
+  const nose = tip - 0.1, tail = L / 2 + 0.6;
+  const boxes = [[0, -0.1, (nose + tail) / 2, W * 0.6, H * 0.75, (tail - nose) / 2], [0, 0, wz + chord * 0.3, span, 0.2, chord * 0.75]];
+  return { parts, hull, engines: pair(...engine), guns: [[0, by, tip - 0.05]], mounts: [ring], boxes };
+}
+
 const FRAMES = {
   dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, frigate: frigateFrame,
   shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
+/** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
+const OWN_FRAMES = { aegis: aegisFrame };
 
 /** The shared raider roles: the ones every side builds in its own look. */
 export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));
@@ -403,14 +445,23 @@ export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));
 const KITS = { compact: () => compact, hegemony: () => hegemony, rogue: rogueKit };
 
 /**
- * `role` (one of SIDE_ROLES) as `side` (one of RAIDER_SIDES) builds it, sized and scaled as planShip's are, its design
- * `<side>-<role>`. A rogue carries `bounty` rings (see sim/sides.js ROGUE_RINGS: none for a fenced one).
+ * `role` (one of SIDE_ROLES, or a side-unique role of `side`'s own) as `side` (one of RAIDER_SIDES) builds it, sized
+ * and scaled as planShip's are, its design `<side>-<role>`. A rogue carries `bounty` rings (see sim/sides.js
+ * ROGUE_RINGS: none for a fenced one).
  */
 export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
-  if (!SIDE_ROLES.has(role)) throw new Error(`no side builds a ${role}`);
+  const own = ownSide(role);
+  if (own && own !== side) throw new Error(`the ${own} alone builds an ${role}`);
+  if (!own && !SIDE_ROLES.has(role)) throw new Error(`no side builds a ${role}`);
   if (!Object.hasOwn(KITS, side)) throw new Error(`no side ${side}`);
   const kit = KITS[side](rng);
-  const { hull, ...built } = FRAMES[role](rng, kit);
+  const { hull, ...built } = (own ? OWN_FRAMES : FRAMES)[role](rng, kit);
   kit.finish?.(built.parts, hull, rng, bounty);
   return finishPlan(rng, role, { ...built, design: `${side}-${role}` });
 }
+
+/**
+ * Any role's own plan (see planShip), a side-unique role's as its side builds it (it has no other look): what the
+ * Encounters tab and a bare sim plan a role by.
+ */
+export const planRole = (rng, role) => (ownSide(role) ? planSideShip(rng, role, ownSide(role)) : planShip(rng, role));
