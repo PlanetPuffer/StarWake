@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planBuilt } from './shipkit.js';
 import { pickPalette } from '../src/gen/palettes.js';
 import { barrel, createPivots, gunPoint } from '../src/sim/pivots.js';
 import { PIVOT_ROLES as ROLES, fixedMount } from './pivotkit.js';
@@ -19,7 +19,7 @@ const { recoil, RECOIL_IN, RECOIL_OUT } = await import('../src/render/actors.js'
 
 /** A ship of `role` at rest at the origin, its mounts turned at random within their limits; and its mesh. */
 function posed(role, seed) {
-  const rng = createRng(seed), plan = planShip(rng, role);
+  const rng = createRng(seed), plan = planBuilt(rng, role);
   const ship = { plan, flight: { position: new Vector3(), quaternion: new Quaternion() }, pivots: createPivots(plan) };
   const mesh = buildShipMesh(plan, { ...pickPalette(createRng(seed), 'raider', role), finish: 'flesh' }); // flesh: no canvas textures
   plan.pivots.forEach((v, k) => {
@@ -52,7 +52,7 @@ test("each mount's drawn barrels lie where the sim fires from, at any turn", () 
 
 test('the parts on each mount are drawn under it, the turning body apart from the elevating barrels', () => {
   for (const role of ROLES) {
-    const plan = planShip(createRng(2), role), keys = Object.keys(shipGeometries(plan));
+    const plan = planBuilt(createRng(2), role), keys = Object.keys(shipGeometries(plan));
     plan.pivots.forEach((v, k) => {
       if (!fixedMount(v)) assert.ok(keys.some((key) => key.endsWith(`@pivot${k}`)), `${role}: pivot ${k}'s body in ${keys}`);
       assert.ok(keys.some((key) => key.endsWith(`@elev${k}`)), `${role}: pivot ${k}'s barrels in ${keys}`);

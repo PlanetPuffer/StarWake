@@ -1,16 +1,17 @@
 // The dock's pure parts: its tabs, which ship the Shop views, what a track's next level does, the ship sheet and the
 // mastery panel, how each slot is named,
 // where on your ship each open slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the
-// Encounters tab's tiles and kinds of damage.
+// Encounters tab's pages, tiles and kinds of damage.
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { loadoutRows } from './loadout.js';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
+import { ENCOUNTER_IDS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
+import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, standingOf, startingProgress, trackIds } from '../sim/progress.js';
-import { SIDES, SIDE_IDS, titleOf } from '../sim/sides.js';
+import { SIDES, SIDE_IDS, sideCopy, titleOf } from '../sim/sides.js';
 
 /** Your title with the side you fly for, as the dock's foot shows it ("Captain of the Compact"), or null unaligned. */
 export const titleLine = (progress) => (progress.side ? `${titleOf(standingOf(progress, progress.side))} of the ${SIDES[progress.side].short}` : null);
@@ -290,21 +291,54 @@ export function pinLayout(points, width, height) {
 /** How many of encounter `id` the record `defeated` holds (0 for any other id). */
 export const timesDefeated = (defeated, id) => (Object.hasOwn(defeated, id) && defeated[id] > 0 ? defeated[id] : 0);
 
+/** How many of type `id` the record by side `sideDefeats` holds as `side`'s (0 for none, or no side). */
+const sideTimes = (sideDefeats, side, id) => (side && Object.hasOwn(sideDefeats, side) ? timesDefeated(sideDefeats[side], id) : 0);
+
+/** A count in words: once, 12 times. */
+const countWords = (n) => (n === 1 ? 'once' : `${n} times`);
+
+/** Every type on page `page`. */
+const pageIds = (page) => page.sections.flatMap((s) => s.ids);
+
 /**
- * The Encounters tab's tiles by section: one you have defeated shows its name and how many you have destroyed; one
- * you have not is `???` and carries nothing else, so a locked tile gives nothing away. `spoken` is what a screen
- * reader says for it.
+ * The Encounters tab's page bar: each page (encounterpages.js) by its title, with how many of its types you have met
+ * (`defeated`); the Pilots page by its title alone (`met` and `total` null), its pilots no catalogue to complete.
  */
-export function encounterTiles(defeated) {
-  return ENCOUNTER_SECTIONS.map(({ title, ids }) => ({
+export const encounterPageTabs = (defeated) => ENCOUNTER_PAGES.map((page) => {
+  if (page.kind === 'pilots') return { id: page.id, label: page.title, met: null, total: null, spoken: page.title };
+  const ids = pageIds(page), met = ids.filter((id) => timesDefeated(defeated, id)).length;
+  return { id: page.id, label: page.title, met, total: ids.length, spoken: `${page.title}: ${met} of ${ids.length} met` };
+});
+
+/**
+ * Page `pageId` of the Encounters tab for the record `{ defeated, sideDefeats }`: a side's page opens with the side
+ * (`intro`: who they are, how they fight, what beats them, from sides.js), once you have met anything on it; then its
+ * tiles by section. A tile you have defeated shows its name and how many you have destroyed, and on its side's page,
+ * once you have fought that side's, how many of them were that side's (`side`); one you have not is `???` and carries
+ * nothing else, so a locked tile gives nothing away. `spoken` is what a screen reader says for it.
+ */
+export function encounterPage(pageId, { defeated, sideDefeats }) {
+  const page = pageOf(pageId);
+  const met = pageIds(page).some((id) => timesDefeated(defeated, id));
+  const intro = page.side && met ? (({ name, blurb, fights, counter }) => ({ name, blurb, fights, counter }))(sideCopy(page.side)) : null;
+  const sections = page.sections.map(({ title, ids }) => ({
     title,
     tiles: ids.map((id) => {
       const count = timesDefeated(defeated, id);
       if (!count) return { id, locked: true, label: '???', spoken: 'Locked: not yet destroyed' };
       const { name } = encounterFacts(id);
-      return { id, locked: false, label: name, count, spoken: `${name}: destroyed ${count === 1 ? 'once' : `${count} times`}` };
+      const side = entrySide(pageId, id), n = sideTimes(sideDefeats, side, id), short = side && sideCopy(side).short;
+      const spoken = `${name}: destroyed ${countWords(count)}${n ? `, the ${short}’s ${countWords(n)}` : ''}`;
+      return { id, locked: false, label: name, count, side: n ? { label: short, count: n } : null, spoken };
     }),
   }));
+  return { id: page.id, title: page.title, side: page.side, kind: page.kind, intro, sections };
+}
+
+/** The card's count of type `id` (from the record `{ defeated, sideDefeats }`), and `side`'s beside it once you have fought that side's. */
+export function destroyedLine({ defeated, sideDefeats }, id, side) {
+  const n = sideTimes(sideDefeats, side, id);
+  return `Destroyed ×${timesDefeated(defeated, id)}${n ? ` · ${sideCopy(side).short} ×${n}` : ''}`;
 }
 
 /**
@@ -332,9 +366,13 @@ export function eliteBadge(f, elites) {
 
 /**
  * The Encounters tab's variant bar, between its arrows: the entry's `name`, then with several `variants` (from
- * encounterVariants) the one at `index` and where it is among them.
+ * encounterVariants) the one at `index` and where it is among them; with one, a side's still names the side (the
+ * entry may be from another page than the one shown).
  */
-export const variantBar = (name, variants, index) => (variants.length > 1 ? `${name} · ${variants[index].label} · ${index + 1} of ${variants.length}` : name);
+export function variantBar(name, variants, index) {
+  if (variants.length > 1) return `${name} · ${variants[index].label} · ${index + 1} of ${variants.length}`;
+  return variants[0]?.side ? `${name} · ${variants[0].label}` : name;
+}
 
 /** The variant an arrow steps to from `index`, `dir` (1 or -1) along `count` of them, wrapping round. */
 export const stepVariant = (index, count, dir) => (((index + dir) % count) + count) % count;

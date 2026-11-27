@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planBuilt } from './shipkit.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { BIG_WRECK, HULK_FADE, HULK_LIFE, MAX_WRECK_HULKS, WRECK_CHUNKS, cutPlan, nearestSeed, wreckClass } from '../src/sim/wreck.js';
 import { DT, arena, controls, inRun } from './simkit.js';
@@ -22,7 +22,7 @@ test('a wreck is big by its kind of ship (a missile frigate and up), capital for
 });
 
 test("a ship's cut is its own: the same from the same draws, spread along its length, each part sample in its nearest cell", () => {
-  const plan = planShip(createRng(4), 'frigate');
+  const plan = planBuilt(createRng(4), 'frigate');
   const a = cutPlan(plan, createRng(9), 4), b = cutPlan(plan, createRng(9), 4);
   assert.equal(a.length, 4);
   a.forEach((c, k) => assert.ok(c.seed.equals(b[k].seed) && c.center.equals(b[k].center) && c.reach === b[k].reach, `cell ${k} differs`));

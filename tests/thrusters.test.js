@@ -10,11 +10,10 @@ import { RAIDER_SIDES, SIDE_ROLES, planRole, planSideShip } from '../src/gen/sid
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i);
 const near = (a, b) => Math.abs(a - b) < 1e-9;
-/** Every plan `role` and `seed` give: its own (a side-unique role's its side's), and for a shared raider role each side's (sidekits.js). */
-const plansOf = (role, seed) => [
-  planRole(createRng(seed), role),
-  ...(SIDE_ROLES.has(role) ? RAIDER_SIDES.map((side) => planSideShip(createRng(seed), role, side)) : []),
-];
+/** Every plan `role` and `seed` give: for a shared raider role each side's (sidekits.js), else its own (a side-unique role's its side's). */
+const plansOf = (role, seed) => (SIDE_ROLES.has(role) ? RAIDER_SIDES.map((side) => planSideShip(createRng(seed), role, side)) : [planRole(createRng(seed), role)]);
+/** Each side's dart of `seed`. */
+const darts = (seed) => plansOf('dart', seed);
 /** The jets of `plan` exhausting along `dir`, with `where` true of their position. */
 const jets = (plan, dir, where = () => true) =>
   plan.thrusters.map((t, k) => ({ ...t, k })).filter((t) => t.dir.every((v, i) => near(v, dir[i])) && where(t.at));
@@ -36,8 +35,8 @@ test('every design with engines plans thrusters, those without plan none, and th
 });
 
 test("a fighter's jets: a side, top and bottom jet at its nose and its tail, two retros, and a pair on each wingtip", () => {
-  for (const seed of SEEDS) {
-    const plan = planShip(createRng(seed), 'dart'), fore = (at) => at[2] < 0, aft = (at) => at[2] > 0;
+  for (const seed of SEEDS) for (const plan of darts(seed)) {
+    const fore = (at) => at[2] < 0, aft = (at) => at[2] > 0;
     for (const dir of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
       assert.equal(jets(plan, dir, fore).length >= 1, true, `${plan.design}: no nose jet exhausting ${dir}`);
       assert.equal(jets(plan, dir, aft).length >= 1, true, `${plan.design}: no tail jet exhausting ${dir}`);
@@ -88,7 +87,7 @@ const Quaternion = Q, Vector3 = V;
 const { FLIGHT_DEFAULTS: P, createFlightState, stepFlight } = await import('../src/sim/flight.js');
 const { jetLevels, shipMotion } = await import('../src/render/thrusters.js');
 const DT = 1 / 60;
-const FIGHTER = planShip(createRng(2), 'dart');
+const FIGHTER = darts(2)[0];
 const HOLD = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
 
 /** A ship's jet levels (a fighter's, or `plan`'s) over one step of `controls`, after `settle` steps of the same (so a turn is under way). */
@@ -138,7 +137,7 @@ test('a sideways push fires the jets on the far side, at the nose and the tail',
 });
 
 test('a turn fires only the jets for its own axis: no retro, and no jet for another axis', () => {
-  const small = Object.keys(ROLE_RADIUS).flatMap((role) => SEEDS.slice(0, 4).map((seed) => planRole(createRng(seed), role)))
+  const small = Object.keys(ROLE_RADIUS).flatMap((role) => SEEDS.slice(0, 4).flatMap((seed) => plansOf(role, seed)))
     .filter((p) => p.thrusters.length > 0 && p.radius < BIG_RADIUS);
   for (const plan of small) for (const [turn, axis] of [['pitch', 0], ['yaw', 1], ['roll', 2]]) {
     const levels = levelsOver({ ...HOLD, [turn]: 1 }, { plan }), at = `${plan.role} (${plan.design}) ${turn}`;
@@ -191,7 +190,8 @@ test('a jet at rest draws nothing, and a lit one is drawn at its nozzle on the s
   const m = new Matrix4(), at = new Vector3();
   view.mesh.getMatrixAt(0, m);
   at.setFromMatrixPosition(m);
-  assert.ok(at.distanceTo(new Vector3(...FIGHTER.thrusters[0].at).add(pose.position)) < 1e-6, `drawn at ${at.toArray()}`);
+  // to a float's precision 100 out (the instance matrices are 32-bit: about 8e-6 there)
+  assert.ok(at.distanceTo(new Vector3(...FIGHTER.thrusters[0].at).add(pose.position)) < 5e-5, `drawn at ${at.toArray()}`);
   view.dispose();
 });
 

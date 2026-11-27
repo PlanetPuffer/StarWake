@@ -13,7 +13,6 @@ import { planKit } from './kits.js';
 import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { OPENING, showControls } from './showpilot.js';
-import { ownSide } from './sides.js';
 
 export { OPENING };
 export const SHOW_LOOP = 40;   // a show restarts from its seed this often…
@@ -83,7 +82,7 @@ function stageGroup(sim, id, variant) {
   } else if (id === 'barbshell') group = sim.spawnGroup(id, undefined, Infinity, undefined, variant.look); // it finds its own perch
   else group = sim.spawnGroup(id, at, Infinity, undefined, variant.look);
   const ward = ESCORTS[id];
-  if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward)[0]);
+  if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward, variant.side)[0]);
   (BAIT[id] ?? []).forEach((kind, k, all) => sim.addPickup(kind, at.clone().add(new Vector3((k - (all.length - 1) / 2) * BAIT_SPREAD, 0, -BAIT_GAP)), new Vector3()));
   if (PREY[id]) sim.spawnGroup(PREY[id], at.clone().add(new Vector3(0, 0, -BAIT_GAP)), Infinity, undefined, designLooks(PREY[id])[0]);
   (WRECKS[id] ?? []).forEach((side, k, all) => sim.addWreck(at.clone().add(new Vector3((k - (all.length - 1) / 2) * WRECK_SPREAD, 0, -BAIT_GAP)), WRECK_SIZE, side));
@@ -116,12 +115,12 @@ export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
   const onGround = section === 'Ground';
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
-  // A side-unique role's escort flies for its side, as its own side's waves would hold it; and the stand-in, if it
-  // flies for that side, flies unaligned, so the two still fight.
-  const own = ownSide(id);
+  // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
+  // waves would hold them; and the stand-in, if it flies for that side, flies unaligned, so the two still fight.
+  const { side } = variant;
   const sim = createSim({
-    seed: hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: own && ship.side === own ? { ...ship, side: null } : ship,
-    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks }, ...(own ? { raiders: own } : {}),
+    seed: hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
+    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
   if (onGround) {

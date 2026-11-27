@@ -111,10 +111,10 @@ test('the pickup view shows live pickups only, in their colours', async () => {
 
 test('every ship builds into clean geometry that stays near its collision sphere', async () => {
   const { shipGeometries } = await import('../src/render/ships.js');
-  const { planShip } = await import('../src/gen/shipplan.js');
+  const { planBuilt } = await import('./shipkit.js');
   const { createRng } = await import('../src/core/rng.js');
   for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil']) for (let seed = 0; seed < 12; seed++) {
-    const plan = planShip(createRng(seed), role);
+    const plan = planBuilt(createRng(seed), role);
     const geos = shipGeometries(plan);
     assert.ok(Object.keys(geos).length >= (role === 'mimic' ? 2 : 3), `${role}: ${Object.keys(geos)}`); // a mimic is rock and glow
     let reach = 0;
@@ -153,12 +153,12 @@ test('a mirrored part is a true reflection, still facing outward', async () => {
   }
 });
 
-/** Plans of every design of every role: the first `per` seeds that land on each design. */
+/** Plans of every design of every role with designs of its own: the first `per` seeds that land on each design. */
 async function plansByDesign(per = 2) {
   const { planShip } = await import('../src/gen/shipplan.js');
   const { createRng } = await import('../src/core/rng.js');
   const out = [];
-  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node']) {
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node']) {
     const seen = {};
     for (let seed = 0; seed < 80; seed++) {
       const plan = planShip(createRng(seed), role);
@@ -204,7 +204,10 @@ test('a tapered hull stays smooth: no crease where its faces meet', async () => 
 
 test('panels project per triangle: each triangle takes its texture from the side it faces', async () => {
   const { shipGeometries } = await import('../src/render/ships.js');
-  for (const { seed, plan } of (await plansByDesign(1)).filter((x) => ['wayfarer', 'strafer'].includes(x.plan.role))) {
+  const { planBuilt } = await import('./shipkit.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const strafer = { seed: 0, plan: planBuilt(createRng(0), 'strafer') }; // a side's look: a strafer has no design of its own
+  for (const { seed, plan } of [...(await plansByDesign(1)).filter((x) => x.plan.role === 'wayfarer'), strafer]) {
     for (const [mat, g] of Object.entries(shipGeometries(plan))) {
       const p = g.attributes.position, uv = g.attributes.uv;
       let smeared = 0;

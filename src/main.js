@@ -19,7 +19,7 @@ import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor 
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
-import { addCounts } from './sim/encounters.js';
+import { addCounts, addSideCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
@@ -598,7 +598,7 @@ function rearmInBay() {
 }
 
 /** What the dock's Encounters tab counts mid-run: what this run has destroyed so far (banked when the run ends). */
-const soFar = () => ({ defeated: addCounts(run.defeated, sim.defeated), elites: addCounts(run.elites, sim.elites) });
+const soFar = () => ({ defeated: addCounts(run.defeated, sim.defeated), elites: addCounts(run.elites, sim.elites), sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats) });
 
 /** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
 function openBayLoadout() {

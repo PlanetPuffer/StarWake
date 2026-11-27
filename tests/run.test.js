@@ -15,7 +15,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
-  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, // the stock Wayfarer, as createRun's ship
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0 },
   ...over,
@@ -317,11 +317,11 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
+    assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} },
-    entry: { kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} } },
+    entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} } },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);

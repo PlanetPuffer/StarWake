@@ -8,7 +8,7 @@ import { ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { SIDE_IDS, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
-import { addCounts } from './encounters.js';
+import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
@@ -554,6 +554,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
     elites: {},   // of those, the kitted ships, by role
+    sideDefeats: {}, // of those, the shared types' by side (see encounters.js)
     planet: false, // this sector centres on a planet
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
@@ -585,7 +586,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
 }
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -636,6 +637,7 @@ export function advanceRun(run, sim, card) {
     kills: run.kills + sim.kills,
     defeated: addCounts(run.defeated, sim.defeated),
     elites: addCounts(run.elites, sim.elites),
+    sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     squadronsCleared: squadronsCleared(run, sim),
     objectivesWon: objectivesWon(run, sim),
@@ -668,6 +670,7 @@ export function foldLeg(run, sim, leg) {
     kills: run.kills + sim.kills,
     defeated: addCounts(run.defeated, sim.defeated),
     elites: addCounts(run.elites, sim.elites),
+    sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips…
@@ -895,6 +898,7 @@ export function endRun(run, sim, progress) {
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
+      sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       mastery,
       standing,
     },

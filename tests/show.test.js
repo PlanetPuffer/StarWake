@@ -4,8 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
+import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
+import { ENCOUNTER_PAGES, entrySide } from '../src/sim/encounterpages.js';
 import { encounterVariants } from '../src/sim/encountervariants.js';
+import { buildersOf } from '../src/gen/sidekits.js';
 import { FLOOR, OPENING, SHOW_GAP, SHOW_LOOP, stageShow } from '../src/sim/show.js';
 import { showControls } from '../src/sim/showpilot.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
@@ -20,7 +22,10 @@ import { zonesDps } from '../src/sim/zones.js';
 const SHIPS = ENCOUNTER_SECTIONS[0].ids;
 const BOSSES = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
 const MET = Object.fromEntries(SHIPS.map((id) => [id, 1])); // every Ship met as an elite, so its elite variants come
-const variantsOf = (id) => encounterVariants(id, MET);
+/** `id`'s variants as `side` builds it: by default the first side that builds it in its look, if any does. */
+const variantsOf = (id, side = buildersOf(id)[0] ?? null) => encounterVariants(id, MET, side);
+/** Every entry of every page of the tab: each type, and the side it is staged for there. */
+const ENTRIES = ENCOUNTER_PAGES.flatMap((p) => p.sections.flatMap((s) => s.ids.map((id) => [id, entrySide(p.id, id)])));
 const stage = (id, variant = variantsOf(id)[0], phase = 1, loadout = DEFAULT_LOADOUT) => stageShow({ id, variant, phase, ship: BASE_SHIP, loadout, tuning: TUNING_DEFAULTS });
 
 /** Every staged ship's id (a boss's parts among them). */
@@ -66,9 +71,9 @@ const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo']);
  */
 const DIES = new Set(['rammer', 'spore', 'tank', 'pod', 'derelict', 'rider']);
 
-test('every encounter, at every variant (and every phase of a boss), stages in its design', () => {
-  for (const id of ENCOUNTER_IDS) {
-    for (const variant of variantsOf(id)) {
+test('every entry of every page, at every variant (and every phase of a boss), stages in its design', () => {
+  for (const [id, side] of ENTRIES) {
+    for (const variant of variantsOf(id, side)) {
       for (const phase of BOSSES.includes(id) ? [1, 2, 3] : [1]) {
         const label = `${id} ${variant.key} phase ${phase}`;
         const show = stage(id, variant, phase);
@@ -133,9 +138,27 @@ test('a boss entry and an elite variant open with their hyperspace arrival, as i
   assert.ok(stage('dart').staged.ships.every((e) => !arriving(e)));
 });
 
-test('every encounter, at every variant, acts within 20 s, and nothing staged dies but by its act', () => {
-  for (const id of ENCOUNTER_IDS) {
-    for (const variant of variantsOf(id)) {
+test('a type a side builds is staged for that side, in its look, what it guards with it, against a stand-in of another side', () => {
+  for (const [id, side] of ENTRIES.filter(([, s]) => s !== null)) {
+    for (const variant of variantsOf(id, side)) {
+      const show = stage(id, variant);
+      const own = show.staged.ships.filter((e) => e.role === id);
+      assert.ok(own.every((e) => e.side === side && e.plan.design === `${side}-${id}`), `${side} ${id}`);
+      const guarded = show.staged.ships.filter((e) => !e.mount && e.role !== id);
+      if (id === 'shielder' || id === 'aegis' || id === 'pulsedrone') assert.ok(guarded.length > 0 && guarded.every((e) => e.side === side), `${side} ${id}: what it guards flies for it`);
+    }
+  }
+  for (const side of ['compact', 'hegemony']) {
+    const show = stageShow({ id: 'dart', variant: variantsOf('dart', side)[0], ship: { ...BASE_SHIP, side }, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    assert.equal(show.sim.player.side, null, `flying for the ${side}, the stand-in meets its darts unaligned`);
+    const other = stageShow({ id: 'dart', variant: variantsOf('dart', 'rogue')[0], ship: { ...BASE_SHIP, side }, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    assert.equal(other.sim.player.side, side, 'against rogues it flies for its own side');
+  }
+});
+
+test('every entry of every page, at every variant, acts within 20 s, and nothing staged dies but by its act', () => {
+  for (const [id, side] of ENTRIES) {
+    for (const variant of variantsOf(id, side)) {
       const show = stage(id, variant);
       const own = ownShips(id, show), ownIds = new Set(own.map((e) => e.id));
       const start = { ships: [...show.staged.ships], structures: [...show.staged.structures], rocks: [...show.staged.rocks] };

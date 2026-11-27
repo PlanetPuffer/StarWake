@@ -13,7 +13,7 @@ import { DT, controls } from './simkit.js';
 
 /** A stand-in for a finished sector's (or leg's) sim: only the fields the run reads. */
 const left = (over = {}) => ({
-  score: 4000, kills: 5, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null, ship: BASE_SHIP,
+  score: 4000, kills: 5, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null, ship: BASE_SHIP,
   player: {
     dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], selected: 0, modules: [], novaArmed: false,
     consumables: [], pick: 0, overcharge: 0,

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, isEncounter } from '../src/sim/encounters.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, addSideCounts, isEncounter } from '../src/sim/encounters.js';
 import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfacts.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
@@ -51,10 +51,50 @@ test('an older save starts with nothing defeated, and bad counts are dropped', (
 });
 
 test('reset keeps the encounters', () => {
-  const p = { ...startingProgress(1), credits: 900, best: 4000, fleet: { ...startingProgress(1).fleet, gunship: startingProgress(1).fleet.wayfarer }, defeated: { dart: 2 } };
+  const p = { ...startingProgress(1), credits: 900, best: 4000, fleet: { ...startingProgress(1).fleet, gunship: startingProgress(1).fleet.wayfarer }, defeated: { dart: 2 }, sideDefeats: { compact: { dart: 2 } } };
   const r = resetProgress(p, 5);
-  assert.deepEqual(r, { ...startingProgress(5), defeated: { dart: 2 }, war: p.war }); // the war is kept too (campaign.js)
+  assert.deepEqual(r, { ...startingProgress(5), defeated: { dart: 2 }, sideDefeats: { compact: { dart: 2 } }, war: p.war }); // the war is kept too (campaign.js)
   assert.notEqual(r.defeated, p.defeated, 'the record is its own');
+  assert.notEqual(r.sideDefeats.compact, p.sideDefeats.compact, 'the record by side is its own');
+});
+
+test("the record by side: an older save has none, and only each known side's whole counts of known types are kept", () => {
+  assert.deepEqual(startingProgress(1).sideDefeats, {});
+  assert.deepEqual(mergeProgress({ defeated: { dart: 3 } }, 1).sideDefeats, {}, 'a save from before sides in the tab: its per-type counts alone');
+  assert.deepEqual(mergeProgress({ defeated: { dart: 3 } }, 1).defeated, { dart: 3 });
+  for (const bad of [null, [], 'compact', 3, { compact: 4 }, { compact: [] }]) assert.deepEqual(mergeProgress({ sideDefeats: bad }, 1).sideDefeats, {}, JSON.stringify(bad));
+  const saved = JSON.parse('{"compact":{"dart":2,"wyvern":1,"gunboat":-1},"rogue":{"strafer":4,"frigate":1.5},"crystal":{"dart":1},"__proto__":{"dart":1},"hegemony":{}}');
+  const { sideDefeats } = mergeProgress({ sideDefeats: saved }, 1);
+  assert.deepEqual(sideDefeats, { compact: { dart: 2 }, rogue: { strafer: 4 } });
+  assert.equal(Object.getPrototypeOf(sideDefeats), Object.prototype);
+});
+
+test('addSideCounts sums two records by side and changes neither', () => {
+  const a = { compact: { dart: 2 } }, b = { compact: { dart: 1, strafer: 1 }, rogue: { dart: 3 } };
+  assert.deepEqual(addSideCounts(a, b), { compact: { dart: 3, strafer: 1 }, rogue: { dart: 3 } });
+  assert.deepEqual(a, { compact: { dart: 2 } });
+  assert.deepEqual(b, { compact: { dart: 1, strafer: 1 }, rogue: { dart: 3 } });
+  assert.deepEqual(addSideCounts({}, {}), {});
+});
+
+test("a player kill of a shared type counts for the side that built it too; one no other side builds counts by type alone", () => {
+  for (const side of ['compact', 'hegemony', 'rogue']) {
+    const sim = arena({}, {}, 5, { raiders: side });
+    const dart = dartAhead(sim, 80);
+    assert.equal(dart.side, side);
+    shoot(sim, sim.player.flight.position.clone(), dart.flight.position.clone(), { damage: 1e6 });
+    assert.equal(dart.alive, false);
+    assert.deepEqual(sim.defeated, { dart: 1 }, side);
+    assert.deepEqual(sim.sideDefeats, { [side]: { dart: 1 } }, side);
+  }
+  const sim = arena();
+  for (const role of ['jelly', 'aegis']) {
+    const e = sim.spawnEnemy(role, sim.player.flight.position.clone().add(new Vector3(0, 0, -80)));
+    shoot(sim, sim.player.flight.position.clone(), e.flight.position.clone(), { damage: 1e6 });
+    assert.equal(e.alive, false, role);
+  }
+  assert.deepEqual(sim.defeated, { jelly: 1, aegis: 1 });
+  assert.deepEqual(sim.sideDefeats, {}, "the Bloom's creatures and the Compact's own Aegis: one side builds each");
 });
 
 test('a player kill and a structure brought down are defeats', () => {
@@ -96,8 +136,8 @@ test('a death the player did not cause is not a defeat', () => {
 });
 
 /** A stand-in for a finished sector's sim, as run.test.js has it, with its defeats. */
-const sectorSim = (defeated) => ({
-  score: 100, kills: 1, cleared: true, chips: 0, bounty: 0, defeated, elites: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null, ship: BASE_SHIP,
+const sectorSim = (defeated, sideDefeats = {}) => ({
+  score: 100, kills: 1, cleared: true, chips: 0, bounty: 0, defeated, elites: {}, sideDefeats, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null, ship: BASE_SHIP,
   player: {
     dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], selected: 0, modules: [], novaArmed: false,
     consumables: [], pick: 0, overcharge: 0,
@@ -115,6 +155,19 @@ test('defeats cross the warp and the legs, and bank with the run', () => {
   const r = endRun(leg, sectorSim({ carrier: 1 }), progress);
   assert.deepEqual(r.progress.defeated, { flak: 5, carrier: 2, dart: 3 }, "the last sector's defeats bank with the rest");
   assert.deepEqual(progress.defeated, { flak: 4, carrier: 1 }, 'the progress passed in is unchanged');
+});
+
+test('the record by side crosses the warp and the legs, and banks with the run', () => {
+  const run = createRun(1);
+  assert.deepEqual(run.sideDefeats, {});
+  const next = advanceRun(run, sectorSim({ dart: 2 }, { compact: { dart: 2 } }), routeCards(run)[0]);
+  assert.deepEqual(next.sideDefeats, { compact: { dart: 2 } });
+  const leg = foldLeg(next, sectorSim({ dart: 1 }, { rogue: { dart: 1 } }), 'surface');
+  assert.deepEqual(leg.sideDefeats, { compact: { dart: 2 }, rogue: { dart: 1 } });
+  const progress = { ...startingProgress(1), sideDefeats: { compact: { strafer: 4 } } };
+  const r = endRun(leg, sectorSim({ dart: 1 }, { compact: { dart: 1 } }), progress);
+  assert.deepEqual(r.progress.sideDefeats, { compact: { strafer: 4, dart: 3 }, rogue: { dart: 1 } });
+  assert.deepEqual(progress.sideDefeats, { compact: { strafer: 4 } }, 'the progress passed in is unchanged');
 });
 
 // ---- The entries ----

@@ -15,7 +15,7 @@ import { DT, controls } from './simkit.js';
 import { breakPart, partsOf, raidSector, watch } from './capitalkit.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 
-const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
+const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
 
 /** Every card of `side`'s runs over seeds 1–`seeds` at sector `k` (the cards for k + 1), with `raids` met so far. */
 function cardsAt(side, k, { seeds = 300, raids = 0 } = {}) {

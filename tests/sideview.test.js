@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planBuilt } from './shipkit.js';
 import { planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { pickPalette, typeColor } from '../src/gen/palettes.js';
@@ -49,6 +49,6 @@ test("a rogue's replaced panel is painted ivory and its bolted-on plate graphite
 
 test("with no engine colour a ship's engines burn its glow, as they always have", () => {
   const palette = pickPalette(createRng(2), 'raider', 'dart');
-  const mesh = buildShipMesh(planShip(createRng(2), 'dart'), palette);
+  const mesh = buildShipMesh(planBuilt(createRng(2), 'dart'), palette);
   assert.ok(sprites(mesh).every((c) => hue(c) === hue(palette.glow)));
 });

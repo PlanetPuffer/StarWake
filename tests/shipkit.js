@@ -1,5 +1,9 @@
 // Geometry helpers for ship tests (not a test file itself: npm test runs tests/*.test.js).
 import { partGeometries } from '../src/render/ships.js';
+import { buildersOf, planRole } from '../src/gen/sidekits.js';
+
+/** `role`'s plan as the game builds it: a raider role (which has no design of its own) in the first look of a side that builds it. */
+export const planBuilt = (rng, role) => planRole(rng, role, buildersOf(role)[0]);
 
 const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];

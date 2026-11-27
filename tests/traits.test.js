@@ -99,7 +99,7 @@ test("Afterburner raises the boost's top speed only; a wingman's ship has none",
 
 test('Patchwork: a warp mends 30% of the Wayfarer\'s hull, 20% of any other ship\'s', () => {
   const sim = (hull, ship) => ({ ship: shipStats(startingProgress(0), ship),
-    score: 0, kills: 0, cleared: true, chips: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+    score: 0, kills: 0, cleared: true, chips: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
     player: { dmg: { hull, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 },
   });
   for (const [ship, mended] of [['wayfarer', 70], ['gunship', 60], ['mattock', 60]]) {

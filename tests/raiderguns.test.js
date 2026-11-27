@@ -11,13 +11,21 @@ import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls } from './simkit.js';
 
 const DEG = Math.PI / 180;
-const MONITOR = 0, BASTION = 1; // looks that plan a gunboat of each design (its domes in line, or side by side)
 const DECK = [0, 1], BELLY = 2; // its mounts: the two domes on its deck, and the one under its belly
+const MONITOR = 'monitor', BASTION = 'bastion'; // a gunboat's layouts: its deck domes in line, or side by side
+/** A gunboat plan's layout. */
+const layoutOf = (plan) => (DECK.every((k) => Math.abs(plan.pivots[k].at[0]) > 1e-9) ? BASTION : MONITOR);
+/** A bare sim (a rogue's raiders) with nothing in it, its bolts unspread. */
+const quietArena = () => arena({}, { enemySpread: 0 }, 5, { bare: {} });
+/** The first look its gunboat is laid out in `layout` from. */
+const lookOf = (layout) => {
+  for (let look = 0; ; look++) if (layoutOf(quietArena().spawnEnemy('gunboat', new Vector3(0, 0, -300), new Quaternion(), look).plan) === layout) return look;
+};
 
-/** A quiet arena with a gunboat of `look` held still at the origin, its bolts unspread; `where()` is the player. */
-function boatArena(look, where) {
-  const sim = arena({}, { enemySpread: 0 }, 5, { bare: {} }); // a bare sim: a gunboat in its own designs (see createSim)
-  const boat = sim.spawnEnemy('gunboat', new Vector3(0, 0, -300), new Quaternion(), look);
+/** A quiet arena with a gunboat laid out in `layout` held still at the origin; `where()` is the player. */
+function boatArena(layout, where) {
+  const sim = quietArena();
+  const boat = sim.spawnEnemy('gunboat', new Vector3(0, 0, -300), new Quaternion(), lookOf(layout));
   const at = boat.flight.position.clone(), pose = boat.flight.quaternion.clone();
   /** The world point `[right, up, back]` of the boat's own frame. */
   const local = (v) => new Vector3(...v).applyQuaternion(pose).add(at);
@@ -87,7 +95,6 @@ test('a gunboat turns its domes at their rate, and holds fire until a barrel is 
 
 test("a bastion's two domes, side by side, each turn on their own about their own centre", () => {
   const { sim, boat, local, hold } = boatArena(BASTION, [0, 2, -8]); // close ahead, between its domes
-  assert.equal(boat.plan.design, 'bastion');
   steps(sim, hold, 3);
   const [a, b] = boat.pivots;
   assert.ok(wrapped(a.yaw - b.yaw) > 10 * DEG, `both at ${(a.yaw / DEG).toFixed(1)}° and ${(b.yaw / DEG).toFixed(1)}°`);
@@ -119,10 +126,9 @@ test("a gunboat's domes aim on its pose as it fires, so its hull turning under t
   assert.ok(worst < 0.5 * DEG, `a shot ${(worst / DEG).toFixed(2)}° off its lead`);
 });
 
-for (const [look, design] of [[MONITOR, 'monitor'], [BASTION, 'bastion']]) {
-  test(`a ${design}'s belly dome fires on a player under its hull, its deck domes holding at their floor`, () => {
-    const { sim, boat, hold } = boatArena(look, [0, -150, -40]); // well under its belly
-    assert.equal(boat.plan.design, design);
+for (const layout of [MONITOR, BASTION]) {
+  test(`a ${layout}'s belly dome fires on a player under its hull, its deck domes holding at their floor`, () => {
+    const { sim, boat, hold } = boatArena(layout, [0, -150, -40]); // well under its belly
     let shots = 0;
     steps(sim, hold, 3, (events) => {
       for (const ev of events) {
@@ -144,7 +150,7 @@ test('a gunboat flying its own course beside a player fires on them from its dom
   Object.assign(sim.player.dmg, { hull: 1e7, hullMax: 1e7 });
   const p = sim.player.flight;
   p.velocity.set(0, 0, -50);
-  const boat = sim.spawnEnemy('gunboat', p.position.clone().add(new Vector3(200, -30, 0)), new Quaternion(), MONITOR);
+  const boat = sim.spawnEnemy('gunboat', p.position.clone().add(new Vector3(200, -30, 0)), new Quaternion(), 0);
   let shots = 0, hits = 0;
   const from = boat.flight.position.clone();
   for (let i = 0; i < Math.round(10 / DT); i++) {
@@ -195,7 +201,7 @@ test("two runs of a seed turn and fire the raiders' guns alike", () => {
     sim.invincible = true;
     for (const a of sim.asteroids) a.pos.multiplyScalar(50);
     sim.obstacleGrid.clear();
-    const ships = [['gunboat', -120, 20, -250, MONITOR], ['gunboat', 140, -10, -280, BASTION], ['frigate', 0, 40, -320, 3]]
+    const ships = [['gunboat', -120, 20, -250, 0], ['gunboat', 140, -10, -280, 1], ['frigate', 0, 40, -320, 3]]
       .map(([role, x, y, z, look]) => sim.spawnEnemy(role, new Vector3(x, y, z), new Quaternion(), look));
     const out = [];
     for (let i = 0; i < 60 * 8; i++) {

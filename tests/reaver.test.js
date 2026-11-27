@@ -91,7 +91,7 @@ test('only the rogues build a Reaver: a side of its own, not a shared role; plan
   assert.ok(!SIDE_ROLES.has('reaver'));
   for (const side of ['compact', 'hegemony']) assert.throws(() => planSideShip(createRng(1), 'reaver', side), /the rogue alone builds/);
   assert.deepEqual(planRole(createRng(4), 'reaver'), planSideShip(createRng(4), 'reaver', 'rogue', { bounty: ROGUE_RINGS.reaver }), 'with its three rings');
-  assert.deepEqual(planRole(createRng(4), 'dart'), planShip(createRng(4), 'dart'), 'any other role its own design');
+  assert.deepEqual(planRole(createRng(4), 'jelly'), planShip(createRng(4), 'jelly'), 'a role no side builds its own design');
 });
 
 test("the Reaver's look: a sound Compact airframe, its shield ring broken off, Hegemony collars bolted on, black and yellow, three red rings", () => {
@@ -559,15 +559,15 @@ test('the Encounters tab: the Reaver among the Ships, beside the Aegis, its plat
 
 test('no elite variant: a Reaver never flies kitted, so met or not its catalogue holds only its plain looks', async () => {
   const { encounterVariants } = await import('../src/sim/encountervariants.js');
-  const met = encounterVariants('reaver', { reaver: 1 });
+  const met = encounterVariants('reaver', { reaver: 1 }, 'rogue');
   assert.ok(met.length >= 1 && met.every((v) => !v.elite));
-  assert.deepEqual(met, encounterVariants('reaver', {}));
-  assert.ok(encounterVariants('dart', { dart: 1 }).some((v) => v.elite), 'a kitted role still has its elites');
+  assert.deepEqual(met, encounterVariants('reaver', {}, 'rogue'));
+  assert.ok(encounterVariants('dart', { dart: 1 }, 'rogue').some((v) => v.elite), 'a kitted role still has its elites');
 });
 
 test('the catalogue shows it staged with wrecks to strip, in its own rogue look', async () => {
   const { designLooks } = await import('../src/sim/encountervariants.js');
-  const looks = designLooks('reaver');
+  const looks = designLooks('reaver', 'rogue');
   assert.ok(looks.length >= 1);
 });
 

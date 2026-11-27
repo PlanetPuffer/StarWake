@@ -1,0 +1,72 @@
+// The Encounters tab under sides (docs/superpowers/specs/2026-11-26-encounters-sides-design.md): its pages, one per
+// side (each opening with the side), then a page for each kind no side builds.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { NPC_SIDES, OWN_SIDE, SIDES, SIDE_IDS, SIM_SIDES, sideCopy } from '../src/sim/sides.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
+import { ENCOUNTER_PAGES, entrySide, pageOf } from '../src/sim/encounterpages.js';
+import { RAIDER_SIDES, SIDE_ROLES } from '../src/gen/sidekits.js';
+import { KITS } from '../src/sim/kits.js';
+
+const idsOn = (page) => page.sections.flatMap((s) => s.ids);
+const sectionIds = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
+
+test('the pages: each side, then the war\'s pilots, then each kind that no side builds', () => {
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.id), ['compact', 'hegemony', 'rogue', 'bloom', 'pilots', 'satellites', 'ground', 'bosses', 'capital-ships']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.title), ['Compact', 'Hegemony', 'Rogues', 'Bloom', 'Pilots', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.side), [...SIM_SIDES, null, null, null, null, null]);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.kind), ['roster', 'roster', 'roster', 'roster', 'pilots', 'roster', 'roster', 'roster', 'roster']);
+  for (const p of ENCOUNTER_PAGES) {
+    assert.equal(pageOf(p.id), p);
+    assert.ok(p.sections.every((s) => s.ids.length > 0), `${p.id}: no empty section`);
+  }
+  assert.deepEqual(pageOf('pilots').sections, [], 'the pilots are the campaign\'s, not the catalogue\'s');
+  assert.throws(() => pageOf('crystal'));
+});
+
+test("a named pilot's ship is on their side's page, in their side's look", () => {
+  for (const side of SIDE_IDS) for (const role of Object.keys(KITS)) assert.equal(entrySide(side, role), side, `${side} ${role}`);
+});
+
+test('every encounter is on a page; a shared type on every side that builds it, a side-only one on its own side', () => {
+  const where = (id) => ENCOUNTER_PAGES.filter((p) => idsOn(p).includes(id)).map((p) => p.id);
+  for (const id of ENCOUNTER_IDS) assert.ok(where(id).length > 0, `${id} is on no page`);
+  for (const id of SIDE_ROLES) assert.deepEqual(where(id), RAIDER_SIDES, id);
+  for (const [id, side] of Object.entries(OWN_SIDE)) assert.deepEqual(where(id), [side], id);
+  for (const id of sectionIds('Creatures')) assert.deepEqual(where(id), ['bloom'], `${id}: the Bloom's creatures, as they are today`);
+  for (const title of ['Satellites', 'Ground', 'Bosses', 'Capital ships']) {
+    for (const id of sectionIds(title)) assert.deepEqual(where(id), [title.toLowerCase().replace(' ', '-')], id);
+  }
+});
+
+test("a side's page keeps the catalogue's kinds and order: its shared ships, then its own, then its machines", () => {
+  const sections = (id) => pageOf(id).sections.map((s) => [s.title, s.ids]);
+  const shared = sectionIds('Ships').filter((id) => SIDE_ROLES.has(id));
+  assert.deepEqual(sections('compact'), [['Ships', [...shared, 'aegis']], ['Machines', sectionIds('Machines')]]);
+  assert.deepEqual(sections('hegemony'), [['Ships', [...shared, 'tether']], ['Machines', sectionIds('Machines')]]);
+  assert.deepEqual(sections('rogue'), [['Ships', [...shared, 'reaver']], ['Machines', sectionIds('Machines')]]);
+  assert.deepEqual(sections('bloom'), [['Creatures', sectionIds('Creatures')]]);
+});
+
+test("an entry's look is its page's side where that side builds it in its own look, else its own", () => {
+  assert.equal(entrySide('hegemony', 'dart'), 'hegemony');
+  assert.equal(entrySide('rogue', 'reaver'), 'rogue');
+  assert.equal(entrySide('bloom', 'jelly'), null);
+  assert.equal(entrySide('bosses', 'carrier'), null);
+  assert.throws(() => entrySide('compact', 'jelly'), /not on the compact page/);
+});
+
+test('every side in the sim has its copy, from one source: who they are, how they fight, what beats them', () => {
+  assert.deepEqual(SIM_SIDES, ['compact', 'hegemony', 'rogue', 'bloom']);
+  assert.deepEqual(Object.keys(NPC_SIDES).sort(), ['bloom', 'rogue']);
+  for (const side of SIM_SIDES) {
+    const c = sideCopy(side);
+    for (const field of ['name', 'short', 'blurb', 'fights', 'counter']) assert.ok(typeof c[field] === 'string' && c[field].length > 0, `${side}.${field}`);
+  }
+  for (const side of SIDE_IDS) assert.equal(sideCopy(side), SIDES[side], 'a playable side is its own record, not a copy');
+  assert.match(sideCopy('compact').counter, /Bloom/);
+  assert.match(sideCopy('hegemony').counter, /Compact/);
+  assert.match(sideCopy('bloom').counter, /Hegemony/);
+  assert.match(sideCopy('rogue').counter, /outside the loop/);
+  assert.throws(() => sideCopy('crystal'));
+});

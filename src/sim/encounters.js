@@ -4,7 +4,9 @@
 // itself dies (its parts are described in its entry, never counted on their own), and a capital ship when your fire
 // breaks the part that cripples it (see capitalraid.js).
 
-/** The sections of the Encounters tab, in order, and the ids in each. */
+import { SIM_SIDES } from './sides.js';
+
+/** The kinds of encounter, in order, and the ids in each: the catalogue the Encounters tab's pages are made from (see encounterpages.js). */
 export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether'] },
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
@@ -28,10 +30,12 @@ export function addCounts(a, b) {
   return sum;
 }
 
+const isRecord = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
 /** A defeat record from whatever was saved: only `ids` (the known ones) with a whole count above 0. */
 export function mergeDefeats(saved, ids = ENCOUNTER_IDS) {
   const out = {};
-  if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) return out;
+  if (!isRecord(saved)) return out;
   for (const id of ids) {
     const n = Object.hasOwn(saved, id) ? saved[id] : undefined;
     if (Number.isSafeInteger(n) && n > 0) out[id] = n;
@@ -41,3 +45,24 @@ export function mergeDefeats(saved, ids = ENCOUNTER_IDS) {
 
 /** The elites record (kitted ships shot down, by role) from whatever was saved: only the Ships, cleaned as defeats are. */
 export const mergeElites = (saved) => mergeDefeats(saved, ENCOUNTER_SECTIONS[0].ids);
+
+// The record by side, `{ [side]: { [id]: count } }`: of the defeats of a type more than one side builds (a shared
+// raider role), how many were each side's. It sits beside the record by type, which still counts every defeat.
+
+/** The sum of two records by side (see addCounts); neither is changed. */
+export function addSideCounts(a, b) {
+  const sum = { ...a };
+  for (const [side, counts] of Object.entries(b)) sum[side] = addCounts(sum[side] ?? {}, counts);
+  return sum;
+}
+
+/** A record by side from whatever was saved: each side in the sim (SIM_SIDES) cleaned as defeats are, a side with none left out. None in a save from before. */
+export function mergeSideDefeats(saved) {
+  const out = {};
+  if (!isRecord(saved)) return out;
+  for (const side of SIM_SIDES) {
+    const counts = Object.hasOwn(saved, side) ? mergeDefeats(saved[side]) : {};
+    if (Object.keys(counts).length) out[side] = counts;
+  }
+  return out;
+}

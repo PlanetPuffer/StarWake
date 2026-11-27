@@ -6,7 +6,7 @@ import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { BLOOM_MET_FROM, BLOOM_SPACE, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
-import { planRole } from '../gen/sidekits.js';
+import { buildersOf, planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
 import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
@@ -434,12 +434,18 @@ function eliteOf(id) {
 }
 
 /**
+ * A plan of `id` to read its parts from: a capital ship's own, else a design of it by the first side that builds it (a
+ * shared role's sides mount the same kinds of part, so any will do), else its own design.
+ */
+const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersOf(id)[0]);
+
+/**
  * A host's kinds of part (a boss's, a machine's), in the order the sim adds them (see bossparts.js), then the shards it
  * shatters into, if it does (see shatter.js); each with what it is and its weaknesses. None for a ship with no mounts.
  */
 function partsOf(id) {
   const shards = ROLE_STATS[id]?.shatter?.into, plating = ROLE_STATS[id]?.plating?.into;
-  const plan = CAPITAL_PLANS[id] ?? planRole(createRng(0), id);
+  const plan = planOf(id);
   const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
@@ -459,7 +465,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planRole(createRng(0), id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

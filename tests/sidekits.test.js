@@ -2,12 +2,11 @@
 // each keeping what its role works by, and each side's paint.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, halfAt, planShip } from '../src/gen/shipplan.js';
-import { RAIDER_SIDES, SIDE_ROLES, planSideShip } from '../src/gen/sidekits.js';
+import { RAIDER_SIDES, SIDE_ROLES, buildersOf, planRole, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
-import { RAIDER_FINISH, pickPalette, typeColor } from '../src/gen/palettes.js';
+import { RAIDER_FINISH, typeColor } from '../src/gen/palettes.js';
 
 const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'buzzsaw'];
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
@@ -22,12 +21,32 @@ test('the sides are the Compact, the Hegemony and the rogues, and they build the
   assert.throws(() => planSideShip(createRng(1), 'dart', 'bloom'), /no side bloom/);
 });
 
-test("a side's plan is deterministic per seed, named for its side, and not the role's own look", () => {
+test('who builds a role in its look: a shared role every raider side, a side-unique role its own side, the rest none', () => {
+  for (const role of ROLES) assert.deepEqual(buildersOf(role), RAIDER_SIDES, role);
+  assert.deepEqual(buildersOf('aegis'), ['compact']);
+  assert.deepEqual(buildersOf('tether'), ['hegemony']);
+  assert.deepEqual(buildersOf('reaver'), ['rogue']);
+  for (const role of ['jelly', 'carrier', 'flak', 'relay', 'hive', 'buzzblade']) assert.deepEqual(buildersOf(role), [], role);
+});
+
+test('planRole plans a shared role as the side it is given builds it, a side-unique role as its own, any other its own way', () => {
+  for (const side of RAIDER_SIDES) assert.deepEqual(planRole(createRng(4), 'gunboat', side), planSideShip(createRng(4), 'gunboat', side));
+  assert.deepEqual(planRole(createRng(4), 'aegis'), planSideShip(createRng(4), 'aegis', 'compact'));
+  assert.deepEqual(planRole(createRng(4), 'reaver').design, 'rogue-reaver');
+  assert.deepEqual(planRole(createRng(4), 'jelly'), planShip(createRng(4), 'jelly'));
+  assert.throws(() => planRole(createRng(4), 'aegis', 'hegemony'), /the compact alone builds the aegis/);
+});
+
+test("a side's plan is deterministic per seed, named for its side, and not another side's look", () => {
   each(3, (p, at, side, role, seed) => {
     assert.deepEqual(p, planSideShip(createRng(seed), role, side), at);
     assert.equal(p.design, `${side}-${role}`, at);
-    assert.notDeepEqual(p.parts, planShip(createRng(seed), role).parts, at);
+    for (const other of RAIDER_SIDES) if (other !== side) assert.notDeepEqual(p.parts, planSideShip(createRng(seed), role, other).parts, `${at} looks like the ${other}'s`);
   });
+});
+
+test('a shared role has no look of its own: only a side builds it', () => {
+  for (const role of [...ROLES, 'aegis', 'tether', 'reaver']) assert.throws(() => planShip(createRng(1), role), new RegExp(`a ${role} has no design of its own`), role);
 });
 
 test("a side's ship lands in its role's radius, every part inside it, of a shape and material the renderer knows", () => {
@@ -53,14 +72,21 @@ test("every side's plate outline is a simple polygon inside its size", async () 
   });
 });
 
+// What each shared role works by, in every side's look: its guns, the guns on each turning mount, its mounted parts, a maw.
+const WORKS_BY = {
+  dart: { guns: 2 }, strafer: { guns: 2 }, rammer: {}, sniper: { guns: 1 }, minelayer: {}, frigate: { guns: 2, pivots: [[0, 1]] },
+  shielder: {}, gunboat: { guns: 6, pivots: [[0, 1], [2, 3], [4, 5]] }, pulsedrone: {}, scavenger: { maw: true }, buzzsaw: { mounts: ['buzzblade'] },
+};
+
 test("a side's ship keeps what its role works by: its guns and mounts, an eye, its engines lit in the side's colour", () => {
-  each(15, (p, at, side, role, seed) => {
-    const own = planShip(createRng(seed), role);
-    assert.equal(p.guns.length, own.guns.length, `${at}: guns`);
-    assert.equal(p.engines.length > 0, own.engines.length > 0, `${at}: engines`);
-    assert.deepEqual((p.pivots ?? []).map((v) => v.guns), (own.pivots ?? []).map((v) => v.guns), `${at}: gun mounts`);
-    assert.deepEqual((p.mounts ?? []).map((m) => m.kind), (own.mounts ?? []).map((m) => m.kind), `${at}: mounts`);
-    assert.equal(Boolean(p.maw), Boolean(own.maw), `${at}: maw`);
+  assert.deepEqual(Object.keys(WORKS_BY).sort(), [...ROLES].sort());
+  each(15, (p, at, side, role) => {
+    const { guns = 0, pivots = [], mounts = [], maw = false } = WORKS_BY[role];
+    assert.equal(p.guns.length, guns, `${at}: guns`);
+    assert.ok(p.engines.length > 0, `${at}: engines`);
+    assert.deepEqual((p.pivots ?? []).map((v) => v.guns), pivots, `${at}: gun mounts`);
+    assert.deepEqual((p.mounts ?? []).map((m) => m.kind), mounts, `${at}: mounts`);
+    assert.equal(Boolean(p.maw), maw, `${at}: maw`);
     assert.ok(p.parts.some((x) => (x.kind === 'eye' || x.kind === 'core') && x.material === 'glow'), `${at}: no eye`);
     if (p.engines.length) assert.ok(p.parts.some((x) => x.kind === 'nozzle' && x.material === 'engine'), `${at}: no nozzle in the engine colour`);
     if (side !== 'rogue') assert.ok(!p.parts.some((x) => ['patch', 'scrap', 'mark'].includes(x.material)), `${at}: patched`);
@@ -81,6 +107,27 @@ test("a side's rammer has a spike and a glowing core; its gunboat two deck domes
     const frigate = planSideShip(createRng(seed), 'frigate', side);
     assert.equal(frigate.pivots.length, 1, at);
     assert.ok(frigate.parts.filter((x) => x.kind === 'pod').every((x) => x.pivot === 0 && x.elevates), at);
+  }
+});
+
+test("a side's gunned ships point their noses forward (-Z), their guns ahead of their engines", () => {
+  for (const side of RAIDER_SIDES) for (const role of ['dart', 'strafer']) for (let seed = 0; seed < 20; seed++) {
+    const p = planSideShip(createRng(seed), role, side);
+    assert.ok(Math.min(...p.guns.map((g) => g[2])) < Math.max(...p.engines.map((e) => e[2])), `${side} ${role} ${seed}: guns behind engines`);
+  }
+});
+
+test("a side's darts vary: 50 seeds give at least 40 distinct ships", () => {
+  for (const side of RAIDER_SIDES) {
+    const ships = new Set(Array.from({ length: 50 }, (_, seed) => JSON.stringify(planSideShip(createRng(seed), 'dart', side).parts)));
+    assert.ok(ships.size >= 40, `${side}: only ${ships.size} distinct`);
+  }
+});
+
+test("the Compact's and the Hegemony's ships are built clean: every part mirrored, on the centre line or listed with its twin", () => {
+  for (const side of ['compact', 'hegemony']) for (const role of ROLES) for (let seed = 0; seed < 20; seed++) {
+    const p = planSideShip(createRng(seed), role, side);
+    for (const x of p.parts) if (!x.mirror) assert.ok(Math.abs(x.pos[0]) < 1e-9 || twinned(x, p.parts), `${side} ${role} ${seed}: one-sided ${x.kind} at x=${x.pos[0]}`);
   }
 });
 
@@ -188,22 +235,6 @@ test("each side's paint: its own hull, trim and engines; its lights and rim its 
   assert.equal(rogue.scrap, 0x565d68, 'its bolted-on plates in Hegemony graphite');
   const hues = new Set(Array.from({ length: 20 }, (_, s) => pickSidePalette(createRng(s), 'hegemony', 'dart').body));
   assert.equal(hues.size, 2, 'both graphites');
-});
-
-// Each raider's plan and paint from seed 7, as they were drawn before sides had a look (fingerprints taken from the
-// generator before planShip was split into finishPlan): any extra or reordered draw changes them.
-const BEFORE_SIDES = {
-  dart: 'b710d9e8e8b7ed68', strafer: '34c21fea2710f238', rammer: '308f983c51a1f750', sniper: 'aa92ccf3ebe6f1e8',
-  minelayer: 'f1d2037329517b08', frigate: '9622aad224352c3d', shielder: '48f5f7b9cf890f6b', gunboat: '1fde420698639643',
-  pulsedrone: '0e866e0387b39e11', scavenger: '3ff1241c45acd990', buzzsaw: '0eb0b9cdd7cd6893',
-};
-
-test('with no side a raider draws and looks as it always has', () => {
-  for (const role of ROLES) {
-    const rng = createRng(7), look = [planShip(rng, role), pickPalette(rng, 'raider', role)];
-    assert.equal(createHash('sha256').update(JSON.stringify(look)).digest('hex').slice(0, 16), BEFORE_SIDES[role], role);
-    assert.equal(look[1].engine, undefined, `${role}: its engines its type colour`);
-  }
 });
 
 test("a side's raiders wear a raider's finish", () => {

@@ -4,7 +4,8 @@
 // Loadout (cyan) draws your ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
 // (fixed from the pause screen, open aboard your capital), and the chosen slot's cards and numbers under those. Mid-run
 // it is the run's ship and the run's own loadouts, never the saved ones.
-// Encounters (violet) lists every enemy and structure, ??? until you have destroyed one. The side pane shows the
+// Encounters (violet) lists every enemy and structure, ??? until you have destroyed one, a page per side (each opening
+// with the side, its shared types staged in its look) and then a page per kind no side builds. The side pane shows the
 // chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
 // and where it is found.
@@ -16,8 +17,9 @@ import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
-import { ENCOUNTER_IDS, addCounts } from '../sim/encounters.js';
+import { addCounts, addSideCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
+import { ENCOUNTER_PAGES, entrySide } from '../sim/encounterpages.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
@@ -25,7 +27,7 @@ import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout } from './loadout.js';
 import {
-  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, paneCaption,
+  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterPageTabs, focusKey, foundLine, paneCaption,
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, titleLine, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
@@ -42,6 +44,9 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 /** A tab's element id, which the tab panel is labelled by. */
 const tabId = (id) => `dock-tab-${id}`;
+
+/** The Encounters page shown's element id, which its page buttons control. */
+const PAGE_ID = 'enc-page';
 
 /** A multiplier as the Encounters tab writes it: ×1.5, ×0.75, ×1. */
 const times = (m) => `×${m}`;
@@ -156,7 +161,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
   let loadouts = null;   // every owned ship's loadout (the saved ones between runs, the run's mid-run); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
-  let run = null;  // mid-run, what the run has destroyed so far ({ defeated, elites }), banked only when it ends
+  let run = null;  // mid-run, what the run has destroyed so far ({ defeated, elites, sideDefeats }), banked only when it ends
   let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
@@ -165,8 +170,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let shownKey = '';     // what the preview shows, so a redraw that changes nothing rebuilds nothing
   let look = null;       // { plan, palette } of the ship as it launches
   let pins = [];         // the blueprint's labels: blueprintSlots entries with their buttons
-  let entry = null;      // the Encounters tab's chosen entry (one you have defeated), or null
-  let variant = 0;       // which of its variants (encounterVariants) the preview shows
+  let page = null;       // the Encounters tab's page shown (see encounterpages.js)
+  let entry = null;      // its chosen entry (one you have defeated), or null…
+  let entryPage = null;  // …and the page it was chosen on, whose side's look it is staged in
+  let variant = 0;      // which of its variants (encounterVariants) the preview shows
   let phase = 1;         // which of a boss's phases its show is staged in
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
   let pilotPick = null;  // the Pilots page's chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place, or null
@@ -265,8 +272,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     preview.show(look.plan, look.palette);
   }
 
-  /** The chosen entry's variants (none with no entry). */
-  const variantsOf = () => (entry ? encounterVariants(entry, seen.elites) : []);
+  /** The side whose look the chosen entry is staged in: its page's, where that side builds it (null for none). */
+  const entrySideOf = () => (entry ? entrySide(entryPage, entry) : null);
+
+  /** The chosen entry's variants, as its page's side builds it (none with no entry). */
+  const variantsOf = () => (entry ? encounterVariants(entry, seen.elites, entrySideOf()) : []);
 
   /**
    * The chosen entry's show at its current variant and phase (or nothing), against your ship as it would launch:
@@ -484,7 +494,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     const card = el('section', 'enc-entry', cardBox);
     const title = el('div', 'enc-title', card);
     el('h3', null, title, f.name);
-    el('span', 'enc-destroyed', title, `Destroyed ${times(defeatedCount(f.id))}`);
+    el('span', 'enc-destroyed', title, destroyedLine(seen, f.id, entrySideOf()));
     const traits = el('div', 'enc-traits', card);
     for (const t of f.traits) el('span', 'enc-trait', traits, t);
     const color = colorChip(f);
@@ -518,16 +528,44 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     }
   }
 
+  /** A side's page's opening, in `parent`: who they are, how they fight and what beats them. */
+  function drawIntro(parent, intro) {
+    const box = el('section', 'enc-intro', parent);
+    el('h3', null, box, intro.name);
+    el('p', 'enc-desc', box, intro.blurb);
+    el('p', 'enc-desc', box, intro.fights);
+    el('p', 'enc-tip', box, intro.counter);
+  }
+
   /**
-   * The Encounters tab: in the body how many you have defeated and a tile for each (??? until you have); in the pane
-   * the variant bar and the chosen one's card, which keeps its scroll unless the entry changed.
+   * The Encounters tab: in the body how many you have defeated, a button per page (a side's, then a kind's), and the
+   * page shown: its side's opening once you have met anything on it, and a tile for each of its entries (??? until you
+   * have defeated it); in the pane the variant bar and the chosen one's card, which keeps its scroll unless the entry
+   * changed.
    */
   function drawEncounters() {
     const head = el('div', 'enc-head', body);
     el('span', 'enc-count', head, encounterHeader(seen.defeated));
     if (!entry) el('span', 'dock-note', head, 'Destroy an enemy or a structure to add it here.');
-    for (const section of encounterTiles(seen.defeated)) {
-      const sectionEl = el('section', 'dock-section', body);
+    const pages = el('div', 'enc-pages', body);
+    pages.setAttribute('role', 'group');
+    pages.setAttribute('aria-label', 'Encounter pages');
+    for (const p of encounterPageTabs(seen.defeated)) {
+      const b = button(pages, 'enc-page-tab', '', { act: 'page', page: p.id }, { pressed: p.id === page });
+      b.setAttribute('aria-label', p.spoken);
+      b.setAttribute('aria-controls', PAGE_ID);
+      el('span', 'enc-page-name', b, p.label);
+      if (p.total !== null) el('span', 'enc-page-met', b, `${p.met}/${p.total}`);
+    }
+    const model = encounterPage(page, seen);
+    const pageEl = el('div', 'enc-page', body);
+    pageEl.id = PAGE_ID;
+    pageEl.setAttribute('role', 'region');
+    pageEl.setAttribute('aria-label', model.title);
+    if (model.kind === 'pilots') drawPilotTiles(pageEl);
+    if (model.intro) drawIntro(pageEl, model.intro);
+    for (const section of model.sections) {
+      const sectionEl = el('section', 'dock-section', pageEl);
       el('h3', null, sectionEl, section.title);
       const grid = el('div', 'enc-tiles', sectionEl);
       for (const t of section.tiles) {
@@ -537,14 +575,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
           lock.setAttribute('aria-label', t.spoken);
           continue;
         }
-        const b = button(grid, 'enc-tile', '', { act: 'entry', id: t.id }, { pressed: t.id === entry });
+        const b = button(grid, 'enc-tile', '', { act: 'entry', id: t.id, page }, { pressed: t.id === entry && page === entryPage });
         b.setAttribute('aria-label', t.spoken);
         b.setAttribute('aria-controls', cardBox.id);
         el('span', 'enc-tile-name', b, t.label);
         el('span', 'enc-tile-count', b, times(t.count));
+        if (t.side) el('span', 'enc-tile-side', b, `${t.side.label} ${times(t.side.count)}`);
       }
     }
-    drawPilotTiles();
     drawBar();
     drawPhases();
     const cardScroll = cardBox.scrollTop;
@@ -557,10 +595,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     cardEntry = shown;
   }
 
-  /** The Encounters tab's Pilots page: a tile for each pilot of the side yours is at war with, a rival of yours marked. */
-  function drawPilotTiles() {
+  /** The Encounters tab's Pilots page, in `parent`: a tile for each pilot of the side yours is at war with, a rival of yours marked. */
+  function drawPilotTiles(parent) {
     const page = pilotTiles(progress);
-    const sectionEl = el('section', 'dock-section', body);
+    const sectionEl = el('section', 'dock-section', parent);
     el('h3', null, sectionEl, page.title);
     if (page.note) el('p', 'dock-note', sectionEl, page.note);
     const grid = el('div', 'enc-tiles', sectionEl);
@@ -705,18 +743,23 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /** The record the Encounters tab counts: the banked one, with the run so far mid-run. */
-  const recordSeen = () => (run ? { defeated: addCounts(progress.defeated, run.defeated), elites: addCounts(progress.elites, run.elites) } : progress);
+  const recordSeen = () => (run ? {
+    defeated: addCounts(progress.defeated, run.defeated), elites: addCounts(progress.elites, run.elites), sideDefeats: addSideCounts(progress.sideDefeats, run.sideDefeats),
+  } : progress);
 
   /**
-   * The entry the Encounters tab opens on: the one chosen before, while you have defeated it, else the first you have;
-   * at the variant shown before, while it has one there, else its first.
+   * The entry the Encounters tab opens on: the one chosen before, while you have defeated it, else the first you have,
+   * on the first page it is on; at the variant shown before, while it has one there, else its first. The page shown
+   * is the one shown before, else the entry's (the first, with none).
    */
   function chooseEntry() {
     if (!entry || defeatedCount(entry) === 0) {
-      entry = ENCOUNTER_IDS.find((id) => defeatedCount(id) > 0) ?? null;
+      const first = ENCOUNTER_PAGES.flatMap((p) => p.sections.flatMap((s) => s.ids.map((id) => [p.id, id]))).find(([, id]) => defeatedCount(id) > 0);
+      [entryPage, entry] = first ?? [null, null];
       variant = 0;
       phase = 1;
     }
+    page ??= entryPage ?? ENCOUNTER_PAGES[0].id;
     if (variant >= variantsOf().length) variant = 0;
   }
 
@@ -770,9 +813,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         break;
       case 'pilot': {
         pilotPick = d.id;
-        const role = Object.values(progress.war.campaign.rosters).flat().find((p) => `pilot:${p.id}` === d.id)?.role;
-        if (role && defeatedCount(role) > 0 && role !== entry) { // the preview shows the ship they fly, once you know it
+        const [side, pilot] = Object.entries(progress.war.campaign.rosters)
+          .flatMap(([s, list]) => list.map((p) => [s, p])).find(([, p]) => `pilot:${p.id}` === d.id) ?? [];
+        const role = pilot?.role;
+        // The preview shows the ship they fly, once you know it, in their side's look: as their side's page stages it.
+        if (role && defeatedCount(role) > 0 && (role !== entry || side !== entryPage)) {
           entry = role;
+          entryPage = side;
           variant = 0;
           phase = 1;
         }
@@ -783,9 +830,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         warPick = d.id;
         render();
         break;
+      case 'page':
+        page = d.page;
+        render(); // the entry chosen stays in the pane
+        break;
       case 'entry':
         pilotPick = null;
         entry = d.id;
+        entryPage = d.page;
         variant = 0;
         phase = 1;
         render(); // its card is drawn in the pane, so the tiles stay where they are
@@ -851,7 +903,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
      * Show the dock on `tab` for `p` (the player's progress) with `l`, every owned ship's loadout, flying `ship` (the
      * hangar's selected one unless given); `midRun` from the pause screen or, `aboard`, landed on your capital, with
      * the run's own loadouts and ship, what the run carries now (`carrying`) and what it has destroyed so far (`run`:
-     * `{ defeated, elites }`, which the Encounters tab counts with the banked record). The Shop opens on the flown ship.
+     * `{ defeated, elites, sideDefeats }`, which the Encounters tab counts with the banked record). The Shop opens on the flown ship.
      */
     open({ progress: p, loadouts: l, ship = p.ship, midRun: m, aboard: a = false, tab: t, carrying: c = null, run: r = null }) {
       run = r;
