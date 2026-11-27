@@ -4781,7 +4781,7 @@ export function createSim({
       player.landing = { cap, bay, phase: 'glide', t: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()) };
       sim.landings++;
       cancelHolds();
-      for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e);
+      for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.latch?.host === player) shed(e); // yours only
       emit({ type: 'landing', capital: cap.id });
       return;
     }
