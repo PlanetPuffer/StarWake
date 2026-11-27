@@ -66,7 +66,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the Meridian carrier; resized to 900 long with detail and gun mounts | merged #148, #160 |
-| PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | building |
+| PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | merged #175 |
 | PR 3 the Bastion (Hegemony) | next, after PR 2 |
 | PR 4 your side's capital in squadron sectors | next, after PR 2 |
 | PR 5 the Hive-ark (Bloom) | later, after Bloom space |
