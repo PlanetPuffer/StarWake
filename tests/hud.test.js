@@ -269,7 +269,8 @@ test('a twist is tagged under the phase line while its sector lasts', () => {
   assert.equal(tag('bounty', [{ ace: 'VEX', alive: true }]), 'BOUNTY · VEX');
   assert.equal(tag('bounty', [{ ace: 'VEX', alive: false }]), '', 'down, but not by you: no bounty is due');
   assert.equal(tag('bounty'), '', 'a leg the ace was never due in (the orbit, after the space leg)');
-  assert.equal(twistTag({ twist: 'bounty', enemies: [], bounty: 300 }), 'BOUNTY PAID · +300 CREDITS', 'shot down: what it paid stays up, whatever message follows the kill');
+  assert.equal(twistTag({ twist: 'bounty', enemies: [], bounty: 316, acePaid: 300 }), 'BOUNTY PAID · +300 CREDITS', 'shot down: what it paid stays up, whatever message follows the kill');
+  assert.equal(twistTag({ twist: 'bounty', enemies: [], bounty: 16, acePaid: 0, aceDue: true }), 'BOUNTY', "a rogue's bounty is not the ace's");
 });
 
 test('a twist says what it does on arrival; an ambush says it with its wave', () => {

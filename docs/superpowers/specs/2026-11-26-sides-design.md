@@ -547,3 +547,73 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
     used but rarely. The Hegemony's, with room under the floor (1.017× with none), are tuned to about 3.5%, within
     the parity test's 5% but worth more than the Compact's: the owner's call (see the backlog). The curve has never modelled the modules (cloak, repair, overdrive, drone,
     flares), so the abilities are held to a standard the modules are not: see the backlog.
+
+### PR 3: territory on the route (§3)
+
+Numbers as above unless named here. My rulings, as the builder, are marked as such; nobody was there to ask.
+
+- **The map** (`src/sim/territory.js`). `TERRITORY_MAP`: yours 0.30, rival 1 0.25, rival 2 0.15, border 0.15, open
+  0.15, the same along the run. Filled in from your side: rival 1 is the first other playable side, rival 2 the
+  second. *(Ruling)* Until the Bloom holds territory a side has one rival, so rival 2's place is the rogues': a rival 2
+  slot is open space, and a border is the rival and the rogues (the brief's "today that is the rival plus rogues").
+  Unaligned you hold no territory: your slot is open space, and the rivals are the two playable sides. A card's draw
+  is always three numbers (slot, attacker, wing), so one card's never shifts another's. Each card's stream is
+  `hashSeed(seed, 'territory', sector, route)`; sector 1's `hashSeed(seed, 'territory', 1)`.
+- **Front line.** The wing is drawn per card, 2–4 (`FRONT_WING`), and named on it; it arrives as the patrol did, on
+  the first leg, through `wingArrival`, so it rolls for elites as a beacon's does (half as many, armed). Its wingmen
+  are your wing as it stands *(ruling)*: your side's worn paint with azure lights and rim, your class under the shield, but
+  not your refit's hull and shield edits (the wing system's stats, unchanged). The attacker is drawn from your playable rivals
+  (one today) and is the holder: the sector's boss, objectives and fenced ships fly for it. *(Ruling)* Waves are
+  `1 + FRONT_BASE + FRONT_STEP × wing` times a solo sector's (`FRONT_BASE` = 0.06, `FRONT_STEP` = 0.03), and the
+  field holds `FRONT_FIELD_BASE` = 1 more enemy over `MAX_ENEMIES` (8) and `FRONT_FIELD` = 1 more per wingman, so a
+  wing of four meets up to 13 at once (`MAX_FIELD`, which the HUD's edge arrows and the elites' wind-up rings are
+  sized for). Tuned against the wing as measured in the sim (see the harness below): a wing of two sits between the
+  kill-time ceiling and the gunned floor, so it needs the field more than the waves. Wing kills pay full points, no combo. +1 standing per front line cleared
+  (`frontsCleared` on the run; none for an assisted run).
+- **Front-line credits against a solo sector's** (the harness's credit model, sectors 3–12, both playable sides, the
+  front line against the same pilot's rival space): with refits ×1.05–1.11, stock ×0.97–1.03. The wing takes some kills you would have
+  chained into a combo, and the bigger waves make up for it. The test holds it within 0.8–1.2.
+- **Border.** *(Ruling)* A border opens from `BORDER_FROM` = 7; before it a border slot is rival 1's space. Measured:
+  a border's infighting draws darts and strafers off you, and the creatures the mix shift adds from sector 7 made the
+  step into sector 7 a wall (the step band). A border group flies for its second side with `BORDER_SHARE` = 0.3, drawn
+  group by group on its own fork (`'wave sides'`), and its field holds `BORDER_FIELD` = 3 more. Both were retuned as
+  main's creatures came to hunt (#153, #159): 2 more left the Compact's gunned floor at 0.86×, and at a third the
+  Compact's abilities sat at 0.898× there; 4 more, or a quarter, made the step from a front line of four into the
+  first border a wall (8.5%).
+- **Rogue raids.** *(Ruling)* From `RAID_FROM` = 2, with `RAID_ODDS` = 0.25 per sector and `OPEN_RAID_ODDS` = 0.6 in
+  open space, the rogues' own haunt (at 0.25 the Compact's gunned floor in open space sat at 0.89× once the creatures
+  came to hunt; a bigger raid everywhere broke the unaligned pilot's kill-time ceiling in Hegemony space), drawn on the fork
+  `'rogue raid'`: `RAID_SIZE` = 4 of plain rogues (by wave weight, from the sector's raider mix, no creatures) join
+  the end of the middle wave, warp in, and the HUD says "ROGUE RAID · A BOUNTY ON EVERY ROGUE" once. The ace of a
+  bounty twist is a rogue in any territory, with three rings.
+- **Rogue bounties.** *(Ruling)* `ROGUE_BOUNTY` plain 8, elite 24; `ROGUE_RINGS` plain 1, elite 2, ace 3, passed
+  to `planSideShip`'s `bounty`. Sized against the shop: a sector of open space (about twenty rogues) pays about one
+  warp-shop consumable, a plain rogue about a third of a credit chip. Paid in full whether you or your wing down it;
+  the ace keeps its `bountyFor` (half when the wing kills it, `WING_BOUNTY`). A fenced rogue or a rogue another side
+  kills pays nothing, and a fenced rogue (a boss's add, a caller's pack: it fights only you) wears no rings.
+  Rogue bounties go into `sim.bounty` and bank with the twists; `sim.acePaid` is the ace's share,
+  for the HUD's bounty tag. The summary row is "From twists and bounties".
+- **Deleted:** the Allied patrol twist (its id, reward, draw stream, `PATROL_WING`, card cut line, HUD note,
+  tests), `rivalSide` and the `'raider side'` fork. A sim with no territory is the rogues'. The debug Y key's side
+  choice was already gone in PR 2; Y now cycles the sector's territory.
+- **The harness** (`tests/curvekit.js`): `sectorWaves` takes a territory and gives each group its side; infighting
+  counts every other side's toughness share and a front line's wing, each wingman beside you `WING_PRESENCE` = 0.97 of
+  the time; the wing's guns land `WING_FIRE` = 0.16 of a wingman's full damage, grown by `wingGrowth`. Both are
+  measured in the sim (a plain wing of three, both playable sides, sectors 4, 8 and 12, five seeds, the wave phase:
+  landed 0.14–0.17, alive 0.95–1), not guessed; the first build's 0.5 was a guess three times too generous, found
+  by the second review. The player's own damage is modelled as all landing, so the wing reads a little weaker beside
+  you than it is; the field is `MAX_ENEMIES + fieldRoom`; raids are in. Bands are
+  measured for the unaligned pilot, the Compact and the Hegemony in every territory each can draw (front lines with
+  wings of 2 and 4, rival 1, rival 2, border, open), a border from `BORDER_FROM`; the side gear and the side
+  abilities (rebased onto #155) are held in every territory too. No band was loosened.
+- **Measured at sector 12** (× the reference, rebased onto #153 to #159): the worst kill time, unaligned in Hegemony
+  space, 1.99 (attrition 1.45); the worst front lines, Compact against the Hegemony, kill time 1.99 with a wing of
+  two or four (gunned 0.948 and 0.947). The lowest gunned floors: Compact in Hegemony space 0.914, in open space
+  0.916, in a border 0.919; with its abilities fitted, in a border 0.907. PR 2's note (0.893 for a Compact on plain
+  pulse blasters against rogues) holds the 0.9 floor now that rogues raid.
+- **The mix earns its place** (the owner's 2.5%, #153): 3.57% as the band measures it (no territory). With
+  territory's mix, each kind at its map odds (a front line's wing at three): unaligned 4.5%, Compact 7.4%, Hegemony
+  5.8%; every kind alone holds 2.5% too, the least the Hegemony in Compact space (2.8%) and the unaligned pilot in
+  Hegemony space (2.9%). The band was not loosened; the map figures are a diagnostic in the test.
+- **Refit parity over the territory map**: Compact ×1.141, Hegemony ×1.025, about a 12% edge. Against the rogue
+  reference parity holds (×1.116, ×1.097). It stands until the Bloom holds territory; see the backlog.

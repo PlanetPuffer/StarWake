@@ -4,28 +4,43 @@
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { BOSS_NAMES, scoreText, signedText } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
+import { SIDES } from '../sim/sides.js';
 import { ITEMS } from '../sim/arsenal.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
 
-/**
- * What a card's twist pays, as its reward line (kind 'reward'), or takes, with a minus (kind 'cut', so it does not
- * wear a gain's look); null for no such line.
- */
+/** What a card's twist pays, as its reward line; null for no such line. */
 function rewardLine(twist, sector) {
   if (twist === 'bounty') return { kind: 'reward', text: `REWARD · ${bountyFor(sector)} CREDIT BOUNTY` };
   const { reward } = TWISTS[twist];
-  return reward !== 0 ? { kind: reward < 0 ? 'cut' : 'reward', text: `REWARD · ${signedText(reward)}% CREDITS` } : null;
+  return reward !== 0 ? { kind: 'reward', text: `REWARD · ${signedText(reward)}% CREDITS` } : null;
+}
+
+/** A side's name on a card: the short name, or the rogues. */
+const sideName = (side) => (side === 'rogue' ? 'ROGUES' : SIDES[side].short.toUpperCase());
+
+/**
+ * Who holds a card's sector (see territory.js), as its lines: your front line (kind 'front') with its attacker and
+ * wing (kind 'attacker'), or a rival's space, a border's two sides or open space (kind 'territory').
+ */
+function holderLines({ kind, sides, wing }) {
+  if (kind === 'yours') {
+    return [{ kind: 'front', text: 'FRONT LINE · YOUR SPACE' }, { kind: 'attacker', text: `${sideName(sides[0])} ATTACKS · ${wing} WINGMEN` }];
+  }
+  const text = kind === 'rival' ? `${sideName(sides[0])} SPACE · SOLO` : kind === 'border' ? `BORDER · ${sides.map(sideName).join(' AND ')}` : 'OPEN SPACE · ROGUES';
+  return [{ kind: 'territory', text }];
 }
 
 /**
- * A card's lines for sector `sector`, one per thing it tells: its environment, its planet (a planet sector only), its
- * boss, and its twist and what the twist pays or takes (a twisted card only; a salvage field pays nothing more).
+ * A card's lines for sector `sector`, one per thing it tells: who holds it, its environment, its planet (a planet
+ * sector only), its boss, and its twist and what the twist pays (a twisted card only; a salvage field pays nothing
+ * more).
  */
 export function cardLines(card, sector) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
+    ...holderLines(card.territory),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
     { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },

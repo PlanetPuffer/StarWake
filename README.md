@@ -69,8 +69,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   **warp gate** opens, marked on the HUD. Your hull carries over, with 20%
   repaired by the jump (30% in the Wayfarer).
 - Through the gate you are in the **warp tunnel**, and the **route screen**
-  offers the next sector's cards: each names its environment, its planet if it
-  is a planet sector, and its boss. Click one or press its number; the screen
+  offers the next sector's cards: each names who holds the sector, its
+  environment, its planet if it is a planet sector, and its boss. Click one or press its number; the screen
   waits, so take a break there. Beside the cards the **warp shop** offers
   three consumables at 1.25× the hangar's price: click one (or Tab to it and
   press Enter) to buy it straight into your carry, under its cap of 3 or into
@@ -79,6 +79,19 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   but didn't use goes to your stock. A **planet sector** says so on arrival and
   marks its planet from the start, dimmed until its one wave is down; then
   dive into the atmosphere to fight on the surface.
+- Flying for a side (the Compact or the Hegemony), each card says who holds
+  its sector. **Your space** is a front line: two to four wingmen of your side
+  fly the whole sector with you, down to its surface and back, against bigger
+  waves of the rival named on the card; their kills pay their full points, and
+  a cleared front line earns a point of standing more. **A rival's space** is
+  yours alone against its waves; **a border** (from sector 7) brings both
+  rivals, who fight each other as well as you; **open space** is rogues and the
+  field's creatures. From sector 2 about one sector in four (three in five in
+  open space) has a **rogue
+  raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
+  or your wing shoot down pays a small bounty, shown by the red rings on its
+  hull: one ring for 8 credits, two on an elite for 24. Unaligned you hold no
+  space: your cards are rival space, borders and open space.
 - From sector 2 about half the cards carry a **twist**, named on the card with
   what it pays, so you can take it or steer round it. An **ion storm** halves
   your shield recharge (+40% credits if you clear the sector); an **elite
@@ -89,7 +102,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   flares that fly out to meet your missiles, repair or overdrive (+35%); an
   **ambush** skips the quiet arrival and brings the first wave in from both
   sides at once (+25%); a **bounty** sends a named ace with four times the hull,
-  a stronger kit and a bulwark or nova shield, marked in red, that pays 100
+  a stronger kit and a bulwark or nova shield, a rogue marked in red, that pays 100
   credits plus 100 per sector when you shoot it down. From sector 4 any
   wave may also bring one lone elite (more often each sector, up to 60% of
   waves from sector 7), named as it arrives; from sector 7 a wave with one
@@ -98,10 +111,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   chevron marks one locking onto you, and each drops a credit chip (and 1 time
   in 3 a consumable) and scores double (an ace triple); a **salvage field**
   doubles the drops, consumables included, and drifts salvage in toward you
-  (one piece in six a consumable); an **Allied patrol** sends two wingmen
-  (or one elite; below) to fly the whole sector with you, down to its surface and back with
-  the hull they had, and takes a cut for it (−30% credits if you clear the
-  sector). The twist is tagged under the wave line,
+  (one piece in six a consumable). The twist is tagged under the wave line,
   and the run summary shows what twists paid.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore
@@ -164,8 +174,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   out first counts as safe; if it is lost, you lose only the pay. It has an
   azure box and hull bar on the HUD, an edge arrow at any range, a roster
   line with its seconds to the jump, and a square on the radar.
-- Sometimes allies arrive as one **elite wingman** in place of two, a beacon's
-  or a patrol's (one time in four in sector 1, one in two from sector 6). It
+- Sometimes allies arrive as **elite wingmen**, half as many (one in place of
+  two, two in place of three or four), a beacon's or a front line's (one time in four in sector 1, one in two from sector 6). It
   carries a kit from your own roster (a primary, a secondary, a module and a
   shield at one level, never the cloak or the drone), shows that hardware on
   its ship, and fights it at the enemy it is on as enemy elites fight theirs
@@ -297,7 +307,7 @@ missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pu
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
-environment type, `T` rebuild this sector with the next twist (then none), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
+environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector with the next territory (front line, rival space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
 carry (what is left banks with the run), `Shift+B` call a beacon wing without

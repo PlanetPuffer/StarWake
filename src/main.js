@@ -14,7 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
-import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
+import { createSim, ARRIVE_TIME, BOSS_DELAY } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -32,8 +32,10 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, RAID_TEXT, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
+import { SIDE_IDS } from './sim/sides.js';
+import { fillTerritory } from './sim/territory.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -85,7 +87,8 @@ const DEBUG_KEYS = [
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
-  ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, allied patrol, none)'],
+  ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
+  ['Y', 'Rebuild this sector with the next territory (front line, rival space, border, open space)'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
@@ -225,7 +228,8 @@ function route(ev) {
       hud.message(waveText(ev), 2);
       audio.waveHorn();
       break;
-    case 'bounty': hud.message(bountyText(ev), 2.5); break;
+    case 'bounty': hud.message(bountyText(ev), ev.name ? 2.5 : 1.2); break; // a rogue's is small change, said briefly
+    case 'rogueRaid': hud.message(RAID_TEXT, 2.5); break;
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landing': hud.message('LANDING', GLIDE_TIME); break;
@@ -645,7 +649,7 @@ function spawnAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(SPAWN_AHEAD).add(p.flight.position);
-  if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+  if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
 }
 
 // With Shift; plain 1–3 pick a secondary.
@@ -660,7 +664,7 @@ function spawnBossAhead(role) {
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
   if (sim.spawnBoss(at, role)) return;
-  hud.message(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+  hud.message(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
 }
 
 /**
@@ -746,6 +750,25 @@ function debugTwist() {
   run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
   if (!run.twist) hud.message('NO TWIST', 1.5);
+}
+
+/** The territories debug key Y cycles through (see debugTerritory): their map slots. */
+const DEBUG_SLOTS = Object.freeze(['yours', 'rival1', 'border', 'open']);
+
+/**
+ * Debug: this sector again from its space leg, as the run entered it, held by the next of DEBUG_SLOTS filled in for
+ * the run's side (a front line against your first rival, with a wing of three; see territory.js); says which. Marks
+ * the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ */
+function debugTerritory() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  const front = { attacker: SIDE_IDS.find((id) => id !== run.side), wing: 3 };
+  const kinds = DEBUG_SLOTS.map((slot) => fillTerritory(slot, run.side, front));
+  const next = kinds.findIndex((t, i) => i > kinds.findIndex((u) => u.kind === run.territory.kind) && t.kind !== run.territory.kind);
+  run = restartSector(run, { territory: kinds[next === -1 ? 0 : next] }); // unaligned, "yours" fills as open space
+  buildSector();
+  hud.message(run.territory.kind === 'yours' ? 'FRONT LINE' : run.territory.kind.toUpperCase(), 1.5);
 }
 
 /**
@@ -840,6 +863,9 @@ function debugKey(e) {
       break;
     case 'KeyT':
       debugTwist();
+      break;
+    case 'KeyY':
+      debugTerritory();
       break;
     case 'KeyO':
       debugArena();

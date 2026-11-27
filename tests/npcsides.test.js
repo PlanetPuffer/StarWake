@@ -1,8 +1,7 @@
 // Sides in the sim (the sides design, §2): the NPC sides, who fights whom, each side's fire and its lean on its roles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRng } from '../src/core/rng.js';
-import { SHIELD_SHARE, SIDE_IDS, classFor, fireKind, hostile, leanRole, rivalSide } from '../src/sim/sides.js';
+import { SHIELD_SHARE, SIDE_IDS, classFor, fireKind, hostile, leanRole } from '../src/sim/sides.js';
 import { KINDS, WEAPON_KINDS, layerHits, multiplier } from '../src/sim/matchups.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
@@ -47,17 +46,6 @@ test('your class under the shield: Compact light, Hegemony armoured, none unalig
   assert.equal(classFor('compact'), 'light');
   assert.equal(classFor('hegemony'), 'armoured');
   assert.equal(classFor(null), null);
-});
-
-test("a sector's raiders are one rival human side: never yours, either for an unaligned pilot", () => {
-  for (const side of SIDE_IDS) {
-    for (let seed = 0; seed < 40; seed++) {
-      const r = rivalSide(createRng(seed), side);
-      assert.ok(SIDE_IDS.includes(r) && r !== side, `${side}: ${r}`);
-    }
-  }
-  const drawn = new Set(Array.from({ length: 40 }, (_, seed) => rivalSide(createRng(seed), null)));
-  assert.deepEqual([...drawn].sort(), ['compact', 'hegemony']);
 });
 
 test("acid joins the kinds: strong on shields, even on light ships and structures, weak on armour and creatures", () => {

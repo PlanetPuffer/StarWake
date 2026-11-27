@@ -203,11 +203,6 @@ it), and add new deferred findings here in the PR that defers them.
   radar's own update measured 0.03–0.07 ms a frame. A check on a visible window in a missile-heavy fight is still
   to make.
 
-## Allies, part 3
-
-- Not checked in the browser: the patrol's arrival line, its HUD tag, and its wingmen coming down to a surface (the
-  card's cut line wears the danger colour).
-
 ## Toughness cut
 
 - Not checked in play: the new hulls against the owner's own feel, an elite one (about twice the hits) and a shut
@@ -722,3 +717,41 @@ it), and add new deferred findings here in the PR that defers them.
 - Adjacent cleanup: ai.js `visible` and `goalOf` each restate `preyShip`'s rule ("its side quarry, else you if it may
   come for you"); they could call it.
 - Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
+
+
+## Sides, PR 3 (territory on the route)
+
+- Owner to look at the route cards' territory lines and the front line on the bench build. Not checked in a browser
+  in the PR. Steps: launch a run for the Compact, warp once and read the cards (a front line's two lines, a rival's
+  space, open space); press `Y` in a sector to cycle front line, rival space, border and open space, and check the
+  wing's arrival note, the rogue rings and the "ROGUE BOUNTY" message. Press `P` in a front line with a wing of four
+  (up to 13 enemies) and in a border (up to 11) and compare the frame rate with a solo sector.
+- The Compact's refit edge over the territory map: ×1.141 against the Hegemony's ×1.025 at sector 12. Re-measure when
+  the Bloom holds territory.
+- The mix shift's gain (the owner's 2.5% band, #153) is 3.57% as the band measures it and 4.5–7.4% over the
+  territory map; the least in one kind alone is 2.8% (the Hegemony in Compact space). The test pins only the first.
+- The Compact's side abilities have little room on the gunned floor in a border (0.907×), as in Hegemony space
+  (0.902–0.906×): a further easing from main moves them under it.
+- The harness models a front line's wing as `WING_FIRE` = 0.16 of a wingman's guns landing and `WING_PRESENCE` =
+  0.97 drawing quarry fire, both measured once in the sim by a probe with the world's `hurt` instrumented (not kept:
+  the sim has no hook for it). No test pins them; re-measure if the wing's AI or guns change. It does not model the
+  wing's elite roll. The front line's credits are the harness's model (a stock
+  pilot banks ×0.97–1.03 of a solo sector's), not measured in play.
+- A border before sector 7 is rival 1's space (`BORDER_FROM`), so an early run never sees one. Revisit once the mix
+  shift's creatures no longer make its sector-7 step a wall.
+- The step band (1.08×) is checked within each kind of territory and into the first border, not from one kind to
+  another: a route from one kind at sector s − 1 to another at s steps up to 1.23× (unaligned at sector 7) and 1.18×
+  (either side at sector 8) in maxed attrition. PR 2 did not check steps across pairings either. The owner's call
+  whether a route's change of territory should count as a wall.
+- Unaligned, rival 1 is the Compact (SIDE_IDS order), so Compact space is the more common rival's (0.25, 0.40
+  before sector 7) against the Hegemony's 0.15. The owner's call whether an unaligned pilot's rivals should be drawn.
+- The wingmen of a front line carry your class but not your refit's hull and shield edits (the wing system's stats).
+- A raid is plain rogues only; an elite raid (two rings) and raids on a surface leg are not built.
+- A front line's field room (a ship more a wingman) holds on its surface leg too, so up to 8 + wing fliers may fly
+  there; the harness measures only space waves. Measure the surface, or keep the room to space.
+- The HUD has one message slot: in open space or a raid each rogue's "ROGUE BOUNTY · +8 CREDITS" (1.2 s) can cut short
+  the raid's message, an ace's bounty message or a wave's text. Not checked in a browser. A kill-feed line, or no
+  message for a plain rogue's bounty, would fix it.
+- A front line's card names the wing it draws ("3 WINGMEN"); an elite arrival brings half as many, armed, and the card
+  does not say so (it cannot know before the sector). The owner's call whether the card should hint at it.
+

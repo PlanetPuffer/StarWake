@@ -119,6 +119,16 @@ function until(sim, actors, root, hold, done, seconds, t0 = 0) {
   return t;
 }
 
+test('there is a wind-up ring for every enemy the biggest field holds (MAX_FIELD)', async () => {
+  const { MAX_FIELD } = await import('../src/sim/world.js');
+  const root = new THREE.Group();
+  const actors = createActors(arena(), root);
+  let n = 0;
+  root.traverse((o) => { if (o.name === 'empWindRing') n++; });
+  assert.ok(n >= MAX_FIELD, `${n} rings for ${MAX_FIELD}`);
+  actors.dispose();
+});
+
 test("an elite's EMP wind-up ring is drawn on the elite as it moves, grows toward its reach, and goes if the elite dies mid-wind", () => {
   const sim = arena();
   const root = new THREE.Group();

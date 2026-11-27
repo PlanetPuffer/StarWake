@@ -26,6 +26,29 @@ All notable changes to Starwake are recorded here. The format follows
   your wingmen included. A raider a creature kills pays you nothing. A boss's
   brood and a ground hive's spores still come only for you, and a pulse drone's
   or a boss's shock ring still hurts only you.
+
+- **Territory on the route: each card says who holds its sector** (the sides design, §3). Flying for a side, a
+  card is your space, a rival's, a border or open space, drawn from the run seed and the route on a stream of its
+  own, so the rest of the card is as it was.
+  - **Your space is a front line** ("FRONT LINE · YOUR SPACE", then "HEGEMONY ATTACKS · 3 WINGMEN"): two to
+    four wingmen of your side fly the whole sector with you (or half as many elites), down to its surface and back,
+    against waves 6% larger and 3% more for each wingman, with room on the field for them. The wing's kills pay their full
+    points (no combo), not a quarter, and a cleared front line earns a point of standing more.
+  - **A rival's space** is a solo sector against its waves. **A border** (from sector 7) brings both your rivals'
+    waves, who fight each other as well as you; with one rival (the sides so far) its second side is the rogues'.
+    **Open space** is rogues and the field's creatures. Unaligned you hold no space: your cards are the other three.
+  - **Rogue raids.** From sector 2 about one sector in four (three in five in open space) has a rogue raid: four plain rogues warp in at the end
+    of its middle wave ("ROGUE RAID · A BOUNTY ON EVERY ROGUE") and go for everyone.
+  - **Every rogue carries a bounty**, shown by the red rings on its hull: a rogue you or your wing shoot down pays 8
+    credits (one ring), an elite 24 (two). A bounty twist's ace is a rogue now, with three rings, and still pays its
+    bounty. A rogue another side kills pays nothing. Rogue bounties bank with the twists' pay, and the run summary's
+    "From twists" row is now "From twists and bounties".
+  - A sector no one holds (a sim with no territory) is the rogues'; before, its raiders were a rival side drawn
+    from the sector's seed.
+  - Debug key `Y` rebuilds this sector with the next territory (front line, rival space, border, open space).
+- **The Allied patrol twist is gone.** The front line takes its place: no card draws it, its −30% cut is gone with
+  it, and the twists are the five. A given seed's route twists, territories and waves change.
+
 - **Waves from sector 5 can bring a pulse drone,** in place of a few rammers
   and snipers. Sectors 1 to 4 are as they were; a given seed's waves from sector
   5 on change.

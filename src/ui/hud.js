@@ -20,17 +20,17 @@ import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } fr
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
-import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
+import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
 import { ABILITY_KEY, MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
+import { SIDES } from '../sim/sides.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
-import { SIDES } from '../sim/sides.js';
 import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { approachOf } from '../sim/landing.js';
@@ -50,10 +50,11 @@ export function dangerous(e) {
 export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
 
 /**
- * Edge arrows in the pool: one for every flier the field can hold, MAX_ENEMIES of room, the fins of MAX_SHOALS full
- * shoals beyond the room they take, the hostile satellite, and a boss's parts flying free (outside that room).
+ * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
+ * of MAX_SHOALS full shoals beyond the room they take, the hostile satellite, and a boss's parts flying free
+ * (outside that room).
  */
-export const ARROWS = MAX_ENEMIES + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES + MOST_FREE_PARTS;
+export const ARROWS = MAX_FIELD + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES + MOST_FREE_PARTS;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -390,9 +391,18 @@ export function placeLabel(sim) {
  */
 export function arrivalText(sim) {
   const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
-  const note = twistNote(sim.twist, sim.wing);
-  return note ? `${line}
-${note}` : line;
+  return [line, frontNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
+}
+
+/**
+ * A front line's note (your territory, see territory.js), '' anywhere else: who attacks, and the wing that flies with
+ * you (from `sim.wing`, leaving out a beacon's), its elites said so (see planWing).
+ */
+export function frontNote(sim) {
+  if (sim.territory?.kind !== 'yours') return '';
+  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
+  const flies = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
+  return `FRONT LINE · THE ${SIDES[sim.territory.sides[0]].short.toUpperCase()} ATTACKS${n > 0 ? ` · ${flies}` : ''}`;
 }
 
 const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;
@@ -421,14 +431,14 @@ export function bayLine(sim) {
 /**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
  * name while its ace is due and the ace by name while it flies, what it paid once you shot it down (so that stays up
- * whatever message follows the kill) and nothing once it is gone otherwise or in a leg it never flew in, and a
- * salvage field's name alone (its help is its reward).
+ * whatever message follows the kill, a rogue's bounty not counted) and nothing once it is gone otherwise or in a leg
+ * it never flew in, and a salvage field's name alone (its help is its reward).
  */
 export function twistTag(sim) {
   const t = sim.twist;
   if (!t) return '';
   if (t === 'bounty') {
-    if (sim.bounty > 0) return `BOUNTY PAID · +${sim.bounty} CREDITS`;
+    if (sim.acePaid > 0) return `BOUNTY PAID · +${sim.acePaid} CREDITS`;
     const ace = liveAce(sim);
     return ace ? `BOUNTY · ${ace.ace}` : sim.aceDue ? 'BOUNTY' : '';
   }
@@ -509,16 +519,14 @@ export function kitLine(ship) {
 
 /**
  * What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with
- * none). A patrol says what came (from `wing`, the sim's, leaving out a beacon's): its two wingmen, or the one elite in
- * their place (see planWing).
+ * none).
  */
-export function twistNote(twist, wing = []) {
+export function twistNote(twist) {
   switch (twist) {
     case 'ion': return 'ION STORM · SHIELDS RECHARGE AT HALF RATE';
     case 'elite': return `ELITE WAVE AHEAD · ${pct('elite')} CREDITS IF CLEARED`;
     case 'bounty': return 'BOUNTY · AN ACE FLIES WITH THE ENEMY';
     case 'salvage': return 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN';
-    case 'patrol': return wing.some((w) => w.kit && !w.beacon) ? 'ALLIED PATROL · AN ELITE WINGMAN FLIES WITH YOU' : 'ALLIED PATROL · TWO WINGMEN FLY WITH YOU';
     default: return '';
   }
 }
@@ -532,8 +540,11 @@ export function waveText(ev) {
 /** The message as a lone elite arrives (an eliteArrive event): ELITE and its role's name. */
 export const eliteText = (ev) => `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`;
 
-/** The message as a bounty's ace falls (a bounty event). */
-export const bountyText = (ev) => `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`;
+/** The message as a bounty is paid (a bounty event): a bounty's ace by name, or a rogue's. */
+export const bountyText = (ev) => (ev.name ? `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS` : `ROGUE BOUNTY · +${ev.credits} CREDITS`);
+
+/** The message as a rogue raid jumps in (a rogueRaid event). */
+export const RAID_TEXT = 'ROGUE RAID · A BOUNTY ON EVERY ROGUE';
 
 /** The descent planet's label until its wave is down. */
 export const DESCENT_SHUT = 'OPENS AFTER THE WAVE';
@@ -1050,7 +1061,7 @@ export function createHud(root) {
       if (c) { steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y); }
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
-      // and has shown itself (a dormant mimic has not), as many as the pool holds: MAX_ENEMIES and the sector's
+      // and has shown itself (a dormant mimic has not), as many as the pool holds: the field's room and the sector's
       // hostile satellite, which counts outside them, and the fins beyond the room their shoals take (a jelly's brood
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.

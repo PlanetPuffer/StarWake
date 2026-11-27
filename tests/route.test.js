@@ -31,7 +31,8 @@ globalThis.document = { createElement: (tag) => new FakeElement(tag), createElem
 const { createRouteScreen } = await import('../src/ui/route.js');
 const { ROUTE_DELAY } = await import('../src/ui/routemodel.js');
 
-const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, ...over });
+const OPEN = { kind: 'open', sides: ['rogue'], wing: 0 };
+const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: OPEN, ...over });
 const shop = (reasons) => ({
   wallet: { bank: 500, run: 0, total: 500 },
   offers: Object.entries(reasons).map(([id, reason]) => ({ id, price: 190, held: 0, reason })),
@@ -47,10 +48,11 @@ function shown(cards, reasons) {
   return { root, screen, bought, offers: root.all('route-offer') };
 }
 
-test('every kind of card line is drawn with its icon, a cut as a line of its own kind', () => {
-  const { root } = shown([card(0, { twist: 'patrol' }), card(1, { twist: 'ion', planet: true, biome: 'ocean' })], {});
+test("every kind of card line is drawn with its icon, a front line's and its attacker's as lines of their own kinds", () => {
+  const front = { kind: 'yours', sides: ['hegemony'], wing: 3 };
+  const { root } = shown([card(0, { territory: front }), card(1, { twist: 'ion', planet: true, biome: 'ocean' })], {});
   const lines = root.all('route-line');
-  assert.deepEqual(lines.map((l) => l.dataset.kind), ['environment', 'boss', 'twist', 'cut', 'environment', 'planet', 'boss', 'twist', 'reward']);
+  assert.deepEqual(lines.map((l) => l.dataset.kind), ['front', 'attacker', 'environment', 'boss', 'territory', 'environment', 'planet', 'boss', 'twist', 'reward']);
   for (const l of lines) assert.equal(l.children[0].tag, 'svg', `${l.dataset.kind} has its icon`);
 });
 

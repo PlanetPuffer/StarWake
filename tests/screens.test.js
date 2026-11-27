@@ -43,7 +43,7 @@ test('the run summary lists the score, best, sectors, kills and the credits with
 });
 
 test('credits from twists show when a twist paid any', () => {
-  assert.deepEqual(summaryRows(summary({ credits: 744, fromTwists: 90 })).slice(-2), [['From chips', '+20'], ['From twists', '+90']]);
+  assert.deepEqual(summaryRows(summary({ credits: 744, fromTwists: 90 })).slice(-2), [['From chips', '+20'], ['From twists and bounties', '+90']]);
 });
 
 test('what the warp shop was paid shows when anything was, and a run that spent more than it earned shows a minus', () => {
@@ -52,7 +52,7 @@ test('what the warp shop was paid shows when anything was, and a run that spent 
     ['From score', '+434'],
     ['From sectors', '+200'],
     ['From chips', '+20'],
-    ['From twists', '+90'],
+    ['From twists and bounties', '+90'],
     ['Warp shop', '−470'],
   ]);
   assert.deepEqual(summaryRows(summary({ credits: -346, spent: 1000 }))[4], ['Credits earned', '−346']);

@@ -25,9 +25,9 @@ const card = { index: 0, sectorSeed: 9, environment: 'nebula', planet: false, bi
 // ---- The twists and what they pay ----
 
 test('the twists and their rewards', () => {
-  assert.deepEqual(TWIST_IDS, ['ion', 'elite', 'bounty', 'salvage', 'ambush', 'patrol']);
-  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].name), ['ION STORM', 'ELITE WAVE', 'BOUNTY', 'SALVAGE FIELD', 'AMBUSH', 'ALLIED PATROL']);
-  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].reward), [40, 35, 0, 0, 25, -30]); // whole percents; the patrol's is a cut
+  assert.deepEqual(TWIST_IDS, ['ion', 'elite', 'bounty', 'salvage', 'ambush']);
+  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].name), ['ION STORM', 'ELITE WAVE', 'BOUNTY', 'SALVAGE FIELD', 'AMBUSH']);
+  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].reward), [40, 35, 0, 0, 25]); // whole percents
 });
 
 test("a reward multiplies the sector's credits", () => {
@@ -37,7 +37,7 @@ test("a reward multiplies the sector's credits", () => {
   // Whole: 35% of 180 is 63 (0.35 * 180 in floating point is 62.99…, which floored to 62).
   assert.equal(twistReward('elite', 180), 63);
   for (const id of TWIST_IDS) for (let credits = 0; credits <= 2000; credits++) { // an exact share pays exactly
-    const share = TWISTS[id].reward * credits + 0; // + 0: a cut's −30 × 0 is −0, and a cut of nothing pays a plain 0
+    const share = TWISTS[id].reward * credits;
     if (share % 100 === 0) assert.equal(twistReward(id, credits) * 100, share);
   }
   assert.equal(twistReward(null, 600), 0);

@@ -171,7 +171,9 @@ test('it wards only ships it can keep up with: never a dart, strafer or shield d
 
 test('in real waves it keeps its ward inside its wave most of the time', () => {
   let warded = 0, covered = 0;
-  for (let seed = 1; seed <= 12; seed++) {
+  // Forty seeds, as a drone wards in a few of them: twelve held one sector's drone, which a change of its wave's side
+  // (territory, §3: a sector no one holds is the rogues') moved from 83% to 71%. Over forty it is 84%.
+  for (let seed = 1; seed <= 40; seed++) {
     const sim = createSim({ seed, environment: 'belt', sector: { number: 6, boss: 'carrier' }, tuning: TUNING_DEFAULTS });
     sim.invincible = true;
     for (let i = 0; i < 60 / DT; i++) {
