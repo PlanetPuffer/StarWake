@@ -66,6 +66,12 @@ test('the boss, its parts and a ground target keep their own look: no side mark'
   assert.equal(markOf(gun, sim), null);
 });
 
+test('a part riding a ground target keeps its own look, as its host does', () => {
+  const sim = field('compact', 'hegemony');
+  const host = { side: 'hegemony', grounded: true, mount: null };
+  assert.equal(markOf({ side: 'hegemony', grounded: false, mount: { host, free: false } }, sim), null);
+});
+
 test('a part riding any other ship wears its host’s mark', () => {
   const sim = field('compact', 'hegemony');
   const host = spawn(sim, 'dart', 'rogue');

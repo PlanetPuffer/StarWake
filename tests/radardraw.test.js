@@ -146,3 +146,16 @@ test('the legend is rewritten only when the sides present change', () => {
   frame();
   assert.equal(label.textContent, 'TOUCHED', 'the same sides: nothing written');
 });
+
+test('the legend is rewritten when only your side changes: your wing under its new name', () => {
+  const { sim, legend, frame } = drawn([], []);
+  sim.enemies = [ship(0, -200, 'rogue')];
+  sim.wing.push(ship(0, -100, 'compact'));
+  sim.player.side = 'compact';
+  frame();
+  assert.deepEqual(rows(legend).map((r) => r[0]), ['COMPACT', 'ROGUES']);
+  sim.wing[0].side = 'hegemony';
+  sim.player.side = 'hegemony';
+  frame();
+  assert.deepEqual(rows(legend).map((r) => r[0]), ['HEGEMONY', 'ROGUES']);
+});

@@ -149,6 +149,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* The radar, at the top of the gauges' column: your ship's plane, forward up; each ship in its side's mark (see
    sidemarks.js), its legend beside the disc, bottom-aligned with it. */
 .radar-box { display: flex; align-items: flex-end; gap: 8px; }
+/* A narrow window: the column (40vw) has no room for the legend beside the disc, so it sits above it, clear of the bay. */
+@media (max-width: 580px) { .radar-box { flex-direction: column-reverse; align-items: flex-start; gap: 4px; } }
 .radar { flex: none; width: clamp(80px, min(20vh, 36vw), 140px); height: auto; aspect-ratio: 1; overflow: visible; }
 .radar-disc { fill: rgba(4, 12, 24, 0.55); stroke: var(--hud-dim); stroke-width: 1.5; }
 .radar-ring { fill: none; stroke: rgba(159, 226, 255, 0.14); stroke-width: 1; }

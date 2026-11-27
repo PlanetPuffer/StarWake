@@ -41,13 +41,15 @@ title backdrop) sees every NPC side in its own colour; their own wingmen (side `
 hexes by a script (the builder's scratchpad, not shipped). Each mark against each `TYPE_COLORS` entry, the pickup
 colours, the missile flame, the HUD's danger red, cyan, gate cyan and amber, and every other mark:
 
-- Nearest type colour to each mark: ally → violet 22.2; Compact → pale gold 27.0; Hegemony → orange 16.5 (its chroma
-  31 against orange's 90: a dusty bronze beside a hot orange); the Bloom → green 21.2; rogues → pale gold 14.3 (and the
+- Nearest type colour to each mark (and, where nearer, the nearest pickup colour): ally → violet 22.2 (the
+  consumable's violet 20.3); Compact → pale gold 27.0; Hegemony → orange 16.5 (its chroma
+  31 against orange's 90: a dusty bronze beside a hot orange); the Bloom → green 21.2 (the hull patch's green 17.6); rogues → pale gold 14.3 (and the
   credit chip's gold 11.6, the closest pair of all; the × beside the drop's + and the boss's large diamond keeps them
   apart by shape).
-- Between the marks, every pair is at least ΔE₀₀ 29.9 apart, and none depends on hue alone: every pair differs by at
-  least 10 in lightness or at least 20 in chroma (the nearest in lightness, Compact and rogues, 2 apart, differ by 83 in
-  chroma: white against saturated yellow).
+- Between the marks, every pair is at least ΔE₀₀ 29.9 apart, and none depends on hue alone: every pair but one
+  differs by at least 10 in lightness or at least 20 in chroma (the nearest in lightness, Compact and rogues, 2.5
+  apart, differ by 83 in chroma: white against saturated yellow). The one short of both, the Hegemony and the Bloom,
+  differs by 6.5 in lightness and 19.8 in chroma, is ΔE₀₀ 46.8 apart, and is a triangle against a narrow diamond.
 - Hazard yellow as the rogues' paint draws it (`#ffd23a`) was 3.1 from the credit chip's gold: too close on a radar of
   drops, so the mark is the lemon `#fff020`. The Bloom's mark is darker than the creature glow (`#40ffd8`, lightness
   91) so it sits apart from the Compact's white and the rogues' yellow in lightness too.
@@ -110,5 +112,16 @@ and a rotated triangle or diamond no longer reads as its side; the radar and its
   ink outline (its class wins over the danger outline).
 - **The role tests** that asserted "a dot in its glow" on the radar (buzzsaw, scavenger, pulse drone) now assert the
   ship's side mark: the owner's new rule supersedes the radar design's flame colour for ships.
-- **Not checked in a browser:** the legend's place beside the disc at small windows, the glyph sizes, and how the red
-  outline reads on each side's arrow. A backlog line asks the owner to look on the bench build.
+- **From the review** (a fresh reviewer read the branch against this document):
+  - **The legend sits above the disc on a narrow window** (under 580 px wide). Beside the disc it overflowed the
+    gauges' column (`min(300px, 40vw)`): at 375 px wide the box was about 225 px in a 150 px column, reaching the
+    bay. Above 580 px the column holds the disc (at most 140 px), the gap and the 84 px legend.
+  - **A part riding a ground target keeps its host's own look** (`markOf` asks whether the owner is grounded, not
+    only the ship), as the ruling on ground targets says; no role does this today.
+  - **The legend's bit comes from the mark `markOf` returns**, so the two cannot drift apart.
+  - **Rulings made explicit:** a boss's free part, a Prism shard or a scanned ground gun has no mark, so its edge
+    arrow is the amber one and, about to hurt you, now outlined red rather than filled red (the boss's own arrow is
+    unchanged). A boss's fighters and a relay's pack are ships of the holder's side flying in the sector: they wear
+    its mark and count in the legend, though fenced to fight only you; the boss ruling is for the one boss.
+- **Not checked in a browser:** the legend's place beside the disc (and above it on a narrow window), the glyph sizes,
+  and how the red outline reads on each side's arrow. A backlog line asks the owner to look on the bench build.

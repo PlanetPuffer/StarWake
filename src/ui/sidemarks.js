@@ -23,6 +23,7 @@ export const SIDE_MARKS = Object.freeze({
 /** The marks in the legend's order, yours first; a mark's bit in sidesPresent's mask is its index here. */
 export const MARK_ORDER = Object.freeze(['ally', 'compact', 'hegemony', 'bloom', 'rogue']);
 const BIT = Object.fromEntries(MARK_ORDER.map((k, i) => [k, 1 << i]));
+const MARK_BIT = new Map(MARK_ORDER.map((k, i) => [SIDE_MARKS[k], 1 << i]));
 const NAMES = Object.freeze({ bloom: 'BLOOM', rogue: 'ROGUES' });
 
 /** The mark a ship of `side` wears for a pilot of side `yours` (null: unaligned): yours the ally, else its own. */
@@ -30,11 +31,12 @@ export const markKey = (side, yours) => (side === yours ? 'ally' : side);
 
 /**
  * The side mark `ship` wears in `sim` (see SIDE_MARKS), or null where it keeps its own look: the boss, any part of it
- * (riding, flying free, or a split boss's shard) and a ground target. A part on any other ship wears its host's.
+ * (riding, flying free, or a split boss's shard) and a ground target or a part of one. A part on any other ship
+ * wears its host's.
  */
 export function markOf(ship, sim) {
   const owner = ship.mount?.host ?? ship;
-  if (ship.grounded || (sim.boss && owner === sim.boss)) return null;
+  if (owner.grounded || (sim.boss && owner === sim.boss)) return null;
   return SIDE_MARKS[markKey(owner.side, sim.player.side)];
 }
 
@@ -45,12 +47,12 @@ export function markOf(ship, sim) {
  */
 export function sidesPresent(sim) {
   if (!sim.player.alive) return 0;
-  const scanning = sim.scan > 0, yours = sim.player.side;
+  const scanning = sim.scan > 0;
   let mask = 0;
   for (const e of sim.enemies) {
     if (!e.alive || (e.hidden && !scanning)) continue;
     const m = markOf(e, sim);
-    if (m) mask |= BIT[markKey((e.mount?.host ?? e).side, yours)];
+    if (m) mask |= MARK_BIT.get(m);
   }
   for (const w of sim.wing) if (w.alive) mask |= BIT.ally;
   if (sim.freighter?.alive) mask |= BIT.ally;

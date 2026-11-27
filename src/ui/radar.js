@@ -15,8 +15,9 @@ const LEGEND_ROW = 14; // px: a legend row's height
 
 const circle = (r) => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const poly = (points, k) => `M${points.map(([x, y]) => `${+(x * k).toFixed(2)} ${+(y * k).toFixed(2)}`).join('L')}Z`;
-const W = 1.6, R = 6; // the ×'s arm half-width and reach along its diagonals: the + of these, turned 45°
-const CROSS = [[-W, -R], [W, -R], [W, -W], [R, -W], [R, W], [W, W], [W, R], [-W, R], [-W, W], [-R, W], [-R, -W], [-W, -W]]
+const CROSS_W = 1.6, CROSS_R = 6; // the ×'s arm half-width and reach along its diagonals: the + of these, turned 45°
+const CROSS = [[-CROSS_W, -CROSS_R], [CROSS_W, -CROSS_R], [CROSS_W, -CROSS_W], [CROSS_R, -CROSS_W], [CROSS_R, CROSS_W], [CROSS_W, CROSS_W],
+  [CROSS_W, CROSS_R], [-CROSS_W, CROSS_R], [-CROSS_W, CROSS_W], [-CROSS_R, CROSS_W], [-CROSS_R, -CROSS_W], [-CROSS_W, -CROSS_W]]
   .map(([x, y]) => [(x - y) / Math.SQRT2, (x + y) / Math.SQRT2]);
 /**
  * Each shape's path round its centre at scale `k` (drawn even-odd, so a ring's inside is cut out) and how far it
@@ -27,7 +28,7 @@ const SHAPES = {
   delta: [(k) => poly([[0, -6.5], [6.5, 5], [-6.5, 5]], k), 6.5],
   nabla: [(k) => poly([[0, 6.5], [6.5, -5], [-6.5, -5]], k), 6.5],
   lozenge: [(k) => poly([[0, -7], [4.6, 0], [0, 7], [-4.6, 0]], k), 7],
-  cross: [(k) => poly(CROSS, k), (R + W) / Math.SQRT2],
+  cross: [(k) => poly(CROSS, k), (CROSS_R + CROSS_W) / Math.SQRT2],
   square: [(k) => poly([[-5, -5], [5, -5], [5, 5], [-5, 5]], k), 5],
   diamond: [(k) => poly([[0, -11], [11, 0], [0, 11], [-11, 0]], k), 11],
   homing: [(k) => circle(4.8 * k), 4.8],
@@ -46,8 +47,8 @@ const PATHS = Object.values(SHAPES).flatMap(([d, reach]) => [false, true].flatMa
 const LOOKS = Array.from({ length: 8 }, (_, bits) => ['blip', bits & 1 && 'homing', bits & 2 && 'pinned', bits & 4 && 'hollow'].filter(Boolean).join(' '));
 
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
-const node = (tag, attrs, parent, ns = SVG_NS) => {
-  const e = document.createElementNS(ns, tag);
+const node = (tag, attrs, parent) => {
+  const e = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   parent.appendChild(e);
   return e;
