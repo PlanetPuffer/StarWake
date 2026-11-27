@@ -852,10 +852,11 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   `holdClamped` now calls it, then carries the clamped ship at your velocity as before; a Tether calls it for what it
   holds, which keeps its own flight and fights the pull (my ruling: a held ship is not stunned, and flies on). The
   world's `stepTethers` runs right after `holdClamped`.
-- **Its numbers (my ruling, tuned to the bands).** An armoured frigate of hull **75** and shield **20**, its two guns
+- **Its numbers (my ruling, tuned to the bands).** An armoured frigate of hull **70** and shield **20**, its two guns
   at its nose firing a bolt every 0.5 s (kinetic: the Hegemony's), max speed 65; 375 points. It was to be 110 and 30;
   unaligned in Hegemony space that took sector 12's kill time to 2.01× against the 2× band (1.993× without it), so it
-  came down until it held. Its arms (`tetherarm`) are armoured breakable parts of hull 40, no shield, 75 points each.
+  came down until it held (75 hull), and came down again to 70 once the Reaver's raids (#170) landed beside it and
+  took that kill time to 2.0004×. Its arms (`tetherarm`) are armoured breakable parts of hull 40, no shield, 75 points each.
   Type colour amber, as the buzzsaw's: a ship that grabs you.
 - **The tractor** (`tractor: { aim 1.2, reach 350, hold 5, reel 1.5, strain 1, rest 8, from 'tetherarm' }`). It is a
   quarry role: it closes on its quarry with its nose on their lead, slowing inside 120, firing within 400 once on aim.
@@ -881,7 +882,7 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   armour, twin cannons under a squared nose, a bronze shoulder at each front corner with a clamp arm mount reaching
   forward, stub wings, a terraced tower and twin engines. The arm's design (`claw`, `shipplan.js`): a boom from a
   bronze collar, a knuckle, and two jaws round a glowing tractor pad.
-- **Encounters.** An entry in Ships after the Aegis (45 encounters), its arms a part ("Clamp arm"), found "Only in
+- **Encounters.** An entry in Ships after the Reaver (47 encounters), its arms a part ("Clamp arm"), found "Only in
   Hegemony raids, rarely" from sector 8 in every environment; no kit, so no elite variants. Its show stages it against
   the stand-in, which flies unaligned there if it flies for the Hegemony; it aims and holds in the show.
 - **The HUD, the lines, the sound.** While it aims or holds it is a danger arrow. While it holds you, `TRACTOR LOCK ·
@@ -894,4 +895,5 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   for the share of its tractor's cycle it holds you (the model's pilot boosts free in its 1 s strain: 1 of 10.2 s)
   landing as on a ship held still (`LANDS.contact`). Its bolts count among the bolts a refractor turns back and a
   barrier stops. Every band holds for both playable sides over the territory map, unchanged; at sector 12, maxed,
-  the highest kill time is 1.998× (unaligned in Hegemony space; the band 2×) and the thinnest gunned floor 0.903×.
+  the highest kill time is 1.999× (unaligned in Hegemony space; the band 2×) and the thinnest plain gunned floor
+  0.909× (a Compact front line against the Hegemony; the band 0.9×).

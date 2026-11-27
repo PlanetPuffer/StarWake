@@ -949,8 +949,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Owner to look at the Tether on the bench build (debug key Shift+U, flying unaligned or for the Compact; or its
   Encounters show): its spine and arms in the Hegemony's paint, the faint aim line, the beams from its arms, the pull
   and the TRACTOR LOCK warning, and whether a second of boost feels right to break free. No browser was used to build it.
-- Kill time is the bound: unaligned in Hegemony space sector 12 sits at 1.998× against the 2× band, so the Tether is
-  lighter (75 hull, 20 shield) than an armoured frigate would read. If it should be tougher, its share is the other
+- Kill time is the bound: unaligned in Hegemony space sector 12 sits at 1.999× against the 2× band, so the Tether is
+  lighter (70 hull, 20 shield) than an armoured frigate would read. If it should be tougher, its share is the other
   knob (fewer of them).
 - The model takes a hold a cycle and the pilot boosting free at once; a pilot who never boosts is held 5 s under its
   guns. The boost a break-free costs is not modelled.

@@ -125,7 +125,7 @@ export const ROLE_STATS = {
   // at its nose, whose `tractor` reels its quarry in before them while both its clamp arms (`tetherarm`, breakable
   // parts) stand.
   tether: {
-    class: 'armoured', hull: 75, shield: 20, fireInterval: 0.5, tractor: TETHER_TRACTOR,
+    class: 'armoured', hull: 70, shield: 20, fireInterval: 0.5, tractor: TETHER_TRACTOR,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 65, minSpeed: 8, pitchRate: 1.0, yawRate: 0.9, rollRate: 1.4, alignRate: 1.6 },
   },
   tetherarm: { class: 'armoured', hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },

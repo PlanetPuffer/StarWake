@@ -361,7 +361,7 @@ test("the warning as it jumps in: what it does and its bounty", async () => {
 test('the Encounters tab: the Reaver among the Ships, beside the Aegis, its plate its part, found from REAVER_FROM with a raid', async () => {
   const { ENCOUNTER_SECTIONS, isEncounter } = await import('../src/sim/encounters.js');
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
-  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships')?.ids.slice(-2), ['aegis', 'reaver']);
+  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships')?.ids.slice(-3), ['aegis', 'reaver', 'tether']);
   assert.ok(isEncounter('reaver') && !isEncounter('scrap'));
   const f = encounterFacts('reaver');
   assert.deepEqual([f.name, f.section, f.hull, f.shield, f.points, f.color], ['Reaver', 'Ships', 110, 20, 400, TYPE_COLORS.red]);

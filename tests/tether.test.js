@@ -40,7 +40,7 @@ const wavesOf = (seed, s, territory) => planWaves(createRng(seed), s, 'belt', { 
 // ---- Who flies it, and where ----
 
 test("the Tether is the Hegemony's alone, as the Aegis is the Compact's", () => {
-  assert.deepEqual({ ...OWN_SIDE }, { aegis: 'compact', tether: 'hegemony' });
+  assert.deepEqual({ ...OWN_SIDE }, { aegis: 'compact', reaver: 'rogue', tether: 'hegemony' });
   assert.equal(ownSide('tether'), 'hegemony');
 });
 
@@ -123,7 +123,7 @@ test("the hold reels a ship toward its point before the holder's nose, CLAMP_GAP
 
 test("the Tether's numbers: an armoured frigate that takes a quarry, kinetic guns, its tractor; its clamp arms breakable parts", () => {
   const t = ROLE_STATS.tether, arm = ROLE_STATS.tetherarm;
-  assert.deepEqual([t.class, t.hull, t.shield, t.fireInterval], ['armoured', 75, 20, 0.5]);
+  assert.deepEqual([t.class, t.hull, t.shield, t.fireInterval], ['armoured', 70, 20, 0.5]);
   assert.deepEqual({ ...t.tractor }, { aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
   assert.ok(Object.isFrozen(t.tractor));
   assert.ok(QUARRY_ROLES.includes('tether'), 'it goes for its quarry: you, a wingman, a rival');
