@@ -73,3 +73,69 @@ squadron sector's sizing.
 ## Left to the builder
 
 - The thresholds for ranks 6 to 10 and the exact numbers, within the shapes above. One PR. Semver: minor.
+
+## Built
+
+One PR (`ranks-titles-perks`). The rulings are the builder's, made alone; each is marked *(ruling)*.
+
+- **The ladder** (`src/sim/sides.js`). `STANDING_RANKS` is ten thresholds: 10, 30, 60, 100, 150 as before, then
+  *(ruling)* 200, 250, 300, 350, 400, a rank every fifty (ranks 1 to 5 climbed ten, twenty, thirty, forty and fifty
+  apart, so fifty a rank carries the climb on). `RANK_TITLES` (Recruit at rank 0, then Corporal to Grand Marshal) and
+  `titleOf`. `standingText` reads "Captain · 104 standing · Major at 150", the top rank with no next. Standing is
+  unchanged in the save, so an older save reads its rank from it with nothing to migrate (tested, the new ranks above
+  150 included). What ranks 1 to 5 unlock is unchanged: every item keeps its `rank`.
+- **The one table** (`src/sim/ranks.js` `RANKS`). Each rank's perk is one or more parts, each `{ text, effect, needs }`.
+  `effect` is the values the part sets in your perks; `needs` names the system it waits on (`SYSTEMS`: the squadron,
+  capital fighters, fleet battle bombers, rival pilots, the ship change aboard), each `built: false` today.
+  `rankPerks(rank)` folds every live part up to the rank, a later rank's value replacing an earlier one's (Major's 20%
+  replaces Sergeant's 10%); a waiting part brings nothing. `shipStats` carries `rank` and `perks` for the side flown
+  (none unaligned), so a perk applies only flying for its side and is kept with its standing when you switch away and
+  back. No part has an effect on your own ship's hull, shield, damage or speed (tested).
+- **The seam for waiting perks.** A PR that builds a system sets its `SYSTEMS` entry `built: true` and reads the
+  part's effect key where it applies (`sim.ship.perks.<key>`); the Shop then shows it as in, with nothing else to
+  change. The keys and starting values (the builder of each system tunes them; the fleet perks within the "Your
+  fleet" bound, a sixth on a battle's even odds over the whole ladder):
+  - Lieutenant `squadSlots: 3`, Marshal `squadSlots: 4` (the squadron);
+  - Captain `recovery: 1` (runs sooner, never below one) and `rookies: 'regular'` (the squadron);
+  - Major `changeFee: false` (the ship change aboard: landing PR 2's fee was not on main when this was built, so it
+    is listed as coming);
+  - Colonel `squadTier: 'regular'`, General `extraSquads: 1`, Grand Marshal `squadLeader: 'elite'` (capital fighters);
+  - Marshal `bomberHull: 1.25` (fleet battle bombers);
+  - Grand Marshal `mates: 'veteran'` (the squadron) and `known: true` (rival pilots).
+- **Corporal: your wingmen are more often elites.** *(ruling)* "A step" is `ALLY_ELITE_LIFT` = 0.1 on the wing's elite
+  odds (`wing.js eliteOdds(sector, lift)`), its cap lifted alike (0.35 in sector 1, 0.6 from sector 6). It lifts every
+  arrival of your allies, a front line's wing and the beacon's alike, through `planWing`'s `lift`, which draws nothing
+  more from the wing's stream.
+- **Sergeant and Major: costs aboard.** The landing factor (`landing.js factorOf`) is multiplied by
+  `1 − perks.aboard`, so repair's price per hull point and rearm's price are 10% less from Sergeant and 20% from
+  Major, and the bay panel shows the cut prices.
+- **Colonel: dress paint and a personal marking** (a look only). `wornPalette(rng, side, ally, dress)` gives the
+  side's dress paint over the same draw (*ruling*: the Compact bright ivory `#eeeae0` and deep azure `#1f5fb0`, marked
+  in gold `#d8b450`; the Hegemony black graphite `#2c2f34` and polished bronze `#d9a85a`, marked in crimson
+  `#a8282e`; both in the clean finish, the engines the side's glow). `playerLook` adds the marking: one or two bands
+  round the hull near its middle in the marking paint, their place, spacing and width drawn from the ship seed's own
+  `'marking'` fork, so the plan's and paint's draws are unchanged and every pilot's reads as theirs. Wingmen keep the
+  worn ally paint. The dock's preview rebuilds when the dress comes or goes. *Unseen in a browser by the builder:*
+  see the backlog.
+- **Colonel: the other squads a tier better** waits on capital fighters, as the table says.
+- **Brigadier: an extra route choice in your own territory.** `routeCards(run, perks)` (main.js passes the flown
+  ship's perks) adds `routeExtra` cards when the sector you are in is your own territory (`run.territory.kind ===
+  'yours'`, a front line). *(Ruling)* The extra card takes the next of the route's already shuffled environments
+  (none repeats) and draws its planet, twist, boss and territory from its own stream (`'rank card'`), after the
+  others: every other card's draw is unchanged, and with no perks the route is exactly as before (tested).
+- **Screens.** The dock's foot shows your title ("Captain of the Compact") beside your credits; the side-choice cards
+  and the Shop's side cards show the standing line; each Shop side card lists the whole ladder (title, threshold,
+  perk, what the rank unlocks; earned ranks lit, a waiting part "Coming with the squadron" and so on); the run
+  summary's standing row reads "+3 · Captain · 104 standing · Major at 150", or "+5 · Promoted to Major · 152
+  standing" on the run that reached it.
+- **The harness** (`tests/curvekit.js`). A front line's wing was modelled as plain wingmen, though it rolls elite as
+  any arrival does. It now arrives elite at the wing's odds (lifted by your rank): `frontWing` takes the average over
+  the arrival, `eliteCount` wingmen each landing `ELITE_WING_FIRE` = 1.75 times a plain wingman's share. That figure
+  is measured in the sim as `WING_FIRE` was (a wing of three forced plain or elite, both playable sides, sectors 4 and
+  12, five seeds, the wave phase: 1.64 to 1.87; every wingman alive throughout). An elite arrival is fewer ships, so
+  it draws less fire off you and lands a little less in all: in the harness the elites make a front line slightly
+  harder, not easier, and Corporal's lift makes it a little harder again. The front-line bands are measured at every
+  rank the harness can tell apart (Recruit, and Corporal and above), both sides, wings of two and four; every band
+  holds and none was loosened. At sector 12 the tightest is the Compact against the Hegemony, kill time 1.992× to
+  1.997× (the ceiling 2.0×), gunned 0.991× to 1.017×. No other live perk changes a fight: costs aboard, paint and
+  routes are not in the curve. The beacon's wing, a consumable, was never in the harness.
