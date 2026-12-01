@@ -1067,8 +1067,13 @@ it), and add new deferred findings here in the PR that defers them.
   guns for a while. A battle-specific station-keeping rule would end it.
 - "Distant ships stepped at a lower rate" (the spec's §7) was tried as far ships thinking every other step and dropped
   for no measurable gain; revisit with the browser's profile, where the frame's cost is.
-- Unaided, the battle leans slightly to the rival (mean margin about -0.03 of a bar over six seeds): small, but the
-  even-bombers rule says it should be zero. Look at which side's bombers reach their runs first.
+- Meridian against Bastion is even only through `PART_REGEN_DELAY` (5 s in a battle): the sides' asymmetry is the
+  Meridian's emitter-shielded turrets against the Hegemony's kinetic and explosive fire, which is strong on the
+  Bastion's and Meridian's armoured parts alike. The means sit at +0.04 and −0.03 (the Meridian's way); a later
+  design (a third capital) needs the model rerun for every pairing.
+- The rank perks barely move the battle (a Grand Marshal's tilt −0.002 to +0.02): they toughen fleet ships, and the
+  capitals' broadsides and the bombers' runs decide it. If rank should tilt it, a perk that counts there (bombers'
+  damage to parts, say) would; the test asserts only the bound.
 - A battle lost reads as any cleared sector to the run summary: a FLAWLESS badge can show on a lost battle. PR 4's
   pay and summary should say a lost battle.
 - An escort keeping its escort role through a repair aboard (`stow` carries `escort`) is tested only through

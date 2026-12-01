@@ -54,6 +54,14 @@ export const ENGINE_LOSS = 0.5;
 /** The beaten fleet's ships scatter and warp out one after another, this many seconds apart (see the world's endBattle). */
 export const SCATTER_GAP = 0.25;
 
+/**
+ * A battle capital's part waits this many seconds after a hit before its shield comes back (3 elsewhere). Bombers'
+ * fire is sparse: at 3 the Meridian's shielded ring emitters, which guard its turrets, healed between hits and the
+ * Hegemony's bombers broke almost nothing (the Meridian won by about a tenth of a bar, either way round); at 5 the
+ * Meridian against the Bastion is even both ways round (see tests/battlemodel.test.js).
+ */
+export const PART_REGEN_DELAY = 5;
+
 /** What a squad tier (see the rank perks' `squadTier`) makes of a fleet ship's hull and shield. */
 export const TIER_HULL = Object.freeze({ rookie: 1, regular: 1.15 });
 /** A squad's elite leader (see the rank perks' `squadLeader`): its first ship's hull and shield are this many times. */

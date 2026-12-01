@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, SIDE_CAP, gunScale, isDefence } from '../src/sim/battle.js';
+import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, PART_REGEN_DELAY, SIDE_CAP, TIER_HULL, gunScale, isDefence } from '../src/sim/battle.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
@@ -137,6 +137,25 @@ test("your fleet's kills pay you in full, as a squadron sector's wing's", () => 
   assert.ok(kill, 'it paid');
   assert.equal(kill.by, 'wing');
   assert.equal(kill.points, POINTS.dart, "the dart's points in full, not the wing's share");
+});
+
+test("a battle capital's part waits PART_REGEN_DELAY for its shield to come back", () => {
+  const sim = opened();
+  for (const cap of sim.capitals) for (const p of cap.parts) assert.equal(p.dmg.regenDelay, PART_REGEN_DELAY);
+});
+
+test("a Grand Marshal's fleet flies tougher: its escort a tier up (no escort takes the bomber or the leader's hull); the rival's as ever", () => {
+  const at = (rank) => {
+    const sim = battleSector({ rank });
+    fly(sim, 0.5);
+    const { ours, theirs } = capitalsOf(sim);
+    return { ours: fleetOf(sim, ours), theirs: fleetOf(sim, theirs) };
+  };
+  const plain = at(0), marshal = at(10);
+  const hull = (ships, role) => ships.find((e) => e.role === role).dmg.hullMax;
+  assert.ok(Math.abs(hull(marshal.ours, 'gunboat') - hull(plain.ours, 'gunboat') * TIER_HULL.regular) < 1e-6, 'a tier up');
+  assert.ok(Math.abs(hull(marshal.ours, 'frigate') - hull(plain.ours, 'frigate') * TIER_HULL.regular) < 1e-6, 'a tier up, no bomber hull');
+  assert.equal(hull(marshal.theirs, 'gunboat'), hull(plain.theirs, 'gunboat'), "the rival's as ever");
 });
 
 test("a bomber never holds its run on a bay behind a shut door: the Bastion's bays are open to it only as they open", () => {

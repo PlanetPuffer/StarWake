@@ -76,7 +76,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, BOMBER_ROLES,
-  SCATTER_GAP, SIDE_CAP, bombTarget, fleetGroups, gunScale, perkHull,
+  PART_REGEN_DELAY, SCATTER_GAP, SIDE_CAP, bombTarget, fleetGroups, gunScale, perkHull,
 } from './battle.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
@@ -2718,7 +2718,11 @@ export function createSim({
     cap.battle = battle;
     cap.look = capitalLookRng.int(0, 0xffffffff);
     cap.parts = [];
-    for (const p of bossParts(cap.plan, cap.look)) addPart(cap, p.plan, mountOn(p.mount, cap.parts)).arrival = cap.arrival;
+    for (const p of bossParts(cap.plan, cap.look)) {
+      const part = addPart(cap, p.plan, mountOn(p.mount, cap.parts));
+      part.arrival = cap.arrival;
+      if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
+    }
     cap.payScale = (10 * capitalPay(sim.sector ?? 1) * (1 - BOSS_CLEAR_SHARE)) / cap.parts.reduce((n, p) => n + POINTS[p.role], 0);
   }
 

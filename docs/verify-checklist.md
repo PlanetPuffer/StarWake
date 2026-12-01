@@ -76,8 +76,9 @@ Shift+' a Reaver.
       door it opens for you as you line up on a bay.
 - [ ] A Bastion raid (Shift+Z as a Compact pilot): the doors sliding open to launch and shut a few seconds after, a
       shut bay sparking off your fire, a battery destroyed jamming its door open; frame rate with everything out.
-- [ ] The Meridian against the Bastion (Shift+X): broadsides from the Bastion's flank, its forge core struck from
-      above once exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
+- [ ] The Meridian against the Bastion in a fleet battle (Shift+X; as a Compact pilot the rival is the Bastion):
+      broadsides from the Bastion's flank, its doors opening for its fleet, its forge core struck from above once
+      exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
 
 ## Controls
 
