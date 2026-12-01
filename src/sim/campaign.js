@@ -30,9 +30,9 @@ export const LINE_END = 100;
  * - `fleetWon`, `fleetLost`: a fleet battle won or lost (the fleet battles design, §6), the largest steps of all.
  * The rest are not on the route yet, so they are 0 until their sectors land (the war design, §1), when the campaign's
  * length is tuned again: a raid on the rival's capital (the capital ships project) and a sector left through a warp
- * hole. With the battles at ±12 a campaign keeps its length: ordinary play resolves one in a mean of 9.85 runs, median
- * 9, 10th percentile 7 and 90th 14, with defend on the route too (9.1 before the battles and defend, 9.55 with the
- * battles alone; tests/warpace.test.js, battles won at 0.65 odds there).
+ * hole. With the battles at ±12 a campaign keeps its length: ordinary play resolves one in a mean of 9.72 runs, median
+ * 9, 10th percentile 7 and 90th 13, with defend and intercept on the route too (9.1 before the battles and defend,
+ * 9.86 with defend and intercept alone; tests/warpace.test.js, battles won at 0.65 odds there).
  * The named pilots' push (PR 2) is not a run's: it joins shiftOf's reasons there.
  * The war counts ground, not company (the sector mix): a squadron's attack is rival space and its defence your space.
  * `rivalCleared` was 7 and `borderCleared` 3.5 until the sector mix, whose attacks and solo map bring more rival space

@@ -1360,17 +1360,18 @@ it), and add new deferred findings here in the PR that defers them.
 ## Fleet battles, PR 4 (the route card, the opening, pay, standing, Encounters)
 
 - **Capital raids are rarer for side pilots** (the owner's call). A fleet battle takes solo rival cards, which is the
-  ground `raidCard` draws a raid from, so raids fell from 2.12% to 1.37% of cards from sector 8 to 15, for either
-  side (the cards of seeds 1 to 300; `tests/capitalraidcards.test.js` holds them over 1%). The proper fix is raids as
+  ground `raidCard` draws a raid from, so raids fell from 1.71% to 0.96% of cards from sector 8 to 15, for either
+  side (the cards of seeds 1 to 300; 2.12% before intercept and the battles). `tests/capitalraidcards.test.js` now
+  holds each sector over none and the sectors pooled over 0.5%, in place of intercept's per-sector 0.5%. The proper fix is raids as
   a special kind with their own share in `sectormix.js SPECIAL_KINDS`, as battles and the objectives have, rather
   than a draw out of solo's share.
 - **Your squadron does not launch from the bay with you.** War PR 3 brings your mates in with `squadronArrival` where
   you come in (`openBattle` in `world.js`), as you board for the opening, so they are already out when the bay
   launches you (`flingOut(false)` from `stepOpening`, its skip and its end). Launching them from the bay behind you
   needs `launchAlly` to take the battle's capital (it launches from `sim.home`, your squadron sector's capital only).
-- **A battle's odds are one card in 9.7 from sector 7 (one sector in 9.5), not the spec's eight.** The special share leaves room for
-  intercept's 0.06 with 0.001 to spare. Raising `BATTLE_ODDS` past 1/6 needs share from somewhere: from intercept,
-  or by moving raids out of solo's share (above).
+- **A battle's odds are one card in 10.2 from sector 7 (one sector in 10), not the spec's eight.** The special share
+  is full (0.001 to spare beside the three objectives). Raising `BATTLE_ODDS` past 1/6 needs share from somewhere: a
+  larger special share, or an objective's.
 - **Minor (from the review): a sector won but left uncleared moves the war and records nothing.** A battle won while
   you are aboard waits for you to launch to clear; a run ended in that window tallies `fleetWon` (`sectorOutcome`
   reads `battleOver`) but counts no battle won (`battlesWon` asks for the clear). An objective is the same

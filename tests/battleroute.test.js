@@ -28,13 +28,11 @@ const cleared = {
 /** A run for `side` standing in sector `sector`, its route `route`, as if it had flown there. */
 const at = (seed, side, sector, extra = {}) => ({ ...createRun(seed, [], 'wayfarer', side, {}, 0), sector, route: Array.from({ length: sector - 1 }, (_, i) => (seed + i) % 2), ...extra });
 
-test('the battle claims its slice of the special share after escort and defend, wingless, leaving room for intercept at escort\'s share', () => {
+test('the battle claims its slice of the special share after the three objectives, wingless', () => {
   assert.equal(BATTLE_FROM, 7);
   assert.equal(BATTLE_DUE, 10);
   assert.ok(BATTLE_ODDS >= 1 / 8 && BATTLE_ODDS <= 1 / 6, `odds ${BATTLE_ODDS}`);
-  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend', 'battle'], 'after both, so no objective draw moves');
-  const escort = SPECIAL_KINDS.find(([id]) => id === 'escort')[1];
-  assert.ok(SPECIAL_KINDS.reduce((n, [, share]) => n + share, 0) + escort <= SECTOR_MIX.special + 1e-9, 'intercept still fits');
+  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend', 'intercept', 'battle'], 'after them, so no objective draw moves');
   const entry = SPECIAL_KINDS.find(([id]) => id === 'battle');
   assert.deepEqual(entry, ['battle', runShare(BATTLE_ODDS), 0, 0]);
   assert.ok(SPECIAL_KINDS.reduce((n, [, share]) => n + share, 0) <= SECTOR_MIX.special + 1e-9, 'the special kinds never sum past their share');
@@ -198,7 +196,7 @@ test('measured: about one card in ten from sector 7, a battle about every nine o
   const cardRate = battleCards / cards, sectorRate = battles / flown;
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
   t.diagnostic(`from sector ${BATTLE_FROM}: ${(cardRate * 100).toFixed(1)}% of cards, ${(sectorRate * 100).toFixed(1)}% of sectors flown (one in ${(1 / sectorRate).toFixed(1)}); a run to sector 12 meets ${mean(perRun).toFixed(2)} (none in ${perRun.filter((x) => x === 0).length} of ${runs}); the gap between two ${mean(gaps).toFixed(1)} sectors on average, ${Math.min(...gaps)} at least, ${Math.max(...gaps)} at most`);
-  assert.ok(cardRate > 0.1 && cardRate < 0.15, `${cardRate}`);
+  assert.ok(cardRate > 0.09 && cardRate < 0.15, `${cardRate}`);
   assert.ok(sectorRate > 0.08 && sectorRate < 0.16, `${sectorRate}`);
   assert.ok(Math.min(...gaps) >= 2, 'never two running');
 });

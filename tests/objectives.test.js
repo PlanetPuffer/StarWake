@@ -312,7 +312,7 @@ const INTERCEPT = Object.freeze({ kind: 'intercept', wing: 0 });
 const BORDER = fillTerritory('border', 'compact', 'hegemony');
 
 test('intercept claims its part of the special share after defend: one entry, its run share, a wing as an escort brings one, of two', () => {
-  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend', 'intercept'], 'after defend, so no escort or defend draw moves');
+  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id).slice(0, 3), ['escort', 'defend', 'intercept'], 'after defend, so no escort or defend draw moves (fleet battles after it, see battleroute.test.js)');
   assert.deepEqual(SPECIAL_KINDS[2], ['intercept', OBJECTIVES.intercept.share, OBJECTIVES.intercept.wingOdds, OBJECTIVES.intercept.wing]);
   assert.equal(OBJECTIVES.intercept.share, 0.06);
   assert.equal(OBJECTIVES.intercept.wing, 2, 'solo or a squadron of at most two: allies never win it for you');

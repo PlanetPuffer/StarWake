@@ -10,9 +10,9 @@ export const BATTLE_FROM = 7;
  * A card's odds of being drawn a battle, out of the sector mix's special share (as a run share, sectormix.js
  * runShare). Before BATTLE_FROM, and wherever the card rules turn one away, its slice falls back to solo. The rules
  * turn away about a third (a third of the cards are planet cards, and none comes right after a battle or second in a
- * draw), so drawn at 1/6 a battle is about one card in ten from BATTLE_FROM (one in 9.7), one sector in 9.5 flown
+ * draw), so drawn at 1/6 a battle is about one card in ten from BATTLE_FROM (one in 10.2), one sector in 10 flown
  * (measured in tests/battleroute.test.js): the spec's "about one card in eight", as near as the special share allows
- * with intercept to come (see sectormix.js SPECIAL_KINDS).
+ * beside the three objectives (see sectormix.js SPECIAL_KINDS).
  */
 export const BATTLE_ODDS = 1 / 6;
 /** Once this many sectors from BATTLE_FROM on have offered no battle, the next route offers one (see run.js routeCards). */

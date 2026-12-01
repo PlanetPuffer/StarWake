@@ -32,25 +32,34 @@ test(`a Meridian and a Bastion trading broadsides, and either breaking up, step 
 });
 
 // A battle's shots against their foes and its hulls' solids, counted (see the fleet battles design, Built: the
-// performance pass). Without them a step of this battle tests 1,263 spheres for its shots (every foe, about a hundred,
-// for each of its bolts and missiles) and 186 in its two hulls (every solid of one, 47 or 65, wherever a path or a
-// point comes near it); with the foes in chunks and the solids in clusters it tests 518 and 93. Each sphere costs
-// about 10 ns (a shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench machine,
-// against the prism's 190 µs step: so the bounds below hold the two under 3.7% and 0.9% of it, where they were 6.6%
-// and 1.3%, and either broad phase undone fails them.
+// performance pass), over the 10 s after 40 s of battles SEEDS. One battle's count follows where its fight goes (its
+// hulls' ranged 140 to 580 across these seeds), so they are pooled. Without the broad phase a step of these
+// battles tests 1,398 spheres for its shots (every foe, about a hundred, for each of its bolts and missiles) and 541 in
+// its two hulls (every solid of one, 47 or 65, wherever a path or a point comes near it); with the foes in chunks and
+// the solids in clusters it tests 624 and 298 (fleet battles PR 4, the opening flown; 638 and 321 before it). Each
+// sphere costs about 10 ns (a shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench
+// machine, against the prism's 190 µs step: so the bounds below hold the two under 3.7% and 2.7% of it, where they
+// would be 7.4% and 3.7%, and either broad phase undone fails them.
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const SHOT_SPHERES_MOST = 700;
-const HULL_SPHERES_MOST = 130;
+const HULL_SPHERES_MOST = 400;
 
 test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tests its shots against no more than ${SHOT_SPHERES_MOST} spheres, and its hulls against no more than ${HULL_SPHERES_MOST}`, () => {
-  const battle = fleetBattle(), steps = 10 / DT;
-  const out = (side) => battle.enemies.filter((e) => e.alive && e.carrier !== undefined && e.side === side).length;
-  assert.ok(out('compact') >= SIDE_CAP - 2 && out('hegemony') >= SIDE_CAP - 2, `both fleets out: ${out('compact')} and ${out('hegemony')}`);
-  for (const k of Object.keys(work)) work[k] = 0;
-  for (let i = 0; i < steps; i++) {
-    battle.step(DT, pilot(battle));
-    battle.drainEvents();
+  const steps = 10 / DT;
+  let ships = 0, solids = 0;
+  for (const seed of SEEDS) {
+    const battle = fleetBattle({ seed });
+    const out = (side) => battle.enemies.filter((e) => e.alive && e.carrier !== undefined && e.side === side).length;
+    assert.ok(out('compact') >= SIDE_CAP - 2 && out('hegemony') >= SIDE_CAP - 2, `seed ${seed}, both fleets out: ${out('compact')} and ${out('hegemony')}`);
+    for (const k of Object.keys(work)) work[k] = 0;
+    for (let i = 0; i < steps; i++) {
+      battle.step(DT, pilot(battle));
+      battle.drainEvents();
+    }
+    ships += work.ships;
+    solids += work.solids;
   }
-  const shots = work.ships / steps, hulls = work.solids / steps;
+  const shots = ships / (steps * SEEDS.length), hulls = solids / (steps * SEEDS.length);
   assert.ok(shots <= SHOT_SPHERES_MOST, `${shots.toFixed(0)} spheres a step for its shots`);
   assert.ok(hulls <= HULL_SPHERES_MOST, `${hulls.toFixed(0)} spheres a step in its hulls`);
 });

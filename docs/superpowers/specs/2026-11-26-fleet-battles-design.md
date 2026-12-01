@@ -425,8 +425,8 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
 ## Built: PR 4
 
 - **The route card** (`src/sim/battleroute.js`). A fleet battle is a special kind in the sector mix,
-  `BATTLE_MIX = { kind: 'battle', wing: 0 }`, drawn from the odds solo held for it (`SPECIAL_KINDS`, after escort and
-  defend so neither's draws move). A card keeps a drawn battle only from `BATTLE_FROM` (7), never on a planet card,
+  `BATTLE_MIX = { kind: 'battle', wing: 0 }`, drawn from the odds solo held for it (`SPECIAL_KINDS`, after escort,
+  defend and intercept so none of their draws move). A card keeps a drawn battle only from `BATTLE_FROM` (7), never on a planet card,
   never right after a battle sector, and at most one a draw (`battleCard`); a battle turned away is solo, as its slice
   was before it landed. One is due once `BATTLE_DUE` (10) sectors from sector 7 have offered none (`run.lastBattle`):
   the route's own solo card without a planet or raid is turned into one, picked on its own stream (`offerBattle` in
@@ -434,16 +434,17 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   is in rival 1's space (`territoryFor`), holds `battle: { rival }`, no twist, and a sector built from it is the PR 3
   battle in the battle arena (`advanceRun` sets `battle` and `arena`), with no waves, boss, twist or descent.
 - **The rate (ruling: "not rare, not frequent").** Drawn at `BATTLE_ODDS` 1/6, the card rules turn about a third away,
-  so from sector 7 a battle is 10.3% of cards (one in 9.7) and 10.5% of sectors flown (one in 9.5)
-  (`tests/battleroute.test.js`, a pilot picking at random): a run to sector 12 meets 0.66 of one (none in 277 of 600),
-  and two are 4.8 sectors apart on average, 2 at least and 13 at most. The spec's "about one card in eight" is as near
-  as the special share allows with intercept still to come.
-- **The shares.** The battle holds `runShare(1/6)` = 0.119 of the special share's 0.3; escort and defend 0.06 each;
-  0.061 is left, enough for intercept's 0.06. Because a battle comes only from sector 7 and its rules turn many away,
-  it takes far less of a run than it holds: measured over runs of ordinary length at the line's middle, solo 60.5%,
-  squadron 30.4%, escort 2.9%, defend 3.7%, battle 2.6% (`tests/sectormix.test.js`), the same for both sides.
-- **Capital raids are rarer (owner's note).** A battle takes solo rival cards, the raid's ground, so
-  from sector 8 to 15 raids fell from 2.12% to 1.37% of cards, for either side (seeds 1 to 300). The proper fix is raids as a special kind with their own share; see docs/backlog.md.
+  so from sector 7 a battle is 9.8% of cards (one in 10.2) and 10.0% of sectors flown (one in 10)
+  (`tests/battleroute.test.js`, a pilot picking at random): a run to sector 12 meets 0.62 of one (none in 276 of 600),
+  and two are 5.0 sectors apart on average, 2 at least and 13 at most. The spec's "about one card in eight" is as near
+  as the special share allows beside the three objectives.
+- **The shares.** The battle holds `runShare(1/6)` = 0.119 of the special share's 0.3; escort, defend and intercept
+  0.06 each; 0.001 is left. Because a battle comes only from sector 7 and its rules turn many away, it takes far less
+  of a run than it holds: measured over runs of ordinary length at the line's middle, solo 57.8%, squadron 30.4%,
+  escort 2.6%, defend 3.3%, intercept 3.6%, battle 2.3% (`tests/sectormix.test.js`), the same for both sides.
+- **Capital raids are rarer (owner's note).** A battle takes solo rival cards, the raid's ground, so from sector 8 to
+  15 raids fell from 1.71% to 0.96% of cards, for either side (seeds 1 to 300; 2.12% before intercept and the
+  battles). The proper fix is raids as a special kind with their own share; see docs/backlog.md.
 - **The card says so.** `FLEET BATTLE · AGAINST <RIVAL>` with two hulls bow to bow, the rival's space `· YOUR CAPITAL
   AND FLEET WITH YOU`, and in the boss's place `RIVAL CAPITAL · <DESIGN> · N CREDITS TO WIN` (`routemodel.js`). On the
   front map it stands on the line, in the middle, where the fleets meet, tagged FLEET BATTLE, in the boost colour with
@@ -472,14 +473,15 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   the Encounters tab's side page says `Fleet battles won against the <side>: N` (`dockmodel.js encounterPage`).
 - **The war.** `MOVES.fleetWon` 12 and `fleetLost` −12, the largest steps of all (`campaign.js`; the war tallies a
   battle by its outcome, wherever it was). In the war's pace model (`tests/warpace.test.js`, battles won at 0.65 in
-  ordinary play, 0.35 in weak), ordinary play resolves a campaign in a mean of 9.85 runs, median 9, 10th percentile 7,
-  90th 14, least 5, most 22, won 100 of 100; weak play loses 28 of 30 (2 undecided), a mean of 25.9 runs. Before the
-  battles (and before defend) it was 9.1; with the battles alone 9.55.
+  ordinary play, 0.35 in weak), ordinary play resolves a campaign in a mean of 9.72 runs, median 9, 10th percentile 7,
+  90th 13, least 6, most 17, won 100 of 100; weak play loses 28 of 30 (2 undecided), a mean of 25.9 runs. Before the
+  battles and defend it was 9.1; with defend and intercept but no battles, 9.86.
 - **Lost (for now, ruling).** Your capital's bar down: `BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS`
   (`battleOverText`), and the run goes on: the gate opens, but the sector is not cleared (no `sectorClear`, no clear
   credits, mastery or standing) and the war tallies `fleetLost`. PR 5 brings the warp hole and the stay-or-leave.
-- **Squadron launch (war PR 3).** Not merged at this PR's rebase, so the launch is landing's own and the seam is
-  `stepOpening`'s `flingOut` in `world.js`; see docs/backlog.md.
+- **Your squadron (war PR 3).** Your mates warp in where you come in (`squadronArrival` in `openBattle`), as you board
+  for the opening, so they are already out when the bay launches you (landing's own `flingOut`); launching them from
+  the bay behind you is in docs/backlog.md.
 - **The harness.** A battle sector is outside the wave bands; `tests/battlemodel.test.js` still holds its own model
   with the opening in it (unaided about 6.4 to 6.9 minutes, margins under 0.075; best play 5.53 minutes at margin
   0.97; a Grand Marshal tilts it 0.002). `tests/curve.test.js` checks a step over a battle: for each side and each
@@ -492,8 +494,12 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   19% at most. No builder's number holds it: `BATTLE_FROM` 8 still breaks it at sector 9 (23.9%), 9 at sector 10
   (24.6%). The root fix is that the curve does not advance over a battle (the sector after one planned at the
   battle's own number); it is beyond this PR, so `BATTLE_FROM` stays 7 and the owner decides (docs/backlog.md).
-- **Performance.** `tests/fleetperf.test.js` holds, the counted test and the timed one at `BATTLE_MARGIN` 1: a battle
-  step tests 475 spheres for its shots (bound 700) and 94 in its hulls (bound 130), and the timed test passed run with the battle model. `npm run bench` has the full battle
+- **Performance.** `tests/fleetperf.test.js` holds, the counted test and the timed one at `BATTLE_MARGIN` 1. The
+  counted test read one battle (seed 7), and its count follows where that fight goes: rebased onto the squadron and
+  intercept its hulls read 255 against the bound of 130, and on main itself every one of seeds 1 to 8 but 7 broke that bound and
+  one the shots' 700. It now pools seeds 1 to 8: 624 spheres a step for the shots (1,398 without the chunks; 638 on
+  main) and 298 in the hulls (541 without the clusters; 321 on main), the hulls' bound raised to 400 so either broad
+  phase undone still fails it. The timed test passed run with the battle model. `npm run bench` has the full battle
   at +53% of the prism's fight, near the performance pass's +35 to +48% on a noisy baseline (the prism's fight timed
   0.78 to 1.38 ms a step across the bench's own sections). The opening adds next to no work: aboard, the field runs as PR 3's.
 - **Debug.** Shift+X still stages a battle in place (now with the opening) and back.
