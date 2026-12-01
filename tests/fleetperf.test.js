@@ -6,8 +6,9 @@
 // is timed against the busiest boss sector's within BATTLE_MARGIN. `npm run bench` prints these.
 //
 // The bounds are set against the baseline as capital ships PR 4 times it (a beam boss only while its beam is up: see
-// benchkit.js timeSteps), from loaded full runs (the performance pass): the exchanges at most 0.30 of it, the capitals
-// adding at most 0.10 (three runs), the battle's best of three tries 0.82 to 1.27 (four runs; single tries up to 1.70).
+// benchkit.js timeSteps), measured when this file still ran alongside the suite's other files (the performance pass):
+// the exchanges at most 0.30 of it, the capitals adding at most 0.10 (three runs), the battle's best of three tries
+// then 0.82 to 1.27 (four runs; single tries up to 1.70).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, fleetBattle } from './benchkit.js';
@@ -55,8 +56,8 @@ test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tes
 });
 
 // The battle's step against the busiest boss sector's, timed. The owner's 15% holds run alone (1.02), but BATTLE_MARGIN
-// was set when this file ran alongside the suite's other files (one loaded run's best try was 1.27): so within twice
-// it; the counted test above holds the work this pass cut far tighter. `npm test` now runs the timing files in a
+// was set when this file ran alongside the suite's other files (one loaded run's best try was 1.27): the battle may
+// take up to twice the baseline's step; the counted test above holds the work this pass cut far tighter. `npm test` now runs the timing files in a
 // serial pass of their own, so no load skews it (see docs/backlog.md for tightening it).
 const BATTLE_MARGIN = 1;
 

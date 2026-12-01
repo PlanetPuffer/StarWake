@@ -1346,7 +1346,8 @@ it), and add new deferred findings here in the PR that defers them.
 ## Performance tests reliable
 
 - `npm test` runs every test file but the step-time ones in parallel, then `tests/<name>perf.test.js` (arena, capital,
-  fleet) in a serial pass with `--test-concurrency=1`. Run in parallel, the 27 files at once slowed the prism's
+  fleet) in a serial pass with `--test-concurrency=1`. Run in parallel (Node runs `availableParallelism() - 1` files
+  at once, 27 on the bench machine), the other files slowed the prism's
   baseline step from about 0.19 ms to 0.62 to 0.98 ms, and slowed a squadron sector's more than that: the squadron
   case failed in 3 of 3 full runs on `main` at d472d475 and passed alone. The fleet battle's three tries, there only
   for load, are gone; no budget changed.

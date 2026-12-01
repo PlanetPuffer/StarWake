@@ -400,7 +400,9 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   prism's 190 µs step, so the bounds hold the two under 3.7% and 0.9% of it (they were 6.6% and 1.3%), and undoing
   either broad phase fails them. The counts live in the sim (`src/sim/work.js`, a few increments in the hit loops)
   rather than outside it as `tests/workkit.js` counts reads: a sphere test reads nothing a wrapper could count. The
-  timed test (best of three, above) guards the rest of the battle's cost.
+  timed test (best of three, above) guards the rest of the battle's cost. (Later, the performance tests fix: `npm
+  test` runs the timing files in a serial pass of their own, so the timed test takes one try, unloaded; its margin is
+  unchanged.)
 - **The margins, tightened (ruling).** Against the new baseline, in the same three loaded runs, the exchange and
   either capital breaking up stepped at most 0.30 of the prism's fight, and the two capitals added at most 0.10 of it.
   So `tests/fleetperf.test.js` holds them under `EXCHANGE_SHARE` 0.6 (it was 1.15: 15% over the baseline) and
