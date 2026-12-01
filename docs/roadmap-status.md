@@ -104,7 +104,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | The sector mix: about 40% solo, 30% squadron, 30% the rest | merged #180 |
 | Objective sectors PR 1: the frame, with escort | merged #187 |
-| PR 2 defend, PR 3 intercept | next |
+| Objective sectors PR 2: defend | merged #192 |
+| PR 3 intercept | next |
 
 ### The Encounters tab under sides (`2026-11-26-encounters-sides-design.md`)
 
