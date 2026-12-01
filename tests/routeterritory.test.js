@@ -9,7 +9,7 @@ import { bloomIn, drawTerritory } from '../src/sim/territory.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { TWIST_IDS } from '../src/sim/twists.js';
 
-const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
+const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
 
 test("each card's territory is drawn from the run seed, the sector and the route, on its own stream, from your side", () => {
   for (let seed = 1; seed <= 20; seed++) {

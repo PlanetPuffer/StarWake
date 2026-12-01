@@ -4,10 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
+import { buildersOf, planRole, planSideShip } from '../src/gen/sidekits.js';
 import { SATELLITE_DESIGNS } from '../src/gen/satellites.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
+import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { designLooks, encounterVariants } from '../src/sim/encountervariants.js';
+import { ENCOUNTER_PAGES, entrySide } from '../src/sim/encounterpages.js';
+import { sideCopy } from '../src/sim/sides.js';
 import { KITS } from '../src/sim/kits.js';
 
 const SHIPS = ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids;
@@ -18,36 +21,64 @@ const BOSSES = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
  * order), so a look that mounted other kinds, or in another order, builds different strings.
  */
 function bossDesigns(role, look) {
-  const host = planShip(createRng(look), role);
+  const host = planRole(createRng(look), role);
   const parts = bossParts(host, look);
   const kinds = [...new Set(parts.map((p) => p.role))];
   return [`host:${host.design}`, ...kinds.map((k) => `${k}:${parts.find((p) => p.role === k).plan.design}`)];
 }
 
-test('every encounter has variants, each with its own key', () => {
-  for (const id of ENCOUNTER_IDS) {
-    const variants = encounterVariants(id, {});
+/** Every entry of every page, with the side it is staged for there. */
+const ENTRIES = ENCOUNTER_PAGES.flatMap((p) => p.sections.flatMap((s) => s.ids.map((id) => [id, entrySide(p.id, id)])));
+
+test('every entry of every page has variants, each with its own key, staged for its side', () => {
+  for (const [id, side] of ENTRIES) {
+    const variants = encounterVariants(id, {}, side);
     assert.ok(variants.length >= 1, id);
     assert.equal(new Set(variants.map((v) => v.key)).size, variants.length, `${id}: a key twice`);
-    for (const v of variants) assert.ok(typeof v.label === 'string' && v.label.length > 0, `${id}: no label`);
+    for (const v of variants) {
+      assert.ok(typeof v.label === 'string' && v.label.length > 0, `${id}: no label`);
+      assert.equal(v.side, side, `${id}: staged for ${side}`);
+    }
   }
+  assert.equal(ENTRIES.filter(([id]) => id === 'dart').length, 3, 'a dart entry for each raider side');
 });
 
-test("a role's variants are its designs, each built by its look", () => {
-  for (const id of ['dart', 'strafer', 'sniper', 'jelly', 'mimic', 'flak', 'hive', 'relay']) {
+test("a role no side builds has its own designs as its variants, each built by its look", () => {
+  for (const id of ['jelly', 'mimic', 'flak', 'hive', 'relay']) {
     const variants = encounterVariants(id, {});
     assert.deepEqual(variants.map((v) => v.look), designLooks(id), id);
     for (const v of variants) assert.equal(planShip(createRng(v.look), id).design, v.design, `${id}: ${v.key}`);
     assert.equal(new Set(variants.map((v) => v.design)).size, variants.length, `${id}: a design twice`);
   }
-  assert.deepEqual(encounterVariants('dart', {}).map((v) => v.label), ['Arrowhead', 'Needle', 'Crescent']);
+  assert.deepEqual(encounterVariants('jelly', {}).map((v) => v.label), ['Bell', 'Lantern']);
+});
+
+test("a type a side builds has that side's design as its variant, named for the side", () => {
+  for (const id of ['dart', 'strafer', 'gunboat', 'reaver']) {
+    for (const side of buildersOf(id)) {
+      const variants = encounterVariants(id, {}, side);
+      assert.deepEqual(variants.map((v) => v.design), [`${side}-${id}`], `${side} ${id}`);
+      assert.deepEqual(variants.map((v) => v.look), designLooks(id, side), `${side} ${id}`);
+      assert.equal(planSideShip(createRng(variants[0].look), id, side).design, variants[0].design);
+      assert.equal(variants[0].label, sideCopy(side).short);
+    }
+  }
+  // A host is its side's hull with each of its parts' designs, named for the side.
+  for (const [id, side, labels] of [['aegis', 'compact', ['Compact · halo ring']], ['tether', 'hegemony', ['Hegemony · claw arms']], ['buzzsaw', 'rogue', ['Rogues · ripper saw', 'Rogues · grinder saw']]]) {
+    const variants = encounterVariants(id, {}, side);
+    assert.deepEqual(variants.map((v) => v.label), labels, id);
+    for (const v of variants) assert.equal(v.design[0], `${side}-${id}`, id);
+  }
+  assert.throws(() => encounterVariants('dart', {}), /a dart is built by compact, hegemony, rogue/);
+  assert.throws(() => encounterVariants('aegis', {}, 'rogue'), /an aegis is built by compact/);
+  assert.throws(() => encounterVariants('jelly', {}, 'bloom'), /a jelly is built by no side/);
 });
 
 test("a Ship's elites follow its designs, only once one is met", () => {
-  for (const id of SHIPS.filter((s) => Object.hasOwn(KITS, s))) {
-    const plain = encounterVariants(id, {});
+  for (const id of SHIPS.filter((s) => Object.hasOwn(KITS, s))) for (const side of buildersOf(id)) {
+    const plain = encounterVariants(id, {}, side);
     assert.ok(plain.every((v) => !v.elite), `${id}: an elite before one is met`);
-    const met = encounterVariants(id, { [id]: 2 });
+    const met = encounterVariants(id, { [id]: 2 }, side);
     assert.equal(met.length, plain.length * 2, id);
     assert.deepEqual(met.slice(0, plain.length), plain, id);
     met.slice(plain.length).forEach((v, i) => {
@@ -56,7 +87,7 @@ test("a Ship's elites follow its designs, only once one is met", () => {
       assert.equal(v.label, `${plain[i].label} · elite`, id);
     });
   }
-  assert.deepEqual(encounterVariants('dart', { strafer: 1 }), encounterVariants('dart', {}), "another role's elites");
+  assert.deepEqual(encounterVariants('dart', { strafer: 1 }, 'rogue'), encounterVariants('dart', {}, 'rogue'), "another role's elites");
   assert.ok(encounterVariants('jelly', { jelly: 3 }).every((v) => !v.elite), 'a creature has no elites');
 });
 
@@ -96,10 +127,11 @@ test("the derelict's variants are its satellite designs; a structure has one", (
 });
 
 test("an entry's variants are worked out once for each elite state, and cannot be changed", () => {
-  for (const id of ['dart', 'jelly', 'carrier', 'derelict', 'silo']) {
-    assert.equal(encounterVariants(id, {}), encounterVariants(id, {}), `${id}: built again`);
-    assert.ok(Object.isFrozen(encounterVariants(id, {})) && encounterVariants(id, {}).every(Object.isFrozen), `${id}: can be changed`);
+  for (const [id, side] of [['dart', 'compact'], ['jelly', null], ['carrier', null], ['derelict', null], ['silo', null]]) {
+    assert.equal(encounterVariants(id, {}, side), encounterVariants(id, {}, side), `${id}: built again`);
+    assert.ok(Object.isFrozen(encounterVariants(id, {}, side)) && encounterVariants(id, {}, side).every(Object.isFrozen), `${id}: can be changed`);
   }
-  assert.equal(encounterVariants('dart', { dart: 1 }), encounterVariants('dart', { dart: 7 }), 'built again for another count');
-  assert.notEqual(encounterVariants('dart', { dart: 1 }), encounterVariants('dart', {}));
+  assert.equal(encounterVariants('dart', { dart: 1 }, 'compact'), encounterVariants('dart', { dart: 7 }, 'compact'), 'built again for another count');
+  assert.notEqual(encounterVariants('dart', { dart: 1 }, 'compact'), encounterVariants('dart', {}, 'compact'));
+  assert.notEqual(encounterVariants('dart', {}, 'compact'), encounterVariants('dart', {}, 'hegemony'), "one side's for another's");
 });

@@ -23,7 +23,7 @@ const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3 });
 const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5 });
 
 const sim = (cleared, pilotLog) => ({
-  score: 0, kills: 0, cleared, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+  score: 0, kills: 0, cleared, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, pilotLog,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
 });

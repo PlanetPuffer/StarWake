@@ -7,7 +7,7 @@
 // mergeLoadouts repair it field by field, as mergeLoadout does.
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
-import { mergeDefeats, mergeElites } from './encounters.js';
+import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
 import { SIDES, SIDE_IDS, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
@@ -204,7 +204,7 @@ export function startingProgress(shipSeed) {
     credits: 0, best: 0, shipSeed, ship: 'wayfarer', fleet: { wayfarer: newShip('wayfarer') }, mastery: {},
     side: null, standing: {}, // no side yet: the game asks (see sides.js)
     war: newWar(shipSeed), // the war's campaign and its history (see campaign.js)
-    items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {},
+    items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
   };
 }
 
@@ -217,7 +217,7 @@ export function resetProgress(progress, shipSeed) {
   return {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: structuredClone(progress.war),
-    defeated: { ...progress.defeated }, elites: { ...progress.elites },
+    defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
   };
 }
 
@@ -373,6 +373,7 @@ export function mergeProgress(saved, shipSeed) {
     stock: mergeStock(src.stock),
     defeated: mergeDefeats(src.defeated),
     elites: mergeElites(src.elites),
+    sideDefeats: mergeSideDefeats(src.sideDefeats),
   };
 }
 

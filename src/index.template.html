@@ -599,12 +599,19 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .dock-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dock-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
 
-/* Encounters: the count, a tile per encounter (??? until defeated), then the chosen one's entry. */
+/* Encounters: the count, a button per page, the page's side, a tile per encounter (??? until defeated), then the chosen one's entry. */
 .enc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-top: 16px; }
 .enc-head .dock-note { margin: 0; }
 .enc-count { font: 600 13px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.enc-pages { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.enc-page-tab { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 10px; font-size: 11px; color: var(--accent); border-color: var(--accent-dim); background: transparent; }
+.enc-page-tab[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
+.enc-page-met { font: 10px var(--font-mono); letter-spacing: normal; opacity: 0.75; }
+.enc-intro { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--accent-dim); }
+.enc-intro h3 { margin: 0; font-size: 13px; letter-spacing: 0.18em; }
 .enc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
-.enc-tile { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 8px 10px; text-align: left; letter-spacing: normal; text-transform: none; border-color: var(--accent-dim); background: var(--accent-wash); }
+.enc-tile { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 6px; padding: 8px 10px; text-align: left; letter-spacing: normal; text-transform: none; border-color: var(--accent-dim); background: var(--accent-wash); }
+.enc-tile-side { flex-basis: 100%; font: 10px var(--font-mono); opacity: 0.75; }
 .enc-tile[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
 .enc-tile.locked { justify-content: center; color: var(--hud-soft); background: none; border: 1px dashed rgba(159, 226, 255, 0.16); font: 600 13px var(--font-mono); letter-spacing: 0.3em; }
 .enc-tile-name { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }

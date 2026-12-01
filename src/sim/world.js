@@ -7,14 +7,14 @@ import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
-import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
+import { SIDE_ROLES, buildersOf, planSideShip } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
 import { createErratic, erraticControls } from './erratic.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
-import { isEncounter } from './encounters.js';
+import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
 import { BOSS_CLEAR_SHARE, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
@@ -580,8 +580,8 @@ export function spreadDirection(dir, degrees, rng, out) {
  * `bare` (`{ rocks }`, for a sim with no sector: the encounters show) leaves out the surroundings: in space no field,
  * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
  * derelict where `satellite` names its design); on a surface no props, hazards or landmark, and the ground levelled
- * at the centre as a site's pad is. Its raiders wear their roles' own designs, not their side's (the catalogue shows
- * those).
+ * at the centre as a site's pad is. Its raiders fly for `raiders`, in that side's look, as anywhere (the show stages
+ * an entry's side by it).
  *
  * `sector.territory` (see territory.js) is who holds the sector: each wave group flies for the side its plan gives it
  * (see run.js planWaves). `sector.mix` (see sectormix.js) is the sector's kind: a squadron's wing flies with you from
@@ -822,6 +822,7 @@ export function createSim({
     fieldMax, // the enemies that may fly at once here (see createSim)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
+    sideDefeats: {}, // { [side]: { [role]: count } } of those, a shared raider role's by the side that built it
     stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks
     waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
@@ -2940,9 +2941,8 @@ export function createSim({
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
-    // A raider role wears its side's look; in a bare sim (the Encounters catalogue's show, which still draws the roles'
-    // own designs) its role's own. A side-unique role has no look but its side's; a fusion wears its host's build.
-    const built = (!bare && SIDE_ROLES.has(role)) || ownSide(role) !== null;
+    // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
+    const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
     const sidePlan = built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role);
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
@@ -3306,7 +3306,7 @@ export function createSim({
       const f = player.flight;
       if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
       sim.kills++;
-      defeat(ship.role);
+      defeat(ship.role, ship.side);
       if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
       scoreKill(ship);
     } else if (by === 'wing') scoreWingKill(ship);
@@ -3419,9 +3419,14 @@ export function createSim({
     gridMoved = true;
   }
 
-  /** One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not). */
-  function defeat(id) {
-    if (isEncounter(id)) sim.defeated[id] = (sim.defeated[id] ?? 0) + 1;
+  /**
+   * One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not); a shared raider
+   * role's counted for `side` too, when that side built it (a fusion's side, the Bloom, builds none: it wakes another's).
+   */
+  function defeat(id, side = null) {
+    if (!isEncounter(id)) return;
+    sim.defeated[id] = (sim.defeated[id] ?? 0) + 1;
+    if (SIDE_ROLES.has(id) && buildersOf(id).includes(side)) sim.sideDefeats = addSideCounts(sim.sideDefeats, { [side]: { [id]: 1 } });
   }
 
   /**

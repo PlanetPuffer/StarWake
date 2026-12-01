@@ -108,8 +108,11 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 ### The Encounters tab under sides (`2026-11-26-encounters-sides-design.md`)
 
-Next, after the Tether, the Reaver and the skimmer have merged, so their entries are placed once. It also deletes the
-old one-look raider designs.
+| Piece | State |
+|---|---|
+| Pages by side, side copy, counts by side; the old one-look raider designs deleted | merged #190 |
+| The skimmer's entry (on the Bloom's page as a creature) | merged #190 (the rider too) |
+| The Pilots page per side (a `pilots` page after each side at war's roster) | merged #190 |
 
 ## Open with the owner
 

@@ -125,6 +125,23 @@ Shift+' a Reaver.
 - [ ] Key rebinding in the pause menu's Controls: swapping two keys, a refused key's message, reset, hints following.
 - [ ] Controls in Firefox, and with a screen reader, if either matters to you.
 
+## Encounters
+
+- [ ] The Encounters tab's page bar (Compact … Capital ships, each with its met count): its look, the pressed page,
+      and how it wraps on a narrow window. Reach it from the dock between runs, or mid-run from pause.
+- [ ] A side's opening (who they are, how they fight, what beats them) above the tiles, once something on its page is
+      met: does it read, or does it push the tiles too far down?
+- [ ] A tile's second line (Compact ×5) and the card's "Destroyed ×12 · Compact ×5".
+- [ ] Each side's show of a shared type (a dart, a gunboat, a buzzsaw on the Compact's, the Hegemony's and the Rogues'
+      pages): the ship in that side's look, its pack and anything it guards flying with it. Only the DOM was checked
+      in a browser: the shows were never seen drawn.
+- [ ] The Bloom's page: the skimmer and the other creatures, and their shows as before.
+- [ ] The Pilots pages (fly for the Compact or the Hegemony): on the rival's, their pilots as tiles, a rival starred
+      and one recovering marked OUT, the dossier in the pane, and a pilot whose ship you know shown in their side's
+      look; on your own side's, the note pointing to the War tab. Never opened in a browser: they landed with war
+      PR 2 during the rebase.
+- [ ] The rider's show on the Bloom's page: the gunboat it takes, now in the Rogues' look.
+
 ## Decisions recorded 2026-11-27 (no check needed)
 
 - Key labels stay as a US keyboard layout.

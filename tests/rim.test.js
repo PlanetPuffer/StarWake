@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planBuilt } from './shipkit.js';
 import { ALLY_COLOR, pickPalette, RIMMED_FINISHES, TYPE_COLORS, wornPalette } from '../src/gen/palettes.js';
 
 // Enough of a canvas for the engine glow texture: a node test has no DOM.
@@ -28,7 +28,7 @@ test("a rimmed hull carries a rim of its colour, added to its light toward the h
   assert.deepEqual(hulls.map(([, p]) => p.finish).sort(), [...RIMMED_FINISHES].sort(), 'a rimmed finish untested');
   for (const [role, palette, color, finish] of hulls) {
     assert.equal(palette.finish, finish, role);
-    const materials = painted(buildShipMesh(planShip(createRng(3), role), palette));
+    const materials = painted(buildShipMesh(planBuilt(createRng(3), role), palette));
     assert.ok(materials.length > 0, `${role}: no painted parts`);
     for (const m of materials) {
       assert.equal(!!m.bumpMap, finish !== 'flesh', `${role} ${m.name}: bump map`);
@@ -46,15 +46,15 @@ test("a rimmed hull carries a rim of its colour, added to its light toward the h
 });
 
 test('one shader program serves every rim, whatever its colour', () => {
-  const a = painted(buildShipMesh(planShip(createRng(3), 'dart'), pickPalette(createRng(3), 'raider', 'dart')))[0];
-  const b = painted(buildShipMesh(planShip(createRng(4), 'sniper'), pickPalette(createRng(4), 'raider', 'sniper')))[0];
+  const a = painted(buildShipMesh(planBuilt(createRng(3), 'dart'), pickPalette(createRng(3), 'raider', 'dart')))[0];
+  const b = painted(buildShipMesh(planBuilt(createRng(4), 'sniper'), pickPalette(createRng(4), 'raider', 'sniper')))[0];
   assert.equal(a.customProgramCacheKey(), b.customProgramCacheKey());
   assert.notDeepEqual(compiled(a).uniforms.uRim.value.toArray(), compiled(b).uniforms.uRim.value.toArray());
 });
 
 test('your ship and the ground targets have no rim', () => {
   for (const [role, palette] of [['wayfarer', wornPalette(createRng(2), null)], ['flak', pickPalette(createRng(2), 'raider', 'flak')]]) {
-    for (const m of painted(buildShipMesh(planShip(createRng(2), role), palette))) {
+    for (const m of painted(buildShipMesh(planBuilt(createRng(2), role), palette))) {
       assert.equal(compiled(m).uniforms.uRim, undefined, role);
     }
   }
@@ -69,7 +69,7 @@ test("hidden swatches hold every enemy hull's program, so the view compiles them
   const ready = new Set();
   swatches.object.traverse((o) => o.material && ready.add(programOf(o.material)));
   for (const [role, faction] of [['dart', 'raider'], ['gunboat', 'raider'], ['leech', 'creature'], ['jelly', 'creature']]) {
-    for (const m of painted(buildShipMesh(planShip(createRng(5), role), pickPalette(createRng(5), faction, role)))) {
+    for (const m of painted(buildShipMesh(planBuilt(createRng(5), role), pickPalette(createRng(5), faction, role)))) {
       assert.ok(ready.has(programOf(m)), role + ' ' + m.name + ' has no swatch');
     }
   }

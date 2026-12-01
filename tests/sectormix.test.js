@@ -113,7 +113,7 @@ test("each card's mix is drawn on its own stream, from the run seed, the sector 
 // The model: runs of ordinary length (reaching sector 4 to 10, evenly), a card picked at random at each warp over the
 // real routeCards, each sector counted by its mix. Escort takes its part of the special share (less what its card
 // rules leave to solo: see objectives.test.js); solo has the rest of it.
-const sim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+const sim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, mission: null,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 } };
 

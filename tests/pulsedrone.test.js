@@ -11,7 +11,8 @@ import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { WAVE_WEIGHT, extraGroup, planWave, planWaves, roleMix } from '../src/sim/run.js';
 import { POINTS, createSim } from '../src/sim/world.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
-import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS } from '../src/gen/shipplan.js';
+import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { markOf } from '../src/ui/sidemarks.js';
@@ -330,18 +331,19 @@ test('determinism: a seeded sector-6 run brings a drone in its waves and flies i
   assert.deepEqual(a, b);
 });
 
-test('its look: two designs (dish, horn) in its radius, each wearing the emitter and an engine; pink', () => {
-  const designs = new Set();
-  for (let seed = 1; seed <= 20; seed++) {
-    const plan = planShip(createRng(seed), 'pulsedrone');
-    designs.add(plan.design);
+test("its look: each side's in its radius, wearing the emitter (a dish or a horn) and an engine; pink", () => {
+  const machines = new Set();
+  for (const side of RAIDER_SIDES) for (let seed = 1; seed <= 20; seed++) {
+    const plan = planSideShip(createRng(seed), 'pulsedrone', side), at = `${side} ${seed}`;
     const [lo, hi] = ROLE_RADIUS.pulsedrone;
-    assert.ok(plan.radius >= lo && plan.radius <= hi);
-    assert.ok(plan.parts.some((p) => p.kind === 'core' && p.material === 'glow'), 'a glowing emitter core');
-    assert.ok(plan.parts.some((p) => p.kind === plan.design), "the shock machine's dish or horn");
-    assert.equal(plan.engines.length, 1);
+    assert.ok(plan.radius >= lo && plan.radius <= hi, at);
+    assert.ok(plan.parts.some((p) => p.kind === 'core' && p.material === 'glow'), `${at}: a glowing emitter core`);
+    const machine = plan.parts.find((p) => p.kind === 'dish' || p.kind === 'horn');
+    assert.ok(machine, `${at}: the shock machine's dish or horn`);
+    machines.add(machine.kind);
+    assert.equal(plan.engines.length, 1, at);
   }
-  assert.deepEqual([...designs].sort(), ['dish', 'horn']);
+  assert.deepEqual([...machines].sort(), ['dish', 'horn']);
   assert.deepEqual(ROLE_RADIUS.pulsedrone, [2.4, 3]);
   assert.equal(typeColor('pulsedrone'), TYPE_COLORS.pink);
 });

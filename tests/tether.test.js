@@ -463,14 +463,14 @@ test("its Encounters entry: a Ship met in the Hegemony's raids from sector 8, it
   assert.deepEqual(f.parts.map((p) => [p.role, p.name]), [['tetherarm', 'Clamp arm']]);
   assert.equal(f.points, 375);
   assert.equal(f.elite, null, 'no kit: never an elite');
-  const variants = encounterVariants('tether', { tether: 3 });
+  const variants = encounterVariants('tether', { tether: 3 }, 'hegemony');
   assert.ok(variants.length >= 1 && variants.every((v) => !v.elite && / arms$/.test(v.label)), variants.map((v) => v.label).join(', '));
 });
 
 test('its show stages it hostile to the stand-in whatever side it flies, and it reels the stand-in in', () => {
   for (const side of [null, 'compact', 'hegemony']) {
     const ship = { ...BASE_SHIP, side };
-    const show = stageShow({ id: 'tether', variant: encounterVariants('tether', {})[0], ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    const show = stageShow({ id: 'tether', variant: encounterVariants('tether', {}, 'hegemony')[0], ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
     const t = show.staged.ships.find((e) => e.role === 'tether');
     assert.ok(hostile(t.side, show.sim.player.side), `${side}: it fights the stand-in`);
     let cued = false;

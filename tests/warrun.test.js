@@ -11,7 +11,7 @@ import { SOLO, drawMix } from '../src/sim/sectormix.js';
 
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
-  score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+  score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP,
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
   ...over,

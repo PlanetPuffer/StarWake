@@ -12,16 +12,20 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { EASE, createShowView } = await import('../src/render/show.js');
 const { OPENING, SHOW_LOOP, stageShow } = await import('../src/sim/show.js');
-const { ENCOUNTER_IDS } = await import('../src/sim/encounters.js');
+const { ENCOUNTER_PAGES, entrySide } = await import('../src/sim/encounterpages.js');
 const { encounterVariants } = await import('../src/sim/encountervariants.js');
 const { BASE_SHIP } = await import('../src/sim/progress.js');
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { DEFAULT_LOADOUT } = await import('../src/sim/loadout.js');
 const { STRUCTURES } = await import('../src/gen/sites.js');
+const { buildersOf } = await import('../src/gen/sidekits.js');
 
 const DT = 1 / 60;
 const W = 640, H = 400; // the canvas, in device pixels
-const options = (id, variant = encounterVariants(id, {})[0], phase = 1) => ({ id, variant, phase, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+/** The show of `id` in `variant` (by default its first, as the first side that builds it does, if one does) at `phase`. */
+const options = (id, variant = encounterVariants(id, {}, buildersOf(id)[0] ?? null)[0], phase = 1) => ({ id, variant, phase, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+/** Every entry of every Encounters page, as its page stages it: `[id, variant]`. */
+const PAGE_SHOWS = ENCOUNTER_PAGES.flatMap((page) => page.sections.flatMap((s) => s.ids.map((id) => [id, encounterVariants(id, {}, entrySide(page.id, id))[0]])));
 
 /** Frames of `view` for `seconds`, calling `each()` after every one. */
 function play(view, seconds, each = () => {}) {
@@ -38,9 +42,9 @@ function onScreen(camera, p) {
 }
 const inView = (q, margin = 1) => Math.abs(q.x) <= margin && Math.abs(q.y) <= margin && q.z < 1;
 
-test("every encounter's show draws every ship it staged, where it flies", () => {
-  for (const id of ENCOUNTER_IDS) {
-    const view = createShowView(options(id));
+test("every encounter's show, on every page it is on, draws every ship it staged, where it flies", () => {
+  for (const [id, variant] of PAGE_SHOWS) {
+    const view = createShowView(options(id, variant));
     play(view, 6);
     const { position } = view.camera;
     assert.ok(Number.isFinite(position.x + position.y + position.z), `${id}: the camera is lost`);

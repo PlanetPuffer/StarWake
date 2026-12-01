@@ -3,8 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, pinLayout, slotAnchors, stepVariant, tabStep, variantBar, viewAfter } from '../src/ui/dockmodel.js';
+import {
+  PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, encounterHeader, encounterPage, encounterPageTabs, focusKey, pinLayout,
+  slotAnchors, stepVariant, tabStep, variantBar, viewAfter,
+} from '../src/ui/dockmodel.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
+import { ENCOUNTER_PAGES, pageOf } from '../src/sim/encounterpages.js';
+import { SIM_SIDES, sideCopy } from '../src/sim/sides.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
@@ -82,21 +87,59 @@ test('the tab keys step through the open tabs, Home and End to the ends, and ski
   assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'war');
 });
 
-test('a locked tile gives nothing away', () => {
-  const sections = encounterTiles({});
-  assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
-  const tiles = sections.flatMap((s) => s.tiles);
-  assert.equal(tiles.length, ENCOUNTER_IDS.length);
-  for (const t of tiles) assert.deepEqual(t, { id: t.id, locked: true, label: '???', spoken: 'Locked: not yet destroyed' });
-  const text = JSON.stringify(sections);
+const NONE = { defeated: {}, sideDefeats: {} };
+/** Every tile of every page for `record`, each with its page. */
+const allTiles = (record) => ENCOUNTER_PAGES.flatMap((p) => encounterPage(p.id, record).sections.flatMap((s) => s.tiles.map((t) => ({ ...t, page: p.id }))));
+
+test('the page bar: each page by its title, with how many of its entries you have met, in words for a screen reader', () => {
+  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
+  const tabs = encounterPageTabs({ dart: 3, aegis: 1, jelly: 2 });
+  assert.deepEqual(tabs.find((p) => p.id === 'hegemony-pilots'), { id: 'hegemony-pilots', label: 'Hegemony pilots', met: null, total: null, spoken: 'Hegemony pilots' }, 'the pilots are not a catalogue to complete');
+  const compact = tabs.find((p) => p.id === 'compact'), on = pageOf('compact').sections.flatMap((s) => s.ids).length;
+  assert.deepEqual(compact, { id: 'compact', label: 'Compact', met: 2, total: on, spoken: `Compact: 2 of ${on} met` });
+  assert.equal(tabs.find((p) => p.id === 'rogue').met, 1, 'a dart is on every raider side');
+  assert.equal(tabs.find((p) => p.id === 'bloom').met, 1);
+  assert.equal(tabs.find((p) => p.id === 'bosses').met, 0);
+});
+
+test('a locked tile gives nothing away, on any page', () => {
+  const tiles = allTiles(NONE);
+  assert.equal(new Set(tiles.map((t) => t.id)).size, ENCOUNTER_IDS.length, 'every encounter on a page');
+  for (const t of tiles) assert.deepEqual(t, { id: t.id, page: t.page, locked: true, label: '???', spoken: 'Locked: not yet destroyed' });
+  const text = JSON.stringify(ENCOUNTER_PAGES.map((p) => encounterPage(p.id, NONE)));
   for (const id of ENCOUNTER_IDS) assert.ok(!text.includes(encounterFacts(id).name), `${id}'s name shows while locked`);
 });
 
-test('a defeated tile shows its name and how many were destroyed', () => {
-  const tiles = encounterTiles({ dart: 12, silo: 1 }).flatMap((s) => s.tiles);
-  assert.deepEqual(tiles.find((t) => t.id === 'dart'), { id: 'dart', locked: false, label: 'Dart', count: 12, spoken: 'Dart: destroyed 12 times' });
-  assert.deepEqual(tiles.find((t) => t.id === 'silo'), { id: 'silo', locked: false, label: 'Silo', count: 1, spoken: 'Silo: destroyed once' });
-  assert.equal(tiles.filter((t) => !t.locked).length, 2);
+test('a defeated tile shows its name and how many were destroyed, and on a side page how many of them were that side', () => {
+  const record = { defeated: { dart: 12, silo: 1 }, sideDefeats: { compact: { dart: 5 }, rogue: { dart: 7 } } };
+  const dart = (page) => encounterPage(page, record).sections[0].tiles.find((t) => t.id === 'dart');
+  assert.deepEqual(dart('compact'), { id: 'dart', locked: false, label: 'Dart', count: 12, side: { label: 'Compact', count: 5 }, spoken: 'Dart: destroyed 12 times, the Compact’s 5 times' });
+  assert.deepEqual(dart('rogue').side, { label: 'Rogues', count: 7 });
+  assert.deepEqual(dart('hegemony'), { id: 'dart', locked: false, label: 'Dart', count: 12, side: null, spoken: 'Dart: destroyed 12 times' }, 'none of its darts yet: met all the same');
+  const silo = allTiles(record).find((t) => t.id === 'silo');
+  assert.deepEqual(silo, { id: 'silo', page: 'ground', locked: false, label: 'Silo', count: 1, side: null, spoken: 'Silo: destroyed once' });
+  assert.deepEqual(encounterPage('compact', { defeated: { aegis: 1 }, sideDefeats: {} }).sections[0].tiles.find((t) => t.id === 'aegis').side, null, 'a side-only ship counts only by type');
+});
+
+test("a side's page opens with the side, once you have met anything on it; a kind's page has none", () => {
+  assert.equal(encounterPage('compact', NONE).intro, null, 'nothing met: nothing said');
+  const met = { defeated: { dart: 1, jelly: 1, carrier: 1 }, sideDefeats: {} };
+  for (const side of SIM_SIDES) {
+    const { name, blurb, fights, counter } = sideCopy(side);
+    assert.deepEqual(encounterPage(side, met).intro, { name, blurb, fights, counter }, side);
+  }
+  assert.equal(encounterPage('bosses', met).intro, null);
+  assert.deepEqual(encounterPage('compact-pilots', met), { id: 'compact-pilots', title: 'Compact pilots', side: 'compact', kind: 'pilots', intro: null, sections: [] }, 'the dock draws the pilots themselves (pilotsmodel.js)');
+  assert.equal(encounterPage('compact', met).kind, 'roster');
+  assert.deepEqual(encounterPage('compact', met).sections.map((s) => s.title), pageOf('compact').sections.map((s) => s.title));
+});
+
+test("an entry's destroyed line: its count, then its side's on a side's page once you have fought that side's", () => {
+  const record = { defeated: { dart: 12, aegis: 2 }, sideDefeats: { compact: { dart: 5 } } };
+  assert.equal(destroyedLine(record, 'dart', 'compact'), 'Destroyed ×12 · Compact ×5');
+  assert.equal(destroyedLine(record, 'dart', 'hegemony'), 'Destroyed ×12');
+  assert.equal(destroyedLine(record, 'dart', null), 'Destroyed ×12');
+  assert.equal(destroyedLine(record, 'aegis', 'compact'), 'Destroyed ×2');
 });
 
 test('the header counts what is defeated', () => {
@@ -154,9 +197,10 @@ test('the Encounters tab names the weapons of each kind of damage, so a weakness
 });
 
 test("the variant bar names the entry, the variant shown and where it is in the list", () => {
-  const variants = [{ label: 'Arrowhead' }, { label: 'Needle' }, { label: 'Crescent' }];
-  assert.equal(variantBar('Dart', variants, 1), 'Dart · Needle · 2 of 3');
-  assert.equal(variantBar('Silo', [{ label: 'Silo' }], 0), 'Silo', 'one variant: the name alone');
+  const variants = [{ label: 'Compact', side: 'compact' }, { label: 'Compact · elite', side: 'compact' }, { label: 'Compact · halo', side: 'compact' }];
+  assert.equal(variantBar('Dart', variants, 1), 'Dart · Compact · elite · 2 of 3');
+  assert.equal(variantBar('Silo', [{ label: 'Silo', side: null }], 0), 'Silo', 'one variant: the name alone');
+  assert.equal(variantBar('Dart', [{ label: 'Hegemony', side: 'hegemony' }], 0), 'Dart · Hegemony', "one variant of a side's: the name and the side, whatever page is shown");
 });
 
 test('the arrows wrap round the variants', () => {

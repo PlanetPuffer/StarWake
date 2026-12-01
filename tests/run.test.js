@@ -15,7 +15,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
-  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, // the stock Wayfarer, as createRun's ship
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0 },
   ...over,
@@ -317,11 +317,11 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
+    assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} },
-    entry: { kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} } },
+    entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} } },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -591,10 +591,12 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
 });
 
 test('restarting a sector from its space leg leaves the run as it entered the sector: no leg counts twice', () => {
-  const entered = advanceRun(createRun(5), sectorSim({ score: 900, kills: 10, chips: 50, bounty: 30, rescue: 20, defeated: { dart: 4 } }), { ...first(createRun(5)), planet: true });
-  const surfaced = foldLeg(entered, legSim({ score: 2000, kills: 6, chips: 40, bounty: 70, rescue: 15, defeated: { dart: 3 } }), 'surface');
+  const entered = advanceRun(createRun(5), sectorSim({ score: 900, kills: 10, chips: 50, bounty: 30, rescue: 20, defeated: { dart: 4 }, sideDefeats: { compact: { dart: 4 } } }), { ...first(createRun(5)), planet: true });
+  const surfaced = foldLeg(entered, legSim({ score: 2000, kills: 6, chips: 40, bounty: 70, rescue: 15, defeated: { dart: 3 }, sideDefeats: { compact: { dart: 1 }, rogue: { dart: 2 } } }), 'surface');
+  assert.deepEqual(surfaced.sideDefeats, { compact: { dart: 5 }, rogue: { dart: 2 } }, 'the leg banks its record by side');
   const again = restartSector(surfaced, { twist: 'ion' });
   assert.deepEqual(again, { ...entered, twist: 'ion' });
+  assert.deepEqual(again.sideDefeats, { compact: { dart: 4 } });
   assert.deepEqual(restartSector(entered, { sectorSeed: 7 }), { ...entered, sectorSeed: 7 }, 'on the space leg it is the same sector again');
   const flown = advanceRun(again, sectorSim({ score: 1500, kills: 4 }), first(again));
   assert.equal(flown.kills, entered.kills + 4, 'the first leg\'s kills counted once');

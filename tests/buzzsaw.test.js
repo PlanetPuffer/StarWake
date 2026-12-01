@@ -14,7 +14,8 @@ import { encounterVariants } from '../src/sim/encountervariants.js';
 import { WAVE_WEIGHT, extraGroup, planWave, planWaves, roleMix } from '../src/sim/run.js';
 import { MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
-import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS } from '../src/gen/shipplan.js';
+import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { markOf } from '../src/ui/sidemarks.js';
@@ -292,23 +293,21 @@ test('determinism: the same seed flies a buzzsaw the same way, touch for touch',
   assert.ok(a.modes.includes('dash'), 'it dashed');
 });
 
-test('its look: two designs (fork, sled) in its radius, a lit eye and engines, its saw (ripper or grinder) on a mount across its nose; amber', () => {
-  const designs = new Set(), saws = new Set();
-  for (let seed = 1; seed <= 20; seed++) {
-    const plan = planShip(createRng(seed), 'buzzsaw');
-    designs.add(plan.design);
+test("its look: each side's in its radius, a lit eye and engines, its saw (ripper or grinder) on a mount across its nose; amber", () => {
+  const saws = new Set();
+  for (const side of RAIDER_SIDES) for (let seed = 1; seed <= 20; seed++) {
+    const plan = planSideShip(createRng(seed), 'buzzsaw', side), at = `${side} ${seed}`;
     const [lo, hi] = ROLE_RADIUS.buzzsaw;
-    assert.ok(plan.radius >= lo && plan.radius <= hi);
-    assert.ok(plan.parts.some((p) => p.kind === 'eye' && p.material === 'glow'), 'a lit eye');
-    assert.ok(plan.engines.length >= 1);
-    assert.equal(plan.mounts.length, 1);
+    assert.ok(plan.radius >= lo && plan.radius <= hi, at);
+    assert.ok(plan.parts.some((p) => p.kind === 'eye' && p.material === 'glow'), `${at}: a lit eye`);
+    assert.ok(plan.engines.length >= 1, at);
+    assert.equal(plan.mounts.length, 1, at);
     const [m] = plan.mounts;
-    assert.equal(m.kind, 'buzzblade');
-    assert.ok(m.pos[2] < -0.5 && m.pos[0] === 0, 'on its nose, on its centre line');
+    assert.equal(m.kind, 'buzzblade', at);
+    assert.ok(m.pos[2] < -0.5 && m.pos[0] === 0, `${at}: on its nose, on its centre line`);
     const sim = quiet();
-    saws.add(sim.spawnEnemy('buzzsaw', new Vector3(0, 0, -300), undefined, seed).parts[0].plan.design);
+    saws.add(sim.spawnEnemy('buzzsaw', new Vector3(0, 0, -300), undefined, seed, { side }).parts[0].plan.design);
   }
-  assert.deepEqual([...designs].sort(), ['fork', 'sled']);
   assert.deepEqual([...saws].sort(), ['grinder', 'ripper']);
   assert.deepEqual(ROLE_RADIUS.buzzsaw, [2.8, 3.4]);
   assert.equal(typeColor('buzzsaw'), TYPE_COLORS.amber);
@@ -334,11 +333,13 @@ test('its Encounters entry: last in Machines, with its tip, its saw as its part 
   assert.match(f.parts[0].description, /grinds/);
 });
 
-test('its variants: each hull with each saw, labelled', () => {
-  const variants = encounterVariants('buzzsaw', {});
-  assert.deepEqual(variants.map((v) => v.key).sort(), ['fork-grinder', 'fork-ripper', 'sled-grinder', 'sled-ripper']);
-  assert.ok(variants.some((v) => v.label === 'Fork hull · ripper saw'));
-  assert.ok(variants.every((v) => !v.elite));
+test("its variants: each side's hull with each saw, labelled", () => {
+  for (const side of RAIDER_SIDES) {
+    const variants = encounterVariants('buzzsaw', {}, side);
+    assert.deepEqual(variants.map((v) => v.key).sort(), [`${side}-buzzsaw-grinder`, `${side}-buzzsaw-ripper`]);
+    assert.ok(variants.every((v) => !v.elite && v.side === side), side);
+  }
+  assert.ok(encounterVariants('buzzsaw', {}, 'compact').some((v) => v.label === 'Compact · ripper saw'));
 });
 
 test('the radar shows it in its side’s mark, its amber on its lights; its edge arrow warns through its rev, dash and grind', () => {

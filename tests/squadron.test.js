@@ -188,7 +188,7 @@ test("in a squadron sector, defence or attack, the wing's kills pay you their fu
 test('a cleared squadron sector, defence or attack, earns a point of standing on top of the usual; one not cleared earns none more', () => {
   const ended = ({ territory, mix }, cleared, squadronsCleared = 0) => {
     const r = { ...createRun(3, [], 'wayfarer', 'compact'), territory, mix, squadronsCleared };
-    const sim = { score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared, player: { consumables: [] } };
+    const sim = { score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared, player: { consumables: [] } };
     return endRun(r, sim, { ...startingProgress(1), side: 'compact' }).progress.standing.compact?.points ?? 0;
   };
   for (const held of [DEFENCE, ATTACK]) {
@@ -197,7 +197,7 @@ test('a cleared squadron sector, defence or attack, earns a point of standing on
   }
   assert.equal(ended(RIVAL, true, 2) - ended(RIVAL, true), 2, 'the squadrons cleared before count too');
   const assisted = endRun({ ...createRun(3, [], 'wayfarer', 'compact'), ...DEFENCE, squadronsCleared: 2, assisted: true },
-    { score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, player: { consumables: [] } },
+    { score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, player: { consumables: [] } },
     { ...startingProgress(1), side: 'compact' });
   assert.equal(assisted.progress.standing.compact?.points ?? 0, 0, 'an assisted run earns no standing, its squadrons none either');
 });

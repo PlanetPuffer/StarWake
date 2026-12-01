@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { Euler, Matrix4 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
+import { planBuilt } from './shipkit.js';
 import { isHardware } from '../src/gen/hardware.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 import { SHIPS as SHIP_DATA, SHIP_IDS, armedLoadout, startingProgress } from '../src/sim/progress.js';
@@ -275,7 +276,7 @@ test('hardware is deterministic', () => {
 });
 
 test('enemies ignore a loadout', () => {
-  for (const role of ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'dreadnought', 'leviathan', 'jelly', 'mimic', 'generator']) {
+  for (const role of ['carrier', 'dreadnought', 'leviathan', 'jelly', 'mimic', 'generator']) { // (a side's raiders are planned with no loadout at all)
     assert.deepEqual(planShip(createRng(5), role, null, fullKit()), planShip(createRng(5), role), role);
   }
 });
@@ -357,7 +358,7 @@ test("an elite's mesh flashes its wingtip strobes in turn and pulses its rim; a 
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const { buildShipMesh, STROBE_EVERY, STROBE_ON } = await import('../src/render/ships.js');
   const { wornPalette } = await import('../src/gen/palettes.js');
-  const plan = planShip(createRng(4), 'strafer');
+  const plan = planBuilt(createRng(4), 'strafer');
   const palette = { ...wornPalette(createRng(4), null), finish: 'flesh', rim: 0x44ff88 };
   const strobes = (m) => m.children.filter((c) => c.name === 'strobe');
   assert.equal(strobes(buildShipMesh(plan, palette)).length, 0, 'a plain ship has strobes');

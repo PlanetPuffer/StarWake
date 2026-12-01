@@ -14,7 +14,8 @@
 export const SIDE_IDS = Object.freeze(['compact', 'hegemony']);
 
 /**
- * Each playable side: its `name` and `short` name, its `class` under your shield (see classFor), who they are (`blurb`), how they fight (`fights`), its refit in a
+ * Each playable side: its `name` and `short` name, its `class` under your shield (see classFor), who they are (`blurb`), how they fight (`fights`), what beats
+ * them (`counter`: the counter loop in a line), its refit in a
  * line (`refitLine`) and as edits to the ship record (`refit`; `kinds` is the player's damage of each kind, see
  * progress.js shipStats).
  */
@@ -23,6 +24,7 @@ export const SIDES = Object.freeze({
     name: 'Meridian Compact', short: 'Compact', class: 'light',
     blurb: 'A federation of the core worlds, ruled by council: ivory hulls, azure stripes, a disciplined high-tech navy.',
     fights: 'Fights in formation and at range, behind heavy shields, with energy weapons.',
+    counter: 'Beaten by the Bloom, whose acid eats their shields while energy has no edge on flesh; they beat the Hegemony, whose kinetic fire their shields shrug off.',
     refitLine: '+15% shield, −10% hull; energy weapons +5%.',
     // The design's starting point was −5% hull and energy +10%: with the pulse blasters, a Wayfarer maxed with its
     // guns maxed then made sector 12 cheaper than the curve's reference (tests/curve.test.js), so the hull cut was
@@ -33,6 +35,7 @@ export const SIDES = Object.freeze({
     name: 'Corvane Hegemony', short: 'Hegemony', class: 'armoured',
     blurb: 'The old industrial empire of the shipyard worlds: graphite hulls, polished bronze, rich, proud and heavily armed.',
     fights: 'Rules by firepower: armoured hulls, kinetic and explosive weapons.',
+    counter: 'Beaten by the Compact, whose shields shrug off kinetic fire and whose guns outrange theirs; they beat the Bloom, whose flesh their kinetic fire tears.',
     refitLine: '+10% hull, −5% speed; kinetic and explosive weapons +5%.',
     // The design's starting point was +15% hull and +10% kinetic and explosive: measured on its own kinetic guns, that
     // was worth about a tenth more than the Compact's refit on its pulse blasters (tests/curve.test.js), so both were
@@ -40,6 +43,32 @@ export const SIDES = Object.freeze({
     refit: [['hull', 'mul', 1.1], ['speed', 'mul', 0.95], ['kinds.kinetic', 'mul', 1.05], ['kinds.explosive', 'mul', 1.05]],
   },
 });
+
+/** The sides you never fly for, in the playable sides' words (`name`, `short`, `blurb`, `fights`, `counter`). */
+export const NPC_SIDES = Object.freeze({
+  rogue: {
+    name: 'Rogues', short: 'Rogues',
+    blurb: "Bounty crews who fly for themselves: black hulls patched with the other sides' parts, hazard yellow, red bounty rings.",
+    fights: 'Raid anywhere and shoot everyone, with the weapons they stole. Every rogue carries a bounty.',
+    counter: 'A wild card outside the loop: no side beats them, and they beat none.',
+  },
+  bloom: {
+    name: 'The Bloom', short: 'Bloom',
+    blurb: 'The creatures: living ships of violet and green flesh, veined in glowing aqua.',
+    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields.',
+    counter: 'Beaten by the Hegemony, whose kinetic fire tears their flesh; they beat the Compact, whose shields their acid eats.',
+  },
+});
+
+/** Every side in the sim, in the order the Encounters tab pages them: the playable sides, the rogues, the Bloom. */
+export const SIM_SIDES = Object.freeze([...SIDE_IDS, 'rogue', 'bloom']);
+
+/** Side `side`'s copy: a playable side's own record (SIDES), an NPC side's (NPC_SIDES). */
+export function sideCopy(side) {
+  const copy = SIDES[side] ?? NPC_SIDES[side];
+  if (!copy) throw new Error(`no side ${side}`);
+  return copy;
+}
 
 /**
  * The standing points at which a side's ranks 1 to 10 are reached (the rank perks design): ranks 1 to 5 where they

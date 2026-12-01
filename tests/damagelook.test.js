@@ -6,7 +6,7 @@ import { Group, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { createEffects } from '../src/render/effects.js';
 import { BURNING_AT, CRITICAL_AT, SMOKING_AT, createDamageLook, damageState, woundPoints } from '../src/render/damagelook.js';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planBuilt } from './shipkit.js';
 import { pickPalette } from '../src/gen/palettes.js';
 
 const camera = new PerspectiveCamera(70, 1.5, 0.5, 2000);
@@ -19,7 +19,7 @@ test('the damage state follows the hull share, each threshold inclusive', () => 
 });
 
 test("a ship's wounds are its own: the same every time, on its hull, as many as asked", () => {
-  const plan = planShip(createRng(3), 'gunboat');
+  const plan = planBuilt(createRng(3), 'gunboat');
   const a = woundPoints(plan, 7, 6), b = woundPoints(plan, 7, 6);
   assert.equal(a.length, 6);
   a.forEach((p, k) => assert.ok(p.equals(b[k]), `wound ${k} moved`));
@@ -39,7 +39,7 @@ test('the panel pool never holds more than its bound, and every panel burns out'
 
 /** A ship of `role` at `share` of its hull, as the actors hold it: the ship and the mesh it is drawn as. */
 function entryOf(role, share, { id = 1, seed = 1, palette = pickPalette(createRng(1), 'raider', role) } = {}) {
-  const plan = planShip(createRng(seed), role);
+  const plan = planBuilt(createRng(seed), role);
   const ship = { id, role, plan, palette, radius: plan.radius, alive: true, arrival: 0, hidden: false, dmg: { hull: share * 100, hullMax: 100 } };
   return { ship, mesh: new Object3D() };
 }

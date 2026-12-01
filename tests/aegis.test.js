@@ -305,14 +305,14 @@ test("its Encounters entry: a Ship met in the Compact's raids from sector 8, its
   assert.deepEqual(f.parts.map((p) => [p.role, p.name]), [['aegisring', 'Shield ring']]);
   assert.equal(f.points, 350);
   assert.equal(f.elite, null, 'no kit: never an elite');
-  const variants = encounterVariants('aegis', { aegis: 3 });
+  const variants = encounterVariants('aegis', { aegis: 3 }, 'compact');
   assert.ok(variants.length >= 1 && variants.every((v) => !v.elite && / ring$/.test(v.label)), variants.map((v) => v.label).join(', '));
 });
 
 test('its show stages it with a dart pack to shelter, all hostile to the stand-in whatever side it flies, and the darts warded', () => {
   for (const side of [null, 'compact', 'hegemony']) {
     const ship = { ...BASE_SHIP, side };
-    const show = stageShow({ id: 'aegis', variant: encounterVariants('aegis', {})[0], ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    const show = stageShow({ id: 'aegis', variant: encounterVariants('aegis', {}, 'compact')[0], ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
     const ships = show.staged.ships, a = ships.find((e) => e.role === 'aegis'), darts = ships.filter((e) => e.role === 'dart');
     assert.equal(darts.length, 3, `${side}: its dart pack`);
     for (const e of [a, ...darts]) assert.ok(hostile(e.side, show.sim.player.side), `${side}: the ${e.role} fights the stand-in`);

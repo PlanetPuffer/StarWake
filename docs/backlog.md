@@ -1176,3 +1176,13 @@ it), and add new deferred findings here in the PR that defers them.
   elite (a kit and the elite wing's hull and fire), a bigger lift for the same words. It is also why a Grand
   Marshal's elite leader adds nothing there. If the owner wants the two alike, the squadron sector's would become a
   hull lift on its allies, and the curve rerun.
+
+## The Encounters tab under sides
+
+- Some side looks have parts that float free of the hull by the test that no part floats (`looseParts`):
+  - the emitter rings on the Compact's strafer and sniper, on the Rogues' too, and on one Aegis seed;
+  - the Hegemony's sniper's emitter frame;
+  - every side's pulse drone ring and buzzsaw struts on about half their seeds.
+
+  The test covered only the old one-look designs, so this was never checked for the side looks, and the side looks
+  have been in play since sides PR 2. Once these are fixed, the test can run over the side looks.

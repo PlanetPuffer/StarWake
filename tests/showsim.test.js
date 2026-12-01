@@ -7,6 +7,8 @@ import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { ELITE_HULL, createSim, rockHp } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
+import { planSideShip } from '../src/gen/sidekits.js';
+import { ROGUE_RINGS } from '../src/sim/sides.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { STRUCTURES } from '../src/gen/sites.js';
 import { DT, controls, landed, run } from './simkit.js';
@@ -89,13 +91,13 @@ test("a boss's phase can be made to follow its hull, as after a hit, shedding wh
 // ---- A look for groups and bosses ----
 
 test('a group given a look is built in it: a dart pack shares it', () => {
-  const sim = createSim({ seed: 9, environment: 'belt', bare: {} }); // the show's: raiders in their roles' own designs
+  const sim = createSim({ seed: 9, environment: 'belt', bare: {} }); // the show's: a rogue's raiders
   const look = 12345;
   const pack = sim.spawnGroup('dart', new Vector3(0, 0, -200), Infinity, undefined, look);
   assert.equal(pack.length, 3);
   for (const e of pack) {
     assert.equal(e.look, look);
-    assert.equal(e.plan.design, planShip(createRng(look), 'dart').design);
+    assert.deepEqual(e.plan, planSideShip(createRng(look), 'dart', 'rogue', { bounty: ROGUE_RINGS.plain }));
   }
   const fins = sim.spawnGroup('needlefin', new Vector3(0, 0, -300), Infinity, undefined, 777);
   assert.ok(fins.length > 0 && fins.every((e) => e.look === 777));

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, spreadDirection, rockHp, ROCK_TOUGHNESS, EVENT_TYPES, MAX_ENEMIES } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
@@ -949,5 +948,5 @@ test("a raider wears the look of the side it flies for; creatures keep theirs", 
   assert.equal(jelly.palette.finish, 'flesh', 'a creature wears no side');
   assert.ok(!jelly.plan.design.includes('-'), jelly.plan.design);
   const shown = createSim({ seed: 3, raiders: 'hegemony', bare: {} }).spawnGroup('dart', new Vector3(0, 100, -300))[0];
-  assert.equal(shown.plan.design, planShip(createRng(shown.look), 'dart').design, "a bare sim's (the show's) wears its role's own");
+  assert.equal(shown.plan.design, 'hegemony-dart', "a bare sim's (the show's) wears its side's too");
 });

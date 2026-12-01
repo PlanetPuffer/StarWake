@@ -14,7 +14,8 @@ import { WAVE_WEIGHT, extraGroup, planWave, planWaves, roleMix } from '../src/si
 import { CHIP_CREDITS, POINTS, createSim } from '../src/sim/world.js';
 import { createHulk } from '../src/sim/wreck.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
-import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS } from '../src/gen/shipplan.js';
+import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { markOf } from '../src/ui/sidemarks.js';
@@ -244,18 +245,15 @@ test("the waves: scavengers join the mix from sector 6 at 0.04 (from the heavier
   assert.equal(extraGroup(createRng(1), only, [{ role: 'scavenger', count: 1 }]).role, 'dart', "a relay's call keeps the cap");
 });
 
-test('its look: two designs (grille, scoop) in its radius, each with a glowing maw at its nose and an engine; red', () => {
-  const designs = new Set();
-  for (let seed = 1; seed <= 20; seed++) {
-    const plan = planShip(createRng(seed), 'scavenger');
-    designs.add(plan.design);
+test("its look: each side's in its radius, with a glowing maw at its nose and an engine; red", () => {
+  for (const side of RAIDER_SIDES) for (let seed = 1; seed <= 20; seed++) {
+    const plan = planSideShip(createRng(seed), 'scavenger', side), at = `${side} ${seed}`;
     const [lo, hi] = ROLE_RADIUS.scavenger;
-    assert.ok(plan.radius >= lo && plan.radius <= hi);
-    assert.ok(plan.maw && plan.maw[2] < -0.5 * plan.radius, 'its maw at its nose');
-    assert.ok(plan.parts.some((p) => p.kind === 'maw' && p.material === 'heat'), 'a glowing maw');
-    assert.ok(plan.engines.length >= 1);
+    assert.ok(plan.radius >= lo && plan.radius <= hi, at);
+    assert.ok(plan.maw && plan.maw[2] < -0.5 * plan.radius, `${at}: its maw at its nose`);
+    assert.ok(plan.parts.some((p) => p.kind === 'maw' && p.material === 'heat'), `${at}: a glowing maw`);
+    assert.ok(plan.engines.length >= 1, at);
   }
-  assert.deepEqual([...designs].sort(), ['grille', 'scoop']);
   assert.deepEqual(ROLE_RADIUS.scavenger, [3.6, 4.4]);
   assert.equal(typeColor('scavenger'), TYPE_COLORS.red);
   const sim = quiet();

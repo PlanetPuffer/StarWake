@@ -10,7 +10,8 @@ const WORN_SIDES = [...SIDE_IDS, null];
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
-const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'buzzsaw', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
+// The shared raider roles have no design of their own: each side's look of them is tested in sidekits.test.js.
+const ENEMIES = ['carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
 const ALLIES = ['freighter'];
 const ROLES = [...SHIPS, ...ENEMIES, ...ALLIES];
 
@@ -51,20 +52,10 @@ test('every part fits inside the stated radius', () => {
 });
 
 test('gunned roles have engines and at least two guns', () => {
-  for (const role of [...SHIPS, 'dart', 'strafer']) for (let seed = 0; seed < 20; seed++) {
+  for (const role of SHIPS) for (let seed = 0; seed < 20; seed++) {
     const p = planShip(createRng(seed), role);
     assert.ok(p.engines.length >= 1, `${role} has no engine`);
     assert.ok(p.guns.length >= 2, `${role} has ${p.guns.length} guns`);
-  }
-});
-
-test('rammers have no guns, a spike and a glowing core', () => {
-  for (let seed = 0; seed < 20; seed++) {
-    const p = planShip(createRng(seed), 'rammer');
-    assert.equal(p.guns.length, 0);
-    assert.ok(p.parts.some((x) => x.kind === 'spike'));
-    assert.ok(p.parts.some((x) => x.kind === 'core' && x.material === 'glow'));
-    assert.ok(p.engines.length >= 1);
   }
 });
 
@@ -77,18 +68,12 @@ test('mirrored parts sit off the centre line', () => {
 });
 
 test('noses point forward (-Z): guns sit ahead of engines', () => {
-  for (const role of [...SHIPS, 'dart', 'strafer']) for (let seed = 0; seed < 20; seed++) {
+  for (const role of SHIPS) for (let seed = 0; seed < 20; seed++) {
     const p = planShip(createRng(seed), role);
     const gunZ = Math.min(...p.guns.map((g) => g[2]));
     const engineZ = Math.max(...p.engines.map((e) => e[2]));
     assert.ok(gunZ < engineZ, `${role} guns behind engines`);
   }
-});
-
-test('darts vary: 50 seeds give at least 40 distinct designs', () => {
-  const designs = new Set();
-  for (let seed = 0; seed < 50; seed++) designs.add(JSON.stringify(planShip(createRng(seed), 'dart').parts));
-  assert.ok(designs.size >= 40, `only ${designs.size} distinct`);
 });
 
 test('the creatures are soft and alive: flesh palettes, no guns or engines, round shapes; a mimic is rock shards round a glowing core', () => {
@@ -271,19 +256,4 @@ test('isSimplePolygon tells a crossed outline from a clean one', async () => {
   assert.equal(isSimplePolygon([[0, 0], [1, 1], [1, 0], [0, 1]]), false, 'a bow tie');
   assert.equal(isSimplePolygon([[0, 0], [2, 0], [2, 1], [1, 0], [0, 1]]), false, 'a point touching an edge');
   assert.equal(isSimplePolygon([[0, 0], [1, 0], [2, 0], [2, 1], [0, 1]]), true, 'collinear neighbours are fine');
-});
-
-test('raiders read apart: one barrel for a sniper, launch points for a frigate, twin-barrelled turrets for a gunboat, no guns for the rest', () => {
-  for (let seed = 0; seed < 20; seed++) {
-    const plan = (role) => planShip(createRng(seed), role);
-    const sniper = plan('sniper');
-    assert.equal(sniper.guns.length, 1);
-    assert.equal(sniper.guns[0][0], 0, 'the barrel is on the centre line');
-    assert.ok(sniper.guns[0][2] < -sniper.radius * 0.8, 'at the far end of a long nose');
-    assert.equal(plan('frigate').guns.length, 2);
-    const gunboat = plan('gunboat');
-    assert.equal(gunboat.guns.length, 6, 'twin barrels on each of its three domes');
-    assert.equal(gunboat.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere').length, 3, 'two on its deck, one under its belly');
-    for (const role of ['minelayer', 'shielder']) assert.equal(plan(role).guns.length, 0, role);
-  }
 });

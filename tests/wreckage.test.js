@@ -15,7 +15,7 @@ const { createEffects } = await import('../src/render/effects.js');
 const { createActors } = await import('../src/render/actors.js');
 const { cutPlan } = await import('../src/sim/wreck.js');
 const { createRng } = await import('../src/core/rng.js');
-const { planShip } = await import('../src/gen/shipplan.js');
+const { planBuilt } = await import('./shipkit.js');
 const { pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
 
@@ -38,7 +38,7 @@ function hullTriangles(root) {
 }
 
 test("a wreck's chunks are its own hull: every triangle in exactly one chunk, nothing added", () => {
-  const plan = planShip(createRng(2), 'gunboat');
+  const plan = planBuilt(createRng(2), 'gunboat');
   const mesh = buildShipMesh(plan, pickPalette(createRng(2), 'raider', 'gunboat'));
   mesh.position.set(10, 20, 30); // where it was drawn does not matter: the cut is in its own frame
   mesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1);
@@ -67,7 +67,7 @@ function wreckOf(plan, pos, count = 3, hulks = []) {
 
 test('visual chunks fly off, shrink and go; never more than the bound at once', () => {
   const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
-  const plan = planShip(createRng(3), 'dart');
+  const plan = planBuilt(createRng(3), 'dart');
   const palette = pickPalette(createRng(3), 'raider', 'dart'), mesh = buildShipMesh(plan, palette);
   for (let i = 0; i < 40; i++) wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(i * 10, 0, 0)));
   assert.equal(wrecks.visual, MAX_CHUNKS);
@@ -84,7 +84,7 @@ test('visual chunks fly off, shrink and go; never more than the bound at once', 
 
 test("a hulk's chunk rides its sim hulk, scales with its sphere and goes with it", () => {
   const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
-  const plan = planShip(createRng(3), 'frigate');
+  const plan = planBuilt(createRng(3), 'frigate');
   const palette = pickPalette(createRng(3), 'raider', 'frigate'), mesh = buildShipMesh(plan, palette);
   // Already shrinking when it is first drawn (its fade begun the step it was born): it is drawn at its sphere's share.
   const hulk = { pos: new THREE.Vector3(5, 5, 5), radius: 3, base: 6, alive: true };
@@ -164,7 +164,7 @@ function brightest(mesh, group) {
 test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is scorched, smokes and throws embers", () => {
   for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'leviathan', true]]) {
     const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx);
-    const plan = planShip(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
+    const plan = planBuilt(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
     assert.equal(palette.finish === 'flesh', flesh);
     wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3()));
     for (let t = 0; t < 1; t += DT) wrecks.update(DT, null);
@@ -183,7 +183,7 @@ test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is
 
 test('on a surface the chunks fall to the ground and come to rest on it', () => {
   const group = new THREE.Group(), wrecks = createWreckage(group, countingEffects());
-  const plan = planShip(createRng(3), 'gunboat'), palette = pickPalette(createRng(3), 'raider', 'gunboat'), mesh = buildShipMesh(plan, palette);
+  const plan = planBuilt(createRng(3), 'gunboat'), palette = pickPalette(createRng(3), 'raider', 'gunboat'), mesh = buildShipMesh(plan, palette);
   wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(0, 30, 0), 4));
   const ground = (x, z) => 25 + 0.01 * x - 0.02 * z; // a gentle slope
   for (let t = 0; t < 2.4; t += DT) wrecks.update(DT, ground); // within the shortest chunk's life

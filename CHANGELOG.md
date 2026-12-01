@@ -105,6 +105,23 @@ All notable changes to Starwake are recorded here. The format follows
   broadsides and the bombers' runs decide it. The Shop no longer lists them as
   coming.
 
+- **The Encounters tab by side.** The tab now has a page per side: the
+  Compact, the Hegemony, the Rogues and the Bloom, then a page each for
+  satellites, ground targets, bosses and capital ships. A shared type such as
+  the dart is on every page of a side that builds it, and its show is staged in
+  that side's look. The side-only ships sit on their side's page: the Aegis on
+  the Compact's, the Tether on the Hegemony's, the Reaver on the Rogues'. Once
+  you have met anything on a side's page, the page opens with that side: who
+  they are, how they fight and what beats them. Each type still keeps one
+  defeated count. Once you have downed a side's version of a shared type, its
+  tile and card also show how many of those were that side's (Compact ×5).
+  The Compact and the Hegemony each have a Pilots page after their own page,
+  holding the side's named pilots when it is the side you are at war with;
+  choosing a pilot whose ship you know shows it in their side's look. Older
+  saves start with no counts by side. The old one-look designs of the shared
+  raider types are gone: every raider, in a fight or in the tab's show, now
+  wears its side's look.
+
 - **Capital raids: the Meridian carrier as a sector's boss.** From sector 8 a
   route card in the Compact's space can hold a capital raid (CAPITAL SHIP ·
   MERIDIAN CARRIER on the card; rare, at most two a run). The carrier warps in

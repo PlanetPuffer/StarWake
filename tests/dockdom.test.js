@@ -9,20 +9,24 @@ const { createDock } = await import('../src/ui/dock.js');
 const { mergeLoadouts, startingProgress } = await import('../src/sim/progress.js');
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { encounterVariants } = await import('../src/sim/encountervariants.js');
+const { KITS } = await import('../src/sim/kits.js');
 
 const noop = () => {};
-/** A dock open on `tab` with `defeated` (and `elites`), between runs unless `midRun`; with its parts to hand. */
-function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, midRun = false, run = null, tab = 'encounters' } = {}) {
+/** A dock open on `tab` with `defeated` (and `elites`, `sideDefeats`), between runs unless `midRun`; with its parts to hand. */
+function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, sideDefeats = {}, side = null, midRun = false, run = null, tab = 'encounters' } = {}) {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-  const progress = { ...startingProgress(1), defeated, elites };
+  const progress = { ...startingProgress(1), defeated, elites, sideDefeats, side };
   dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab, run });
   const q = (s) => root.querySelector(s);
+  const pageTab = (id) => root.querySelectorAll('.enc-page-tab').find((b) => b.dataset.page === id);
   return {
-    root, dock, progress,
+    root, dock, progress, pageTab,
     body: q('.dock-body'), card: q('.enc-card'), bar: q('.enc-bar'), phases: q('.enc-phases'),
     tile: (id) => root.querySelectorAll('.enc-tile').find((t) => t.dataset.id === id),
     tiles: () => root.querySelectorAll('.enc-tile'),
+    /** Show page `id`. */
+    page: (id) => pageTab(id).click(),
   };
 }
 
@@ -40,15 +44,16 @@ test('a locked tile is no button: it says what it is to a screen reader and give
 });
 
 test('a defeated tile reads its name and count in words, and says it opens the card', () => {
-  const { tile, card } = openDock();
+  const { tile, card, page } = openDock();
   assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 12 times');
-  assert.equal(tile('carrier').getAttribute('aria-label'), 'Carrier: destroyed once');
   assert.ok(card.id, 'the card has no id');
   assert.equal(tile('dart').getAttribute('aria-controls'), card.id);
+  page('bosses');
+  assert.equal(tile('carrier').getAttribute('aria-label'), 'Carrier: destroyed once');
 });
 
 test("a tile click keeps the tiles' scroll; the card starts at its top only for a new entry", () => {
-  const { body, card, tile, bar } = openDock();
+  const { body, card, tile, bar, page } = openDock({ elites: { dart: 1 } });
   body.scrollTop = 140;
   card.scrollTop = 60;
   tile('dart').click(); // the entry shown already
@@ -56,13 +61,15 @@ test("a tile click keeps the tiles' scroll; the card starts at its top only for 
   assert.equal(card.scrollTop, 60, 'the same entry went back to its top');
   bar.querySelector('[data-dir="1"]').click(); // a new variant: the same entry
   assert.equal(card.scrollTop, 60);
+  page('bosses'); // another page: the same entry, still shown
+  assert.equal(card.scrollTop, 60);
   tile('carrier').click();
   assert.equal(body.scrollTop, 140, 'the tiles jumped');
   assert.equal(card.scrollTop, 0, 'a new entry kept the last one\'s scroll');
 });
 
 test('the variant bar keeps one live label, outside its arrows, set only when it changes', () => {
-  const { bar, tile } = openDock();
+  const { bar, tile, page } = openDock({ elites: { dart: 1 } }); // a dart with its elite: two variants
   assert.equal(bar.getAttribute('aria-live'), null, 'the whole bar is live');
   const live = bar.querySelectorAll('[aria-live="polite"]');
   assert.equal(live.length, 1);
@@ -77,21 +84,26 @@ test('the variant bar keeps one live label, outside its arrows, set only when it
   bar.querySelector('[data-dir="1"]').click();
   assert.equal(writes, 1);
   assert.equal(bar.querySelectorAll('[aria-live="polite"]')[0], label, 'the label was rebuilt');
+  page('bosses');
+  assert.equal(writes, 1, 'another page announced the same entry');
   tile('carrier').click(); // choosing a tile announces its entry
   assert.match(label.textContent, /^Carrier · /);
 });
 
 test("a boss's phase stepper: its three phases, the one shown pressed, back to the first on a new entry; none for anything else", () => {
-  const { phases, tile } = openDock();
+  const { phases, tile, page } = openDock();
   const pressed = () => phases.querySelectorAll('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.phase);
   assert.equal(phases.children.length, 0, 'a dart has a phase stepper');
+  page('bosses');
   tile('carrier').click();
   assert.deepEqual(phases.querySelectorAll('button').map((b) => b.dataset.phase), ['1', '2', '3']);
   assert.deepEqual(pressed(), ['1']);
   phases.querySelector('[data-phase="3"]').click();
   assert.deepEqual(pressed(), ['3']);
+  page('compact');
   tile('dart').click();
   assert.equal(phases.children.length, 0);
+  page('bosses');
   tile('carrier').click();
   assert.deepEqual(pressed(), ['1'], 'a new entry kept the last phase');
 });
@@ -102,15 +114,98 @@ test('with no WebGL the Encounters pane says its show cannot be drawn, not a shi
 });
 
 test('mid-run the tab counts the run so far with the banked record, which it is handed apart', () => {
-  const run = { defeated: { dart: 3, silo: 2 }, elites: { dart: 1 } };
-  const { tile, root, progress } = openDock({ defeated: { dart: 12 }, midRun: true, run, tab: 'loadout' });
+  const run = { defeated: { dart: 3, silo: 2 }, elites: { dart: 1 }, sideDefeats: { compact: { dart: 2 } } };
+  const { tile, root, progress, page } = openDock({ defeated: { dart: 12 }, sideDefeats: { compact: { dart: 4 } }, midRun: true, run, tab: 'loadout' });
   root.querySelector('[data-tab="encounters"]').click(); // the pause screen opens on the loadout
-  assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 15 times');
-  assert.equal(tile('silo').getAttribute('aria-label'), 'Silo: destroyed 2 times');
+  assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 15 times, the Compact’s 6 times');
   assert.match(root.querySelector('.enc-count').textContent, /^2 \//);
   assert.ok(root.querySelector('.enc-elite'), "the run's elite is not counted");
-  assert.match(root.querySelector('[aria-live="polite"]').textContent, new RegExp(`of ${encounterVariants('dart', run.elites).length}$`));
-  assert.deepEqual(progress.defeated, { dart: 12 }, 'the banked record changed');
+  assert.match(root.querySelector('[aria-live="polite"]').textContent, new RegExp(`of ${encounterVariants('dart', run.elites, 'compact').length}$`));
+  page('ground');
+  assert.equal(tile('silo').getAttribute('aria-label'), 'Silo: destroyed 2 times');
+  assert.deepEqual([progress.defeated, progress.sideDefeats], [{ dart: 12 }, { compact: { dart: 4 } }], 'the banked record changed');
+});
+
+test('the page bar: a button per page, the one shown pressed, each controlling the page and saying how much of it is met', () => {
+  const { root, pageTab, page } = openDock();
+  const tabs = root.querySelectorAll('.enc-page-tab');
+  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'compact-pilots', 'hegemony', 'hegemony-pilots', 'rogue', 'bloom', 'satellites', 'ground', 'bosses', 'capital-ships']);
+  assert.ok(tabs.every((b) => b.tagName === 'BUTTON' && b.getAttribute('aria-controls') === root.querySelector('.enc-page').id));
+  assert.equal(root.querySelector('.enc-pages').getAttribute('aria-label'), 'Encounter pages');
+  const pressed = () => root.querySelectorAll('.enc-page-tab').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.page);
+  assert.deepEqual(pressed(), ['compact'], 'it opens on the first page with something met');
+  assert.match(pageTab('bosses').getAttribute('aria-label'), /^Bosses: 1 of \d+ met$/);
+  pageTab('bosses').focus();
+  page('bosses');
+  assert.deepEqual(pressed(), ['bosses']);
+  assert.equal(document.activeElement, pageTab('bosses'), 'the redraw lost the focus');
+});
+
+test("a side's page opens with the side once met, and a shared type there is staged and counted as that side's", () => {
+  const { root, tile, page, card } = openDock({ defeated: { dart: 12 }, sideDefeats: { hegemony: { dart: 5 } } });
+  const intro = () => root.querySelector('.enc-intro');
+  page('hegemony');
+  assert.match(intro().textContent, /Corvane Hegemony/);
+  assert.match(intro().textContent, /Beaten by the Compact/);
+  assert.equal(tile('dart').querySelector('.enc-tile-side').textContent, 'Hegemony ×5');
+  tile('dart').click();
+  assert.equal(card.querySelector('.enc-destroyed').textContent, 'Destroyed ×12 · Hegemony ×5');
+  assert.match(root.querySelector('[aria-live="polite"]').textContent, /^Dart · Hegemony/);
+  page('compact');
+  assert.equal(tile('dart').querySelector('.enc-tile-side'), null, 'no Compact darts down');
+  tile('dart').click();
+  assert.match(root.querySelector('[aria-live="polite"]').textContent, /^Dart · Compact/);
+  assert.equal(card.querySelector('.enc-destroyed').textContent, 'Destroyed ×12');
+  page('bloom');
+  assert.equal(intro(), null, 'nothing of the Bloom met: nothing said');
+  page('bosses');
+  assert.equal(intro(), null, "a kind's page has no side");
+});
+
+test("a side's Pilots page: the rival's pilots on theirs, none on yours; choosing one whose ship you know stages it in their side's look", () => {
+  const { root, tile, page, card, pageTab, progress } = openDock({ side: 'compact', defeated: Object.fromEntries(Object.keys(KITS).map((r) => [r, 2])) });
+  const pilotTiles = () => root.querySelectorAll('.enc-tile').filter((t) => t.dataset.act === 'pilot');
+  assert.equal(pilotTiles().length, 0, "the pilots show on a roster's page");
+  assert.equal(pageTab('hegemony-pilots').getAttribute('aria-label'), 'Hegemony pilots');
+  assert.equal(pageTab('hegemony-pilots').querySelector('.enc-page-met'), null, 'the pilots are counted as a catalogue');
+  page('compact-pilots');
+  assert.equal(pilotTiles().length, 0, "your own side's pilots in the Encounters tab");
+  assert.match(root.querySelector('.enc-page').textContent, /War tab/);
+  page('hegemony-pilots');
+  const theirs = progress.war.campaign.rosters.hegemony;
+  assert.deepEqual(pilotTiles().map((t) => t.dataset.id), theirs.map((p) => `pilot:${p.id}`));
+  assert.equal(root.querySelectorAll('.enc-tile').length, theirs.length, 'a roster tile on the Pilots page');
+  const p = theirs[0];
+  tile(`pilot:${p.id}`).click();
+  assert.equal(tile(`pilot:${p.id}`).getAttribute('aria-pressed'), 'true');
+  assert.match(card.textContent, new RegExp(p.callsign));
+  assert.match(root.querySelector('[aria-live="polite"]').textContent, /· Hegemony/, "their ship in their side's look");
+  page('compact');
+  assert.equal(tile(p.role).getAttribute('aria-pressed'), 'false', "the Compact's own is not the ship shown");
+  page('hegemony');
+  assert.equal(tile(p.role).getAttribute('aria-pressed'), 'true');
+  assert.doesNotMatch(card.textContent, new RegExp(p.callsign), "a roster page's chosen entry, not the dossier, in the pane");
+  page('hegemony-pilots');
+  assert.match(card.textContent, new RegExp(p.callsign), 'back on their page, the dossier again');
+});
+
+test("choosing a pilot whose ship you have not met shows their dossier and leaves the entry shown", () => {
+  const { root, tile, page, card, progress } = openDock({ side: 'compact', defeated: { carrier: 1 } });
+  const p = progress.war.campaign.rosters.hegemony[0];
+  const bar = () => root.querySelector('[aria-live="polite"]').textContent;
+  const before = bar();
+  page('hegemony-pilots');
+  tile(`pilot:${p.id}`).click();
+  assert.match(card.textContent, new RegExp(p.callsign));
+  assert.equal(bar(), before, 'the preview changed to a ship you have not met');
+});
+
+test('the page shown is a region named by its title', () => {
+  const { root, page } = openDock();
+  const shown = () => root.querySelector('.enc-page');
+  assert.deepEqual([shown().getAttribute('role'), shown().getAttribute('aria-label')], ['region', 'Compact']);
+  page('capital-ships');
+  assert.equal(shown().getAttribute('aria-label'), 'Capital ships');
 });
 
 test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen pressed, the unreached disabled; a click chooses", () => {
@@ -178,7 +273,7 @@ function openFlying(ship, { aboard = false, carrying = [] } = {}) {
   const base = { ...startingProgress(1), side: 'compact', stock: { decoy: 4 } };
   const progress = { ...base, fleet: { ...base.fleet, gunship: { tracks: base.fleet.wayfarer.tracks, secondarySlots: 2, moduleSlots: 1 } }, items: { ...base.items, scatter: 1 } };
   const loadouts = { wayfarer: { primary: { id: 'pulse', level: 1 } }, gunship: { primary: { id: 'scatter', level: 1 }, secondarySlots: 2 } };
-  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: { defeated: {}, elites: {} } });
+  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: { defeated: {}, elites: {}, sideDefeats: {} } });
   return { root, dock, picks };
 }
 

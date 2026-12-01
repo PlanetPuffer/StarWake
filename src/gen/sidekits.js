@@ -3,8 +3,9 @@
 // blade wings and ring-shaped emitters; the Hegemony's angular hulls with layered armour down the flanks, forward
 // prongs and terraced decks trimmed in bronze; a rogue's a sound airframe of either kit's, its patching in panels and
 // paint: a replaced panel in Compact ivory, a plate of Hegemony graphite, hazard stripes and its bounty's ring. Each role has one frame here, which lays out what the
-// role works by as its own designs do (its guns and gun mounts, a saw's mount, a scavenger's maw, a pulse drone's
-// emitter, a rammer's spike and glowing core) and dresses it in a kit. The paint is sidepaints.js's.
+// role works by (its guns and gun mounts, a saw's mount, a scavenger's maw, a pulse drone's emitter, a rammer's spike
+// and glowing core) and dresses it in a kit. These are the only looks the shared roles have: shipplan.js has no design
+// of its own for them. The paint is sidepaints.js's.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
 import { SINK, cannon, pair, part } from './parts.js';
@@ -307,8 +308,8 @@ function shielderFrame(r, kit) {
 }
 
 /**
- * A gunboat as its own designs lay it out (see gunboatDesign): two turret domes on its deck, fore and aft (a monitor)
- * or side by side (a bastion), and one under its belly, each a gun mount with twin barrels, its tower aft of them.
+ * A gunboat: two turret domes on its deck, fore and aft (a monitor's layout) or side by side (a bastion's), and one
+ * under its belly, each a gun mount with twin barrels, its tower aft of them.
  */
 function gunboatFrame(r, kit) {
   const W = r.range(2.6, 3.0), H = 1.3, L = r.range(5, 5.8), parts = [];
@@ -522,8 +523,12 @@ export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
   return finishPlan(rng, role, { ...built, design: `${side}-${role}` });
 }
 
+/** The sides that build `role` in their own look: a side-unique role's own side, a shared role's every raider side, else none. */
+export const buildersOf = (role) => (ownSide(role) ? [ownSide(role)] : SIDE_ROLES.has(role) ? RAIDER_SIDES : []);
+
 /**
- * Any role's own plan (see planShip), a side-unique role's as its side builds it (it has no other look), with its
- * bounty rings (sim/sides.js ROGUE_RINGS: a Reaver's three): what the Encounters tab and a bare sim plan a role by.
+ * `role` as `side` builds it (a side-unique role's own side unless given), with its bounty rings (sim/sides.js
+ * ROGUE_RINGS: a Reaver's three); a role no side builds, its own plan (see planShip). What the Encounters tab plans a
+ * role by.
  */
-export const planRole = (rng, role) => (ownSide(role) ? planSideShip(rng, role, ownSide(role), { bounty: ROGUE_RINGS[role] ?? 1 }) : planShip(rng, role));
+export const planRole = (rng, role, side = ownSide(role)) => (side ? planSideShip(rng, role, side, { bounty: ROGUE_RINGS[role] ?? 1 }) : planShip(rng, role));
