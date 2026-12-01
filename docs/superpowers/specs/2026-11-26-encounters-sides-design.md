@@ -47,12 +47,17 @@ The rulings made while building it:
 - **The skimmer** (#177, merged while this was building) is a creature, listed under Creatures, so it is on the
   Bloom's page by the Creatures rule with nothing added. A side-only raider of a playable side or the rogues lands on
   its side's page by being listed in `OWN_SIDE`.
-- **The Pilots page.** War PR 2 (#183) landed while this was building, with the rival side's pilots drawn as a
-  section under the tiles. Here they are a page of their own: every page has a `kind`, a `roster` or `pilots`, and
-  the one Pilots page comes after the sides' pages. It is one page, not one per side, because it shows only the side
-  yours is at war with (pilotsmodel.js), so which side it holds changes with yours. Its tab has no met count: the
-  pilots are the campaign's, not a catalogue to complete. Choosing a pilot whose ship you know stages that ship as
-  their side's page does, in their side's look, and marks it chosen there.
+- **The Pilots pages.** War PR 2 (#183) landed while this was building, with the rival side's pilots drawn as a
+  section under the tiles. Here they are pages: every page has a `kind`, a `roster` or `pilots`, and each side at
+  war (the Compact, the Hegemony) has a Pilots page right after its roster page. As #183 had it, the Encounters tab
+  holds the pilots you meet in a fight: a side's Pilots page shows its pilots when it is the side yours is at war
+  with, and otherwise says why not (your own side's are on the War tab; flying for neither, you meet none). Its tab
+  has no met count: the pilots are the campaign's, not a catalogue to complete. Choosing a pilot whose ship you know
+  stages that ship as their side's page does, in their side's look, and marks it chosen there.
+- **The Pilots pages and the War tab** (#186) share one piece: the War tab shows both sides' rosters for the
+  campaign, a side's Pilots page that side's roster as you meet it, and both draw the same tiles
+  (pilotsmodel.js `rosterTiles`, one tile drawer in the dock) and the same dossier (`dossier`, `drawDossierLines`).
+- **The rider's prey** (#184) is a raider, so its show stages the prey in the show's raiders' look, as any raider.
 - **Accessibility.** The page shown is a region named by its title, and each page button controls it. The side's
   opening is a section with its own heading, a sibling of the kinds' sections rather than their parent.
 - **One copy source.** `sideCopy(side)` in `src/sim/sides.js` gives each side's name, blurb, how it fights and what

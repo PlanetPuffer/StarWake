@@ -136,9 +136,11 @@ Shift+' a Reaver.
       pages): the ship in that side's look, its pack and anything it guards flying with it. Only the DOM was checked
       in a browser: the shows were never seen drawn.
 - [ ] The Bloom's page: the skimmer and the other creatures, and their shows as before.
-- [ ] The Pilots page (fly for the Compact or the Hegemony): the rival's pilots as tiles, a rival starred, the
-      dossier in the pane, and a pilot whose ship you know shown in their side's look. Never opened in a browser: it
-      landed with war PR 2 during the rebase.
+- [ ] The Pilots pages (fly for the Compact or the Hegemony): on the rival's, their pilots as tiles, a rival starred
+      and one recovering marked OUT, the dossier in the pane, and a pilot whose ship you know shown in their side's
+      look; on your own side's, the note pointing to the War tab. Never opened in a browser: they landed with war
+      PR 2 during the rebase.
+- [ ] The rider's show on the Bloom's page: the gunboat it takes, now in the Rogues' look.
 
 ## Decisions recorded 2026-11-27 (no check needed)
 

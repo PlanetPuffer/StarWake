@@ -5,7 +5,8 @@
 // (fixed from the pause screen, open aboard your capital), and the chosen slot's cards and numbers under those. Mid-run
 // it is the run's ship and the run's own loadouts, never the saved ones.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one, a page per side (each opening
-// with the side, its shared types staged in its look) and then a page per kind no side builds. The side pane shows the
+// with the side, its shared types staged in its look; a side at war's named pilots on a page after it) and then a page
+// per kind no side builds. The side pane shows the
 // chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
 // and where it is found.
@@ -176,7 +177,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let variant = 0;      // which of its variants (encounterVariants) the preview shows
   let phase = 1;         // which of a boss's phases its show is staged in
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
-  let pilotPick = null;  // the Pilots page's chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place, or null
+  let pilotPick = null;  // the Pilots pages' chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place while their page is shown, or null
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
   let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
 
@@ -413,13 +414,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const sectionEl = el('section', 'dock-section war-roster', body);
       el('h3', null, sectionEl, r.title);
       const grid = el('div', 'enc-tiles', sectionEl);
-      for (const t of r.tiles) {
-        const b = button(grid, `enc-tile war-pilot${t.rival ? ' rival' : ''}`, '', { act: 'war-pilot', id: t.id }, { pressed: t.id === warPick });
-        b.setAttribute('aria-label', t.spoken);
-        b.setAttribute('aria-controls', 'war-dossier');
-        el('span', 'enc-tile-name', b, t.label);
-        if (t.note) el('span', 'enc-tile-count', b, t.note);
-      }
+      for (const t of r.tiles) drawPilotTile(grid, t, 'war-pilot', ' war-pilot', warPick, 'war-dossier');
     }
     const file = warPick ? dossier(progress, warPick) : null;
     if (!file) return;
@@ -562,7 +557,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     pageEl.id = PAGE_ID;
     pageEl.setAttribute('role', 'region');
     pageEl.setAttribute('aria-label', model.title);
-    if (model.kind === 'pilots') drawPilotTiles(pageEl);
+    const pilots = model.kind === 'pilots' ? pilotTiles(progress, model.side) : null;
+    if (pilots) drawPilotTiles(pageEl, pilots);
     if (model.intro) drawIntro(pageEl, model.intro);
     for (const section of model.sections) {
       const sectionEl = el('section', 'dock-section', pageEl);
@@ -587,7 +583,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     drawPhases();
     const cardScroll = cardBox.scrollTop;
     cardBox.replaceChildren();
-    const file = pilotPick ? dossier(progress, pilotPick) : null;
+    // A pilot's dossier only while their tile is shown: another page, or a side switched, shows the entry.
+    const file = pilots?.tiles.some((t) => t.id === pilotPick) ? dossier(progress, pilotPick) : null;
     const shown = file ? pilotPick : entry;
     if (file) drawDossier(file);
     else if (entry) drawEntry(encounterFacts(entry));
@@ -595,20 +592,27 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     cardEntry = shown;
   }
 
-  /** The Encounters tab's Pilots page, in `parent`: a tile for each pilot of the side yours is at war with, a rival of yours marked. */
-  function drawPilotTiles(parent) {
-    const page = pilotTiles(progress);
-    const sectionEl = el('section', 'dock-section', parent);
-    el('h3', null, sectionEl, page.title);
-    if (page.note) el('p', 'dock-note', sectionEl, page.note);
-    const grid = el('div', 'enc-tiles', sectionEl);
-    for (const t of page.tiles) {
-      const b = button(grid, `enc-tile${t.rival ? ' rival' : ''}`, '', { act: 'pilot', id: t.id }, { pressed: t.id === pilotPick });
-      b.setAttribute('aria-label', t.spoken);
-      b.setAttribute('aria-controls', cardBox.id);
-      el('span', 'enc-tile-name', b, t.label);
-      if (t.rival) el('span', 'enc-tile-count', b, '★');
-    }
+  /**
+   * A side's Pilots page of the Encounters tab (`pilots`, from pilotsmodel.js pilotTiles), in `parent`, which is
+   * labelled with the page's title: its tiles when it is the side yours is at war with, else a note why not.
+   */
+  function drawPilotTiles(parent, pilots) {
+    if (pilots.note) el('p', 'dock-note', parent, pilots.note);
+    if (!pilots.tiles.length) return;
+    const grid = el('div', 'enc-tiles', parent);
+    for (const t of pilots.tiles) drawPilotTile(grid, t, 'pilot', '', pilotPick, cardBox.id);
+  }
+
+  /**
+   * A pilot's tile (see pilotsmodel.js rosterTiles) in `grid` with the extra class `kind`, acting `act`, pressed when
+   * it is `picked`, opening the dossier in `controls`.
+   */
+  function drawPilotTile(grid, t, act, kind, picked, controls) {
+    const b = button(grid, `enc-tile${kind}${t.rival ? ' rival' : ''}`, '', { act, id: t.id }, { pressed: t.id === picked });
+    b.setAttribute('aria-label', t.spoken);
+    b.setAttribute('aria-controls', controls);
+    el('span', 'enc-tile-name', b, t.label);
+    if (t.note) el('span', 'enc-tile-count', b, t.note);
   }
 
   /** A named pilot's dossier (see pilotsmodel.js dossier): their callsign and name, then a line each of the rest. */

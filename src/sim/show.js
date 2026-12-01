@@ -82,9 +82,9 @@ function stageGroup(sim, id, variant) {
   } else if (id === 'barbshell') group = sim.spawnGroup(id, undefined, Infinity, undefined, variant.look); // it finds its own perch
   else group = sim.spawnGroup(id, at, Infinity, undefined, variant.look);
   const ward = ESCORTS[id];
-  if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward, variant.side)[0]);
+  if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward, sim.raiders)[0]);
   (BAIT[id] ?? []).forEach((kind, k, all) => sim.addPickup(kind, at.clone().add(new Vector3((k - (all.length - 1) / 2) * BAIT_SPREAD, 0, -BAIT_GAP)), new Vector3()));
-  if (PREY[id]) sim.spawnGroup(PREY[id], at.clone().add(new Vector3(0, 0, -BAIT_GAP)), Infinity, undefined, designLooks(PREY[id])[0]);
+  if (PREY[id]) sim.spawnGroup(PREY[id], at.clone().add(new Vector3(0, 0, -BAIT_GAP)), Infinity, undefined, designLooks(PREY[id], sim.raiders)[0]); // a raider: its holder's look
   (WRECKS[id] ?? []).forEach((side, k, all) => sim.addWreck(at.clone().add(new Vector3((k - (all.length - 1) / 2) * WRECK_SPREAD, 0, -BAIT_GAP)), WRECK_SIZE, side));
   if (variant.elite) {
     sim.makeElite(group[0]);

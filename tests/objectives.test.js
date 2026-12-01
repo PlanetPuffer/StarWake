@@ -116,7 +116,7 @@ test('an unaligned pilot meets no escort (no side, no convoy)', () => {
 });
 
 // Measured over runs of ordinary length, a card picked at random at each warp: escort's share after its card rules.
-const fakeSim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+const fakeSim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, mission: null,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 } };
 

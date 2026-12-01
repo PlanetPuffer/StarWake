@@ -58,13 +58,13 @@ test("traits in words: each of four steps", () => {
 
 test("a side's Pilots page: the rival's roster as tiles, a dossier for each; none for your own side, nor when you fly for no side", () => {
   const page = pilotTiles(progress, 'hegemony');
-  assert.equal(page.title, 'Pilots');
   assert.equal(page.note, null);
+  assert.deepEqual(page.tiles, rosterTiles(progress).find((r) => r.side === 'hegemony').tiles, "the War tab's tiles: its rival star and OUT notes too");
   assert.equal(page.tiles.length, theirs.length);
   assert.deepEqual(page.tiles.map((t) => t.label), theirs.map((p) => p.callsign));
   assert.ok(page.tiles.every((t) => t.id.startsWith('pilot:')));
   const own = pilotTiles(progress, 'compact');
-  assert.deepEqual([own.tiles, own.note], [[], "Your own side's pilots are on the Shop's War card."]);
+  assert.deepEqual([own.tiles, own.note], [[], "Your own side's pilots are on the War tab."]);
   for (const side of ['compact', 'hegemony']) {
     const none = pilotTiles({ ...progress, side: null }, side);
     assert.deepEqual([none.tiles, none.note], [[], 'Fly for a side at war to meet its rival\'s pilots.'], side);

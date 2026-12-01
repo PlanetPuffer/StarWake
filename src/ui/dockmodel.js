@@ -302,7 +302,7 @@ const pageIds = (page) => page.sections.flatMap((s) => s.ids);
 
 /**
  * The Encounters tab's page bar: each page (encounterpages.js) by its title, with how many of its types you have met
- * (`defeated`); the Pilots page by its title alone (`met` and `total` null), its pilots no catalogue to complete.
+ * (`defeated`); a side's Pilots page by its title alone (`met` and `total` null), its pilots no catalogue to complete.
  */
 export const encounterPageTabs = (defeated) => ENCOUNTER_PAGES.map((page) => {
   if (page.kind === 'pilots') return { id: page.id, label: page.title, met: null, total: null, spoken: page.title };

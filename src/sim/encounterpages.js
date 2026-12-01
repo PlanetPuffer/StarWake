@@ -6,11 +6,11 @@
 // side-unique raider lands on its side's page by being listed in sides.js OWN_SIDE, a new creature (as the skimmer
 // did) on the Bloom's by being listed under Creatures, and a new type on a kind's page by being listed in that kind.
 //
-// Every page is a `kind` of page: a `roster` of encounters, drawn as tiles, or the one `pilots` page, after the sides'
-// pages: the named pilots of the side yours is at war with, which are the campaign's (pilotsmodel.js), not the
-// catalogue's, so it holds no sections. A pilot's ship is staged on their side's own page.
+// Every page is a `kind` of page: a `roster` of encounters, drawn as tiles, or a side at war's `pilots`, right after
+// its roster page: its named pilots, who are the campaign's (pilotsmodel.js), not the catalogue's, so the page holds
+// no sections. A pilot's ship is staged on their side's roster page.
 import { ENCOUNTER_SECTIONS } from './encounters.js';
-import { SIM_SIDES, sideCopy } from './sides.js';
+import { SIDE_IDS, SIM_SIDES, sideCopy } from './sides.js';
 import { buildersOf } from '../gen/sidekits.js';
 
 /** The kinds of the catalogue whose every type is the Bloom's. */
@@ -25,14 +25,15 @@ const kinds = (keep) => ENCOUNTER_SECTIONS
   .filter((s) => s.ids.length > 0)
   .map((s) => Object.freeze(s));
 
-const sidePages = SIM_SIDES.map((side) => ({ id: side, title: sideCopy(side).short, side, kind: 'roster', sections: kinds((id, kind) => builds(side, id, kind)) }));
+const sidePages = SIM_SIDES.flatMap((side) => [
+  { id: side, title: sideCopy(side).short, side, kind: 'roster', sections: kinds((id, kind) => builds(side, id, kind)) },
+  ...(SIDE_IDS.includes(side) ? [{ id: `${side}-pilots`, title: `${sideCopy(side).short} pilots`, side, kind: 'pilots', sections: [] }] : []),
+]);
 const kindPages = kinds((id, kind) => !SIM_SIDES.some((side) => builds(side, id, kind)))
   .map((s) => ({ id: s.title.toLowerCase().replaceAll(' ', '-'), title: s.title, side: null, kind: 'roster', sections: Object.freeze([s]) }));
 
-const pilotsPage = { id: 'pilots', title: 'Pilots', side: null, kind: 'pilots', sections: [] };
-
-/** The pages in order, each `{ id, title, side (null for a kind's page and the Pilots), kind, sections: [{ title, ids }] }`. */
-export const ENCOUNTER_PAGES = Object.freeze([...sidePages, pilotsPage, ...kindPages].map((p) => Object.freeze({ ...p, sections: Object.freeze(p.sections) })));
+/** The pages in order, each `{ id, title, side (null for a kind's page), kind, sections: [{ title, ids }] }`. */
+export const ENCOUNTER_PAGES = Object.freeze([...sidePages, ...kindPages].map((p) => Object.freeze({ ...p, sections: Object.freeze(p.sections) })));
 
 const BY_ID = new Map(ENCOUNTER_PAGES.map((p) => [p.id, p]));
 

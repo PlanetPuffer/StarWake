@@ -1,5 +1,6 @@
-// The named pilots in words (the war design, §2): the Encounters tab's Pilots page (a tile for each pilot of the side
-// you fight, and their dossier) and the War tab's rosters of both sides. Pure: the dock draws them.
+// The named pilots in words (the war design, §2): the Encounters tab's Pilots pages (a tile for each pilot of the side
+// you fight, and their dossier) and the War tab's rosters of both sides, one set of tiles and one dossier for both.
+// Pure: the dock draws them.
 import { ITEMS } from '../sim/arsenal.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
@@ -32,20 +33,14 @@ function rivalOf(progress) {
 }
 
 /**
- * The Encounters tab's Pilots page: a tile for each pilot of the side yours is at war with (`pilot:<id>`, their
- * callsign; their name said with it), a rival of yours marked; no tiles when you fly for neither side, with a note.
+ * The Encounters tab's Pilots page of `side`: the pilots you meet in a fight, so its tiles only when it is the side
+ * yours is at war with, the same tiles as its War tab roster (rosterTiles); else none, with a note why.
  */
-export function pilotTiles(progress) {
+export function pilotTiles(progress, side) {
   const rival = rivalOf(progress);
-  const roster = rival ? progress.war.campaign.rosters[rival] : [];
-  return {
-    title: 'Pilots',
-    note: rival ? null : 'Fly for a side at war to meet its rival\'s pilots.',
-    tiles: roster.map((p) => {
-      const known = hasHistory(p);
-      return { id: `pilot:${p.id}`, label: p.callsign, rival: known, spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${known ? ', a rival of yours' : ''}` };
-    }),
-  };
+  const note = !rival ? 'Fly for a side at war to meet its rival\'s pilots.'
+    : side !== rival ? "Your own side's pilots are on the War tab." : null;
+  return { note, tiles: note ? [] : rosterTiles(progress).find((r) => r.side === side).tiles };
 }
 
 /** A pilot's history with you in words. */
@@ -55,7 +50,7 @@ function withYou({ kills, downed }) {
 }
 
 /**
- * The dossier of the Pilots page's entry `id` (`pilot:<id>`) in `progress`'s rosters: their callsign and name, and
+ * The dossier of pilot `id` (`pilot:<id>`, a tile of a Pilots page or the War tab) in `progress`'s rosters: their callsign and name, and
  * lines of what they fly and carry, their traits in words, their habit, their record and their history with you.
  * Null for a pilot no roster holds.
  */

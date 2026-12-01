@@ -112,7 +112,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | Pages by side, side copy, counts by side; the old one-look raider designs deleted | building |
 | The skimmer's entry (on the Bloom's page as a creature) | with this PR |
-| The Pilots page (war PR 2's pilots, as one page after the sides' pages) | with this PR |
+| The Pilots page per side (a `pilots` page after each side at war's roster) | with this PR |
 
 ## Open with the owner
 

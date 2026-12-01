@@ -112,6 +112,8 @@ test('the usual groups: darts three, fins a shoal, spores a brood, the shield dr
   assert.equal(count('shielder', 'dart'), 3);
   assert.equal(count('sniper'), 1);
   assert.equal(count('rider', 'gunboat'), 1, 'a ship for the rider to take');
+  const prey = stage('rider').staged.ships.find((e) => e.role === 'gunboat');
+  assert.deepEqual([prey.side, prey.plan.design], ['rogue', 'rogue-gunboat'], "a raider: in the show's raiders' look");
   assert.equal(stage('tank').staged.structures.length, 3);
   assert.equal(stage('mast').staged.structures.length, 1);
   const row = stage('tank').sim;

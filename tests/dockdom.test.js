@@ -129,7 +129,7 @@ test('mid-run the tab counts the run so far with the banked record, which it is 
 test('the page bar: a button per page, the one shown pressed, each controlling the page and saying how much of it is met', () => {
   const { root, pageTab, page } = openDock();
   const tabs = root.querySelectorAll('.enc-page-tab');
-  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'pilots', 'satellites', 'ground', 'bosses', 'capital-ships']);
+  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'compact-pilots', 'hegemony', 'hegemony-pilots', 'rogue', 'bloom', 'satellites', 'ground', 'bosses', 'capital-ships']);
   assert.ok(tabs.every((b) => b.tagName === 'BUTTON' && b.getAttribute('aria-controls') === root.querySelector('.enc-page').id));
   assert.equal(root.querySelector('.enc-pages').getAttribute('aria-label'), 'Encounter pages');
   const pressed = () => root.querySelectorAll('.enc-page-tab').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.page);
@@ -162,24 +162,42 @@ test("a side's page opens with the side once met, and a shared type there is sta
   assert.equal(intro(), null, "a kind's page has no side");
 });
 
-test("the Pilots page: the rival's pilots alone; choosing one whose ship you know stages it in their side's look", () => {
+test("a side's Pilots page: the rival's pilots on theirs, none on yours; choosing one whose ship you know stages it in their side's look", () => {
   const { root, tile, page, card, pageTab, progress } = openDock({ side: 'compact', defeated: Object.fromEntries(Object.keys(KITS).map((r) => [r, 2])) });
   const pilotTiles = () => root.querySelectorAll('.enc-tile').filter((t) => t.dataset.act === 'pilot');
   assert.equal(pilotTiles().length, 0, "the pilots show on a roster's page");
-  assert.equal(pageTab('pilots').getAttribute('aria-label'), 'Pilots');
-  assert.equal(pageTab('pilots').querySelector('.enc-page-met'), null, 'the pilots are counted as a catalogue');
-  page('pilots');
+  assert.equal(pageTab('hegemony-pilots').getAttribute('aria-label'), 'Hegemony pilots');
+  assert.equal(pageTab('hegemony-pilots').querySelector('.enc-page-met'), null, 'the pilots are counted as a catalogue');
+  page('compact-pilots');
+  assert.equal(pilotTiles().length, 0, "your own side's pilots in the Encounters tab");
+  assert.match(root.querySelector('.enc-page').textContent, /War tab/);
+  page('hegemony-pilots');
   const theirs = progress.war.campaign.rosters.hegemony;
   assert.deepEqual(pilotTiles().map((t) => t.dataset.id), theirs.map((p) => `pilot:${p.id}`));
   assert.equal(root.querySelectorAll('.enc-tile').length, theirs.length, 'a roster tile on the Pilots page');
   const p = theirs[0];
   tile(`pilot:${p.id}`).click();
+  assert.equal(tile(`pilot:${p.id}`).getAttribute('aria-pressed'), 'true');
   assert.match(card.textContent, new RegExp(p.callsign));
   assert.match(root.querySelector('[aria-live="polite"]').textContent, /· Hegemony/, "their ship in their side's look");
   page('compact');
   assert.equal(tile(p.role).getAttribute('aria-pressed'), 'false', "the Compact's own is not the ship shown");
   page('hegemony');
   assert.equal(tile(p.role).getAttribute('aria-pressed'), 'true');
+  assert.doesNotMatch(card.textContent, new RegExp(p.callsign), "a roster page's chosen entry, not the dossier, in the pane");
+  page('hegemony-pilots');
+  assert.match(card.textContent, new RegExp(p.callsign), 'back on their page, the dossier again');
+});
+
+test("choosing a pilot whose ship you have not met shows their dossier and leaves the entry shown", () => {
+  const { root, tile, page, card, progress } = openDock({ side: 'compact', defeated: { carrier: 1 } });
+  const p = progress.war.campaign.rosters.hegemony[0];
+  const bar = () => root.querySelector('[aria-live="polite"]').textContent;
+  const before = bar();
+  page('hegemony-pilots');
+  tile(`pilot:${p.id}`).click();
+  assert.match(card.textContent, new RegExp(p.callsign));
+  assert.equal(bar(), before, 'the preview changed to a ship you have not met');
 });
 
 test('the page shown is a region named by its title', () => {

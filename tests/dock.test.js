@@ -92,9 +92,9 @@ const NONE = { defeated: {}, sideDefeats: {} };
 const allTiles = (record) => ENCOUNTER_PAGES.flatMap((p) => encounterPage(p.id, record).sections.flatMap((s) => s.tiles.map((t) => ({ ...t, page: p.id }))));
 
 test('the page bar: each page by its title, with how many of its entries you have met, in words for a screen reader', () => {
-  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Hegemony', 'Rogues', 'Bloom', 'Pilots', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
+  assert.deepEqual(encounterPageTabs({}).map((p) => p.label), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   const tabs = encounterPageTabs({ dart: 3, aegis: 1, jelly: 2 });
-  assert.deepEqual(tabs.find((p) => p.id === 'pilots'), { id: 'pilots', label: 'Pilots', met: null, total: null, spoken: 'Pilots' }, 'the pilots are not a catalogue to complete');
+  assert.deepEqual(tabs.find((p) => p.id === 'hegemony-pilots'), { id: 'hegemony-pilots', label: 'Hegemony pilots', met: null, total: null, spoken: 'Hegemony pilots' }, 'the pilots are not a catalogue to complete');
   const compact = tabs.find((p) => p.id === 'compact'), on = pageOf('compact').sections.flatMap((s) => s.ids).length;
   assert.deepEqual(compact, { id: 'compact', label: 'Compact', met: 2, total: on, spoken: `Compact: 2 of ${on} met` });
   assert.equal(tabs.find((p) => p.id === 'rogue').met, 1, 'a dart is on every raider side');
@@ -129,7 +129,7 @@ test("a side's page opens with the side, once you have met anything on it; a kin
     assert.deepEqual(encounterPage(side, met).intro, { name, blurb, fights, counter }, side);
   }
   assert.equal(encounterPage('bosses', met).intro, null);
-  assert.deepEqual(encounterPage('pilots', met), { id: 'pilots', title: 'Pilots', side: null, kind: 'pilots', intro: null, sections: [] }, 'the dock draws the pilots themselves (pilotsmodel.js)');
+  assert.deepEqual(encounterPage('compact-pilots', met), { id: 'compact-pilots', title: 'Compact pilots', side: 'compact', kind: 'pilots', intro: null, sections: [] }, 'the dock draws the pilots themselves (pilotsmodel.js)');
   assert.equal(encounterPage('compact', met).kind, 'roster');
   assert.deepEqual(encounterPage('compact', met).sections.map((s) => s.title), pageOf('compact').sections.map((s) => s.title));
 });
