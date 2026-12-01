@@ -689,22 +689,27 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
-  const obstacles = _near.concat(sim.bodies, also);
-  for (const o of obstacles) {
-    if (o.alive === false) continue;
-    _b.copy(o.pos).sub(pos);
-    const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
-    _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
-    _b.copy(_a).sub(o.pos);
-    const clearance = o.radius + ship.radius + AVOID_MARGIN;
-    const d = _b.length();
-    if (d >= clearance) continue;
-    if (d < 1e-6) upOf(ship.flight.quaternion, _b);
-    else _b.divideScalar(d);
-    out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
-  }
+  for (const o of _near) push(ship, o, out);
+  for (const o of sim.bodies) push(ship, o, out);
+  for (const o of also) push(ship, o, out);
   for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
+}
+
+/** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
+function push(ship, o, out) {
+  if (o.alive === false) return;
+  const pos = ship.flight.position, vel = ship.flight.velocity;
+  _b.copy(o.pos).sub(pos);
+  const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
+  _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
+  _b.copy(_a).sub(o.pos);
+  const clearance = o.radius + ship.radius + AVOID_MARGIN;
+  const d = _b.length();
+  if (d >= clearance) return;
+  if (d < 1e-6) upOf(ship.flight.quaternion, _b);
+  else _b.divideScalar(d);
+  out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
 }
 
 const NO_OBSTACLES = Object.freeze([]);
@@ -760,9 +765,10 @@ export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat
  */
 export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing', 'skimmer', 'rider']);
 /** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood, a ground hive's spore or an ovarch's shoal stays on you, as before). */
-export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
+export const hunts = (ship) => PREY_SET.has(ship.role) && !ship.fenced;
+const QUARRY_SET = new Set(QUARRY_ROLES), PREY_SET = new Set(PREY_ROLES); // looked up for every ship every step
 /** `ship` takes a quarry: a raider role of QUARRY_ROLES (fenced or not: see pickQuarry), or a creature that hunts. */
-const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
+const takesQuarry = (ship) => QUARRY_SET.has(ship.role) || hunts(ship);
 
 /**
  * What, other than you, `ship` goes for: a live decoy within its reach, for a raider role that takes a quarry (a
@@ -773,7 +779,7 @@ const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
  */
 export function sideQuarry(ship, sim) {
   const d = sim.decoy;
-  if (d?.alive && QUARRY_ROLES.includes(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
+  if (d?.alive && QUARRY_SET.has(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
   const q = hold(ship)?.quarry;
   return q && q !== sim.player && q.alive && !q.hidden ? q : null;
 }
@@ -868,7 +874,10 @@ function stepQuarry(ship, sim, dt) {
  * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest. One that may
  * not come for you (see comesForYou) rests at the start point instead, as every enemy does once you are dead.
  */
-export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : { position: sim.startPoint, velocity: sim.zero });
+export const quarry = (ship, sim) => goesFor(ship, sim) ?? { position: sim.startPoint, velocity: sim.zero };
+
+/** What `ship` goes for (see quarry), or null when it may go for nothing: one of your side's with no side quarry. */
+const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : null);
 
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
@@ -1528,7 +1537,8 @@ function lance(ship, sim, dt, pattern) {
  */
 function turret(ship, sim, dt) {
   if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
-  const t = quarry(ship, sim);
+  const t = goesFor(ship, sim);
+  if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   return sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
 }
 
@@ -2146,10 +2156,9 @@ const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CON
  * than `minDot` along `up` (the cosine of the widest angle from up it fires at).
  */
 function sights(ship, sim, up, range, minDot, t = target(sim)) {
-  if (!visible(sim, ship)) return false;
   _rel.copy(t.position).sub(ship.flight.position);
   const d = _rel.length();
-  return d <= range && _rel.dot(up) > minDot * d;
+  return d <= range && _rel.dot(up) > minDot * d && visible(sim, ship); // the sight line first: a capital's turrets have dozens
 }
 
 const _left = []; // track's angle left on each mount, this step

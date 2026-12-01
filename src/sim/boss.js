@@ -9,6 +9,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
+import { work } from './work.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
@@ -139,7 +140,53 @@ export function hullOf(plan) {
   const solids = specs.map(makeSolid);
   const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
   for (const s of solids) solidBounds(s, min, max);
-  return { solids, min, max, spread: Math.max(...solids.map(solidSpread)), reach: Math.max(...solids.map((s) => s.center.length() + s.extent)) };
+  return { solids, min, max, spread: Math.max(...solids.map(solidSpread)), reach: Math.max(...solids.map((s) => s.center.length() + s.extent)), clusters: null };
+}
+
+/** The most solids to a cluster (see clustersOf). */
+export const CLUSTER_MOST = 6;
+/** A cluster's sphere is grown by this in a test, so rounding never passes over a solid its own sphere would reach. */
+export const CLUSTER_SLACK = 1e-6;
+
+/**
+ * A hull's solids in clusters of near ones, each held in a sphere, so a test far from a cluster's sphere passes its
+ * solids over without measuring them (a capital's hull is 47 to 65 solids): `{ leaves, of }`, each leaf `{ center,
+ * radius, solids }` (no more than CLUSTER_MOST), `of[i]` the leaf of the hull's solid `i`. Split in halves along the way
+ * their centres spread most, until each half is small enough. Made when first asked for, and again once the hull's
+ * solids change (a door, see capitaldoors.js, clears `hull.clusters`).
+ */
+export function clustersOf(hull) {
+  if (hull.clusters) return hull.clusters;
+  const leaves = [];
+  const split = (list) => {
+    if (list.length <= CLUSTER_MOST) {
+      leaves.push(leafOf(list));
+      return;
+    }
+    const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
+    for (const s of list) {
+      lo.min(s.center);
+      hi.max(s.center);
+    }
+    const size = hi.sub(lo), axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+    const sorted = [...list].sort((p, q) => p.center[axis] - q.center[axis]), half = sorted.length >> 1;
+    split(sorted.slice(0, half));
+    split(sorted.slice(half));
+  };
+  split(hull.solids);
+  const of = hull.solids.map((s) => leaves.findIndex((l) => l.solids.includes(s)));
+  return (hull.clusters = { leaves, of });
+}
+
+/** A cluster of `solids`: the sphere round their centres' box's middle that holds every one. */
+function leafOf(solids) {
+  const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const s of solids) {
+    lo.min(s.center);
+    hi.max(s.center);
+  }
+  const center = lo.add(hi).multiplyScalar(0.5);
+  return { center, radius: Math.max(...solids.map((s) => center.distanceTo(s.center) + s.extent)), solids };
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */
@@ -323,10 +370,17 @@ export function shipHit(ship, p0, p1, pad, scale) {
   toLocal(ship, p1, _b);
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
-  for (const s of h.solids) {
-    if (segmentSphereHit(_a, _b, s.center, s.extent + pad * SQRT3) === null) continue; // nowhere near this one
-    const t = solidEntry(s, _a, _b, pad);
-    if (t !== null && (best === null || t < best)) best = t;
+  const grow = pad * SQRT3;
+  const { leaves } = clustersOf(h);
+  work.solids += leaves.length;
+  for (const leaf of leaves) {
+    if (segmentSphereHit(_a, _b, leaf.center, leaf.radius + grow + CLUSTER_SLACK) === null) continue; // nowhere near these
+    work.solids += leaf.solids.length;
+    for (const s of leaf.solids) {
+      if (segmentSphereHit(_a, _b, s.center, s.extent + grow) === null) continue; // nowhere near this one
+      const t = solidEntry(s, _a, _b, pad);
+      if (t !== null && (best === null || t < best)) best = t;
+    }
   }
   return best;
 }

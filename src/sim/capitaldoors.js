@@ -63,5 +63,6 @@ export function stepDoors(cap, dt) {
 function setInHull(cap, d, inHull) {
   if (inHull) cap.hull.solids.push(d.solid);
   else cap.hull.solids.splice(cap.hull.solids.indexOf(d.solid), 1);
+  cap.hull.clusters = null; // made again (see boss.js clustersOf)
   d.inHull = inHull;
 }
