@@ -63,7 +63,7 @@ export const OBJECTIVES = Object.freeze({
     share: 0.06, wingOdds: 0.3 / 0.7, wing: 2,
     sizing: Object.freeze({
       rival: Object.freeze({ weight: 1.04, field: -3, wingWeight: 0.88 }),
-      border: Object.freeze({ weight: 1, field: 4, wingWeight: 0.95 }),
+      border: Object.freeze({ weight: 1, field: 4 }),
       open: Object.freeze({ weight: 1.16, field: -3, wingWeight: 0.88 }),
     }),
     wingField: 4,

@@ -805,17 +805,17 @@ export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates 
 /**
  * An intercept sector `s` `held` (`{ territory, mix }`, its mix an intercept's) as sectorWaves has a sector's waves:
  * its attacks over as many seeds as sectorWaves plans (the `courier` fork, as the world plans it), the courier with its
- * escort, and the intercept's wing, if its card brought one.
+ * escort, and the intercept's wing, if its card brought one, `mates` (tiers) of it your squadron's.
  */
-export function interceptWaves(s, { kind = STOCK.kind, held, lift = 0 }) {
+export function interceptWaves(s, { kind = STOCK.kind, held, lift = 0, mates = [] }) {
   const { territory, mix } = held;
-  const plans = [];
-  for (let seed = 0; seed < ENVIRONMENTS.length * SEEDS; seed++) {
-    const waves = planIntercept(createRng(seed).fork('courier'), s, { territory, mix }).attacks.map((a) => a.groups);
+  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const plans = remember(`intercept plans ${s} ${JSON.stringify(held)} ${veterans}`, () => Array.from({ length: ENVIRONMENTS.length * SEEDS }, (_, seed) => {
+    const waves = planIntercept(createRng(seed).fork('courier'), s, { territory, mix, veterans }).attacks.map((a) => a.groups);
     waves[0] = [{ role: 'courier', count: 1, fenced: true }, ...waves[0]];
-    plans.push({ env: null, waves });
-  }
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift });
+    return { env: null, waves };
+  }));
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, mates: flying });
 }
 
 // A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): a rival's space with

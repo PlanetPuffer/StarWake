@@ -7,18 +7,19 @@
 // a full squadron of mixed tiers (see squadsOf; the mates' room rounds up, so no count is bracketed by others), on every flight curve.test.js holds them for: its own pilot on the pulse blasters at each rank it tells
 // apart (the lift to the wing's elite odds, and with your capital a Colonel's launching the anonymous rest as regulars;
 // a Grand Marshal's veterans are among these cases), and each side gear's fit and each side ability at the rank that
-// sells it (see flightsOf). None is curve.test.js's own. An escort that brings a wing and a defend (objectives.js), the
-// first two of the squadron flying each, hold them too (the pilot on the pulse blasters, as curve.test.js holds
-// theirs), with the step in a step between kinds: into an escort from a solo sector, into a defend from a squadron's
-// defence of the fewest places or the most, the same mates flying. A squadron's defence and its attack cost the model
+// sells it (see flightsOf). None is curve.test.js's own. An escort and an intercept that bring a wing and a defend
+// (objectives.js), the first two of the squadron flying each, hold them too (the pilot on the pulse blasters, as
+// curve.test.js holds theirs), with the step in a step between kinds: into an escort or an intercept from a solo
+// sector of its space, into a defend from a squadron's defence of the fewest places or the most, the same mates
+// flying. A squadron's defence and its attack cost the model
 // the same (both fought against the rival's raiders), so the defence is measured and the attack checked equal.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, holdsBands, pilot, rankFor, sectorWaves, wavesOf } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, holdsBands, interceptWaves, pilot, rankFor, sectorWaves, wavesOf } from './curvekit.js';
 import { abilitiesOf } from '../src/sim/arsenal.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
-import { fillTerritory } from '../src/sim/territory.js';
+import { BORDER_FROM, fillTerritory } from '../src/sim/territory.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { SOLO, SQUADRON_WING } from '../src/sim/sectormix.js';
@@ -84,7 +85,7 @@ export function squadronBands(side, { capital = false } = {}) {
     });
   }
 
-  if (capital) return; // an escort and a defend have no capital of yours
+  if (capital) return; // an escort, a defend and an intercept have no capital of yours
   const wing = OBJECTIVES.escort.wing;
   for (const slot of ['rival1', 'open']) for (const rank of ranksBy(false)) for (const mates of squadsOf(wing)) {
     const held = { territory: fillTerritory(slot, side, rival), mix: Object.freeze({ kind: 'escort', wing }) };
@@ -100,6 +101,27 @@ export function squadronBands(side, { capital = false } = {}) {
       holdsBands(of, g, ref);
       const solo = { ...held, mix: SOLO };
       for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
+        const before = cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, solo), boss: 0 }).attrition;
+        assert.ok(of[s - 1].maxed.attrition / before <= BANDS.kinds, `sector ${s}: a wall from solo (${((of[s - 1].maxed.attrition / before - 1) * 100).toFixed(1)}%)`);
+      }
+    });
+  }
+
+  const spaceName = (slot) => (slot === 'open' ? 'open space' : slot === 'border' ? 'a border' : `${SIDES[rival].short} space`);
+  for (const slot of ['rival1', 'border', 'open']) for (const rank of ranksBy(false)) for (const mates of squadsOf(OBJECTIVES.intercept.wing)) {
+    const held = { territory: fillTerritory(slot, side, rival), mix: Object.freeze({ kind: 'intercept', wing: OBJECTIVES.intercept.wing }) };
+    const lift = rankPerks(rank).allyElites, from = slot === 'border' ? BORDER_FROM : 6;
+    test(`the bands hold over an intercept flying for the ${SIDES[side].short} in ${spaceName(slot)}, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
+      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      const of = sectors.map((s) => {
+        const waves = interceptWaves(s, { held, lift, mates });
+        return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
+      });
+      const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
+      t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+      holdsBands(of, g, ref, from);
+      const solo = { ...held, mix: SOLO };
+      for (let s = Math.max(7, OBJECTIVE_FROM, from + 1); s <= LAST; s++) {
         const before = cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, solo), boss: 0 }).attrition;
         assert.ok(of[s - 1].maxed.attrition / before <= BANDS.kinds, `sector ${s}: a wall from solo (${((of[s - 1].maxed.attrition / before - 1) * 100).toFixed(1)}%)`);
       }

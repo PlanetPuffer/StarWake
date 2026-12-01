@@ -39,13 +39,14 @@ export const REAR_BEHIND = 300;
  * `attacks`, each `{ at, from, groups }`: when it comes (seconds into the sector), whose it is (`escort` for the first,
  * else `rearguard`) and its groups, a wave of the sector's raiders with no field's creatures, no twist and no rogue
  * raid, its elites, kits and sides as a wave's (see planWaves), each drawn from a fork of its own; with a wing,
- * enlarged as a squadron's of that many (see sectormix.js waveScale).
+ * enlarged as a squadron's of that many (see sectormix.js waveScale), and more for each of the `veterans` of your
+ * squadron flying it.
  */
-export function planIntercept(rng, s, { territory, mix }) {
+export function planIntercept(rng, s, { territory, mix, veterans = 0 }) {
   const heading = rng.range(0, 2 * Math.PI);
   const look = rng.int(0, 0xffffffff);
   const waves = planWaves(rng.fork('attacks'), s, null, {
-    territory, mix, weight: objectiveSizing(mix, territory).weight,
+    territory, mix, weight: objectiveSizing(mix, territory).weight, veterans,
     eliteRng: rng.fork('elites'), kitRng: rng.fork('kits'), sideRng: rng.fork('sides'),
   });
   // A sector from MIX_FROM has three waves or more (run.js waveCount), so a rearguard of two or more.

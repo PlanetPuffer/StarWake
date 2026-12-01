@@ -344,12 +344,13 @@ test("an intercept's sizing is its space's, both sides alike; a wing flying with
   const WING = { kind: 'intercept', wing: 2 };
   for (const [t, z] of [[RIVAL, sizing.rival], [OPEN, sizing.open], [BORDER, sizing.border]]) {
     assert.deepEqual(objectiveSizing(INTERCEPT, t), { weight: z.weight, field: z.field });
-    assert.deepEqual(objectiveSizing(WING, t), { weight: z.weight * z.wingWeight, field: z.field + wingField });
-    assert.ok(z.wingWeight > 0 && z.wingWeight < 1, 'a wing beside you takes some of the fire off you');
+    assert.deepEqual(objectiveSizing(WING, t), { weight: z.weight * (z.wingWeight ?? 1), field: z.field + wingField });
     assert.equal(fieldRoom(t, INTERCEPT), z.field);
     assert.equal(fieldRoom(t, WING), z.field + wingField);
     assert.ok(MAX_FIELD_ROOM >= z.field + wingField);
   }
+  for (const z of [sizing.rival, sizing.open]) assert.ok(z.wingWeight > 0 && z.wingWeight < 1, 'a wing beside you takes some of the fire off you');
+  assert.equal(sizing.border.wingWeight, undefined, "a border's Bloom groups take the wing's fire as much as yours: its attacks as a squadron of two would bring");
   assert.ok(sizing.rival.field < 0 && sizing.open.field < 0, 'no charge draws fire and no creatures fight in it: a smaller field');
   assert.equal(wingField, 4);
   assert.equal(waveScale({ kind: 'intercept', wing: 2 }), waveScale({ kind: 'squadron', role: 'attack', wing: 2 }));

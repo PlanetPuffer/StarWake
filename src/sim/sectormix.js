@@ -88,12 +88,13 @@ export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
  * Hegemony (you fly for the Compact) as anywhere (none, and a gunned Compact pilot's sector 12 falls under its floor
  * whoever flies, 0.87 to 0.89); against the Compact none (one, in its small field, and a Hegemony pilot's step into
  * it from a squadron's defence of four places passes its band, to 1.248, and two veterans its sector 12 attrition,
- * 1.54).
+ * 1.54); an intercept's in every space, for both sides (none, and a gunned Compact pilot's sector 12 falls under its
+ * floor whoever flies, 0.82 to 0.88).
  */
 export const MATE_ROOM = 2;
 export const VETERAN_WAVE = 0.005;
 export const MATE_CAPITAL_ROOM = Object.freeze({ meridian: true, bastion: false });
-export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }) });
+export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }), intercept: true });
 /** Whether your squadron's mates bring room in an objective of `kind` its `holder` attacks (see MATE_OBJECTIVE_ROOM). */
 const objectiveMateRoom = (kind, holder) => MATE_OBJECTIVE_ROOM[kind] === true || MATE_OBJECTIVE_ROOM[kind]?.[holder] === true;
 

@@ -539,16 +539,23 @@ marked.
   catch it for you.
 - **The sizing, by kind of space** *(ruling, tuned on the harness)*. Rival space: weight 1.04 of a solo sector's
   waves, field room −3; a border: 1, room 4; open space: 1.16, room −3. With a wing, `wingField` 4 more room and a
-  new per-space `wingWeight` (rival and open space 0.88, a border 0.95) on the weight, on top of a squadron of two's
-  enlargement. Both playable sides alike. Why:
+  new per-space `wingWeight` (rival and open space 0.88; a border none, so 1) on the weight, on top of a squadron of
+  two's enlargement. Both playable sides alike. Why:
   - No charge draws fire and no creatures fight in rival or open space, so the field is smaller than a solo sector's
     (room below zero) for the attacks to cost what a sector does; a border's Bloom groups come in its attacks, so its
     room is positive.
   - A wing that flies with you shares your fight rather than holding part of it off, so the frame's sizing gains
     `wingWeight` (absent: 1, as an escort's and a defend's are). One weight for every space did not hold: the
     Hegemony's attrition in rival space with a wing needed 0.915 or less, the Compact's gunned floor in a border with
-    a wing 0.945 or more. The waves round in whole ships, so the weight moves in steps of about 0.05; the room is the
-    finer lever.
+    a wing 0.945 or more (and with your squadron's mates flying it, 1: 0.95 left it at 0.87). In a border the Bloom's
+    groups take the wing's fire as much as yours. The waves round in whole ships, so the weight moves in steps of
+    about 0.05; the room is the finer lever.
+  - Your squadron (the war's PR 3, #193, landed while this was built). Its mates fly an intercept's wing as an
+    escort's, the attacks take the same veteran step (`planIntercept` takes `veterans`), and its mates bring room
+    (`sectormix.js MATE_OBJECTIVE_ROOM.intercept` true, both sides: one more for one or two mates). Without that room
+    the Compact's gunned floor fell to 0.82 to 0.88 with mates flying, in every space. `tests/squadbands.js` holds
+    every band over an intercept of each space, each rank told apart and each squad of two (84 cases): at sector 12
+    the worst attrition 1.468×, kill time 1.979×, gunned 0.906×.
   - The harness (`curvekit.js interceptWaves`) puts the courier in the first attack as a fenced group, its mine a
     threat every gap as if you were always within its reach.
 
@@ -559,19 +566,19 @@ marked.
   | Compact | Hegemony's | none | 0.816 | 0.985 | 1.069 | 1.059 | 0.910 | 4.03 |
   | Compact | Hegemony's | two | 0.826 | 0.918 | 1.071 | 1.080 | 0.930 | 3.86 |
   | Compact | border | none | 0.847 | 0.939 | 1.054 | 1.110 | 0.944 | 4.14 |
-  | Compact | border | two | 0.807 | 0.954 | 1.048 | 1.066 | 0.909 | 3.77 |
+  | Compact | border | two | 0.837 | 0.984 | 1.051 | 1.099 | 0.942 | 3.89 |
   | Compact | open | none | 0.817 | 0.952 | 1.070 | 1.070 | 0.910 | 4.03 |
   | Compact | open | two | 0.871 | 0.902 | 1.072 | 1.140 | 0.981 | 4.07 |
   | Hegemony | Compact's | none | 0.978 | 0.879 | 1.069 | 1.129 | 1.090 | 4.83 |
   | Hegemony | Compact's | two | 0.992 | 0.819 | 1.071 | 1.144 | 1.117 | 4.62 |
   | Hegemony | border | none | 0.954 | 0.880 | 1.066 | 1.219 | 1.064 | 4.64 |
-  | Hegemony | border | two | 0.891 | 0.890 | 1.063 | 1.147 | 1.003 | 4.13 |
+  | Hegemony | border | two | 0.922 | 0.917 | 1.058 | 1.183 | 1.039 | 4.26 |
   | Hegemony | open | none | 0.933 | 0.999 | 1.070 | 1.124 | 1.040 | 4.60 |
   | Hegemony | open | two | 0.973 | 0.946 | 1.072 | 1.172 | 1.096 | 4.53 |
 
   The step between kinds is from a solo sector of the same space the sector before; the same-kind step from sector 7
   on. The thin margins: the Hegemony's open-space kill time (0.999), its rival-space attrition with a wing (0.992),
-  the Compact's gunned floor in a border with a wing (0.909) and alone in rival and open space (0.910), and the
+  the Compact's gunned floor alone in rival and open space (0.910) and with mates flying (0.906), and the
   Hegemony's step in from a solo border sector (1.219).
 - **Anti-goals** (`tests/intercept.test.js`).
   - An idle player loses at every wing size: won 0 of 18 alone and 0 of 18 with a wing of two (sectors 4, 8 and 12 ×

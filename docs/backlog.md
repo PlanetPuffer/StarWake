@@ -1322,9 +1322,12 @@ it), and add new deferred findings here in the PR that defers them.
   further out takes fewer. Measure the share in the sim (the chase stand-in in `tests/intercept.test.js`) and scale
   the threat.
 - **The thin margins of the sizing**: the Hegemony's open-space kill time at 0.999 of its band, its rival-space
-  attrition with a wing at 0.992, the Compact's gunned floor at 0.909 (a border with a wing) and 0.910 (rival and open
-  space alone), and the Hegemony's step in from a solo border sector at 1.219 against 1.23. The next change to the
-  harness, the rearguard or squadron sectors must re-measure.
+  attrition with a wing at 0.992, the Compact's gunned floor at 0.910 (rival and open space alone) and 0.906 (your
+  squadron's mates flying), and the Hegemony's step in from a solo border sector at 1.219 against 1.23. The next
+  change to the harness, the rearguard, squadron sectors or the mates must re-measure (`tests/curve.test.js` and
+  `tests/curvesquad-*.test.js`).
+- **An intercept's mates' room is the same for both sides** (`MATE_OBJECTIVE_ROOM.intercept` true), unlike a
+  defend's. Measured only on rank and squad cases at the pulse blasters, as the escort's and defend's are.
 - **The campaign's pace is 9.86 runs** (`tests/warpace.test.js`, band 6 to 10), down from 9.93: intercept's won counts
   as a rival sector cleared, which pushes the line.
 - **Named pilots never fly an intercept's escort or rearguard**, as with escort and defend (planned by

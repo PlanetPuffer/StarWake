@@ -482,7 +482,7 @@ for (const side of SIDE_IDS) {
         });
         const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
         t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(held));
+        holdsBands(of, g, ref, firstOf(held));
         const solo = { ...held, mix: SOLO };
         let worst = 0;
         for (let s = Math.max(7, OBJECTIVE_FROM, firstOf(held) + 1); s <= LAST; s++) {

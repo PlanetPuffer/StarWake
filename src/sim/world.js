@@ -791,7 +791,7 @@ export function createSim({
   // An intercept sector (see intercept.js): its plan, from its own stream, or null. Its attackers are its waves; it has
   // no boss. Its courier flies `courierRoute`, a line through the arena's middle clear of the bodies' heat.
   const interception = sector && !terrain && stage === null && mix?.kind === 'intercept'
-    ? planIntercept(createRng(seed).fork('courier'), sector.number, { territory, mix })
+    ? planIntercept(createRng(seed).fork('courier'), sector.number, { territory, mix, veterans })
     : null;
   const courierRoute = interception ? clearRoute(interception.heading, COURIER_ROUTE) : null;
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception
