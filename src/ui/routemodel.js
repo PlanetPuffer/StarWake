@@ -7,6 +7,8 @@ import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { isSquadron } from '../sim/sectormix.js';
+import { isObjective, objectiveBonus } from '../sim/objectives.js';
+import { CONVOY_SIZE } from '../sim/escort.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -31,9 +33,14 @@ function holderText({ kind, sides }) {
 /**
  * Who holds a card's sector and its mix (see sectormix.js), as its lines: a solo sector's holder and SOLO (kind
  * 'territory'); a squadron's holder, attack or defence (kind 'squadron'), and its wing: in a defence with who attacks
- * your space (kind 'attacker', a threat), in an attack on its own (kind 'wing', your allies).
+ * your space (kind 'attacker', a threat), in an attack on its own (kind 'wing', your allies); an objective's holder and
+ * kind (kind 'objective'), and its wing guarding the convoy when it brings one (kind 'wing').
  */
 function holderLines(territory, mix) {
+  if (isObjective(mix)) {
+    const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind.toUpperCase()}` };
+    return mix.wing > 0 ? [kind, { kind: 'wing', text: `${mix.wing} WINGMEN GUARD THE CONVOY` }] : [kind];
+  }
   if (!isSquadron(mix)) return [{ kind: 'territory', text: `${holderText(territory)} · SOLO` }];
   const defence = mix.role === 'defence';
   const wing = defence
@@ -42,10 +49,18 @@ function holderLines(territory, mix) {
   return [{ kind: 'squadron', text: `${holderText(territory)} · SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}` }, wing];
 }
 
+/** What a card's sector ends in: its boss, a capital raid's ship, or an objective's stake (an escort's convoy and bonus). */
+function bossLine(card, sector) {
+  if (card.capital) return { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` };
+  if (isObjective(card.mix)) return { kind: 'stake', text: `${CONVOY_SIZE} FREIGHTERS · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
+  return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` };
+}
+
 /**
  * A card's lines for sector `sector`, one per thing it tells: who holds it, its environment, its planet (a planet
- * sector only), its boss (or, on a capital raid's card, its capital ship, which comes in the boss's place), and its
- * twist and what the twist pays (a twisted card only; a salvage field pays nothing more).
+ * sector only), its boss (or, on a capital raid's card, its capital ship, which comes in the boss's place; on an
+ * objective's, what is at stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
+ * twisted card only; a salvage field pays nothing more).
  */
 export function cardLines(card, sector) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
@@ -53,7 +68,7 @@ export function cardLines(card, sector) {
     ...holderLines(card.territory, card.mix),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
-    card.capital ? { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` } : { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },
+    bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),
   ];

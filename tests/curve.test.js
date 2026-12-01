@@ -12,8 +12,9 @@ import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/s
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
+import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
@@ -38,10 +39,20 @@ const at = (s) => model[s - 1];
 const BANDS = Object.freeze({
   clear: { last: 12, attrition: 1.5, killTime: 2 },   // a maxed Wayfarer can clear every sector to 12
   deep: { last: 15, attrition: 2, killTime: 2.2 },    // looser to 15
-  step: 1.08,          // no wall: past sector 6, each sector at most this far above the one before
+  step: 1.08,          // no wall: past sector 6, each sector at most this far above the one before, of the same kind (see stepBand)
+  kinds: 1.23,         // a step from one kind of sector into another (see stepBand): the owner's accepted figure
   upgrades: 3,         // a stock Wayfarer's sector 8 at least this
   gunned: 0.9,         // a Wayfarer maxed with its guns maxed too: sector 12 at least this
 });
+/**
+ * The steps the bands hold, in one place. Between consecutive sectors of the same kind (a solo sector into the next
+ * solo sector of its space, an escort into the next escort), BANDS.step: no wall. From one kind of sector into another
+ * (solo into an escort, and the objective kinds to come, defend and intercept), BANDS.kinds: the owner's decision when
+ * the sides' PR 3 reported steps between kinds of up to 1.23× ("And sure the difficulty jump is fine"; see the
+ * objective sectors design, "Built: PR 1"). The capital raid's and the first border's steps in are held to BANDS.step,
+ * tighter than they need be (see docs/backlog.md).
+ */
+const stepBand = (sameKind) => (sameKind ? BANDS.step : BANDS.kinds);
 const ref = at(REFERENCE_SECTOR).stock;
 const x = (v, r) => v / r; // as a multiple of the reference
 const fix = (v, d = 2) => v.toFixed(d).padStart(7);
@@ -167,7 +178,7 @@ test('deeper, looser: to sector 15 a maxed Wayfarer\'s attrition stays at most 2
 test('no wall: past sector 6 each sector\'s maxed attrition is at most 8% above the sector before', () => {
   for (let s = 7; s <= LAST; s++) {
     const step = at(s).maxed.attrition / at(s - 1).maxed.attrition;
-    assert.ok(step <= BANDS.step, `sector ${s}: ${((step - 1) * 100).toFixed(1)}% above sector ${s - 1}`);
+    assert.ok(step <= stepBand(true), `sector ${s}: ${((step - 1) * 100).toFixed(1)}% above sector ${s - 1}`);
   }
 });
 
@@ -208,7 +219,7 @@ function holdsBands(of, gunned, from = 6) {
     assert.ok(x(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
     assert.ok(x(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
   }
-  for (let s = Math.max(7, from + 1); s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= BANDS.step, `sector ${s}: a wall (${((of[s - 1].maxed.attrition / of[s - 2].maxed.attrition - 1) * 100).toFixed(1)}%)`);
+  for (let s = Math.max(7, from + 1); s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= stepBand(true), `sector ${s}: a wall (${((of[s - 1].maxed.attrition / of[s - 2].maxed.attrition - 1) * 100).toFixed(1)}%)`);
   assert.ok(of[11].maxed.attrition > of[5].maxed.attrition, 'sector 12 is harder than sector 6');
   assert.ok(x(of[7].stock.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(of[7].stock.attrition, ref.attrition).toFixed(2)}×`);
   assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${x(gunned.attrition, ref.attrition).toFixed(2)}×`);
@@ -311,7 +322,7 @@ for (const side of PILOTS) {
         assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
         const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held }), boss: 0 }).attrition;
         assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
-        if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder).attrition <= BANDS.step, `sector ${s}: a wall from the raid before`);
+        if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder).attrition <= stepBand(true), `sector ${s}: a wall from the raid before`);
         if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);
       }
       assert.ok(x(g.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the raid standing: ${x(g.attrition, ref.attrition).toFixed(2)}×`);
@@ -342,6 +353,48 @@ for (const side of SIDE_IDS) {
     });
   }
 }
+// An escort (the objective sectors design, "Escort"; see curvekit.js escortWaves) is met by a side pilot only, in its
+// rival's space or open space, from OBJECTIVE_FROM, alone or with the wing its card brought (at most two). For each,
+// every band holds over every sector (its attacks as the waves' work, no boss; escort into escort a step of the same
+// kind), and the step into one from a solo sector of the same space the sector before is a step between kinds.
+const escort = (wing) => Object.freeze({ kind: 'escort', wing });
+const ESCORT_KINDS = [['rival1', 0], ['rival1', OBJECTIVES.escort.wing], ['open', 0], ['open', OBJECTIVES.escort.wing]];
+const escortsOf = (side) => (side ? ESCORT_KINDS.map(([slot, wing]) => heldBy(side, slot, escort(wing))) : []);
+const escortName = (held) => `${held.territory.kind === 'rival' ? `${SIDES[held.territory.sides[0]].short} space` : 'open space'}${held.mix.wing ? ` (${held.mix.wing} wingmen)` : ''}`;
+
+test('an escort is met by a side pilot only, in its rival\'s space or open space (see objectives.js)', () => {
+  assert.deepEqual(escortsOf(null), []);
+  for (const side of SIDE_IDS) {
+    for (const held of escortsOf(side)) assert.ok(OBJECTIVES.escort.found(held.territory), escortName(held));
+    assert.ok(!OBJECTIVES.escort.found(heldBy(side, 'border', SOLO).territory), 'not a border');
+    assert.ok(!OBJECTIVES.escort.found(heldBy(side, 'yours', SOLO).territory), 'not your space');
+  }
+});
+
+for (const side of SIDE_IDS) {
+  for (const held of escortsOf(side)) {
+    const ranks = held.mix.wing ? RANK_STEPS : [null];
+    for (const rank of ranks) {
+      const lift = rank === null ? 0 : rankPerks(rank).allyElites;
+      test(`the bands hold over an escort flying for the ${SIDES[side].short} in ${escortName(held)}${ranked(rank === null ? undefined : lift, rank)}`, (t) => {
+        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+        const of = sectors.map((s) => {
+          const waves = escortWaves(s, { held, lift });
+          return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
+        });
+        const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
+        t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        holdsBands(of, g);
+        const solo = { ...held, mix: SOLO };
+        for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
+          const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
+          assert.ok(of[s - 1].maxed.attrition / before <= stepBand(false), `sector ${s}: a wall from ${escortName(solo)} (${((of[s - 1].maxed.attrition / before - 1) * 100).toFixed(1)}%)`);
+        }
+      });
+    }
+  }
+}
+
 /** The first sector whose step into the next the bands check for a sector `held`: a border's BORDER_FROM, any other's 6. */
 function firstOf({ territory }) {
   return territory.kind === 'border' ? BORDER_FROM : 6;

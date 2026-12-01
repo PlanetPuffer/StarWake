@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from '../src/ui/routemodel.js';
 import { bountyFor } from '../src/sim/twists.js';
+import { objectiveBonus } from '../src/sim/objectives.js';
+import { scoreText } from '../src/ui/hud.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 const SOLO = Object.freeze({ kind: 'solo' });
@@ -60,6 +62,18 @@ test("a card says who holds it and whether you fly it solo or with a squadron, a
   assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'] }), [{ kind: 'territory', text: 'BLOOM SPACE · SOLO' }]);
   assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'bloom'] }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND BLOOM · SOLO' }]);
   assert.deepEqual(holder({ kind: 'open', sides: ['rogue'] }), [{ kind: 'territory', text: 'OPEN SPACE · ROGUES · SOLO' }]);
+});
+
+test("an escort's card says so, its wing guarding the convoy, and what is at stake in place of a boss", () => {
+  assert.deepEqual(cardLines(card(0, { mix: { kind: 'escort', wing: 0 } }), 5), [
+    { kind: 'objective', text: 'HEGEMONY SPACE · ESCORT' },
+    { kind: 'environment', text: 'NEBULA' },
+    { kind: 'stake', text: `3 FREIGHTERS · ${scoreText(objectiveBonus(5))} CREDITS AT STAKE` },
+  ]);
+  assert.deepEqual(cardLines(card(0, { territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'escort', wing: 2 } }), 9).slice(0, 2), [
+    { kind: 'objective', text: 'OPEN SPACE · ROGUES · ESCORT' },
+    { kind: 'wing', text: '2 WINGMEN GUARD THE CONVOY' },
+  ]);
 });
 
 test("the warp shop's wallet line reads the total, the bank and what this run has earned, a run in the red with a minus", () => {

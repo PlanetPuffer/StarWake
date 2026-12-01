@@ -55,7 +55,7 @@ export function sidesPresent(sim) {
     if (m) mask |= MARK_BIT.get(m);
   }
   for (const w of sim.wing) if (w.alive) mask |= MARK_BIT.get(markOf(w, sim)); // yours, or the Bloom's once a rider turns it
-  if (sim.freighter?.alive) mask |= BIT.ally;
+  if (sim.freighters.some((f) => f.alive)) mask |= BIT.ally;
   return mask;
 }
 

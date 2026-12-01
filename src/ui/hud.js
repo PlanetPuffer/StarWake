@@ -39,6 +39,7 @@ import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
+import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
@@ -296,24 +297,28 @@ export const ALLY_ARROW_RANGE = 1500;
 /** An elite wingman this close to you names its kit under its chevron (its roster line always does). */
 export const ALLY_KIT_RANGE = 400;
 
-/** The roster's name for a distress call's freighter. */
+/** The roster's name for a distress call's freighter; a convoy's are numbered after it (FREIGHTER 1 to 3). */
 export const FREIGHTER_NAME = 'FREIGHTER';
 
 /**
- * The roster: one row per live wingman, in the wing's order, then a distress call's freighter: its id, callsign (the
- * freighter's FREIGHTER_NAME), hull and shield (shares of their maximums), a beacon wingman's seconds left or the
- * freighter's seconds to its jump, rounded up (null for a wingman the beacon did not bring), and an elite's kit line
- * (see kitLine; '' for a plain wingman and the freighter).
+ * The roster: one row per live wingman, in the wing's order, then each live freighter: its id, callsign (a distress
+ * call's FREIGHTER_NAME, a convoy's numbered by its lane), hull and shield (shares of their maximums), what it has left
+ * as the roster shows it (a beacon wingman's seconds, or a distress call's freighter's seconds to its jump, rounded up,
+ * as '13 S'; a convoy freighter's share of its route flown, as '45%'; null for a wingman the beacon did not bring), and
+ * an elite's kit line (see kitLine; '' for a plain wingman and a freighter).
  */
 export function rosterRows(sim) {
-  const left = sim.beacon ? Math.ceil(sim.beacon.left) : null;
-  const row = (s, callsign, secs) => ({
-    id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: secs,
+  const left = sim.beacon ? `${Math.ceil(sim.beacon.left)} S` : null;
+  const row = (s, callsign, says) => ({
+    id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: says,
     kit: kitLine(s), taken: Boolean(s.taken), lost: Boolean(s.fusion),
   });
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
-  const f = sim.freighter;
-  if (f?.alive) rows.push(row(f, FREIGHTER_NAME, Math.ceil(f.left)));
+  for (const f of sim.freighters) {
+    if (!f.alive) continue;
+    if (f.convoy === undefined) rows.push(row(f, FREIGHTER_NAME, `${Math.ceil(f.left)} S`));
+    else rows.push(row(f, `${FREIGHTER_NAME} ${f.convoy + 1}`, `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
+  }
   return rows;
 }
 
@@ -322,6 +327,20 @@ export function distressText(ev) {
   if (ev.type === 'distress') return 'DISTRESS CALL · PROTECT THE FREIGHTER';
   if (ev.type === 'freighterSafe') return `FREIGHTER SAFE · +${ev.credits} CREDITS`;
   return 'FREIGHTER LOST';
+}
+
+/**
+ * What an escort says (see escort.js): each convoy freighter through (convoySafe) or lost (a freighterLost with the
+ * convoy's `left`), and the convoy decided, through with how many saved or lost with what that costs (see
+ * objectives.js settleObjective).
+ */
+export function escortText(ev) {
+  switch (ev.type) {
+    case 'convoySafe': return `FREIGHTER THROUGH · ${ev.saved}/${ev.total}`;
+    case 'freighterLost': return `FREIGHTER LOST · ${ev.left} LEFT`;
+    case 'convoyThrough': return `CONVOY THROUGH · ${ev.saved}/${ev.total} SAVED`;
+    default: return 'CONVOY LOST · NO BONUS · KILL PAY HALVED';
+  }
 }
 
 /**
@@ -423,7 +442,18 @@ export function placeLabel(sim) {
  */
 export function arrivalText(sim) {
   const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
-  return [line, squadronNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
+  return [line, squadronNote(sim), escortNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
+}
+
+/**
+ * An escort's note (see escort.js), '' anywhere else: the goal, and the wing guarding the convoy when it brings one
+ * (from `sim.wing`, leaving out a beacon's), its elites said so, as a squadron's are (squadronNote).
+ */
+export function escortNote(sim) {
+  if (sim.mission?.kind !== 'escort') return '';
+  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
+  const guard = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN GUARDS IT` : `${n} ${elite}WINGMEN GUARD IT`;
+  return `ESCORT · GET THE CONVOY THROUGH${n > 0 ? ` · ${guard}` : ''}`;
 }
 
 /**
@@ -585,6 +615,7 @@ export function twistNote(twist) {
 
 /** A wave's message as it starts (a waveStart event): an ambush and an elite wave say so. */
 export function waveText(ev) {
+  if (ev.from) return `ATTACK ${ev.index + 1}/${ev.total} · FROM ${ev.from === 'ahead' ? 'AHEAD' : `THE ${ev.from.toUpperCase()}`}`;
   const n = `WAVE ${ev.index + 1}/${ev.total}`;
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
 }
@@ -650,6 +681,11 @@ export function phaseLabel(sim) {
     case 'boss': return 'BOSS';
     case 'raid': return 'CAPITAL RAID · CRIPPLE IT';
     case 'battle': return 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE';
+    case 'escort': {
+      const m = sim.mission;
+      if (!m.done) return `ESCORT · ${m.saved}/${m.total} THROUGH · ${Math.round(100 * m.progress)}%`;
+      return `${m.won ? `CONVOY THROUGH ${m.saved}/${m.total}` : 'CONVOY LOST'} · CLEAR THE ATTACKERS`;
+    }
     case 'gate': return 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
@@ -671,10 +707,16 @@ export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', levi
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
 
 /**
- * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, or its fleet battle won
- * or lost (your capital's bar down: plainly said), and what it paid.
+ * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, its fleet battle won
+ * or lost (your capital's bar down: plainly said), or its escort won (with how many through) or lost, and what it
+ * paid; an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost).
  */
 export function clearText(ev) {
+  if (ev.objective?.kind === 'escort') {
+    const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
+    if (!o.won) return `ESCORT LOST · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
+    return `ESCORT WON · ${o.saved}/${o.total} THROUGH · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
+  }
   const what = ev.battle === 'won' ? 'BATTLE WON'
     : ev.battle === 'lost' ? 'BATTLE LOST · YOUR CAPITAL IS DOWN'
       : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
@@ -887,12 +929,16 @@ export function createHud(root) {
       arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay),
     };
   });
-  // A distress call's freighter: an open azure box with its hull bar in view, an azure edge arrow out of it at any range.
-  const freighterMark = svg('g', { class: 'freighter-mark' }, overlay);
-  const freighterCorners = svg('path', {}, freighterMark);
-  const freighterTrack = svg('rect', { class: 'freighter-track', height: 3 }, freighterMark);
-  const freighterHull = svg('rect', { class: 'freighter-hull', height: 3 }, freighterMark);
-  const freighterArrow = svg('polygon', { class: 'arrow arrow-ally', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  // Each freighter (a distress call's, or an escort's convoy): an open azure box with its hull bar in view, an azure
+  // edge arrow out of it at any range.
+  const freighterMarks = Array.from({ length: CONVOY_SIZE }, () => {
+    const mark = svg('g', { class: 'freighter-mark' }, overlay);
+    return {
+      mark, corners: svg('path', {}, mark),
+      track: svg('rect', { class: 'freighter-track', height: 3 }, mark), hull: svg('rect', { class: 'freighter-hull', height: 3 }, mark),
+      arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-11 8,8 0,4 -8,8' }, overlay),
+    };
+  });
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -994,7 +1040,7 @@ export function createHud(root) {
       const ui = rosterUi[i];
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
-      ui.left.textContent = r.left === null ? '' : `${r.left} S`;
+      ui.left.textContent = r.left ?? '';
       ui.line.classList.toggle('taken', r.taken || r.lost); // a rider holds it, or the Bloom has it for good
       if (ui.kit) ui.kit.textContent = r.kit; // read each frame: a flares module's pips count down
     });
@@ -1409,23 +1455,28 @@ export function createHud(root) {
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
 
-      const freighter = p.alive && sim.freighter?.alive ? sim.freighter : null;
-      const fAt = freighter ? view.poseOf(freighter).position : null;
-      const fs = fAt ? projectToScreen(fAt, camera, width, height) : null;
-      const fSeen = freighter && onScreen(fs, width, height);
-      freighterMark.style.display = fSeen ? '' : 'none';
-      freighterArrow.style.display = freighter && !fSeen ? '' : 'none';
-      if (fSeen) {
-        const half = bracketSize(fAt.distanceTo(camera.position)) / 2 + 8;
-        freighterMark.setAttribute('transform', `translate(${fs.x},${fs.y})`);
-        freighterCorners.setAttribute('d', freighterBox(half));
-        for (const bar of [freighterTrack, freighterHull]) {
-          bar.setAttribute('x', -half);
-          bar.setAttribute('y', half + 5);
-        }
-        freighterTrack.setAttribute('width', 2 * half);
-        freighterHull.setAttribute('width', 2 * half * (freighter.dmg.hull / freighter.dmg.hullMax));
-      } else if (freighter) edgeArrow(freighterArrow, fs, cx, cy);
+      let freighted = 0;
+      for (const f of sim.freighters) {
+        if (!f.alive || !p.alive || freighted >= freighterMarks.length) continue;
+        const { mark, corners, track, hull, arrow } = freighterMarks[freighted++];
+        const fAt = view.poseOf(f).position;
+        const fs = projectToScreen(fAt, camera, width, height);
+        const fSeen = onScreen(fs, width, height);
+        mark.style.display = fSeen ? '' : 'none';
+        arrow.style.display = fSeen ? 'none' : '';
+        if (fSeen) {
+          const half = bracketSize(fAt.distanceTo(camera.position)) / 2 + 8;
+          mark.setAttribute('transform', `translate(${fs.x},${fs.y})`);
+          corners.setAttribute('d', freighterBox(half));
+          for (const bar of [track, hull]) {
+            bar.setAttribute('x', -half);
+            bar.setAttribute('y', half + 5);
+          }
+          track.setAttribute('width', 2 * half);
+          hull.setAttribute('width', 2 * half * (f.dmg.hull / f.dmg.hullMax));
+        } else edgeArrow(arrow, fs, cx, cy);
+      }
+      for (let i = freighted; i < freighterMarks.length; i++) freighterMarks[i].mark.style.display = freighterMarks[i].arrow.style.display = 'none';
 
       const locker = lock?.ship;
       const ls = locker ? projectToScreen(view.poseOf(locker).position, camera, width, height) : null;

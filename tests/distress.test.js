@@ -165,7 +165,7 @@ function flyUntil(sim, done, seconds = 150) {
     sim.step(DT, controls(sim));
     const events = sim.drainEvents();
     if (done(events)) return events;
-    if (sim.phase === 'wave' && !sim.freighter) {
+    if (sim.phase === 'wave' && !freighterOf(sim)) {
       waveAt ??= sim.time;
       if (sim.time - waveAt > 1) {
         sim.skipWave();
@@ -182,12 +182,14 @@ function distressed(n = 3, { nth = 0, sector = {} } = {}) {
   const sim = createSim({ seed, sector: sectorOf(n, sector) });
   sim.invincible = true;
   const events = flyUntil(sim, (ev) => ev.some((e) => e.type === 'distress'));
-  landed(sim.freighter);
+  landed(freighterOf(sim));
   return { sim, plan, seed, events };
 }
 
 const typed = (events, type) => events.filter((e) => e.type === type);
-const raiders = (sim) => sim.enemies.filter((e) => e.alive && e.ai?.quarry === sim.freighter);
+/** The distress call's freighter out (the sector's only one: no convoy flies here), or null. */
+const freighterOf = (sim) => sim.freighters.find((f) => f.alive && f.convoy === undefined) ?? null;
+const raiders = (sim) => sim.enemies.filter((e) => e.alive && e.ai?.quarry === freighterOf(sim));
 /** Hold the freighter's hull deep, so its raid can't bring it down. */
 const deep = (f) => {
   f.dmg.hull = f.dmg.hullMax = 1e9;
@@ -202,7 +204,7 @@ test('the call comes as its wave starts: the freighter about 350 off your side, 
   const { sim, plan, events } = distressed();
   assert.equal(sim.waveIndex, plan.wave);
   assert.deepEqual(typed(events, 'waveStart').map((e) => e.index), [plan.wave]);
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   assert.equal(f.role, 'freighter');
   assert.equal(f.alive, true);
   assert.ok(f.radius > 9 && f.radius < 11, `radius ${f.radius}`);
@@ -241,15 +243,15 @@ test('a raid group never comes in inside a rock: its spot steps back along the w
 
 test('the raid stays on the freighter until it jumps or dies, then turns as any enemy does', () => {
   const { sim } = distressed();
-  deep(sim.freighter);
+  deep(freighterOf(sim));
   const raid = raiders(sim);
   const count = raid.length;
   run(sim, 4, () => {
     sim.player.flight.position.copy(raid[0].flight.position).add(new Vector3(0, 20, 0)); // you right beside them
     return controls(sim);
   });
-  assert.equal(raid.filter((e) => e.ai.quarry === sim.freighter).length, count, 'held on it, you nearer or not');
-  const f = sim.freighter;
+  assert.equal(raid.filter((e) => e.ai.quarry === freighterOf(sim)).length, count, 'held on it, you nearer or not');
+  const f = freighterOf(sim);
   f.dmg.hull = 1;
   f.dmg.shield = 0;
   boltDown(sim, f, 'enemy', { damage: 50 });
@@ -260,7 +262,7 @@ test('the raid stays on the freighter until it jumps or dies, then turns as any 
 
 test('the raid flies at the freighter and shoots it', () => {
   const { sim } = distressed(4, { nth: 1 });
-  const f = deep(sim.freighter);
+  const f = deep(freighterOf(sim));
   const near = (e) => e.flight.position.distanceTo(f.flight.position);
   const raid = raiders(sim);
   const start = raid.map(near);
@@ -271,7 +273,7 @@ test('the raid flies at the freighter and shoots it', () => {
 
 test("enemy fire hurts the freighter; yours and the wing's pass through it", () => {
   const { sim } = distressed();
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   sim.killAllEnemies();
   const full = f.dmg.hull + f.dmg.shield;
   for (const owner of ['player', 'wing']) boltDown(sim, f, owner, { damage: 30 });
@@ -285,7 +287,7 @@ test("enemy fire hurts the freighter; yours and the wing's pass through it", () 
 test("enemy missiles, flak and mines hurt the freighter as they do you; yours pass it by", () => {
   const shot = (owner, kind) => {
     const { sim } = distressed();
-    const f = sim.freighter;
+    const f = freighterOf(sim);
     sim.killAllEnemies();
     const at = f.flight.position;
     const full = f.dmg.hull + f.dmg.shield;
@@ -311,7 +313,7 @@ test("enemy missiles, flak and mines hurt the freighter as they do you; yours pa
 
 test("an enemy elite's nova hurts the freighter beside it", () => {
   const { sim } = distressed();
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   sim.killAllEnemies();
   const at = f.flight.position.clone();
   const e = sim.spawnEnemy('strafer', at.clone().add(new Vector3(0, f.radius + 10, 0)));
@@ -332,7 +334,7 @@ test("an enemy elite's nova hurts the freighter beside it", () => {
 
 test("the wave's other enemies may turn on the freighter, as they would on a wingman", () => {
   const { sim } = distressed();
-  const f = deep(sim.freighter);
+  const f = deep(freighterOf(sim));
   const dart = sim.spawnEnemy('dart', f.flight.position.clone().add(new Vector3(0, 40, 0)));
   run(sim, 2, () => controls(sim));
   assert.equal(dart.ai.quarry, f);
@@ -340,7 +342,7 @@ test("the wave's other enemies may turn on the freighter, as they would on a win
 
 test('a rammer that reaches the freighter goes off, and its blast hurts it', () => {
   const { sim } = distressed();
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   const full = f.dmg.hull + f.dmg.shield;
   const rammer = sim.spawnEnemy('rammer', f.flight.position.clone().add(new Vector3(0, 3, 0)));
   sim.step(DT, controls(sim));
@@ -350,7 +352,7 @@ test('a rammer that reaches the freighter goes off, and its blast hurts it', () 
 
 test('the freighter has no guns and flies a straight line away from the fight at about 25', () => {
   const { sim } = distressed();
-  const f = deep(sim.freighter);
+  const f = deep(freighterOf(sim));
   assert.deepEqual(f.plan.guns, []);
   const from = sim.player.flight.position.clone();
   const start = f.flight.position.clone();
@@ -366,19 +368,19 @@ test('the freighter has no guns and flies a straight line away from the fight at
 test("the freighter's hull grows with the sector as the wing's does; an ion storm slows its shield as it does the wing's", () => {
   for (const n of [3, 6]) {
     const { sim } = distressed(n);
-    const d = sim.freighter.dmg;
+    const d = freighterOf(sim).dmg;
     assert.ok(Math.abs(d.hullMax - FREIGHTER_HULL * wingGrowth(difficulty(n).hull)) < 1e-9);
     assert.equal(d.shieldMax, FREIGHTER_SHIELD);
     assert.equal(d.regenRate, FREIGHTER_REGEN);
   }
   const { sim } = distressed(3, { sector: { twist: 'ion' } });
-  assert.equal(sim.freighter.dmg.regenRate, FREIGHTER_REGEN * ION_REGEN);
+  assert.equal(freighterOf(sim).dmg.regenRate, FREIGHTER_REGEN * ION_REGEN);
 });
 
 test('a hunting wingman counts an enemy on the freighter nearer, at 0.8 of its distance', () => {
   const pick = (onFreighter) => {
     const { sim } = distressed();
-    deep(sim.freighter);
+    deep(freighterOf(sim));
     sim.killAllEnemies();
     const [w] = landed(sim.callWing());
     const at = (x) => {
@@ -388,7 +390,7 @@ test('a hunting wingman counts an enemy on the freighter nearer, at 0.8 of its d
       return e;
     };
     const a = at(100), b = at(-88);
-    a.ai.quarry = onFreighter ? sim.freighter : sim.player;
+    a.ai.quarry = onFreighter ? freighterOf(sim) : sim.player;
     b.ai.quarry = sim.player;
     w.mind.think = 0;
     sim.step(DT, controls(sim));
@@ -435,7 +437,7 @@ const untilGone = (sim) => run(sim, JUMP_TIME + 1, () => controls(sim));
 test('kept alive 40 s, it jumps: half a bounty in credits, a hull patch, and its consumable into your carry', () => {
   const n = 3;
   const { sim, plan } = distressed(n);
-  const f = deep(sim.freighter);
+  const f = deep(freighterOf(sim));
   const score = sim.score;
   const before = run(sim, JUMP_TIME - 1, () => controls(sim));
   assert.equal(typed(before, 'freighterSafe').length, 0, 'not before its time');
@@ -450,14 +452,14 @@ test('kept alive 40 s, it jumps: half a bounty in credits, a hull patch, and its
   assert.equal(sim.player.consumables.find((c) => c.id === plan.supply)?.count, 1);
   assert.ok(sim.pickups.some((p) => p.alive && p.kind === 'hull' && p.pos.distanceTo(f.flight.position) < 30), 'a hull patch where it jumped');
   assert.equal(f.alive, false);
-  assert.equal(sim.freighter, null);
+  assert.equal(freighterOf(sim), null);
 });
 
 test('with no room in the carry, its consumable goes to the stock', () => {
   const { plan } = distressSeed(3);
   const consumables = CONSUMABLE_IDS.filter((id) => id !== plan.supply).slice(0, 3).map((id) => ({ id, count: 3 }));
   const { sim } = distressed(3, { sector: { consumables } });
-  deep(sim.freighter);
+  deep(freighterOf(sim));
   const ev = untilGone(sim);
   assert.deepEqual(typed(ev, 'supply').map((e) => [e.id, e.stowed, e.from]), [[plan.supply, true, 'freighter']]);
   assert.deepEqual(sim.stowed, { [plan.supply]: 1 });
@@ -465,18 +467,18 @@ test('with no room in the carry, its consumable goes to the stock', () => {
 
 test('lost, it pays nothing and gives nothing', () => {
   const { sim } = distressed();
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   f.dmg.shield = 0;
   boltDown(sim, f, 'enemy', { damage: 1e9 });
   const ev = untilGone(sim);
   assert.equal(typed(ev, 'freighterLost').length, 1);
   assert.deepEqual([typed(ev, 'freighterSafe').length, typed(ev, 'supply').length, sim.rescue], [0, 0, 0]);
-  assert.equal(sim.freighter, null);
+  assert.equal(freighterOf(sim), null);
 });
 
 test('a warp before its jump counts as safe', () => {
   const { sim } = distressed();
-  deep(sim.freighter);
+  deep(freighterOf(sim));
   sim.killAllEnemies();
   const p = sim.player.flight;
   p.quaternion.set(0, 0, 0, 1);
@@ -494,7 +496,7 @@ test('a warp before its jump counts as safe', () => {
 
 test('once you are destroyed its clock stops: it never jumps for a dead pilot, so pays and gives nothing', () => {
   const { sim } = distressed();
-  deep(sim.freighter).left = 0.5;
+  deep(freighterOf(sim)).left = 0.5;
   sim.killAllEnemies();
   sim.invincible = false;
   sim.player.dmg.shield = 0;
@@ -519,7 +521,7 @@ test('one freighter at a time: a call while one is out is lost, the debug call a
     ev = run(sim, 1, () => controls(sim));
   }
   assert.equal(typed(ev, 'distress').length, 0, 'the planned call is lost');
-  assert.equal(sim.freighter, first);
+  assert.equal(freighterOf(sim), first);
   assert.equal(first.alive, true);
 });
 
@@ -531,7 +533,7 @@ test("no debug call in a planet sector's legs: the freighter never crosses one",
 
 test('the wave does not clear while its raid flies', () => {
   const { sim } = distressed();
-  deep(sim.freighter);
+  deep(freighterOf(sim));
   const raid = new Set(raiders(sim));
   let ev = run(sim, 30, () => { // the rest of the wave comes, and goes as it comes
     for (const e of sim.enemies) if (!raid.has(e)) e.alive = false;
@@ -552,7 +554,7 @@ test('its credits are banked by the run: across a warp, a leg, the end, and a de
   const sim = createSim(sectorOptions(run0));
   sim.invincible = true;
   flyUntil(sim, (ev) => {
-    if (sim.freighter) deep(sim.freighter);
+    if (freighterOf(sim)) deep(freighterOf(sim));
     return ev.some((e) => e.type === 'freighterSafe');
   });
   assert.equal(sim.rescue, rescueFor(3));
@@ -574,13 +576,13 @@ test('its credits are banked by the run: across a warp, a leg, the end, and a de
 test('the roster: a line for the freighter after the wingmen, with its hull, shield and seconds to its jump; none once it is gone', () => {
   const { sim } = distressed();
   const [w] = landed(sim.callWing());
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   f.dmg.hull = f.dmg.hullMax / 2;
   f.left = 12.3;
   const rows = rosterRows(sim);
   assert.deepEqual(rows.map((r) => r.callsign), [...sim.wing.map((x) => x.callsign), FREIGHTER_NAME]);
   assert.equal(rows[0].id, w.id);
-  assert.deepEqual(rows.at(-1), { id: f.id, callsign: 'FREIGHTER', hull: 0.5, shield: 1, left: 13, kit: '', taken: false, lost: false });
+  assert.deepEqual(rows.at(-1), { id: f.id, callsign: 'FREIGHTER', hull: 0.5, shield: 1, left: '13 S', kit: '', taken: false, lost: false });
   f.dmg.shield = 0;
   boltDown(sim, f, 'enemy', { damage: 1e9 });
   run(sim, 0.1, () => controls(sim));
@@ -599,7 +601,7 @@ test("the freighter's bracket is an open box of four corners", () => {
 
 test('the radar shows the freighter in the ally colour at any range, held in at the rim when far', () => {
   const { sim } = distressed();
-  const f = sim.freighter;
+  const f = freighterOf(sim);
   sim.killAllEnemies();
   const me = { position: sim.player.flight.position.clone(), quaternion: sim.player.flight.quaternion.clone() };
   const blipOf = () => {
@@ -630,6 +632,6 @@ test('the freighter wears the ally livery, rimmed, and its design is about radiu
     assert.equal(p.engines.length, 4);
   }
   const { sim } = distressed();
-  const { palette } = sim.freighter;
+  const { palette } = freighterOf(sim);
   assert.deepEqual([palette.glow, palette.rim, palette.finish], [ALLY_COLOR, ALLY_COLOR, 'worn']);
 });

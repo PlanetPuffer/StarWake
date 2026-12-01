@@ -34,11 +34,12 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
+import { OBJECTIVES } from './sim/objectives.js';
 import { castFor, lineFor } from './sim/campaign.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -92,6 +93,7 @@ const DEBUG_KEYS = [
   ['Shift+H', "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)"],
   ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector"],
   ['Shift+X', "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector"],
+  ['Shift+O', "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again for a plain sector (flying for a side)"],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -362,7 +364,10 @@ function route(ev) {
       });
       break;
     }
-    case 'distress': case 'freighterLost': hud.message(distressText(ev), 2.5); break;
+    case 'distress': hud.message(distressText(ev), 2.5); break;
+    case 'freighterLost': hud.message(ev.left === null ? distressText(ev) : escortText(ev), 2.5); break; // a convoy's says how many are left
+    case 'convoySafe': hud.message(escortText(ev), 2); break;
+    case 'convoyThrough': case 'convoyLost': hud.message(escortText(ev), 3); break;
     case 'freighterSafe': hud.message(distressText(ev), RESCUE_NOTE); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
@@ -887,6 +892,27 @@ function debugCapitalRaid() {
 }
 
 /**
+ * Debug: this sector again from its space leg, as the run entered it, as an escort in your first rival's space (no
+ * twist, no planet, no capital raid, no fleet battle: an objective card never has them, see objectives.js), then as one
+ * with its wing, then as it was drawn but solo; says which. Only for a pilot flying for a side (whose convoy it is).
+ * Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ */
+function debugEscort() {
+  if (!sim.player.alive) return;
+  if (!SIDE_IDS.includes(run.side)) {
+    hud.message('NO SIDE · NO CONVOY', 1.5);
+    return;
+  }
+  run.assisted = true;
+  const wing = run.mix?.kind === 'escort' ? (run.mix.wing > 0 ? null : OBJECTIVES.escort.wing) : 0;
+  run = wing === null
+    ? restartSector(run, { mix: SOLO })
+    : restartSector(run, { mix: { kind: 'escort', wing }, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: fillTerritory('rival1', run.side) });
+  buildSector();
+  hud.message(wing === null ? 'NO ESCORT' : wing > 0 ? 'ESCORT · WITH A WING' : 'ESCORT', 1.5);
+}
+
+/**
  * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot and mix (see sectormix.js): a
  * squadron's defence and attack (a wing of three), then solo in a rival's space, rival 2's (the Bloom's, whether or
  * not the route sends you there, BLOOM_SPACE; unaligned, the other playable side's), a border and open space.
@@ -990,6 +1016,10 @@ function debugKey(e) {
     debugBattle();
     return;
   }
+  if (e.shiftKey && e.code === 'KeyO') {
+    debugEscort();
+    return;
+  }
   if (e.shiftKey && e.code === 'KeyZ') {
     debugCapitalRaid();
     return;
@@ -997,7 +1027,7 @@ function debugKey(e) {
   if (e.shiftKey && e.code === 'KeyG') {
     if (!sim.player.alive) return;
     run.assisted = true;
-    if (!sim.callDistress()) hud.message(sim.freighter ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
+    if (!sim.callDistress()) hud.message(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
     return;
   }
   if (e.shiftKey && BOSS_KEYS[e.code]) {

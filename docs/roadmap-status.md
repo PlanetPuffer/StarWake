@@ -39,7 +39,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | Ten titled ranks, the perks buildable now | merged #173 |
-| Corporal's elites no longer replace two wingmen (the owner's decision) | building, with the sector mix |
+| Corporal's elites no longer replace two wingmen (the owner's decision) | merged #180, with the sector mix |
 | Perks waiting on the squadron, pilots, capital fighters, fleet bombers | switch on with those systems (`src/sim/ranks.js` `SYSTEMS`) |
 
 ### Radar, HUD and controls
@@ -102,8 +102,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| The sector mix: about 40% solo, 30% squadron, 30% the rest | building |
-| Objective sectors PR 1: the frame, with escort | next, after the sector mix |
+| The sector mix: about 40% solo, 30% squadron, 30% the rest | merged #180 |
+| Objective sectors PR 1: the frame, with escort | merged #187 |
 | PR 2 defend, PR 3 intercept | next |
 
 ### The Encounters tab under sides (`2026-11-26-encounters-sides-design.md`)

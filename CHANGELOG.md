@@ -40,6 +40,29 @@ All notable changes to Starwake are recorded here. The format follows
   Bloom has fused scores as a fusion. A named pilot can be taken like any
   ship; a capital ship and its parts never can. The rider has an Encounters
   entry and show. Debug: Shift+E spawns a rider with a gunboat beyond it to take.
+- **Escort sectors, the first objective sector.** Flying for a side, from
+  sector 3 a route card can read `HEGEMONY SPACE · ESCORT` (or open space),
+  with what is at stake in place of a boss: `3 FREIGHTERS · N CREDITS AT
+  STAKE`. Your side's convoy of three freighters crosses the sector slowly from
+  one edge to a warp point at the far side, and the holder's attackers come
+  for it in groups from ahead and the flanks. There are no waves and no boss.
+  The convoy gets a fair start: the first attack comes only once it has been
+  under way 15 seconds, from ahead, far enough out for you to meet it. Get any
+  freighter through and the escort is won: the sector pays a share of a
+  boss-sized bonus for each freighter through, and one extra standing. Lose
+  every freighter and the HUD says CONVOY LOST: the attackers still out stay
+  until destroyed, there is no bonus, and the sector's kill pay is halved
+  (never below nothing). Lose some and you take that share of each. A won
+  escort counts for the war as rival space cleared; a lost one counts for
+  nothing. Picking cards at random, about one sector in twenty-five is an
+  escort (one in sixteen is drawn as one, and the card rules drop some), never two
+  running, never a planet or a capital raid, never with a twist, and one draw
+  never offers two. Some escorts bring a wing of two, who hold stations on the
+  convoy and engage only what comes at it near them. The HUD line shows how
+  many are through and how far along the convoy is; each freighter has a
+  marker, a roster line with its share of the route flown and a radar square
+  in your side's colour; attacks say where they come from. Debug: Shift+O
+  rebuilds the sector as an escort, then with its wing, then plain.
 
 - **The fleet battle, for now behind a debug key.** Flying for a side, Shift+X
   rebuilds the sector as a fleet battle against a rival (and again back to a
@@ -151,6 +174,8 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **A capital raid is only ever a solo card.** A card drawn as an escort never
+  holds one, as a squadron's never did.
 - **The sector mix: solo and squadron sectors.** Each route card now says
   whether you fly it SOLO or with a SQUADRON of two to four of your side's
   wingmen, beside who holds the space. A squadron either defends your space

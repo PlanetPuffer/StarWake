@@ -13,6 +13,7 @@ import { ENVIRONMENTS } from '../gen/scene.js';
 import { SIDE_IDS } from './sides.js';
 import { NO_PERKS } from './ranks.js';
 import { NAME_MAX, ROSTER_SIZE, TIERS, fullName, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
+import { objectiveMove } from './objectives.js';
 
 /** The line's ends: at LINE_END the first side has won, at −LINE_END the second. */
 export const LINE_END = 100;
@@ -193,9 +194,14 @@ export function lineFor(campaign, side) {
 /**
  * Tally `tally` after a sector held by `territory` (see territory.js; null for none) was left, `cleared` or not: a
  * rival's space (solo, or a squadron's attack) or a border cleared, or your space (a squadron's defence) not. Today
- * the rival there is always the side at war.
+ * the rival there is always the side at war. An objective sector cleared counts as its kind says, won or lost (its
+ * `outcome`, `{ kind, won }`; null for none: see objectives.js objectiveMove), wherever it was.
  */
-export function tallySector(tally, territory, cleared) {
+export function tallySector(tally, territory, cleared, outcome = null) {
+  if (cleared && outcome) {
+    const move = objectiveMove(outcome.kind, outcome.won);
+    return move ? { ...tally, [move]: tally[move] + 1 } : tally;
+  }
   const kind = territory?.kind;
   if (cleared && kind === 'rival') return { ...tally, rivalCleared: tally.rivalCleared + 1 };
   if (cleared && kind === 'border') return { ...tally, borderCleared: tally.borderCleared + 1 };

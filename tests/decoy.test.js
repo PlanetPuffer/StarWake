@@ -225,8 +225,9 @@ test("the wingmen's nudge for an enemy on the freighter goes while a decoy has t
   hold(w, [0, 0, -200]);
   const raider = hold(sim.spawnEnemy('dart', new Vector3(0, 0, -300)), [0, 0, -300]); // 100 from the wingman
   const plain = hold(sim.spawnEnemy('dart', new Vector3(90, 0, -200)), [90, 0, -200]); // 90 from it
-  sim.freighter = { alive: true, wing: true, freighter: true, flight: { position: new Vector3(0, 0, -900), velocity: new Vector3() } };
-  raider.ai.quarry = sim.freighter;
+  const freighter = { alive: true, wing: true, freighter: true, flight: { position: new Vector3(0, 0, -900), velocity: new Vector3() } };
+  sim.freighters.push(freighter);
+  raider.ai.quarry = freighter;
   const pick = () => {
     Object.assign(w.mind, { think: 0, doing: 'escort', foe: null });
     think(w, sim, createRng(1), DT);

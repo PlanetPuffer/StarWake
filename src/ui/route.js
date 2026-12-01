@@ -12,7 +12,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 /**
  * An icon per kind of line: a flag for who holds a solo sector, chevrons for a squadron's, crossed lines for who
  * attacks your space in a defence and three dots in a row for an attack's wing, a star for the environment, a ringed world for a planet, a warning diamond for the boss, a long hull with its
- * rings for a capital raid, a bolt for the twist and a coin for its reward.
+ * rings for a capital raid, three hulls in a vee for an escort and a crate for what it puts at stake, a bolt for the
+ * twist and a coin for its reward.
  */
 const ICONS = {
   territory: [['path', { d: 'M6 21 V3 M6 4 H18 L15 8 L18 12 H6' }]],
@@ -23,6 +24,8 @@ const ICONS = {
   planet: [['circle', { cx: 12, cy: 12, r: 6 }], ['ellipse', { cx: 12, cy: 12, rx: 11, ry: 3.2, transform: 'rotate(-18 12 12)' }]],
   boss: [['path', { d: 'M12 2.5 L21.5 12 L12 21.5 L2.5 12 Z' }], ['path', { d: 'M12 7.5 V13.5 M12 15.8 V16.6' }]],
   capital: [['path', { d: 'M2 12 L6 9 H20 L22 12 L20 15 H6 Z' }], ['path', { d: 'M9 6.5 V17.5 M15 6.5 V17.5' }]],
+  objective: [['path', { d: 'M9 4 L12 2 L15 4 V8 H9 Z M2 14 L5 12 L8 14 V18 H2 Z M16 14 L19 12 L22 14 V18 H16 Z' }]],
+  stake: [['path', { d: 'M3 8 L12 3.5 L21 8 V17 L12 21.5 L3 17 Z M3 8 L12 12.5 L21 8 M12 12.5 V21.5' }]],
   twist: [['path', { d: 'M13.5 2 L5 13.5 H11 L10 22 L19 10 H13 Z' }]],
   reward: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['path', { d: 'M12 7 V17 M9 9.5 H13.5 A2 2 0 0 1 13.5 12 H10.5 A2 2 0 0 0 10.5 14.5 H15' }]],
 };

@@ -257,3 +257,120 @@ marked as such; nobody was there to ask.
   so a side pilot's solo map is rival 1 5/14, open space 6/14, a border with the Bloom 3/14. A squadron never flies
   into Bloom space: its attack is into rival 1's, a playable side's.
 - **Seeds replay differently** (a new stream, new draw counts), as the house rules accept.
+
+## Built: PR 1, the frame and escort
+
+The frame and its first kind. Rulings marked *(ruling)* are mine as the builder; those marked *(coordinator)* came
+from the build's coordinator, the owner's words quoted where given.
+
+- **The frame** (`src/sim/objectives.js`, pure). `OBJECTIVES` holds each kind's numbers: its run share, its wing odds
+  and count, its sizing by kind of space, where it is found and what it counts for in the war, won and lost.
+  `objectiveCard` is the card rule; `objectiveBonus(s)` the stake; `settleObjective` the clear's pay and deduction;
+  `objectiveMove` the war's mover. Defend and intercept add an entry and their own module, as escort does
+  (`escort.js`), and nothing in the frame changes.
+- **The card.** A kind claims its part of the special share through the sector mix's seam: one entry in
+  `SPECIAL_KINDS`, `[id, share, wingOdds, wing]`. Escort's share is 0.06 of a run *(ruling: with defend and intercept
+  at the same, the three take 0.18, leaving 0.12 for capital raids and fleet battles)*. Its mix is `{ kind: 'escort',
+  wing }`, from the same three draws. `routeCards` keeps an objective only where `objectiveCard` allows it: from
+  sector 3, never a planet card, never right after an objective sector, only in a territory the kind is found in, at
+  most one a draw; it then has no twist. Any other falls back to solo. Measured over ordinary runs picking cards at
+  random: 4.0% of a Compact pilot's sectors are escorts, 3.9% of a Hegemony pilot's (drawn at 6%).
+- **A raid is a solo sector, at the root.** `capitalraid.js raidCard` now holds a raid only on a card drawn solo, so
+  a card drawn as an escort never holds one (it was only "not a squadron's"). Before this, a raid replaced an escort's
+  mix, which the raid's own test (the raid changes nothing else on the cards) caught. No fleet battle is drawn on a
+  card yet; the debug keys clear each other.
+- **No boss, no waves.** An escort's attacks are its waves: `planWaves` with no environment (so none of the field's
+  creatures), no twist and no rogue raid, one attack a wave, sized by its space (below). The first comes at the fair
+  start; the rest as the convoy passes 25% to 72% of its route, evenly. The director (`world.js directEscort`) spawns
+  them as the field allows, each at a clear spot ahead of the convoy or off a flank, facing it, jumping in.
+- **Won, lost, partial.** Won with any freighter through. The clear pays `round(10 × bonus × saved / 3)` in score in
+  place of a boss's pay, where the bonus is a boss of the middle of the sector's band (`bosspay.js objectivePay`). The
+  deduction is `floor(0.5 × (1 − saved / 3) × kills)`, where `kills` is the score this sector's kills earned, yours
+  and the wing's (`sim.killScore`), so it never takes more than they did. Lost: the HUD says so, no more attacks come,
+  those still out stay, and the sector clears once they are down. A won escort drops a supply as a boss does
+  *(ruling)*. +1 standing for a won escort (`run.objectivesWon`, beside `squadronsCleared`). For the war a won escort
+  counts as `rivalCleared` wherever it was, open space included; lost, nothing.
+- **The convoy** (`escort.js`, `world.js`). Three freighters in your side's paint, each on the distress freighter's
+  hull, shield and speed rules (`FREIGHTER_SPEED` 25). They fly in a vee along a route 2,800 long through the arena's
+  middle, turned until it keeps clear of every body's heat. A crossing takes 90 to 140 s. Each goes through its warp
+  point with a flash. **The freighter is generalised at the root:** `sim.freighter` is gone. `sim.freighters` holds a
+  distress call's and a convoy's alike, built by one builder and flown by one step. Every reader reads the list: the
+  quarry rules, the wing, landing, the HUD, the radar, the legend, the grudge and battle turrets, and the rider.
+- **The attackers' quarry.** A freighter is a ship of your side, so the quarry rules find it as they find a wingman.
+- **The wing on guard** *(coordinator)*. In an escort the wingmen hold close stations on the convoy (30 off a
+  freighter's hull) and engage only what comes at it near them: an enemy within 300 of the wingman and 220 of a
+  convoy freighter. No orders and no new controls: it is the sector kind's property, not the wingmen's. While a
+  convoy is out an attacker weighs a wingman at `QUARRY_GUARD` 2 times its distance, so the guard does not draw the
+  whole attack off the convoy.
+- **A wing of at most two** *(coordinator: "an escort card is solo or a squadron of two")*. An escort's card brings a
+  wing at the odds a plain sector does (0.3 / 0.7, so how often a wing flies does not change), always of two. One
+  elite may come in place of two as anywhere (`planWing`). When the owner's squadron of named pilots lands, the first
+  two of the squadron fly an escort.
+- **The fair start** *(coordinator)*. The first attack comes only once the convoy has been under way 15 s
+  (`FAIR_START`), from ahead of its lead, 650 out (`FAIR_AHEAD`), where you can meet it. Later attacks come 480 ahead
+  or 450 off a flank and 150 ahead. Tested at sectors 4, 8 and 12, both spaces, wings of 0 and 2, seeds 1 to 4: with
+  you idle, no freighter is lost in the first 30 s.
+- **The sizing, by kind of space** *(coordinator: "one weight and field room for rival space, one for open space,
+  the same for both playable sides")*. Rival space: weight 0.96 of a solo sector's waves, 4 more on the field. Open
+  space: weight 1, 5 more. A wing of two adds one place on the field whatever the space (`wingField` 1), and enlarges
+  the waves as a squadron of two's (1.12×). *(Ruling, after rebasing onto the Tether's new wave weight, #182)* At the
+  earlier 0.95 / 5 the Compact's gunned floor in Hegemony space fell to 0.891×. No single rival sizing held both the
+  Compact's gunned floor and the Hegemony's attrition ceiling in Compact space with or without a wing, because the
+  waves round in whole ships:
+  - 0.96 / 5 broke the Hegemony's attrition at 1.502×;
+  - 0.96 / 4 broke the Compact's wing-of-two gunned floor at 0.886×.
+
+  Giving the wing one place, the half of a squadron's room it takes guarding rather than roaming, closes the gap. The
+  measured bands at sector 12 (every band holds over every sector):
+
+  | Pilot, space | Wing | Attrition (≤ 1.5) | Kill time (≤ 2) | Gunned (≥ 0.9) |
+  |---|---|---|---|---|
+  | Compact, Hegemony space | 0 | 1.219 | 1.692 | 0.906 |
+  | Compact, Hegemony space | 2, Recruit | 1.243 | 1.792 | 0.934 |
+  | Compact, open space | 0 | 1.296 | 1.538 | 0.964 |
+  | Compact, open space | 2, Recruit | 1.327 | 1.624 | 0.996 |
+  | Hegemony, Compact space | 0 | 1.466 | 1.486 | 1.090 |
+  | Hegemony, Compact space | 2, Recruit | 1.488 | 1.568 | 1.117 |
+  | Hegemony, open space | 0 | 1.441 | 1.615 | 1.071 |
+  | Hegemony, open space | 2, Recruit | 1.461 | 1.702 | 1.098 |
+
+  The margins are what the whole-ship steps allow: gunned 0.006 (the Compact alone in Hegemony space) and attrition
+  0.012 (the Hegemony with a wing in Compact space). The next change to Hegemony or Compact waves must re-measure.
+  A Corporal's wing measures just under a Recruit's.
+- **The step between kinds** *(coordinator; the owner's words: "And sure the difficulty jump is fine.")*. The 8% band
+  is for consecutive sectors of the same kind. A step from one kind into another (solo into escort, later into defend
+  or intercept) is bound by the accepted figure, at most 1.23×. `tests/curve.test.js stepBand(sameKind)` defines it in
+  one place. The worst step from a solo sector of the same space into an escort the sector after is 1.178× (the
+  Hegemony with a wing in open space). The capital raid's and the first border's steps in are still held to 8%,
+  which they meet (backlog).
+- **The harness** (`tests/curvekit.js`). `escortWaves` measures the attacks as `sectorWaves` measures waves (one
+  shared `measureWaves`). The convoy's freighters beside you draw the quarry roles off you, at `CONVOY_PRESENCE` 0.7
+  of the three alive through the attacks, and the guarding wing at 1 / `QUARRY_GUARD` of a ship. `CONVOY_PRESENCE` is
+  the model's own assumption (backlog).
+- **The anti-goals in the sim** (`tests/escort.test.js`; also measured over 8 seeds × sectors 4, 8 and 12 × both
+  sides in both spaces, 96 runs a wing):
+  - An idle player (parked out of the fight) loses in almost every run alone: 2 of 96 won (2%), 2 of 24 in the
+    test's sample.
+  - With a wing of two, an idle player loses in most runs: 16 of 96 won (17%), 8 of 24 in the sample.
+  - Nobody loses a freighter in the opening: none in the first 30 s, in any of them.
+  - A defending pilot wins: 24 of 24 at either wing. The pilot is a stand-in: every 0.25 s the attacker nearest the
+    convoy takes half the model pilot's damage a second (level 3 at sector 4, 5 after), in its kind. It is a
+    stand-in, not a flying pilot (backlog).
+- **The rider never takes a freighter** *(coordinator)*: `ai.js rideable` refuses any freighter, a distress call's
+  or a convoy's.
+- **The HUD and the route card.**
+  - The arrival line: `ESCORT · GET THE CONVOY THROUGH`, and `· 2 WINGMEN GUARD IT` with a wing.
+  - The phase line: `ESCORT · n/3 THROUGH · p%`, then `CONVOY THROUGH n/3 · CLEAR THE ATTACKERS` or `CONVOY LOST ·
+    CLEAR THE ATTACKERS`.
+  - Messages: `ATTACK n/N · FROM AHEAD | THE LEFT | THE RIGHT`, `FREIGHTER THROUGH · n/3`, `FREIGHTER LOST · n
+    LEFT`, `CONVOY THROUGH · n/3 SAVED`, `CONVOY LOST · NO BONUS · KILL PAY HALVED`.
+  - The clear: `ESCORT WON · n/3 THROUGH · SECTOR CLEAR · +X` or `ESCORT LOST · SECTOR CLEAR · +X · −D`.
+  - A box, a hull bar and an edge arrow for each freighter; a radar square in your side's colour; the roster's
+    `FREIGHTER 1` to `3`, each with its share of the route flown (the roster's last column now carries its own
+    words: `13 S` or `45%`).
+  - The card: `HEGEMONY SPACE · ESCORT` (an `objective` line), `2 WINGMEN GUARD THE CONVOY`, and `3 FREIGHTERS · N
+    CREDITS AT STAKE` (a `stake` line) in place of the boss.
+  - Debug Shift+O rebuilds the sector as an escort in your rival's space, then with its wing, then plain. You must
+    fly for a side.
+- **Determinism.** The escort is planned from the sector seed's `convoy` fork: its attacks, elites, kits and sides
+  each on their own sub-fork. No other draw moves, and an escort replays from its seed.

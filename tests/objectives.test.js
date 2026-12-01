@@ -1,0 +1,195 @@
+// The objective sectors' frame (the objective sectors design, "Common rules"): the card, its share of the sector mix,
+// what is at stake, won and lost, the deduction, the war's count and the standing. Escort is the first kind; its sim
+// is tests/escort.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRng, hashSeed } from '../src/core/rng.js';
+import {
+  DEDUCTION, OBJECTIVES, OBJECTIVE_FROM, isObjective, objectiveBonus, objectiveCard, objectiveSizing, settleObjective,
+} from '../src/sim/objectives.js';
+import { MAX_FIELD_ROOM, MIX_FROM, ORDINARY_REACH, SECTOR_MIX, SOLO, SPECIAL_KINDS, drawMix, fieldRoom, mixOdds, waveScale, wingOf } from '../src/sim/sectormix.js';
+import { bossPay } from '../src/sim/bosspay.js';
+import { NO_TALLY, tallySector } from '../src/sim/campaign.js';
+import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
+import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
+import { fillTerritory } from '../src/sim/territory.js';
+
+const ESCORT = Object.freeze({ kind: 'escort', wing: 0 });
+const RIVAL = fillTerritory('rival1', 'compact', 'hegemony');
+const OPEN = fillTerritory('open', 'compact', 'hegemony');
+
+test('escort claims its part of the special share by the seam the sector mix left: one entry, its run share, its wing odds and its wing', () => {
+  assert.deepEqual(SPECIAL_KINDS, [['escort', OBJECTIVES.escort.share, OBJECTIVES.escort.wingOdds, OBJECTIVES.escort.wing]]);
+  assert.equal(OBJECTIVES.escort.wing, 2, 'at most two wingmen: allies never win it for you');
+  assert.equal(OBJECTIVES.escort.share, 0.06);
+  assert.ok(SPECIAL_KINDS.reduce((n, [, share]) => n + share, 0) <= SECTOR_MIX.special);
+  assert.ok(Math.abs(OBJECTIVES.escort.wingOdds - SECTOR_MIX.squadron / (SECTOR_MIX.solo + SECTOR_MIX.squadron)) < 1e-9, 'a wing as often as a plain sector brings one');
+  assert.equal(OBJECTIVE_FROM, MIX_FROM);
+});
+
+test("an escort's mix is drawn in the squadron's place's wake, alone or with a wing of two, and always three draws", () => {
+  const all = Array.from({ length: 6000 }, (_, seed) => drawMix(createRng(seed), 'compact', 7, 0));
+  const escorts = all.filter((m) => m.kind === 'escort');
+  assert.ok(Math.abs(escorts.length / all.length - mixOdds(0).special[0][1]) < 0.01, `escort odds ${escorts.length / all.length}`);
+  const winged = escorts.filter((m) => m.wing > 0);
+  assert.ok(Math.abs(winged.length / escorts.length - OBJECTIVES.escort.wingOdds) < 0.05, `winged ${winged.length / escorts.length}`);
+  assert.ok(escorts.every((m) => m.wing === 0 || m.wing === OBJECTIVES.escort.wing), 'solo or a squadron of two, whatever a squadron sector draws');
+  for (let seed = 0; seed < 40; seed++) {
+    const rng = createRng(seed), ref = createRng(seed);
+    drawMix(rng, 'hegemony', 9, 0);
+    for (let i = 0; i < 3; i++) ref.next();
+    assert.equal(rng.next(), ref.next());
+  }
+});
+
+test("a sector's wing is its squadron's or its escort's: the waves' size reads it; an escort's field room is its space's, and one more with a wing", () => {
+  assert.equal(wingOf(SOLO), 0);
+  assert.equal(wingOf(null), 0);
+  assert.equal(wingOf({ kind: 'squadron', role: 'attack', wing: 3 }), 3);
+  assert.equal(wingOf({ kind: 'escort', wing: 4 }), 4);
+  assert.equal(waveScale({ kind: 'escort', wing: 3 }), waveScale({ kind: 'squadron', role: 'attack', wing: 3 }));
+  assert.equal(waveScale(ESCORT), 1);
+  const { rival, open } = OBJECTIVES.escort.sizing;
+  assert.equal(fieldRoom(RIVAL, ESCORT), rival.field, "an escort's field has its space's room");
+  assert.equal(fieldRoom(OPEN, ESCORT), open.field);
+  const { wingField } = OBJECTIVES.escort;
+  assert.equal(wingField, 1);
+  assert.equal(fieldRoom(RIVAL, { kind: 'escort', wing: 2 }), rival.field + wingField, 'its wing takes one place, whatever its count');
+  assert.equal(fieldRoom(OPEN, { kind: 'escort', wing: 2 }), open.field + wingField);
+  assert.deepEqual(objectiveSizing(ESCORT, RIVAL), rival);
+  assert.deepEqual(objectiveSizing(ESCORT, OPEN), open);
+  assert.equal(objectiveSizing(SOLO, RIVAL), null);
+  assert.ok(MAX_FIELD_ROOM >= Math.max(rival.field, open.field) + wingField);
+});
+
+test('an escort card: from sector 3, in rival space or open space only, never on a planet, never after an objective sector', () => {
+  const ok = (over) => objectiveCard(ESCORT, { k: 5, planet: false, territory: RIVAL, after: SOLO, ...over });
+  assert.equal(ok({}), true);
+  assert.equal(ok({ territory: OPEN }), true);
+  assert.equal(ok({ k: OBJECTIVE_FROM - 1 }), false);
+  assert.equal(ok({ planet: true }), false);
+  assert.equal(ok({ after: ESCORT }), false, 'never two running');
+  assert.equal(ok({ territory: fillTerritory('border', 'compact', 'hegemony') }), false);
+  assert.equal(ok({ territory: fillTerritory('rival2', 'compact', 'hegemony', { bloomSpace: true }) }), false, 'not in Bloom space: the Bloom raids no convoys');
+  assert.equal(ok({ territory: fillTerritory('yours', 'compact', 'hegemony') }), false);
+  assert.equal(objectiveCard(SOLO, { k: 5, planet: false, territory: RIVAL, after: SOLO }), false, 'not an objective at all');
+  assert.equal(isObjective(ESCORT), true);
+  assert.equal(isObjective(SOLO), false);
+  assert.equal(isObjective({ kind: 'squadron', role: 'attack', wing: 2 }), false);
+});
+
+/** Every card of a few hundred routes for a Compact pilot, each with the run it was drawn for. */
+function cardsOf(n = 600) {
+  const out = [];
+  for (let seed = 0; seed < n; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0), sector: 4 + (seed % 8), route: [seed % 2, 1] };
+    for (const card of routeCards(run)) out.push({ run, card });
+  }
+  return out;
+}
+
+test('on the route an escort card has no twist, no planet, no capital raid, and holds rival or open space; at most one a draw', () => {
+  const cards = cardsOf();
+  const escorts = cards.filter(({ card }) => card.mix.kind === 'escort');
+  assert.ok(escorts.length > 20, `${escorts.length} escort cards`);
+  for (const { card } of escorts) {
+    assert.equal(card.twist, null);
+    assert.equal(card.planet, false);
+    assert.equal(card.capital, null);
+    assert.ok(card.territory.kind === 'rival' || card.territory.kind === 'open', card.territory.kind);
+  }
+  const draws = new Map();
+  for (const { run, card } of cards) draws.set(run, (draws.get(run) ?? 0) + (card.mix.kind === 'escort' ? 1 : 0));
+  assert.ok([...draws.values()].every((n) => n <= 1), 'at most one escort card a draw, so one can always be avoided');
+  // After an escort sector, no card of the next draw is one.
+  for (let seed = 0; seed < 300; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', 'hegemony', {}, 0), sector: 6, route: [0], mix: ESCORT, territory: RIVAL };
+    assert.ok(routeCards(run).every((c) => c.mix.kind !== 'escort'), `seed ${seed}`);
+  }
+});
+
+test('an unaligned pilot meets no escort (no side, no convoy)', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', null), sector: 6, route: [0] };
+    assert.ok(routeCards(run).every((c) => c.mix.kind !== 'escort'));
+  }
+});
+
+// Measured over runs of ordinary length, a card picked at random at each warp: escort's share after its card rules.
+const fakeSim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+  scan: 0, wing: [], beacon: null, ship: BASE_SHIP, mission: null,
+  player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 } };
+
+test("escort's measured share of an ordinary run, after its card rules (no planet, no border, no raid, never two running)", (t) => {
+  for (const side of ['compact', 'hegemony']) {
+    const rng = createRng(hashSeed(11, 'escort share', side));
+    let sectors = 0, escorts = 0;
+    for (let r = 0; r < 800; r++) {
+      let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0);
+      const reach = rng.int(...ORDINARY_REACH);
+      for (;;) {
+        sectors++;
+        if (run.mix.kind === 'escort') escorts++;
+        if (run.sector >= reach) break;
+        run = advanceRun(run, fakeSim, rng.pick(routeCards(run)));
+      }
+    }
+    t.diagnostic(`${side}: escort ${((escorts / sectors) * 100).toFixed(1)}% of an ordinary run's sectors (drawn at ${OBJECTIVES.escort.share * 100}%)`);
+    assert.ok(escorts / sectors > 0.02 && escorts / sectors <= OBJECTIVES.escort.share, `${escorts / sectors}`);
+  }
+});
+
+test("what is at stake: a boss of the middle of the sector's band, in credits", () => {
+  for (const s of [3, 5, 8, 12]) {
+    const mid = (bossPay('carrier', s) + bossPay('ironmaw', s)) / 2;
+    assert.ok(Math.abs(objectiveBonus(s) - mid) <= 1, `sector ${s}: ${objectiveBonus(s)} against ${mid}`);
+  }
+});
+
+test('the settlement: the saved share of the bonus (in score, as a boss pays), the lost share of the deduction off the kills, never below zero', () => {
+  const bonus = objectiveBonus(6);
+  assert.deepEqual(settleObjective({ sector: 6, saved: 3, total: 3, kills: 4000 }), { won: true, pay: 10 * bonus, deduction: 0 });
+  const two = settleObjective({ sector: 6, saved: 2, total: 3, kills: 4000 });
+  assert.equal(two.won, true);
+  assert.equal(two.pay, Math.round((10 * bonus * 2) / 3));
+  assert.equal(two.deduction, Math.floor((DEDUCTION * 4000) / 3));
+  const lost = settleObjective({ sector: 6, saved: 0, total: 3, kills: 4000 });
+  assert.deepEqual(lost, { won: false, pay: 0, deduction: DEDUCTION * 4000 });
+  assert.equal(DEDUCTION, 0.5);
+  for (const kills of [0, 1, 7, 99, 12345]) {
+    for (let saved = 0; saved <= 3; saved++) {
+      const s = settleObjective({ sector: 9, saved, total: 3, kills });
+      assert.ok(s.deduction >= 0 && s.deduction <= kills, `a deduction of ${s.deduction} from ${kills}`);
+      assert.ok(kills + s.pay - s.deduction >= 0, 'never less than nothing');
+    }
+  }
+});
+
+test("for the war an escort won counts as a rival sector cleared, wherever it was; lost, as nothing", () => {
+  const won = { kind: 'escort', won: true }, lost = { kind: 'escort', won: false };
+  assert.deepEqual(tallySector(NO_TALLY, RIVAL, true, won), { ...NO_TALLY, rivalCleared: 1 });
+  assert.deepEqual(tallySector(NO_TALLY, OPEN, true, won), { ...NO_TALLY, rivalCleared: 1 });
+  assert.deepEqual(tallySector(NO_TALLY, RIVAL, true, lost), NO_TALLY, 'a rival sector cleared with its convoy lost moves nothing');
+  assert.deepEqual(tallySector(NO_TALLY, RIVAL, false, won), NO_TALLY, 'not cleared: as any sector not cleared');
+  assert.deepEqual(tallySector(NO_TALLY, RIVAL, true, null), { ...NO_TALLY, rivalCleared: 1 }, 'no objective: as before');
+});
+
+/** A sector sim as the run reads it, `cleared` or not, its objective `mission` (null: none). */
+const ended = (cleared, mission) => ({ ...fakeSim, cleared, mission });
+const escortRun = (extra = {}) => ({ ...createRun(3, [], 'wayfarer', 'compact', {}, 0), sector: 6, mix: ESCORT, territory: RIVAL, ...extra });
+
+test('a won escort earns a point of standing more and the war its rival sector; lost or not cleared, neither', () => {
+  const progress = { ...startingProgress(1), side: 'compact' };
+  const standing = (sim, run = escortRun()) => endRun(run, sim, progress).progress.standing.compact?.points ?? 0;
+  const won = { kind: 'escort', won: true, done: true }, lost = { kind: 'escort', won: false, done: true };
+  assert.equal(standing(ended(true, won)) - standing(ended(true, lost)), 1);
+  assert.equal(standing(ended(false, won)), standing(ended(false, lost)));
+  assert.equal(standing(ended(true, null), { ...escortRun(), objectivesWon: 2 }) - standing(ended(true, null)), 2, 'the escorts won before count too');
+  const card = routeCards(escortRun())[0];
+  const next = advanceRun(escortRun(), ended(true, won), card);
+  assert.equal(next.objectivesWon, 1);
+  const tally = ({ line, rivalCleared, borderCleared, frontLost }) => ({ line, rivalCleared, borderCleared, frontLost });
+  assert.deepEqual(tally(next.war), { line: 0, ...NO_TALLY, rivalCleared: 1 });
+  assert.deepEqual(tally(advanceRun(escortRun(), ended(true, lost), card).war), { line: 0, ...NO_TALLY });
+  assert.equal(createRun(1).objectivesWon, 0);
+});

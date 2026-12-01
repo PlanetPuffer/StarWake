@@ -43,6 +43,18 @@ Shift+' a Reaver.
 - [ ] A Colonel's dress paint and marking on all six ships; a Brigadier's fourth route card (now only after a squadron's
       defence, the one sector in your own space: does it come up often enough?).
 - [ ] The run summary announcing a promotion.
+- [ ] An escort (Shift+O flying for a side; again for one with a wing of two; again for a plain sector): the arrival
+      line `ESCORT · GET THE CONVOY THROUGH`, the three freighters in your side's paint warping in beside you, their
+      boxes and hull bars, their edge arrows, their radar squares, the roster's `FREIGHTER 1` to `3` with the share of
+      the route flown; the HUD line `ESCORT · 0/3 THROUGH · N%`; each `ATTACK n/N · FROM …` message, the attackers
+      jumping in ahead and off the flanks; a freighter's warp flash as it goes through and `FREIGHTER THROUGH · 1/3`;
+      a freighter lost, `CONVOY LOST · …` and the clear's `ESCORT LOST · … · −N` once the attackers are down; the
+      clear's `ESCORT WON · n/3 THROUGH · …`. Does the convoy's pace feel slow but not dull (about 90 to 140 s across)?
+      Is the fair start fair (nothing hits the convoy in its first seconds), and with the wing, do its two wingmen
+      stay on the convoy and only engage what comes near it?
+- [ ] An escort's route card: `HEGEMONY SPACE · ESCORT` (or `OPEN SPACE · ROGUES · ESCORT`), `2 WINGMEN GUARD THE
+      CONVOY` when it brings one, and `3 FREIGHTERS · N CREDITS AT STAKE` in the boss's place, with their icons and
+      colours (the convoy's in the ally azure, the stake's in the gate's colour).
 
 ## The war
 
