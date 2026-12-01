@@ -350,8 +350,11 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
     chunks of `CHUNK_MOST` (8), each held in a sphere made once a step; a shot whose path misses a chunk's sphere
     passes over its ships. A capital's parts lie together in the list as on the hull, so most chunks are missed. The
     foes of each owner and side are marked once a step and shared by the bolts and the missiles (`foesFor`; `foesOf`
-    now builds its list from the same two rules, `enemyFoe` and `otherFoes`). Order and results are exactly the full
-    test's (`tests/broadphase.test.js`). 1,263 sphere tests a step became 593.
+    now builds its list from the same rules, `foesBefore`, `enemyFoe` and `foesAfter`, the last a rider's turned
+    wingmen). They are marked afresh when a ship changes sides (`regroup`), so a wingman a bolt frees from its rider is
+    yours again for the same step's missiles, as when each missile listed its own foes, and for its later bolts
+    (whose list, made once a step before, kept its old side: the one change of outcome, in a rare case). Order and results are exactly
+    the full test's (`tests/broadphase.test.js`). 1,263 sphere tests a step became 593.
   - *A hull's solids in clusters* (`clustersOf` in `boss.js`): split in halves along their spread until no more than
     `CLUSTER_MOST` (6), each held in a sphere, made when first needed and again when a Bastion's door goes in or out
     of the hull. A path's entry (`shipHit`) and a fighter's push off the hull (`hullAvoidance`, which still adds its
