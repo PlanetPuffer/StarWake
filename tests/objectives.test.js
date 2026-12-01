@@ -42,7 +42,7 @@ test("an escort's mix is drawn in the squadron's place's wake, alone or with a w
   }
 });
 
-test("a sector's wing is its squadron's or its escort's: the waves' size reads it; an escort's field room is its space's", () => {
+test("a sector's wing is its squadron's or its escort's: the waves' size reads it; an escort's field room is its space's, and one more with a wing", () => {
   assert.equal(wingOf(SOLO), 0);
   assert.equal(wingOf(null), 0);
   assert.equal(wingOf({ kind: 'squadron', role: 'attack', wing: 3 }), 3);
@@ -52,11 +52,14 @@ test("a sector's wing is its squadron's or its escort's: the waves' size reads i
   const { rival, open } = OBJECTIVES.escort.sizing;
   assert.equal(fieldRoom(RIVAL, ESCORT), rival.field, "an escort's field has its space's room");
   assert.equal(fieldRoom(OPEN, ESCORT), open.field);
-  assert.equal(fieldRoom(RIVAL, { kind: 'escort', wing: 2 }), rival.field, 'its wing guards the convoy, so takes no room of its own');
+  const { wingField } = OBJECTIVES.escort;
+  assert.equal(wingField, 1);
+  assert.equal(fieldRoom(RIVAL, { kind: 'escort', wing: 2 }), rival.field + wingField, 'its wing takes one place, whatever its count');
+  assert.equal(fieldRoom(OPEN, { kind: 'escort', wing: 2 }), open.field + wingField);
   assert.deepEqual(objectiveSizing(ESCORT, RIVAL), rival);
   assert.deepEqual(objectiveSizing(ESCORT, OPEN), open);
   assert.equal(objectiveSizing(SOLO, RIVAL), null);
-  assert.ok(MAX_FIELD_ROOM >= Math.max(rival.field, open.field));
+  assert.ok(MAX_FIELD_ROOM >= Math.max(rival.field, open.field) + wingField);
 });
 
 test('an escort card: from sector 3, in rival space or open space only, never on a planet, never after an objective sector', () => {

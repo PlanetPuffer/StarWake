@@ -4,7 +4,7 @@
 // (escort.js); its numbers that the sector mix and the war read are its entry in OBJECTIVES.
 //
 // A kind claims its part of the sector mix's special share by its entry here and one line in sectormix.js
-// SPECIAL_KINDS (`[id, share, wingOdds]`): its cards are drawn from the odds solo held for it, its mix `{ kind, wing }`.
+// SPECIAL_KINDS (`[id, share, wingOdds, wing]`): its cards are drawn from the odds solo held for it, its mix `{ kind, wing }`.
 // Defend and intercept (the next two PRs) add theirs the same way; with escort's 0.06 the three objectives would take
 // 0.18 of a run, leaving 0.12 of the special share for capital raids and fleet battles.
 import { SIDE_IDS } from './sides.js';
@@ -20,9 +20,10 @@ export const DEDUCTION = 0.5;
  * - `share`, its share of a run (as sectormix.js SECTOR_MIX's), drawn out of the special share;
  * - `wingOdds`, the odds its card brings a wing of your side's, out of the same draws, and `wing`, how many;
  * - `sizing`, by the kind of space it is in (`rival`, `open`): `weight`, its attackers' as a share of a solo sector's
- *   waves (see run.js planWaves), and `field`, the room it adds to the field (see sectormix.js fieldRoom), its wing's included.
- *   Each kind of space sizes its own: rogues attack in open space, the rival's own forces in its space, and their fire
- *   differs. Both playable sides alike;
+ *   waves (see run.js planWaves), and `field`, the room it adds to the field (see sectormix.js fieldRoom). Each kind
+ *   of space sizes its own: rogues attack in open space, the rival's own forces in its space, and their fire differs.
+ *   Both playable sides alike;
+ * - `wingField`, the room a wing adds to the field when its card brings one, whatever its count and space;
  * - `found(territory)`, where it may be;
  * - `won` and `lost`, the war tally's mover it counts for once its sector is cleared (null: nothing; see campaign.js).
  */
@@ -32,7 +33,8 @@ export const OBJECTIVES = Object.freeze({
   // at most two wingmen, whatever a squadron's count, so allies never win it for you.
   escort: Object.freeze({
     share: 0.06, wingOdds: 0.3 / 0.7, wing: 2,
-    sizing: Object.freeze({ rival: Object.freeze({ weight: 0.95, field: 5 }), open: Object.freeze({ weight: 1, field: 6 }) }),
+    sizing: Object.freeze({ rival: Object.freeze({ weight: 0.96, field: 4 }), open: Object.freeze({ weight: 1, field: 5 }) }),
+    wingField: 1,
     found: (t) => t.kind === 'open' || (t.kind === 'rival' && SIDE_IDS.includes(t.sides[0])),
     won: 'rivalCleared', lost: null,
   }),

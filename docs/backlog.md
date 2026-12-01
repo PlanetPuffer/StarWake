@@ -1135,8 +1135,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **The escort's anti-goals in the sim are measured with a stand-in defender** (`tests/escort.test.js`: the attacker
   nearest the convoy takes half the model pilot's damage a second), not a flying pilot. A scripted pilot that flies
   and aims would test the same claim more truly.
-- **An idle player with a wing of two wins about one escort in five** (10 of 48 runs, sectors 4, 8 and 12). Allies
-  never win it for you most of the time; if the owner wants it rarer still, `QUARRY_GUARD` or `CONVOY_GUARD` are the
+- **An idle player with a wing of two wins about one escort in six** (16 of 96 runs, sectors 4, 8 and 12, both sides
+  in both spaces; alone, 2 of 96). Allies never win it for you most of the time; if the owner wants it rarer still, `QUARRY_GUARD` or `CONVOY_GUARD` are the
   levers (the wing's guard reach, how much the attackers weigh it).
 - **Named pilots never fly an escort's attacks**: the world seats them in planned waves (`seatPilots`), and an escort
   plans its own attacks. Whether a rival's named pilot should come for your convoy is the war design's call.

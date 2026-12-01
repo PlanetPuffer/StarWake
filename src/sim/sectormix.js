@@ -83,17 +83,18 @@ export const waveScale = (mix) => (wingOf(mix) > 0 ? 1 + SQUADRON_BASE + SQUADRO
 /** The most room a sector adds to the field: an objective's, a squadron's, a border's or Bloom space's. */
 export const MAX_FIELD_ROOM = Math.max(
   SQUADRON_FIELD * SQUADRON_WING[1], BORDER_FIELD, BLOOM_FIELD,
-  ...Object.values(OBJECTIVES).flatMap((o) => Object.values(o.sizing).map((z) => z.field)),
+  ...Object.values(OBJECTIVES).flatMap((o) => Object.values(o.sizing).map((z) => z.field + o.wingField)),
 );
 /**
  * The room a sector of `mix` held by `territory` (either null: none) adds to the field: an objective's own in that
- * space (see objectives.js objectiveSizing), whatever its wing (an escort's wing guards the convoy, so takes no room
- * of its own), a squadron's, a border's or Bloom space's (a squadron never
- * flies there: its attack is into rival 1's space, a playable side's; nor an objective: see objectives.js).
+ * space (see objectives.js objectiveSizing) and its kind's `wingField` more when its card brings a wing (an escort's
+ * wing guards the convoy, so takes one place whatever its count), a squadron's, a border's or Bloom space's (a
+ * squadron never flies there: its attack is into rival 1's space, a playable side's; nor an objective: see
+ * objectives.js).
  */
 export function fieldRoom(territory, mix) {
   const objective = objectiveSizing(mix, territory);
-  if (objective) return objective.field;
+  if (objective) return objective.field + (wingOf(mix) > 0 ? OBJECTIVES[mix.kind].wingField : 0);
   if (wingOf(mix) > 0) return SQUADRON_FIELD * wingOf(mix);
   if (territory?.kind === 'border') return BORDER_FIELD;
   return bloomHeld(territory) ? BLOOM_FIELD : 0;

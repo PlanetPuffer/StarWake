@@ -18,7 +18,7 @@ Spec: `docs/superpowers/specs/2026-11-26-objective-sectors-design.md` (PR 1). Br
 ## Escort (`src/sim/escort.js` pure; world.js flies it)
 
 - Plan from its own fork (`convoy`): route heading clear of the bodies' heat, three freighter looks, the attacks
-  (`planWaves` with no environment, no raid, no twist: the holder's raiders sized as waves are, ESCORT_WEIGHT), each
+  (`planWaves` with no environment, no raid, no twist: the holder's raiders sized as waves are, by the space's sizing), each
   attack's progress and where it comes from (ahead, left, right).
 - The freighter generalised: `sim.freighters`, a distress freighter and convoy freighters built by one builder, flown
   by one step; every reader of `sim.freighter` reads the list.
@@ -29,13 +29,13 @@ Spec: `docs/superpowers/specs/2026-11-26-objective-sectors-design.md` (PR 1). Br
 - Run: the outcome into the war tally and standing (`objectivesWon`); the run summary unchanged otherwise.
 - HUD: phase line, convoy rows in the roster (health, how far along), a mark per freighter, radar squares, the lost
   message; route card ESCORT and the stake. Debug Shift+O.
-- Wingmen fly with the convoy: their roam, leash and spot are kept from the convoy, not you.
+- Wingmen guard the convoy: close stations on it, engaging only what comes at it near them (the coordinator's ruling).
 
 ## Harness
 
 - `escortWaves(s, { kind, held, lift })` in curvekit: the attacks as waves, the convoy's freighters (CONVOY_PRESENCE)
   drawing the quarry roles off you as the wing does, the escort's field. Bands for every pilot, solo and with a wing
-  of two and four, ranks as squadrons. Tune ESCORT_WEIGHT and ESCORT_FIELD only.
+  of two, ranks as squadrons. Tune the sizing by kind of space only (see the spec's Built section).
 
 ## Tests first
 
