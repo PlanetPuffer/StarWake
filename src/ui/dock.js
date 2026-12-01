@@ -371,6 +371,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         if (c.standing) el('span', 'card-level', cardEl, c.standing);
         el('span', 'card-blurb', cardEl, c.blurb);
         if (c.effect) el('span', 'card-effect', cardEl, c.effect);
+        if (c.war) el('span', 'card-effect card-war', cardEl, c.war);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
         if (c.ranks) drawLadder(cardEl, c.ranks);
       }

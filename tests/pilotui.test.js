@@ -91,7 +91,7 @@ test("the War tab's rosters: both sides', yours first, a tile a pilot with its d
   const tile = rosterTiles(out)[0].tiles[0];
   assert.equal(tile.note, 'OUT 2');
   assert.match(tile.spoken, /, recovering, 2 runs$/);
-  const known = { ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, hegemony: theirs.map((x, i) => (i === 0 ? { ...x, record: { ...x.record, you: { kills: 1, downed: 0 } } } : x)) } } } };
+  const known = { ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, hegemony: theirs.map((x, i) => (i === 0 ? { ...x, record: { ...x.record, you: { kills: 1, downed: 0, wing: 0 } } } : x)) } } } };
   assert.equal(rosterTiles(known)[1].tiles[0].rival, true);
   assert.equal(rosterTiles(known)[1].tiles[0].note, '★');
   const unaligned = rosterTiles({ ...progress, side: null });

@@ -9,7 +9,7 @@ import { isSquadron } from '../sim/sectormix.js';
 import { foldMet } from '../sim/pilots.js';
 import { cardLines } from './routemodel.js';
 import { signedText } from './hud.js';
-import { frontFlavour, lineText, routeWarText, warReadout } from './warmodel.js';
+import { frontFlavour, lineText, routeWarText, standsText, warReadout } from './warmodel.js';
 
 /** The map's size in its own units: one unit is the same length across and down. */
 export const MAP_W = 100, MAP_H = 60;
@@ -214,8 +214,8 @@ function marksText(marks) {
 export function mapSummary(v) {
   const head = `Front map of ${v.name}${v.campaign ? `, campaign ${v.campaign}` : ''}${v.run ? `, run ${v.run}` : ''}.`;
   const parts = [head];
-  const stands = `The line stands ${v.line === 0 ? lineText(0) : `at ${lineText(v.line)}`}`; // "at the middle", "at +20 of 100"
-  if (!v.aligned) parts.push(`You fly for neither side. ${stands} for the ${short(v.near)}.`);
+  const stands = `The line stands ${standsText(v.line)}`;
+  if (!v.aligned) parts.push(`You fly for neither side, so the campaign is paused. ${stands} for the ${short(v.near)}.`);
   else {
     parts.push(`Your ${short(v.near)} ground is on the left, the ${short(v.far)}'s on the right.`);
     if (v.assisted) parts.push(`${stands}. An assisted run: the line holds.`);
@@ -251,7 +251,7 @@ export function routeMapView(progress, run, sim, sightings) {
     name: c.front.name, campaign: c.number, run: c.runs + 1, ...sides,
     line: routeLine(progress, run), pending: r ? r.pending : null, assisted: Boolean(r) && r.pending === null,
     marks: pilotMarks({ campaign: c, ...sides, cast: run.war.pilots ?? [], sightings, met }),
-    caption: routeWarText(r) ?? `FRONT · ${c.front.name.toUpperCase()} · NOT AT WAR`,
+    caption: routeWarText(r) ?? `FRONT · ${c.front.name.toUpperCase()} · NOT AT WAR · PAUSED`,
   };
 }
 
@@ -261,8 +261,8 @@ const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
 /**
  * The hangar's War tab for `progress`: the map's view (the line now from your side, and `from`, where it stood
  * before the last run, null before any; your recovering pilots marked), and the campaign in words: the front's
- * flavour and who is at war (`blurb`), its number, runs and line (`standing`; unaligned, the first side's, said so),
- * and the last campaigns (`history`).
+ * flavour and who is at war (`blurb`), its number, runs and line (`standing`; unaligned, the first side's and paused,
+ * said so), and the last campaigns (`history`).
  */
 export function warTabView(progress) {
   const { campaign: c, history } = progress.war;
@@ -275,7 +275,7 @@ export function warTabView(progress) {
     name: c.front.name, campaign: c.number, run: null, ...sides, line, from, pending: null,
     marks: pilotMarks({ campaign: c, ...sides }),
     blurb: `${frontFlavour(c.front)} · the ${SIDES[a].short} against the ${SIDES[b].short}`,
-    standing: `Campaign ${c.number} · ${runsText(c.runs)} · line ${lineText(line)}${sides.aligned ? '' : ` for the ${SIDES[a].short}`}`,
+    standing: `Campaign ${c.number} · ${runsText(c.runs)} · line ${lineText(line)}${sides.aligned ? '' : ` for the ${SIDES[a].short} · paused`}`,
     history: history.map((h) => `${h.name}, ${h.won ? 'won' : 'lost'} for the ${SIDES[h.side].short} in ${runsText(h.runs)}`),
   };
 }

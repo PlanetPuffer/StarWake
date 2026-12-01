@@ -129,7 +129,7 @@ test('the map\'s text summary: the front, the line from your side, the pending s
   const marks = [{ kind: 'recovering', callsign: 'LARK', out: 2 }, { kind: 'rival', callsign: 'ANVIL', downed: true }, { kind: 'rival', callsign: 'KILN', downed: false }];
   assert.match(mapSummary({ ...view, marks }), / Rival pilots met: ANVIL \(downed\), KILN\. Recovering: LARK\.$/);
   const unaligned = { ...view, near: 'compact', aligned: false, pending: null };
-  assert.match(mapSummary(unaligned), /You fly for neither side\. The line stands at \+20 of 100 for the Compact\.$/);
+  assert.match(mapSummary(unaligned), /You fly for neither side, so the campaign is paused\. The line stands at \+20 of 100 for the Compact\.$/);
   assert.match(mapSummary({ ...view, run: null, pending: null }), /campaign 2\. Your Compact/, 'the War tab: no run');
   assert.match(mapSummary({ ...view, line: 0, pending: null }), / The line stands at the middle\.$/);
   assert.match(mapSummary({ ...unaligned, line: 0 }), /The line stands at the middle for the Compact\.$/);
@@ -218,7 +218,7 @@ test('the warp screen\'s view: the line as the run launched with it, the shift p
   assert.match(v.caption, /^WAR · OSTREL NARROWS · LINE \+20 OF 100 · RUN 4 · /);
   const none = routeMapView({ ...progress, side: null }, { ...run, side: null, war: { ...run.war, line: null } }, sim(true), {});
   assert.deepEqual([none.aligned, none.near, none.line, none.pending], [false, 'compact', -20, null], 'unaligned: the campaign\'s line from its first side');
-  assert.equal(none.caption, 'FRONT · OSTREL NARROWS · NOT AT WAR');
+  assert.equal(none.caption, 'FRONT · OSTREL NARROWS · NOT AT WAR · PAUSED');
 });
 
 test('the War tab\'s view: the line now from your side, where it stood before the last run, the progress and history', () => {
@@ -233,7 +233,7 @@ test('the War tab\'s view: the line now from your side, where it stood before th
   assert.deepEqual(fresh.history, []);
   const done = { ...progress, war: { ...progress.war, history: [{ name: 'Varga Shoals', side: 'compact', won: true, runs: 8, dead: [] }] } };
   assert.deepEqual(warTabView(done).history, ['Varga Shoals, won for the Compact in 8 runs']);
-  assert.equal(warTabView({ ...progress, side: null }).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact');
+  assert.equal(warTabView({ ...progress, side: null }).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact · paused');
 });
 
 test('the summary\'s maps: the line moving from where it stood to where it stands; a war\'s end and the next front', () => {

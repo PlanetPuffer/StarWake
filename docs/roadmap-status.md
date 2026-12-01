@@ -96,7 +96,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 2 named pilots | merged #183 |
 | PR 3 your squadron | merged #193 |
 | PR 4 the front map on the warp screen, the hangar's War tab | merged #186 |
-| PR 5 switching sides in a campaign | later |
+| PR 5 switching sides in a campaign | merged #194 |
 
 ### Sector kinds (`2026-11-26-objective-sectors-design.md`)
 

@@ -7,6 +7,8 @@ import { signedText } from './hud.js';
 
 /** A position on the line, from a side's view: `+12 of 100`, `−8 of 100`, or at the middle. */
 export const lineText = (n) => (n === 0 ? 'at the middle' : `${signedText(n)} of ${LINE_END}`);
+/** Where the line stands, after "stands": `at +12 of 100`, `at the middle`. */
+export const standsText = (n) => (n === 0 ? lineText(0) : `at ${lineText(n)}`);
 
 /** A front's flavour, its environments in words: `Nebula and wreck field`. */
 export function frontFlavour({ environments }) {

@@ -1119,7 +1119,7 @@ it), and add new deferred findings here in the PR that defers them.
 - **A front's two environments** only name it in the War tab's blurb; the map is not dressed with them.
 - **Minor (from the review), dismissed with reasons in the spec's Built section:** the dock's War tab keeps a
   `subject` (read by the no-WebGL note), and "a rival of yours" is still decided in two places (`castFor` in the
-  sim and `hasHistory` in pilotsmodel.js); a sim helper both could use belongs with a sim change.
+  sim and `hasHistory` in pilotsmodel.js); a sim helper both could use belongs with a sim change. (Done: war PR 5, `pilots.js hasHistory`.)
 
 ## Objective sectors, PR 1 (the frame and escort)
 
@@ -1289,3 +1289,23 @@ it), and add new deferred findings here in the PR that defers them.
   rerun tests/curvesquad-*.test.js and see whether one rule can serve both sides.
 - **Your mates in a fleet battle** jump in with you as the battle opens and are not part of your fleet's count or its
   tug of war; their fate is logged as in any sector.
+
+## The war, PR 5 (switching sides)
+
+- **An old save does not know who flew with you.** `record.you.wing` starts at 0 for every pilot of a save from
+  before this PR, so a switch made before your mates fly another run with you leaves none of them a rival. Guessing
+  from the current pick was rejected (a pick is not proof a pilot flew). If the owner wants it, the pick of the side
+  flown could seed one run on the wing at load.
+- **Switching has no confirmation.** The side card says what a switch does to the war, and the switch is free and
+  instant as the sides design has it. A switch can be undone by switching back at once, and nothing is lost but the
+  former mates' new rivalry, which only builds as runs are flown. If players switch by accident, a confirm step is the
+  lever.
+- **The pause is unreachable for a player today.** Every pilot who has chosen flies for one of the two sides at war,
+  so only an unaligned run (the title's backdrop, the tests) is paused. When the Bloom is playable and a front is
+  fought without it, the pause's words (War tab, warp caption, map sentence) are the ones to look at, and the side
+  card of a side not at war could say the war pauses while you fly for it.
+- **Former mates as rivals are uncapped.** Every pilot who ever flew on your wing is a rival after a switch, so a long
+  career could leave a whole roster coming for you, one each a run in their side's sectors (at most two a sector, a
+  seat paying for its toughness, so no band moves). If that crowds the rivals the owner wants remembered, a rival
+  could need a minimum of runs on your wing, or the latest pick only.
+

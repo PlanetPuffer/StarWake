@@ -22,7 +22,7 @@ test('a roster is eight pilots, each a role that can carry a kit, a habit it can
       assert.ok(Object.hasOwn(KITS, p.role), p.role);
       assert.ok(habitsFor(p.role).includes(p.habit), `${p.role} ${p.habit}`);
       for (const t of TRAIT_IDS) assert.ok(p.traits[t] >= 0 && p.traits[t] <= 1, `${t} ${p.traits[t]}`);
-      assert.deepEqual(p.record, { runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0 } });
+      assert.deepEqual(p.record, { runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0, wing: 0 } });
       assert.equal(p.out, 0);
       assert.ok(NAMES[side].given.includes(p.given) && NAMES[side].family.includes(p.family) && NAMES[side].callsigns.includes(p.callsign));
     }
@@ -119,7 +119,7 @@ test('a saved pilot is repaired field by field; one with no id, name or kit role
   assert.equal(broken.seed, p.seed);
   assert.equal(mergePilot({ ...p, seed: -1 }, 'compact').seed, mergePilot({ ...p, seed: 'x' }, 'compact').seed, 'a lost seed comes from the id');
   assert.ok(habitsFor(p.role).includes(broken.habit));
-  assert.deepEqual(broken.record, { runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0 } });
+  assert.deepEqual(broken.record, { runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0, wing: 0 } });
   assert.equal(mergePilot({ ...p, role: 'jelly' }, 'compact'), null);
   assert.equal(mergePilot({ ...p, id: 4 }, 'compact'), null);
   assert.equal(mergePilot({ ...p, given: '' }, 'compact'), null);

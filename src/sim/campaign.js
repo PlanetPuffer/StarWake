@@ -7,12 +7,15 @@
 // flew for, it goes into the history (the last HISTORY_MAX), and the next front opens from its seed.
 //
 // For now the sides at war are the two playable human sides, and the rival a new front brings is the same. Switching
-// sides keeps the campaign and leaves the line where it is: it is read from whichever side you fly for (`lineFor`).
+// sides keeps the campaign and leaves the line where it is (§5): it is read from whichever side you fly for
+// (`lineFor`), your new side's roster and its own pick are your cast, and the pilots who flew on your wing are rivals
+// of yours (pilots.js hasHistory). A run for a side not at war, or none, leaves the whole campaign as it stands: it is
+// paused until you fly for one of its sides again (see bankWar).
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS } from '../gen/scene.js';
 import { SIDE_IDS } from './sides.js';
 import { NO_PERKS } from './ranks.js';
-import { NAME_MAX, ROSTER_SIZE, TIERS, fullName, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
+import { NAME_MAX, ROSTER_SIZE, TIERS, fullName, hasHistory, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
 import { objectiveMove } from './objectives.js';
 
 /** The line's ends: at LINE_END the first side has won, at −LINE_END the second. */
@@ -193,7 +196,8 @@ export function nextCampaign(campaign, history) {
 /**
  * The rival pilots a run for `side` may meet, as they stand at launch (fixed into the run, see run.js createRun): the
  * other side's pilots not recovering, each `{ id, side, given, family, callsign, role, habit, tier, traits, kit,
- * rival }` with their traits and kit now, `rival` when they have a history with you (they downed you, or you them).
+ * rival }` with their traits and kit now, `rival` when they have a history with you (pilots.js hasHistory: they downed
+ * you, you them, or they flew on your wing before you switched sides).
  * None for a side not at war.
  */
 export function castFor(campaign, side) {
@@ -201,7 +205,7 @@ export function castFor(campaign, side) {
   if (i < 0) return [];
   return campaign.rosters[campaign.sides[1 - i]].filter((p) => p.out === 0).map((p) => ({
     id: p.id, side: p.side, given: p.given, family: p.family, callsign: p.callsign, role: p.role, habit: p.habit,
-    tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: p.record.you.kills + p.record.you.downed > 0,
+    tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: hasHistory(p),
   }));
 }
 
@@ -319,7 +323,8 @@ function squadronLines(mates, met, news) {
  * weight, pilots, squadron, resolved }`, `pilots` settlePilots's news, `squadron` each mate's word, see
  * squadronLines). At either end the campaign `resolved` (`{ won, runs, path, next }`, the path from the side's view and
  * `next` the new front's name), it joins the history with its notable dead, the next campaign opens, and `pay` is
- * WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line.
+ * WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line: an assisted run holds it, and for a run
+ * of a side not at war (or none) the campaign is paused, its rosters' recovery included.
  */
 export function bankWar(war, run, tally, met = {}, perks = NO_PERKS) {
   const was = war.campaign;
