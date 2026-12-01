@@ -518,3 +518,83 @@ Built on PR 1 (the skimmer, fusions, the Bloom's borders) and PR 8's latch. Numb
   12 0.932× and 0.952× (floor 0.9×); the steps sector to sector at most 7.4% (band 8%). The riders move attrition by
   0.3%. Re-measured after the Tether (#182), the sector mix (#180), named pilots (#183) and the Bastion (#181).
   Unaligned pilots meet no riders.
+
+## Built: PR 2's second half (§1 wrecks wake)
+
+Built on PR 1 (fusions, the Bloom's borders), the rider (#184), the named pilots (#183), the damage-and-wrecks hulks
+and the fleet battle performance pass (#189). Numbers as above unless named here. The rules are in
+`src/sim/wake.js`, the claiming and rising in `world.js` (`noteClaim`, `beginClaim`, `stepClaims`, `rise`,
+`stopClaim`).
+
+- *(My call)* **The claim is a ship, a `husk`:** a new creature role of the Bloom's, the growth creeping over a
+  wreck (`ai.js ROLE_STATS.husk`: creature class, gunless, `moored`, so held in place and outside the field's room; a
+  `growth`, which pays and drops nothing). Being a ship of `sim.enemies` gives it every weapon's hit path, the shots'
+  broad phase, the aim assist and the edge arrows, and holds its wave open. Its look is one design, `growth`
+  (`shipplan.js growthDesign`, `gen/fusion.js growthPlan`): a knot of flesh lumps, each crossed by a glowing vein,
+  sized to the wreck. It swells from 35% of its size to whole as it creeps, its veins beating faster as it nears rising
+  (`render/actors.js LOOKS.husk`).
+  - **A small ship's wreck** (its chunks stay visual): the husk stands where it died, `HUSK_SIZE` (1.2) of its radius.
+  - **A big ship's wreck** (missile frigates and up): the husk rides the wreck's largest hulk, `HUSK_OVER` (1.2) of
+    the hulk's sphere, so a shot meets the growth before the hulk. The hulk turns the Bloom's (`side`), so no Reaver
+    strips it while it creeps (`strippable`: flesh has nothing to bolt on). A big wreck whose every cell was kept a
+    chunk (born on a living ship) is claimed as a small one is. The hulk gone first (faded, crushed, eaten), the claim
+    dies with it. Shot away, the growth takes its hulk with it; risen, the hulk is gone too (the wreck rose).
+- **When and where** (`wakesIn`): only where the Bloom is (`territory.js bloomIn`: its space, a border with it; a
+  sector that merely has its field's creatures does not), only in space, and **only while a wave is fought** (the
+  director's `wave`; `free`, a sandbox with no sector, counts as one endless wave). *(My call)* So nothing begins to
+  wake in the arrival, a breather, **the boss stage (which comes only once the sector's last wave is down)**, a
+  descent, a surface, a capital raid, a fleet battle or an escort. A claim and what rises from it are of the wave the
+  ship died in (`wave`), so they hold that wave open: the last wave is down only once its claims have risen and been
+  killed or been shot away, and with the cap that is at most three more ships. A debug clearance (K, J) leaves
+  nothing to claim.
+- **Who wakes** (`wakeAs`): an enemy of a shared raider role or a side-unique one (the Aegis, the Tether, the Reaver),
+  and a wingman, as its called role (a side fighter's) or, flying a player ship, as a strafer (the role a fused
+  wingman pays as, the rider's ruling). Never the player, the freighter, a creature, a boss or its parts, a capital or
+  its parts, a fenced ship (a boss's fighters) or a ground target. It rises as a fusion of its host, the side that
+  built it: a fusion's host, a taken ship's side before the rider took it, else its side. A woken ship (`woken`)
+  never wakes again; a fusion that never woke (a wave's, or a ship a rider fused for good) wakes once.
+- **The numbers** *(my calls)*: `WAKE_TIME` 6 s of creep; `WAKE_HULL` 0.5, a woken ship rises at half the toughness
+  its role has fused (`fusionStats`: its flesh `FLESH_SHARE` of it, healing, no shield); the growth is `HUSK_SHARE`
+  (0.25) of that: a dart's 4 to 5 hull at sectors 7 to 12, a strafer's 12 to 15, a gunboat's 42 to 49 (one to five
+  pulse shots); `WAKE_CAP` 3 claims a sector, each counting whether it rises or is shot away (a stripped hulk gives
+  its slot back). The woken ships come outside the field's room (they rise where their wrecks are), so a sector's
+  field can stand up to three over it.
+- **Rising** (`rise`): the husk and its hulk go, and a fusion of what died takes their place (`addEnemy` with its
+  host, and its own hull and paint: the dead ship's plan, overgrown again; a wingman's paint is its host build's, not
+  your ally lights). No pilot, kit, elite, ace or bounty rings come back. Its erratic stream is its own, as every
+  fusion's.
+- **Named pilots** (#183): a named pilot's wreck wakes as the ship, not the pilot: the pilot's fate was settled when
+  they were shot down (`downPilot`, the war's log, before the claim). The woken ship carries no `pilot`, callsign or
+  kit (tested).
+- **Scoring:** a woken ship pays `WAKE_SCORE` (a quarter) of its points, rounded, times the combo, to you or (at the
+  wing's share) to your wing, and drops nothing: no hull patch or chip (it dropped what it had as it first died), no
+  bounty (it flies for the Bloom). The growth pays nothing, whoever shoots it, and counts no kill.
+- **Your wingmen and allies** wake against you: a wingman's wreck rises as an enemy of the Bloom's (not in your wing).
+  Any fire may shoot the growth away: yours, your wing's, a rival's (a rival raider takes it as a quarry as it would
+  any ship of the Bloom's).
+- **Stopping it, and seeing it:** the HUD says `WRECK WAKING · SHOOT THE GROWTH` as a claim begins (a wingman's by
+  its callsign), `WRECK WOKEN` as one rises, `WAKE STOPPED` when your side shoots one away (`hud.js wakeText`); each
+  husk in view wears a dashed ring with `WAKING` and its whole seconds left (`wakingWrecks`, nearest first), and its
+  edge arrow is a danger arrow (`dangerous`). A wet hiss as a claim begins, a burst as one rises.
+- **The broad phase** (#189): a woken ship joins `sim.enemies` in `stepClaims`, after the wrecks drift and before the
+  shots move, so the foe lists marked afresh at `collideBolts` hold it from the step it rises (tested: a bolt meets it
+  that step). A husk is born there too, from claims noted as ships died the step before.
+- **Encounters** *(my call)*: there is no fusion entry (a fusion counts by its role, on its side's page, since the
+  Bloom builds no shared role), so the line is on the Bloom's page: its opening (`sides.js NPC_SIDES.bloom.fights`)
+  says that where it holds space a ship that dies rises again as a fusion unless you shoot the glowing growth first.
+  The husk is no encounter of its own.
+- **Debug:** `Shift+K` spawns a gunboat and a dart of the raiders ahead and wrecks both for the Bloom to claim,
+  wherever you are and past the cap (`sim.wakeWreck`).
+- **The harness** (`tests/curvekit.js`, `claimsOf`): where the Bloom is, each plan's first `WAKE_CAP` ships that can
+  wake are claimed, wave by wave, group by group (so today all in its first wave). `WAKE_STOPPED` (0.5, the model's
+  own assumption, a guess: the growth is marked, warned of and a few shots' work) of the claims are shot away,
+  costing the growth's work while the field fires on; the rest rise as fusions of their host at `WAKE_HULL` in that
+  wave (their work, their threat on you, their room). Not modelled: a claim stopped by others' fire, a growth partly
+  shot before it rises. Expected per border sector: 3 claims, 1.5 risen, +2.4 to 2.5% of the waves' work, +2.1 to
+  2.2% of their attrition.
+- **Measured** (every band holding, none loosened; before → after): in the borders with the Bloom, sector 12 maxed
+  attrition up 2.2% to 2.9% (the Compact 1.253× → 1.283×, the Hegemony 1.281× → 1.313×; ceiling 1.5×), the gunned
+  floors up (the lowest 0.930× → 0.951×; floor 0.9×); the worst step between border sectors 7.38% → 7.39% (the
+  Compact, into sector 10) and 7.10% → 7.13% (the Hegemony); the step into the first border, at most, 4.5% → 6.7%
+  (band 8%). Unaligned pilots meet no Bloom border, so nothing of theirs moved. No number had to be tuned from its
+  first value.

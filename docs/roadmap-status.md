@@ -1,6 +1,6 @@
 # Roadmap status
 
-Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-11-27. The
+Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-12-01. The
 designs are in `docs/superpowers/specs/` (each with a Built section per merged PR), deferred findings and the owner's
 open questions in `docs/backlog.md`, the owner's feature picks in `docs/feature-ideas.md`, and the rules every build
 follows in `docs/build-rules.md`.
@@ -56,7 +56,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The alien world | merged #149 |
 | All seven creatures hunt any hostile ship | merged #153, #159 |
 | The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors off the route behind `BLOOM_SPACE` |
-| Wrecks waking as fusions | next, after Bloom space |
+| Wrecks waking as fusions | building |
 | The rider | merged #184 |
 | The Bloom playable, then Bloom gear | later, after fusions and the rider |
 | Hand-made fusion types | later; not designed |
@@ -93,7 +93,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the campaign and the front line | merged #172 |
-| PR 2 named pilots | building |
+| PR 2 named pilots | merged #183 |
 | PR 3 your squadron | next |
 | PR 4 the front map on the warp screen, the hangar's War tab | merged #186 |
 | PR 5 switching sides in a campaign | later |

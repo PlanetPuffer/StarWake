@@ -341,6 +341,10 @@ export const ROLE_STATS = {
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
   relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
   tender: { class: 'structure', big: true, hull: 60, shield: 10, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
+  // The Bloom's growth creeping over a wreck it claims (the creature expansion, §1; see wake.js and the world's
+  // claimWreck): held where the wreck is (`moored`, so outside the field's room), gunless, its toughness set by the
+  // wreck's (HUSK_SHARE); its `creep` runs 0 to 1, and at 1 the wreck rises. A `growth`: it pays and drops nothing.
+  husk: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, creature: true, moored: true, growth: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TRACK = 8;           // per second: an unlocked aim keeps up with the player, so only the lock can be dodged
@@ -2579,6 +2583,7 @@ export function createAiState(role, rng) {
 }
 
 function roleState(role, rng) {
+  if (role === 'husk') return { creep: 0 }; // its growth over its wreck, 0 to 1 (see the world's stepClaims)
   if (role === 'dart' || role === 'skimmer') return { mode: 'attack', timer: 0, rearm: 0, side: 1, guard: null, flank: 0 }; // `guard`: the ship it escorts (see escort)
   if (role === 'reaver') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), wreck: null }; // `wreck`: what it strips (see wreckOf)
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
@@ -2660,6 +2665,7 @@ const BEHAVIOURS = {
     return HOLD;
   },
   tender,
+  husk: () => HOLD,
 };
 
 /** A lancer's charge is lost (see lancer): it aims afresh. */

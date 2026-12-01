@@ -30,7 +30,9 @@ import { SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from 
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BATTERY, BAY, CAPITALS, EMITTER, TURRETS } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
-import { raiderSide } from '../src/sim/territory.js';
+import { bloomIn, raiderSide } from '../src/sim/territory.js';
+import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
+import { SIDE_ROLES } from '../src/gen/sidekits.js';
 import { SOLO, fieldRoom, isSquadron, wingOf } from '../src/sim/sectormix.js';
 import { COVER_DAMAGE, capitalOf } from '../src/sim/yourcapital.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -426,6 +428,7 @@ const AREA = new Set(['jelly']);
  * tier), a jelly's brood beside it, a Reaver's escorts.
  */
 function shipsOf(g) {
+  if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
   if (g.lead) ships.splice(0, 1, [g.role, 1, g.pilot ? g.pilot.tier : true], [g.role, g.count - 1, false]);
   if (ROLE_STATS[g.role].brood) ships.push([ROLE_STATS[g.role].brood, BROOD * g.count, false]);
@@ -450,14 +453,14 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
   for (const [role, n, rank] of shipsOf(g)) {
     if (role === 'rider') ridden += n * RIDER_ON * onYou(role, rivals);
     const side = sideOf(role, g, raiders);
-    work += n * soak(role, hullOf(rank), kind, side, g.host, env);
+    work += n * soak(role, hullOf(rank), kind, side, g.host, env) * (g.wake ? WAKE_HULL : 1); // a woken wreck at its share
     const dps = n * THREAT[role] * threatOf(role, rank) * onYou(role, rivals);
     for (const [k, share] of threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
   }
-  return { soak: work, threat, byKind, bolts, ordnance, ridden, slots: slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
+  return { soak: work, threat, byKind, bolts, ordnance, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
 /**
@@ -473,11 +476,11 @@ function rivalsOf(groups, raiders, wing, field) {
   for (const g of groups) {
     for (const [role, n, rank] of shipsOf(g)) {
       const side = sideOf(role, g, raiders), { hull, shield, flesh } = buildOf(role, side, g.host);
-      const work = n * hullOf(rank) * (hull + shield + flesh);
+      const work = n * hullOf(rank) * (hull + shield + flesh) * (g.wake ? WAKE_HULL : 1);
       all += work;
       bySide[side] = (bySide[side] ?? 0) + work;
     }
-    slots += slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0);
+    slots += g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0);
   }
   return (side) => (all > 0 ? ((all - (bySide[side] ?? 0)) / all) * (Math.min(slots, field) - 1) : 0) + wing;
 }
@@ -500,7 +503,7 @@ function rivalsOf(groups, raiders, wing, field) {
  * rider counted alive throughout). `sparesBoss`: your capital's there, so neither its turrets nor the wing it launched
  * touch the boss (see wing.js spares).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null } = {}) {
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, woken = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const plans = [];
   for (const env of ENVIRONMENTS) {
@@ -511,7 +514,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
       plans.push({ env, waves: plan });
     }
   }
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars });
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, woken });
 }
 
 /**
@@ -521,17 +524,25 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
  * freighters beside you: then each wingman, on guard, counts as 1 / QUARRY_GUARD of a ship beside you, as pickQuarry
  * weighs it (see onYou). With your side's capital in `mix`, its cover too (see sectorWaves).
  */
-function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, convoy = 0 }) {
+function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, convoy = 0, woken = false }) {
   const home = capitalOf(mix), coverKind = home ? fireKind(CAPITAL_PLANS[home].side, 'pdturret') : null;
   const raiders = raiderSide(territory), squad = squadronWing(s, wingmen, lift, regulars && home !== null), wing = squad.wingmen * WING_PRESENCE;
   const beside = convoy > 0 ? wing / QUARRY_GUARD + convoy : wing;
   const field = MAX_ENEMIES + fieldRoom(territory, mix);
   const waves = [], by = {};
-  let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0, covered = 0, lost = 0;
+  let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0, covered = 0, lost = 0, claims = 0, risen = 0;
   for (const { env, waves: plan } of plans) {
-    for (const groups of plan) {
+    const claimed = woken && bloomIn(territory) ? claimsOf(plan, raiders) : plan.map(() => []);
+    for (const [i, planned] of plan.entries()) {
+      const rising = claimed[i].map((c) => ({ role: c.role, count: c.count * (1 - WAKE_STOPPED), host: c.host, side: 'bloom', wake: true }));
+      const groups = rising.length ? [...planned, ...rising] : planned;
       const rivalsFor = rivalsOf(groups, raiders, beside, field);
       let work = 0, room = 0, ridden = 0;
+      for (const c of claimed[i]) {
+        work += c.count * huskSoak(c, kind); // every claim's growth is shot at; WAKE_STOPPED of them die of it
+        claims += c.count;
+        risen += c.count * (1 - WAKE_STOPPED);
+      }
       for (const g of groups) {
         const c = groupCost(g, kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)), env });
         ridden += c.ridden;
@@ -553,7 +564,51 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
   const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) * (home ? HOME_WING[home] : 1) : 0;
   const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : 0;
-  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, coverDps, sparesBoss: home !== null, field, plans: plans.length, gunLoss: lost / soaked };
+  return {
+    waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, coverDps, sparesBoss: home !== null, field,
+    plans: plans.length, gunLoss: lost / soaked, claims: claims / plans.length, risen: risen / plans.length,
+  };
+}
+
+// Wrecks waking (the creature expansion, §1; see src/sim/wake.js): where the Bloom is (its space or a border with it),
+// the sector's first WAKE_CAP ships that can wake are claimed as they die. Of the claims, WAKE_STOPPED are shot away:
+// that costs the growth's work (HUSK_SHARE of what would rise), while the field's fire goes on. The rest rise as fusions
+// of what they were (their host the side that built them) at WAKE_HULL of their fused toughness, in the wave they died
+// in: their work, their threat and their room on the field. A claim stopped by another's fire, or one whose growth is
+// only partly shot before it rises, is not modelled. WAKE_STOPPED is the model's own assumption, not the sim's (see
+// docs/backlog.md): the growth is marked, warned of and a few shots' work, so about half are taken in time.
+
+/** Of the wrecks the Bloom claims, the share the pilot shoots away before they rise, as the model takes it. */
+export const WAKE_STOPPED = 0.5;
+
+/** Whether a ship of `role` can wake (see wake.js wakeAs): a non-creature of a shared raider role or a side-unique one. */
+const canWake = (role) => !ROLE_STATS[role].creature && (SIDE_ROLES.has(role) || ownSide(role) !== null);
+
+/**
+ * The claims in a sector's planned waves `plan` (its raiders flying for `raiders`): for each wave, `[{ role, count,
+ * host }]`, the sector's first WAKE_CAP ships that can wake, wave by wave and group by group, each to rise as a fusion
+ * of its `host`, the side that built it (a fusion's own host).
+ */
+function claimsOf(plan, raiders) {
+  let left = WAKE_CAP;
+  return plan.map((groups) => {
+    const claimed = [];
+    for (const g of groups) {
+      for (const [role, n] of shipsOf(g)) {
+        if (left <= 0 || !canWake(role)) continue;
+        const count = Math.min(n, left);
+        left -= count;
+        claimed.push({ role, count, host: g.host ?? sideOf(role, g, raiders) });
+      }
+    }
+    return claimed;
+  });
+}
+
+/** The work of the growth on one claim `c` against `kind`: HUSK_SHARE of the fusion it would rise as, creature-class flesh. */
+function huskSoak(c, kind) {
+  const { hull, flesh } = fusionStats(c.role, c.host);
+  return (HUSK_SHARE * WAKE_HULL * (hull + flesh)) / multiplier(kind, 'creature');
 }
 
 // An escort (the objective sectors design, "Escort"; see escort.js): no waves and no boss, but the holder's attacks on
