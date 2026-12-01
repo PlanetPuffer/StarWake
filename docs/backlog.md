@@ -1048,8 +1048,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Fleet battles, PR 3 (the battle: both fleets, bombers, the tug of war, the hull bars)
 
-- `SIDE_CAP` 6 (with the escort two of it) is thin for "the game's biggest fight". The battle now holds the 15%
-  budget in its test (the performance pass), with little to spare at 6: try 8 only with a further cut (see that
+- `SIDE_CAP` 6 (with the escort two of it) is thin for "the game's biggest fight". The battle now steps at about the
+  prism's fight in its test run alone (the performance pass), but +35 to +41% in the bench: try 8 only with a further cut (see that
   section) and watch the frame rate.
 - Bombers break few parts unaided: the player's part-breaking is nearly all of the tug of war. Retune after the battle
   is played (bomber count, `SIDE_CAP`, part hull in battles).
@@ -1188,8 +1188,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Fleet battles, the performance pass
 
+- **`BATTLE_MARGIN` back to 15%** (`tests/fleetperf.test.js`) once capital ships PR 4's busy timing (`benchBusy` in
+  `tests/benchkit.js` timeSteps) is on main: rerun the full suite a few times and tighten it if it holds loaded.
 - **The bench still has the battle at +35 to +41% of the prism's fight** (the battle timed last, after every other
-  bench sim); its test, where it is timed after the exchange alone, has it within 15%. The levers left, none exact:
+  bench sim); its test, run alone, has it within 15%. The levers left, none exact:
   aim the far capital's turrets at half rate when nothing is near them (about 7% of a step), step a capital's parts
   as one and skip its passive bays, engines and emitters in the step's per-ship loops (10 to 15%), query the rock
   grid along a fighter's path rather than round it (about 4%; reorders the pushes it sums).
