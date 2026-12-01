@@ -12,14 +12,14 @@ import { bossPay } from '../src/sim/bosspay.js';
 import { NO_TALLY, tallySector } from '../src/sim/campaign.js';
 import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
-import { fillTerritory } from '../src/sim/territory.js';
+import { drawTerritory, fillTerritory } from '../src/sim/territory.js';
 
 const ESCORT = Object.freeze({ kind: 'escort', wing: 0 });
 const RIVAL = fillTerritory('rival1', 'compact', 'hegemony');
 const OPEN = fillTerritory('open', 'compact', 'hegemony');
 
 test('escort claims its part of the special share by the seam the sector mix left: one entry, its run share, its wing odds and its wing', () => {
-  assert.deepEqual(SPECIAL_KINDS, [['escort', OBJECTIVES.escort.share, OBJECTIVES.escort.wingOdds, OBJECTIVES.escort.wing]]);
+  assert.deepEqual(SPECIAL_KINDS[0], ['escort', OBJECTIVES.escort.share, OBJECTIVES.escort.wingOdds, OBJECTIVES.escort.wing]);
   assert.equal(OBJECTIVES.escort.wing, 2, 'at most two wingmen: allies never win it for you');
   assert.equal(OBJECTIVES.escort.share, 0.06);
   assert.ok(SPECIAL_KINDS.reduce((n, [, share]) => n + share, 0) <= SECTOR_MIX.special);
@@ -192,4 +192,113 @@ test('a won escort earns a point of standing more and the war its rival sector; 
   assert.deepEqual(tally(next.war), { line: 0, ...NO_TALLY, rivalCleared: 1 });
   assert.deepEqual(tally(advanceRun(escortRun(), ended(true, lost), card).war), { line: 0, ...NO_TALLY });
   assert.equal(createRun(1).objectivesWon, 0);
+});
+
+// ---- Defend (the objective sectors design, "Defend"; its sim is tests/defend.test.js) ----
+
+const DEFEND = Object.freeze({ kind: 'defend', wing: OBJECTIVES.defend?.wing ?? 2 });
+const YOURS = fillTerritory('yours', 'compact', 'hegemony');
+
+test('defend claims its part of the special share after escort: one entry, its run share, a wing always, of its capped count', () => {
+  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend'], 'escort first, so no escort draw moves');
+  assert.deepEqual(SPECIAL_KINDS[1], ['defend', OBJECTIVES.defend.share, OBJECTIVES.defend.wingOdds, OBJECTIVES.defend.wing]);
+  assert.equal(OBJECTIVES.defend.share, 0.06);
+  assert.equal(OBJECTIVES.defend.wingOdds, 1, 'a front-line sector, with its wingmen: a wing always');
+  assert.ok(OBJECTIVES.defend.wing >= 1 && OBJECTIVES.defend.wing <= 4);
+  assert.ok(SPECIAL_KINDS.reduce((n, [, share]) => n + share, 0) <= SECTOR_MIX.special);
+  const all = Array.from({ length: 8000 }, (_, seed) => drawMix(createRng(seed), 'hegemony', 8, 0));
+  const defends = all.filter((m) => m.kind === 'defend');
+  assert.ok(Math.abs(defends.length / all.length - mixOdds(0).special[1][1]) < 0.01, `defend odds ${defends.length / all.length}`);
+  assert.ok(defends.every((m) => m.wing === OBJECTIVES.defend.wing), 'always its wing');
+});
+
+test("a defend card is your space against one rival, as a squadron's defence is: its card rules, sizing and field", () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const t = drawTerritory(createRng(seed), 'compact', 6, DEFEND);
+    assert.equal(t.kind, 'yours');
+    assert.deepEqual(t.sides, ['hegemony']);
+  }
+  const ok = (over) => objectiveCard(DEFEND, { k: 5, planet: false, territory: YOURS, after: SOLO, ...over });
+  assert.equal(ok({}), true);
+  assert.equal(ok({ territory: RIVAL }), false);
+  assert.equal(ok({ territory: OPEN }), false);
+  assert.equal(ok({ k: OBJECTIVE_FROM - 1 }), false);
+  assert.equal(ok({ planet: true }), false);
+  assert.equal(ok({ after: ESCORT }), false, 'never two running');
+  assert.equal(ok({ after: DEFEND }), false);
+  assert.equal(objectiveCard(ESCORT, { k: 5, planet: false, territory: RIVAL, after: DEFEND }), false);
+  const { yours } = OBJECTIVES.defend.sizing;
+  assert.deepEqual(objectiveSizing(DEFEND, YOURS), yours);
+  assert.equal(fieldRoom(YOURS, DEFEND), yours.field + OBJECTIVES.defend.wingField);
+  assert.equal(waveScale(DEFEND), waveScale({ kind: 'squadron', role: 'defence', wing: DEFEND.wing }), 'its waves sized as a squadron of its wing');
+  assert.ok(MAX_FIELD_ROOM >= yours.field + OBJECTIVES.defend.wingField);
+});
+
+test('on the route a defend card is your space, with no twist, planet or raid; at most one objective a draw, never two running', () => {
+  const cards = [];
+  for (let seed = 0; seed < 900; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', seed % 2 ? 'compact' : 'hegemony', {}, 0), sector: 4 + (seed % 8), route: [seed % 2, 1] };
+    const drawn = routeCards(run);
+    assert.ok(drawn.filter((c) => isObjective(c.mix)).length <= 1, `seed ${seed}: at most one objective a draw`);
+    for (const card of drawn) cards.push(card);
+  }
+  const defends = cards.filter((c) => c.mix.kind === 'defend');
+  assert.ok(defends.length > 20, `${defends.length} defend cards`);
+  for (const card of defends) {
+    assert.equal(card.twist, null);
+    assert.equal(card.planet, false);
+    assert.equal(card.capital, null);
+    assert.equal(card.territory.kind, 'yours');
+    assert.equal(card.mix.capital, undefined, 'no capital of yours: a station holds this line');
+  }
+  for (let seed = 0; seed < 300; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0), sector: 6, route: [0], mix: DEFEND, territory: YOURS };
+    assert.ok(routeCards(run).every((c) => !isObjective(c.mix)), `seed ${seed}: never after a defend`);
+  }
+  // A defend the card rules turn away falls back to the solo sector the map drew there, never a solo in your space
+  // (your space holds only a squadron's defence or a defend).
+  assert.ok(cards.filter((c) => c.mix.kind === 'solo').every((c) => c.territory.kind !== 'yours'), 'no solo sector in your space');
+  for (let seed = 0; seed < 300; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', null), sector: 6, route: [0] };
+    assert.ok(routeCards(run).every((c) => c.mix.kind !== 'defend'), 'never for an unaligned pilot');
+  }
+});
+
+test("defend's measured share of an ordinary run, after its card rules", (t) => {
+  for (const side of ['compact', 'hegemony']) {
+    const rng = createRng(hashSeed(11, 'defend share', side));
+    let sectors = 0, defends = 0;
+    for (let r = 0; r < 800; r++) {
+      let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0);
+      const reach = rng.int(...ORDINARY_REACH);
+      for (;;) {
+        sectors++;
+        if (run.mix.kind === 'defend') defends++;
+        if (run.sector >= reach) break;
+        run = advanceRun(run, fakeSim, rng.pick(routeCards(run)));
+      }
+    }
+    t.diagnostic(`${side}: defend ${((defends / sectors) * 100).toFixed(1)}% of an ordinary run's sectors (drawn at ${OBJECTIVES.defend.share * 100}%)`);
+    assert.ok(defends / sectors > 0.02 && defends / sectors <= OBJECTIVES.defend.share, `${defends / sectors}`);
+  }
+});
+
+test('for the war a defend won counts as a front line held (which moves nothing), lost as a front line lost', () => {
+  const won = { kind: 'defend', won: true }, lost = { kind: 'defend', won: false };
+  assert.deepEqual(tallySector(NO_TALLY, YOURS, true, won), NO_TALLY);
+  assert.deepEqual(tallySector(NO_TALLY, YOURS, true, lost), { ...NO_TALLY, frontLost: 1 });
+  assert.deepEqual(tallySector(NO_TALLY, YOURS, false, null), { ...NO_TALLY, frontLost: 1 }, 'left or died there: a front line lost, as any defence');
+  assert.deepEqual(tallySector(NO_TALLY, YOURS, true, null), NO_TALLY, "a squadron's defence held: nothing, as before");
+});
+
+test('a won defend earns a point of standing more; lost, none, and the war its front line lost', () => {
+  const progress = { ...startingProgress(1), side: 'compact' };
+  const run = { ...createRun(3, [], 'wayfarer', 'compact', {}, 0), sector: 6, mix: DEFEND, territory: YOURS };
+  const standing = (sim) => endRun(run, sim, progress).progress.standing.compact?.points ?? 0;
+  const won = { kind: 'defend', won: true, done: true }, lost = { kind: 'defend', won: false, done: true };
+  assert.equal(standing(ended(true, won)) - standing(ended(true, lost)), 1);
+  const card = routeCards(run)[0];
+  assert.equal(advanceRun(run, ended(true, won), card).objectivesWon, 1);
+  assert.equal(advanceRun(run, ended(true, lost), card).war.frontLost, 1);
+  assert.equal(advanceRun(run, ended(true, won), card).war.frontLost, 0);
 });

@@ -757,6 +757,12 @@ export const RIDER_YOU = 1.5;
  */
 export const QUARRY_GUARD = 2;
 /**
+ * A defend's station (see defend.js), what its attackers came for, counts as you do (QUARRY_YOU), its distance to its
+ * hull's reach, not its middle: so an attacker goes for whichever of you and it is nearer, and you beside it share
+ * the attack with it rather than draw it all.
+ */
+export const QUARRY_STATION = QUARRY_YOU;
+/**
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
@@ -801,7 +807,8 @@ export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.aliv
  * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for, and
  * a wingman the Bloom has turned (see wing.js). The player counts (seen and alive) at QUARRY_YOU of their distance (a
  * hunting creature at PREY_YOU, a rider at RIDER_YOU), so it prefers them; then the live wing (in an escort at
- * QUARRY_GUARD of its distance), the freighters (a distress call's, an escort's convoy), and every other enemy of a
+ * QUARRY_GUARD of its distance, and in a defend), the freighters (a distress call's, an escort's convoy), a defend's
+ * station (at QUARRY_STATION of its distance to its hull's reach), and every other enemy of a
  * hostile side that shows (not hidden), flies free (not a part pinned to its host) and is not fenced off (see the
  * world's makeShip: no boss, add, ground site or hostile satellite). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
@@ -819,15 +826,16 @@ export function pickQuarry(ship, sim) {
   if (habit === 'hunter' && seen) return p;
   const rider = ship.role === 'rider';
   let best = null, bestD = Infinity;
-  const nearer = (w, weight = 1) => {
+  const nearer = (w, weight = 1, pad = 0) => {
     if (!w?.alive || arriving(w) || !hostile(ship.side, w.side) || !watched(w) || (rider && !rideable(w, sim, ship))) return;
-    const d = w.flight.position.distanceTo(pos) * weight;
+    const d = Math.max(0, w.flight.position.distanceTo(pos) - pad) * weight;
     if (d < bestD) [best, bestD] = [w, d];
   };
   if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (rider ? RIDER_YOU : hunts(ship) ? PREY_YOU : QUARRY_YOU)];
-  const guarding = sim.freighters.some((f) => f.alive && f.convoy !== undefined);
+  const guarding = sim.station?.alive || sim.freighters.some((f) => f.alive && f.convoy !== undefined);
   for (const w of sim.wing) nearer(w, guarding ? QUARRY_GUARD : 1);
   for (const f of sim.freighters) nearer(f);
+  if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
   return best;
 }
@@ -849,9 +857,9 @@ function grudgeOf(ship, sim) {
  * Whether rider `rider` may take `ship` (see the world's stepCreatures): any ship of a side hostile to the Bloom that a
  * quarry may be (see pickQuarry: never a boss, its parts, a capital or its parts, a ground site, a creature or a
  * fusion, which are fenced or the Bloom's), but never a freighter (a distress call's or an escort's convoy: it flies
- * its own course, with no guns to turn), nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
+ * its own course, with no guns to turn) or a defend's station (a structure), nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
  */
-export const rideable = (ship, sim, rider) => !ship.freighter && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
+export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
 
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY (a named pilot, times their `repick`), and at once when the ship other than you it is on is
@@ -1550,7 +1558,7 @@ function turret(ship, sim, dt) {
  * A battle turret's quarry, re-picked every QUARRY_EVERY (with none, it looks again only then) and at once when it is
  * gone or out of its sights: the
  * nearest ship of a side hostile to its own within TURRET_RANGE in its mount's cone (the player while seen, the wing,
- * a freighter, any free flier that is not fenced), or none. Draws nothing.
+ * a freighter, a defend's station, any free flier that is not fenced), or none. Draws nothing.
  */
 function turretQuarry(ship, sim, dt) {
   const ai = ship.ai;
@@ -1566,6 +1574,7 @@ function turretQuarry(ship, sim, dt) {
   if (!sim.player.unseen) nearer(sim.player);
   for (const w of sim.wing) nearer(w);
   for (const f of sim.freighters) nearer(f);
+  nearer(sim.station);
   for (const e of sim.enemies) if (!e.fenced && !e.mount) nearer(e);
   ai.quarry = best;
 }

@@ -35,13 +35,14 @@ function holderText({ kind, sides }) {
  * Who holds a card's sector and its mix (see sectormix.js), as its lines: a solo sector's holder and SOLO (kind
  * 'territory'); a squadron's holder, attack or defence (kind 'squadron'), and its wing: in a defence with who attacks
  * your space (kind 'attacker', a threat), in an attack on its own (kind 'wing', your allies); an objective's holder and
- * kind (kind 'objective'), and its wing guarding the convoy when it brings one (kind 'wing'); and your side's capital
+ * kind (kind 'objective'), and its wing guarding its charge (an escort's convoy, a defend's station) when it brings
+ * one (kind 'wing'); and your side's capital
  * when it is there (kind 'yourcapital', see yourcapital.js).
  */
 function holderLines(territory, mix) {
   if (isObjective(mix)) {
     const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind.toUpperCase()}` };
-    return mix.wing > 0 ? [kind, { kind: 'wing', text: `${mix.wing} WINGMEN GUARD THE CONVOY` }] : [kind];
+    return mix.wing > 0 ? [kind, { kind: 'wing', text: `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}` }] : [kind];
   }
   if (!isSquadron(mix)) return [{ kind: 'territory', text: `${holderText(territory)} · SOLO` }];
   const defence = mix.role === 'defence';
@@ -55,10 +56,16 @@ function holderLines(territory, mix) {
   ];
 }
 
-/** What a card's sector ends in: its boss, a capital raid's ship, or an objective's stake (an escort's convoy and bonus). */
+/** What each objective's wing guards and puts at stake, as a card says it. */
+const CHARGE = { escort: 'CONVOY', defend: 'STATION' };
+
+/** What a card's sector ends in: its boss, a capital raid's ship, or an objective's stake (an escort's convoy or a defend's station, and its bonus). */
 function bossLine(card, sector) {
   if (card.capital) return { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` };
-  if (isObjective(card.mix)) return { kind: 'stake', text: `${CONVOY_SIZE} FREIGHTERS · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
+  if (isObjective(card.mix)) {
+    const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
+    return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
+  }
   return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` };
 }
 

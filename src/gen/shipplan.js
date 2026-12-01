@@ -44,6 +44,7 @@ export const ROLE_RADIUS = {
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
   freighter: [9.5, 10.5], // the distress call's allied freighter
+  station: [44, 48], // your side's station in a defend sector (see sim/defend.js): about four freighters across
 };
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */
@@ -1543,6 +1544,132 @@ function freighterDesign(r) {
   return { design: stacked ? 'stacked' : 'flat', parts, engines, guns: [] };
 }
 
+// ---------- your side's station (see sim/defend.js) ----------
+
+/**
+ * A light turret of a station at `at`, facing out along unit `n`: a dark dome on its mount, a short barrel along `n`
+ * and a glowing eye. Pushed onto `parts`; returns its mount (`{ kind: 'turret', pos, up }`), which the world fires from.
+ */
+function stationTurret(parts, at, n) {
+  parts.push(part('turret', 'sphere', [0.11, 0.11, 0.11], at, { material: 'dark' }));
+  parts.push(strut('gun', at, at.map((v, i) => v + n[i] * 0.12), 0.025, { material: 'dark' }));
+  parts.push(part('eye', 'sphere', [0.03, 0.03, 0.03], at.map((v, i) => v + n[i] * 0.05), { material: 'glow' }));
+  return { kind: 'turret', pos: at, up: n };
+}
+
+/** The unit vector from `v`. */
+const unit = (v) => {
+  const l = Math.hypot(...v);
+  return v.map((x) => x / l);
+};
+
+/**
+ * The Compact's station, in its kit's shape language (long, round and symmetrical, azure stripes, ring emitters): a
+ * tall round hub domed top and bottom, a habitat ring about it on four spokes, a docking spine out of each dome with a
+ * lit collar, ring emitters on the ring and a pair of solar wings on booms. Its six light turrets sit round the ring,
+ * by turns over and under it, each facing out and up or down. Hit by its boxes: the hub, the ring's eight sections,
+ * the spokes and the spines (a ship flies through between hub and ring).
+ */
+function compactStationDesign(r) {
+  const R = 0.85, tube = r.range(0.06, 0.075), H = r.range(1, 1.15);
+  const parts = [
+    part('hull', 'cylinder', [0.36, 0.36, H], [0, 0, 0], { rot: UPRIGHT, sides: 20 }),
+    part('dome', 'sphere', [0.36, 0.22, 0.36], [0, H / 2, 0]),
+    part('dome', 'sphere', [0.36, 0.22, 0.36], [0, -H / 2, 0]),
+    part('stripe', 'ring', [0.4, 0.4, 0.05], [0, H * 0.18, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('stripe', 'ring', [0.4, 0.4, 0.05], [0, -H * 0.18, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('belt', 'ring', [0.42, 0.42, 0.03], [0, 0, 0], { rot: UPRIGHT, material: 'glow' }),
+    part('ring', 'ring', [2 * R + 2 * tube, 2 * R + 2 * tube, 2 * tube], [0, 0, 0], { rot: UPRIGHT }),
+    part('stripe', 'ring', [2 * R, 2 * R, tube * 0.5], [0, tube * 0.75, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('spoke', 'box', [R - 0.18, 0.05, 0.07], [(R + 0.18) / 2, 0, 0], { mirror: true }),
+    part('spoke', 'box', [0.07, 0.05, R - 0.18], [0, 0, (R + 0.18) / 2]),
+    part('spoke', 'box', [0.07, 0.05, R - 0.18], [0, 0, -(R + 0.18) / 2]),
+  ];
+  const spine = r.range(0.22, 0.3);
+  for (const s of [1, -1]) {
+    const y = s * (H / 2 + 0.08 + spine / 2);
+    parts.push(part('spine', 'cylinder', [0.1, 0.1, spine], [0, y, 0], { rot: UPRIGHT, material: 'dark' }));
+    parts.push(part('collar', 'ring', [0.2, 0.2, 0.04], [0, y + s * spine / 2, 0], { rot: UPRIGHT, material: 'accent' }));
+    parts.push(part('lamp', 'sphere', [0.05, 0.05, 0.05], [0, y + s * (spine / 2 + 0.03), 0], { material: 'glow' }));
+  }
+  for (const a of [Math.PI / 4, (3 * Math.PI) / 4]) { // ring emitters on the ring's diagonals, standing across it
+    for (const s of [1, -1]) parts.push(part('emitter', 'ring', [0.16, 0.16, 0.03], [s * R * Math.cos(a), tube + 0.05, R * Math.sin(a)], { rot: UPRIGHT, material: 'glow' }));
+  }
+  const boom = r.range(0.12, 0.18), wing = r.range(0.26, 0.32), along = r.chance(0.5); // solar wings out past the ring, on one axis
+  const [bx, bz] = along ? [0, 1] : [1, 0];
+  for (const s of [1, -1]) {
+    const root = R + tube, mid = root + boom / 2, tip = root + boom;
+    parts.push(part('boom', 'box', [bx ? boom : 0.03, 0.03, bz ? boom : 0.03], [s * bx * mid, 0, s * bz * mid], { material: 'dark' }));
+    const c = tip + wing / 2, w = wing / 2, d = 0.13;
+    parts.push(plate('panel', bx
+      ? [[s * (c - w), -d], [s * (c + w), -d], [s * (c + w), d], [s * (c - w), d]]
+      : [[-d, s * (c - w)], [d, s * (c - w)], [d, s * (c + w)], [-d, s * (c + w)]], 0.015, 0, { material: 'glass' }));
+  }
+  const mounts = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3 + Math.PI / 6, side = k % 2 ? -1 : 1, out = [Math.cos(a), 0, Math.sin(a)];
+    mounts.push(stationTurret(parts, [R * out[0], side * (tube + 0.04), R * out[2]], unit([out[0] * 0.55, side, out[2] * 0.55])));
+  }
+  const boxes = [[0, 0, 0, 0.18, H / 2 + 0.1, 0.18]];
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    boxes.push([R * Math.cos(a), 0, R * Math.sin(a), R * Math.tan(Math.PI / 8) + 0.02, tube, tube, Math.PI / 2 - a]);
+  }
+  boxes.push([(R + 0.18) / 2, 0, 0, (R - 0.18) / 2, 0.03, 0.04], [-(R + 0.18) / 2, 0, 0, (R - 0.18) / 2, 0.03, 0.04]);
+  boxes.push([0, 0, (R + 0.18) / 2, 0.04, 0.03, (R - 0.18) / 2], [0, 0, -(R + 0.18) / 2, 0.04, 0.03, (R - 0.18) / 2]);
+  for (const s of [1, -1]) boxes.push([0, s * (H / 2 + 0.08 + spine / 2), 0, 0.05, spine / 2 + 0.04, 0.05]);
+  return { design: along ? 'compact-long' : 'compact-wide', parts, engines: [], guns: [], boxes, mounts };
+}
+
+/**
+ * The Hegemony's station, in its kit's shape language (angular, layered armour, terraced decks trimmed in bronze,
+ * forward prongs): a square armoured keep under two terraced decks, four armoured arms out from it in a cross, each
+ * ending in a blockhouse with a bronze lip and a square frame emitter, and a spire of prongs on top. Its eight light
+ * turrets sit on the blockhouses, over and under each, facing out and up or down. Hit by its boxes: the keep, the decks,
+ * the arms and the blockhouses.
+ */
+function hegemonyStationDesign(r) {
+  const C = r.range(0.28, 0.32), K = r.range(0.42, 0.5), A = 0.86, T = 0.12;
+  const parts = [
+    part('hull', 'chamfer', [2 * C, 2 * K, 2 * C], [0, 0, 0]),
+    part('deck', 'chamfer', [2 * C + 0.3, 0.14, 2 * C + 0.3], [0, K * 0.45, 0]),
+    part('panel', 'box', [2 * C + 0.32, 0.03, 2 * C + 0.32], [0, K * 0.45 + 0.07, 0], { material: 'accent' }),
+    part('deck', 'chamfer', [2 * C + 0.16, 0.12, 2 * C + 0.16], [0, -K * 0.5, 0]),
+    part('panel', 'box', [2 * C + 0.18, 0.03, 2 * C + 0.18], [0, -K * 0.5 - 0.06, 0], { material: 'accent' }),
+    part('tower', 'chamfer', [C * 1.1, 0.22, C * 1.1], [0, K + 0.11 - SINK, 0], { taper: [0.8, 1] }),
+    part('arm', 'chamfer', [2 * A, T, 0.2], [0, 0, 0]),
+    part('arm', 'chamfer', [0.2, T, 2 * A], [0, 0, 0]),
+    part('armour', 'chamfer', [2 * A - 0.3, T * 0.6, 0.26], [0, T * 0.6, 0], { material: 'dark' }),
+    part('armour', 'chamfer', [0.26, T * 0.6, 2 * A - 0.3], [0, T * 0.6, 0], { material: 'dark' }),
+  ];
+  const prongs = r.int(2, 3), spire = r.range(0.3, 0.42);
+  for (let k = 0; k < prongs; k++) {
+    const a = (k * 2 * Math.PI) / prongs, x = prongs === 1 ? 0 : 0.08 * Math.cos(a), z = 0.08 * Math.sin(a);
+    parts.push(part('prong', 'chamfer', [0.06, spire, 0.06], [x, K + 0.22 + spire / 2, z], { taper: [0.4, 0.4], material: k === 0 ? 'accent' : 'body' }));
+  }
+  const mounts = [], ends = [[A, 0], [-A, 0], [0, A], [0, -A]], B = r.range(0.13, 0.16);
+  for (const [x, z] of ends) {
+    const out = unit([x, 0, z]);
+    parts.push(part('block', 'chamfer', [2 * B, 2.2 * B, 2 * B], [x, 0, z]));
+    parts.push(part('panel', 'box', [2 * B + 0.04, 0.03, 2 * B + 0.04], [x, 1.1 * B, z], { material: 'accent' }));
+    const face = [x + out[0] * (B + 0.005), 0, z + out[2] * (B + 0.005)], d = B * 1.3, bar = 0.025;
+    const across = out[0] !== 0 ? [0.01, d, d] : [d, d, 0.01]; // a square frame emitter on its outer face, lit inside
+    parts.push(part('emitter', 'box', across, face, { material: 'accent' }));
+    parts.push(part('emitter', 'box', across.map((v) => (v === d ? d - 2 * bar : v * 1.5)), face, { material: 'glow' }));
+    for (const s of [1, -1]) mounts.push(stationTurret(parts, [x, s * (1.1 * B + 0.05), z], unit([out[0] * 0.6, s, out[2] * 0.6])));
+  }
+  const boxes = [
+    [0, 0, 0, C, K, C],
+    [0, K * 0.45, 0, C + 0.15, 0.07, C + 0.15], [0, -K * 0.5, 0, C + 0.08, 0.06, C + 0.08],
+    [0, 0, 0, A, T, 0.13], [0, 0, 0, 0.13, T, A],
+    ...ends.map(([x, z]) => [x, 0, z, B, 1.1 * B, B]),
+  ];
+  return { design: prongs === 3 ? 'hegemony-spired' : 'hegemony-twin', parts, engines: [], guns: [], boxes, mounts };
+}
+
+/** Your side's station (see sim/defend.js): `side`'s design (the Compact's or the Hegemony's), sized as a station. */
+export const planStation = (rng, side) => finishPlan(rng, 'station', (side === 'hegemony' ? hegemonyStationDesign : compactStationDesign)(rng));
+
 // ---------- the ringfort and its parts ----------
 
 const RING_SECTIONS = 20;            // a ring's band is this many straight sections round it…
@@ -2272,6 +2399,7 @@ const DESIGNS = {
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
+  station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
   scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)

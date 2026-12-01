@@ -1153,6 +1153,39 @@ it), and add new deferred findings here in the PR that defers them.
   the sector clears with them out. The wingman's `attacker` (the id that last hit it) shares the name; renaming one
   would keep them apart.
 
+## Objective sectors, PR 2 (defend)
+
+- **The harness's station numbers are measured in the sim, not exact** (`tests/curvekit.js`): `STATION_LANDED` (its
+  turrets' landed bolts a second, the pilot holding still beside it) and `STATION_BESIDE` (how many ships beside you
+  it counts as for the quarry share). Both move with the attackers' paths and the station's shape; re-measure when
+  either changes (the scripts: a defend with no wing, five seeds, sectors 4, 8 and 12, both sides).
+- **The Compact's gunned floor in a defend holds by 0.002** (0.902 against 0.9), as the escort's did by 0.006. The
+  next change to Hegemony waves, the Compact's station or the wing's numbers must re-measure.
+- **The campaign's pace is near its band's top** (`tests/warpace.test.js`): a mean of 9.93 runs a campaign against
+  the band's 10, after defend's share came out of solo's. The next special kind (intercept, PR 3) moves it again; a
+  re-tune of the war's push, not the band, is the lever.
+- **The defend card's icon is the escort's convoy vee** (`route.js ICONS.objective`): one icon for every objective
+  line. A station icon (and intercept's) would tell them apart at a glance.
+- **An idle player with a wing of two wins about one defend in four** (11 of 48 runs, sectors 4, 8 and 12 × seeds 1
+  to 8 × both sides; 4 of 24 in the test's sample). Most of it is the station's own turrets and the wing near the
+  middle of the band; the levers are `STATION_GUARD` (the wing's guard reach), `QUARRY_STATION`, or the station's
+  hull.
+- **The defend's anti-goals are measured with the escort's stand-in defender** (the attacker nearest the station
+  takes half the model pilot's damage a second), not a flying pilot.
+- **Named pilots never fly a defend's attacks**, as with an escort: the attacks are planned by `defend.js planDefend`,
+  not seated (`seatPilots`). Whether a rival's named pilot should lead an attack on your station is the war
+  design's call.
+- **The station has no Encounters entry** (the coordinator's guidance for the parallel Encounters tab: it is a
+  structure of your side's, not an enemy). If the owner wants your side's structures in the codex, the capitals'
+  entries are the pattern.
+- **`stepCover` keys a turret's line of fire to capitals only** (`capitalEntry`): a station's turret never checks
+  its own hull in the way. Its mounts face outward (`up`) inside the cone, so none was seen firing through it;
+  check in the browser.
+- **The station is not a solid hull** (`world.js solidHulls`, a capital's): your shots and your wing's pass through
+  it (it is your side's, see `passedBy`), and the attackers do not steer round it as NPCs do round a capital, though
+  every ship is pushed out of it (`collideTerrain`) and the wing flies round its reach (`wing.js bulk`). Making it
+  solid needs the shot rules to land the attackers' fire on it rather than stop it; a design call for the browser.
+
 ## Capital ships, PR 4 (your side's capital in squadron sectors)
 
 - **The bay guns are not drawn.** Each bay's mouth fires the cover's bolts from a gun the model of the capital does

@@ -76,6 +76,15 @@ test("an escort's card says so, its wing guarding the convoy, and what is at sta
   ]);
 });
 
+test("a defend's card says so in your space, its wing guarding the station, and the station at stake in place of a boss", () => {
+  assert.deepEqual(cardLines(card(0, { territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'defend', wing: 2 } }), 6), [
+    { kind: 'objective', text: 'YOUR SPACE · DEFEND' },
+    { kind: 'wing', text: '2 WINGMEN GUARD THE STATION' },
+    { kind: 'environment', text: 'NEBULA' },
+    { kind: 'stake', text: `THE STATION · ${scoreText(objectiveBonus(6))} CREDITS AT STAKE` },
+  ]);
+});
+
 test("the warp shop's wallet line reads the total, the bank and what this run has earned, a run in the red with a minus", () => {
   assert.equal(walletText({ bank: 2100, run: 1140, total: 3240 }), 'CREDITS 3,240 · BANK 2,100 + THIS RUN 1,140');
   assert.equal(walletText({ bank: 2100, run: -300, total: 1800 }), 'CREDITS 1,800 · BANK 2,100 + THIS RUN −300');

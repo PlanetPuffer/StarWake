@@ -8,6 +8,7 @@ import {
   ATTACK_SWING, MIX_FROM, ORDINARY_REACH, SECTOR_MIX, SOLO, SPECIAL_KINDS, SQUADRON_SWING, SQUADRON_WING, drawMix, mixOdds, runShare,
 } from '../src/sim/sectormix.js';
 import { drawTerritory } from '../src/sim/territory.js';
+import { isObjective } from '../src/sim/objectives.js';
 import { advanceRun, createRun, routeCards } from '../src/sim/run.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { LINE_END } from '../src/sim/campaign.js';
@@ -16,7 +17,7 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 test("the owner's shares: solo 40%, squadron 30%, the rest 30%, held for kinds that are not on the route yet", () => {
   assert.deepEqual(SECTOR_MIX, { solo: 0.4, squadron: 0.3, special: 0.3 });
-  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort'], 'escort the only special kind yet (see objectives.test.js)');
+  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend'], 'escort and defend the special kinds yet (see objectives.test.js)');
   assert.equal(MIX_FROM, 3, 'sectors 1 and 2 are solo');
 });
 
@@ -73,10 +74,10 @@ test('sectors 1 and 2 are solo, and an unaligned pilot gets solo sectors only', 
   for (const sector of [1, 5, 12]) for (const line of [-LINE_END, 0, LINE_END]) assert.ok(mixes(null, sector, line).every((m) => m === SOLO));
 });
 
-test('a squadron is an attack or a defence, with a wing of two to four; the rest escort or solo, solo taking the share unclaimed', () => {
+test('a squadron is an attack or a defence, with a wing of two to four; the rest escort, defend or solo, solo taking the share unclaimed', () => {
   const all = mixes('compact', 6);
   const squadrons = all.filter((m) => m.kind === 'squadron');
-  assert.deepEqual([...new Set(all.map((m) => m.kind))].sort(), ['escort', 'solo', 'squadron']);
+  assert.deepEqual([...new Set(all.map((m) => m.kind))].sort(), ['defend', 'escort', 'solo', 'squadron']);
   assert.ok(Math.abs(squadrons.length / all.length - mixOdds(0).squadron) < 0.03, `squadron ${squadrons.length / all.length}`);
   assert.deepEqual([...new Set(squadrons.map((m) => m.role))].sort(), ['attack', 'defence']);
   assert.deepEqual([...new Set(squadrons.map((m) => m.wing))].sort(), [2, 3, 4]);
@@ -85,12 +86,12 @@ test('a squadron is an attack or a defence, with a wing of two to four; the rest
   assert.ok(Math.abs(attacks(80) - mixOdds(80).attack) < 0.04 && Math.abs(attacks(-80) - mixOdds(-80).attack) < 0.04);
 });
 
-test('a defence is fought in your space against your rival; an attack in the rival\'s space; a solo sector never in yours', () => {
+test('a defence (and a defend) is fought in your space against your rival; an attack in the rival\'s space; a solo sector never in yours', () => {
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
     for (let seed = 0; seed < 600; seed++) {
       const mix = drawMix(createRng(seed).fork('mix'), side, 8, 0);
       const t = drawTerritory(createRng(seed), side, 8, mix);
-      if (mix.role === 'defence') assert.deepEqual(t, { kind: 'yours', sides: [rival] });
+      if (mix.role === 'defence' || mix.kind === 'defend') assert.deepEqual(t, { kind: 'yours', sides: [rival] });
       else if (mix.role === 'attack') assert.deepEqual(t, { kind: 'rival', sides: [rival] });
       else assert.notEqual(t.kind, 'yours');
     }
@@ -103,23 +104,23 @@ test("each card's mix is drawn on its own stream, from the run seed, the sector 
     const stream = createRng(hashSeed(seed, 'sector mix', 6, '0.1.0.1'));
     for (const card of routeCards(run)) {
       const drawn = drawMix(stream, 'compact', 6, 30), { capital, ...mix } = card.mix; // your capital beside it, on a stream of its own (see yourcapital.test.js)
-      // An escort the card rules turn away (see objectives.js objectiveCard and run.js) falls back to solo.
-      assert.deepEqual(mix, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn, `seed ${seed} card ${card.index}`);
+      // An objective the card rules turn away (see objectives.js objectiveCard and run.js) falls back to solo.
+      assert.deepEqual(mix, isObjective(drawn) && card.mix === SOLO ? SOLO : drawn, `seed ${seed} card ${card.index}`);
     }
   }
   assert.equal(createRun(4, [], 'wayfarer', 'compact', {}, 0).mix, SOLO, 'sector 1 is solo');
 });
 
 // The model: runs of ordinary length (reaching sector 4 to 10, evenly), a card picked at random at each warp over the
-// real routeCards, each sector counted by its mix. Escort takes its part of the special share (less what its card
-// rules leave to solo: see objectives.test.js); solo has the rest of it.
+// real routeCards, each sector counted by its mix. Escort and defend take their parts of the special share (less what
+// their card rules leave to solo: see objectives.test.js); solo has the rest of it.
 const sim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, mission: null,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 } };
 
 function measure(side, line, runs = 800) {
   const rng = createRng(hashSeed(7, 'mix model', line));
-  const count = { solo: 0, attack: 0, defence: 0, escort: 0 };
+  const count = { solo: 0, attack: 0, defence: 0, escort: 0, defend: 0 };
   let sectors = 0;
   for (let r = 0; r < runs; r++) {
     let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, line);
@@ -133,20 +134,21 @@ function measure(side, line, runs = 800) {
   }
   return {
     solo: count.solo / sectors, squadron: (count.attack + count.defence) / sectors, attack: count.attack / sectors, defence: count.defence / sectors,
-    escort: count.escort / sectors,
+    escort: count.escort / sectors, defend: count.defend / sectors,
   };
 }
 
-test('measured over runs of ordinary length: about 30% squadron at the middle, the rest solo and escort, the war shifting it at either end', (t) => {
+test('measured over runs of ordinary length: about 30% squadron at the middle, the rest solo, escort and defend, the war shifting it at either end', (t) => {
   for (const side of ['compact', 'hegemony']) {
     const at = Object.fromEntries([-(LINE_END - 1), 0, LINE_END - 1].map((line) => [line, measure(side, line)]));
     for (const [line, m] of Object.entries(at)) {
-      t.diagnostic(`${side}, line ${line}: solo ${(m.solo * 100).toFixed(1)}%, squadron ${(m.squadron * 100).toFixed(1)}% (attack ${(m.attack * 100).toFixed(1)}%, defence ${(m.defence * 100).toFixed(1)}%), escort ${(m.escort * 100).toFixed(1)}%`);
+      t.diagnostic(`${side}, line ${line}: solo ${(m.solo * 100).toFixed(1)}%, squadron ${(m.squadron * 100).toFixed(1)}% (attack ${(m.attack * 100).toFixed(1)}%, defence ${(m.defence * 100).toFixed(1)}%), escort ${(m.escort * 100).toFixed(1)}%, defend ${(m.defend * 100).toFixed(1)}%`);
     }
     const mid = at[0];
     assert.ok(Math.abs(mid.squadron - SECTOR_MIX.squadron) < 0.02, `squadron ${mid.squadron}`);
-    assert.ok(Math.abs(mid.solo + mid.escort - (SECTOR_MIX.solo + SECTOR_MIX.special)) < 0.02, `solo ${mid.solo} and escort ${mid.escort}`);
+    assert.ok(Math.abs(mid.solo + mid.escort + mid.defend - (SECTOR_MIX.solo + SECTOR_MIX.special)) < 0.02, `solo ${mid.solo}, escort ${mid.escort} and defend ${mid.defend}`);
     assert.ok(mid.escort > 0.02, `escort ${mid.escort}`);
+    assert.ok(mid.defend > 0.02, `defend ${mid.defend}`);
     assert.ok(Math.abs(mid.attack - mid.defence) < 0.02, 'as many attacks as defences at the middle');
     for (const end of [-(LINE_END - 1), LINE_END - 1]) {
       const m = at[end];

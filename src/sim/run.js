@@ -12,7 +12,7 @@ import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
-import { BORDER_FROM, bloomHeld, bloomIn, drawTerritory } from './territory.js';
+import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, territoryFor } from './territory.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
@@ -60,6 +60,9 @@ const descentBiome = (seed, sector, territory) => {
   return plan.planets[plan.descent].type;
 };
 
+/** A drawn card's territory as a solo sector from the same draw (see territoryFor), kept off the card the route returns. */
+const SOLO_AT = Symbol('solo territory');
+
 /**
  * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
  * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
@@ -105,12 +108,13 @@ export function routeCards(run, perks = NO_PERKS) {
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
     const drawnMix = drawMix(mixes, run.side, k, run.war.line ?? 0);
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
-    const territory = drawTerritory(territories, run.side, k, mix);
+    const draw = drawSlot(territories, run.side), territory = territoryFor(draw, run.side, k, mix);
     const capital = raidCard(raids, { k, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
+    const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
-      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, territory) : null, boss: rng.pick(bosses),
-      twist: capital ? null : twist, mix, territory, capital,
+      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory) : null, // an objective is never a planet's: such a card falls back to solo
+      boss: rng.pick(bosses), twist: capital ? null : twist, mix, territory, capital, [SOLO_AT]: solo,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
@@ -121,16 +125,17 @@ export function routeCards(run, perks = NO_PERKS) {
 /**
  * `cards` (sector `k`'s, drawn for `run`) with the objective sectors' card rules applied (see objectives.js): a card
  * whose mix is an objective's keeps it only where objectiveCard allows it and no card before it in the draw holds one
- * (at most one a draw, so one can always be avoided), and then has no twist; any other falls back to solo. A capital
+ * (at most one a draw, so one can always be avoided), and then has no twist; any other falls back to solo, in the slot
+ * the map drew for it (so a defend turned away is never a solo sector in your space). A capital
  * raid's card is solo already (a raid is a solo sector). Draws nothing.
  */
 function keepObjectives(run, k, cards) {
   let held = false;
-  return cards.map((card) => {
+  return cards.map(({ [SOLO_AT]: solo, ...card }) => {
     if (!isObjective(card.mix)) return card;
     const keep = !held && objectiveCard(card.mix, { k, planet: card.planet, territory: card.territory, after: run.mix });
     held ||= keep;
-    return keep ? { ...card, twist: null } : { ...card, mix: SOLO };
+    return keep ? { ...card, twist: null } : { ...card, mix: SOLO, territory: solo };
   });
 }
 
@@ -144,10 +149,11 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const planet = allowed && rng.chance(PLANET_ODDS);
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
   const boss = rng.pick(bosses), drawnMix = drawMix(rng, run.side, k, run.war.line ?? 0);
-  const territory = drawTerritory(rng, run.side, k, drawnMix);
+  const draw = drawSlot(rng, run.side), territory = territoryFor(draw, run.side, k, drawnMix);
   return {
     index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss, twist,
     mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, // never a capital raid's
+    [SOLO_AT]: territoryFor(draw, run.side, k, SOLO),
   };
 }
 

@@ -19,10 +19,10 @@ export const SECTOR_MIX = Object.freeze({ solo: 0.4, squadron: 0.3, special: 0.3
  * The special kinds on the route, each `[id, share, wingOdds, wing]`: its share of a run (as SECTOR_MIX's), out of
  * SECTOR_MIX.special, which they never sum past, the odds its card brings a wing of your side's, and how many. A kind
  * claims its part by adding its entry here: its sectors are drawn from the odds solo held for it, and no other card's
- * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js); defend, intercept, capital raids
- * and fleet battles add theirs.
+ * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js), then defend (PR 2), after it so
+ * no escort's draw moves; intercept, capital raids and fleet battles add theirs.
  */
-export const SPECIAL_KINDS = Object.freeze([Object.freeze(['escort', OBJECTIVES.escort.share, OBJECTIVES.escort.wingOdds, OBJECTIVES.escort.wing])]);
+export const SPECIAL_KINDS = Object.freeze(['escort', 'defend'].map((id) => Object.freeze([id, OBJECTIVES[id].share, OBJECTIVES[id].wingOdds, OBJECTIVES[id].wing])));
 
 /** Sectors before this are solo, so a run opens simply. */
 export const MIX_FROM = 3;

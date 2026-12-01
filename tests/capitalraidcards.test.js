@@ -33,7 +33,7 @@ test(`a raid card is a rival's solo space held by a side with a capital, from se
   const met = { compact: new Set(), hegemony: new Set(), null: new Set() };
   for (const side of ['compact', 'hegemony', null]) {
     for (let k = 2; k <= 12; k++) {
-      const draws = cardsAt(side, k, { seeds: 120 });
+      const draws = cardsAt(side, k); // over the default seeds: at 120 a sector's share is a handful of raids, and noise (a defend's cards took 0.6% more of them)
       const cards = draws.flat(), raids = cards.filter((c) => c.capital);
       for (const c of raids) {
         const [holder] = c.territory.sides;
