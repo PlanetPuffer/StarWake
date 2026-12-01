@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, routeCards } from '../src/sim/run.js';
 import { createRng, hashSeed } from '../src/core/rng.js';
-import { CAPITAL_FIELD, MAX_FIELD_ROOM, SQUADRON_FIELD, drawMix, fieldRoom, waveScale } from '../src/sim/sectormix.js';
+import { CAPITAL_FIELD, MAX_FIELD_ROOM, SOLO, SQUADRON_FIELD, drawMix, fieldRoom, waveScale } from '../src/sim/sectormix.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { YOUR_CAPITAL_ODDS, capitalOf, yourCapital } from '../src/sim/yourcapital.js';
 import { cardLines } from '../src/ui/routemodel.js';
@@ -64,8 +64,9 @@ test("the capital's draw moves nothing else on a card: its mix is the sector mix
     const run = { ...createRun(seed, [], 'wayfarer', 'compact'), sector: 6 };
     const mixes = createRng(hashSeed(run.seed, 'sector mix', 7, run.route.join('.')));
     for (const card of routeCards(run)) {
-      const { capital, ...rest } = card.mix;
-      assert.deepEqual(rest, drawMix(mixes, 'compact', 7, 0));
+      const { capital, ...rest } = card.mix, drawn = drawMix(mixes, 'compact', 7, 0);
+      // An escort the card rules turn away (see objectives.js objectiveCard and run.js) falls back to solo.
+      assert.deepEqual(rest, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn);
       if (capital === undefined) continue;
       assert.equal(capital, 'meridian');
     }
