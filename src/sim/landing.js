@@ -345,12 +345,11 @@ export function approachOf(sim) {
     const rel = _c.copy(p.flight.velocity).sub(cap.flight.velocity), speed = rel.length();
     if (speed < 1e-6) continue;
     cap.plan.bays.forEach((bay, i) => {
-      if (!bayOpen(cap, i)) return;
       const out = outside(bay, toLocal(cap, p.flight.position, _a));
       if (out <= 0) return;
       const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), reachOut(bay)), new Vector3());
       const distance = mouth.distanceTo(p.flight.position);
-      if (distance > APPROACH_RANGE) return;
+      if (distance > APPROACH_RANGE || !bayOpen(cap, i)) return; // its parts looked through last: a capital has dozens
       const angle = aimsInto(cap, bay, _a, rel, out) ? 0 : rel.angleTo(_d.copy(mouth).sub(p.flight.position));
       if (angle > bestAngle) return;
       bestAngle = angle;

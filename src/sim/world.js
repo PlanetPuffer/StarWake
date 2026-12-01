@@ -44,6 +44,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
+import { eachMet, foeIndex } from './broadphase.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
@@ -6227,7 +6228,7 @@ export function createSim({
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
-      const bay = cap.plan.bays.find((b, i) => bayOpen(cap, i) && mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel));
+      const bay = cap.plan.bays.find((b, i) => mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {
         emit({ type: 'bayRefused', capital: cap.id });
@@ -6679,17 +6680,40 @@ export function createSim({
   /** Your fire stopping on capital `cap`'s hull at `at` strikes its exposed core (see capitalfight.js strikeCore), unless the capital is your side's. */
   const strikeFoeCore = (cap, at, damage) => hostile(cap.side, player.side) && strikeCore(cap, at, damage, player.id, emit);
 
-  const _foeLists = new Map(); // collideBolts' foe lists, by owner and side
+  /**
+   * The foes a shot of `owner`'s for `side` meets (see foesOf), indexed for shots (see broadphase.js): listed once a
+   * step for each owner and side, for the bolts and then the ordnance, rather than once a shot, as a fleet battle's
+   * turrets fill the sky with bolts (nothing flies between the two). A ship a shot kills stays listed, passed over as
+   * dead; one that joins (the enemies or the wing grow) lists them afresh. The bolts start the step's lists.
+   */
+  const _foeLists = []; // { owner, side, index }
+  let _foesFrom = -1, _wingFrom = -1;
+  function foesFor(owner, side) {
+    if (sim.enemies.length !== _foesFrom || sim.wing.length !== _wingFrom) {
+      _foeLists.length = 0;
+      _foesFrom = sim.enemies.length;
+      _wingFrom = sim.wing.length;
+    }
+    const by = owner === 'enemy' ? side : null; // only an enemy's foes are its side's
+    for (const l of _foeLists) if (l.owner === owner && l.side === by) return l.index;
+    const index = foeIndex(foesOf(owner, by));
+    _foeLists.push({ owner, side: by, index });
+    return index;
+  }
+
+  // The bolt being collided, where it stops, and the ships it meets before that, nearest first (see metBolt).
+  let _bolt = null, _boltStop = Infinity, _hitN = 0;
+  /** A bolt meets `ship` at `t`: kept in order, nearest first, if before what stops it and not a body it has hit. */
+  const metBolt = (ship, t) => {
+    if (t >= _boltStop || _bolt.hits.includes(oneBody(ship).id)) return false;
+    let i = _hitN++;
+    for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
+    _hitTs[i] = t; _hitShips[i] = ship;
+    return false;
+  };
+
   function collideBolts() {
-    // Each shooter's foes (see foesOf), listed once a step for each owner and side rather than once a bolt: a fleet
-    // battle's turrets fill the sky with bolts. A ship a bolt kills stays listed, passed over as dead.
-    _foeLists.clear();
-    const foesFor = (owner, side) => {
-      const k = `${owner}:${side}`;
-      let list = _foeLists.get(k);
-      if (!list) _foeLists.set(k, list = foesOf(owner, side));
-      return list;
-    };
+    _foeLists.length = 0;
     _hostile.length = 0;
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak' && o.kind !== 'blade') _hostile.push(o); }); // a blade is steel: shots don't stop it
     _flung.length = 0;
@@ -6733,16 +6757,11 @@ export function createSim({
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
-      const targets = foesFor(b.owner, b.side);
-      let n = 0;
-      for (const ship of targets) {
-        if (!ship.alive) continue;
-        const t = shipHit(ship, b.prev, b.pos, b.radius, HIT_SCALE);
-        if (t === null || t >= stopT || b.hits.includes(oneBody(ship).id)) continue;
-        let i = n++;
-        for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
-        _hitTs[i] = t; _hitShips[i] = ship;
-      }
+      _bolt = b;
+      _boltStop = stopT;
+      _hitN = 0;
+      eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.radius, HIT_SCALE, metBolt);
+      const n = _hitN;
       for (let i = 0; i < n; i++) {
         const ship = _hitShips[i];
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
@@ -7643,6 +7662,23 @@ export function createSim({
    * bursts where its life ends, at the point it was lobbed for (see lobShell). A shell of either kind or a lob goes
    * off wherever it stops, on a foe, a dome or the scenery (see goesOff).
    */
+  // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).
+  let _shot = null, _shotStop = null, _shotDone = false;
+  /** Ordnance meets foe `e` at `t`, before any dome: it goes off there, or (a goesOff kind) its fuse says. */
+  const metOrdnance = (e, t) => {
+    const o = _shot;
+    if (_shotStop !== null && t >= _shotStop) return false;
+    _shotDone = true;
+    _v.copy(o.prev).lerp(o.pos, t);
+    if (goesOff(o, _v)) return true;
+    emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
+    sim.ordnance.kill(o);
+    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
+    hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
+    breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
+    return true;
+  };
+
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'egg') return; // an ovarch's egg drifts until it hatches or is shot
@@ -7664,18 +7700,13 @@ export function createSim({
         sim.ordnance.kill(o);
         return;
       }
-      for (const e of o.kind === 'shell' ? NONE : foesOf(o.owner, o.side)) { // a mortar's shell flies over every ship
-        if (!e.alive) continue;
-        const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
-        if (t === null || (td !== null && t >= td)) continue;
-        _v.copy(o.prev).lerp(o.pos, t);
-        if (goesOff(o, _v)) return;
-        emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
-        sim.ordnance.kill(o);
-        const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
-        hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
-        breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
-        return;
+      if (o.kind !== 'shell') { // a mortar's shell flies over every ship
+        _shot = o;
+        _shotStop = td;
+        _shotDone = false;
+        if (o.kind === 'missile') eachMet(foesFor(o.owner, o.side), o.prev, o.pos, MISSILE_FUSE, 1, metOrdnance);
+        else eachMet(foesFor(o.owner, o.side), o.prev, o.pos, o.fuse, HIT_SCALE, metOrdnance);
+        if (_shotDone) return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {

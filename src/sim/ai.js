@@ -689,22 +689,27 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
-  const obstacles = _near.concat(sim.bodies, also);
-  for (const o of obstacles) {
-    if (o.alive === false) continue;
-    _b.copy(o.pos).sub(pos);
-    const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
-    _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
-    _b.copy(_a).sub(o.pos);
-    const clearance = o.radius + ship.radius + AVOID_MARGIN;
-    const d = _b.length();
-    if (d >= clearance) continue;
-    if (d < 1e-6) upOf(ship.flight.quaternion, _b);
-    else _b.divideScalar(d);
-    out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
-  }
+  for (const o of _near) push(ship, o, out);
+  for (const o of sim.bodies) push(ship, o, out);
+  for (const o of also) push(ship, o, out);
   for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
+}
+
+/** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
+function push(ship, o, out) {
+  if (o.alive === false) return;
+  const pos = ship.flight.position, vel = ship.flight.velocity;
+  _b.copy(o.pos).sub(pos);
+  const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
+  _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
+  _b.copy(_a).sub(o.pos);
+  const clearance = o.radius + ship.radius + AVOID_MARGIN;
+  const d = _b.length();
+  if (d >= clearance) return;
+  if (d < 1e-6) upOf(ship.flight.quaternion, _b);
+  else _b.divideScalar(d);
+  out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
 }
 
 const NO_OBSTACLES = Object.freeze([]);
@@ -760,9 +765,10 @@ export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat
  */
 export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing', 'skimmer', 'rider']);
 /** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood, a ground hive's spore or an ovarch's shoal stays on you, as before). */
-export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
+export const hunts = (ship) => PREY_SET.has(ship.role) && !ship.fenced;
+const QUARRY_SET = new Set(QUARRY_ROLES), PREY_SET = new Set(PREY_ROLES); // looked up for every ship every step
 /** `ship` takes a quarry: a raider role of QUARRY_ROLES (fenced or not: see pickQuarry), or a creature that hunts. */
-const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
+const takesQuarry = (ship) => QUARRY_SET.has(ship.role) || hunts(ship);
 
 /**
  * What, other than you, `ship` goes for: a live decoy within its reach, for a raider role that takes a quarry (a

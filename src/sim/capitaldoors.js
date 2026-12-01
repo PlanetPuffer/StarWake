@@ -22,6 +22,7 @@ export function doorsHull(plan) {
   const hull = hullOf(plan), specs = plan.doors ?? [];
   const solids = specs.length ? hullOf({ solids: specs }).solids : [];
   hull.solids.push(...solids);
+  hull.clusters = null; // made again round the doors (see boss.js clustersOf)
   return { hull, doors: solids.map((solid) => ({ solid, swing: 0, hold: 0, jammed: false, inHull: true })) };
 }
 
@@ -63,5 +64,6 @@ export function stepDoors(cap, dt) {
 function setInHull(cap, d, inHull) {
   if (inHull) cap.hull.solids.push(d.solid);
   else cap.hull.solids.splice(cap.hull.solids.indexOf(d.solid), 1);
+  cap.hull.clusters = null; // made again (see boss.js clustersOf)
   d.inHull = inHull;
 }

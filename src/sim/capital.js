@@ -8,11 +8,12 @@
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { nearHull, shipHit, toLocal } from './boss.js';
+import { CLUSTER_SLACK, clustersOf, nearHull, shipHit, toLocal } from './boss.js';
 import { solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
 import { doorsHull } from './capitaldoors.js';
 import { CRIPPLED_ROLL, DRIFT_DRAG } from './capitalraid.js';
+import { work } from './work.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
@@ -28,6 +29,7 @@ const _mat = new Matrix4();
 const _n = new Vector3();
 const _at = new Vector3();
 const _end = new Vector3();
+const _nearLeaf = []; // hullAvoidance's: whether each of the hull's clusters is within a reach of the point
 const _dir = new Vector3();
 const _local = new Vector3();
 const _home = new Quaternion();
@@ -109,8 +111,16 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
     if (!nearHull(cap, _at, reach)) continue; // beyond its bounding box by a reach: no solid is within one
     toLocal(cap, _at, _local); // once a point, not once a solid
-    for (const s of cap.hull.solids) {
-      if (_local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
+    const { leaves, of } = clustersOf(cap.hull), solids = cap.hull.solids;
+    let near = 0;
+    for (let c = 0; c < leaves.length; c++) {
+      _nearLeaf[c] = _local.distanceTo(leaves[c].center) < reach + leaves[c].radius + CLUSTER_SLACK; // within a reach of its cluster's sphere
+      if (_nearLeaf[c]) near += leaves[c].solids.length;
+    }
+    work.solids += near;
+    for (let i = 0; i < solids.length; i++) { // in the hull's order, as the pushes add up
+      const s = solids[i];
+      if (!_nearLeaf[of[i]] || _local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
       const gap = solidOut(s, _local, _n);
       if (gap >= reach) continue;
       _n.applyQuaternion(cap.flight.quaternion);
