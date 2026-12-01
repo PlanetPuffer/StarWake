@@ -351,15 +351,17 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
     passes over its ships. A capital's parts lie together in the list as on the hull, so most chunks are missed. The
     foes of each owner and side are marked once a step and shared by the bolts and the missiles (`foesFor`; `foesOf`
     now builds its list from the same rules, `foesBefore`, `enemyFoe` and `foesAfter`, the last a rider's turned
-    wingmen). They are marked afresh when a ship changes sides (`regroup`), so a wingman a bolt frees from its rider is
-    yours again for the same step's missiles, as when each missile listed its own foes, and for its later bolts
-    (whose list, made once a step before, kept its old side: the one change of outcome, in a rare case). Order and results are exactly
-    the full test's (`tests/broadphase.test.js`). 1,263 sphere tests a step became 593.
+    wingmen). They are marked afresh when a ship changes sides (`regroup`), so a wingman a bolt frees from its rider
+    is yours again for the same step's missiles, as when each missile listed its own foes, and for its later bolts
+    (whose list, made once a step before, kept its old side: the one change of outcome, in a rare case). Order and
+    results are exactly the full test's (`tests/broadphase.test.js`). 1,263 sphere tests a step became 518 (in the
+    counted test's battle, after the rebase on the rider; 593 before it).
   - *A hull's solids in clusters* (`clustersOf` in `boss.js`): split in halves along their spread until no more than
     `CLUSTER_MOST` (6), each held in a sphere, made when first needed and again when a Bastion's door goes in or out
     of the hull. A path's entry (`shipHit`) and a fighter's push off the hull (`hullAvoidance`, which still adds its
     pushes in the hull's order, so its sum is the same to the last bit) skip a cluster whose sphere is out of reach.
-    About 400 hull spheres a step became 218.
+    186 hull spheres a step became 93 (counting a hull without clusters as one cluster; about 400 and 218 before the
+    rebase, in a busier stretch of the battle).
   - *The landing cue and boarding* look through a bay's parts last, after its geometry (they did it first, for every
     bay, every step).
   - *Turrets:* the sight line is checked before what a turret can see (the reverse cost a quarry lookup and a storm
@@ -369,19 +371,19 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
     without two temporary arrays.
 - **Tried and dropped:** smaller chunks (5 or 6: more chunk tests than they save) and larger ones (10 to 16: no
   better); clusters of 4 to 10 solids (6 is as good as any).
-- **Measured.** `npm run bench`, the battle timed last after every other bench sim: before 0.424 ms a step against
-  the prism's 0.235 (+81%; +71% and +78% in two more runs), after 0.330 against 0.234 (+41%; +38% and +35% in two
-  more). Rebased on the rider, on a busier machine, main and this branch taken in turn: main +74% twice, this branch
-  +38% and +48%. The battle alone in its own process: 0.205 → 0.159 ms (−22%). In `tests/fleetperf.test.js`, run alone: before
+- **Measured.** `npm run bench`, the battle timed last after every other bench sim: before 0.424 ms a step against the
+  prism's 0.235 (+81%; +71% and +78% in two more runs), after 0.330 against 0.234 (+41%; +38% and +35% in two more).
+  Rebased on the rider, on a busier machine, main and this branch taken in turn: main +74% twice, this branch +38% and
+  +48%. The battle alone in its own process: 0.205 → 0.159 ms (−22%). In `tests/fleetperf.test.js`, run alone: before
   1.20 times the prism's fight, after 1.02. The gap between the bench and the test is the JIT's: by the end of the
   bench the functions every sim shares (the step's loops, the hit tests) have seen every kind of ship, and a battle's
   hundred ships of a dozen kinds pay for that more than the prism's four.
 - **The budget (ruling).** The battle holds the owner's 15% run alone (1.02 times the prism's fight), but not in the
-  bench's last, JIT-worn measurement (+35 to +41%, halved by this pass), and no wall-clock margin holds in a loaded
+  bench's last, JIT-worn measurement (+35 to +48%, halved by this pass), and no wall-clock margin holds in a loaded
   full run: there the battle measured 1.4 to 3.7 times the prism's fight across three runs, even taking the best of
   three tries. So the suite no longer times the battle: PR 3's timed test and its `BATTLE_MARGIN` are gone, the
   counted test below guards the work this pass cut, and `npm run bench` reports the step against the 15% budget, which
-  it misses by the +35 to +41% above. What is left of the battle's own cost and what would remove it: the turrets'
+  it misses by the +35 to +48% above. What is left of the battle's own cost and what would remove it: the turrets'
   aiming, about 14% of a step (aiming the far capital's turrets at half rate when no ship is near them would halve it,
   but changes outcomes); the parts' share of the step's per-ship loops (97 parts through some ten loops, 10 to 15%:
   stepping a capital's parts as one, its passive bays, engines and emitters skipped, would remove most of it); the
@@ -390,14 +392,28 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
 - **Tests that load cannot move.** In a loaded full run PR 3's timed test measured the battle at 1.9 ms against the
   prism's 0.79 (2.4 times; 1.4 to 3.7 times in later runs) while it measures 1.02 alone: a battle's hundred ships'
   state suffers more from the other files' load than the prism's handful. So the battle's narrow phase is now counted,
-  not timed (as #171 did for the terrain, `tests/workkit.js`): a battle step tests no more than 800 spheres for its
-  shots (593 now, 1,263 before) and no more than 320 in its hulls (218 now, about 400 before), from
+  not timed (as #171 did for the terrain, `tests/workkit.js`): a battle step tests no more than 700 spheres for its
+  shots (518 now, 1,263 without the chunks) and no more than 130 in its hulls (93 now, 186 without the clusters), from
   `src/sim/work.js`'s counts. A sphere costs about 10 ns (a shot's) and 13 ns (a hull's), unloaded, against the
-  prism's 190 µs step, so the bounds hold the two under 4% and 2% of it (they were about 7% and 3%). The counted test
-  is the suite's only guard on the battle's cost: work it does not count (the AI's, the parts' loops) shows only in
-  the bench.
+  prism's 190 µs step, so the bounds hold the two under 3.7% and 0.9% of it (they were 6.6% and 1.3%), and undoing
+  either broad phase fails them. The counts live in the sim (`src/sim/work.js`, a few increments in the hit loops)
+  rather than outside it as `tests/workkit.js` counts reads: a sphere test reads nothing a wrapper could count. The
+  counted test is the suite's only guard on the battle's cost: work it does not count (the AI's, the parts' loops)
+  shows only in the bench.
 - **The capital raid's timed test** is capital ships PR 4's (it found the prism's fight timed through its lance and
   half its cooldown, a tenth of the cost, and times a beam boss only while its beam is up); not touched here. With
   that change applied to a copy, the battle measured 0.66 to 0.85 of the baseline in the runs tried, so a timed
   battle test could come back once it is on main (the backlog holds it).
 - **Not measured:** frame rate (no browser was used); `docs/verify-checklist.md` asks the owner to look with Shift+X.
+- **Review.** An independent review re-ran the two battles and the prism's fight against main, state hashed every
+  step: identical. Fixed from it:
+  - The hull bound no longer caught the clusters undone (320 against 186 without them, after the rebase). Both
+    bounds are now re-measured, and each fails with its broad phase undone.
+  - The counts in the docs and comments were stale.
+  - The rider test now also asserts that its missile met nothing, so it cannot pass with the missile taking the rider.
+  - The turret's early return no longer restates `quarry`'s rule: both use `goesFor`.
+  - A no-op cluster reset in `doorsHull` is gone.
+
+  Deferred to the backlog: `foesFor`'s cache is dropped by length. Dismissed, with the reasons above:
+  - the counters live in the sim, not outside it;
+  - the later-bolt change of outcome, which is deliberate.

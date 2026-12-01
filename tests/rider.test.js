@@ -339,9 +339,10 @@ test('a turned wingman freed by a bolt is yours again for the same step\'s missi
   strike(sim, rider, 1000); // the bolts collide first in a step: this frees the wingman
   const dir = w.flight.position.clone().sub(rider.flight.position).normalize();
   sim.ordnance.spawn({ kind: 'missile', pos: w.flight.position.clone().addScaledVector(dir, w.radius + 3), vel: dir.multiplyScalar(-600), damage: 50, life: 0.1, owner: 'player' });
-  run(sim, DT, () => across(sim, held));
+  const events = run(sim, DT, () => across(sim, held));
   assert.equal(rider.alive, false);
   assert.equal(w.side, 'compact');
+  assert.deepEqual(ofType(events, 'ordnanceHit'), [], 'the missile met nothing: the bolt took the rider, not the missile');
   assert.equal(w.dmg.hull + w.dmg.shield, before, 'the missile passed through your own wingman');
 });
 

@@ -874,7 +874,10 @@ function stepQuarry(ship, sim, dt) {
  * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest. One that may
  * not come for you (see comesForYou) rests at the start point instead, as every enemy does once you are dead.
  */
-export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : { position: sim.startPoint, velocity: sim.zero });
+export const quarry = (ship, sim) => goesFor(ship, sim) ?? { position: sim.startPoint, velocity: sim.zero };
+
+/** What `ship` goes for (see quarry), or null when it may go for nothing: one of your side's with no side quarry. */
+const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : null);
 
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
@@ -1534,9 +1537,8 @@ function lance(ship, sim, dt, pattern) {
  */
 function turret(ship, sim, dt) {
   if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
-  const w = sideQuarry(ship, sim);
-  if (!w && !comesForYou(ship, sim)) return HOLD; // your side's with no quarry: nothing it may aim at (see quarry, visible)
-  const t = w ? w.flight : target(sim);
+  const t = goesFor(ship, sim);
+  if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   return sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
 }
 

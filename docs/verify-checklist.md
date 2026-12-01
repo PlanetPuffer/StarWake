@@ -102,7 +102,7 @@ Shift+' a Reaver.
       red theirs) on their runs at the parts, your fleet's ships never bracketed as targets, the exposed core's glow,
       finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
       landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step, after
-      the performance pass: about the prism's fight run alone, +35 to +41% in `npm run bench`, down from
+      the performance pass: about the prism's fight run alone, +35 to +48% in `npm run bench`, down from
       1.2 times and +71 to +81% before it; see the spec's Built: the performance pass).
 - [ ] Does a battle feel like the game's biggest fight with six of a side out at once (`SIDE_CAP`), and does breaking
       the rival's parts visibly move the bars?

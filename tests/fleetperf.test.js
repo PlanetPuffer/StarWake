@@ -28,14 +28,14 @@ test(`a Meridian and a Bastion trading broadsides, and either breaking up, step 
 });
 
 // A battle's shots against their foes and its hulls' solids, counted (see the fleet battles design, Built: the
-// performance pass). Before the pass a battle step tested 1,263 spheres for its shots (every foe, about a hundred, for
-// each of its 23 or so bolts and missiles) and about 400 in its two hulls (every solid of one, 47 or 65, wherever a
-// path or a point came near it); with the foes in chunks and the solids in clusters it tests 593 and 218. Each sphere
-// costs about 10 ns (a shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench
-// machine, against the prism's 190 µs step: so the bounds below hold the two under 4% and 2% of it, where they were
-// about 7% and 3%.
-const SHOT_SPHERES_MOST = 800;
-const HULL_SPHERES_MOST = 320;
+// performance pass). Without them a step of this battle tests 1,263 spheres for its shots (every foe, about a hundred,
+// for each of its bolts and missiles) and 186 in its two hulls (every solid of one, 47 or 65, wherever a path or a
+// point comes near it); with the foes in chunks and the solids in clusters it tests 518 and 93. Each sphere costs
+// about 10 ns (a shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench machine,
+// against the prism's 190 µs step: so the bounds below hold the two under 3.7% and 0.9% of it, where they were 6.6%
+// and 1.3%, and either broad phase undone fails them.
+const SHOT_SPHERES_MOST = 700;
+const HULL_SPHERES_MOST = 130;
 
 test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tests its shots against no more than ${SHOT_SPHERES_MOST} spheres, and its hulls against no more than ${HULL_SPHERES_MOST}`, () => {
   const battle = fleetBattle(), steps = 10 / DT;
