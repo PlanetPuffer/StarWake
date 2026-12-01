@@ -71,3 +71,19 @@ test('a click anywhere on a card chooses its side, once; a click between the car
   screens.showSides(startingProgress());
   assert.equal(sides.querySelectorAll('button[data-side]').length, SIDE_IDS.length, 'shown again: its cards stacked up');
 });
+
+// The run summary's front map (the war design, §4): the line moving to where the run left it, a war's end and the next front.
+test("the summary draws the front with the line moved by the run; a war's end and the next front as a second map; none without a line", () => {
+  const { root, screens } = chooser();
+  const base = { score: 0, best: 0, newBest: false, sector: 4, sectorsCleared: 3, kills: 0, credits: 0, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, fromWar: 0, spent: 0, assisted: false, mastery: [], standing: null };
+  const war = { name: 'Ostrel Narrows', side: 'compact', from: 10, to: 18, runs: 4, weight: 1, reasons: [], pilots: [], resolved: null };
+  screens.showSummary({ ...base, war });
+  const maps = () => root.querySelectorAll('.summary-map');
+  assert.equal(maps().length, 1);
+  assert.equal(maps()[0].querySelector('figcaption').textContent, 'FRONT · OSTREL NARROWS');
+  assert.ok(maps()[0].querySelector('.front-line').classList.contains('moved'), 'the line slides from where it stood');
+  screens.showSummary({ ...base, war: { ...war, to: 100, resolved: { won: true, runs: 4, path: [10, 100], next: 'Varga Shoals' } } });
+  assert.deepEqual(maps().map((m) => m.querySelector('figcaption').textContent), ['FRONT · OSTREL NARROWS · WAR WON', 'NEXT FRONT · VARGA SHOALS']);
+  screens.showSummary({ ...base, war: null });
+  assert.equal(maps().length, 0);
+});

@@ -223,3 +223,55 @@ test("the Loadout tab has the flown side's ability slot: its pin, its owned abil
   cards[0].click();
   assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 } });
 });
+
+// The War tab (the war design, §4): the one home for the war.
+test('the War tab: the front map at full size, the campaign, both rosters whose tiles open dossiers, and a place for the squadron', () => {
+  for (const midRun of [false, true]) {
+    const root = new FakeElement('aside');
+    const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+    const progress = { ...startingProgress(1), side: 'compact' };
+    dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab: 'war' });
+    const map = root.querySelector('.war-map');
+    assert.ok(map, 'the map is drawn');
+    assert.equal(map.querySelector('svg').getAttribute('aria-hidden'), 'true');
+    assert.match(map.querySelector('.front-summary').textContent, /^Front map of /);
+    assert.equal(root.querySelector('.dock-pane').hidden, true, 'the map takes the whole width: no preview pane');
+    assert.match(root.querySelector('.war-standing').textContent, /^Campaign 1 · 0 runs · line at the middle$/);
+    assert.ok(root.querySelector('.war-squadron'), 'a place for the squadron');
+    assert.equal(root.querySelectorAll('.war-roster').length, 2);
+    const tiles = root.querySelectorAll('.war-pilot');
+    assert.equal(tiles.length, 16);
+    assert.ok(tiles.every((t) => t.tagName === 'BUTTON' && t.getAttribute('aria-label')));
+    assert.equal(root.querySelector('.war-dossier'), null, 'no dossier until a pilot is chosen');
+    tiles[9].click();
+    assert.equal(root.querySelectorAll('.war-pilot')[9].getAttribute('aria-pressed'), 'true');
+    const p = progress.war.campaign.rosters.hegemony[1];
+    assert.match(root.querySelector('.war-dossier').textContent, new RegExp(p.callsign));
+  }
+});
+
+test("the War tab's line slides from where it stood once an opening: a redraw keeps where it stood but does not replay it", () => {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const fresh = { ...startingProgress(1), side: 'compact' };
+  const progress = { ...fresh, war: { ...fresh.war, campaign: { ...fresh.war.campaign, line: 12, runs: 2, path: [5, 12] } } };
+  const open = () => dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'war' });
+  open();
+  assert.ok(root.querySelector('.front-line').classList.contains('moved'));
+  root.querySelectorAll('.war-pilot')[0].click();
+  assert.equal(root.querySelector('.front-line').classList.contains('moved'), false, 'replayed on a redraw');
+  assert.ok(root.querySelector('.front-was'), 'where it stood is still marked');
+  dock.close();
+  open();
+  assert.ok(root.querySelector('.front-line').classList.contains('moved'), 'a new opening shows it again');
+});
+
+test('the Shop has no War card any more: the war lives in its own tab', () => {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), side: 'compact' };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop' });
+  const titles = root.querySelectorAll('.dock-section').map((s) => s.children[0].textContent);
+  assert.ok(titles.includes('Side') && !titles.includes('War'), JSON.stringify(titles));
+  assert.equal(root.querySelector('.war-map'), null);
+});

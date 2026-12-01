@@ -1,11 +1,9 @@
-// The war's plain readouts (the war design, §1), until the front map (PR 4): the warp screen's line, the run
-// summary's rows and the hangar's War card, all as words apart from the page.
+// The war's readouts in words (the war design, §1), apart from the page: the warp screen's caption over the front map
+// (see frontmapmodel.js) and the run summary's rows.
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { SIDES } from '../sim/sides.js';
 import { LINE_END, lineFor } from '../sim/campaign.js';
 import { warReport } from '../sim/run.js';
 import { signedText } from './hud.js';
-import { rosterList } from './pilotsmodel.js';
 
 /** A position on the line, from a side's view: `+12 of 100`, `−8 of 100`, or at the middle. */
 export const lineText = (n) => (n === 0 ? 'at the middle' : `${signedText(n)} of ${LINE_END}`);
@@ -85,25 +83,4 @@ export function warRows(war) {
     rows.push(['Next front', r.next]);
   }
   return rows;
-}
-
-/**
- * The hangar's War card: the front, its flavour and who is at war, the campaign's number, runs flown and the line
- * (from your side's view; unaligned, the first side's, said so), the last campaigns, and your own side's roster as a
- * list (see pilotsmodel.js rosterList; null unaligned). Nothing to buy.
- */
-export function warCard(progress) {
-  const { campaign: c, history } = progress.war;
-  const [a, b] = c.sides;
-  const view = lineFor(c, progress.side);
-  const line = view === null ? `line ${lineText(c.line)} for the ${SIDES[a].short}` : `line ${lineText(view)}`;
-  const last = history.map((h) => `${h.name}, ${h.won ? 'won' : 'lost'} for the ${SIDES[h.side].short} in ${runsText(h.runs)}`);
-  return {
-    key: 'war', name: c.front.name, blurb: `${frontFlavour(c.front)} · the ${SIDES[a].short} against the ${SIDES[b].short}`,
-    standing: `Campaign ${c.number} · ${runsText(c.runs)} · ${line}`,
-    effect: last.length > 0 ? `Last: ${last.join(' · ')}` : 'No campaign finished yet',
-    level: null, maxLevel: null, owned: view !== null, chosen: false, purchase: null, price: null, affordable: false,
-    action: null, label: view === null ? 'No side' : 'At war',
-    roster: rosterList(progress),
-  };
 }

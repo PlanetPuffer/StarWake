@@ -1109,3 +1109,17 @@ it), and add new deferred findings here in the PR that defers them.
 - **The leech's latch spot is drawn from the world's rng** (the rider's has a fork of its own, `rider spot`). Moving
   the leech's to a fork would shift every later main-stream draw in sectors with leeches, so it waits for a change
   that re-seeds anyway.
+
+## The war, PR 4 (the front map and the War tab)
+
+- **The squadron picker's place.** The War tab has a Squadron section with a note where war PR 3's picker goes (it
+  had not merged). PR 3 hosts its picker there and deletes the note.
+- **Touch takes two taps** on the warp screen: the first shows a destination's card (there is no hover), the second
+  chooses. Mouse and keys choose in one input, as the cards did. If the owner prefers one tap on touch, the card
+  has to be readable without it (a tag of more words, or a list under the map).
+- **The map's text is drawn in map units** (about 14 px on a desktop warp screen, about 7 px on a phone). If it is
+  too small on a phone, the labels could be hidden there: the destinations' names and the summary sentence say it all.
+- **A front's two environments** only name it in the War tab's blurb; the map is not dressed with them.
+- **Minor (from the review), dismissed with reasons in the spec's Built section:** the dock's War tab keeps a
+  `subject` (read by the no-WebGL note), and "a rival of yours" is still decided in two places (`castFor` in the
+  sim and `hasHistory` in pilotsmodel.js); a sim helper both could use belongs with a sim change.

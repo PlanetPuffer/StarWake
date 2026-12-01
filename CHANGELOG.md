@@ -8,6 +8,23 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The front map.** Between sectors, the warp screen is now a map of the war's
+  front: your side's ground on the left, the rival's on the right, the front
+  line between them where it stood at launch, and a dashed line where this
+  run's results would move it when banked. Open space runs along the top and
+  the Bloom's borders along the foot. The routes on offer are points on the
+  map, placed by what they are: a defence behind your line, an attack just
+  across it, rival space deeper, a capital raid on the rival's home ground.
+  Hover or focus one to read its card under the map; click it or press 1 to 4
+  (key 4 now works for a Brigadier's fourth card). On a touch screen the first
+  tap reads a card and the second chooses it. Rival pilots you met this run
+  are marked where you met them, and your recovering pilots on your edge. The
+  warp shop stays beside the map. The run summary shows the line moving, and
+  when a war ends, its end and the next front.
+- **The dock's War tab:** the front map at full size, the campaign and the
+  last ones, both sides' rosters with a dossier for each pilot, and a place
+  for your squadron. It replaces the Shop's War card.
+
 - **The rider: the Bloom takes ships.** From sector 8, a wave of the Bloom's
   raiders in a border with the Bloom sometimes brings a rider, a clawed lime
   creature that flies at a ship and rides it. A rival ship or a wingman it

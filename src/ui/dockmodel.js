@@ -23,6 +23,7 @@ export function dockTabs({ midRun }) {
     { id: 'shop', label: 'Shop', disabled: midRun },
     { id: 'loadout', label: 'Loadout', disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
+    { id: 'war', label: 'War', disabled: false },
   ];
 }
 

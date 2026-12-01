@@ -424,5 +424,92 @@ My rulings, as the builder, are marked as such.
   - the Encounters tab's Pilots page, a tile per rival pilot (★ for a rival of yours), whose dossier (what they fly,
     kit, traits in words, habit, record, history with you) takes the card's place. Choosing a pilot also shows
     their role's ship once you have destroyed one;
-  - the Shop's War card, which lists your own side's roster.
+  - the Shop's War card, which lists your own side's roster (*since replaced* by PR 4's War tab).
   - Your side's pilots do not fly with you yet (PR 3).
+
+### PR 4: the front map and the War tab (§4)
+
+Built before PR 3 (the squadron), which had not merged. UI only: the sim, the route's draw and the campaign's rules are
+unchanged. My rulings, as the builder, are marked as such.
+
+- **The map** (`src/ui/frontmapmodel.js`, drawn by `src/ui/frontmap.js`) is 100 × 60 map units, always drawn 5:3.
+  - Your side's ground is the left edge, the rival's the right, each with a home band (`HOME` = 8) the line never
+    reaches. The line is drawn at `lineX(line)`: from 8 at −100 to 92 at +100.
+  - *(Ruling)* The flanks: open space (the rogues') along the top, the Bloom's along the foot (`FLANK` = 12).
+  - Each ground is tinted in its side's mark (`sidemarks.js`: yours the ally blue, the rival's its own), the flanks in
+    the rogues' and the Bloom's, with a faint grid as the radar's rings. Labels name each ground and flank.
+  - The SVG is `aria-hidden`; a sentence (`mapSummary`, visually hidden) says the front, campaign and run, whose ground
+    is where, where the line stands from your side, the pending shift, and the pilots on the map.
+  - Flying for neither side, the campaign's first side is on the left and the line is the campaign's own, said so.
+- **Where a destination sits** (`zoneOf`, `placeCards`), from its card's data and the line alone:
+  - your space (a squadron's defence): behind the line, about halfway back to your home;
+  - a squadron's attack: just across the line (7 units);
+  - rival space: deeper across it (at least 16 units, about halfway to their home);
+  - a capital raid: on its holder's home ground (the rival's; an unaligned pilot's raid in the near side's space on
+    the near edge);
+  - a border with the Bloom and Bloom space: the Bloom's flank, across the line;
+  - open space, and any territory the map does not know: the top flank;
+  - *(Ruling)* an unaligned pilot's border of the two sides at war: on the line itself, in the middle band.
+  - A mix the map does not know (an objective sector's, such as ESCORT) is placed by who holds it, as a solo sector
+    is, and its tag names it (`HEGEMONY · ESCORT`).
+  - Several destinations are kept `GAP` = 8 apart: each takes the first free step of its zone's (up and down, then
+    away from the line, in the middle band; along the flank on a flank), always on its own side of the line in the
+    middle band. Card order decides, so the same cards and line always give the same map.
+- **The warp screen** (`route.js`). The map replaces the card row, with the front's caption under the title (PR 1's
+  `WAR · <FRONT> · LINE … · RUN n · +k PENDING`; unaligned `FRONT · <FRONT> · NOT AT WAR`).
+  - Each destination is a real button laid over its point, in card order, showing its key and a tag (DEFENCE, ATTACK,
+    the holder's name, RAID, BORDER, BLOOM, OPEN). Its accessible name is its key and tag, then every line its card
+    showed, then where it sits ("behind your line").
+  - The card of the destination hovered or focused is drawn under the map, as the cards drew it (`aria-hidden`: the
+    button already says it).
+  - A click or keys 1 to 4 choose, in one input as before. *(Fix)* Key 4 was never bound: a Brigadier's fourth card
+    could not be chosen by key. `routeKey` takes 1 to 4 on the digit row and the numpad.
+  - *(Ruling)* A touch has no hover, so on touch the first tap shows a destination's card and a second chooses it.
+  - The warp shop's strip stays beside the map (under it below 1,100 px wide).
+  - A narrow window (≤ 600 px): the map takes the width and its points show their keys alone. A short window: the
+    map's width follows the height (46% of it), so the hint stays on screen.
+- **The line** is drawn where the run launched with it. The shift earned so far (`warReadout`'s pending) is a dashed
+  line where banking now would put it, labelled `+k PENDING`. An assisted run draws none.
+- **The line moving.** *(Ruling)* The map shown after a run is banked is the run summary's: a map of the front with
+  the line sliding from where it stood to where the run left it (CSS, in map units; none with reduced motion), and
+  where it stood marked. A campaign that resolved shows its map with WAR WON or WAR LOST, and the next front's map
+  beside it, its line at the middle. The War tab slides the line from where it stood before the last run, once an
+  opening of the dock.
+- **Named pilots on the map.**
+  - A rival met this run is marked (the HUD's dashed red diamond, the callsign, ★ for a rival of yours, DOWN once
+    downed) where you last met them: the place on the map of the sector you met them in (`sightingsAfter`, kept by
+    main.js for the run).
+  - *(Ruling)* The sim keeps no sector per meeting, so the warp screen records it: each warp places the pilots logged
+    in the sector just flown, and any met since the last warp (in a leg), at that sector's spot (`sectorSpot`).
+  - Your side's recovering pilots are marked on your home edge in the ally blue (`LARK · OUT 2`).
+  - Marks stay on the map: near the rival's edge a label turns left, and several met in one place stack.
+- **The War tab** (the dock's fourth tab, the ally blue, open mid-run too). Top to bottom:
+  - the map at full size (up to 960 px);
+  - the campaign: its number, runs and line from your side, the front's flavour and who is at war, the last campaigns;
+  - **Squadron:** a note where war PR 3's picker goes (it had not merged);
+  - both rosters, yours first, a tile per pilot (OUT n for one recovering, ★ for a rival of yours), each opening the
+    pilot's dossier under them.
+  - The Shop's War card, `warCard`, `rosterList` and their CSS are deleted: the War tab is the war's one home. The
+    Encounters tab keeps its Pilots page (§2).
+- **Tests:** `tests/frontmap.test.js` (where each kind of card sits at lines from −99 to 99, four of a kind kept
+  apart, unknown kinds, the pending line, the summary sentence, names and tags, keys, sightings, marks on the map, the
+  three views); `route.test.js` (buttons in card order, their names, one input to choose, touch); `dockdom.test.js`
+  (the War tab, its slide once); `screensdom.test.js` (the summary's maps).
+- **Looked at in a browser:** only the War tab, at 800 × 450. The rest is in `docs/verify-checklist.md`.
+- **The review** (a fresh reviewer on the whole diff). Fixed, each with a test where it was logic:
+  - the warp screen's map sized itself to the text under it, since its grid track took its width from its content;
+  - the War tab got a 200 px strip on a narrow window;
+  - the summary's map could push Continue off a short window;
+  - the War tab replayed the line's slide on every redraw;
+  - a rival's mark could sit off the map;
+  - touch could not read a destination before choosing it;
+  - the summary sentence said "at at the middle";
+  - the side labels' colours lost to the label class;
+  - the pending label ran off the map near an end;
+  - an unaligned pilot's border sat on the Bloom's flank;
+  - the met record was merged by hand instead of with `foldMet`;
+  - main.js repeated the map's line rule;
+  - leftover classes and stale comments;
+  - the RAID tag was not in its button's name.
+  - Dismissed: the War tab's `subject` is read by the no-WebGL note, so it stays.
+  - Deferred to the backlog: the "a rival of yours" rule shared with the sim.

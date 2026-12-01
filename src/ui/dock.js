@@ -8,6 +8,8 @@
 // chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
 // and where it is found.
+// War (the ally blue) is the one home for the war: the front map at full size (see frontmap.js), the campaign and the
+// last ones, the squadron's place, and both sides' rosters, a pilot's tile opening their dossier.
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
@@ -27,7 +29,9 @@ import {
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, titleLine, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
-import { dossier, pilotTiles } from './pilotsmodel.js';
+import { dossier, pilotTiles, rosterTiles } from './pilotsmodel.js';
+import { warTabView } from './frontmapmodel.js';
+import { drawFrontMap, mapTitle } from './frontmap.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
 const UNAVAILABLE = {  // why the preview draws nothing, for each status that draws nothing
@@ -166,6 +170,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let phase = 1;         // which of a boss's phases its show is staged in
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
   let pilotPick = null;  // the Pilots page's chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place, or null
+  let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
+  let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
   const box = el('div', 'dock-box', root);
@@ -355,7 +361,6 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         if (c.effect) el('span', 'card-effect', cardEl, c.effect);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
         if (c.ranks) drawLadder(cardEl, c.ranks);
-        if (c.roster) drawRoster(cardEl, c.roster);
       }
     }
   }
@@ -375,11 +380,52 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     }
   }
 
-  /** The War card's list of your side's named pilots (see pilotsmodel.js rosterList): a line each. */
-  function drawRoster(cardEl, roster) {
-    el('span', 'card-level', cardEl, 'Your pilots');
-    const list = el('ul', 'war-roster', cardEl);
-    for (const line of roster) el('li', 'roster-pilot', list, line);
+  /**
+   * The War tab: the front map at full size (see frontmapmodel.js warTabView), the campaign and the last ones, the
+   * squadron's place, both sides' rosters as tiles and the chosen pilot's dossier under them.
+   */
+  function drawWar() {
+    const v = warTabView(progress);
+    const front = el('section', 'dock-section', body);
+    el('h3', null, front, mapTitle(v));
+    drawFrontMap(front, v, 'war-map', { slide: !warSlid }); // the line slides from where it stood once an opening
+    warSlid = true;
+    const campaign = el('section', 'dock-section', body);
+    el('h3', null, campaign, 'Campaign');
+    el('p', 'war-standing', campaign, v.standing);
+    el('p', 'dock-note', campaign, v.blurb);
+    el('p', 'dock-note', campaign, v.history.length > 0 ? `Last: ${v.history.join(' · ')}` : 'No campaign finished yet');
+    // The squadron's picker (war PR 3) comes here: up to three of your pilots to fly with you.
+    const squadron = el('section', 'dock-section war-squadron', body);
+    el('h3', null, squadron, 'Squadron');
+    el('p', 'dock-note', squadron, 'Picking up to three of your pilots to fly with you comes with the squadron.');
+    for (const r of rosterTiles(progress)) {
+      const sectionEl = el('section', 'dock-section war-roster', body);
+      el('h3', null, sectionEl, r.title);
+      const grid = el('div', 'enc-tiles', sectionEl);
+      for (const t of r.tiles) {
+        const b = button(grid, `enc-tile war-pilot${t.rival ? ' rival' : ''}`, '', { act: 'war-pilot', id: t.id }, { pressed: t.id === warPick });
+        b.setAttribute('aria-label', t.spoken);
+        b.setAttribute('aria-controls', 'war-dossier');
+        el('span', 'enc-tile-name', b, t.label);
+        if (t.note) el('span', 'enc-tile-count', b, t.note);
+      }
+    }
+    const file = warPick ? dossier(progress, warPick) : null;
+    if (!file) return;
+    const card = el('section', 'dock-section war-dossier', body);
+    card.id = 'war-dossier';
+    el('h3', null, card, file.name);
+    drawDossierLines(card, file);
+  }
+
+  /** A dossier's lines (see pilotsmodel.js dossier) into `parent`. */
+  function drawDossierLines(parent, file) {
+    const list = el('dl', 'dossier', parent);
+    for (const [label, value] of file.lines) {
+      el('dt', null, list, label);
+      el('dd', null, list, value);
+    }
   }
 
   /** The chosen slot: a card per owned item (one already in another open slot of the group is disabled), and the numbers of the one picked. */
@@ -531,11 +577,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawDossier(file) {
     const card = el('section', 'enc-entry', cardBox);
     el('h3', null, el('div', 'enc-title', card), file.name);
-    const list = el('dl', 'dossier', card);
-    for (const [label, value] of file.lines) {
-      el('dt', null, list, label);
-      el('dd', null, list, value);
-    }
+    drawDossierLines(card, file);
   }
 
   /** Whether the consumable kinds can be chosen: between runs, and aboard; from the pause screen they are fixed. */
@@ -638,11 +680,21 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     shop: { draw: drawShop, pane: true, view: 'turn', update: updateLook, subject: 'Ship view' },
     loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook, subject: 'Ship view' },
     encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow, subject: 'Encounter view' },
+    war: { draw: drawWar, pane: false, view: null, update: () => {}, subject: 'Front map' }, // its map is SVG: no preview
   };
 
-  /** Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint. */
+  /**
+   * Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint; a tab with
+   * no preview (the War tab) takes it out and stops it.
+   */
   function placePreview() {
     const t = TABS[tab];
+    if (!t.view) {
+      sizes.disconnect();
+      preview.canvas.remove();
+      preview.stop();
+      return;
+    }
     const host = t.pane ? stage : body.querySelector('.dock-blueprint');
     host.prepend(preview.canvas);
     sizes.disconnect();
@@ -680,7 +732,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     drawPaneNote();
     drawPaneSheet();
     drawTabs();
-    preview.setView(t.view);
+    if (t.view) preview.setView(t.view);
     t.update();
     body.replaceChildren();
     t.draw();
@@ -727,6 +779,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       }
+      case 'war-pilot':
+        warPick = d.id;
+        render();
+        break;
       case 'entry':
         pilotPick = null;
         entry = d.id;
@@ -810,6 +866,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       carrying = c;
       tab = t;
       confirming = false;
+      warSlid = false;
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size
