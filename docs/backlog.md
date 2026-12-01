@@ -1048,10 +1048,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Fleet battles, PR 3 (the battle: both fleets, bombers, the tug of war, the hull bars)
 
-- **The battle's step budget is the owner's call** (see the spec's Built: PR 3, Performance): 1.2 to 1.7 times the
-  prism's fight at `SIDE_CAP` 6, the test loosened to twice. Thinning a battle capital's 36 turrets is the lever left.
-- `SIDE_CAP` 6 (with the escort two of it) is thin for "the game's biggest fight". If the budget is accepted as it
-  stands, try 8 and watch the frame rate.
+- `SIDE_CAP` 6 (with the escort two of it) is thin for "the game's biggest fight". The battle now holds the 15%
+  budget in its test (the performance pass), with little to spare at 6: try 8 only with a further cut (see that
+  section) and watch the frame rate.
 - Bombers break few parts unaided: the player's part-breaking is nearly all of the tug of war. Retune after the battle
   is played (bomber count, `SIDE_CAP`, part hull in battles).
 - The best-play model (`tests/battlemodel.test.js`: a part every hull ÷ 40 + 6 s) is the model's, not measured from a
@@ -1186,3 +1185,15 @@ it), and add new deferred findings here in the PR that defers them.
 
   The test covered only the old one-look designs, so this was never checked for the side looks, and the side looks
   have been in play since sides PR 2. Once these are fixed, the test can run over the side looks.
+
+## Fleet battles, the performance pass
+
+- **The bench still has the battle at +35 to +41% of the prism's fight** (the battle timed last, after every other
+  bench sim); its test, where it is timed after the exchange alone, has it within 15%. The levers left, none exact:
+  aim the far capital's turrets at half rate when nothing is near them (about 7% of a step), step a capital's parts
+  as one and skip its passive bays, engines and emitters in the step's per-ship loops (10 to 15%), query the rock
+  grid along a fighter's path rather than round it (about 4%; reorders the pushes it sums).
+- The prism's fight, the budget's baseline, is 78% obstacle-grid gathering (its lance's traces through 5,000 cells a
+  step). A faster grid query would make every sector cheaper but tighten every budget held against the prism.
+- `src/sim/work.js` counts two kinds of work for the tests; if a later pass cuts other work (the AI's picks, the
+  parts' loops), count it there and bound it in `tests/fleetperf.test.js` the same way.

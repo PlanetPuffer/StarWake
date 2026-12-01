@@ -7676,18 +7676,6 @@ export function createSim({
     }
   }
 
-  /**
-   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, the wing's those off the
-   * ground, an enemy's the player, the wing and the freighter). Missiles hit the first foe they pass within its radius
-   * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
-   * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
-   * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
-   * side's (yours and the wing's) stops at a standing dome, as its bolts do.
-   * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does, and an
-   * ovarch's lob bursts there (see splashAcid); no flare takes either. A siege mortar's shell passes every ship and
-   * bursts where its life ends, at the point it was lobbed for (see lobShell). A shell of either kind or a lob goes
-   * off wherever it stops, on a foe, a dome or the scenery (see goesOff).
-   */
   // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).
   let _shot = null, _shotStop = null, _shotDone = false;
   /** Ordnance meets foe `e` at `t`, before any dome: it goes off there, or (a goesOff kind) its fuse says. */
@@ -7705,6 +7693,18 @@ export function createSim({
     return true;
   };
 
+  /**
+   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, the wing's those off the
+   * ground, an enemy's the player, the wing and the freighter). Missiles hit the first foe they pass within its radius
+   * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
+   * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
+   * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
+   * side's (yours and the wing's) stops at a standing dome, as its bolts do.
+   * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does, and an
+   * ovarch's lob bursts there (see splashAcid); no flare takes either. A siege mortar's shell passes every ship and
+   * bursts where its life ends, at the point it was lobbed for (see lobShell). A shell of either kind or a lob goes
+   * off wherever it stops, on a foe, a dome or the scenery (see goesOff).
+   */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'egg') return; // an ovarch's egg drifts until it hatches or is shot
