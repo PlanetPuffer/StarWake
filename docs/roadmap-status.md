@@ -40,7 +40,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | Ten titled ranks, the perks buildable now | merged #173 |
 | Corporal's elites no longer replace two wingmen (the owner's decision) | merged #180, with the sector mix |
-| Perks waiting on the squadron, pilots, capital fighters, fleet bombers | switch on with those systems (`src/sim/ranks.js` `SYSTEMS`) |
+| Perks waiting on the squadron and rival pilots | switch on with those systems (`src/sim/ranks.js` `SYSTEMS`); capital fighters' perks are on in fleet battles and, with your capital, squadron sectors (capital ships PR 4) |
 
 ### Radar, HUD and controls
 
@@ -68,7 +68,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 1 the Meridian carrier; resized to 900 long with detail and gun mounts | merged #148, #160 |
 | PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | merged #175 |
 | PR 3 the Bastion (Hegemony), its armoured bay doors | merged #181 (an unaligned pilot meets only the Meridian, see "Open with the owner") |
-| PR 4 your side's capital in squadron sectors | next |
+| PR 4 your side's capital in squadron sectors | merged #188 (a Colonel's regulars and a General's extra squad switched on there) |
 | PR 5 the Hive-ark (Bloom) | later, after Bloom space |
 
 ### Landing (`2026-11-26-landing-design.md`)
@@ -128,6 +128,10 @@ old one-look raider designs.
   "Built: PR 3" and the backlog).
 - **A war is almost always won today** (war PR 1): rival pilots' push (PR 2) is what should make it losable.
 - **Front-line sectors sit close to the "too easy" floor** (0.903 against 0.9) after the ranks build shrank them.
+- **Your side's capital in squadron sectors** (capital ships PR 4) was built on the builder's rulings: its odds (0.6
+  in a defence, 0.3 in an attack), its turrets' reach (250) and the unseen bay guns, the field it adds by design
+  (Meridian 2, Bastion 1), a Colonel's regulars launched as elites, and the perf bench's baseline moving up (the
+  prism timed while its lance is up). See the spec's "Built: PR 4".
 - **Should a boss's own fighters get their own radar marker,** or keep their side's?
 - **Key labels assume a US layout.** Follow the keyboard's layout where the browser can (Chromium only)?
 - **The pause screen's Loadout now affects only the current run** (landing PR 2's ruling); saved loadouts change only

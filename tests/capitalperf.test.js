@@ -4,11 +4,13 @@
 // without it) stays under ADDED_SHARE of it; a capital added on top of that busiest fight stays within STACKED_MARGIN.
 // A capital raid (the Meridian's 53 parts, 36 of them turrets firing, or the Bastion's 44, 32 of them turrets and
 // batteries firing, and its fighters launching through its doors; see capitalraid.js) steps within CAPITAL_MARGIN of
-// that baseline too. The Bastion is held to all of it as the Meridian is. `npm run bench` prints every boss sector's
-// time and these.
+// that baseline too. The Bastion is held to all of it as the Meridian is. So does a squadron sector with your side's
+// capital in it (its wing launching from it, docking and launching again, its turrets covering): through its waves
+// within CAPITAL_MARGIN, and through its boss's fight, which is the busiest fight with a capital in it, within
+// STACKED_MARGIN. `npm run bench` prints every boss sector's time and these.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, RAID_BENCH_OFF, benchInTurn, bossFight, capitalRaid, capitalSector } from './benchkit.js';
+import { BUSIEST_BOSS, RAID_BENCH_OFF, benchInTurn, bossFight, capitalRaid, capitalSector, yourSquadron } from './benchkit.js';
 
 const CAPITAL_MARGIN = 0.15; // a capital sector: at most 15% over the busiest boss sector
 const ADDED_SHARE = 0.5;     // the capital's own cost in it: under half the busiest boss sector's whole step (it adds 2 to 30%)
@@ -36,4 +38,14 @@ test(`a capital raid, the Meridian's or the Bastion's, with every part and its f
 test(`the Meridian, or the Bastion, added to the ${BUSIEST_BOSS}'s fight costs it under ${STACKED_MARGIN * 100}%`, () => {
   const [alone, meridian, bastion] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { capital: 'meridian' }), bossFight(BUSIEST_BOSS, { capital: 'bastion' })]);
   for (const [name, stacked] of [['the Meridian', meridian], ['the Bastion', bastion]]) assert.ok(stacked <= alone * (1 + STACKED_MARGIN), `${name}: ${stacked.toFixed(3)} ms a step against ${alone.toFixed(3)}`);
+});
+
+test(`a squadron sector with your capital, the Meridian or the Bastion, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight through its waves, and its boss's fight within ${STACKED_MARGIN * 100}% (a capital on top of it)`, () => {
+  const sims = [yourSquadron(), yourSquadron({ side: 'hegemony' }), yourSquadron({ boss: true }), yourSquadron({ side: 'hegemony', boss: true })];
+  const [base, ...times] = benchInTurn([bossFight(BUSIEST_BOSS), ...sims]);
+  const cases = [['the Meridian, its waves', CAPITAL_MARGIN], ['the Bastion, its waves', CAPITAL_MARGIN], ['the Meridian, its boss', STACKED_MARGIN], ['the Bastion, its boss', STACKED_MARGIN]];
+  cases.forEach(([name, margin], i) => {
+    assert.ok(sims[i].home?.cap.alive && sims[i].wing.some((w) => w.alive && w.carrier === sims[i].home.cap.id), `${name}: your capital and its wing there`);
+    assert.ok(times[i] <= base * (1 + margin), `${name}: ${times[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
+  });
 });

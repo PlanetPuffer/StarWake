@@ -102,9 +102,9 @@ test("each card's mix is drawn on its own stream, from the run seed, the sector 
     const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 30), sector: 5, route: [0, 1, 0, 1] };
     const stream = createRng(hashSeed(seed, 'sector mix', 6, '0.1.0.1'));
     for (const card of routeCards(run)) {
-      const drawn = drawMix(stream, 'compact', 6, 30);
+      const drawn = drawMix(stream, 'compact', 6, 30), { capital, ...mix } = card.mix; // your capital beside it, on a stream of its own (see yourcapital.test.js)
       // An escort the card rules turn away (see objectives.js objectiveCard and run.js) falls back to solo.
-      assert.deepEqual(card.mix, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn, `seed ${seed} card ${card.index}`);
+      assert.deepEqual(mix, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn, `seed ${seed} card ${card.index}`);
     }
   }
   assert.equal(createRun(4, [], 'wayfarer', 'compact', {}, 0).mix, SOLO, 'sector 1 is solo');

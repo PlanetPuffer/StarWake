@@ -114,6 +114,11 @@ Shift+' a Reaver.
 - [ ] The Meridian against the Bastion in a fleet battle (Shift+X; as a Compact pilot the rival is the Bastion):
       broadsides from the Bastion's flank, its doors opening for its fleet, its forge core struck from above once
       exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
+- [ ] Your side's capital in a squadron sector (Y, the first two entries; as a Compact pilot the Meridian, as a
+      Hegemony pilot the Bastion): the route card's YOUR CAPITAL line and the arrival line; the wing flying out of its
+      bays (a Bastion's doors opening for them); a hurt wingman flying back in and out again after its repair; the
+      turrets' bolts (drawn and heard as the wing's) reading as your capital's; enemies not waiting at the bay's mouth
+      while you are aboard; frame rate through the waves and the boss.
 
 ## Controls
 

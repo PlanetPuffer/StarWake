@@ -52,8 +52,8 @@ test("each card's mix is drawn from the run's line, and its territory from the m
     const later = { ...run, sector: 3, route: [1, 0] };
     const mixes = createRng(hashSeed(9, 'sector mix', 4, '1.0')), stream = createRng(hashSeed(9, 'territory', 4, '1.0'));
     for (const card of routeCards(later)) {
-      const drawn = drawMix(mixes, 'hegemony', 4, line);
-      assert.deepEqual(card.mix, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn, 'an escort the card rules drop is solo');
+      const drawn = drawMix(mixes, 'hegemony', 4, line), { capital, ...mix } = card.mix; // your capital beside it, on a stream of its own (see yourcapital.test.js)
+      assert.deepEqual(mix, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn, 'an escort the card rules drop is solo');
       assert.deepEqual(card.territory, drawTerritory(stream, 'hegemony', 4, drawn));
     }
   }

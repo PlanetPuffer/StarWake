@@ -85,9 +85,10 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, foeOf, huntable, planWing, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, dockControls, foeOf, huntable, planWing, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
+import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
@@ -112,7 +113,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
-  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
+  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched',
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
 ];
@@ -522,6 +523,8 @@ const _flingAim = new Vector3();
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const _slotAt = new Vector3();
 const _slotOpen = new Vector3();
+const _bayAt = new Vector3(), _coverAt = new Vector3(), _coverUp = new Vector3(), _coverRel = new Vector3(), _coverAim = new Vector3(); // your capital's (see stepCover)
+const COVER_MUZZLE = 4; // a turret of your capital's bolt leaves this far off its mount, clear of the hull
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
@@ -881,6 +884,10 @@ export function createSim({
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
+    // Your side's capital in a squadron sector (see yourcapital.js and standYourCapital): `{ cap, cover (its turrets,
+    // each `{ pos, up, wait }` in its frame), stowed (its allies aboard: `{ spec, bay, repair }`), reserve (a General's
+    // extra squad still aboard), count (the allies it keeps out) }`, or null.
+    home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
@@ -992,15 +999,16 @@ export function createSim({
      * A capital ship of `design` jumps in at `position`, its nose along `quaternion`'s (see capital.js), and crawls on
      * from there, flown by `side` (its plan's own unless given). With `hull` (a share of a full bar) it carries a hull
      * bar and can fight another (see capitalfight.js); without, nothing hurts it. With `parts` it carries its parts
-     * (see armParts: a fleet battle's with 'battle'); its hull still has no health. Null on a surface or while
-     * MAX_CAPITALS already fly.
+     * (see armParts: a fleet battle's with 'battle'); its hull still has no health. `arrived`: it is there already,
+     * with no jump (your side's capital as a squadron sector opens). Null on a surface or while MAX_CAPITALS already fly.
      */
-    warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false } = {}) {
+    warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false, arrived = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
       const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion, side);
       if (hull !== undefined) armHull(cap, hull);
       sim.capitals.push(cap);
-      emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
+      if (arrived) cap.arrival = 0;
+      else emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
       if (parts) armParts(cap, parts === 'battle');
       return cap;
     },
@@ -1252,13 +1260,15 @@ export function createSim({
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
    * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; both also
-   * hurt a wingman a rider has turned to the Bloom (see turnedWing). An enemy's, fired for `side` (see firesFor), the
-   * player and a distress call's freighter while your side is hostile to it, each wingman whose side is (yours, or the
-   * Bloom's once turned), and every enemy of a side hostile to it that is not fenced (see makeShip); a fenced shooter's
-   * (`side` null) only your side. A ship still jumping in is none of them: what is fired passes through it. The wing's
-   * and the enemies' are a list of their own each call, so one held while ships are hurt never changes under its
-   * holder; the player's is the enemies' own list, or a list of its own while one of them is still jumping in or is
-   * your side's, or a wingman is turned.
+   * hurt a wingman a rider has turned to the Bloom (see turnedWing). Your capital's turrets' (`cover`, fired for
+   * `side`) the wing's but a fenced ship (a boss, its parts and adds), a bounty's ace (yours to take) and one of a side
+   * not hostile to `side`. An enemy's, fired for `side` (see firesFor), the player and a distress call's freighter
+   * while your side is hostile to it, each wingman whose side is (yours, or the Bloom's once turned), and every enemy of
+   * a side hostile to it that is not fenced (see makeShip); a fenced shooter's (`side` null) only your side. A ship
+   * still jumping in is none of them: what is fired passes through it. The wing's, the cover's and the enemies' are a
+   * list of their own each call, so one held while ships are hurt never changes under its holder; the player's is the
+   * enemies' own list, or a list of its own while one of them is still jumping in or is your side's, or a wingman is
+   * turned.
    */
   function foesOf(owner, side = null) {
     const turned = sim.wing.some(turnedWing);
@@ -1267,6 +1277,9 @@ export function createSim({
       return [...sim.enemies.filter((e) => !passedBy(e)), ...sim.wing.filter(turnedWing)];
     }
     if (owner === 'wing') return [...sim.enemies.filter((e) => !e.grounded && !passedBy(e)), ...(turned ? sim.wing.filter(turnedWing) : NONE)];
+    if (owner === 'cover') { // your capital's turrets' (see stepCover): as the wing's, but never a fenced ship or a bounty's ace
+      return [...sim.enemies.filter((e) => !e.fenced && !e.ace && !e.grounded && !passedBy(e) && hostile(side, e.side)), ...(turned ? sim.wing.filter(turnedWing) : NONE)];
+    }
     const foes = [];
     const ours = !side || hostile(side, player.side);
     if (ours && player.alive) foes.push(player);
@@ -1296,8 +1309,8 @@ export function createSim({
    */
   const fireOf = (ship) => (ship.fenced && !ship.mount?.host.capital ? null : ship.stolen ?? fireKind(ship.fusion ?? ship.taken?.from ?? ship.side, ship.role));
 
-  /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
-  const credit = (owner) => (owner === 'enemy' ? null : owner);
+  /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies' and your capital's turrets'. */
+  const credit = (owner) => (owner === 'enemy' || owner === 'cover' ? null : owner);
   player.target = null;         // the enemy the HUD brackets and the guns converge on
   player.lead = new Vector3();  // where to aim so a bolt meets the target (valid while hasLead)
   player.hasLead = false;
@@ -1345,7 +1358,12 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
-  if (winged && (stage ?? 'space') === 'space') wingArrival(wingOf(mix)); // the sector's first leg: your side's wing is here as you arrive
+  const homeDesign = stage === null && !terrain ? capitalOf(mix) : null; // your side's capital: never a planet's leg
+  if (homeDesign) sim.home = standYourCapital(homeDesign);
+  if (winged && (stage ?? 'space') === 'space') { // the sector's first leg: your side's wing is here as you arrive, or launches from your capital
+    const came = wingArrival(wingOf(mix), sim.home ? { carrier: sim.home.cap.id } : {});
+    if (sim.home) sim.home.count = came.length;
+  }
   if (escort) arriveConvoy(); // and an escort's convoy beside you
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
@@ -2094,7 +2112,12 @@ export function createSim({
 
   /** How many more wingmen the wing has room for (see MAX_WING): a beacon's or a call's, as many as come. */
   function wingRoom() {
-    return MAX_WING - sim.wing.filter((w) => w.alive).length;
+    return MAX_WING - wingHeld();
+  }
+
+  /** The wing's places taken: its live wingmen, and your capital's allies aboard it (see stowAlly), who keep theirs. */
+  function wingHeld() {
+    return sim.wing.filter((w) => w.alive).length + (sim.home?.stowed.length ?? 0);
   }
 
   /**
@@ -2462,25 +2485,28 @@ export function createSim({
    * Returns the wingmen that came.
    */
   function wingArrival(count, marks = {}, elite = null, kit = null) {
-    const room = MAX_WING - sim.wing.filter((w) => w.alive).length;
-    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.sector ?? 1, takenByWing(), elite, sim.ship.perks.allyElites);
+    const room = wingRoom(), regulars = marks.carrier !== undefined && sim.ship.perks.squadTier === 'regular'; // a Colonel's capital launches regulars
+    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.sector ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars);
     return arrive(specs.map((s) => ({ ...s, kit: kit ?? s.kit, ...marks })));
   }
 
   /** The callsigns and favourite spots the live wing holds, so an arrival takes others (see planArrival). */
   function takenByWing() {
-    const live = sim.wing.filter((w) => w.alive);
-    return { callsigns: live.map((w) => w.callsign), spots: live.map((w) => w.temper.spot) };
+    const held = [...sim.wing.filter((w) => w.alive), ...(sim.home?.stowed.map((s) => s.spec) ?? [])];
+    return { callsigns: held.map((w) => w.callsign), spots: held.map((w) => w.temper.spot) };
   }
 
   /**
    * Wingmen warp in from `specs` (see planArrival; a carried one also has its `hull` and `shield`), WING_BEHIND behind
-   * you and spread WING_SPREAD apart across your wake, on a surface dropping in WING_DROP above that, flying with you.
+   * you and spread WING_SPREAD apart across your wake, on a surface dropping in WING_DROP above that, flying with you;
+   * one marked with your capital (`carrier`) launches from its bays instead, the nearest you first (see launchAlly).
    */
   function arrive(specs) {
     const f = player.flight;
     const back = forwardOf(f.quaternion, new Vector3()).multiplyScalar(-WING_BEHIND), right = rightOf(f.quaternion, new Vector3());
+    const bays = sim.home ? baysNearest(f.position) : null;
     return specs.map((spec, i) => {
+      if (spec.carrier !== undefined) return launchAlly(spec, bays[i % bays.length]); // your capital's ally launches from its bay
       const at = f.position.clone().add(back).addScaledVector(right, (i - (specs.length - 1) / 2) * WING_SPREAD);
       if (terrain) at.y += WING_DROP;
       return addWingman(spec, at);
@@ -2491,9 +2517,10 @@ export function createSim({
    * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
    * its hull grown at half the enemies' rate, its flight its ship's stock numbers (fixed as it arrives). An elite (a
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
-   * hardware on its ship, and its kit armed.
+   * hardware on its ship, and its kit armed. With `launch` (`{ cap, out }`) it leaves a bay of capital `cap` along `out`
+   * at LAUNCH_SPEED and full throttle, with no jump.
    */
-  function addWingman(spec, at) {
+  function addWingman(spec, at, launch = null) {
     const kit = spec.kit ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
     const plan = spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit));
@@ -2509,10 +2536,14 @@ export function createSim({
       dmg.shield = Math.min(spec.shield, dmg.shieldMax);
     }
     const params = scaledParams(tuning, wingShip(spec.ship));
-    const w = makeShip('wingman', plan, palette, params, dmg, at, player.flight.quaternion, YOURS);
-    w.flight.velocity.copy(player.flight.velocity);
-    w.flight.throttle = player.flight.throttle;
+    const facing = launch ? lookRotation(at, at.clone().add(launch.out), new Quaternion()) : player.flight.quaternion;
+    const w = makeShip('wingman', plan, palette, params, dmg, at, facing, YOURS);
+    if (launch) w.flight.velocity.copy(launch.out).multiplyScalar(LAUNCH_SPEED).add(launch.cap.flight.velocity);
+    else w.flight.velocity.copy(player.flight.velocity);
+    w.flight.throttle = launch ? 1 : player.flight.throttle;
     Object.assign(w, {
+      spec, // what it came from, so your capital can launch it again repaired (see stowAlly)
+      carrier: spec.carrier ?? null, dock: null, // the capital that launched it (see wing.js spares), and its way back to a bay (see dockAlly)
       wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true, params,
       attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
       mind: createMind(),
@@ -2526,7 +2557,7 @@ export function createSim({
     }
     sim.wing.push(w);
     emit({ type: 'spawn', ship: w });
-    warpIn(w);
+    if (!launch) warpIn(w);
     return w;
   }
 
@@ -3484,6 +3515,7 @@ export function createSim({
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
     if (ship === player && unhit()) return;
+    if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
       return;
@@ -3536,7 +3568,7 @@ export function createSim({
       ship.attacker = source;
       ship.attackedAt = sim.time;
     }
-    if (ship.pilot && source >= 0) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf)
+    if (ship.pilot && source >= 0 && source !== sim.home?.cap.id) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
     REVEALS[ship.role]?.(ship, by);
     if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
@@ -4256,6 +4288,140 @@ export function createSim({
   }
 
   /**
+   * Your side's capital in a squadron sector (see yourcapital.js) takes its place as the sector opens: broadside
+   * YOURS_AHEAD ahead of you, already there, flown for your side, with no parts (nothing hurts it, nothing breaks). Its
+   * cover is its point-defence mounts, a Bastion's terrace mounts and a gun in each bay's mouth (see yourcapital.js),
+   * their first shots spread over COVER_EVERY. A General's capital holds an extra squad aboard (see stepHome).
+   * `allies`: the id of every ally it has launched, out, aboard or gone (a shot of one's still flying spares the boss's
+   * adds: see hurt).
+   */
+  function standYourCapital(design) {
+    const { position, quaternion } = broadside(player.flight, YOURS_AHEAD);
+    const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
+    if (!cap) return null;
+    const guns = [
+      ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
+      ...cap.plan.bays.map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
+    ];
+    return {
+      cap, stowed: [], reserve: SQUAD * sim.ship.perks.extraSquads, count: 0, allies: new Set(),
+      cover: guns.map((g, i) => ({ ...g, wait: (i / guns.length) * COVER_EVERY })),
+    };
+  }
+
+  /** Your capital's bays, by index, nearest `pos` first. */
+  function baysNearest(pos) {
+    const cap = sim.home.cap;
+    const d = cap.plan.bays.map((slot) => mouthPoint(cap, slot, 0, _bayAt).distanceTo(pos));
+    return d.map((_, i) => i).sort((a, b) => d[a] - d[b]);
+  }
+
+  /** An ally from `spec` leaves your capital's bay `bay`, LAUNCH_OUT clear of its mouth, its door (a Bastion's) opened. */
+  function launchAlly(spec, bay) {
+    const cap = sim.home.cap, slot = cap.plan.bays[bay];
+    const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
+    openDoor(cap, bay);
+    const w = addWingman(spec, mouthPoint(cap, slot, LAUNCH_OUT, new Vector3()), { cap, out });
+    w.flight.position.addScaledVector(out, w.radius);
+    sim.home.allies.add(w.id);
+    emit({ type: 'allyLaunched', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone() });
+    return w;
+  }
+
+  /**
+   * Your capital a step on: its allies repaired aboard come out again whole from the bay they went into; each ally out
+   * breaks off for a bay when hurt (see dockAlly); a General's extra squad launches an ally in place of one lost, while
+   * fewer than its count are out or aboard and the wing has room; and its turrets cover the space near its hull (see
+   * stepCover). Nothing once it has gone.
+   */
+  function stepHome(dt) {
+    const h = sim.home;
+    if (!h || !h.cap.alive) return;
+    for (const s of h.stowed) s.repair = Math.max(0, s.repair - dt);
+    for (let i = h.stowed.length - 1; i >= 0; i--) {
+      if (h.stowed[i].repair > 0) continue;
+      const [s] = h.stowed.splice(i, 1);
+      launchAlly(s.spec, s.bay);
+    }
+    let held = h.stowed.length;
+    for (const w of sim.wing) {
+      if (!w.alive || w.carrier !== h.cap.id) continue;
+      held++;
+      if (w.side === player.side) dockAlly(w, h.cap);
+      else w.dock = null; // turned by a rider (see turn): the Bloom's while it is, and no ally of your capital's
+    }
+    if (h.reserve > 0 && held < h.count && wingRoom() > 0 && wingArrival(1, { carrier: h.cap.id }).length > 0) h.reserve--;
+    stepCover(h, dt);
+  }
+
+  /**
+   * Ally `w` of capital `cap`: hurt to RETREAT_AT of its hull it breaks off (its fight dropped, its fire held, see
+   * wing.js dockControls) for the bay nearest it, out in front of its mouth APPROACH off and then in, its door (if it
+   * has one) held open; inside, it is stowed (see stowAlly).
+   */
+  function dockAlly(w, cap) {
+    if (!w.dock) {
+      if (arriving(w) || w.dmg.hull > RETREAT_AT * w.dmg.hullMax) return;
+      w.dock = { cap, bay: baysNearest(w.flight.position)[0], phase: 'approach', point: new Vector3() };
+      Object.assign(w.mind, { foe: null, doing: 'escort' });
+      emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone() });
+    }
+    const d = w.dock, slot = cap.plan.bays[d.bay];
+    if (inBay(cap, slot, w.flight.position, 0)) {
+      stowAlly(w, cap);
+      return;
+    }
+    openDoor(cap, d.bay);
+    if (d.phase === 'approach' && mouthPoint(cap, slot, APPROACH, d.point).distanceTo(w.flight.position) < LINED_UP) d.phase = 'in';
+    if (d.phase === 'in') mouthPoint(cap, slot, -depthOf(slot), d.point); // the slot's middle
+    else mouthPoint(cap, slot, APPROACH, d.point);
+  }
+
+  /** Ally `w` is aboard, off the field but keeping its place in the wing: repaired and rearmed over REPAIR_TIME (see stepHome). */
+  function stowAlly(w, cap) {
+    sim.home.stowed.push({ spec: w.spec, bay: w.dock.bay, repair: REPAIR_TIME });
+    w.alive = false;
+    emit({ type: 'allyDocked', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone() });
+    emit({ type: 'despawn', id: w.id });
+  }
+
+  /**
+   * Your capital's turrets (see yourcapital.js): each, its wait over, fires at the enemy nearest it within COVER_REACH
+   * inside COVER_CONE of the way its mount faces, else looks again after COVER_IDLE. Never at a fenced ship (the boss,
+   * its parts and adds), a bounty's ace (yours to take, as the wing leaves it: see wing.js huntable), one still jumping
+   * in, one on the ground, or one not hostile to your side.
+   */
+  function stepCover(h, dt) {
+    const cap = h.cap, cos = Math.cos(COVER_CONE);
+    for (const t of h.cover) {
+      if ((t.wait -= dt) > 0) continue;
+      const up = _coverUp.copy(t.up).applyQuaternion(cap.flight.quaternion);
+      const at = hullPoint(cap, t.pos, _coverAt).addScaledVector(up, COVER_MUZZLE);
+      let foe = null, best = COVER_REACH;
+      for (const e of sim.enemies) {
+        if (!e.alive || e.fenced || e.ace || e.grounded || arriving(e) || !hostile(ship.side, e.side)) continue;
+        _coverRel.copy(e.flight.position).sub(at);
+        const d = _coverRel.length();
+        if (d < best && _coverRel.dot(up) >= cos * d && !capitalEntry(at, e.flight.position, BOLT_RADIUS)) [foe, best] = [e, d];
+      }
+      t.wait = foe ? COVER_EVERY : COVER_IDLE;
+      if (foe) fireCover(cap, at, foe);
+    }
+  }
+
+  /** A turret of your capital `cap` fires from `from` at `foe`, led: a bolt of your side's kind, owner `'cover'`, paying nothing. */
+  function fireCover(cap, from, foe) {
+    _coverRel.copy(foe.flight.velocity).sub(cap.flight.velocity);
+    const dir = leadTarget(from, foe.flight.position, _coverRel, tuning.boltSpeed, _coverAim) ? _coverAim.sub(from) : _coverAim.copy(foe.flight.position).sub(from);
+    dir.normalize();
+    const vel = dir.clone().multiplyScalar(tuning.boltSpeed).add(cap.flight.velocity);
+    const damage = COVER_DAMAGE * wingGrowth(sim.difficulty.damage);
+    if (sim.projectiles.spawn({ pos: from, vel, damage, owner: 'cover', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: fireKind(ship.side, 'pdturret'), source: cap.id, side: ship.side })) {
+      emit({ type: 'shot', owner: 'cover', id: cap.id, pos: from.clone(), dir: dir.clone() });
+    }
+  }
+
+  /**
    * How a battle fleet's ship is fitted as it comes out (see createFleet): known to the battle's rules (see hurt), a
    * bomber on its run at `foe`'s parts unless it is an `escort` (which stays one through its repairs), and for your
    * side toughened by your rank's `perks` (see battle.js perkHull: a rival's fleet takes none).
@@ -4431,7 +4597,9 @@ export function createSim({
   }
 
   /** How deep hangar slot `slot` goes in from its mouth to its middle: its half-size along the way it opens. */
-  const depthOf = (slot) => Math.abs(slot.open[0] * slot.half[0] + slot.open[1] * slot.half[1] + slot.open[2] * slot.half[2]);
+  function depthOf(slot) {
+    return Math.abs(slot.open[0] * slot.half[0] + slot.open[1] * slot.half[1] + slot.open[2] * slot.half[2]);
+  }
 
   /** The world point `out` off hangar slot `slot`'s mouth (in, for less than 0) of capital `cap`, into `at`. */
   function mouthPoint(cap, slot, out, at) {
@@ -7586,6 +7754,7 @@ export function createSim({
     stepCapitals(dt);
     stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepBattle(); // so does a bomber on its run
+    stepHome(dt); // and an ally of your capital's for its bay
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
     stepWells(dt);
     if (sim.boss) countFighters(sim.boss);
@@ -7598,6 +7767,7 @@ export function createSim({
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
       if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)
+      if (w.dock) return dockControls(w, sim);
       think(w, sim, wingRng, dt);
       const c = shaking(w, wingControls(w, sim, dt));
       return w.erratic ? erraticControls(w.erratic, c, dt) : c; // a fused one flies as a fusion

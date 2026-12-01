@@ -16,6 +16,7 @@ import { BORDER_FROM, bloomHeld, bloomIn, drawTerritory } from './territory.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
+import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { isObjective, objectiveCard } from './objectives.js';
 
@@ -72,7 +73,8 @@ const descentBiome = (seed, sector, territory) => {
  * flies for and the front line it launched with (the war design: never what the run has done since), so the rest of
  * the card is the same whoever you fly for and wherever the line stands. A solo card in a rival's space may hold a
  * capital raid (see capitalraid.js raidCard, drawn apart once more; at most one card of a draw): `capital` is its
- * capital ship's design (null for none), and such a card has no twist and its boss never comes. Your rank's `perks`
+ * capital ship's design (null for none), and such a card has no twist and its boss never comes. A squadron card may
+ * hold your side's capital (see yourcapital.js, drawn apart too): its mix carries the design as `capital`. Your rank's `perks`
  * (see ranks.js; none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the
  * rest from its own stream (see extraCard), so no other card's draw shifts.
  */
@@ -96,11 +98,13 @@ export function routeCards(run, perks = NO_PERKS) {
   const territories = createRng(hashSeed(run.seed, 'territory', k, route));
   const mixes = createRng(hashSeed(run.seed, 'sector mix', k, route));
   const raids = createRng(hashSeed(run.seed, 'capital raid', k, route));
+  const yours = createRng(hashSeed(run.seed, 'your capital', k, route));
   let drawn = 0; // capital raids among these cards
   const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
-    const mix = drawMix(mixes, run.side, k, run.war.line ?? 0);
+    const drawnMix = drawMix(mixes, run.side, k, run.war.line ?? 0);
+    const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
     const territory = drawTerritory(territories, run.side, k, mix);
     const capital = raidCard(raids, { k, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
@@ -139,10 +143,11 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
   const planet = allowed && rng.chance(PLANET_ODDS);
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
-  const boss = rng.pick(bosses), mix = drawMix(rng, run.side, k, run.war.line ?? 0);
+  const boss = rng.pick(bosses), drawnMix = drawMix(rng, run.side, k, run.war.line ?? 0);
+  const territory = drawTerritory(rng, run.side, k, drawnMix);
   return {
     index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss, twist,
-    mix, territory: drawTerritory(rng, run.side, k, mix), capital: null, // never a capital raid's
+    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, // never a capital raid's
   };
 }
 

@@ -40,6 +40,7 @@ import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { OBJECTIVES } from './sim/objectives.js';
+import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor } from './sim/campaign.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -99,7 +100,7 @@ const DEBUG_KEYS = [
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
-  ['Y', 'Rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space even while the route sends no one there, border, open space)'],
+  ['Y', "Rebuild this sector as the next kind (squadron defence and attack with your side's capital launching your wing, the two without it, rival space, Bloom space even while the route sends no one there, border, open space)"],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
@@ -212,7 +213,7 @@ function route(ev) {
   switch (ev.type) {
     case 'shot':
       if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
-      else if (ev.owner === 'wing') audio.blaster(WING_SHOT * falloff(ev.pos));
+      else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(WING_SHOT * falloff(ev.pos)); // an ally's, or your capital's turrets'
       else if (ev.drone) audio.blaster(0.4);
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
@@ -913,12 +914,14 @@ function debugEscort() {
 }
 
 /**
- * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot and mix (see sectormix.js): a
- * squadron's defence and attack (a wing of three), then solo in a rival's space, rival 2's (the Bloom's, whether or
- * not the route sends you there, BLOOM_SPACE; unaligned, the other playable side's), a border and open space.
- * Unaligned, the solo ones only.
+ * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot, mix (see sectormix.js) and
+ * whether your side's capital is in it (see yourcapital.js): a squadron's defence and attack (a wing of three) with
+ * your capital, then without, then solo in a rival's space, rival 2's (the Bloom's, whether or not the route sends you
+ * there, BLOOM_SPACE; unaligned, the other playable side's), a border and open space. Unaligned, the solo ones only.
  */
 const DEBUG_SECTORS = Object.freeze([
+  ['SQUADRON · DEFENCE · YOUR CAPITAL', 'yours', { kind: 'squadron', role: 'defence', wing: 3 }, true],
+  ['SQUADRON · ATTACK · YOUR CAPITAL', 'rival1', { kind: 'squadron', role: 'attack', wing: 3 }, true],
   ['SQUADRON · DEFENCE', 'yours', { kind: 'squadron', role: 'defence', wing: 3 }],
   ['SQUADRON · ATTACK', 'rival1', { kind: 'squadron', role: 'attack', wing: 3 }],
   ['RIVAL SPACE', 'rival1', SOLO],
@@ -936,7 +939,8 @@ function debugTerritory() {
   if (!sim.player.alive) return;
   run.assisted = true;
   const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side), { bloomSpace: true });
-  const kinds = DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO);
+  const kinds = DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO)
+    .map(([label, slot, mix, yours]) => [label, slot, withCapital(mix, yours ? CAPITALS[run.side] : null)]);
   const same = ([, slot, mix]) => JSON.stringify([held(slot), mix]) === JSON.stringify([run.territory, run.mix]);
   const [label, slot, mix] = kinds[(kinds.findIndex(same) + 1) % kinds.length];
   run = restartSector(run, { territory: held(slot), mix, capital: isSquadron(mix) ? null : run.capital }); // a raid is solo
