@@ -398,7 +398,9 @@ On PR 1's frame (#187), adding only what a defend needs. The rulings are the bui
   standing; the sector clears once the attackers still out are down. The station's health (hull and shield over
   their maximums) settles in thirds, rounded up (`defend.js stationSaved`): standing at all is a third, so a won
   defend always pays something. The frame's `settleObjective` takes it as `saved` of 3, as an escort's freighters:
-  that share of the bonus, and the lost share of the deduction. Lost when the station is destroyed: PR 1's rule (the
+  that share of the bonus, and the lost share of the deduction. Once held it stays held: the attackers still out may sink the station after
+  the timer, which changes nothing of the result (*ruling, from the review*). Lost when the station is destroyed
+  before then: PR 1's rule (the
   attackers stay, no bonus, kill pay halved, never below zero, no extra standing). A won defend drops a supply as a
   boss does, and +1 standing, as an escort.
 - **The war** *(coordinator)*. A won defend counts as a front-line sector held, which moves nothing, as a squadron's
@@ -414,24 +416,31 @@ On PR 1's frame (#187), adding only what a defend needs. The rulings are the bui
   turrets over and under the ring; the Hegemony's a terraced keep with a tower, cross arms and four blockhouses,
   eight turrets. No engines; it never moves (`STATION_FLIGHT`). Not an enemy, not a capital: it cannot be landed
   on, is never in `enemies`, `wing` or `capitals`, and ships are pushed out of its hull boxes. Hull 1500 and shield
-  400, grown with the sector as a wingman's (`wingGrowth`), the shield recharging 8 a second 6 s after a hit. It
-  stands at the arena's middle or the first spot out from it in rings clear of rocks and every body's heat. Your
+  400, grown with the sector as a wingman's (`wingGrowth`), the shield recharging 8 a second 6 s after a hit. Your
   fire passes through it, as through any ship of your side; the rival's fire, and a fenced shooter's, hurts it. A
   rider never takes it.
+- **Where it stands** *(ruling, from the review)*. Always at the arena's middle, where you would start, in a clearing
+  of `STATION_ROOM` 160: the field's rocks and derelicts whose surface is nearer are left out of the sector (`world.js
+  kept`; they are dropped, not moved, so no other draw shifts). The middle is clear of every body's heat as the start
+  is. A first build searched rings out from the middle for a spot clear of rocks; the field is dense to 900 out, so
+  87% of stations stood off the middle and 28% 1000 to 1200 out, where an attack's bearing toward the near edge
+  found no spot inside the arena and held back every attack after it (one defend in five lost most of its fight).
+  From the middle every attack's spot (at most 800 out, stepped out to 360 more) is inside the arena.
 - **Its turrets** (`world.js stepCover`, now shared with your capital's cover). One on each turret mount: a bolt of
-  your side's kind every 1.4 s at the nearest enemy within 260 inside the cover's cone, 5 damage grown as the wing's
-  guns are. Their kills pay nothing.
+  your side's kind every 1.4 s at the nearest enemy within 260 inside the cover's cone, 6 damage grown as the wing's
+  guns are. Their kills pay nothing. *(Tuned from 5 once the station stood at the middle: see the sizing below.)*
 - **The attackers' quarry** *(ruling)*. With you beside the station, the attackers first went for you nearly every
   time (97%): the quarry rules weigh you at `QUARRY_YOU` and the station at its middle. A defend's station now
   counts as you do (`ai.js QUARRY_STATION`), its distance to its hull's reach, so the attack is shared: measured, a
-  third to two fifths of the quarry-taking attackers go for the station while you hold beside it, all of them while
-  you are away.
+  quarter to two fifths of the quarry-taking attackers go for the station while you hold beside it, all of them
+  while you are away.
 - **The wing on guard, capped at two** *(ruling, measured)*. A defend always brings a wing (`wingOdds` 1) of two, or
   one elite in its place as anywhere. It guards the station as an escort's guards the convoy (`wing.js homeOf`,
   `guardThink`): posts `STATION_POST` 60 off its hull, engaging only what comes within `STATION_GUARD` 320 of its
   middle and 300 of the wingman. With you idle (parked out of the fight), 8 seeds × sectors 4, 8 and 12 × both sides,
-  48 runs a wing, the station's turrets included: alone 7 won (15%), a wing of two 11 (23%), of three 22 (46%), of four
-  22 (46%). The cap is two: at three or four an idle player wins near half. In the test's sample (seeds 1 to 4, 24 runs): 1 won alone, 4 with a wing of two.
+  48 runs a wing, the station's turrets included: alone 3 won (6%), a wing of two 11 (23%), of three 19 (40%).
+  The cap is two: from three an idle player wins far more. (Before the station stood at the middle: alone 7, two 11,
+  three 22, four 22.) In the test's sample (seeds 1 to 4, 24 runs): 2 won alone, 7 with a wing of two.
 - **Fair start and fair end** (`tests/defend.test.js`). Nobody loses the station in the first 40 s with you idle, in
   any of sectors 4, 8 and 12 × seeds 1 to 4 × both sides × no wing and a wing of two. A defending pilot wins 24 of 24
   at either wing size (the escort's stand-in: every 0.25 s the attacker nearest the station takes half the model
@@ -439,26 +448,32 @@ On PR 1's frame (#187), adding only what a defend needs. The rulings are the bui
 - **The sizing, by kind of space** *(ruling, tuned on the harness)*. Your space: weight 0.93 of a solo sector's
   waves, 1 more on the field, and the wing's place (`wingField` 1); the wing enlarges the attacks as a squadron of
   two's. Both playable sides alike. The harness (`curvekit.js defendWaves`) models the station beside you as
-  `STATION_BESIDE` 0.9 of a ship for the quarry share (measured: 0.69 to 1.3 by sector and side) and its turrets as
-  cover (`STATION_LANDED`, measured: the Compact's 1.29 bolts a second, the Hegemony's 1.69, by design: six turrets
+  `STATION_BESIDE` 0.75 of a ship for the quarry share (measured: 0.51 to 1.28 by sector and side) and its turrets as
+  cover (`STATION_LANDED`, measured: the Compact's 1.03 bolts a second, the Hegemony's 1.6, by design: six turrets
   against eight). Only the wing of two is measured: a defend never flies without its wing. The measured bands at
   sector 12 (every band holds over every sector):
 
   | Pilot | Rank | Attrition (≤ 1.5) | Kill time (≤ 2) | Gunned (≥ 0.9) |
   |---|---|---|---|---|
-  | Compact, against the Hegemony | Recruit | 1.194 | 1.685 | 0.904 |
-  | Compact, against the Hegemony | Corporal or above | 1.190 | 1.680 | 0.902 |
-  | Hegemony, against the Compact | Recruit | 1.420 | 1.474 | 1.075 |
-  | Hegemony, against the Compact | Corporal or above | 1.415 | 1.469 | 1.073 |
+  | Compact, against the Hegemony | Recruit | 1.238 | 1.687 | 0.937 |
+  | Compact, against the Hegemony | Corporal or above | 1.235 | 1.682 | 0.935 |
+  | Hegemony, against the Compact | Recruit | 1.464 | 1.467 | 1.110 |
+  | Hegemony, against the Compact | Corporal or above | 1.459 | 1.463 | 1.107 |
 
-  The margins are thin: the Compact's gunned floor by 0.002, and the same-kind step from sector 6 into 7 at 1.079
-  and 1.080 (the band is 1.08). The waves round in whole ships, so the step moves by rounding, not smoothly: with the
+  *The re-tune (from the review).* With the station at the middle its turrets land less (the Compact's 0.78 to 1.17
+  bolts a second by sector, was 0.98 to 1.45) and it draws fewer attackers off you, and no weight at a room of 1 held
+  every band: below 0.928 the same-kind step from 6 into 7 (1.081), from 0.928 to 0.935 the Hegemony's step in from
+  a squadron's defence of four (1.231 to 1.251), from 0.94 the Hegemony's attrition (1.52 to 1.54); a room of 2 broke
+  the attrition and of 0 the Compact's gunned floor. The station's own guns are the lever: `TURRET_DAMAGE` 6 (was 5)
+  at 0.93 holds every band (7 at 0.95 and 0.97 broke the attrition). The margins are thin: the same-kind step from
+  sector 6 into 7 at 1.079 and 1.080 (the band is 1.08), and the Hegemony's step in from a squadron's defence of four
+  at 1.227 (the band is 1.23). Before the re-tune: The waves round in whole ships, so the step moves by rounding, not smoothly: with the
   wing of two, 0.93 and 0.95 with a room of 1 hold it, while 0.9 (room 1 or 2), 0.85 and 0.8 left it at 1.081 to
   1.084, and 0.95 broke the step in from a squadron's defence of four (1.233). Without the wing (which a defend
   never lacks) no weight from 0.8 to 1 at any room from 0 to 6 held the 6-to-7 step (1.081 to 1.087), so that case
   is not measured.
 - **The step between kinds.** Your space has no solo sector, so a defend's step in is from a squadron's defence of
-  your space the sector before, of two wingmen and of four: at most 1.087× for the Compact and 1.190× for the
+  your space the sector before, of two wingmen and of four: at most 1.127× for the Compact and 1.227× for the
   Hegemony (the band is 1.23).
 - **The HUD and the route card.**
   - The arrival line: `DEFEND · HOLD THE STATION 2:30 · 2 WINGMEN GUARD IT` (or `AN ELITE WINGMAN GUARDS IT`).
@@ -474,4 +489,8 @@ On PR 1's frame (#187), adding only what a defend needs. The rulings are the bui
 - **The Encounters tab** *(coordinator's guidance)*: the station is a structure of your side's, not an enemy, so it
   has no entry.
 - **Debug.** Shift+O now cycles escort, escort with its wing, a defend in your space against your rival with its
-  wing, then plain. You must fly for a side.
+  wing, then plain (solo, in the rival's space). You must fly for a side.
+- **Not built: picking weighted by the front line.** The design's choice above ("more defends when the line is pushed
+  back, more escorts when it is pushed forward") is not built for either kind: each has a flat share of the run
+  (`sectormix.js mixOdds`), as PR 1 built escort's. Weighting them moves the campaign's pace, which is near its band's
+  top (`tests/warpace.test.js`), and the war's tally; it belongs with the war's tuning. See docs/backlog.md.

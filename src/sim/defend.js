@@ -22,6 +22,11 @@ export const ATTACK_RANGE = 650;
 export const ATTACK_LAST = 0.6;
 /** You start this far from the station's middle, toward the first attack's bearing, facing it. */
 export const BESIDE = 130;
+/**
+ * The station stands at the arena's middle, where every attack's spot is well inside the arena, in a clearing this
+ * wide: no rock or derelict's surface is nearer its middle (they are left out of the sector, see world.js).
+ */
+export const STATION_ROOM = 160;
 
 /**
  * The station (a structure of your side's: hit by its boxes, it never moves, it cannot be landed on): its hull and
@@ -42,7 +47,7 @@ export const STATION_FLIGHT = Object.freeze({ ...FLIGHT_DEFAULTS, maxSpeed: 0, m
  */
 export const TURRET_REACH = 260;
 export const TURRET_EVERY = 1.4;
-export const TURRET_DAMAGE = 5;
+export const TURRET_DAMAGE = 6;
 /**
  * A partial result (see objectives.js settleObjective): the station's remaining health (hull and shield over their
  * maximums) in this many steps, rounded up, as an escort's freighters through: standing at all is a step, so a won

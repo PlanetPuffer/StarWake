@@ -97,7 +97,7 @@ const DEBUG_KEYS = [
   ['Shift+X', "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector"],
   ['Shift+O', "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again for a plain sector (flying for a side)"],
   ['K', 'Destroy all enemies'],
-  ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it)'],
+  ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in an escort or a defend, win it)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
@@ -933,7 +933,7 @@ function debugObjective() {
       : run.mix.wing === 0 ? { mix: { kind: 'escort', wing: OBJECTIVES.escort.wing }, territory: fillTerritory('rival1', run.side), says: 'ESCORT · WITH A WING' }
         : { mix: { kind: 'defend', wing: OBJECTIVES.defend.wing }, territory: fillTerritory('yours', run.side, rival), says: 'DEFEND · WITH A WING' };
   run = next === null
-    ? restartSector(run, { mix: SOLO })
+    ? restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) }) // never a solo sector in your space
     : restartSector(run, { mix: next.mix, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: next.territory });
   buildSector();
   hud.message(next === null ? 'NO OBJECTIVE' : next.says, 1.5);

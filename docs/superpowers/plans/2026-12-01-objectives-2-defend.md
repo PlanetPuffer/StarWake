@@ -11,7 +11,7 @@ Spec: `docs/superpowers/specs/2026-11-26-objective-sectors-design.md` ("Defend",
 - A kind may name its own slot on the map (`slot: 'yours'`): `drawTerritory` reads it, so a defend card is your space
   against one rival, as a squadron's defence is.
 
-## Defend (`src/sim/defend.js` pure; `world.js` flies it; `gen/stationplan.js` its look)
+## Defend (`src/sim/defend.js` pure; `world.js` flies it; `gen/shipplan.js planStation` its look)
 
 - Plan from the sector seed's `station` fork: the station's look, its spot tries, the attacks (`planWaves` with no
   environment, twist or raid, the holder's raiders by the space's sizing, a wing's squadron scale), each attack's time
@@ -36,4 +36,4 @@ Spec: `docs/superpowers/specs/2026-11-26-objective-sectors-design.md` ("Defend",
 ## Tests first
 
 objectives.test.js (entry, cards, war), defend.test.js (plan, station, timer, won, lost, partial, fair start, idle
-loses, defender wins, replay, HUD), stationplan test, routemodel, curve bands.
+loses, defender wins, replay, HUD), the station's radius in shipplan's test, routemodel, curve bands.

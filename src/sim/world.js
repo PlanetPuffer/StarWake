@@ -38,7 +38,7 @@ import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
 import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
 import {
-  BESIDE as BY_STATION, DEFEND_TIME, STATION_HULL, STATION_REGEN, STATION_REGEN_DELAY, STATION_SHIELD, STATION_STEPS, TURRET_DAMAGE, TURRET_EVERY, TURRET_REACH,
+  BESIDE as BY_STATION, DEFEND_TIME, STATION_HULL, STATION_REGEN, STATION_REGEN_DELAY, STATION_ROOM, STATION_SHIELD, STATION_STEPS, TURRET_DAMAGE, TURRET_EVERY, TURRET_REACH,
   STATION_FLIGHT, planDefend, stationHealth, stationSaved,
 } from './defend.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
@@ -262,10 +262,6 @@ const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
 const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
-const STATION_ROOM = 160;             // a defend's station stands this clear of every rock's surface and body's heat…
-const STATION_STEP = 200;             // …tried out from the arena's middle in rings this far apart…
-const STATION_TURNS = 8;              // …this many spots a ring…
-const STATION_RINGS = 6;              // …out to this many rings
 const ROUTE_TRIES = 12;               // an escort's route is turned this many times at most…
 const ROUTE_TURN = (2 * Math.PI) / 12; // …this far each time…
 const ROUTE_CLEAR = 150;              // …until its line keeps this far out of every body's heat
@@ -643,13 +639,17 @@ export function createSim({
   let nextId = 0;
   const emit = (ev) => events.push(ev);
 
+  // A defend sector (see defend.js): its station stands at the arena's middle, in a clearing of STATION_ROOM.
+  const defending = Boolean(sector) && !terrain && stage === null && sector.mix?.kind === 'defend';
+  /** Whether a planned rock or derelict at `pos` of `radius` is left in the sector: none in a defend's clearing. */
+  const kept = ({ pos, radius }) => !defending || Math.hypot(...pos) - radius >= STATION_ROOM;
   // The field's rocks, then its derelict satellites (see gen/satellites.js): rocks with a `satellite` design and no variant.
   // A bare field's are its own, each turning slowly about the up axis.
   const asteroids = terrain ? [] : (bare
     ? (bare.rocks ?? []).map(({ pos, radius, satellite = null }) => ({ pos, radius, axis: [0, 1, 0], spin: BARE_SPIN, variant: satellite ? null : 0, satellite }))
     : [
-      ...plan.asteroids.map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null })),
-      ...plan.satellites.map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
+      ...plan.asteroids.filter(kept).map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null })),
+      ...plan.satellites.filter(kept).map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
     ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
@@ -778,10 +778,8 @@ export function createSim({
     : null;
   const route = escort ? clearRoute(escort.heading) : null; // the convoy's line across the arena
   // A defend sector (see defend.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
-  const defend = sector && !terrain && stage === null && mix?.kind === 'defend'
-    ? planDefend(createRng(seed).fork('station'), sector.number, { territory, mix })
-    : null;
-  const stationAt = defend ? stationSpot() : null; // where the station stands: the arena's middle, or the nearest clear spot
+  const defend = defending ? planDefend(createRng(seed).fork('station'), sector.number, { territory, mix }) : null;
+  const stationAt = defend ? new Vector3() : null; // where the station stands: the arena's middle (see `kept`)
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
@@ -1812,8 +1810,8 @@ export function createSim({
    */
   const threatens = (e) => yourTarget(e) && (e.role === 'leech' || e.role === 'rider' || e.role === 'spore'
     || (e.role === 'needlefin' && e.ai.shoal?.mode === 'run' && !e.ai.past)) && yours(preyShip(e, sim));
-  /** `s` is a ship of your side: you, a wingman, the freighter. */
-  const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || sim.freighters.includes(s));
+  /** `s` is a ship of your side: you, a wingman, the freighter, a defend's station. */
+  const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || sim.freighters.includes(s) || s === sim.station);
   /** Is `o` a missile of the other side's (see rivals) homing on flare `fl`'s thrower. */
   const missileThreat = (o, fl) => o.active && o.kind === 'missile' && rivals(o.owner, fl.owner) && fl.from !== null
     && o.target === fl.from && o.targetId === fl.fromId;
@@ -2801,26 +2799,6 @@ export function createSim({
   }
 
   /**
-   * Where a defend's station stands (see defend.js): the arena's middle, or else the first spot clear of every rock by
-   * STATION_ROOM and of every body's heat by as much, out from the middle in rings of STATION_STEP, STATION_TURNS a
-   * ring; with none, the clearest tried. Draws nothing.
-   */
-  function stationSpot() {
-    let best = null, bestGap = -Infinity;
-    for (let ring = 0; ring <= STATION_RINGS; ring++) {
-      for (let k = 0; k < (ring === 0 ? 1 : STATION_TURNS); k++) {
-        const a = (k / STATION_TURNS) * 2 * Math.PI, at = new Vector3(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(ring * STATION_STEP);
-        let gap = Infinity;
-        for (const r of asteroids) if (r.alive) gap = Math.min(gap, r.pos.distanceTo(at) - r.radius);
-        for (const b of bodies) gap = Math.min(gap, b.pos.distanceTo(at) - b.radius * STAR_HEAT_RANGE);
-        if (gap >= STATION_ROOM) return at;
-        if (gap > bestGap) [best, bestGap] = [at, gap];
-      }
-    }
-    return best;
-  }
-
-  /**
    * A defend's station takes its place as the sector opens (see defend.js), already there at `stationAt`: a structure of
    * your side's, built from its plan's look (your side's design, gen/shipplan.js planStation) in your side's paint,
    * turned to face the first attack. Its hull and shield are grown with the sector as a wingman's are (see wing.js
@@ -3261,13 +3239,16 @@ export function createSim({
     return reaver.escorts;
   }
 
+  /** Every ship in the sector: you, the wing, the freighters, a defend's station, the enemies. */
+  const shipsHere = () => [player, ...sim.wing, ...sim.freighters, ...(sim.station ? [sim.station] : NONE), ...sim.enemies];
+
   /**
    * `reaver` is hurt by `by` (see destroy) with a shot from ship `source` (its id; -1: none): its escorts still guarding
-   * it break off after whoever that was (the player, a wingman, the freighter or another side's ship), held on them as
+   * it break off after whoever that was (the player, a wingman, the freighter, the station or another side's ship), held on them as
    * their quarry while they live (see ai.js stepQuarry). Nothing of its own side.
    */
   function breakOff(reaver, by, source) {
-    const who = by === 'player' ? player : [player, ...sim.wing, ...sim.freighters, ...sim.enemies].find((s) => s?.id === source);
+    const who = by === 'player' ? player : shipsHere().find((s) => s?.id === source);
     if (!who?.alive || !hostile(who.side, reaver.side)) return;
     for (const e of reaver.escorts) {
       if (!e.alive || e.ai.guard !== reaver) continue;
@@ -3403,7 +3384,7 @@ export function createSim({
       return;
     }
     if (ship.station) {
-      stationLost();
+      if (!sim.mission.done) stationLost(); // once held, it stays held (see holdStation)
       emit({ type: 'despawn', id: ship.id });
       return;
     }
@@ -3496,7 +3477,7 @@ export function createSim({
     const kind = wreckClass(ship, !terrain);
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, WRECK_HULKS[kind]);
-    const ships = keep.length ? [player, ...sim.wing, ...sim.freighters, ...sim.enemies].filter((s) => s.alive && s.mount?.host !== ship) : [];
+    const ships = keep.length ? shipsHere().filter((s) => s.alive && s.mount?.host !== ship) : [];
     for (const cell of keep) {
       const pos = cell.center.clone().applyQuaternion(f.quaternion).add(f.position);
       const radius = cell.reach * HULK_FILL;
@@ -7367,7 +7348,10 @@ export function createSim({
     openGate();
   }
 
-  /** A defend's timer has run out with its station standing: held, in its steps of what stands (see defend.js stationSaved). No more attacks come. */
+  /**
+   * A defend's timer has run out with its station standing: held, in its steps of what stands (see defend.js
+   * stationSaved), and final: the attackers still out may yet sink it, which changes nothing. No more attacks come.
+   */
   function holdStation() {
     const m = sim.mission;
     Object.assign(m, { done: true, saved: stationSaved(stationHealth(sim.station)), left: 0 });

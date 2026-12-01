@@ -1552,7 +1552,8 @@ export function createHud(root) {
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
 
       let freighted = 0;
-      for (const f of sim.station ? [...sim.freighters, sim.station] : sim.freighters) { // a defend's station boxed as a freighter is
+      for (let i = 0, n = sim.freighters.length + (sim.station ? 1 : 0); i < n; i++) {
+        const f = sim.freighters[i] ?? sim.station; // a defend's station boxed as a freighter is, after them
         if (!f.alive || !p.alive || freighted >= freighterMarks.length) continue;
         const { mark, corners, track, hull, arrow } = freighterMarks[freighted++];
         const fAt = view.poseOf(f).position;

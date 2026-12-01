@@ -1159,15 +1159,24 @@ it), and add new deferred findings here in the PR that defers them.
   turrets' landed bolts a second, the pilot holding still beside it) and `STATION_BESIDE` (how many ships beside you
   it counts as for the quarry share). Both move with the attackers' paths and the station's shape; re-measure when
   either changes (the scripts: a defend with no wing, five seeds, sectors 4, 8 and 12, both sides).
-- **The Compact's gunned floor in a defend holds by 0.002** (0.902 against 0.9), as the escort's did by 0.006. The
-  next change to Hegemony waves, the Compact's station or the wing's numbers must re-measure.
+- **The Hegemony's step into a defend holds by 0.003** (1.227 against the 1.23 between kinds, from a squadron's
+  defence of four at sector 7), and the same-kind step from 6 into 7 by 0.001 on both sides. The next change to the
+  station's guns, the quarry rules or squadron sectors must re-measure.
 - **The campaign's pace is near its band's top** (`tests/warpace.test.js`): a mean of 9.93 runs a campaign against
   the band's 10, after defend's share came out of solo's. The next special kind (intercept, PR 3) moves it again; a
   re-tune of the war's push, not the band, is the lever.
+- **Objectives are not weighted by the front line** (the objective sectors design, "How they are chosen": more defends
+  pushed back, more escorts pushed forward). Both have a flat share (`sectormix.js mixOdds`). The lever: scale each
+  special kind's share by the line in `mixOdds` as the squadron's attack share is, then re-run `tests/warpace.test.js`
+  and the sector-share measurements.
+- **A Reaver hit by your capital's cover turret** found no shooter to send its escorts after (`world.js breakOff`
+  looked a shooter up among you, the wing, the freighters and the enemies); now `shipsHere` includes a defend's
+  station, but still not your capital's hull. Only matters if a Reaver ever flies in a squadron sector with your
+  capital.
 - **The defend card's icon is the escort's convoy vee** (`route.js ICONS.objective`): one icon for every objective
   line. A station icon (and intercept's) would tell them apart at a glance.
 - **An idle player with a wing of two wins about one defend in four** (11 of 48 runs, sectors 4, 8 and 12 × seeds 1
-  to 8 × both sides; 4 of 24 in the test's sample). Most of it is the station's own turrets and the wing near the
+  to 8 × both sides; 7 of 24 in the test's sample). Most of it is the station's own turrets and the wing near the
   middle of the band; the levers are `STATION_GUARD` (the wing's guard reach), `QUARRY_STATION`, or the station's
   hull.
 - **The defend's anti-goals are measured with the escort's stand-in defender** (the attacker nearest the station

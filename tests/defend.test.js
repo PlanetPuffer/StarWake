@@ -10,7 +10,7 @@ import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { waveScale } from '../src/sim/sectormix.js';
 import {
-  ATTACK_LAST, ATTACK_RANGE, BESIDE, DEFEND_TIME, FAIR_START, FIRST_RANGE, STATION_HULL, STATION_SHIELD, STATION_STEPS, TURRET_REACH, planDefend, stationSaved,
+  ATTACK_LAST, ATTACK_RANGE, BESIDE, STATION_ROOM, DEFEND_TIME, FAIR_START, FIRST_RANGE, STATION_HULL, STATION_SHIELD, STATION_STEPS, TURRET_REACH, planDefend, stationSaved,
 } from '../src/sim/defend.js';
 import { DEDUCTION, OBJECTIVES, objectiveBonus, objectiveSizing } from '../src/sim/objectives.js';
 import { wingGrowth } from '../src/sim/wing.js';
@@ -21,7 +21,7 @@ import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
 import { arrivalText, clearText, defendNote, defendText, phaseLabel, rosterRows, waveText } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
-import { sidesPresent } from '../src/ui/sidemarks.js';
+import { MARK_BIT, SIDE_MARKS, sidesPresent } from '../src/ui/sidemarks.js';
 import { intensityFor } from '../src/audio/music.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -84,12 +84,29 @@ test('a defend sector has no waves and no boss: a station of your side, in your 
   }
 });
 
-test('the station stands clear of the rocks and every body\'s heat', () => {
-  for (let seed = 1; seed <= 12; seed++) {
-    const sim = defendSim({ seed, number: 4 + (seed % 8) });
-    const st = sim.station, reach = st.hull.reach;
-    for (const a of sim.asteroids) if (a.alive) assert.ok(a.pos.distanceTo(st.flight.position) > reach + a.radius, `seed ${seed}: a rock inside the station`);
-    for (const b of sim.bodies) assert.ok(b.pos.distanceTo(st.flight.position) > b.radius * 1.5 + reach, `seed ${seed}: in a body's heat`);
+test("the station stands at the arena's middle in a clearing of its own, clear of every body's heat, its attacks inside the arena", () => {
+  for (const side of ['compact', 'hegemony']) for (let seed = 1; seed <= 40; seed++) {
+    const sim = defendSim({ seed, number: 4 + (seed % 9), side });
+    const st = sim.station, at = st.flight.position;
+    assert.equal(at.length(), 0, `${side} seed ${seed}: at the middle`);
+    for (const a of sim.asteroids) if (a.alive) assert.ok(a.pos.length() - a.radius >= STATION_ROOM, `${side} seed ${seed}: a rock in the clearing`);
+    for (const b of sim.bodies) assert.ok(b.pos.length() > b.radius * 1.5 + st.hull.reach, `${side} seed ${seed}: in a body's heat`);
+    for (const a of sim.mission.attacks) assert.ok(a.range < sim.plan.arena - 100, `${side} seed ${seed}: an attack past the arena`);
+  }
+});
+
+test('every attack comes: none waits on a spot it cannot find, holding back those after it', () => {
+  for (const [side, seed, number] of [['compact', 8, 4], ['compact', 16, 4], ['hegemony', 8, 8]]) {
+    const sim = defendSim({ side, seed, number, wing: 0 });
+    const planned = sim.mission.attacks.map((a) => a.groups.reduce((n, g) => n + g.count, 0));
+    const came = planned.map(() => 0);
+    for (let i = 0; i < 60 * DEFEND_TIME && !sim.mission.done; i++) {
+      sim.station.dmg.hull = sim.station.dmg.hullMax;
+      sim.step(DT, idle(sim));
+      for (const e of typed(sim.drainEvents(), 'spawn')) if (e.ship.attacker) came[e.ship.wave]++;
+      if (i % 300 === 299) sim.killAllEnemies(); // room on the field for the next
+    }
+    assert.deepEqual(came, planned, `${side} seed ${seed} sector ${number}`);
   }
 });
 
@@ -172,7 +189,8 @@ test("the station's turrets cover the space near it: they fire at an enemy close
   });
   const shots = typed(events, 'shot').filter((e) => e.owner === 'cover' && e.id === st.id);
   assert.ok(shots.length > 0, 'it fires');
-  assert.ok(shots.every((e) => e.pos.distanceTo(far.flight.position) > TURRET_REACH), 'never at the one far off');
+  const toward = (e, ship) => e.dir.dot(ship.flight.position.clone().sub(e.pos).normalize());
+  assert.ok(shots.every((e) => toward(e, near) > toward(e, far)), 'aimed at the near one, never at the one far off');
   assert.ok(!near.alive || near.dmg.hull < near.dmg.hullMax, 'the near one is hit');
   assert.equal(sim.score, score, 'its kills pay nothing');
 });
@@ -248,6 +266,25 @@ test('lost: the station destroyed, the HUD says so, no more attacks come, the re
   assert.deepEqual(clear.objective, { kind: 'defend', saved: 0, total: STATION_STEPS, won: false, deduction: DEDUCTION * 1000 });
   assert.equal(clear.boss, 0, 'no bonus');
   assert.equal(sim.score - score, clear.bonus - DEDUCTION * 1000);
+});
+
+test('a held defend stays held: the station sunk by the attackers still out after the timer changes nothing of the result', () => {
+  const sim = defendSim({ number: 6, seed: 3, wing: 0 });
+  for (let i = 0; i < 60 * (DEFEND_TIME + 5) && !sim.mission.done; i++) {
+    sim.station.dmg.hull = sim.station.dmg.hullMax;
+    sim.station.dmg.shield = sim.station.dmg.shieldMax;
+    sim.step(DT, idle(sim));
+    sim.drainEvents();
+  }
+  assert.equal(sim.mission.won, true);
+  const events = sink(sim);
+  assert.equal(typed(events, 'stationLost').length, 0, 'no loss after the hold');
+  assert.deepEqual([sim.mission.won, sim.mission.saved], [true, STATION_STEPS]);
+  sim.killAllEnemies();
+  const clear = typed(run(sim, 1, () => idle(sim)), 'sectorClear')[0];
+  assert.ok(clear, 'cleared');
+  assert.equal(clear.objective.won, true);
+  assert.equal(clear.boss, 10 * objectiveBonus(6));
 });
 
 test('a partial result: the station\'s health in thirds, rounded up: held at half pays two thirds of the bonus and takes a third of the deduction', () => {
@@ -431,7 +468,11 @@ test('the radar shows the station as a square in its glow, held in at the rim wh
   assert.deepEqual(squares(), [[st.palette.glow, false]]);
   me.position.add(new Vector3(0, 0, 50000));
   assert.deepEqual(squares(), [[st.palette.glow, true]]);
-  assert.notEqual(sidesPresent(sim), 0, 'your side, by its station');
+  const ally = MARK_BIT.get(SIDE_MARKS.ally);
+  assert.equal(sidesPresent(sim) & ally, ally, 'your side, by its station');
+  sim.station.alive = false;
+  assert.equal(sidesPresent(sim) & ally, 0, 'and only by it');
+  sim.station.alive = true;
   assert.equal(intensityFor('defend'), 'fight');
 });
 

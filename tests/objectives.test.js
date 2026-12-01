@@ -196,7 +196,7 @@ test('a won escort earns a point of standing more and the war its rival sector; 
 
 // ---- Defend (the objective sectors design, "Defend"; its sim is tests/defend.test.js) ----
 
-const DEFEND = Object.freeze({ kind: 'defend', wing: OBJECTIVES.defend?.wing ?? 2 });
+const DEFEND = Object.freeze({ kind: 'defend', wing: OBJECTIVES.defend.wing });
 const YOURS = fillTerritory('yours', 'compact', 'hegemony');
 
 test('defend claims its part of the special share after escort: one entry, its run share, a wing always, of its capped count', () => {

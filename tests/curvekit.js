@@ -645,15 +645,15 @@ export function escortWaves(s, { kind = STOCK.kind, held, lift = 0 }) {
  * The station, as the model takes it, measured in the sim (a defend with no wing, both playable sides, sectors 4, 8
  * and 12, five seeds each, the timer's whole run, the pilot holding still beside it and not firing, the station kept
  * standing): its turrets land STATION_LANDED of their TURRET_DAMAGE bolts a second on the attackers, by design (the
- * Compact's station has six turrets, the Hegemony's eight: 0.98 to 1.45 and 1.37 to 1.86 by sector)…
+ * Compact's station has six turrets, the Hegemony's eight: 0.78 to 1.17 and 1.25 to 1.83 by sector)…
  */
-export const STATION_LANDED = Object.freeze({ compact: 1.29, hegemony: 1.69 });
+export const STATION_LANDED = Object.freeze({ compact: 1.03, hegemony: 1.6 });
 /**
  * …and it draws the quarry roles off you as this many ships beside you would, as the model's share reads it (see
- * onYou): measured the same way, of the attackers that take a quarry a third to two fifths go for the station (it
- * counts at ai.js QUARRY_STATION, to its hull), 0.69 to 1.3 ships by sector and side.
+ * onYou): measured the same way, of the attackers that take a quarry a quarter to two fifths go for the station (it
+ * counts at ai.js QUARRY_STATION, to its hull), 0.51 to 1.28 ships by sector and side.
  */
-export const STATION_BESIDE = 0.9;
+export const STATION_BESIDE = 0.75;
 
 /**
  * A defend sector `s` `held` (`{ territory, mix }`, its mix a defend's, in your space) by a pilot flying for `side`,
