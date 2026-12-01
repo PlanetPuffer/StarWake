@@ -5,6 +5,7 @@ import { ITEMS } from '../sim/arsenal.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { HABITS, TRAIT_IDS, fullName, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
+import { mateLines } from './squadmodel.js';
 
 /** A trait's words at each of four steps, from the weakest (below 0.35, 0.6, 0.85, then up to 1). */
 const TRAIT_WORDS = Object.freeze({
@@ -50,8 +51,9 @@ function withYou({ kills, downed }) {
 }
 
 /**
- * The dossier of pilot `id` (`pilot:<id>`, a tile of a Pilots page or the War tab) in `progress`'s rosters: their callsign and name, and
- * lines of what they fly and carry, their traits in words, their habit, their record and their history with you.
+ * The dossier of pilot `id` (`pilot:<id>`, a tile of a Pilots page or the War tab) in `progress`'s rosters: their
+ * callsign and name, and lines of what they fly and carry, their traits in words, their habit, their record and their
+ * history with you, and for a pilot of your side what they fly with you as a squadron mate (squadmodel.js mateLines).
  * Null for a pilot no roster holds.
  */
 export function dossier(progress, id) {
@@ -69,6 +71,7 @@ export function dossier(progress, id) {
       ['Habit', HABITS[p.habit].words],
       ['Record', `${times(r.runs, 'run')} · ${times(r.kills, 'kill')} · shot down ${times(r.downed, 'time')}`],
       ['With you', withYou(r.you)],
+      ...mateLines(progress, p),
     ],
   };
 }

@@ -54,6 +54,15 @@ const NEWS = {
   joined: (n) => `joined, a ${n.tier}`,
 };
 
+/** What became of a squadron mate (campaign.js squadronLines's `fate`). */
+const FATES = {
+  flew: () => 'came home',
+  downed: (m) => `shot down, out ${runsText(m.out)}`,
+  killed: () => 'killed',
+};
+/** A mate's kills: `no kills`, `1 kill`, `3 kills`. */
+const kills = (n) => (n === 0 ? 'no kills' : `${n} kill${n === 1 ? '' : 's'}`);
+
 /** A count of runs: `1 run`, `8 runs`. */
 const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
 
@@ -65,8 +74,9 @@ const pathText = ({ runs, path }) => [path.length < runs ? '…' : '0', ...path.
 
 /**
  * The run summary's war rows (see campaign.js bankWar's line; none for no line): how far the line moved and where it
- * stands, why (each mover, the pilots' push among them, and a short run's weight), what became of the named pilots, and
- * for a campaign it ended, won or lost, its runs and the line's path, and the next front.
+ * stands, why (each mover, the pilots' push among them, and a short run's weight), your squadron's mates (their kills
+ * and fate), what became of the named pilots (a mate's downing said once, on the squadron's row), and for a campaign it
+ * ended, won or lost, its runs and the line's path, and the next front.
  */
 export function warRows(war) {
   if (!war) return [];
@@ -75,7 +85,10 @@ export function warRows(war) {
   const why = war.reasons.map(({ key, count, move }) => `${count} ${MOVERS[key][count === 1 ? 0 : 1]} ${pushText(move)}`);
   if (why.length > 0 && war.weight < 1) why.push(`a short run ×${war.weight}`);
   if (why.length > 0) rows.push(['Why', why.join(' · ')]);
-  const news = (war.pilots ?? []).map((n) => `${n.callsign} (${n.name}) ${NEWS[n.what](n)}`);
+  const squad = war.squadron ?? [];
+  if (squad.length > 0) rows.push(['Squadron', squad.map((m) => `${m.callsign} (${m.name}) ${kills(m.kills)} · ${FATES[m.fate](m)}`).join(' · ')]);
+  const said = new Set(squad.filter((m) => m.fate !== 'flew').map((m) => m.id));
+  const news = (war.pilots ?? []).filter((n) => !(said.has(n.id) && (n.what === 'downed' || n.what === 'killed'))).map((n) => `${n.callsign} (${n.name}) ${NEWS[n.what](n)}`);
   if (news.length > 0) rows.push(['Pilots', news.join(' · ')]);
   const r = war.resolved;
   if (r) {

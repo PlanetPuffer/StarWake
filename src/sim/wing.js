@@ -6,7 +6,7 @@
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
-import { LOW_CLEARANCE, avoidance, leadTarget, pickQuarry, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
+import { JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, avoidance, leadTarget, pickQuarry, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -30,6 +30,7 @@ export const NUDGE = 0.6;             // your target counts as this much as far 
 export const CROWD = 1.25;            // an enemy another wingman is on counts as this much farther
 const RESCUE = 0.8;            // an enemy on a freighter (a distress call's, a convoy's) counts as this much as far
 export const LEASH = 300;             // past its roam plus this from you, a wingman drops its fight and comes back
+export const MATE_ROAM = 0.5;         // a wingmate squadron mate (see squadron.js) hunts within this share of its roam
 export const SWITCH = 0.7;            // a hunting wingman changes enemy only for one this much nearer (its weighted distance)
 /** Temperament ranges: roam (how far from you it hunts), re-pick (how soon it reconsiders), linger (on a spot). */
 export const TEMPER = Object.freeze({ roam: [500, 1000], repick: [0.4, 1], linger: [3, 8] });
@@ -81,6 +82,17 @@ export function planArrival(rng, count, taken = { callsigns: [], spots: [] }) {
     out.push({ ship, look, callsign, temper });
   }
   return out;
+}
+
+/**
+ * A squadron mate's temperament (see squadron.js), drawn from their own stream `rng` as an anonymous wingman's is, their
+ * favourite spot any: it is who they are, so they fly alike in every sector.
+ */
+export function mateTemper(rng) {
+  return {
+    roam: rng.range(...TEMPER.roam), repick: rng.range(...TEMPER.repick), linger: rng.range(...TEMPER.linger),
+    spot: SPOT_IDS[rng.int(0, SPOT_IDS.length - 1)],
+  };
 }
 
 /**
@@ -173,10 +185,10 @@ export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe :
  * a freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther.
  */
 function weighed(w, e, sim) {
-  const p = sim.player;
-  if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam) return Infinity;
+  const p = sim.player, habit = w.pilot?.habit;
+  if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam * (habit === 'wingmate' ? MATE_ROAM : 1)) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
-  if (e === p.target) d *= NUDGE;
+  if (e === p.target) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
   if (sideQuarry(e, sim)?.freighter) d *= RESCUE; // not while a decoy has it
   if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;
   return d;
@@ -184,7 +196,7 @@ function weighed(w, e, sim) {
 
 /** The enemy that shot `w` lately, while it is fair and near enough to fight; else null. */
 function attackerOf(w, sim) {
-  if (sim.time - w.attackedAt > ATTACKER_TIME) return null;
+  if (sim.time - w.attackedAt > (w.pilot?.habit === 'grudge' ? Infinity : ATTACKER_TIME)) return null;
   const e = sim.enemies.find((x) => x.id === w.attacker);
   return e && fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
 }
@@ -234,11 +246,18 @@ export function think(w, sim, rng, dt) {
     return;
   }
   const m = w.mind;
+  if (w.pilot && breaking(w, dt)) {
+    if (m.doing !== 'escort' || m.spot === null) pickSpot(w, rng);
+    m.doing = 'escort';
+    m.foe = null;
+    m.think = 0;
+    return;
+  }
   m.think -= dt;
   if (m.doing === 'escort') m.linger -= dt;
   if (m.foe && !fairFor(w, m.foe)) m.think = 0;
   if (m.think > 0) return;
-  m.think = w.temper.repick;
+  m.think = w.temper.repick * (w.pilot?.fly.repick ?? 1);
   const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
   const attacker = leashed ? null : attackerOf(w, sim);
   const foe = attacker ?? (leashed ? null : hunt(w, sim));
@@ -291,6 +310,22 @@ function guardThink(w, sim) {
   m.spot = w.temper.spot;
   m.range = homeOf(sim) === sim.station ? STATION_POST : CONVOY_STATION;
   m.linger = Infinity;
+}
+
+/**
+ * Squadron mate `w` (one with a `pilot`, see squadron.js) is breaking off hurt: below their nerve's `breakAt` of their
+ * hull, once a sector (never a stubborn one), they fly back to your wing for PILOT_BREAK holding fire, as a rival
+ * breaks off (see ai.js pilotControls). Runs their time down by `dt`.
+ */
+function breaking(w, dt) {
+  const p = w.pilot, d = w.dmg;
+  if (!p.broke && p.habit !== 'stubborn' && d.hull < p.fly.breakAt * d.hullMax) {
+    p.broke = true;
+    p.breakT = PILOT_BREAK;
+  }
+  if (p.breakT <= 0) return false;
+  p.breakT = Math.max(0, p.breakT - dt);
+  return true;
 }
 
 /** A called side fighter's spot on your wing is this far off: close formation. */
@@ -386,17 +421,18 @@ function steerFor(w, sim, seek) {
  * when they fire. On a surface the pull-up has the last word, with the fight or the spot as its goal.
  */
 export function wingControls(w, sim, dt) {
-  const f = w.flight, p = w.params, m = w.mind, { speed, reach } = gunOf(w, sim);
+  const f = w.flight, p = w.params, m = w.mind, { speed, reach } = gunOf(w, sim), fly = w.pilot?.fly;
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
   if (m.foe) {
     const e = m.foe, to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
-    _rel.copy(e.flight.velocity).sub(f.velocity);
+    _rel.copy(e.flight.velocity).sub(f.velocity).multiplyScalar(fly?.lead ?? 1); // a mate leads by their accuracy
     if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
     const dir = _aim.sub(f.position).normalize();
+    const press = fly?.press ?? 1; // a cautious mate passes wider and longer
     if (m.pass > 0) m.pass = dist > PASS_FAR ? 0 : m.pass - dt;
-    else if (dist < PASS_NEAR) m.pass = PASS_TIME;
+    else if (dist < PASS_NEAR * press) m.pass = PASS_TIME * press;
     const passing = m.pass > 0;
     const steer = steerFor(w, sim, passing ? _fwd : dir);
     const angle = _fwd.angleTo(dir);
@@ -418,7 +454,28 @@ export function wingControls(w, sim, dt) {
     };
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
+  if (w.pilot && w.side === sim.player.side) c = mateControls(w, sim, c);
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
+}
+
+/** Squadron mate `w`'s controls `c` as they fly them: no fire while breaking off (see breaking); a jinker weaves while chased. */
+function mateControls(w, sim, c) {
+  if (w.pilot.breakT > 0) return { ...c, fire: false, aim: null };
+  if (w.pilot.habit !== 'jinker' || !chased(w, sim)) return c;
+  return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
+}
+
+/** A fair enemy sits on `w`'s tail: within JINK_RANGE and inside JINK_CONE of straight behind it (as a jinker rival reads you). */
+function chased(w, sim) {
+  const f = w.flight;
+  forwardOf(f.quaternion, _fwd);
+  for (const e of sim.enemies) {
+    if (!fair(e)) continue;
+    _b.copy(e.flight.position).sub(f.position);
+    const d = _b.length();
+    if (d > 1e-6 && d < JINK_RANGE && -_fwd.dot(_b) >= d * JINK_CONE) return true;
+  }
+  return false;
 }
 
 /**

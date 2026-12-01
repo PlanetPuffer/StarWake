@@ -1110,7 +1110,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The war, PR 4 (the front map and the War tab)
 
 - **The squadron picker's place.** The War tab has a Squadron section with a note where war PR 3's picker goes (it
-  had not merged). PR 3 hosts its picker there and deletes the note.
+  had not merged). PR 3 hosts its picker there and deletes the note. (Done: war PR 3.)
 - **Touch takes two taps** on the warp screen: the first shows a destination's card (there is no hover), the second
   chooses. Mouse and keys choose in one input, as the cards did. If the owner prefers one tap on touch, the card
   has to be readable without it (a tag of more words, or a list under the map).
@@ -1138,7 +1138,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **Named pilots never fly an escort's attacks**: the world seats them in planned waves (`seatPilots`), and an escort
   plans its own attacks. Whether a rival's named pilot should come for your convoy is the war design's call.
 - **When the owner's squadron of named pilots lands** (war PR 3), the first two of the squadron fly an escort (the
-  coordinator's ruling); `wing.js planWing` is where an escort's two are drawn today.
+  coordinator's ruling); `wing.js planWing` is where an escort's two are drawn today. (Done: war PR 3, through
+  `world.js squadronArrival`.)
 - **Defend and intercept** add their entries to `OBJECTIVES` and `SPECIAL_KINDS` (escort's 0.06 leaves 0.24 of the
   special share), their sizing by space, and their own HUD and card words beside `escortText`, `escortNote` and
   `bossLine`. The roster's convoy line and the freighter marks are the convoy's; a station or a courier needs its own.
@@ -1257,3 +1258,34 @@ it), and add new deferred findings here in the PR that defers them.
 - **The model takes the claims in the first wave** (each plan's first `WAKE_CAP` ships that can wake). In the sim
   they are the first three that die, often in the first wave too, but a slow first wave can carry some into the
   next. A per-wave spread would move little: the cap is three a sector.
+
+## The war, PR 3 (your squadron)
+
+- **Nothing of it was looked at in a browser.** The verify checklist's "Your squadron" items are the owner's to try:
+  the picker, the marking's look, a mate's name over the kit line, and whether mates feel like themselves.
+- **The opener habit changes nothing on the wing.** A wingman's kit never waits on the elites' shared gap, so every
+  mate already opens with their secondary. If the owner wants it to show, it could fire its first secondary from
+  further out, or as it warps in.
+- **The sizing's levers are two** (`MATE_ROOM` and `VETERAN_WAVE`), because neither alone held every band: one more
+  enemy a mate broke the Hegemony's attrition ceiling at four mates, one for every two alone left a Compact squadron
+  of three veterans too easy for a stock ship. If mates' fire is re-tuned (their traits, `MATE_LEVEL`), re-measure
+  `MATE_FIRE` in the sim first.
+- **A Colonel's gear with your capital is never measured** (before this PR too): curve.test.js holds a gear fit only
+  at the rank that sells it, so a Colonel flying the beam carbine with the Meridian, or the mass driver and siege
+  mortar with the Bastion (the anonymous wing launched as regulars), is outside the harness. Without mates the
+  Compact's stock sector 8 is 2.83 there (floor 3); with them 2.92 to 2.99. The owner's call: hold gear at every rank
+  above the one that sells it, and size the Colonel's regulars to match.
+- **The mates' room with your capital is by design** (`MATE_CAPITAL_ROOM`: the Meridian's, not the Bastion's), as
+  measured, not from a mechanism. If `CAPITAL_FIELD` or `HOME_WING` change, re-measure it.
+- **A mate aboard your capital when it falls** sits out the sector and is not downed. If the owner wants the capital's
+  fall to cost them, log them downed with it.
+- **A mate's break-off and jink copy the rival's** (wing.js `breaking` and `mateControls` against ai.js
+  `pilotControls`): the same trigger and the same weave, so the JINK constants are exported for the copy. A shared
+  helper in pilots.js or ai.js would keep the two from drifting; it touches the rivals' code, so it is its own change.
+- **Mates on a convoy fly its stations** (`convoyThink`), so their habits and nerve do not show in an escort.
+- **A defend's mates' room is by the side attacking it** (`sectormix.js MATE_OBJECTIVE_ROOM`), as your capital's is by
+  its design: the one lever that held both sides' bands (see the spec, "Built: PR 3"). The Hegemony's defend sat
+  within a percent of its step band and attrition ceiling before mates flew it; if the defend's sizing is re-tuned,
+  rerun tests/curvesquad-*.test.js and see whether one rule can serve both sides.
+- **Your mates in a fleet battle** jump in with you as the battle opens and are not part of your fleet's count or its
+  tug of war; their fate is logged as in any sector.

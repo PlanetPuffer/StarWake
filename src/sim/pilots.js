@@ -289,20 +289,23 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
 
 /**
  * Settle a banked run into `rosters` (`{ [side]: [pilot] }`) for a run flown for `side` against `rival`, with `met`
- * (`{ [id]: { downed: null | { how, by }, killedYou, kills } }`, the rival pilots it met, see world.js), drawing from
- * `rng`; new pilots are the campaign's `made`th on from `seed`, none taking a name in `taken`. `perks` are the flown
- * side's rank perks (ranks.js): `recovery` comes off its pilots' recovery (never under a run) and `rookies` is the
- * tier its rookies arrive at. In order, for each side:
+ * (`{ [id]: { downed: null | { how, by }, killedYou, kills } }`, the rival pilots it met and the mates who flew a
+ * sector with you, see world.js), `squadron` the ids of your side's pilots who launched with the run (your squadron,
+ * see squadron.js), drawing from `rng`; new pilots are the campaign's `made`th on from `seed`, none taking a name in
+ * `taken`. `perks` are the flown side's rank perks (ranks.js): `recovery` comes off its pilots' recovery (never under a
+ * run) and `rookies` is the tier its rookies arrive at. In order, for each side:
  * - a pilot recovering counts down a run, and flies none;
- * - each rival met: their kills and kills of you, and if downed (by you or not) the survival roll (see lives), a
- *   survivor out RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
- * - your side's reckoning: each active pilot downed at RECKONING, burning or breaking up evenly;
+ * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
+ *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives), a survivor out
+ *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
+ * - your side's reckoning: each active pilot not flying with you downed at RECKONING, burning or breaking up evenly
+ *   (a mate's fate is what happened in the sectors);
  * - every pilot who flew and still flies counts a run (RUN_XP); a tier reached is news.
  * Returns `{ rosters, made, dead, news }`: `dead` the names lost (`{ name, callsign, side, notable }`, notable a
  * veteran or one with a history with you); `news` what the summary tells (`{ id, side, name, callsign, what, tier?,
  * out? }`, `what` one of downed, killed, joined, promoted).
  */
-export function settlePilots(rosters, { side, rival, met, rng, seed, made, taken, perks }) {
+export function settlePilots(rosters, { side, rival, met, squadron = [], rng, seed, made, taken, perks }) {
   const settled = {}, dead = [], news = [];
   let n = made;
   const say = (p, what, more = {}) => news.push({ id: p.id, side: p.side, name: fullName(p), callsign: p.callsign, what, ...more });
@@ -325,7 +328,8 @@ export function settlePilots(rosters, { side, rival, met, rng, seed, made, taken
       say(p, 'killed');
     };
     for (const p of roster) {
-      const m = s === rival ? met[p.id] : undefined;
+      const mate = s === side && flew.has(p.id) && squadron.includes(p.id); // flew with you: their fate is the sectors'
+      const m = s === rival || mate ? met[p.id] : undefined;
       if (m) {
         flew.add(p.id);
         p.record.kills += m.kills + (m.killedYou ? 1 : 0);
@@ -334,7 +338,7 @@ export function settlePilots(rosters, { side, rival, met, rng, seed, made, taken
         if (m.downed?.by === 'you') p.record.you.downed++;
         if (m.downed) lose(p, m.downed.how);
         else p.xp += MET_XP;
-      } else if (s === side && flew.has(p.id) && rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
+      } else if (s === side && flew.has(p.id) && !mate && rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
     }
     for (const p of roster) {
       if (!flew.has(p.id) || gone.has(p.id)) continue;

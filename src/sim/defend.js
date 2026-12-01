@@ -69,13 +69,13 @@ export const stationSaved = (health) => (health <= 0 ? 0 : Math.min(STATION_STEP
  * (FIRST_RANGE for the first, else ATTACK_RANGE) and its groups, a wave of the sector's raiders with no field's
  * creatures (the attacker's forces, not the field's), no twist and no rogue raid, its elites, kits and sides as a
  * wave's (see planWaves), each drawn from a fork of its own; with its wing, enlarged as a squadron's of that many (see
- * sectormix.js waveScale).
+ * sectormix.js waveScale), and again for each of the `veterans` of your squadron flying it.
  */
-export function planDefend(rng, s, { territory, mix }) {
+export function planDefend(rng, s, { territory, mix, veterans = 0 }) {
   const look = rng.int(0, 0xffffffff);
   const heading = rng.range(0, 2 * Math.PI);
   const waves = planWaves(rng.fork('attacks'), s, null, {
-    territory, mix, weight: objectiveSizing(mix, territory).weight,
+    territory, mix, weight: objectiveSizing(mix, territory).weight, veterans,
     eliteRng: rng.fork('elites'), kitRng: rng.fork('kits'), sideRng: rng.fork('sides'),
   });
   const last = ATTACK_LAST * DEFEND_TIME, step = waves.length > 1 ? (last - FAIR_START) / (waves.length - 1) : 0;

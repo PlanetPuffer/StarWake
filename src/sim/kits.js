@@ -75,13 +75,15 @@ export function planKit(rng, role, ace = false) {
 
 /**
  * `kit` (planKit's) as an armed loadout, for the hardware on an elite wingman's ship (see hardwareParts): its primary,
- * its secondary and its module each in a slot of their own, and its shield, all at the kit's level.
+ * its secondary and its module (a rookie squadron mate's kit has none) each in a slot of their own, and its shield,
+ * all at the kit's level.
  */
 export function kitLoadout(kit) {
   const item = (id) => ({ id, level: kit.level });
+  const modules = kit.module ? [item(kit.module)] : [];
   return {
     primary: item(kit.primary), secondarySlots: kit.secondaries.length, secondaries: kit.secondaries.map(item),
-    shield: item(kit.shield), moduleSlots: 1, modules: [item(kit.module)],
+    shield: item(kit.shield), moduleSlots: modules.length, modules,
   };
 }
 

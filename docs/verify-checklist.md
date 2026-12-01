@@ -87,9 +87,29 @@ Shift+' a Reaver.
         (about 500 tall): the map shrinks with the height and the hint stays on screen.
   - [ ] The run summary's map: the line sliding from where it stood (about a second and a half); a war's end ("WAR
         WON" or "WAR LOST") and the next front's map beside it; Continue still on screen on a short window.
-  - [ ] The War tab at a narrow width: the map, the campaign, the squadron's note, both rosters and a dossier in one
+  - [ ] The War tab at a narrow width: the map, the campaign, the squadron picker, both rosters and a dossier in one
         scrolling column; the line's slide plays once when the dock opens, not on every click.
   - [ ] Map text at small sizes (labels are drawn in map units, so they are about 7 px on a phone).
+- **Your squadron (war PR 3).** Nothing of it was looked at in a browser.
+  - [ ] The War tab's Squadron section: a tile per pilot of your side, the picked ones pressed and marked FLIES, the
+        others greyed once your slots are full, a recovering one marked OUT and not pickable; a click picks or unpicks
+        at once and survives a reload. A Lieutenant sees three slots, a Marshal four.
+  - [ ] A dossier of one of your pilots: the "With your wing", "Wing kit" and "On your wing" lines.
+  - [ ] A squadron sector (Y to cycle to one, or a squadron card): your mates warp in first, in your side's paint with
+        a band of the marking colour (gold for the Compact, crimson for the Hegemony) round the hull; the roster names
+        each ("KITE · ANWEN SOLL"); close up, a mate's marker shows their name over the kit line; the arrival note
+        names them ("KITE, ORCA AND A WINGMAN FLY WITH YOU").
+  - [ ] Do mates feel like themselves? A skittish one breaking off hurt and coming back after about four seconds; a
+        jinker weaving with an enemy on its tail; a hunter on your target.
+  - [ ] A mate shot down: "KITE DOWN · ANWEN SOLL · BURNING" (or BROKE UP); they do not come back in the next
+        squadron sector of the run; the run summary's Squadron row ("came home", "shot down, out 2 runs", "killed").
+  - [ ] A fleet battle (Shift+X): your mates jump in with you, no anonymous wingmen.
+  - [ ] A squadron sector with your capital: your mates launch from its bays first ("KITE AND ORCA LAUNCH FROM THE
+        MERIDIAN"); one hurt flies in, and comes out again as themselves.
+  - [ ] An escort that brings a wing: your first two mates hold stations on the convoy.
+  - [ ] A defend: your first two mates launch as its wing and guard the station.
+  - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
+        what the survival roll made of it.
 
 ## Creatures
 

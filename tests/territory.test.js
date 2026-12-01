@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import {
   BLOOM_FIELD, BLOOM_FROM, BLOOM_SPACE, BORDER_FIELD, BORDER_FROM, TERRITORY_MAP, bloomHeld, bloomIn, drawTerritory, fillTerritory, raiderSide,
 } from '../src/sim/territory.js';
-import { MAX_FIELD_ROOM, SOLO, SQUADRON_FIELD, fieldRoom } from '../src/sim/sectormix.js';
+import { CAPITAL_FIELD, MATE_CAPITAL_ROOM, MATE_OBJECTIVE_ROOM, MATE_ROOM, MAX_FIELD_ROOM, SOLO, SQUADRON_FIELD, SQUADRON_WING, fieldRoom } from '../src/sim/sectormix.js';
 
 const draws = (side, n = 4000, sector = BORDER_FROM, mix = SOLO) => Array.from({ length: n }, (_, seed) => drawTerritory(createRng(seed), side, sector, mix));
 const DEFENCE = Object.freeze({ kind: 'squadron', role: 'defence', wing: 3 });
@@ -115,4 +115,27 @@ test("a squadron's field holds SQUADRON_FIELD more a wingman, in your space or t
   assert.ok(BLOOM_FIELD > 0 && BLOOM_FIELD <= MAX_FIELD_ROOM);
   assert.equal(fieldRoom({ kind: 'open', sides: ['rogue'] }, SOLO), 0);
   assert.equal(fieldRoom(null, null), 0);
+});
+
+test("your squadron's mates bring one more onto a squadron's field for every MATE_ROOM of them, rounded up, never more than its places hold; elsewhere none", () => {
+  const yours = { kind: 'yours', sides: ['hegemony'] };
+  assert.equal(MATE_ROOM, 2);
+  assert.deepEqual([0, 1, 2, 3, 4].map((mates) => fieldRoom(yours, DEFENCE, mates) - 3 * SQUADRON_FIELD), [0, 1, 1, 2, 2], 'three places: no more than three mates count');
+  assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'] }, SOLO, 2), 0, 'mates fly only in a squadron sector');
+  assert.ok(MAX_FIELD_ROOM >= SQUADRON_WING[1] * SQUADRON_FIELD + Math.ceil(SQUADRON_WING[1] / MATE_ROOM), 'the most room counts a squadron of the biggest wing, all mates');
+  for (const capital of ['meridian', 'bastion']) {
+    const mix = { ...DEFENCE, capital }, bare = fieldRoom(yours, mix, 0);
+    assert.equal(bare, 3 * SQUADRON_FIELD + CAPITAL_FIELD[capital]);
+    assert.equal(fieldRoom(yours, mix, 3) - bare, MATE_CAPITAL_ROOM[capital] ? 2 : 0, `${capital}: the mates' room is the design's`);
+    assert.ok(MAX_FIELD_ROOM >= fieldRoom(yours, { ...mix, wing: SQUADRON_WING[1] }, SQUADRON_WING[1]));
+  }
+  assert.deepEqual(MATE_CAPITAL_ROOM, { meridian: true, bastion: false });
+  const escort = { kind: 'escort', wing: 2 }, open = { kind: 'open', sides: ['rogue'] };
+  assert.equal(fieldRoom(open, escort, 2) - fieldRoom(open, escort, 0), 1, "an escort's two mates bring one more");
+  assert.ok(MAX_FIELD_ROOM >= fieldRoom(open, escort, 2));
+  const defend = { kind: 'defend', wing: 2 }, against = (side) => ({ kind: 'yours', sides: [side] });
+  assert.equal(fieldRoom(against('hegemony'), defend, 2) - fieldRoom(against('hegemony'), defend, 0), 1, "a defend's two mates bring one more against the Hegemony");
+  assert.equal(fieldRoom(against('compact'), defend, 2), fieldRoom(against('compact'), defend, 0), 'and none against the Compact');
+  assert.deepEqual(MATE_OBJECTIVE_ROOM, { escort: true, defend: { hegemony: true, compact: false } });
+  assert.ok(MAX_FIELD_ROOM >= fieldRoom(against('hegemony'), defend, 2));
 });

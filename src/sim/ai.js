@@ -2719,7 +2719,7 @@ const flyOf = (ship) => ship.pilot?.fly ?? PLAIN_FLY;
 /** A named pilot hurt past their nerve breaks off for this long, once a sector… */
 export const PILOT_BREAK = 4;
 /** …a jinker weaves this hard (of a full turn input) at this rate while you sit on their tail, within JINK_RANGE… */
-const JINK = 0.6, JINK_RATE = 3, JINK_RANGE = 350, JINK_CONE = Math.cos((40 * Math.PI) / 180);
+export const JINK = 0.6, JINK_RATE = 3, JINK_RANGE = 350, JINK_CONE = Math.cos((40 * Math.PI) / 180); // a squadron mate's too (see wing.js)
 /** …and a wingmate pulls toward the nearest ship of their side beyond MATE_GAP (within ALLY_RANGE) at this weight. */
 const MATE_PULL = 0.6, MATE_GAP = 60;
 const _mate = new Vector3();

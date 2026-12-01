@@ -36,9 +36,9 @@ test("the Shop's side card lists every rank: its title, threshold and perk, what
   for (let r = 1; r <= 10; r++) assert.deepEqual(unlocked(r), names(r), `rank ${r}`);
   assert.ok(unlocked(1).includes('Arc burst') && unlocked(2).includes('Beam carbine'));
   assert.deepEqual(card.ranks[0].perks, [{ text: 'Your wingmen are more often elites.', coming: null }]);
-  assert.deepEqual(card.ranks[2].perks, [{ text: 'A third squadron slot.', coming: 'the squadron' }]);
+  assert.deepEqual(card.ranks[2].perks, [{ text: 'A third squadron slot.', coming: null }]);
   assert.deepEqual(card.ranks[5].perks.map((p) => p.coming), [null, null], "Colonel: the squads and the dress are in");
-  assert.deepEqual(card.ranks[8].perks.map((p) => p.coming), ['the squadron', null], 'Marshal: the fourth slot waits, the bombers are in');
+  assert.deepEqual(card.ranks[8].perks.map((p) => p.coming), [null, null], 'Marshal: the fourth slot and the bombers are in');
   const other = sideCard(flying('compact', { compact: { points: 104 } }), 'hegemony');
   assert.ok(other.ranks.every((r) => !r.earned), 'a side you hold no standing with has earned none');
 });
@@ -53,7 +53,8 @@ test("the dock draws the ladder in the side card, the earned ranks marked and a 
   assert.equal(rows.length, 10);
   assert.deepEqual(rows.map((r) => r.classList.contains('earned')), [true, true, true, true, true, true, true, false, false, false]);
   assert.ok(rows[6].textContent.includes('Brigadier') && rows[6].textContent.includes('250'));
-  assert.ok(rows[2].textContent.includes('Coming with the squadron'));
+  assert.ok(!rows[2].textContent.includes('Coming with'), 'the squadron is built');
+  assert.ok(rows[9].textContent.includes('Coming with rival pilots'));
   assert.ok(rows[0].textContent.includes('Tractor clamp'), 'what the rank unlocks');
   const foot = root.querySelectorAll('.dock-stat-value').map((e) => e.textContent);
   assert.ok(foot.includes('Brigadier of the Hegemony'), foot.join());

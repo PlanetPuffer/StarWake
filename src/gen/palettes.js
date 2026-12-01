@@ -44,6 +44,9 @@ const DRESS = {
 };
 const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
 
+/** Side `side`'s marking paint (its dress's): a Colonel's own marking, and each squadron mate's. Null for none. */
+export const markPaint = (side) => DRESS[side]?.mark ?? null;
+
 /** Side `side`'s worn paints (null: the independents'), copies, for showing them (the side-choice screen). */
 export const wornPaints = (side) => WORN[side ?? 'none'].map((p) => ({ ...p }));
 
