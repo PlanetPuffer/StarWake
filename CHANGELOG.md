@@ -8,6 +8,22 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The rider: the Bloom takes ships.** From sector 8, a wave of the Bloom's
+  raiders in a border with the Bloom sometimes brings a rider, a clawed lime
+  creature that flies at a ship and rides it. A rival ship or a wingman it
+  holds goes limp for a few seconds, then turns and fights for the Bloom with
+  its own guns; held for 15 seconds it is the Bloom's for good, a fusion
+  overgrown with flesh, and the rider is gone. Shoot the rider (or stun or
+  flare it) and the ship is itself again at once. The HUD says when a wingman
+  is taken, freed or lost, and marks its chevron, roster line and radar dot in
+  the Bloom's colour. It never takes your ship: riding you, it pulls your aim
+  off (the aim assist is off while it rides) and jams a quarter of your shots,
+  until a hard boost throws it or a flare burns it off. A taken wingman you
+  shoot down scores nothing; a taken rival scores as it would; a wingman the
+  Bloom has fused scores as a fusion. A named pilot can be taken like any
+  ship; a capital ship and its parts never can. The rider has an Encounters
+  entry and show. Debug: Shift+E spawns a rider with a gunboat beyond it to take.
+
 - **The fleet battle, for now behind a debug key.** Flying for a side, Shift+X
   rebuilds the sector as a fleet battle against a rival (and again back to a
   plain sector), marking the run assisted. Your side's capital drops in beside

@@ -23,7 +23,7 @@ export const SIDE_MARKS = Object.freeze({
 /** The marks in the legend's order, yours first; a mark's bit in sidesPresent's mask is its index here. */
 export const MARK_ORDER = Object.freeze(['ally', 'compact', 'hegemony', 'bloom', 'rogue']);
 const BIT = Object.fromEntries(MARK_ORDER.map((k, i) => [k, 1 << i]));
-const MARK_BIT = new Map(MARK_ORDER.map((k, i) => [SIDE_MARKS[k], 1 << i]));
+export const MARK_BIT = new Map(MARK_ORDER.map((k, i) => [SIDE_MARKS[k], 1 << i]));
 const NAMES = Object.freeze({ bloom: 'BLOOM', rogue: 'ROGUES' });
 
 /** The mark a ship of `side` wears for a pilot of side `yours` (null: unaligned): yours the ally, else its own. */
@@ -42,8 +42,8 @@ export function markOf(ship, sim) {
 
 /**
  * The sides present in `sim` as a mask of MARK_ORDER bits: each side with a live ship anywhere in the sector wearing
- * its mark (see markOf; a hidden one only while a scan runs), your side's by your wingmen and the freighter (not by
- * you alone). None while your ship is destroyed. Cheap and allocation-free, for each frame.
+ * its mark (see markOf; a hidden one only while a scan runs), your side's by your wingmen (each by its own side: one a
+ * rider has turned wears the Bloom's) and the freighter (not by you alone). None while your ship is destroyed. Cheap and allocation-free, for each frame.
  */
 export function sidesPresent(sim) {
   if (!sim.player.alive) return 0;
@@ -54,7 +54,7 @@ export function sidesPresent(sim) {
     const m = markOf(e, sim);
     if (m) mask |= MARK_BIT.get(m);
   }
-  for (const w of sim.wing) if (w.alive) mask |= BIT.ally;
+  for (const w of sim.wing) if (w.alive) mask |= MARK_BIT.get(markOf(w, sim)); // yours, or the Bloom's once a rider turns it
   if (sim.freighter?.alive) mask |= BIT.ally;
   return mask;
 }

@@ -108,6 +108,9 @@ const LOOKS = {
   leech(ship, mesh, t) {
     mesh.userData.setGlow(ship.latch ? 0.5 + 0.5 * Math.sin(t * 14) : 0.2 + 0.1 * Math.sin(t * 4));
   },
+  rider(ship, mesh, t) { // a slow, deep throb while it holds a ship, unlike a leech's quick flicker
+    mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.25 + 0.1 * Math.sin(t * 3));
+  },
   spore(ship, mesh, t) {
     mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));
   },

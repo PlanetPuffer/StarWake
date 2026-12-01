@@ -12,7 +12,7 @@ import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
@@ -39,6 +39,9 @@ export function shareWords(x) {
 }
 
 const COIL_PASS = shareWords(ROLE_STATS.coil.relay);
+
+/** The creatures that come with the Bloom's raider groups (see run.js planWaves), each from its first sector. */
+const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
@@ -97,6 +100,10 @@ const ENTRIES = {
   skimmer: {
     name: 'Skimmer', description: `The Bloom's own fighter: a manta of soft flesh veined with glowing aqua, in shoals of ${countWords(SKIMMER_SHOAL[0])} to ${countWords(SKIMMER_SHOAL[1])}. Fast and frail, it dives in spitting acid, then wheels away for another pass. It hunts anything that is not the Bloom's, not only you.`,
     tip: 'Kinetic weapons tear creatures, and acid eats shields: get your shots in as a shoal wheels round, and let a rival soak its spit.',
+  },
+  rider: {
+    name: 'Rider', description: "A clawed creature of the Bloom that flies at a ship and rides it. A ship it holds goes limp, then turns and fights for the Bloom with its own guns; held long enough, it is the Bloom's for good, overgrown with its flesh. It takes rival ships and your wingmen alike. It never takes yours: riding you, it pulls your aim off and jams your guns.",
+    tip: 'Shoot it off a ship it holds and that ship is itself again at once. On you, boost hard to throw it, or throw flares. A wingman it has turned is fair game for your guns, but it is your wingman under it.',
   },
   leech: {
     name: 'Leech', description: 'Flies straight at you and latches on, draining your shield, then your hull.',
@@ -372,9 +379,11 @@ function foundOf(id, section) {
   const firstIn = (env) => sectorsWhere((s) => roleMix(s, env, undefined, own ? { [own]: 1 } : null).some(([role]) => role === id))[0];
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
   // A creature of Bloom space's mix (see run.js bloomMix) is met there too, whatever the field, while the route sends you
-  // there (territory.js BLOOM_SPACE); a skimmer is met there and in the Bloom's borders (see run.js planWaves) alone.
-  const bloom = BLOOM_SPACE ? sectorsWhere((s) => s >= BLOOM_MET_FROM && bloomMix(s).some(([role]) => role === id))[0] : undefined;
-  const border = id === 'skimmer' ? BORDER_FROM : undefined;
+  // there (territory.js BLOOM_SPACE); one that comes with the Bloom's raiders (WITH_RAIDERS) is met there and in the
+  // Bloom's borders (see run.js planWaves) alone, from its own sector.
+  const raider = WITH_RAIDERS[id];
+  const bloom = BLOOM_SPACE ? sectorsWhere((s) => s >= BLOOM_MET_FROM && (s >= (raider ?? Infinity) || bloomMix(s).some(([role]) => role === id)))[0] : undefined;
+  const border = raider;
   const from = Math.min(...envs.map(firstIn), bloom ?? Infinity, border ?? Infinity);
   if (section === 'Ships' || section === 'Machines') {
     const where = envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]);

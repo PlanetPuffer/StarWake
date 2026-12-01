@@ -79,8 +79,8 @@ function farSitter(sim, shield = 0, side = 0) {
 }
 
 
-test('the hunting creatures are the eight: the spore, the mimic, the barbshell, the jelly, the leech, the needlefin, the veilwing and the skimmer; a fenced one does not hunt', () => {
-  assert.deepEqual([...PREY_ROLES].sort(), ['barbshell', 'jelly', 'leech', 'mimic', 'needlefin', 'skimmer', 'spore', 'veilwing']);
+test('the hunting creatures are the nine: the spore, the mimic, the barbshell, the jelly, the leech, the needlefin, the veilwing, the skimmer and the rider; a fenced one does not hunt', () => {
+  assert.deepEqual([...PREY_ROLES].sort(), ['barbshell', 'jelly', 'leech', 'mimic', 'needlefin', 'rider', 'skimmer', 'spore', 'veilwing']);
   for (const role of PREY_ROLES) assert.ok(ROLE_STATS[role].creature && !QUARRY_ROLES.includes(role), role);
   const sim = field();
   assert.equal(hunts(ahead(sim, 'jelly', 300)), true);

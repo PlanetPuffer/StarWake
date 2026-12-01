@@ -26,7 +26,7 @@ export const ROLE_RADIUS = {
   // hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick, and the Bastion's terrace
   // battery on a sponson roof 64 across.
   pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [9, 10],
-  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5],
+  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
@@ -1258,6 +1258,24 @@ function leechDesign(r) {
     parts.push(spot(0.12, [0.3, 0.38, 0.3], { mirror: true }));
   }
   return { design: lamprey ? 'lamprey' : 'tick', parts, engines: [], guns: [] };
+}
+
+/**
+ * A rider (the creature expansion, §2): a flat, sprawled body that grips a hull, under a hooded head with one
+ * glowing eye; two pairs of hooked claws reach forward and down to hold on (mirrored), the Bloom's veins run down its
+ * back, a short tail trails behind. One design: what it does is in its claws.
+ */
+function riderDesign() {
+  const parts = [
+    part('hull', 'sphere', [1.5, 0.55, 1.9], [0, 0, 0.15]),
+    part('head', 'sphere', [0.75, 0.5, 0.7], [0, 0.12, -0.85], { material: 'accent' }),
+    spot(0.24, [0, 0.24, -1.15]),
+    part('claw', 'cone', [0.12, 0.12, 0.85], [0.55, -0.2, -0.75], { rot: [0.5, 0.35, 0], mirror: true, material: 'dark' }),
+    part('claw', 'cone', [0.1, 0.1, 0.75], [0.7, -0.24, 0.35], { rot: [0.6, 1.1, 0], mirror: true, material: 'dark' }),
+    part('tail', 'cone', [0.28, 0.2, 0.9], [0, 0, 1.4], { rot: [0, Math.PI, 0], material: 'accent' }),
+  ];
+  for (const x of [0.22, 0.48]) parts.push(part('vein', 'box', [0.05, 0.03, 1.3], [x, 0.26, 0.15], { mirror: true, material: 'vein' }));
+  return { design: 'rider', parts, engines: [], guns: [] };
 }
 
 /**
@@ -2614,7 +2632,7 @@ const DESIGNS = {
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
-  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
+  leech: [leechDesign], rider: [riderDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],

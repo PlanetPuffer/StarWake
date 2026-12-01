@@ -432,3 +432,89 @@ so Bloom space would have its raider roles. Numbers as above unless named here.
     scatter ×1.026 (×1.132–1.140 and ×1.024–1.027 at either end of the war's line). Bloom space's slot is open space
     for now, so this is close to main's.
   - The mix shift over the map: unaligned 4.6%, the Compact 7.6%, the Hegemony 6.1% (band 2.5%).
+
+## Built: PR 3 (§2 the rider)
+
+Built on PR 1 (the skimmer, fusions, the Bloom's borders) and PR 8's latch. Numbers as above unless named here.
+
+- **The role** (`ai.js ROLE_STATS.rider`): creature class, hull 30, no shield, no gun, a little slower than a dart
+  (110 top speed) and quick to turn. It hunts (`PREY_ROLES`) and flies the leech's behaviour: straight at its prey,
+  holding while latched. It scores 140 (a leech 90). Its look is one design, `rider`: a flat sprawled body under a
+  hooded head with one glowing eye, two pairs of hooked claws (`claw`, mirrored), the Bloom's veins down its back, a
+  short tail; its light is the latching lime and its glow throbs slow and deep while it holds a ship (a leech's
+  flickers). Debug: `Shift+E` spawns one with a gunboat of the raiders beyond it to take.
+- *(My call)* **Its prey.** It takes a quarry as the hunters do (`pickQuarry`), but counts you at `RIDER_YOU` (1.5)
+  of your distance, not `PREY_YOU`: it is the Bloom's way of taking ships, so it prefers a ship it can take, and comes
+  for you when you are the nearest thing about. It takes only what it may (`rideable`): any ship a quarry may be (so
+  never a boss, its parts, a capital (the Meridian or the Bastion) or its parts, a ground site, a creature or a fusion,
+  which are fenced or the Bloom's: tested on both capitals), never
+  the distress call's freighter (its own course, no guns to turn), and never a ship another rider holds.
+- **The latch, reused and generalised** (`latch.js`): reused as it was (`attach`, `detach`, `pinLatched`, the world's
+  `anchored`, a latched ship's quarry its host). Generalised: `ridersOn` and `hostsOf` take a role, so the leech's
+  cap counts leeches and a ridden host's boost reads leeches only. In the world the leech's latch-on and shed are one
+  for both (`latchOn`, `shed`, a flare's shake-off, the bay's scrape); the rider adds its stages over the same latch
+  (`ride`), and its shed frees its host (`release`). The leech is unchanged.
+- **Taking a ship** (an NPC ship or a wingman, `world.js take`, `turn`, `release`, `fuseHost`): the ship carries
+  `taken: { rider, from, turned }` (null when free; every ship is built with it).
+  - Stage one, limp for `LIMP_TIME` (3 s): the ship's `stun`, as an EMP or a clamp holds a ship, so it neither steers
+    nor fires, its kit paused. A wingman now obeys `stun` too (its controls `STUNNED`, its kit idle, its stun run
+    down each step).
+  - Stage two: its `side` is the Bloom's. Every side's fire and quarry read the ship's own side, so it is fair game
+    for its old side and fights it (an enemy re-picks its quarry at once, a wingman thinks afresh); its guns stay its
+    own (`fireOf` reads `taken.from`, as a fusion's read its host). Every leech on it lets go (it is the Bloom's now). A fleet battle's ship of your side (`friendly`, which your
+    fire passes by) is friendly no longer, and is again once freed (`regroup` sets it by the new side).
+  - Killing, stunning (an EMP) or flaring the rider frees the ship at once: its side back, its limp's time left cut.
+  - *(My call)* **After `FUSE_TIME` (15 s) it is the Bloom's for good**: the rider is consumed (gone, unscored, a
+    `despawn`) and the ship a fusion of the side it was taken from, as PR 1 builds one (`fusion.js fuse`: its flesh
+    `FLESH_SHARE` of its toughness, no shield, healing; the erratic from its own stream; its look overgrown and
+    rebuilt by a `refit` event). It keeps its toughness's share as it stood.
+  - *(My call)* **A ship a rider holds never boosts to throw it** (it is limp, then the Bloom's): `RIDER_SHAKE` (1 s)
+    of boost throws a rider only off you. The leech's ridden boost is unchanged.
+  - **Ships carrying extra identity** (a named pilot from the war's PR 2, an ace): the takeover changes the ship in
+    place and touches only `side`, `stun`, `taken`, and on fusing `fusion`, `erratic`, `plan` and its damage layers, so
+    every other field (a `pilot` record, a callsign, a kit) is kept through limp, turn, freeing and fusing. A named
+    pilot is taken as any ship (tested on a seated one): limp, then flying turned by their own habit and traits
+    (`pilotControls`, which yields to the limp's stun), fused they fly their own way erratically as any fusion (`ai.js
+    aiControls`), and downed while taken they are downed as theirs (`pilotDown`, the war's log).
+- **The wing by side** *(my call)*: a wingman stays in `sim.wing` throughout and carries its own `side`; the world
+  reads that, not yours: `foesOf` (yours and your wing's fire hurts a turned wingman; an enemy's hurts a wingman of a
+  side hostile to it), `ownerOf` (a turned wingman's shots are the enemies'), its think (a turned wingman takes its foe
+  as a raider takes its quarry, `wing.js turnedThink`), the radar and the side legend (`markOf` per wingman: a turned
+  one wears the Bloom's mark). Your loyal wingmen still hunt only the enemies, so they go for the rider, not their mate,
+  though their bolts can hit it. A fused wingman stays in the wing, flying erratically, holding its place on your wing
+  (`MAX_WING`) until it is killed. On a planet sector's next leg (`run.js foldLeg`) a fused wingman is lost, not
+  carried; a taken one comes along freed, its rider left behind.
+- **Scoring** (§2): a taken wingman you kill scores nothing (its loss is told, "IS DOWN", as any wingman's). A taken
+  rival scores as that rival at either stage, a rogue's bounty too (`destroy` reads `taken.from`). A fused ship scores
+  as a fusion: a rival by its role as before; *(my call)* a fused wingman as `POINTS.wingman` (150, a strafer's: it
+  flies a player ship; an elite's at `ELITE_POINTS` times, as any elite pays), to you or, at the wing's share, to your
+  wing. The rider scores as a creature.
+- **On you** (never taken): `riderLatch` with `you`. While it rides you, *(my call)* your aim drifts by a slow wander
+  of up to `RIDER_DRIFT` (0.05 rad) in yaw and pitch (each at its own rate, phased by the rider's id: deterministic,
+  no draw), your nose following it, and the aim assist is off; and `RIDER_MISFIRE` (a quarter) of your primary's
+  shots are jammed (`misfire`, a dull clunk), from a stream of their own (`fork('misfire')`). The stick stays yours. A
+  hard boost of `RIDER_SHAKE` throws it, as a flare, your wing's or drone's fire, your EMP or your bay's scrape take it.
+- **The HUD**: on you "RIDER · BOOST TO THROW IT OFF"; a wingman "CALLSIGN TAKEN · SHOOT THE RIDER OFF", "CALLSIGN
+  FREED", "CALLSIGN LOST TO THE BLOOM" (`hud.js riderText`). A taken or lost wingman's chevron and roster line are in
+  the Bloom's mark colour, its label "CALLSIGN TAKEN" or "CALLSIGN LOST"; a fused one's elite strobes go white.
+- *(My call)* **Where** (`run.js`): from `RIDER_FROM` (8, a sector after the borders open, so the skimmers and fusions
+  are met first) a wave holding a Bloom raider group (a skimmer shoal or a fusion) brings one rider with `RIDER_ODDS`
+  (0.25), from a fork of its own (`riders` off the wave sides' stream), so no other draw moves. That is about one a
+  border sector, an event more than a constant. In Bloom space (off the route) every wave holds skimmers, so about a
+  quarter of its waves bring one. Encounters: in Creatures after the skimmer, found from sector 8 in borders with the
+  Bloom (`encounterfacts.js WITH_RAIDERS`); its show stages a gunboat beyond it to take, and its act is its latch
+  (consumed by its show's end, as a rammer's blast ends a rammer's).
+- **The harness** (`tests/curvekit.js`): `THREAT.rider` is 0. On you it costs your gun, not your hull: `RIDER_GUN`
+  (the misfire's quarter plus `RIDER_AIM`, 0.15, for the drift with no assist: a guess) for `RIDER_ON` of the time it
+  is on you (boosted off in `RIDER_SHAKE` and a half-second react, then `RELATCH` 4 s off and 1.5 s back: 0.21), at
+  its share on you (`onYou` at `RIDER_YOU`), over each wave's work (`sectorWaves gunLoss`, taken off your damage in
+  `cost`). A taken rival is counted as it was (no saving for its limp time or the rivals it turns on: conservative).
+  A taken ally never meets the model: no wave with a rider has a wing (a squadron sector is against a playable rival,
+  and an unaligned pilot meets no Bloom border), so its cost term is zero today and is not modelled. Its soak counts
+  as any creature's.
+- **Measured with this PR** (the curve's diagnostics, every band holding, none loosened): in the borders with the
+  Bloom (solo sectors) a rider takes 0.27–0.31% of your gun (sectors 8 to 12). Maxed attrition there, against the
+  reference: the Compact 1.014× at sector 8 to 1.255× at 12, the Hegemony 1.037× to 1.281× (ceiling 1.5×); gunned at
+  12 0.932× and 0.952× (floor 0.9×); the steps sector to sector at most 7.4% (band 8%). The riders move attrition by
+  0.3%. Re-measured after the Tether (#182), the sector mix (#180), named pilots (#183) and the Bastion (#181).
+  Unaligned pilots meet no riders.

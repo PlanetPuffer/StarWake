@@ -69,6 +69,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .freighter-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
 .hud-svg .freighter-track { fill: rgba(61, 139, 255, 0.18); }
 .hud-svg .freighter-hull { fill: var(--ally); }
+.hud-svg .wing-mark.taken polyline { stroke: #00d0b0; } /* a rider holds it: the Bloom's mark colour (SIDE_MARKS.bloom) */
+.hud-svg .wing-mark.taken text { fill: #00d0b0; }
 .hud-svg .wing-mark .wing-kit { font-size: 9px; letter-spacing: 0.12em; opacity: 0.85; } /* an elite's kit, close by */
 /* A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it. */
 .hud-svg .arrow-ace { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; }
@@ -137,6 +139,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .roster { order: -1; display: grid; gap: 6px; width: min(200px, 30vw); margin-bottom: 6px; }
 .roster-line { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 8px; }
 .roster-name { font: 600 10px var(--font-mono); letter-spacing: 0.16em; color: var(--ally); }
+.roster-line.taken .roster-name { color: #00d0b0; } /* taken by a rider, or lost to the Bloom */
 .roster-track { position: relative; height: 6px; background: rgba(61, 139, 255, 0.14); }
 .roster-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--ally); transform-origin: left; transition: transform 0.15s linear; }
 .roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }

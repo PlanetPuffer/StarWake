@@ -10,8 +10,8 @@ import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palet
 import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { overgrow } from '../gen/fusion.js';
-import { fusionStats } from './fusion.js';
-import { createErratic } from './erratic.js';
+import { fuse, fusionStats } from './fusion.js';
+import { createErratic, erraticControls } from './erratic.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
@@ -42,7 +42,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -107,7 +107,7 @@ export const EVENT_TYPES = [
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
+  'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
@@ -150,7 +150,7 @@ export const GATE_CLEAR = 60;
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
-  leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
+  leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
@@ -160,6 +160,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, // a capital ship's parts, paid as a boss's are (see capitalPay)
+  wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
 });
 /** After the last wave, the boss arrives this long after its warning. */
 export const BOSS_DELAY = 4;
@@ -357,13 +358,23 @@ const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const LANCE_STAGGER = 2;       // a shattered boss's shards first charge their lances this far apart from the break, the first this long after it
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
-const LATCH_GAP = 1;           // a leech this close to the hull latches on
+const LATCH_GAP = 1;           // a leech or a rider this close to the hull latches on
 export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
 const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
 const SHED_SPEED = 50;         // …flung away this fast,
 const SHED_STUN = 1.5;         // …stunned this long,
-const RELATCH = 4;             // …and unable to latch again for this long
+export const RELATCH = 4;      // …and unable to latch again for this long (a rider too, shed)
+// A rider (the creature expansion, §2) on an NPC ship or a wingman takes it: for LIMP_TIME it holds it limp (its `stun`,
+// as an EMP holds a ship), then the ship fights for the Bloom, and at FUSE_TIME the rider is consumed and the ship is a
+// fusion for good. On you it never takes your ship: your aim drifts by up to RIDER_DRIFT (radians, a slow wander over
+// DRIFT_RATES) and each shot of your primary misfires with RIDER_MISFIRE, until RIDER_SHAKE of boost throws it off.
+export const LIMP_TIME = 3;
+export const FUSE_TIME = 15;
+export const RIDER_SHAKE = 1;
+export const RIDER_DRIFT = 0.05;
+const DRIFT_RATES = Object.freeze([0.9, 1.3]); // its yaw's and its pitch's wander, radians a second
+export const RIDER_MISFIRE = 0.25;
 const BLINK_STEP = 10;         // a phase blink that would land in rock tries this much shorter, and again…
 const BLINK_CLEAR = 1.5;       // …until it lands this many of its radii clear
 export const BROOD = 3;        // a jelly bursts into this many spores…
@@ -710,6 +721,9 @@ export function createSim({
       // is its role's own, unleaned. So rivals never carry you through a boss or an objective.
       fenced,
       latch: null, // the host it rides and its spot there, while latched on (see latch.js)
+      // While a rider holds it (see take): `{ rider, from, turned }`, the rider, the side it was on, and whether it now
+      // fights for the Bloom; null when no rider holds it.
+      taken: null,
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
     };
   }
@@ -745,6 +759,8 @@ export function createSim({
   const reflectRng = createRng(seed).fork('reflect'); // a reflected shot's stray, so a mirror shifts no other draw
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
   const wingKitRng = createRng(seed).fork('wing kits'); // elite wingmen's kits, so a kit shifts no plain wingman's draw
+  const misfireRng = createRng(seed).fork('misfire'); // a rider jamming your shots, so it shifts no other draw
+  const riderSpotRng = createRng(seed).fork('rider spot'); // where a rider takes hold (a leech's spot is the world rng's, as before)
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
@@ -1197,22 +1213,27 @@ export function createSim({
   const player = sim.player;
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
-   * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; an enemy's, fired for `side` (see firesFor), the
-   * player, the live wing and a distress call's freighter while your side is hostile to it, and every enemy of a side
-   * hostile to it that is not fenced (see makeShip); a fenced shooter's (`side` null) only your side. A ship still jumping
-   * in is none of them: what is fired passes through it. The wing's and the enemies' are a list of their own each
-   * call, so one held while ships are hurt never changes under its holder; the player's is the enemies' own list, or
-   * a list of its own while one of them is still jumping in or is your side's.
+   * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; both also
+   * hurt a wingman a rider has turned to the Bloom (see turnedWing). An enemy's, fired for `side` (see firesFor), the
+   * player and a distress call's freighter while your side is hostile to it, each wingman whose side is (yours, or the
+   * Bloom's once turned), and every enemy of a side hostile to it that is not fenced (see makeShip); a fenced shooter's
+   * (`side` null) only your side. A ship still jumping in is none of them: what is fired passes through it. The wing's
+   * and the enemies' are a list of their own each call, so one held while ships are hurt never changes under its
+   * holder; the player's is the enemies' own list, or a list of its own while one of them is still jumping in or is
+   * your side's, or a wingman is turned.
    */
   function foesOf(owner, side = null) {
-    if (owner === 'player') return sim.enemies.some(passedBy) ? sim.enemies.filter((e) => !passedBy(e)) : sim.enemies;
-    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded && !passedBy(e));
-    const foes = [];
-    if (!side || hostile(side, player.side)) {
-      if (player.alive) foes.push(player);
-      for (const w of sim.wing) if (w.alive && !arriving(w)) foes.push(w);
-      if (sim.freighter?.alive && !arriving(sim.freighter)) foes.push(sim.freighter);
+    const turned = sim.wing.some(turnedWing);
+    if (owner === 'player') {
+      if (!turned) return sim.enemies.some(passedBy) ? sim.enemies.filter((e) => !passedBy(e)) : sim.enemies;
+      return [...sim.enemies.filter((e) => !passedBy(e)), ...sim.wing.filter(turnedWing)];
     }
+    if (owner === 'wing') return [...sim.enemies.filter((e) => !e.grounded && !passedBy(e)), ...(turned ? sim.wing.filter(turnedWing) : NONE)];
+    const foes = [];
+    const ours = !side || hostile(side, player.side);
+    if (ours && player.alive) foes.push(player);
+    for (const w of sim.wing) if (w.alive && !arriving(w) && (side ? hostile(side, w.side) : w.side === player.side)) foes.push(w);
+    if (ours && sim.freighter?.alive && !arriving(sim.freighter)) foes.push(sim.freighter);
     if (side) for (const e of sim.enemies) if (e.alive && !e.fenced && !arriving(e) && hostile(side, e.side)) foes.push(e);
     return foes;
   }
@@ -1223,15 +1244,19 @@ export function createSim({
   /** What your side's fire passes through: a ship still jumping in, or one of your side's own (see makeShip `friendly`). */
   const passedBy = (e) => arriving(e) || e.friendly;
 
+  /** Wingman `w` fights against your side: a rider has turned it to the Bloom (see turn), for now or for good (a fusion). */
+  const turnedWing = (w) => w.alive && !arriving(w) && w.side !== player.side;
+
   /** The side `ship`'s fire is for, whose rivals it hurts (see foesOf): its own, or null for a fenced ship, which fights only your side. */
   const firesFor = (ship) => (ship.fenced ? null : ship.side);
 
   /**
    * The kind of damage enemy `ship`'s own fire deals (see sides.js fireKind): a stolen turret's its own (a Reaver's,
-   * see stepStrips), else its side's, a fusion's its host's (the Bloom wakes a ship's old guns: see fusion.js); none for
-   * a fenced ship but a capital ship's part, which fights only your side but with its side's guns.
+   * see stepStrips), else its side's, a fusion's its host's (the Bloom wakes a ship's old guns: see fusion.js) and a
+   * taken ship's the side a rider took it from (see take); none for a fenced ship but a capital ship's part, which
+   * fights only your side but with its side's guns.
    */
-  const fireOf = (ship) => (ship.fenced && !ship.mount?.host.capital ? null : ship.stolen ?? fireKind(ship.fusion ?? ship.side, ship.role));
+  const fireOf = (ship) => (ship.fenced && !ship.mount?.host.capital ? null : ship.stolen ?? fireKind(ship.fusion ?? ship.taken?.from ?? ship.side, ship.role));
 
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);
@@ -1667,9 +1692,10 @@ export function createSim({
 
   /**
    * A creature that threatens your side (you, your wing or the freighter: what it is on, see ai.js preyShip), for your
-   * side's flares (yours and the wing's) to meet: a leech (latched or coming), a spore, a running needlefin not yet past.
+   * side's flares (yours and the wing's) to meet: a leech or a rider (latched or coming), a spore, a running needlefin
+   * not yet past.
    */
-  const threatens = (e) => yourTarget(e) && (e.role === 'leech' || e.role === 'spore'
+  const threatens = (e) => yourTarget(e) && (e.role === 'leech' || e.role === 'rider' || e.role === 'spore'
     || (e.role === 'needlefin' && e.ai.shoal?.mode === 'run' && !e.ai.past)) && yours(preyShip(e, sim));
   /** `s` is a ship of your side: you, a wingman, the freighter. */
   const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || s === sim.freighter);
@@ -1787,7 +1813,7 @@ export function createSim({
 
   /**
    * A flare whose path this step passes within a ship target's radius plus FLARE_TOUCH meets it (a missile it meets in
-   * soakOrdnance): a latched leech is shed first, then the ship takes FLARE_DAMAGE (an elite's or a wingman's flare's
+   * soakOrdnance): a latched leech or rider is shed first, then the ship takes FLARE_DAMAGE (an elite's or a wingman's flare's
    * times its kit's damage scale; see kitDamage), credited to the flare's side, and the flare goes.
    */
   function meetFlares() {
@@ -1795,7 +1821,7 @@ export function createSim({
       const t = fl.target;
       if (!t?.flight || !t.alive) return;
       if (segmentSphereHit(fl.prev, fl.flight.position, t.flight.position, t.radius + FLARE_TOUCH) === null) return;
-      if (fl.threat && t.role === 'leech' && t.latch) shed(t);
+      if (fl.threat && t.latch) shed(t); // a leech or a rider
       const at = fl.flight.position.clone();
       hurt(t, FLARE_DAMAGE * (fl.owner === 'player' ? 1 : kitDamage(fl.from)), at, _w.copy(fl.prev).sub(t.flight.position).normalize(), credit(fl.owner), null, fl.fromId);
       flareOut(fl, true);
@@ -2559,7 +2585,7 @@ export function createSim({
   /**
    * Wingman `w`'s shot along `aim`, from its next gun: an elite's kit primary `shot` (see fireKit), else a bolt of its
    * guns' damage and kind (a called Talon's, see callFighters; else WING_GUN's, energy) grown at the wing's rate;
-   * owner `'wing'`.
+   * owner `'wing'`, or the enemies' for the Bloom while a rider has turned it (see ownerOf).
    */
   function fireWing(w, aim, shot) {
     nextMuzzle(w, _v);
@@ -2568,9 +2594,9 @@ export function createSim({
       return;
     }
     _w.copy(aim).multiplyScalar(tuning.boltSpeed).add(w.flight.velocity);
-    const damage = (w.gun?.damage ?? WING_GUN.damage) * wingGrowth(sim.difficulty.damage);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner: 'wing', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: w.gun?.kind ?? kindOf('pulse'), source: w.id })) {
-      emit({ type: 'shot', owner: 'wing', id: w.id, pos: _v.clone(), dir: aim.clone() });
+    const damage = (w.gun?.damage ?? WING_GUN.damage) * wingGrowth(sim.difficulty.damage), owner = ownerOf(w);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner, side: firesFor(w), life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: w.gun?.kind ?? kindOf('pulse'), source: w.id })) {
+      emit({ type: 'shot', owner, id: w.id, pos: _v.clone(), dir: aim.clone() });
     }
   }
 
@@ -3097,6 +3123,7 @@ export function createSim({
     ship.alive = false;
     if (ship.pilot) downPilot(ship, blow, by);
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
+    if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: bodily(ship) ? breakUp(ship) : null }); // a boss split into shards has no body to break up
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
@@ -3110,7 +3137,11 @@ export function createSim({
       return;
     }
     if (ship.wing) {
-      emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign });
+      if (!ship.fusion) emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign }); // a taken one too: lost, and it pays nothing
+      else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
+        sim.kills++;
+        scoreKill(ship);
+      } else if (by === 'wing') scoreWingKill(ship);
       emit({ type: 'despawn', id: ship.id });
       return;
     }
@@ -3131,7 +3162,7 @@ export function createSim({
         sim.bounty += credits;
         sim.acePaid += credits;
         emit({ type: 'bounty', name: ship.ace, credits, by });
-      } else if (ship.side === 'rogue' && !ship.fenced && !ship.mount) { // a part (a Reaver's plate) is its host's: none of its own
+      } else if ((ship.taken?.from ?? ship.side) === 'rogue' && !ship.fenced && !ship.mount) { // a part (a Reaver's plate) is its host's: none of its own; a rogue a rider took is still a rogue
         const credits = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain); // a rogue's bounty, whoever of yours downed it: a Reaver's its own
         sim.bounty += credits;
         emit({ type: 'bounty', name: null, credits, by });
@@ -3966,7 +3997,7 @@ export function createSim({
   function stepWingKits(dt) {
     for (const w of sim.wing) {
       const kit = w.kit;
-      if (!w.alive || !kit || arriving(w)) continue;
+      if (!w.alive || !kit || arriving(w) || w.stun > 0) continue; // a wingman a rider holds limp uses nothing
       kit.cool = Math.max(0, kit.cool - dt);
       const foe = foeOf(w);
       stepKitModule(w, foe, dt);
@@ -5159,7 +5190,8 @@ export function createSim({
   const preyFor = (e) => (hunts(e) ? foesOf('enemy', e.side) : player.alive ? [player] : []);
 
   /**
-   * The creatures' own rules, each step: leeches latch onto their prey, drain it and are shaken or stunned off; spores
+   * The creatures' own rules, each step: leeches and riders latch onto their prey (see latchOn), a leech drains it and a
+   * rider takes it (see ride), and either is shaken or stunned off, a rider only off you (see shakes); spores
    * pop on their prey or wither; running needlefins nip their prey; dormant mimics wake for any ship they would hunt,
    * and lunging ones bite their prey; raking veilwings rake their prey; a charging leviathan's head bites. What a
    * hunting creature does to its prey it does through `hurt` (a leech's drain through `drain`), whoever the prey is,
@@ -5170,23 +5202,23 @@ export function createSim({
     for (const e of sim.enemies) {
       if (!e.alive) continue;
       const touching = (s, gap) => s?.alive === true && e.flight.position.distanceTo(s.flight.position) < s.radius + e.radius + gap;
-      if (e.role === 'leech') {
-        const ai = e.ai;
+      if (e.role === 'leech' || e.role === 'rider') {
+        const ai = e.ai, leech = e.role === 'leech';
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (!e.latch) {
           const host = preyShip(e, sim);
-          if (ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || ridersOn(sim.enemies, host).length >= LEECH_MAX || !touching(host, LATCH_GAP)) continue;
-          ai.shake = 0;
-          attach(e, host, rng);
-          emit({ type: 'leechLatch', id: e.id, you: host === player });
+          if (ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || !touching(host, LATCH_GAP)) continue;
+          if (leech ? ridersOn(sim.enemies, host, 'leech').length >= LEECH_MAX : !rideable(host, sim, e)) continue;
+          latchOn(e, host);
         }
         const host = e.latch.host;
-        if (host.flight.boosting) ai.shake += dt;
-        if (!host.alive || e.stun > 0 || ai.shake >= SHAKE_TIME) {
+        if (host.flight.boosting && shakes(e, host)) ai.shake += dt;
+        if (!host.alive || e.stun > 0 || ai.shake >= (leech ? SHAKE_TIME : RIDER_SHAKE)) {
           shed(e);
           continue;
         }
-        drain(host, (host.dmg.shield > 0 ? LEECH_DRAIN : LEECH_BITE) * sim.difficulty.damage * dt, e.id);
+        if (leech) drain(host, (host.dmg.shield > 0 ? LEECH_DRAIN : LEECH_BITE) * sim.difficulty.damage * dt, e.id);
+        else ride(e, host, dt);
       } else if (e.role === 'spore') {
         e.ai.life -= dt;
         const prey = preyShip(e, sim);
@@ -5245,14 +5277,135 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && e.latch) pinLatched(e);
   }
 
-  /** A leech comes off its host: flung away from the hull, stunned for SHED_STUN, and unable to latch again for RELATCH. */
+  /**
+   * Leech or rider `e` comes off its host: flung away from the hull, stunned for SHED_STUN, and unable to latch again for
+   * RELATCH. What a rider held is freed (see release).
+   */
   function shed(e) {
     const you = e.latch.host === player;
+    if (e.role === 'rider') release(e);
     detach(e, LATCH_GAP + 1, SHED_SPEED);
     e.ai.cooldown = RELATCH;
     e.stun = Math.max(e.stun, SHED_STUN);
-    emit({ type: 'leechShed', id: e.id, you });
+    emit({ type: `${e.role}Shed`, id: e.id, you });
   }
+
+  /**
+   * Leech or rider `e` latches onto `host` (see latch.js), its shake started afresh, saying so (`you` when it is your
+   * ship; a wingman's callsign for a rider). A rider on any ship but yours takes it (see take).
+   */
+  function latchOn(e, host) {
+    e.ai.shake = 0;
+    attach(e, host, e.role === 'leech' ? rng : riderSpotRng);
+    const you = host === player;
+    if (e.role === 'leech') {
+      emit({ type: 'leechLatch', id: e.id, you });
+      return;
+    }
+    e.ai.riding = 0;
+    if (!you) take(host, e);
+    emit({ type: 'riderLatch', id: e.id, host: host.id, you, callsign: host.callsign ?? null });
+  }
+
+  /**
+   * Whether the host of latched `e` throws it by boosting: a leech, always (a ridden ship boosts to, see step); a
+   * rider only off you, as the ship it holds is limp, then the Bloom's.
+   */
+  const shakes = (e, host) => e.role === 'leech' || host === player;
+
+  /**
+   * A rider takes `host` (an NPC ship or a wingman): stage one, limp for LIMP_TIME (its `stun`, as an EMP or a clamp
+   * holds a ship), its side kept until then in `taken.from` (see turn and release).
+   */
+  function take(host, rider) {
+    host.taken = { rider, from: host.side, turned: false };
+    host.stun = Math.max(host.stun, LIMP_TIME);
+  }
+
+  /**
+   * Rider `e` holds `host` (not you) a step on: at LIMP_TIME its host turns (see turn), and at FUSE_TIME it is the
+   * Bloom's for good (see fuseHost). On you it does nothing here: your aim and guns are its (see riderOnYou).
+   */
+  function ride(e, host, dt) {
+    if (host === player) return;
+    e.ai.riding += dt;
+    if (!host.taken.turned && e.ai.riding >= LIMP_TIME - 1e-9) turn(host);
+    if (e.ai.riding >= FUSE_TIME - 1e-9) fuseHost(e, host);
+  }
+
+  /**
+   * Stage two: `host` fights for the Bloom, its side the Bloom's (so every side's fire and quarry see it so, and it
+   * theirs), its guns still its own (see fireOf). An enemy re-picks its quarry at once, a wingman its foe (see wing.js
+   * think); every leech on it lets go (it is the Bloom's own now).
+   */
+  function turn(host) {
+    host.taken.turned = true;
+    host.side = 'bloom';
+    regroup(host);
+    for (const l of ridersOn(sim.enemies, host, 'leech')) shed(l);
+    emit({ type: 'riderTurn', id: host.taken.rider.id, host: host.id, callsign: host.callsign ?? null });
+  }
+
+  /**
+   * `ship` (an enemy or a wingman) has changed sides: it is friendly as its new side is to yours (see makeShip: a fleet
+   * battle's ship of your capital a rider turns is fair game for your fire, and yours again once freed), an enemy
+   * re-picks its quarry at once, a wingman thinks afresh.
+   */
+  function regroup(ship) {
+    ship.friendly = !ship.fenced && !hostile(ship.side, player.side);
+    if (ship.ai && 'quarryT' in ship.ai) ship.ai.quarryT = 0;
+    if (ship.mind) ship.mind = createMind();
+  }
+
+  /**
+   * Rider `e` lets go of what it held (it is shed, killed or stunned off): a live host is freed at once, back on its own
+   * side, its limp's time left cut from its stun, and says so. Its host dead, there is only the record to clear.
+   */
+  function release(e) {
+    const host = e.latch.host;
+    if (host.taken?.rider !== e) return;
+    const { from, turned } = host.taken;
+    host.taken = null;
+    if (!host.alive) return;
+    if (!turned) host.stun = Math.max(0, host.stun - (LIMP_TIME - e.ai.riding));
+    host.side = from;
+    regroup(host);
+    emit({ type: 'riderFree', id: e.id, host: host.id, callsign: host.callsign ?? null });
+  }
+
+  /**
+   * The takeover is for good: rider `e` is consumed (gone, unscored) and `host` is a fusion of the side it was taken
+   * from (see fusion.js): its flesh grown over its hull and shield (fuse), flying erratically from its own stream, its
+   * look overgrown and built again (`refit`). A fused wingman is lost to you (see the HUD) and pays as a fusion.
+   */
+  function fuseHost(e, host) {
+    host.fusion = host.taken.from;
+    host.taken = null;
+    fuse(host.dmg);
+    host.erratic = createErratic(createRng(host.look).fork(`erratic ${host.id}`));
+    host.plan = overgrow(host.plan, createRng(host.look).fork('overgrowth'));
+    e.latch = null;
+    e.alive = false;
+    emit({ type: 'riderFuse', id: e.id, host: host.id, callsign: host.callsign ?? null });
+    emit({ type: 'despawn', id: e.id });
+    emit({ type: 'refit', id: host.id });
+  }
+
+  /** The live rider latched on you, or null. */
+  const riderOnYou = () => sim.enemies.find((e) => e.alive && e.role === 'rider' && e.latch?.host === player) ?? null;
+
+  /**
+   * Controls `c` with a rider on you (see riderOnYou): its aim pulled off the stick's by a slow wander of up to
+   * RIDER_DRIFT in yaw and pitch, each at its own of DRIFT_RATES, phased by the rider's id. The stick stays yours.
+   */
+  function drifted(c, rider) {
+    const yaw = RIDER_DRIFT * Math.sin(sim.time * DRIFT_RATES[0] + rider.id);
+    const pitch = RIDER_DRIFT * Math.sin(sim.time * DRIFT_RATES[1] + 2 * rider.id);
+    const across = _driftAxis.crossVectors(c.aimDir, c.aimUp).normalize();
+    const aimDir = c.aimDir.clone().applyAxisAngle(c.aimUp, yaw).applyAxisAngle(across, pitch);
+    return { ...c, aimDir };
+  }
+  const _driftAxis = new Vector3();
 
   /**
    * Each veilwing's veil, as it has flown and before anything picks a target: its `shown` time runs down, a veiled one
@@ -5458,12 +5611,12 @@ export function createSim({
 
   /**
    * The direction for a player `shot` leaving `gun`: onto the target's lead point (through the wells' bend) when the
-   * nose is inside the aim-assist cone, otherwise along a line that meets the boresight at the target's range
+   * nose is inside the aim-assist cone and no rider rides you (it pulls the nose, see drifted, and the assist with it), otherwise along a line that meets the boresight at the target's range
    * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
    */
   function aimPlayerBolt(gun, out, shot) {
     const f = player.flight;
-    if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG) {
+    if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG && !riderOnYou()) {
       const t = player.target.flight;
       if (bentLead(sim.wells, { from: gun, carry: f.velocity, speed: shot.speed, life: shot.life }, t.position, t.velocity, _gunLead)) {
         out.copy(_gunLead).sub(gun).normalize();
@@ -5765,7 +5918,7 @@ export function createSim({
    * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step,
    * anywhere in its opening and within its capture cone (straightIn), starts the glide, under LAND_SPEED against the
    * capital; over it the bay refuses you, said once (the deck then turns you away unhurt, see softBay). The stick is the
-   * game's from here, a lock or charge is let go unfired, a latched leech is scraped off, and the sector counts the
+   * game's from here, a lock or charge is let go unfired, a latched leech or rider is scraped off, and the sector counts the
    * landing. The glide eases out from the speed you came in at (see glideEase).
    */
   function boardBay() {
@@ -5784,7 +5937,7 @@ export function createSim({
       player.landing = { cap, bay, phase: 'glide', t: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()), swapped: false }; // swapped: the ship changed on this landing
       sim.landings++;
       cancelHolds();
-      for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.latch?.host === player) shed(e); // yours only
+      for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only
       emit({ type: 'landing', capital: cap.id });
       return;
     }
@@ -6680,9 +6833,9 @@ export function createSim({
   /** Is secondary `s` (the lance) charging at full overcharge? */
   const fullyOvercharged = (s) => s.phase === 'charging' && overcharge(s) >= 1;
 
-  /** Whose a shot `shooter` fires is: the player's, a wingman's (the wing's), or the enemies'. */
+  /** Whose a shot `shooter` fires is: the player's, a wingman's (the wing's), or the enemies' (a turned wingman's too, see turnedWing). */
   function ownerOf(shooter) {
-    return shooter === player ? 'player' : shooter.wing ? 'wing' : 'enemy';
+    return shooter === player ? 'player' : shooter.wing && shooter.side === player.side ? 'wing' : 'enemy';
   }
 
   /** Are owners `a` and `b` on opposite sides: the enemies against you and the wing. */
@@ -7229,14 +7382,16 @@ export function createSim({
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
-    const ridden = hostsOf(sim.enemies); // a ship ridden (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned
+    const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)
     const reeled = new Set(sim.enemies.map((e) => e.ai?.held).filter(Boolean));
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, aiControls(e, sim, dt))));
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
+      if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)
       think(w, sim, wingRng, dt);
-      return shaking(w, wingControls(w, sim, dt));
+      const c = shaking(w, wingControls(w, sim, dt));
+      return w.erratic ? erraticControls(w.erratic, c, dt) : c; // a fused one flies as a fusion
     });
     ward();
 
@@ -7244,6 +7399,8 @@ export function createSim({
     else if (player.alive) {
       // The player steers by aim direction; past the boundary the autopilot is pointed home.
       const f = player.flight;
+      const rider = riderOnYou();
+      if (rider) controls = drifted(controls, rider); // a rider on you pulls your aim off (and your guns' with it)
       const aimDir = player.outside ? _home.copy(startPoint).sub(f.position).normalize() : controls.aimDir;
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
@@ -7286,7 +7443,10 @@ export function createSim({
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     shot.pierce += surgePierce(player.ability, shot.damageKind); // a beam surge's energy shots go on through
     aimAtTarget(controls.aimDir, shot);
-    if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
+    if (trigger(player, player.alive && controls.fire, shot.period, dt)) {
+      if (riderOnYou() && misfireRng.chance(RIDER_MISFIRE)) emit({ type: 'misfire', id: player.id }); // the rider jams the shot
+      else firePrimary(shot);
+    }
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = aiGuns(e, sim, dt) ?? c.fire;
       if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
@@ -7356,7 +7516,11 @@ export function createSim({
     if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();
     stepBeacon(dt);
-    for (const w of sim.wing) if (w.alive) stepDamageable(w.dmg, dt);
+    for (const w of sim.wing) {
+      if (!w.alive) continue;
+      stepDamageable(w.dmg, dt);
+      if (w.stun > 0) w.stun = Math.max(0, w.stun - dt);
+    }
     if (sim.freighter?.alive) stepDamageable(sim.freighter.dmg, dt);
     compactWing();
 

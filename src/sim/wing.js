@@ -6,7 +6,7 @@
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
-import { LOW_CLEARANCE, avoidance, leadTarget, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
+import { LOW_CLEARANCE, avoidance, leadTarget, pickQuarry, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -189,6 +189,10 @@ function pickSpot(w, rng) {
  * stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
+  if (w.side !== sim.player.side) { // a rider's, before any job of yours
+    turnedThink(w, sim);
+    return;
+  }
   if (w.job) {
     jobThink(w, sim);
     return;
@@ -211,6 +215,22 @@ export function think(w, sim, rng, dt) {
   if (m.doing !== 'escort' || m.spot === null || m.linger <= 0) pickSpot(w, rng);
   m.doing = 'escort';
   m.foe = null;
+}
+
+/**
+ * A wingman a rider has turned to the Bloom (see the world's turn), or one it fused: every step it fights the nearest
+ * ship of a side hostile to its own, as a raider picks its quarry (see ai.js pickQuarry), you first; with none it flies
+ * its spot on your wing.
+ */
+function turnedThink(w, sim) {
+  const m = w.mind, foe = pickQuarry(w, sim);
+  if (foe !== m.foe) m.pass = 0;
+  m.foe = foe;
+  m.doing = foe ? 'hunt' : 'escort';
+  if (!foe && m.spot === null) {
+    m.spot = w.temper.spot;
+    m.range = SPOT_RANGE[0];
+  }
 }
 
 /** A called side fighter's spot on your wing is this far off: close formation. */

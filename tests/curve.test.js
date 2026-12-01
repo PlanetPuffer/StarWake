@@ -6,14 +6,14 @@ import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
-  SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU,
+  SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU, RIDER_YOU,
 } from '../src/sim/ai.js';
-import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
+import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
-  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SPORE_DAMAGE,
+  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
-import { CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
@@ -96,10 +96,32 @@ test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a d
 test("the share of a ship's threat on you: a quarry role's and a hunting creature's fall with the hostile ships beside it", () => {
   const beside = 5;
   assert.equal(onYou('dart', beside), 1 / (1 + QUARRY_YOU * 5));
-  for (const role of PREY_ROLES.filter((r) => r !== 'jelly')) assert.equal(onYou(role, beside), 1 / (1 + PREY_YOU * 5), role);
+  for (const role of PREY_ROLES.filter((r) => r !== 'jelly' && r !== 'rider')) assert.equal(onYou(role, beside), 1 / (1 + PREY_YOU * 5), role);
+  assert.equal(onYou('rider', beside), 1 / (1 + RIDER_YOU * 5), 'a rider prefers a ship it can take');
   for (const role of ['jelly', 'sniper']) assert.equal(onYou(role, beside), 1, role);
   const spores = groupCost({ role: 'spore', count: 3 }), drawn = groupCost({ role: 'spore', count: 3 }, undefined, { rivals: beside });
   assert.ok(Math.abs(drawn.threat - spores.threat / (1 + PREY_YOU * 5)) < 1e-9);
+});
+
+test("the rider costs your gun, not your hull: a share of it lost while one rides you, only where riders come", () => {
+  assert.equal(THREAT.rider, 0);
+  assert.equal(RIDER_GUN, RIDER_MISFIRE + RIDER_AIM);
+  assert.ok(Math.abs(RIDER_ON - (RIDER_SHAKE + 0.5) / (RIDER_SHAKE + 0.5 + RELATCH + 1.5)) < 1e-12, 'boosted off, then away for RELATCH and back');
+  const ridden = groupCost({ role: 'rider', count: 1, side: 'bloom' }, undefined, { rivals: 4 });
+  assert.equal(ridden.threat, 0);
+  assert.ok(ridden.soak > 0, 'it soaks as a creature');
+  assert.ok(Math.abs(ridden.ridden - RIDER_ON / (1 + RIDER_YOU * 4)) < 1e-12);
+  assert.equal(groupCost({ role: 'dart', count: 3 }).ridden, 0);
+  const border = { territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, mix: SOLO };
+  assert.equal(sectorWaves(RIDER_FROM - 1, { held: border }).gunLoss, 0, 'none before RIDER_FROM');
+  assert.equal(sectorWaves(12).gunLoss, 0, "none in the curve's own sectors");
+  assert.equal(sectorWaves(12, { held: { territory: { kind: 'rival', sides: ['hegemony'] }, mix: SOLO } }).gunLoss, 0, 'none where the Bloom is not');
+  const waves = sectorWaves(12, { held: border });
+  assert.ok(waves.gunLoss > 0 && waves.gunLoss < 0.05, `a few percent in a Bloom border (${waves.gunLoss.toFixed(4)})`);
+  const c = cost(12, MAXED, { waves, boss: 0 });
+  assert.ok(Math.abs(c.dps - MAXED.dps * (1 - waves.gunLoss)) < 1e-9, 'your damage less what the riders take');
+  const boss = cost(12, MAXED, { waves, boss: 1000 });
+  assert.ok(Math.abs(boss.bossTime - boss.bossWork / MAXED.dps) < 1e-9, 'on the boss your gun is whole: no rider comes with it');
 });
 
 test("the threat table is the sim's own numbers: a cycle's damage over the cycle's length, times the share that lands", () => {

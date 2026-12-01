@@ -589,10 +589,10 @@ test("an elite's chevron is doubled, with its kit under it within 400 of you; a 
   const sim = arena();
   const [w] = landed(sim.callWing({ kit: KIT }));
   assert.equal(ALLY_KIT_RANGE, 400);
-  assert.deepEqual(wingLabel(w, 399), { callsign: w.callsign, elite: true, kit: kitLine(w) });
-  assert.deepEqual(wingLabel(w, 401), { callsign: w.callsign, elite: true, kit: '' });
+  assert.deepEqual(wingLabel(w, 399), { callsign: w.callsign, elite: true, kit: kitLine(w), taken: false, lost: false });
+  assert.deepEqual(wingLabel(w, 401), { callsign: w.callsign, elite: true, kit: '', taken: false, lost: false });
   const [plain] = arena().callWing({ elite: false });
-  assert.deepEqual(wingLabel(plain, 10), { callsign: plain.callsign, elite: false, kit: '' });
+  assert.deepEqual(wingLabel(plain, 10), { callsign: plain.callsign, elite: false, kit: '', taken: false, lost: false });
 });
 
 test("an elite wingman's tell is in the ally colour: azure strobes, where an enemy elite's are white", async () => {

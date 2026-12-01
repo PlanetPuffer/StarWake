@@ -53,6 +53,12 @@ Shift+' a Reaver.
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
       the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.
 - [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).
+- [ ] The rider (Shift+E, a gunboat beyond it): its look (claws, veins, lime light) and its slow throb while it holds
+      a ship; the gunboat going limp, turning on you, and overgrown after 15 s (the refit); shooting the rider off.
+- [ ] A rider on your wingman (Shift+B for a wing, then Shift+E): the TAKEN / FREED / LOST messages, the chevron,
+      roster line and radar dot in the Bloom's aqua.
+- [ ] A rider on you: the aim drift (does it feel like a fight for the controls, not a broken stick?), the misfire
+      clunk, boosting it off in about a second.
 
 ## Capital ships, landing and fleet battles
 
