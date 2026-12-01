@@ -56,7 +56,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The alien world | merged #149 |
 | All seven creatures hunt any hostile ship | merged #153, #159 |
 | The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors off the route behind `BLOOM_SPACE` |
-| Wrecks waking as fusions | building |
+| Wrecks waking as fusions | merged #191 |
 | The rider | merged #184 |
 | The Bloom playable, then Bloom gear | later, after fusions and the rider |
 | Hand-made fusion types | later; not designed |
