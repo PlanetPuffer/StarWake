@@ -34,7 +34,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -54,9 +54,6 @@ const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this l
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
-// The debug exchange (Shift+X): two capitals this far ahead, this far apart across the view, flank to flank, their
-// hull bars at this share, so the exchange runs about a minute to the exposed core.
-const EXCHANGE_DEBUG = Object.freeze({ ahead: 900, apart: 1300, hull: 0.15 });
 const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
@@ -92,7 +89,7 @@ const DEBUG_KEYS = [
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['Shift+H', "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)"],
   ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector"],
-  ['Shift+X', "A fleet exchange: in a battle-size sector, the Compact's Meridian and the Hegemony's Bastion ahead trade broadsides (bars at 15%); shoot the exposed core to finish one"],
+  ['Shift+X', "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector"],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -258,6 +255,7 @@ function route(ev) {
     case 'fighterDocked': if (ev.first) hud.message(DOCK_TEXT, 3); break;
     case 'fightersLost': hud.message(lostText(ev), 2.5); break;
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
+    case 'battleOpen': hud.message(battleOpenText(ev, sim.ship.side), 3.5); break;
     case 'bossWarning':
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
       audio.bossAlarm();
@@ -781,28 +779,26 @@ function warpCapitalAhead() {
 }
 
 /**
- * Debug: two capitals' exchange to watch (the fleet battles design, PR 2): this sector rebuilt in the battle arena as O
- * does, unless it is one already, then the Compact's Meridian and the Hegemony's Bastion warp in EXCHANGE_DEBUG.ahead ahead,
- * EXCHANGE_DEBUG.apart apart across the view, flank to flank, their hull bars at EXCHANGE_DEBUG.hull, so they trade
- * broadsides at once. Not on a surface, nor with a capital already here. Marks the run assisted.
+ * Debug: this sector again from its space leg, as the run entered it, as a full fleet battle (the fleet battles
+ * design, PR 3) against your first rival, in the battle arena, in that rival's space, with no twist and no planet: your
+ * side's capital jumps in beside you as it opens, the rival's beyond it (see the world's openBattle); from one, a plain
+ * sector again. An unaligned pilot has no capital to fight it with: refused, said so. Marks the run assisted. Once the
+ * ship is destroyed it does nothing (see debugRebuild).
  */
-function debugExchange() {
+function debugBattle() {
   if (!sim.player.alive) return;
-  if (sim.terrain || sim.capitals.length) {
-    hud.message(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES', 1.5);
+  if (!run.battle && !run.side) {
+    hud.message('A FLEET BATTLE NEEDS A SIDE TO FLY FOR', 1.5);
     return;
   }
   run.assisted = true;
-  if (sim.plan.arena !== BATTLE_ARENA_RADIUS) {
-    run = restartSector(run, { arena: BATTLE_ARENA_RADIUS });
-    buildSector();
+  if (run.battle) run = restartSector(run, { battle: null, arena: ARENA_RADIUS });
+  else {
+    const territory = fillTerritory('rival1', run.side, {});
+    run = restartSector(run, { battle: { rival: territory.sides[0] }, arena: BATTLE_ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO, territory });
   }
-  const f = sim.player.flight, { ahead, apart, hull } = EXCHANGE_DEBUG;
-  const mid = forwardOf(f.quaternion, new Vector3()).multiplyScalar(ahead).add(f.position);
-  const across = rightOf(f.quaternion, new Vector3()).multiplyScalar(apart / 2);
-  sim.warpCapital(mid.clone().sub(across), f.quaternion, CAPITALS.compact, { side: 'compact', hull });
-  sim.warpCapital(mid.clone().add(across), f.quaternion, CAPITALS.hegemony, { side: 'hegemony', hull });
-  hud.message(`FLEET EXCHANGE · ${CAPITAL_NAMES[CAPITALS.compact]} AGAINST ${CAPITAL_NAMES[CAPITALS.hegemony]}`, 2);
+  buildSector();
+  hud.message(run.battle ? 'FLEET BATTLE' : 'NO FLEET BATTLE', 1.5);
 }
 
 /**
@@ -862,7 +858,7 @@ function debugCapitalRaid() {
   const territory = fillTerritory('rival1', run.side);
   run = run.capital
     ? restartSector(run, { capital: null })
-    : restartSector(run, { capital: raidCapital(run.side, territory.sides[0]), twist: null, planet: false, mix: SOLO, territory });
+    : restartSector(run, { capital: raidCapital(run.side, territory.sides[0]), battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO, territory });
   buildSector();
   hud.message(run.capital ? 'CAPITAL RAID' : 'NO CAPITAL RAID', 1.5);
 }
@@ -963,7 +959,7 @@ function debugKey(e) {
     return;
   }
   if (e.shiftKey && e.code === 'KeyX') {
-    debugExchange();
+    debugBattle();
     return;
   }
   if (e.shiftKey && e.code === 'KeyZ') {

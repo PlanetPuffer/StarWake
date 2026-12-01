@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardLines } from '../src/ui/routemodel.js';
 import { SOLO } from '../src/sim/sectormix.js';
-import { DOCK_TEXT, capitalReadout, clearText, dockingFighters, lostText, phaseLabel, raidLine, raidText } from '../src/ui/hud.js';
+import { DOCK_TEXT, clearText, dockingFighters, lostText, phaseLabel, raidLine, raidText } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { fightersOf, raidSector, watch } from './capitalkit.js';
@@ -24,7 +24,6 @@ test('the phase line and the readout: its complement aboard, out and in repair, 
   assert.equal(phaseLabel(sim), 'CAPITAL RAID · CRIPPLE IT');
   const s = sim.raidStatus();
   assert.equal(raidLine(sim), `MERIDIAN CARRIER · FIGHTERS ${s.aboard} ABOARD · ${s.out} OUT · BAYS ${s.bays[0]}/${s.bays[1]} · GUNS ${s.guns[0]}/${s.guns[1]}`);
-  assert.equal(capitalReadout(sim), raidLine(sim));
   const f = fightersOf(sim, sim.capitals[0])[0];
   f.dmg.shield = 0;
   f.dmg.hull = f.dmg.hullMax * (RETREAT_AT - 0.1);

@@ -3,9 +3,10 @@
 // carrier in it, and one with the Bastion, against that baseline, a capital raid of each (its parts and fighters)
 // against it, and what the carrier adds on top of the busiest fight; and the busiest sector at a fleet battle's arena
 // size against it at the normal size; and a Meridian and a Bastion trading broadsides in a battle-size sector, and
-// each of them breaking up, against the baseline and the same sector without them. `npm run bench`.
+// each of them breaking up, against the baseline and the same sector without them; and a full fleet battle, both
+// fleets out, against the baseline. `npm run bench`.
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
-import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, capitalRaid, capitalSector } from '../tests/benchkit.js';
+import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, capitalRaid, capitalSector, fleetBattle } from '../tests/benchkit.js';
 
 const fights = BENCH_BOSSES.map((boss) => bossFight(boss));
 const each = benchInTurn(fights, 10, 60);
@@ -23,3 +24,5 @@ const [normal, battle] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST
 console.log(`the ${BUSIEST_BOSS}'s sector at the battle arena's size (fleet battles): ${normal.toFixed(3)} → ${battle.toFixed(3)} ms/step (${pct(battle, normal)})`);
 const [base2, exchange, breakUp, breakB, bare] = benchInTurn([bossFight(BUSIEST_BOSS), capitalExchange(), capitalExchange({ breakUp: true }), capitalExchange({ breakUp: true, near: 'hegemony' }), capitalExchange({ capitals: false })], 20, 60);
 console.log(`a Meridian and a Bastion trading broadsides: ${exchange.toFixed(3)} ms/step (${pct(exchange, base2)} against the baseline's ${base2.toFixed(3)}), the Meridian breaking up ${breakUp.toFixed(3)} (${pct(breakUp, base2)}), the Bastion ${breakB.toFixed(3)} (${pct(breakB, base2)}); the sector without them ${bare.toFixed(3)} (they add ${(exchange - bare).toFixed(3)}, ${(breakUp - bare).toFixed(3)} and ${(breakB - bare).toFixed(3)}: ${((exchange - bare) / base2 * 100).toFixed(0)}%, ${((breakUp - bare) / base2 * 100).toFixed(0)}% and ${((breakB - bare) / base2 * 100).toFixed(0)}% of the baseline)`);
+const [base4, fleet] = benchInTurn([bossFight(BUSIEST_BOSS), fleetBattle()], 20, 60);
+console.log(`a full fleet battle, both fleets out (fleet battles PR 3): ${fleet.toFixed(3)} ms/step (${pct(fleet, base4)} against the baseline's ${base4.toFixed(3)})`);

@@ -8,6 +8,31 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The fleet battle, for now behind a debug key.** Flying for a side, Shift+X
+  rebuilds the sector as a fleet battle against a rival (and again back to a
+  plain sector), marking the run assisted. Your side's capital drops in beside
+  you and the rival's far off, flank to flank (the Compact's Meridian, the
+  Hegemony's Bastion, whose armoured doors open to launch its fighters and take
+  them in), each with a hull bar and its parts, an escort of larger ships, and about thirty fighters its bays launch in
+  rounds (at most six of a side out at once). The two capitals trade broadsides
+  on their hull bars. Only bombers and you can break a capital's parts: each
+  side's bombers fly runs at the other's defences first, then its bays, its
+  engines last, passing over a bay behind a shut door. A battle capital's
+  parts are slower to bring their shields back than elsewhere. A side whose defences fall is hit harder, and one whose engines
+  fall hits less hard. Bars at the top of the screen show both hulls, and marks
+  show the bombers on their runs. Your fleet's kills pay you in full. Bring the
+  rival's bar down and finish its exposed core (or let your capital's guns do
+  it) and its fighters scatter and warp out: BATTLE WON. If your capital's bar
+  falls first, it is BATTLE LOST and the sector clears normally. You can land in
+  your capital's bays as ever; the strip aboard shows both hull bars. The
+  route, the battle's pay and standing come later.
+- **The rank perks for your capital's fighters and the fleet battle's bombers
+  now work** in the fleet battle, as tougher ships for your side: its fighters
+  launching as regulars, its bombers' hulls, and an elite leading each group,
+  from the ranks that grant them. They barely change who wins: the capitals'
+  broadsides and the bombers' runs decide it. The Shop no longer lists them as
+  coming.
+
 - **Capital raids: the Meridian carrier as a sector's boss.** From sector 8 a
   route card in the Compact's space can hold a capital raid (CAPITAL SHIP ·
   MERIDIAN CARRIER on the card; rare, at most two a run). The carrier warps in
@@ -475,8 +500,7 @@ All notable changes to Starwake are recorded here. The format follows
   less, and from Major 20% less with no flat fee on a ship change aboard; a
   Colonel's ships wear the side's dress paint with a personal marking; a
   Brigadier gets an extra route choice in their own territory. The perks that
-  need the squadron, the capital's fighters or fleet battle bombers are listed
-  as coming. No perk makes
+  need the squadron are listed as coming. No perk makes
   your own ship stronger. Older saves keep their standing and read their rank
   from it.
 - **Front lines are a little smaller:** their waves are about 3% smaller and the
@@ -554,7 +578,7 @@ All notable changes to Starwake are recorded here. The format follows
   the bay you are heading for and whether your speed will do.
   A friendly capital breaking up in a fleet fight throws you out of its bay.
   - Debug: Shift+H's carrier now flies for your side, so you can land on it, as
-    can your side's carrier in Shift+X's fleet exchange.
+    can your side's capital in Shift+X's fleet battle.
 
 - **A fleet battle's larger arena, for now behind a debug key.** A sector can be
   built with an arena of 2,600 in radius against the usual 1,600, its field

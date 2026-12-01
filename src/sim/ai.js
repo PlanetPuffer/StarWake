@@ -843,11 +843,12 @@ function stepQuarry(ship, sim, dt) {
 export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : { position: sim.startPoint, velocity: sim.zero });
 
 /**
- * `ship` may come for you with no quarry of its own: a hunting creature only while your side is hostile to its own
- * (flying for the Bloom, never); every other ship (a raider, a boss, a fenced creature) always, as before the
- * creatures hunted: a boss fights only you, whatever your side.
+ * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
+ * fleet battle's ships of your capital); a hunting creature only while your side is hostile to its own (flying for
+ * the Bloom, never); every other ship (a raider, a boss, a fenced creature) always: a boss fights only you, whatever
+ * your side.
  */
-export const comesForYou = (ship, sim) => !hunts(ship) || hostile(ship.side, sim.player.side);
+export const comesForYou = (ship, sim) => !ship.friendly && (!hunts(ship) || hostile(ship.side, sim.player.side));
 
 /**
  * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
@@ -1493,9 +1494,46 @@ function lance(ship, sim, dt, pattern) {
 
 /**
  * A turret turns its mount after the player while they are on its side of the hull (above its mount), or on a
- * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track).
+ * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track). A fleet battle's
+ * capital's turret (see the world's armParts) takes the nearest ship of a side hostile to its own in its sights as its
+ * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you.
  */
-const turret = (ship, sim, dt) => (sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
+function turret(ship, sim, dt) {
+  if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
+  const t = quarry(ship, sim);
+  return sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
+}
+
+/**
+ * A battle turret's quarry, re-picked every QUARRY_EVERY (with none, it looks again only then) and at once when it is
+ * gone or out of its sights: the
+ * nearest ship of a side hostile to its own within TURRET_RANGE in its mount's cone (the player while seen, the wing,
+ * a freighter, any free flier that is not fenced), or none. Draws nothing.
+ */
+function turretQuarry(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.quarryT = (ai.quarryT ?? 0) - dt;
+  if (ai.quarryT > 0 && (ai.quarry === null || (ai.quarry.alive && inSights(ship, ai.quarry.flight.position)))) return;
+  ai.quarryT = QUARRY_EVERY;
+  let best = null, bestD = Infinity;
+  const nearer = (w) => {
+    if (!w?.alive || arriving(w) || w.hidden || !hostile(ship.side, w.side)) return;
+    const d = w.flight.position.distanceToSquared(ship.flight.position);
+    if (d < bestD && inSights(ship, w.flight.position)) [best, bestD] = [w, d];
+  };
+  if (!sim.player.unseen) nearer(sim.player);
+  for (const w of sim.wing) nearer(w);
+  nearer(sim.freighter);
+  for (const e of sim.enemies) if (!e.fenced && !e.mount) nearer(e);
+  ai.quarry = best;
+}
+
+/** Whether `at` is within TURRET_RANGE of turret `ship` and inside its mount's cone. */
+function inSights(ship, at) {
+  _rel.copy(at).sub(ship.flight.position);
+  const d = _rel.length();
+  return d <= TURRET_RANGE && _rel.dot(ship.mount.up) > ship.mount.cone * d;
+}
 
 /**
  * A dreadnought's broadside battery turns its mount after the player while they are within BROADSIDE_RANGE on its
@@ -2076,12 +2114,12 @@ function shard(ship, sim, dt) {
 const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
 
 /**
- * Whether a gun on `ship` sees the player within `range`, their direction from it more than `minDot` along `up` (the
- * cosine of the widest angle from up it fires at).
+ * Whether a gun on `ship` sees the player (or `t`, what it flies at) within `range`, their direction from it more
+ * than `minDot` along `up` (the cosine of the widest angle from up it fires at).
  */
-function sights(ship, sim, up, range, minDot) {
+function sights(ship, sim, up, range, minDot, t = target(sim)) {
   if (!visible(sim, ship)) return false;
-  _rel.copy(target(sim).position).sub(ship.flight.position);
+  _rel.copy(t.position).sub(ship.flight.position);
   const d = _rel.length();
   return d <= range && _rel.dot(up) > minDot * d;
 }
@@ -2568,7 +2606,7 @@ function roleState(role, rng) {
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
-  pdturret: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent
+  pdturret: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent, as are a battle capital's once its core lies exposed
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

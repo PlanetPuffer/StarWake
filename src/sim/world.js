@@ -70,10 +70,14 @@ import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
 import {
-  APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
+  APPROACH, BAY, CAPITALS, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
 } from './capitalraid.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
-import { MAX_CAPITALS, armHull, fightHeading, stepCapitalFight, strikeCore } from './capitalfight.js';
+import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
+import {
+  BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, BOMBER_ROLES,
+  PART_REGEN_DELAY, SCATTER_GAP, SIDE_CAP, bombTarget, fleetGroups, gunScale, perkHull,
+} from './battle.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
   freighterControls, planCall, planDistress, rescueFor,
@@ -100,7 +104,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'pilotArrive', 'pilotDown',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -594,7 +598,7 @@ export function createSim({
     ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark })
     : null;
   const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
-  const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
+  const twist = terrain || sector?.battle ? null : sector?.twist ?? null; // a twist plays out in space (never in a fleet battle); the surface keeps its own rules
   const rng = createRng(seed).fork('sim');
   const hazardRng = createRng(seed).fork('hazard steps'); // its own stream, so a hazard leaves the rest of the sim alone
   let events = [];
@@ -695,6 +699,11 @@ export function createSim({
       well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
       zone: null, // a danger zone it carries (see zones.js), likewise
       side, // the side it is on (see sides.js): yours (YOURS) for you, your wing and the freighter; null unaligned
+      // On your side (see sides.js hostile): you, your wing, the freighter, and an NPC built on your side and not fenced
+      // (a fleet battle's ships of your capital, the Bloom's free creatures for a Bloom pilot; never for an unaligned
+      // pilot, who has no side; a fenced one, a boss's, fights you whoever you fly for). You never target a friendly
+      // NPC, your fire and your wing's pass it by, and it never comes for you (see foesOf, ai.js comesForYou).
+      friendly: !fenced && !hostile(side, ship.side),
       class: under, // what it is under its shield (see matchups.js), damage to it typed by it; null: untyped
       // A boss, its parts and adds, a ground target, a hostile satellite or a caller's pack: fenced off from the other
       // sides. No quarry is one, no other side's fire hurts it and its own hurts only your side, untyped; its toughness
@@ -711,11 +720,16 @@ export function createSim({
   const territory = sector?.territory ?? null;
   const mix = sector?.mix ?? null;
   const squadron = isSquadron(mix); // a squadron sector: your side's wing flies with you, and its kills pay in full
-  const fieldMax = MAX_ENEMIES + fieldRoom(territory, mix); // the enemies that fly at once: more in a squadron sector or a border
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
   const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see seatPilot), kept after they fall
-  const planned = sector && stage !== 'orbit' && !raidDesign
+  // A fleet battle's sector (see battle.js): the rival side whose capital and fleet fight yours, or null. It replaces
+  // the sector's waves, boss, twist and distress call. You must fly for a side to have a capital in it.
+  const battleRival = sector && !terrain && stage === null ? sector.battle?.rival ?? null : null;
+  if (battleRival && !ship.side) throw new Error('a fleet battle needs a side to fly for: an unaligned pilot has no capital');
+  // The enemies that fly at once: more in a squadron sector or a border; in a fleet battle both fleets' (see battle.js SIDE_CAP).
+  const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix);
+  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
@@ -734,14 +748,20 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
-  const callable = Boolean(sector) && !terrain && stage === null && !raidDesign; // nor to a capital raid's
+  const callable = Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival; // nor to a capital raid's or a fleet battle's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), sector.number, plan.environment, { planet: sector.planet === true })
     : null;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
-  let raid = null; // the capital raid (see openRaid): its capital, its complement aboard and its bays
+  const fleets = []; // the capitals' fleets (see createFleet): a capital raid's one, a fleet battle's two
+  let raid = null; // the capital raid's fleet (see openRaid)
+  // The fleet battle (see openBattle): `{ ours, theirs }` (the capitals' fleets), `ships` (every fleet ship's id to it,
+  // for the rules on who hurts what and who is paid), `over` ('won' or 'lost', once it is), `scatter` (the beaten
+  // fleet's ships still to warp out, each `{ ship, at }`), or null.
+  let battle = null;
+  const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
@@ -916,7 +936,7 @@ export function createSim({
      * many (`[up, of]`). Null with no raid open.
      */
     raidStatus() {
-      return raid ? raidStatus() : null;
+      return raid ? fleetStatus(raid) : null;
     },
     /** Ship `ship` jumps in from hyperspace now, as a boss, a kitted elite or an ally does (see warpIn). */
     warpIn(ship) {
@@ -926,7 +946,7 @@ export function createSim({
      * A capital ship of `design` jumps in at `position`, its nose along `quaternion`'s (see capital.js), and crawls on
      * from there, flown by `side` (its plan's own unless given). With `hull` (a share of a full bar) it carries a hull
      * bar and can fight another (see capitalfight.js); without, nothing hurts it. With `parts` it carries its parts
-     * (see armParts); its hull still has no health. Null on a surface or while
+     * (see armParts: a fleet battle's with 'battle'); its hull still has no health. Null on a surface or while
      * MAX_CAPITALS already fly.
      */
     warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false } = {}) {
@@ -935,8 +955,16 @@ export function createSim({
       if (hull !== undefined) armHull(cap, hull);
       sim.capitals.push(cap);
       emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
-      if (parts) armParts(cap);
+      if (parts) armParts(cap, parts === 'battle');
       return cap;
+    },
+    /**
+     * The fleet battle for the HUD, or null with none: each side's (`ours`, `theirs`) capital (its `design`, `side`,
+     * hull bar `hp` and `max`, `core` (its exposed core's seconds left, or null), `breaking` up, `crippled`), its
+     * fleet (`aboard`, `out`, `bombers` out), and the battle's end, `over` ('won', 'lost' or null).
+     */
+    battleStatus() {
+      return battle ? battleStatus() : null;
     },
     /** Launch from the bay the player is aboard (see launch): false unless aboard. */
     launch() {
@@ -1103,8 +1131,16 @@ export function createSim({
       raze(() => true);
       compactEnemies();
     },
-    /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
+    /**
+     * Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or
+     * arrives now); in a capital raid its capital is crippled; in a fleet battle the rival's bar drops to one broadside.
+     */
     skipWave() {
+      if (sim.phase === 'battle') { // the rival capital's bar down to its last broadside, so it falls in moments
+        const bar = battle.theirs.cap.hullBar;
+        bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
+        return;
+      }
       if (sim.phase === 'raid') { // the raid's capital crippled, unscored
         for (const p of raid.cap.parts) if (p.alive && (TURRETS.has(p.role) || p.role === BAY)) destroy(p, null);
         compactEnemies();
@@ -1160,17 +1196,17 @@ export function createSim({
   };
   const player = sim.player;
   /**
-   * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
-   * the wing's the enemies but the ground targets, which stay yours; an enemy's, fired for `side` (see firesFor), the
+   * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
+   * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; an enemy's, fired for `side` (see firesFor), the
    * player, the live wing and a distress call's freighter while your side is hostile to it, and every enemy of a side
    * hostile to it that is not fenced (see makeShip); a fenced shooter's (`side` null) only your side. A ship still jumping
    * in is none of them: what is fired passes through it. The wing's and the enemies' are a list of their own each
    * call, so one held while ships are hurt never changes under its holder; the player's is the enemies' own list, or
-   * a list of its own while one of them is still jumping in.
+   * a list of its own while one of them is still jumping in or is your side's.
    */
   function foesOf(owner, side = null) {
-    if (owner === 'player') return sim.enemies.some(arriving) ? sim.enemies.filter((e) => !arriving(e)) : sim.enemies;
-    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded && !arriving(e));
+    if (owner === 'player') return sim.enemies.some(passedBy) ? sim.enemies.filter((e) => !passedBy(e)) : sim.enemies;
+    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded && !passedBy(e));
     const foes = [];
     if (!side || hostile(side, player.side)) {
       if (player.alive) foes.push(player);
@@ -1180,6 +1216,12 @@ export function createSim({
     if (side) for (const e of sim.enemies) if (e.alive && !e.fenced && !arriving(e) && hostile(side, e.side)) foes.push(e);
     return foes;
   }
+
+  /** A ship your side may take as its target (see ai.js targetable), never one of your side's own (see makeShip `friendly`). */
+  const yourTarget = (e) => targetable(e) && !e.friendly;
+
+  /** What your side's fire passes through: a ship still jumping in, or one of your side's own (see makeShip `friendly`). */
+  const passedBy = (e) => arriving(e) || e.friendly;
 
   /** The side `ship`'s fire is for, whose rivals it hurts (see foesOf): its own, or null for a fenced ship, which fights only your side. */
   const firesFor = (ship) => (ship.fenced ? null : ship.side);
@@ -1627,7 +1669,7 @@ export function createSim({
    * A creature that threatens your side (you, your wing or the freighter: what it is on, see ai.js preyShip), for your
    * side's flares (yours and the wing's) to meet: a leech (latched or coming), a spore, a running needlefin not yet past.
    */
-  const threatens = (e) => targetable(e) && (e.role === 'leech' || e.role === 'spore'
+  const threatens = (e) => yourTarget(e) && (e.role === 'leech' || e.role === 'spore'
     || (e.role === 'needlefin' && e.ai.shoal?.mode === 'run' && !e.ai.past)) && yours(preyShip(e, sim));
   /** `s` is a ship of your side: you, a wingman, the freighter. */
   const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || s === sim.freighter);
@@ -1639,7 +1681,7 @@ export function createSim({
    * and out of a storm; for an enemy elite's, the player while seen, or a live wingman.
    */
   const strikeable = (fl, t) => (fl.owner !== 'enemy'
-    ? targetable(t) && !t.grounded && !stormy(t.flight.position)
+    ? yourTarget(t) && !t.grounded && !stormy(t.flight.position)
     : t === player ? player.alive && !player.unseen : t.alive);
   /** Does `fl` still hold its target: a missile threat still live and on its thrower, a creature still a threat, a strike target still fair game. */
   function holds(fl) {
@@ -2094,7 +2136,7 @@ export function createSim({
     a.struck ??= new Set(); // this run's (letGo clears it), and so a run carried into a planet sector's next leg's
     const reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
     for (const e of sim.enemies) {
-      if (!e.alive || arriving(e) || a.struck.has(e.id) || shipGap(e, p.position, 1) > reach) continue;
+      if (!e.alive || passedBy(e) || a.struck.has(e.id) || shipGap(e, p.position, 1) > reach) continue;
       a.struck.add(e.id);
       const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
       if (holdRefusal(e, anchored(e)) === null) e.stun = Math.max(e.stun, a.stats.hold);
@@ -2451,7 +2493,7 @@ export function createSim({
 
   /**
    * The capital ships fight (see capitalfight.js), jump in (saying so as each arrives) and crawl on, turning to bring
-   * their guns to bear; once here each breaks the rocks it meets, as a boss does, every CAPITAL_GRIND.
+   * their guns to bear and slowing as they hold the range; once here each breaks the rocks it meets, as a boss does, every CAPITAL_GRIND.
    */
   function stepCapitals(dt) {
     stepCapitalFight(fight, dt);
@@ -2463,7 +2505,7 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading));
+      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals));
       stepDoors(cap, dt);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
@@ -2664,17 +2706,23 @@ export function createSim({
 
   /**
    * Capital ship `cap`'s parts (its plan's partMounts: turrets, bays, engines and its rings' emitters) pinned on as it
-   * jumps in, on its clock, in its paint, fenced as a boss's are (nothing but you counts one a quarry), of its side, and
-   * sharing by their POINTS its pay less the clear's (see bosspay.js capitalPay). Its hull keeps no health: only its
-   * parts break (see capitalraid.js).
+   * jumps in, on its clock, in its paint, of its side, and sharing by their POINTS its pay less the clear's (see
+   * bosspay.js capitalPay). Its hull keeps no health: only its parts break (see capitalraid.js). A raid's are fenced
+   * as a boss's are (they fight only you). A fleet battle's (`battle`) are not: its turrets fire on the other side's
+   * ships, and the other side's bombers can break them (see hurt); no ship takes one as its quarry but a bomber.
    */
-  function armParts(cap) {
+  function armParts(cap, battle = false) {
     const c = cap.colors;
     cap.palette = { body: c.hull, accent: c.stripe, glow: c.engine, dark: c.panel, ...RAIDER_FINISH };
-    cap.fenced = true;
+    cap.fenced = !battle;
+    cap.battle = battle;
     cap.look = capitalLookRng.int(0, 0xffffffff);
     cap.parts = [];
-    for (const p of bossParts(cap.plan, cap.look)) addPart(cap, p.plan, mountOn(p.mount, cap.parts)).arrival = cap.arrival;
+    for (const p of bossParts(cap.plan, cap.look)) {
+      const part = addPart(cap, p.plan, mountOn(p.mount, cap.parts));
+      part.arrival = cap.arrival;
+      if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
+    }
     cap.payScale = (10 * capitalPay(sim.sector ?? 1) * (1 - BOSS_CLEAR_SHARE)) / cap.parts.reduce((n, p) => n + POINTS[p.role], 0);
   }
 
@@ -3114,12 +3162,14 @@ export function createSim({
    * that cripples it (see capitalraid.js crippled) says so, and counts it defeated if it was yours (as a boss's kill does).
    */
   function capitalPartDown(cap, part, by) {
+    if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
     if (part.mount.door !== null) jamDoor(cap, part.mount.door);
-    if (part.role === BAY && raid?.cap === cap) bayLost(part);
+    const fleet = fleetOf(cap);
+    if (part.role === BAY && fleet) bayLost(fleet, part);
     if (cap.crippled || !crippled(cap)) return;
     cap.crippled = true;
-    if (by === 'player') defeat(cap.design);
+    if (by === 'player' && !cap.battle) defeat(cap.design); // a battle's capital counts once destroyed (fleet battles PR 4), never crippled
     emit({ type: 'capitalCrippled', id: cap.id, design: cap.design, by, pos: cap.flight.position.clone() });
   }
 
@@ -3288,6 +3338,12 @@ export function createSim({
       else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
       return;
     }
+    if (ship.mount?.host.battle && by !== 'player' && !battle?.ships.get(source)?.bomber) { // in a battle only bombers and you break a capital's parts
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
+      return;
+    }
+    const fleetShot = by === null && battle?.ships.get(source)?.friendly === true;
+    if (fleetShot) by = 'wing'; // your fleet's damage is your side's, its kills paid in full (see scoreWingKill)
     if (ship.mount?.host.capital && shielded(ship)) { // its ring's emitters keep it from harm
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: true, effect: 'weak' });
       return;
@@ -3334,9 +3390,12 @@ export function createSim({
         if (ship === player) log.killedYou = true;
         else log.kills++;
       }
+      fleetKill = fleetShot;
       destroy(ship, by, killer, r.hullDamage / ship.dmg.hullMax);
+      fleetKill = false;
     }
   }
+  let fleetKill = false; // the kill being scored is your fleet's (see hurt and scoreWingKill)
 
   /**
    * Named pilot `e` is downed by a last blow of `share` of their hull, by `by` (destroy's): broken up at once by a
@@ -3469,11 +3528,11 @@ export function createSim({
 
   /**
    * The wing destroyed `ship`: WING_SHARE of its points (pointsOf), rounded, or in a squadron sector all of them (so
-   * it pays about what a solo sector does), and no combo (neither raised nor reset, nor its window
+   * it pays about what a solo sector does), as does your fleet's kill in a fleet battle (see hurt), and no combo (neither raised nor reset, nor its window
    * restarted). It is not your kill: no kill, defeat or elite is counted.
    */
   function scoreWingKill(ship) {
-    const points = Math.round(pointsOf(ship) * (squadron ? 1 : WING_SHARE));
+    const points = Math.round(pointsOf(ship) * (squadron || fleetKill ? 1 : WING_SHARE));
     payPlace(ship);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
@@ -3969,6 +4028,24 @@ export function createSim({
   }
 
   /**
+   * A fleet (see capitalraid.js): capital `cap`'s fighters, `groups` of them aboard for its bays to launch (see
+   * stepBay), at most `most` of them out at once (with the field's room, see fieldMax), each fitted by `fit` as it
+   * comes out (a battle's, see battle.js). A capital raid has one, a fleet battle one a side. Its repaired fighters
+   * are `stowed`, those lost with a bay `lost`, those docked so far `docked`, and those flying `out` (as of its step).
+   */
+  function createFleet(cap, groups, { most = Infinity, fit = null } = {}) {
+    const fleet = {
+      cap, hangar: groups, stowed: [], lost: 0, docked: 0, most, fit, out: 0,
+      bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part, clock: 0, launching: null })),
+    };
+    fleets.push(fleet);
+    return fleet;
+  }
+
+  /** The fleet capital `cap` launches, or null with none. */
+  const fleetOf = (cap) => fleets.find((f) => f.cap === cap) ?? null;
+
+  /**
    * A capital raid opens (see capitalraid.js): capital ship `design`, flown by `side` and carrying its parts, jumps in
    * broadside RAID_AHEAD ahead of you, and the first of its complement (see run.js planComplement), its escort (see
    * escortOf), jumps in ESCORT_OUT off its flank toward you; the rest is aboard, for its bays to launch (see stepBay).
@@ -3981,10 +4058,7 @@ export function createSim({
     if (!cap) return null;
     const groups = planComplement(createRng(seed).fork('capital complement'), sim.sector ?? 1).map((g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) }));
     const escort = escortOf(groups);
-    raid = {
-      cap, hangar: groups.slice(escort), stowed: [], lost: 0, docked: 0,
-      bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part, clock: 0, launching: null })),
-    };
+    raid = createFleet(cap, groups.slice(escort));
     const toward = player.flight.position.clone().sub(position).normalize(), along = forwardOf(quaternion, new Vector3());
     groups.slice(0, escort).forEach((g, i) => {
       const at = position.clone().addScaledVector(toward, ESCORT_OUT).addScaledVector(along, (i - (escort - 1) / 2) * ESCORT_SPREAD);
@@ -3998,24 +4072,180 @@ export function createSim({
     return cap;
   }
 
-  /** The raid's fighters repair aboard, break off for a bay and dock, and its bays standing launch (crippled, none stands). */
-  function stepRaid(dt) {
-    if (!raid || arriving(raid.cap)) return;
-    for (const s of raid.stowed) s.repair = Math.max(0, s.repair - dt);
-    for (const e of sim.enemies) if (e.alive && e.carrier === raid.cap.id) dockFighter(e);
-    for (const b of raid.bays) if (b.part.alive) stepBay(b, dt);
+  /**
+   * A fleet battle opens (see battle.js): your side's capital (its design in CAPITALS, the Meridian standing in for a
+   * side with none yet, in its paint) jumps in broadside BATTLE_BESIDE behind you, the rival's BATTLE_APART beyond it,
+   * flank to flank, each with a full hull bar, its parts (a battle's, see armParts) and its fleet: its escort jumping
+   * in beside it toward the foe, the rest aboard for its bays (see fleetGroups: yours with your rank's extra squads), at
+   * most SIDE_CAP of a side out at once. Null unless both capitals have room.
+   */
+  function openBattle(rival) {
+    if (sim.capitals.length > MAX_CAPITALS - 2) return null;
+    const f = player.flight, side = sim.ship.side, designOf = (s) => CAPITALS[s] ?? 'meridian';
+    const a = broadside(f, -BATTLE_BESIDE), b = broadside(f, BATTLE_APART - BATTLE_BESIDE);
+    const ours = sim.warpCapital(a.position, a.quaternion, designOf(side), { side, hull: 1, parts: 'battle' });
+    const theirs = sim.warpCapital(b.position, b.quaternion, designOf(rival), { side: rival, hull: 1, parts: 'battle' });
+    const perks = sim.ship.perks ?? null;
+    const looked = (groups) => groups.map((g) => ({ ...g, look: battleRng.int(0, 0xffffffff) }));
+    battle = { ships: new Map(), over: null, scatter: [], ours: null, theirs: null };
+    battle.ours = createFleet(ours, looked(fleetGroups(perks?.extraSquads ?? 0)), { most: SIDE_CAP, fit: fitFor(theirs, perks) });
+    battle.theirs = createFleet(theirs, looked(fleetGroups()), { most: SIDE_CAP, fit: fitFor(ours, null) });
+    escortFor(battle.ours, theirs);
+    escortFor(battle.theirs, ours);
+    emit({ type: 'battleOpen', ours: ours.id, theirs: theirs.id, rival });
+    return battle;
   }
 
   /**
-   * Fighter `e` of the raid's: at RETREAT_AT of its hull it breaks off (its fire held, see ai.js docking) for the
-   * nearest bay standing, out in front of its mouth APPROACH off and then in, its door (if it has one) held open for it
-   * all the way home, so it has swung open by the time it turns in; inside, it is stowed (see stow).
+   * How a battle fleet's ship is fitted as it comes out (see createFleet): known to the battle's rules (see hurt), a
+   * bomber on its run at `foe`'s parts unless it is an `escort` (which stays one through its repairs), and for your
+   * side toughened by your rank's `perks` (see battle.js perkHull: a rival's fleet takes none).
    */
-  function dockFighter(e) {
-    const cap = raid.cap;
+  const fitFor = (foe, perks) => (e, lead, escort = false) => {
+    battle.ships.set(e.id, e);
+    e.lead = lead;
+    e.escort = escort;
+    if (!escort && BOMBER_ROLES.includes(e.role)) e.bomber = foe;
+    const k = perkHull(e.role, perks, lead, escort);
+    if (k !== 1) toughen(e, k);
+  };
+
+  /** `fleet`'s escort (see battle.js BATTLE_ESCORT) jumps in off its capital's flank toward `foe`, spread along it. */
+  function escortFor(fleet, foe) {
+    const cap = fleet.cap, pos = cap.flight.position;
+    const toward = foe.flight.position.clone().sub(pos).normalize(), along = forwardOf(cap.flight.quaternion, new Vector3());
+    const roles = BATTLE_ESCORT.flatMap((g) => Array.from({ length: g.count }, () => g.role));
+    roles.forEach((role, i) => {
+      const at = pos.clone().addScaledVector(toward, BATTLE_ESCORT_OUT).addScaledVector(along, (i - (roles.length - 1) / 2) * BATTLE_ESCORT_SPREAD);
+      const e = sim.spawnEnemy(role, at, lookRotation(at, foe.flight.position, new Quaternion()), battleRng.int(0, 0xffffffff), { side: cap.side });
+      if (!e) return;
+      e.carrier = cap.id;
+      e.elite = false;
+      fleet.fit(e, i === 0, true);
+      warpIn(e);
+    });
+  }
+
+  /**
+   * The battle a step on, once its fleets have: each capital's guns follow the tug of war (see battle.js gunScale); a
+   * capital broken up takes its parts with it, unscored; each bomber not docking holds its run on the nearest part of its foe's
+   * it can hurt (none left, it fights as any ship); the battle ends as the rival's capital breaks up (won) or your
+   * capital's bar is down (lost), and the beaten fleet's ships warp out in turn.
+   */
+  function stepBattle() {
+    if (!battle) return;
+    const a = battle.ours.cap, b = battle.theirs.cap;
+    if (a.hullBar.hp > 0 && b.hullBar.hp > 0) {
+      a.guns.scale = gunScale(a, b);
+      b.guns.scale = gunScale(b, a);
+    }
+    for (const cap of [a, b]) {
+      if (cap.alive) continue;
+      for (const p of cap.parts) { // gone with its sections (see capitalbreak.js): no blast or wreck of their own
+        if (!p.alive) continue;
+        p.alive = false;
+        emit({ type: 'despawn', id: p.id });
+      }
+    }
+    for (const e of sim.enemies) if (e.alive && e.bomber && !e.dock) bomb(e);
+    if (!battle.over && b.finishedBy) endBattle('won', b);
+    else if (!battle.over && a.hullBar.hp <= 0) endBattle('lost', a);
+    for (let i = battle.scatter.length - 1; i >= 0; i--) {
+      const { ship: e, at } = battle.scatter[i];
+      if (e.alive && sim.time < at) continue;
+      battle.scatter.splice(i, 1);
+      if (!e.alive) continue;
+      e.alive = false;
+      emit({ type: 'fleetOut', id: e.id, pos: e.flight.position.clone() });
+      emit({ type: 'despawn', id: e.id });
+    }
+  }
+
+  /**
+   * Bomber `e`'s run: its quarry held on a part of its foe's it can hurt while one stands (see battle.js bombTarget):
+   * not one its ring's emitters shield, nor a bay behind its shut door (a Bastion's, see capitalraid.js behindDoor).
+   */
+  function bomb(e) {
+    const foe = e.bomber, ai = e.ai, q = ai.quarry;
+    const open = (p) => !shielded(p) && !behindDoor(p);
+    if (q?.alive && q.mount?.host === foe && open(q)) return; // on its run
+    const mark = foe.alive && foe.hullBar.hp > 0 ? bombTarget(foe, e.flight.position, open) : null;
+    if (mark) {
+      ai.quarry = mark;
+      ai.quarryT = Infinity; // held, as a distress call's raid on its freighter (see ai.js stepQuarry)
+    } else if (q?.mount) {
+      ai.quarry = null; // nothing of its foe's left to bomb: it fights as any ship
+      ai.quarryT = 0;
+    }
+  }
+
+  /**
+   * The battle is `over` ('won' or 'lost') with capital `cap` (the beaten one) down: who finished it is said (see
+   * capitalfight.js finishedBy, for the finishing bonus to come). Won, its fleet's ships scatter and warp out, one
+   * every SCATTER_GAP, and it launches no more.
+   */
+  function endBattle(over, cap) {
+    battle.over = over;
+    emit({ type: 'battleOver', won: over === 'won', by: cap.finishedBy, design: cap.design, side: cap.side, pos: cap.flight.position.clone() });
+    if (over !== 'won') return;
+    let k = 0;
+    for (const e of sim.enemies) if (e.alive && e.carrier === cap.id) battle.scatter.push({ ship: e, at: sim.time + SCATTER_GAP * ++k });
+  }
+
+  /** The battle's state for the HUD (see the sim's battleStatus). */
+  function battleStatus() {
+    const of = (fleet) => {
+      const c = fleet.cap;
+      let out = 0, bombers = 0;
+      for (const e of sim.enemies) {
+        if (!e.alive || e.carrier !== c.id) continue;
+        out++;
+        if (e.bomber) bombers++;
+      }
+      return {
+        design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? c.core.left : null,
+        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers,
+        aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + fleet.stowed.length + launching(fleet),
+      };
+    };
+    return { ours: of(battle.ours), theirs: of(battle.theirs), over: battle.over };
+  }
+
+  /**
+   * Each fleet's fighters repair aboard, break off for a bay and dock, and its bays standing launch (crippled, none
+   * stands), once its capital has arrived; a capital whose bar is down launches no more, and once broken up its
+   * fighters making for a bay turn back to the fight.
+   */
+  function stepFleets(dt) {
+    for (const fleet of fleets) {
+      const cap = fleet.cap;
+      if (!cap.alive) { // broken up: its fighters making for a bay go back to the fight
+        for (const e of sim.enemies) if (e.alive && e.carrier === cap.id && e.dock) e.dock = null;
+        continue;
+      }
+      if (arriving(cap)) continue;
+      for (const s of fleet.stowed) s.repair = Math.max(0, s.repair - dt);
+      fleet.out = 0;
+      for (const e of sim.enemies) {
+        if (!e.alive || e.carrier !== cap.id) continue;
+        dockFighter(fleet, e);
+        if (e.alive) fleet.out++;
+      }
+      if (cap.hullBar?.hp <= 0) continue; // its bar down, it launches no more (its fighters still dock)
+      for (const b of fleet.bays) if (b.part.alive) stepBay(fleet, b, dt);
+    }
+  }
+
+  /**
+   * Fighter `e` of `fleet`'s: at RETREAT_AT of its hull it breaks off (its fire held, see ai.js docking) for the
+   * nearest bay standing, out in front of its mouth APPROACH off and then in, its door (if it has one) held open for it all the way home,
+   * so it has swung open by the time it turns in; inside, it is stowed (see stow).
+   */
+  function dockFighter(fleet, e) {
+    const cap = fleet.cap;
     if (!e.dock) {
       if (e.dmg.hull > RETREAT_AT * e.dmg.hullMax) return;
-      const bay = nearestBay(e.flight.position);
+      const bay = nearestBay(fleet, e.flight.position);
       if (!bay) return;
       e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
       interrupt(e); // a charge or a lunge broken off
@@ -4023,7 +4253,7 @@ export function createSim({
     }
     const d = e.dock, slot = cap.plan.bays[d.bay.part.mount.bay];
     if (inBay(cap, slot, e.flight.position, 0)) {
-      stow(e);
+      stow(fleet, e);
       return;
     }
     openDoor(cap, d.bay.part.mount.bay); // its door open to take it in
@@ -4031,10 +4261,10 @@ export function createSim({
     if (d.phase === 'in') mouthPoint(cap, slot, -depthOf(slot), d.point); // the slot's middle
   }
 
-  /** The raid's bay standing nearest `pos`, or null with none. */
-  function nearestBay(pos) {
+  /** `fleet`'s bay standing nearest `pos`, or null with none. */
+  function nearestBay(fleet, pos) {
     let best = null, bestD = Infinity;
-    for (const b of raid.bays) {
+    for (const b of fleet.bays) {
       const d = b.part.alive ? b.part.flight.position.distanceTo(pos) : Infinity;
       if (d < bestD) [best, bestD] = [b, d];
     }
@@ -4050,52 +4280,59 @@ export function createSim({
     return hullPoint(cap, _slotAt, at);
   }
 
-  /** Fighter `e` is aboard its bay, gone from the field: it is repaired and rearmed there over REPAIR_TIME (see stepBay). */
-  function stow(e) {
-    const cap = raid.cap;
-    raid.stowed.push({ role: e.role, look: e.look, bay: e.dock.bay, repair: REPAIR_TIME });
-    raid.docked++;
+  /** Fighter `e` of `fleet`'s is aboard its bay, gone from the field: it is repaired and rearmed there over REPAIR_TIME (see stepBay). */
+  function stow(fleet, e) {
+    const cap = fleet.cap;
+    fleet.stowed.push({ role: e.role, look: e.look, bay: e.dock.bay, repair: REPAIR_TIME, lead: e.lead === true, escort: e.escort === true });
+    fleet.docked++;
     e.alive = false;
-    emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: raid.docked === 1, pos: e.flight.position.clone() });
+    emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: fleet.docked === 1, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });
   }
 
   /**
-   * Bay `b` of the raid's: a group it is launching leaves a ship at a time, LAUNCH_RIPPLE apart, while the field has
-   * room; else, its clock up, it starts its next group, every LAUNCH_EVERY: a fighter of its own repaired aboard it
-   * first, else the complement's next group, once the field has room for all of it (see fieldMax). A bay behind a door
-   * (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out once it has swung open all the way, and
-   * holds it open while the group goes.
+   * Bay `b` of `fleet`'s: a group it is launching leaves a ship at a time, LAUNCH_RIPPLE apart, while the field and
+   * the fleet have room; else, its clock up, it starts its next group, every LAUNCH_EVERY: a fighter of its own
+   * repaired aboard it first, else the complement's next group, once the field (see fieldMax) and the fleet (its
+   * `most` out) have room for all of it. A bay behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship
+   * out once it has swung open all the way, and holds it open while the group goes.
    */
-  function stepBay(b, dt) {
+  function stepBay(fleet, b, dt) {
     const l = b.launching;
     if (l) {
-      openDoor(raid.cap, b.part.mount.bay); // held open while its group goes, and DOOR_HOLD after the last
-      if ((l.t -= dt) > 0 || doorShut(raid.cap, b.part.mount.bay) || freeEnemies() >= fieldMax) return;
-      if (!launchFighter(b.part, l.role, l.look)) return; // no room after all: it stays aboard and goes next step
+      openDoor(fleet.cap, b.part.mount.bay); // held open while its group goes, and DOOR_HOLD after the last
+      if ((l.t -= dt) > 0 || doorShut(fleet.cap, b.part.mount.bay) || fleet.out >= fleet.most || freeEnemies() >= fieldMax) return;
+      if (!launchFighter(fleet, b.part, l.role, l.look, l.left === l.count && l.lead, l.escort)) return; // no room after all: it stays aboard and goes next step
+      fleet.out++;
       l.t = LAUNCH_RIPPLE;
       if (--l.left <= 0) b.launching = null;
       return;
     }
     b.clock = Math.max(0, b.clock - dt);
     if (b.clock > 0) return;
-    const ready = raid.stowed.findIndex((s) => s.bay === b && s.repair === 0);
-    const next = ready >= 0 ? { ...raid.stowed[ready], count: 1 } : raid.hangar[0];
-    if (!next || fieldMax - freeEnemies() - launchingNow() < next.count) return;
-    if (ready >= 0) raid.stowed.splice(ready, 1);
-    else raid.hangar.shift();
-    openDoor(raid.cap, b.part.mount.bay);
-    b.launching = { role: next.role, look: next.look, left: next.count, t: 0 };
+    const ready = fleet.stowed.findIndex((s) => s.bay === b && s.repair === 0);
+    const next = ready >= 0 ? { ...fleet.stowed[ready], count: 1 } : fleet.hangar[0];
+    if (!next || fleet.most - fleet.out - launching(fleet) < next.count || fieldMax - freeEnemies() - launchingNow() < next.count) return;
+    if (ready >= 0) fleet.stowed.splice(ready, 1);
+    else fleet.hangar.shift();
+    openDoor(fleet.cap, b.part.mount.bay);
+    b.launching = { role: next.role, look: next.look, left: next.count, count: next.count, lead: next.lead ?? true, escort: next.escort === true, t: 0 };
     b.clock = LAUNCH_EVERY;
     emit({ type: 'scramble', id: b.part.id, pos: b.part.flight.position.clone() });
   }
 
-  /** The fighters the raid's bays have yet to launch of the groups they are launching. */
-  const launchingNow = () => raid.bays.reduce((n, b) => n + (b.launching?.left ?? 0), 0);
+  /** The fighters `fleet`'s bays have yet to launch of the groups they are launching… */
+  const launching = (fleet) => fleet.bays.reduce((n, b) => n + (b.launching?.left ?? 0), 0);
+  /** …and every fleet's, which the field keeps room for. */
+  const launchingNow = () => fleets.reduce((n, f) => n + launching(f), 0);
 
-  /** A fighter of `role` in `look` leaves bay part `part`'s mouth, LAUNCH_OUT clear of it, at LAUNCH_SPEED on the capital's way. */
-  function launchFighter(part, role, look) {
-    const cap = raid.cap, slot = cap.plan.bays[part.mount.bay];
+  /**
+   * A fighter of `fleet`'s, of `role` in `look`, leaves bay part `part`'s mouth, LAUNCH_OUT clear of it, at
+   * LAUNCH_SPEED on the capital's way, fitted for its fleet (as its group's `lead`, the first of it, or as an `escort`
+   * back from its repair).
+   */
+  function launchFighter(fleet, part, role, look, lead = false, escort = false) {
+    const cap = fleet.cap, slot = cap.plan.bays[part.mount.bay];
     const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
     const pos = mouthPoint(cap, slot, LAUNCH_OUT, new Vector3());
     const e = sim.spawnEnemy(role, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), look, { side: cap.side });
@@ -4105,38 +4342,39 @@ export function createSim({
     e.flight.throttle = 1;
     e.carrier = cap.id;
     e.elite = false;
+    fleet.fit?.(e, lead, escort);
     return true;
   }
 
   /**
-   * Bay part `part` of the raid's is down: the fighters aboard it (repairing, ready or launching) go down with it, and
+   * Bay part `part` of `fleet`'s is down: the fighters aboard it (repairing, ready or launching) go down with it, and
    * any making for it turn for the nearest bay standing, or, with none, back to the fight.
    */
-  function bayLost(part) {
-    const b = raid.bays.find((x) => x.part === part);
-    const aboard = raid.stowed.filter((s) => s.bay === b).length + (b.launching?.left ?? 0);
-    raid.stowed = raid.stowed.filter((s) => s.bay !== b);
+  function bayLost(fleet, part) {
+    const b = fleet.bays.find((x) => x.part === part);
+    const aboard = fleet.stowed.filter((s) => s.bay === b).length + (b.launching?.left ?? 0);
+    fleet.stowed = fleet.stowed.filter((s) => s.bay !== b);
     b.launching = null;
-    raid.lost += aboard;
+    fleet.lost += aboard;
     for (const e of sim.enemies) {
       if (e.dock?.bay !== b) continue;
-      const to = nearestBay(e.flight.position);
+      const to = nearestBay(fleet, e.flight.position);
       if (to) Object.assign(e.dock, { bay: to, phase: 'approach' });
       else e.dock = null;
     }
-    if (aboard > 0) emit({ type: 'fightersLost', capital: raid.cap.id, count: aboard, pos: part.flight.position.clone() });
+    if (aboard > 0) emit({ type: 'fightersLost', capital: fleet.cap.id, count: aboard, pos: part.flight.position.clone() });
   }
 
-  /** The raid's state for the HUD (see the sim's raidStatus). */
-  function raidStatus() {
-    const { cap } = raid;
+  /** `fleet`'s state for the HUD (see the sim's raidStatus). */
+  function fleetStatus(fleet) {
+    const { cap } = fleet;
     const count = (roles) => [cap.parts.filter((p) => roles.has(p.role) && p.alive).length, cap.parts.filter((p) => roles.has(p.role)).length];
     let out = 0;
     for (const e of sim.enemies) if (e.alive && e.carrier === cap.id) out++;
-    const ready = raid.stowed.filter((s) => s.repair === 0).length;
+    const ready = fleet.stowed.filter((s) => s.repair === 0).length;
     return {
-      design: cap.design, side: cap.side, crippled: cap.crippled, out, lost: raid.lost,
-      aboard: raid.hangar.reduce((n, g) => n + g.count, 0) + ready + launchingNow(), repair: raid.stowed.length - ready,
+      design: cap.design, side: cap.side, crippled: cap.crippled, out, lost: fleet.lost,
+      aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + ready + launching(fleet), repair: fleet.stowed.length - ready,
       bays: count(BAYS), guns: count(TURRETS),
     };
   }
@@ -5198,12 +5436,12 @@ export function createSim({
       const d = _v.length();
       return d > TARGET_RANGE || d < 1e-6 ? Infinity : aimDir.angleTo(_v);
     };
-    let current = player.target && targetable(player.target) && !stormy(player.target.flight.position) ? player.target : null; // …or into one
+    let current = player.target && yourTarget(player.target) && !stormy(player.target.flight.position) ? player.target : null; // …or into one
     let currentAngle = current ? angleOf(current) : Infinity;
     if (currentAngle > TARGET_CONE * TARGET_KEEP) { current = null; currentAngle = Infinity; }
     let best = null, bestAngle = TARGET_CONE;
     for (const e of sim.enemies) {
-      if (!targetable(e) || e === current || stormy(e.flight.position)) continue;
+      if (!yourTarget(e) || e === current || stormy(e.flight.position)) continue;
       const a = angleOf(e);
       if (a < bestAngle) { best = e; bestAngle = a; }
     }
@@ -5493,14 +5731,14 @@ export function createSim({
    * Contact hurt (see the Ironmaw's spec, Reusable parts): a player within CONTACT_GAP of a ship whose role has a
    * `contact` (past its hull's boxes, or its radius, and their own bumping radius) is hurt its `damage` (times the
    * damage scale) and shoved `shove` out of it, at most once every `rest` per ship. A stunned ship, or one still
-   * jumping in, hurts nothing. After the player has been pushed out of what they flew into (see collideTerrain).
+   * jumping in, or one of your side's, hurts nothing. After the player has been pushed out of what they flew into (see collideTerrain).
    */
   function stepContact() {
     if (!player.alive) return;
     const p = player.flight, reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
     for (const e of sim.enemies) {
       const c = ROLE_STATS[e.role].contact;
-      if (!c || !e.alive || e.stun > 0 || arriving(e) || sim.time - e.touched < c.rest - 1e-9) continue;
+      if (!c || !e.alive || e.stun > 0 || passedBy(e) || sim.time - e.touched < c.rest - 1e-9) continue;
       if (shipGap(e, p.position, 1) > reach) continue;
       e.touched = sim.time;
       const away = awayFrom(e, p.position, new Vector3());
@@ -5925,12 +6163,12 @@ export function createSim({
 
   /**
    * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too (never the
-   * wing, since it is the player's doing), and every structure, so the next tank in a row goes up with it. What it
+   * wing or your side's other ships, since it is the player's doing), and every structure, so the next tank in a row goes up with it. What it
    * destroys is the player's, who set it off.
    */
   function fuelBlast(center, { radius, damage, damageKind }) {
     emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
-    blastShips([player, ...sim.enemies], center, radius, damage, 'player', damageKind);
+    blastShips([player, ...sim.enemies.filter((e) => !e.friendly)], center, radius, damage, 'player', damageKind);
     blastStructures(center, radius, damage, damageKind);
   }
 
@@ -5984,7 +6222,20 @@ export function createSim({
     rebuildObstacleGrid();
   }
 
+  /** Your fire stopping on capital `cap`'s hull at `at` strikes its exposed core (see capitalfight.js strikeCore), unless the capital is your side's. */
+  const strikeFoeCore = (cap, at, damage) => hostile(cap.side, player.side) && strikeCore(cap, at, damage, player.id, emit);
+
+  const _foeLists = new Map(); // collideBolts' foe lists, by owner and side
   function collideBolts() {
+    // Each shooter's foes (see foesOf), listed once a step for each owner and side rather than once a bolt: a fleet
+    // battle's turrets fill the sky with bolts. A ship a bolt kills stays listed, passed over as dead.
+    _foeLists.clear();
+    const foesFor = (owner, side) => {
+      const k = `${owner}:${side}`;
+      let list = _foeLists.get(k);
+      if (!list) _foeLists.set(k, list = foesOf(owner, side));
+      return list;
+    };
     _hostile.length = 0;
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak' && o.kind !== 'blade') _hostile.push(o); }); // a blade is steel: shots don't stop it
     _flung.length = 0;
@@ -6028,12 +6279,12 @@ export function createSim({
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
-      const targets = foesOf(b.owner, b.side);
+      const targets = foesFor(b.owner, b.side);
       let n = 0;
       for (const ship of targets) {
-        if (!ship.alive || b.hits.includes(oneBody(ship).id)) continue;
+        if (!ship.alive) continue;
         const t = shipHit(ship, b.prev, b.pos, b.radius, HIT_SCALE);
-        if (t === null || t >= stopT) continue;
+        if (t === null || t >= stopT || b.hits.includes(oneBody(ship).id)) continue;
         let i = n++;
         for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
         _hitTs[i] = t; _hitShips[i] = ship;
@@ -6089,7 +6340,7 @@ export function createSim({
         return;
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
-      if (ground && stopT === hullT && b.owner === 'player') strikeCore(hullCap, b.prev.clone().lerp(b.pos, stopT), b.damage, player.id, emit); // its exposed core, if there
+      if (ground && stopT === hullT && b.owner === 'player') strikeFoeCore(hullCap, b.prev.clone().lerp(b.pos, stopT), b.damage); // its exposed core, if there
       if (!rock) return;
       hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
     });
@@ -6153,7 +6404,7 @@ export function createSim({
     const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
     sim.score += bonus + boss;
     sim.cleared = true;
-    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role });
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, battle: battle?.over ?? null }); // a fleet battle's end, 'won' or 'lost'
   }
 
   /**
@@ -6175,6 +6426,16 @@ export function createSim({
     }
     if (raidDesign && sim.phase === 'arrive') { // a capital raid jumps in as the sector opens, flown by the side holding it
       if (openRaid(raidDesign, territory?.kind === 'rival' ? territory.sides[0] : CAPITAL_PLANS[raidDesign].side)) sim.phase = 'raid';
+      return;
+    }
+    if (battleRival && sim.phase === 'arrive') { // a fleet battle opens as the sector does
+      if (openBattle(battleRival)) sim.phase = 'battle';
+      return;
+    }
+    if (sim.phase === 'battle') { // cleared once it is over, won or (until your capital's fall is built) lost
+      if (!battle.over || player.landing) return;
+      payClear(0, null);
+      openGate();
       return;
     }
     if (sim.phase === 'raid') { // cleared once its capital is crippled; its fighters still out fight on
@@ -6517,7 +6778,7 @@ export function createSim({
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
     else {
       _to.lerp(_from, 1 - reach);
-      if (mine && reach === hullT) strikeCore(hullCap, _to.clone(), damage, player.id, emit); // its exposed core, if there
+      if (mine && reach === hullT) strikeFoeCore(hullCap, _to.clone(), damage); // its exposed core, if there
     }
     const hits = [];
     for (const e of foes) {
@@ -6898,7 +7159,7 @@ export function createSim({
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
       } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
-      else if (o.owner === 'player' && met.hull) strikeCore(met, _v.clone(), o.damage, player.id, emit); // a capital's exposed core, if there
+      else if (o.owner === 'player' && met.hull) strikeFoeCore(met, _v.clone(), o.damage); // a capital's exposed core, if there
     });
   }
 
@@ -6961,7 +7222,8 @@ export function createSim({
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
     stepCapitals(dt);
-    stepRaid(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
+    stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
+    stepBattle(); // so does a bomber on its run
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
     stepWells(dt);
     if (sim.boss) countFighters(sim.boss);

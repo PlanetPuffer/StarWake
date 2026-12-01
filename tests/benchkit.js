@@ -12,6 +12,8 @@ import { hullPoint } from '../src/sim/boss.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 
 /** The sector its boss is fought in: late enough for every boss and a full mix of adds. */
 export const BENCH_SECTOR = 12;
@@ -134,6 +136,25 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true, ne
       sim.drainEvents();
     }
     if (near.finishedBy !== 'player') throw new Error('its core was not finished');
+  }
+  return sim;
+}
+
+/**
+ * A full fleet battle (see battle.js), the player flying for the Compact against the Hegemony in a battle-size sector
+ * `BENCH_SECTOR` of `seed`, flown `seconds` from its opening (both capitals arrived, trading broadsides, both fleets
+ * launched to their cap with their bombers on their runs), the player invincible and fighting by the pilot.
+ */
+export function fleetBattle({ seed = 7, seconds = 40 } = {}) {
+  const progress = startingProgress(1);
+  const sim = createSim({
+    seed, environment: 'belt', loadout: mergeLoadout({}), ship: shipStats({ ...progress, side: 'compact' }),
+    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: 'hegemony' }, territory: { kind: 'rival', sides: ['hegemony'], wing: 0 } },
+  });
+  sim.invincible = true;
+  for (let i = 0; i < seconds / DT; i++) {
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
   }
   return sim;
 }

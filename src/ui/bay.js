@@ -1,10 +1,11 @@
 // The bay panel: the dock aboard your side's capital (see the landing design), in the dock's look, set to one side so
 // the view out of the bay shows behind it while the fight goes on. Repair and Rearm with their prices, Loadout (the
-// dock's Loadout tab, for a refit), a card per other ship you own to change to, the fight's strip (the enemies left and
-// your allies out), the credits, and Launch; closing it launches too. It is built once and
+// dock's Loadout tab, for a refit), a card per other ship you own to change to, the fight's strip (the enemies left,
+// your allies out, and in a fleet battle both capitals' hull bars), the credits, and Launch; closing it launches too. It is built once and
 // updated in place every frame from landing.js bayModel, so a button keeps its focus. Esc is main.js's: it pauses, as
 // it does in flight.
 import { scoreText } from './hud.js';
+import { SIDES } from '../sim/sides.js';
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -24,8 +25,12 @@ function button(parent, cls, text, act) {
 /** `n` of a thing, in words: "5 enemies", "1 enemy", "no enemies". */
 const count = (n, one, many) => (n === 0 ? `no ${many}` : `${n} ${n === 1 ? one : many}`);
 
-/** The strip's line: the enemies left and your allies out. */
-const stripText = ({ enemies, allies }) => `${count(enemies, 'enemy', 'enemies')} left · ${count(allies, 'ally', 'allies')} out`;
+/** A capital's hull bar on the strip: its side's name and its hull's percent (never 0% while the bar stands). */
+const barText = ({ side, hull }) => `${SIDES[side]?.short ?? side} capital ${Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull))}%`;
+
+/** The strip's line: the enemies left and your allies out, and in a fleet battle both hull bars, yours first. */
+const stripText = ({ enemies, allies, battle = null }) => `${count(enemies, 'enemy', 'enemies')} left · ${count(allies, 'ally', 'allies')} out${
+  battle ? ` · ${barText(battle.ours)} · ${barText(battle.theirs)}` : ''}`;
 
 /**
  * `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`) and `onLaunch()` ask main.js to act; it then hands the

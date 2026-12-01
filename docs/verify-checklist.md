@@ -5,7 +5,7 @@ owner cannot use a browser until about 2026-12-05, so everything built until the
 own items when it merges; tick an item or note what was wrong.
 
 How to reach things: start a run for a side; the debug keys are listed on the title screen (`DEBUG_KEYS` in
-`src/main.js`). The ones used below: Shift+H your side's capital, Shift+X two capitals fighting, Shift+Z a capital
+`src/main.js`). The ones used below: Shift+H your side's capital, Shift+X a full fleet battle, Shift+Z a capital
 raid (J cripples it), O a battle-size sector, Y cycle the sector's territory, Shift+Y an Aegis, Shift+U a Tether,
 Shift+' a Reaver.
 
@@ -61,15 +61,24 @@ Shift+' a Reaver.
 - [ ] Aboard: repair, rearm, refit (new gear arrives spent), changing ship, launching; the panel on a short window.
 - [ ] The capital raid (Shift+Z): turrets firing, ring emitters shielding their section, fighters launching in view
       and returning to repair, the fighter count on the HUD, the crippled look; frame rate with everything out.
-- [ ] Two capitals fighting (Shift+X): broadsides, the exposed core's glow, finishing it, the break-up; frame rate.
+- [ ] A fleet battle (Shift+X, flying for a side; again for a plain sector): your capital jumping in beside you and
+      the rival's far off, the battle-open message, both hull bars at the top (yours azure on the left, theirs red on
+      the right) through the battle, broadsides, both fleets launching and docking, the BOMBER marks (azure yours,
+      red theirs) on their runs at the parts, your fleet's ships never bracketed as targets, the exposed core's glow,
+      finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
+      landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step is 1.2 to
+      1.7 times the prism's fight, see the spec).
+- [ ] Does a battle feel like the game's biggest fight with six of a side out at once (`SIDE_CAP`), and does breaking
+      the rival's parts visibly move the bars?
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.
 - [ ] The Bastion (Shift+H as a Hegemony pilot): the terraced fortress's look and detail at high and low quality, the
       forge glowing in its canyon, the terrace batteries' size on their roofs; frame rate around it. Land through a
       door it opens for you as you line up on a bay.
 - [ ] A Bastion raid (Shift+Z as a Compact pilot): the doors sliding open to launch and shut a few seconds after, a
       shut bay sparking off your fire, a battery destroyed jamming its door open; frame rate with everything out.
-- [ ] The Meridian against the Bastion (Shift+X): broadsides from the Bastion's flank, its forge core struck from
-      above once exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
+- [ ] The Meridian against the Bastion in a fleet battle (Shift+X; as a Compact pilot the rival is the Bastion):
+      broadsides from the Bastion's flank, its doors opening for its fleet, its forge core struck from above once
+      exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
 
 ## Controls
 
