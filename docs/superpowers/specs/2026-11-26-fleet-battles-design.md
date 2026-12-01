@@ -378,32 +378,33 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   1.20 times the prism's fight, after 1.02. The gap between the bench and the test is the JIT's: by the end of the
   bench the functions every sim shares (the step's loops, the hit tests) have seen every kind of ship, and a battle's
   hundred ships of a dozen kinds pay for that more than the prism's four.
-- **The budget (ruling).** The battle holds the owner's 15% run alone (1.02 times the prism's fight), but not in the
-  bench's last, JIT-worn measurement (+35 to +48%, halved by this pass), and no wall-clock margin holds in a loaded
-  full run: there the battle measured 1.4 to 3.7 times the prism's fight across three runs, even taking the best of
-  three tries. So the suite no longer times the battle: PR 3's timed test and its `BATTLE_MARGIN` are gone, the
-  counted test below guards the work this pass cut, and `npm run bench` reports the step against the 15% budget, which
-  it misses by the +35 to +48% above. What is left of the battle's own cost and what would remove it: the turrets'
-  aiming, about 14% of a step (aiming the far capital's turrets at half rate when no ship is near them would halve it,
-  but changes outcomes); the parts' share of the step's per-ship loops (97 parts through some ten loops, 10 to 15%:
-  stepping a capital's parts as one, its passive bays, engines and emitters skipped, would remove most of it); the
-  fighters' rock-grid queries (about 4%: a query box along the path rather than round it, which reorders their pushes,
-  so not exact). The spec's last resorts, thinner turrets or a lower `SIDE_CAP`, change play and were not taken.
+- **The budget (ruling).** The battle holds the owner's 15% in its test: `BATTLE_MARGIN` is back to 0.15, measured up
+  to three times. Capital ships PR 4 (merged as this pass finished) times a beam boss only while its beam is up, which
+  raised the prism baseline about 12%; against it, in three loaded full runs, the battle's best of three tries was
+  0.82 to 0.88 of the prism's fight (its single tries up to 1.34), so 1.15 holds with about 30% to spare. Before that
+  change no wall-clock margin held loaded (1.4 to 3.7 times, even the best of three). The bench's last, JIT-worn
+  measurement still has it at +35 to +48% (halved by this pass). What is left of the battle's own cost and what would
+  remove it: the turrets' aiming, about 14% of a step (aiming the far capital's turrets at half rate when no ship is
+  near them would halve it, but changes outcomes); the parts' share of the step's per-ship loops (97 parts through
+  some ten loops, 10 to 15%: stepping a capital's parts as one, its passive bays, engines and emitters skipped, would
+  remove most of it); the fighters' rock-grid queries (about 4%: a query box along the path rather than round it,
+  which reorders their pushes, so not exact). The spec's last resorts, thinner turrets or a lower `SIDE_CAP`, change
+  play and were not taken.
 - **Tests that load cannot move.** In a loaded full run PR 3's timed test measured the battle at 1.9 ms against the
   prism's 0.79 (2.4 times; 1.4 to 3.7 times in later runs) while it measures 1.02 alone: a battle's hundred ships'
-  state suffers more from the other files' load than the prism's handful. So the battle's narrow phase is now counted,
-  not timed (as #171 did for the terrain, `tests/workkit.js`): a battle step tests no more than 700 spheres for its
+  state suffers more from the other files' load than the prism's handful. So the battle's narrow phase is now also
+  counted (as #171 did for the terrain, `tests/workkit.js`): a battle step tests no more than 700 spheres for its
   shots (518 now, 1,263 without the chunks) and no more than 130 in its hulls (93 now, 186 without the clusters), from
   `src/sim/work.js`'s counts. A sphere costs about 10 ns (a shot's) and 13 ns (a hull's), unloaded, against the
   prism's 190 µs step, so the bounds hold the two under 3.7% and 0.9% of it (they were 6.6% and 1.3%), and undoing
   either broad phase fails them. The counts live in the sim (`src/sim/work.js`, a few increments in the hit loops)
   rather than outside it as `tests/workkit.js` counts reads: a sphere test reads nothing a wrapper could count. The
-  counted test is the suite's only guard on the battle's cost: work it does not count (the AI's, the parts' loops)
-  shows only in the bench.
-- **The capital raid's timed test** is capital ships PR 4's (it found the prism's fight timed through its lance and
-  half its cooldown, a tenth of the cost, and times a beam boss only while its beam is up); not touched here. With
-  that change applied to a copy, the battle measured 0.66 to 0.85 of the baseline in the runs tried, so a timed
-  battle test could come back once it is on main (the backlog holds it).
+  timed test (best of three, above) guards the rest of the battle's cost.
+- **The margins, tightened (ruling).** Against the new baseline, in the same three loaded runs, the exchange and
+  either capital breaking up stepped at most 0.30 of the prism's fight, and the two capitals added at most 0.10 of it.
+  So `tests/fleetperf.test.js` holds them under `EXCHANGE_SHARE` 0.6 (it was 1.15: 15% over the baseline) and
+  `ADDED_SHARE` 0.25 (it was 0.5): twice and 2.5 times the most measured. The capital raid's and sector's timed tests
+  are capital ships PR 4's (`tests/capitalperf.test.js`) and are not touched here.
 - **Not measured:** frame rate (no browser was used); `docs/verify-checklist.md` asks the owner to look with Shift+X.
 - **Review.** An independent review re-ran the two battles and the prism's fight against main, state hashed every
   step: identical. Fixed from it:

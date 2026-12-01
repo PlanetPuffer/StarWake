@@ -1188,12 +1188,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Fleet battles, the performance pass
 
-- **The suite no longer times the battle** (a loaded full run measured it at 1.4 to 3.7 times the prism's fight);
-  only its shot and hull spheres are counted. Once capital ships PR 4's busy timing (`benchBusy` in
-  `tests/benchkit.js` timeSteps) is on main, try a timed battle test at 15% again over a few loaded full runs, and
-  keep it only if it holds.
+- **The tightened margins rest on three loaded full runs** (`tests/fleetperf.test.js`: the battle's best of three
+  tries at 15% against a measured 0.82 to 0.88; the exchanges under 0.6 against at most 0.30). If either fails in a
+  loaded run, read the numbers it prints before loosening it: a single failure is load, every try over is a
+  regression.
 - **The bench still has the battle at +35 to +48% of the prism's fight** (the battle timed last, after every other
-  bench sim); run alone it is within 15%. The levers left, none exact:
+  bench sim); in its test it is within 15%. The levers left, none exact:
   aim the far capital's turrets at half rate when nothing is near them (about 7% of a step), step a capital's parts
   as one and skip its passive bays, engines and emitters in the step's per-ship loops (10 to 15%), query the rock
   grid along a fighter's path rather than round it (about 4%; reorders the pushes it sums).
