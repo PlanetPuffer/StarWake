@@ -120,7 +120,7 @@ test('the legend counts the whole sector, not only the radar’s range, and a di
   const sim = field('hegemony', 'compact');
   sim.spawnEnemy('dart', new Vector3(0, 0, -5000), undefined, undefined, { side: 'compact' });
   assert.deepEqual(legend(sim), ['COMPACT']);
-  sim.freighter = { alive: true, side: 'hegemony' };
+  sim.freighters = [{ alive: true, side: 'hegemony' }];
   assert.deepEqual(legend(sim), ['HEGEMONY', 'COMPACT']);
 });
 

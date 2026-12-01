@@ -17,6 +17,7 @@ import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
 import { foldMet } from './pilots.js';
+import { isObjective, objectiveCard } from './objectives.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -110,7 +111,23 @@ export function routeCards(run, perks = NO_PERKS) {
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return cards;
+  return keepObjectives(run, k, cards);
+}
+
+/**
+ * `cards` (sector `k`'s, drawn for `run`) with the objective sectors' card rules applied (see objectives.js): a card
+ * whose mix is an objective's keeps it only where objectiveCard allows it and no card before it in the draw holds one
+ * (at most one a draw, so one can always be avoided), and then has no twist; any other falls back to solo. A capital
+ * raid's card is solo already (a raid is a solo sector). Draws nothing.
+ */
+function keepObjectives(run, k, cards) {
+  let held = false;
+  return cards.map((card) => {
+    if (!isObjective(card.mix)) return card;
+    const keep = !held && objectiveCard(card.mix, { k, planet: card.planet, territory: card.territory, after: run.mix });
+    held ||= keep;
+    return keep ? { ...card, twist: null } : { ...card, mix: SOLO };
+  });
 }
 
 /**
@@ -431,7 +448,7 @@ export function extraGroup(rng, mix, groups) {
  * the ace a rogue, a side-unique role its own side's (see sides.js ownSide: the role mix holds it only as far as its
  * side flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's
  * with BORDER_SHARE, drawn group by group from `sideRng`. A squadron's waves (its `mix`, see sectormix.js waveScale)
- * are larger. With `raidRng`,
+ * are larger, and `weight` scales every wave's size again (an escort's attacks, see escort.js). With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
  * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). From RIDER_FROM a wave holding a
@@ -439,14 +456,14 @@ export function extraGroup(rng, mix, groups) {
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null,
+  reaverRng = null, weight = 1,
 } = {}) {
   const bloom = bloomHeld(territory);
   const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const scale = waveScale(mix);
+  const scale = weight * waveScale(mix);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(scale * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
@@ -529,6 +546,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
+    objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
     elites: {},   // of those, the kitted ships, by role
     planet: false, // this sector centres on a planet
@@ -615,6 +633,7 @@ export function advanceRun(run, sim, card) {
     elites: addCounts(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     squadronsCleared: squadronsCleared(run, sim),
+    objectivesWon: objectivesWon(run, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim) },
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
@@ -755,10 +774,10 @@ function masteryEarned(run, sim) {
 const squadronsCleared = (run, sim) => run.squadronsCleared + (sim.cleared && isSquadron(run.mix) ? 1 : 0);
 
 /**
- * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each
- * squadron sector cleared (the sides design, §1, and the sector mix). None for an assisted run.
+ * Whether `sim`'s sector is an objective sector cleared with its objective won (see objectives.js): its `mission`
+ * settled won (null in any other sector).
  */
-const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim));
+const objectiveWon = (sim) => sim.cleared && sim.mission?.won === true;
 
 /** The named pilots a run with war state `war` may still meet in a sector (see sectorOptions), or null. */
 function pilotsFor({ pilots = NONE, met = {} }) {
@@ -772,8 +791,21 @@ const metWith = (run, sim) => foldMet(run.war.met ?? {}, sim.pilotLog ?? {});
 /** The rank perks of side `side` in `progress` (see ranks.js): what the bank settles that side's pilots with. */
 const perksOf = (progress, side) => (side ? rankPerks(standingRank(standingOf(progress, side))) : NO_PERKS);
 
-/** The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js). */
-const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared);
+/** The objective sectors the run has won if it ends now in `sim`'s sector: those behind, and this one once cleared won. */
+const objectivesWon = (run, sim) => run.objectivesWon + (objectiveWon(sim) ? 1 : 0);
+
+/**
+ * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each
+ * squadron sector cleared (the sides design, §1, and the sector mix) and each objective sector won (the objective
+ * sectors design). None for an assisted run.
+ */
+const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim));
+
+/**
+ * The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js),
+ * an objective sector by its outcome.
+ */
+const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared, sim.mission ? { kind: sim.mission.kind, won: sim.mission.won } : null);
 
 /**
  * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js

@@ -10,16 +10,19 @@
 import { SIDE_IDS } from './sides.js';
 import { LINE_END } from './campaign.js';
 import { BLOOM_FIELD, BORDER_FIELD, bloomHeld } from './territory.js';
+import { OBJECTIVES, objectiveSizing } from './objectives.js';
 
 /** The owner's shares of a run's sectors, measured over a run of ordinary length (ORDINARY_REACH), the line in the middle. */
 export const SECTOR_MIX = Object.freeze({ solo: 0.4, squadron: 0.3, special: 0.3 });
 
 /**
- * The special kinds on the route, each `[id, share]`: its share of a run (as SECTOR_MIX's), out of SECTOR_MIX.special,
- * which they never sum past. Empty until objective sectors, capital raids and fleet battles land. A kind claims its
- * part by adding its entry here: its sectors are drawn from the odds solo held for it, and no other card's draw moves.
+ * The special kinds on the route, each `[id, share, wingOdds, wing]`: its share of a run (as SECTOR_MIX's), out of
+ * SECTOR_MIX.special, which they never sum past, the odds its card brings a wing of your side's, and how many. A kind
+ * claims its part by adding its entry here: its sectors are drawn from the odds solo held for it, and no other card's
+ * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js); defend, intercept, capital raids
+ * and fleet battles add theirs.
  */
-export const SPECIAL_KINDS = Object.freeze([]);
+export const SPECIAL_KINDS = Object.freeze([Object.freeze(['escort', OBJECTIVES.escort.share, OBJECTIVES.escort.wingOdds, OBJECTIVES.escort.wing])]);
 
 /** Sectors before this are solo, so a run opens simply. */
 export const MIX_FROM = 3;
@@ -68,17 +71,30 @@ export const SOLO = Object.freeze({ kind: 'solo' });
 /** Whether `mix` (null: none, a sim with no run) is a squadron's. */
 export const isSquadron = (mix) => mix?.kind === 'squadron';
 
-/** What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman for a squadron, else 1. */
-export const waveScale = (mix) => (isSquadron(mix) ? 1 + SQUADRON_BASE + SQUADRON_STEP * mix.wing : 1);
-
-/** The most room a sector adds to the field: a squadron's with its biggest wing, a border's or Bloom space's. */
-export const MAX_FIELD_ROOM = Math.max(SQUADRON_FIELD * SQUADRON_WING[1], BORDER_FIELD, BLOOM_FIELD);
 /**
- * The room a sector of `mix` held by `territory` (either null: none) adds to the field: a squadron's, a border's or
- * Bloom space's (a squadron never flies there: its attack is into rival 1's space, a playable side's).
+ * The wingmen of your side a sector of `mix` (null: none) brings as you arrive: a squadron's wing, or a special kind's
+ * when its card brings one (see drawMix); 0 for none. Its sizing is a squadron's either way.
+ */
+export const wingOf = (mix) => mix?.wing ?? 0;
+
+/** What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman where a wing flies, else 1. */
+export const waveScale = (mix) => (wingOf(mix) > 0 ? 1 + SQUADRON_BASE + SQUADRON_STEP * wingOf(mix) : 1);
+
+/** The most room a sector adds to the field: an objective's, a squadron's, a border's or Bloom space's. */
+export const MAX_FIELD_ROOM = Math.max(
+  SQUADRON_FIELD * SQUADRON_WING[1], BORDER_FIELD, BLOOM_FIELD,
+  ...Object.values(OBJECTIVES).flatMap((o) => Object.values(o.sizing).map((z) => z.field)),
+);
+/**
+ * The room a sector of `mix` held by `territory` (either null: none) adds to the field: an objective's own in that
+ * space (see objectives.js objectiveSizing), whatever its wing (an escort's wing guards the convoy, so takes no room
+ * of its own), a squadron's, a border's or Bloom space's (a squadron never
+ * flies there: its attack is into rival 1's space, a playable side's; nor an objective: see objectives.js).
  */
 export function fieldRoom(territory, mix) {
-  if (isSquadron(mix)) return SQUADRON_FIELD * mix.wing;
+  const objective = objectiveSizing(mix, territory);
+  if (objective) return objective.field;
+  if (wingOf(mix) > 0) return SQUADRON_FIELD * wingOf(mix);
   if (territory?.kind === 'border') return BORDER_FIELD;
   return bloomHeld(territory) ? BLOOM_FIELD : 0;
 }
@@ -94,15 +110,15 @@ export function mixOdds(line) {
     squadron: SECTOR_MIX.squadron * LIFT * (1 + SQUADRON_SWING * Math.abs(at)),
     attack: 0.5 + ATTACK_SWING * at,
     held: SECTOR_MIX.special * LIFT,
-    special: SPECIAL_KINDS.map(([id, share]) => [id, share * LIFT]),
+    special: SPECIAL_KINDS.map(([id, share, wingOdds, wing]) => [id, share * LIFT, wingOdds, wing]),
   };
 }
 
 /**
  * Sector `sector`'s mix for a pilot flying for `side` (null: unaligned) with the front line at `line` (0, the middle,
  * for a run not at war), from `rng`: SOLO, `{ kind: 'squadron', role: 'attack' | 'defence', wing }` or a special
- * kind's `{ kind: id }`. Always the same three draws (the kind, the role, the wing), so one card's never shift
- * another's; SOLO before MIX_FROM and for a pilot of no side.
+ * kind's `{ kind: id, wing }` (`wing` the kind's own count where the role draw falls under the kind's wing odds, else 0).
+ * Always the same three draws (the kind, the role, the wing), so one card's never shift another's; SOLO before MIX_FROM and for a pilot of no side.
  */
 export function drawMix(rng, side, sector, line = 0) {
   const x = rng.next(), y = rng.next(), wing = rng.int(...SQUADRON_WING);
@@ -110,9 +126,9 @@ export function drawMix(rng, side, sector, line = 0) {
   const odds = mixOdds(line);
   if (x < odds.squadron) return { kind: 'squadron', role: y < odds.attack ? 'attack' : 'defence', wing };
   let upTo = odds.squadron;
-  for (const [id, p] of odds.special) {
+  for (const [id, p, wingOdds, count] of odds.special) {
     upTo += p;
-    if (x < upTo) return { kind: id };
+    if (x < upTo) return { kind: id, wing: y < wingOdds ? count : 0 };
   }
   return SOLO;
 }

@@ -82,8 +82,7 @@ export function radarBlips(sim, me, incoming, out) {
     const { shape, color } = markOf(w, sim);
     if (!add(w.flight.position, shape, color, false)) return n;
   }
-  const f = sim.freighter;
-  if (f?.alive && !add(f.flight.position, 'square', f.palette.glow, true)) return n;
+  for (const f of sim.freighters) if (f.alive && !add(f.flight.position, 'square', f.palette.glow, true)) return n;
   if (sim.decoy?.alive && !add(sim.decoy.flight.position, 'dot', ALLY_COLOR, false, false, true)) return n;
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {

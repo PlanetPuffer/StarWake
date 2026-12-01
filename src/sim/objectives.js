@@ -1,0 +1,76 @@
+// Objective sectors (docs/superpowers/specs/2026-11-26-objective-sectors-design.md): sectors whose goal is not "the
+// waves, then the boss". The frame every kind shares, pure: which cards may hold one, what is at stake, how a sector
+// settles once its objective is won or lost, and what it counts for in the war. Each kind's own rules are its module's
+// (escort.js); its numbers that the sector mix and the war read are its entry in OBJECTIVES.
+//
+// A kind claims its part of the sector mix's special share by its entry here and one line in sectormix.js
+// SPECIAL_KINDS (`[id, share, wingOdds]`): its cards are drawn from the odds solo held for it, its mix `{ kind, wing }`.
+// Defend and intercept (the next two PRs) add theirs the same way; with escort's 0.06 the three objectives would take
+// 0.18 of a run, leaving 0.12 of the special share for capital raids and fleet battles.
+import { SIDE_IDS } from './sides.js';
+import { objectivePay } from './bosspay.js';
+
+/** An objective sector comes from this sector (the design's "from sector 3"). */
+export const OBJECTIVE_FROM = 3;
+/** A lost objective cuts the sector's kill earnings by this share (of the lost share of it, for a partial result). */
+export const DEDUCTION = 0.5;
+
+/**
+ * Each kind's frame numbers:
+ * - `share`, its share of a run (as sectormix.js SECTOR_MIX's), drawn out of the special share;
+ * - `wingOdds`, the odds its card brings a wing of your side's, out of the same draws, and `wing`, how many;
+ * - `sizing`, by the kind of space it is in (`rival`, `open`): `weight`, its attackers' as a share of a solo sector's
+ *   waves (see run.js planWaves), and `field`, the room it adds to the field (see sectormix.js fieldRoom), its wing's included.
+ *   Each kind of space sizes its own: rogues attack in open space, the rival's own forces in its space, and their fire
+ *   differs. Both playable sides alike;
+ * - `found(territory)`, where it may be;
+ * - `won` and `lost`, the war tally's mover it counts for once its sector is cleared (null: nothing; see campaign.js).
+ */
+export const OBJECTIVES = Object.freeze({
+  // Escort (escort.js): your side's convoy across a rival's space or open space. A wing as often as a plain sector
+  // brings one (the squadron's share of solo and squadron), so its wing odds do not change how often a wing flies; but
+  // at most two wingmen, whatever a squadron's count, so allies never win it for you.
+  escort: Object.freeze({
+    share: 0.06, wingOdds: 0.3 / 0.7, wing: 2,
+    sizing: Object.freeze({ rival: Object.freeze({ weight: 0.95, field: 5 }), open: Object.freeze({ weight: 1, field: 6 }) }),
+    found: (t) => t.kind === 'open' || (t.kind === 'rival' && SIDE_IDS.includes(t.sides[0])),
+    won: 'rivalCleared', lost: null,
+  }),
+});
+
+/** How an objective of `mix`'s kind is sized in `territory` (see OBJECTIVES `sizing`): `{ weight, field }`, or null. */
+export const objectiveSizing = (mix, territory) => (isObjective(mix) ? OBJECTIVES[mix.kind].sizing[territory?.kind] ?? null : null);
+
+/** Whether `mix` (null: none) is an objective sector's. */
+export const isObjective = (mix) => Object.hasOwn(OBJECTIVES, mix?.kind ?? '');
+
+/**
+ * Whether a route card for sector `k` may hold `mix`'s objective: an objective kind, from OBJECTIVE_FROM, never a
+ * `planet` sector, never right `after` an objective sector (the run's sector's mix: never two running), and only in a
+ * territory its kind is found in. The route applies the rest (no twist, no capital raid, at most one a draw: run.js).
+ */
+export function objectiveCard(mix, { k, planet, territory, after }) {
+  if (!isObjective(mix)) return false;
+  return k >= OBJECTIVE_FROM && !planet && !isObjective(after) && OBJECTIVES[mix.kind].found(territory);
+}
+
+/** What an objective in sector `s` puts at stake, in credits: a boss's pay of the middle of the sector's band. */
+export const objectiveBonus = (s) => objectivePay(s);
+
+/**
+ * How an objective sector settles as it clears, in score (credits are the score ÷ 10): `saved` of `total` (an escort's
+ * freighters through) is `won` with any, and pays that share of the bonus, all of it at the clear (there is no kill or
+ * part to pay the rest); the lost share takes that share of DEDUCTION off `kills`, the score the sector's kills earned,
+ * so never more than they did.
+ */
+export function settleObjective({ sector, saved, total, kills }) {
+  const share = total > 0 ? saved / total : 0;
+  return {
+    won: saved > 0,
+    pay: Math.round(10 * objectiveBonus(sector) * share),
+    deduction: Math.floor(DEDUCTION * (1 - share) * Math.max(0, kills)),
+  };
+}
+
+/** The war tally's mover an objective of `kind` counts for once its sector is cleared, `won` or not (null: nothing). */
+export const objectiveMove = (kind, won) => OBJECTIVES[kind][won ? 'won' : 'lost'];

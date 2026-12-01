@@ -28,7 +28,7 @@ export const ATTACKER_TIME = 3;       // a wingman turns on the enemy that hurt 
 const ATTACKER_RANGE = 600;    // …while it is this close
 export const NUDGE = 0.6;             // your target counts as this much as far away for a hunting wingman
 export const CROWD = 1.25;            // an enemy another wingman is on counts as this much farther
-const RESCUE = 0.8;            // an enemy on a distress call's freighter counts as this much as far
+const RESCUE = 0.8;            // an enemy on a freighter (a distress call's, a convoy's) counts as this much as far
 export const LEASH = 300;             // past its roam plus this from you, a wingman drops its fight and comes back
 export const SWITCH = 0.7;            // a hunting wingman changes enemy only for one this much nearer (its weighted distance)
 /** Temperament ranges: roam (how far from you it hunts), re-pick (how soon it reconsiders), linger (on a spot). */
@@ -121,6 +121,19 @@ export const wingShip = (shipId) => {
 export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: null, range: 0, linger: 0, pass: 0 });
 
 /**
+ * Whom the wing flies with: an escort's convoy (the first of its freighters still out, see escort.js) while it is
+ * out, else you. In an escort the wing guards the convoy (see convoyThink), whoever its wingmen are: the sector's
+ * kind decides it.
+ */
+export const homeOf = (sim) => sim.freighters.find((f) => f.alive && f.convoy !== undefined) ?? sim.player;
+/** In an escort a wingman's station is this far off the convoy freighter's hull (its spot, out past the radius)… */
+export const CONVOY_STATION = 30;
+/** …and it engages only an enemy this close to a freighter of the convoy… */
+export const CONVOY_GUARD = 220;
+/** …and to itself: what comes at the convoy near it. */
+export const CONVOY_REACH = 300;
+
+/**
  * Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part), and
  * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`).
  */
@@ -138,14 +151,14 @@ export const foeOf = (w) => (w.mind.foe && fair(w.mind.foe) ? w.mind.foe : null)
 /**
  * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
  * of you, or an ace that is neither your target nor its attacker. Your target counts nearer, and so does an enemy on
- * the freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther.
+ * a freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther.
  */
 function weighed(w, e, sim) {
   const p = sim.player;
   if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
   if (e === p.target) d *= NUDGE;
-  if (sim.freighter && sideQuarry(e, sim) === sim.freighter) d *= RESCUE; // not while a decoy has it
+  if (sideQuarry(e, sim)?.freighter) d *= RESCUE; // not while a decoy has it
   if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;
   return d;
 }
@@ -185,8 +198,8 @@ function pickSpot(w, rng) {
 
 /**
  * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first, then hunting,
- * then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. Draws from `rng` (the wing's
- * stream) only for spots.
+ * then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort it guards the
+ * convoy instead (see convoyThink). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
   if (w.side !== sim.player.side) { // a rider's, before any job of yours
@@ -195,6 +208,10 @@ export function think(w, sim, rng, dt) {
   }
   if (w.job) {
     jobThink(w, sim);
+    return;
+  }
+  if (homeOf(sim) !== sim.player) {
+    convoyThink(w, sim);
     return;
   }
   const m = w.mind;
@@ -233,6 +250,30 @@ function turnedThink(w, sim) {
   }
 }
 
+/**
+ * A wingman's mind in an escort, every step, in place of its hunting: it holds a close station on the convoy (its
+ * favourite spot, CONVOY_STATION off the convoy's lead, see homeOf and spotPoint) and engages only what comes at the
+ * convoy near it: the fair enemy nearest it within CONVOY_REACH of it and CONVOY_GUARD of a convoy freighter. It
+ * drops its fight once that enemy leaves the convoy, so it never roams off after one.
+ */
+function convoyThink(w, sim) {
+  const m = w.mind;
+  let foe = null, bestD = Infinity;
+  for (const e of sim.enemies) {
+    if (!huntable(w, e, sim)) continue;
+    const d = e.flight.position.distanceTo(w.flight.position);
+    if (d > CONVOY_REACH || d >= bestD) continue;
+    if (sim.freighters.some((f) => f.alive && f.convoy !== undefined && f.flight.position.distanceTo(e.flight.position) <= CONVOY_GUARD)) [foe, bestD] = [e, d];
+  }
+  if (foe !== m.foe) m.pass = 0;
+  m.foe = foe;
+  m.doing = foe ? 'hunt' : 'escort';
+  if (foe) return;
+  m.spot = w.temper.spot;
+  m.range = CONVOY_STATION;
+  m.linger = Infinity;
+}
+
 /** A called side fighter's spot on your wing is this far off: close formation. */
 export const FORMATION_RANGE = 35;
 
@@ -266,12 +307,14 @@ function strikeFoe(w, sim) {
 }
 
 /**
- * Where `w`'s spot on your wing is now, into `out`: in your frame, `range` out, led by your velocity. On a surface a
- * spot that would lie in the ground (beside you on a slope) is lifted to LOW_CLEARANCE over it.
+ * Where `w`'s spot on the wing of whom it flies with (see homeOf) is now, into `out`: in that ship's frame, `range` out
+ * (and a freighter's radius more off a convoy's), led by its velocity. On a surface a spot that would lie in the
+ * ground (beside you on a slope) is lifted to LOW_CLEARANCE over it.
  */
 function spotPoint(w, sim, out) {
-  const f = sim.player.flight, s = SPOTS[w.mind.spot];
-  out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(w.mind.range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
+  const home = homeOf(sim), f = home.flight, s = SPOTS[w.mind.spot];
+  const range = w.mind.range + (home === sim.player ? 0 : home.radius);
+  out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
   if (sim.terrain) out.y = Math.max(out.y, sim.terrain.surfaceAt(out.x, out.z) + w.radius + LOW_CLEARANCE);
   return out;
 }
@@ -289,15 +332,14 @@ function keepApart(w, sim, out) {
 }
 
 /**
- * The big ships' bulk, for a wingman to fly round as it does a rock: a distress call's freighter by its radius; the
- * boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily), and each part a
- * ship is pushed out of too (a ringfort's ring or a prism's shard by its hull, a leviathan's coil by its radius).
- * Empty with neither.
+ * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
+ * by its radius; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
+ * and each part a ship is pushed out of too (a ringfort's ring or a prism's shard by its hull, a leviathan's coil by
+ * its radius). Empty with none.
  */
 export function bulk(sim) {
   _bulk.length = 0;
-  const fr = sim.freighter;
-  if (fr?.alive) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
+  for (const fr of sim.freighters) if (fr.alive) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
   const b = sim.boss;
   if (!b?.alive) return _bulk;
   if (bodily(b)) _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius });
@@ -348,7 +390,7 @@ export function wingControls(w, sim, dt) {
     if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
-    const want = sim.player.flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const want = homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
     const e = crossing(w, sim, reach);
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > BOOST_FAR && _fwd.angleTo(to) < BOOST_CONE,

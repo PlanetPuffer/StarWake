@@ -30,7 +30,7 @@ const find = (e, cls) => (e.attrs.class === cls ? e : e.children.map((c) => find
 function drawn(ordnance, incoming) {
   const parent = new FakeElement();
   const radar = createRadar(parent);
-  const sim = { player: { alive: true, side: null }, wing: [], boss: null, pickups: [], scan: 0, enemies: SIDES.map((side, i) => ship(i * 50, -200, side)), ordnance: { forEachActive: (fn) => ordnance.forEach(fn) } };
+  const sim = { player: { alive: true, side: null }, wing: [], freighters: [], boss: null, pickups: [], scan: 0, enemies: SIDES.map((side, i) => ship(i * 50, -200, side)), ordnance: { forEachActive: (fn) => ordnance.forEach(fn) } };
   const out = createBlips();
   const blips = find(parent, 'radar').children.filter((e) => e.attrs.class?.startsWith('blip'));
   const legend = find(parent, 'radar-legend');

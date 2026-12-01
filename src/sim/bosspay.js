@@ -42,3 +42,9 @@ export function bossPay(role, s) {
  * what a boss of weight 1 pays, its clear's share and its parts' as a boss's. The bosses' ladder is untouched.
  */
 export const capitalPay = (s) => Math.round(bandAt(s)[1]);
+
+/**
+ * What an objective sector puts at stake in sector `s` (see objectives.js): what a boss of the middle of the sector's
+ * band pays, weight ½. The bosses' ladder is untouched.
+ */
+export const objectivePay = (s) => Math.round((bandAt(s)[0] + bandAt(s)[1]) / 2);

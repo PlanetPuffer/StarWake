@@ -1123,3 +1123,25 @@ it), and add new deferred findings here in the PR that defers them.
 - **Minor (from the review), dismissed with reasons in the spec's Built section:** the dock's War tab keeps a
   `subject` (read by the no-WebGL note), and "a rival of yours" is still decided in two places (`castFor` in the
   sim and `hasHistory` in pilotsmodel.js); a sim helper both could use belongs with a sim change.
+
+## Objective sectors, PR 1 (the frame and escort)
+
+- **`CONVOY_PRESENCE` (0.7) is the harness's own assumption** (`tests/curvekit.js`): the share of the convoy alive
+  through the attacks, drawing the quarry roles off you. The sim's own rate depends on how well you defend; measure it
+  from play (or a scripted defender's runs) and set it from that.
+- **The raid's and the first border's steps in are held to the same-kind 8%** (`tests/curve.test.js stepBand`), though
+  each is a step between kinds and the owner's 1.23× would apply. They hold at 8% today; loosening them is the
+  owner's call, not a builder's.
+- **The escort's anti-goals in the sim are measured with a stand-in defender** (`tests/escort.test.js`: the attacker
+  nearest the convoy takes half the model pilot's damage a second), not a flying pilot. A scripted pilot that flies
+  and aims would test the same claim more truly.
+- **An idle player with a wing of two wins about one escort in five** (10 of 48 runs, sectors 4, 8 and 12). Allies
+  never win it for you most of the time; if the owner wants it rarer still, `QUARRY_GUARD` or `CONVOY_GUARD` are the
+  levers (the wing's guard reach, how much the attackers weigh it).
+- **Named pilots never fly an escort's attacks**: the world seats them in planned waves (`seatPilots`), and an escort
+  plans its own attacks. Whether a rival's named pilot should come for your convoy is the war design's call.
+- **When the owner's squadron of named pilots lands** (war PR 3), the first two of the squadron fly an escort (the
+  coordinator's ruling); `wing.js planWing` is where an escort's two are drawn today.
+- **Defend and intercept** add their entries to `OBJECTIVES` and `SPECIAL_KINDS` (escort's 0.06 leaves 0.24 of the
+  special share), their sizing by space, and their own HUD and card words beside `escortText`, `escortNote` and
+  `bossLine`. The roster's convoy line and the freighter marks are the convoy's; a station or a courier needs its own.

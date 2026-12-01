@@ -234,7 +234,7 @@ export function bayModel(run, sim, progress) {
     }),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,
-      allies: sim.wing.filter((w) => w.alive).length + (sim.freighter?.alive ? 1 : 0) + sim.enemies.filter((e) => e.alive && e.friendly).length,
+      allies: sim.wing.filter((w) => w.alive).length + sim.freighters.filter((f) => f.alive).length + sim.enemies.filter((e) => e.alive && e.friendly).length,
       battle: stripBars(sim.battleStatus?.() ?? null),
     },
   };

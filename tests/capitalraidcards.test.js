@@ -26,7 +26,7 @@ function cardsAt(side, k, { seeds = 300, raids = 0 } = {}) {
 
 test('each playable side flies a capital ship of its own; a side without one (the rogues, the Bloom) holds no raid', () => {
   assert.deepEqual(CAPITALS, { compact: 'meridian', hegemony: 'bastion' });
-  for (const side of ['rogue', 'bloom']) assert.equal(raidCard(createRng(1), { k: 9, territory: { kind: 'rival', sides: [side] }, planet: false, raids: 0 }), null, side);
+  for (const side of ['rogue', 'bloom']) assert.equal(raidCard(createRng(1), { k: 9, mix: SOLO, territory: { kind: 'rival', sides: [side] }, planet: false, raids: 0 }), null, side);
 });
 
 test(`a raid card is a rival's solo space held by a side with a capital, from sector ${CAPITAL_RAID_FROM}, never a planet's, and rare`, () => {
@@ -72,11 +72,12 @@ test("an unaligned pilot never meets the Bastion: no card in the Hegemony's spac
   assert.ok(Array.from({ length: 200 }, (_, i) => raidCard(createRng(i + 1), { k: 9, mix: SOLO, side: 'compact', territory: hegemony, planet: false, raids: 0 })).some(Boolean));
 });
 
-test("a squadron's attack into the Compact's space never holds a raid, whatever the roll", () => {
+test("a squadron's attack or an escort into the Compact's space never holds a raid, whatever the roll: a raid is a solo sector", () => {
   const compact = { kind: 'rival', sides: ['compact'] };
-  const attack = { kind: 'squadron', role: 'attack', wing: 3 };
-  for (let seed = 1; seed <= 200; seed++) {
-    assert.equal(raidCard(createRng(seed), { k: 9, mix: attack, territory: compact, planet: false, raids: 0 }), null);
+  for (const mix of [{ kind: 'squadron', role: 'attack', wing: 3 }, { kind: 'escort', wing: 0 }, { kind: 'escort', wing: 2 }]) {
+    for (let seed = 1; seed <= 200; seed++) {
+      assert.equal(raidCard(createRng(seed), { k: 9, mix, territory: compact, planet: false, raids: 0 }), null, mix.kind);
+    }
   }
   assert.ok(Array.from({ length: 200 }, (_, i) => raidCard(createRng(i + 1), { k: 9, mix: SOLO, territory: compact, planet: false, raids: 0 })).some(Boolean));
 });

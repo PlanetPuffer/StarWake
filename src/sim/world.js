@@ -33,7 +33,9 @@ import { createDamageable, applyDamage, loseHull, stepDamageable } from './damag
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
-import { MAX_FIELD_ROOM, fieldRoom, isSquadron } from './sectormix.js';
+import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
+import { settleObjective } from './objectives.js';
+import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
@@ -112,6 +114,7 @@ export const EVENT_TYPES = [
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
   'distress', 'freighterSafe', 'freighterLost',
+  'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -252,6 +255,12 @@ const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
 const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
+const ROUTE_TRIES = 12;               // an escort's route is turned this many times at most…
+const ROUTE_TURN = (2 * Math.PI) / 12; // …this far each time…
+const ROUTE_CLEAR = 150;              // …until its line keeps this far out of every body's heat
+const ATTACK_SPREAD = 40;             // an attack's groups come in this far apart…
+const ATTACK_STEP = 30;               // …each stepped this much farther out for a clear spot,
+const ATTACK_TRIES = 12;              // this many times at most
 const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake,
 const RAID_STEP = 25;      // each stepped this much farther back for a clear spot,
 const RAID_TRIES = 12;     // this many times at most
@@ -733,7 +742,9 @@ export function createSim({
 
   const territory = sector?.territory ?? null;
   const mix = sector?.mix ?? null;
-  const squadron = isSquadron(mix); // a squadron sector: your side's wing flies with you, and its kills pay in full
+  // A sector your side's wing flies (a squadron's, or an escort's that brings one): it is with you as you arrive, and
+  // its kills pay in full.
+  const winged = wingOf(mix) > 0;
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
   const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see seatPilot), kept after they fall
@@ -743,7 +754,12 @@ export function createSim({
   if (battleRival && !ship.side) throw new Error('a fleet battle needs a side to fly for: an unaligned pilot has no capital');
   // The enemies that fly at once: more in a squadron sector or a border; in a fleet battle both fleets' (see battle.js SIDE_CAP).
   const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix);
-  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival
+  // An escort sector (see escort.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
+  const escort = sector && !terrain && stage === null && mix?.kind === 'escort'
+    ? planEscort(createRng(seed).fork('convoy'), sector.number, { territory, mix })
+    : null;
+  const route = escort ? clearRoute(escort.heading) : null; // the convoy's line across the arena
+  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
@@ -764,7 +780,7 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
-  const callable = Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival; // nor to a capital raid's or a fleet battle's
+  const callable = Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival && !escort; // nor to a capital raid's, a fleet battle's or an escort's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), sector.number, plan.environment, { planet: sector.planet === true })
     : null;
@@ -785,7 +801,10 @@ export function createSim({
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
-  const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
+  // You start at the middle of the arena (over it, on a surface), or in an escort beside the convoy's lead, facing along its route.
+  const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0)
+    : route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : new Vector3();
+  const startHeading = route ? lookRotation(startPoint, startPoint.clone().add(route.dir), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
@@ -810,8 +829,16 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0, target: null },
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
-    freighter: null, // a distress call's freighter, on your side, from its arrival until it jumps or dies (see distress.js)
+    // Your side's freighters out, from each one's arrival until it jumps or dies: a distress call's (see distress.js)
+    // and an escort's convoy (see escort.js; each with its `convoy` lane). Never in `wing`.
+    freighters: [],
     distress,     // the sector's distress call as planned (see planDistress), or null; read only
+    // An objective sector's objective (see objectives.js), or null: an escort's `{ kind, total, saved, lost, done,
+    // won (null until done), route, progress (the convoy's lead's, 0 to 1), attacks (as planned; read only) }`.
+    mission: escort ? {
+      kind: 'escort', total: CONVOY_SIZE, saved: 0, lost: 0, done: false, won: null, route, progress: 0, underway: 0, attacks: escort.attacks,
+    } : null,
+    killScore: 0, // the score this sector's kills have earned, yours and the wing's (what a lost objective cuts)
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
@@ -825,7 +852,7 @@ export function createSim({
     loadout: armed,
     enemies: [],
     rings: [],          // the shockwaves' shells: { center, r, hits, side, source, ...its wave } (see emitWave)
-    player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion(), YOURS),
+    player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, startHeading, YOURS),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
     twist, // the sector's twist in play (see twists.js), or null
@@ -833,7 +860,7 @@ export function createSim({
     phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : sector ? 'arrive' : 'free',
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
     waveIndex: 0,
-    waveTotal: waves.length,
+    waveTotal: escort ? escort.attacks.length : waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
@@ -1149,12 +1176,20 @@ export function createSim({
     },
     /**
      * Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or
-     * arrives now); in a capital raid its capital is crippled; in a fleet battle the rival's bar drops to one broadside.
+     * arrives now); in a capital raid its capital is crippled; in a fleet battle the rival's bar drops to one broadside;
+     * in an escort, the convoy's live freighters warp through and its attackers blow up.
      */
     skipWave() {
       if (sim.phase === 'battle') { // the rival capital's bar down to its last broadside, so it falls in moments
         const bar = battle.theirs.cap.hullBar;
         bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
+        return;
+      }
+      if (sim.mission?.kind === 'escort') {
+        for (const f of sim.freighters) if (f.alive && isConvoy(f)) convoySafe(f);
+        compactWing();
+        raze((e) => e.attacker === true);
+        compactEnemies();
         return;
       }
       if (sim.phase === 'raid') { // the raid's capital crippled, unscored
@@ -1233,7 +1268,7 @@ export function createSim({
     const ours = !side || hostile(side, player.side);
     if (ours && player.alive) foes.push(player);
     for (const w of sim.wing) if (w.alive && !arriving(w) && (side ? hostile(side, w.side) : w.side === player.side)) foes.push(w);
-    if (ours && sim.freighter?.alive && !arriving(sim.freighter)) foes.push(sim.freighter);
+    if (ours) for (const f of sim.freighters) if (f.alive && !arriving(f)) foes.push(f);
     if (side) for (const e of sim.enemies) if (e.alive && !e.fenced && !arriving(e) && hostile(side, e.side)) foes.push(e);
     return foes;
   }
@@ -1307,7 +1342,8 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
-  if (squadron && (stage ?? 'space') === 'space') wingArrival(mix.wing); // the sector's first leg: your side's wing is here as you arrive
+  if (winged && (stage ?? 'space') === 'space') wingArrival(wingOf(mix)); // the sector's first leg: your side's wing is here as you arrive
+  if (escort) arriveConvoy(); // and an escort's convoy beside you
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
@@ -1698,7 +1734,7 @@ export function createSim({
   const threatens = (e) => yourTarget(e) && (e.role === 'leech' || e.role === 'rider' || e.role === 'spore'
     || (e.role === 'needlefin' && e.ai.shoal?.mode === 'run' && !e.ai.past)) && yours(preyShip(e, sim));
   /** `s` is a ship of your side: you, a wingman, the freighter. */
-  const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || s === sim.freighter);
+  const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || sim.freighters.includes(s));
   /** Is `o` a missile of the other side's (see rivals) homing on flare `fl`'s thrower. */
   const missileThreat = (o, fl) => o.active && o.kind === 'missile' && rivals(o.owner, fl.owner) && fl.from !== null
     && o.target === fl.from && o.targetId === fl.fromId;
@@ -2512,7 +2548,7 @@ export function createSim({
     };
     sim.enemies.forEach(tick);
     sim.wing.forEach(tick);
-    if (sim.freighter) tick(sim.freighter);
+    sim.freighters.forEach(tick);
   }
 
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++ };
@@ -2605,7 +2641,9 @@ export function createSim({
     let j = 0;
     for (const w of sim.wing) if (w.alive) sim.wing[j++] = w;
     sim.wing.length = j;
-    if (sim.freighter && !sim.freighter.alive) sim.freighter = null;
+    j = 0;
+    for (const f of sim.freighters) if (f.alive) sim.freighters[j++] = f;
+    sim.freighters.length = j;
   }
 
   /**
@@ -2638,25 +2676,11 @@ export function createSim({
    * Returns the freighter, or null.
    */
   function arriveDistress(call, wave) {
-    if (sim.freighter?.alive) return null;
+    if (sim.freighters.some((f) => f.alive && !isConvoy(f))) return null;
     const { position, course } = freighterSpot(call.side);
-    const look = createRng(call.look);
-    const shipPlan = planShip(look, 'freighter');
-    const dmg = createDamageable({
-      hull: FREIGHTER_HULL * wingGrowth(sim.difficulty.hull), shield: FREIGHTER_SHIELD, regenDelay: FREIGHTER_REGEN_DELAY,
-      regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
-    });
-    const heading = lookRotation(position, position.clone().add(course), new Quaternion());
-    const f = makeShip('freighter', shipPlan, wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
-    f.flight.throttle = 1;
-    f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
-    Object.assign(f, {
-      wing: true, freighter: true, course, left: JUMP_TIME, supply: call.supply,
-    });
-    sim.freighter = f;
-    emit({ type: 'spawn', ship: f });
-    warpIn(f);
+    const f = addFreighter(call.look, position, course, { left: JUMP_TIME, supply: call.supply });
     emit({ type: 'distress', id: f.id, pos: position.clone() });
+    const heading = f.flight.quaternion;
     const across = rightOf(heading, new Vector3());
     call.raid.forEach((g, i) => {
       const at = raidSpot(position, course, across, (i - (call.raid.length - 1) / 2) * RAID_SPREAD);
@@ -2684,16 +2708,110 @@ export function createSim({
     return null;
   }
 
-  /** The freighter flies its course; its time up, it jumps clear. Its clock starts once it has arrived and stops once you are destroyed: it never jumps for a dead pilot. */
-  function stepFreighter(dt) {
-    const f = sim.freighter;
-    if (!f?.alive) return;
-    stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
-    pull(f, dt);
-    keepInside(f, dt);
-    if (!player.alive || arriving(f)) return; // its clock starts once it is here
-    f.left = Math.max(0, f.left - dt);
-    if (f.left === 0) freighterSafe(f);
+  /** A convoy's freighter (see escort.js), not a distress call's. */
+  const isConvoy = (f) => f.convoy !== undefined;
+
+  /**
+   * One of your side's freighters drops out of warp at `position` flying `course`, built from `seed` (its design and
+   * livery: the ally paint of your side), with `job`'s fields (a distress call's `left` and `supply`, a convoy's
+   * `convoy` lane): the distress freighter's hull, grown with the sector at the wing's half rate, its shield and its
+   * recharge (slowed in an ion storm), its slow flight at full throttle. On your side, never in the wing (see
+   * sim.freighters). Returns it.
+   */
+  function addFreighter(seed, position, course, job) {
+    const look = createRng(seed);
+    const dmg = createDamageable({
+      hull: FREIGHTER_HULL * wingGrowth(sim.difficulty.hull), shield: FREIGHTER_SHIELD, regenDelay: FREIGHTER_REGEN_DELAY,
+      regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
+    });
+    const heading = lookRotation(position, position.clone().add(course), new Quaternion());
+    const f = makeShip('freighter', planShip(look, 'freighter'), wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
+    f.flight.throttle = 1;
+    f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
+    Object.assign(f, { wing: true, freighter: true, course: course.clone(), ...job });
+    sim.freighters.push(f);
+    emit({ type: 'spawn', ship: f });
+    warpIn(f);
+    return f;
+  }
+
+  /**
+   * The freighters fly: a distress call's its course (its time up, it jumps clear), a convoy's along its lane (at its
+   * warp point, it goes through). A clock starts once its freighter has arrived and stops once you are destroyed: none
+   * jumps for a dead pilot.
+   */
+  function stepFreighters(dt) {
+    for (const f of sim.freighters) {
+      if (!f.alive) continue;
+      if (isConvoy(f) && !arriving(f)) laneCourse(route, f, f.course);
+      stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
+      pull(f, dt);
+      keepInside(f, dt);
+      if (!player.alive || arriving(f)) continue; // its clock starts once it is here
+      if (isConvoy(f)) {
+        if (progressOf(route, f.convoy, f.flight.position) >= 1) convoySafe(f);
+        continue;
+      }
+      f.left = Math.max(0, f.left - dt);
+      if (f.left === 0) freighterSafe(f);
+    }
+    if (sim.mission) sim.mission.progress = convoyProgress();
+  }
+
+  /** How far the convoy has come: its foremost live freighter's progress (0 to 1), or where it stood when the last went. */
+  function convoyProgress() {
+    const along = sim.freighters.filter((f) => f.alive && isConvoy(f)).map((f) => progressOf(route, f.convoy, f.flight.position));
+    return along.length ? Math.min(1, Math.max(0, ...along)) : sim.mission.progress;
+  }
+
+  /**
+   * The convoy warps in beside you as the sector opens (an escort's: see escort.js), each freighter at the head of its
+   * lane, facing along the route.
+   */
+  function arriveConvoy() {
+    escort.looks.forEach((seed, lane) => addFreighter(seed, laneStart(route, lane), route.dir, { convoy: lane }));
+    emit({ type: 'convoyArrive', total: CONVOY_SIZE });
+  }
+
+  /** Convoy freighter `f` reaches its warp point and goes through: gone with a flash, unhurt. */
+  function convoySafe(f) {
+    f.alive = false;
+    sim.mission.saved++;
+    emit({ type: 'convoySafe', id: f.id, pos: f.flight.position.clone(), saved: sim.mission.saved, total: sim.mission.total });
+    emit({ type: 'despawn', id: f.id });
+    convoyGone();
+  }
+
+  /**
+   * Once the last of the convoy is through or down, its escort is decided: won with any through (`convoyThrough`), lost
+   * with none (`convoyLost`). No more attacks come; the attackers still out stay until destroyed (see directEscort).
+   */
+  function convoyGone() {
+    const m = sim.mission;
+    if (m.done || sim.freighters.some((f) => f.alive && isConvoy(f))) return;
+    m.done = true;
+    m.won = m.saved > 0;
+    queue.length = 0;
+    emit(m.won ? { type: 'convoyThrough', saved: m.saved, total: m.total } : { type: 'convoyLost', total: m.total });
+  }
+
+  /**
+   * The convoy's route at `heading` (see escort.js routeAt), turned by ROUTE_TURN in turn until its line keeps
+   * ROUTE_CLEAR of every body's heat, else the clearest of ROUTE_TRIES. Draws nothing.
+   */
+  function clearRoute(heading) {
+    let best = null, bestGap = -Infinity;
+    for (let k = 0; k < ROUTE_TRIES; k++) {
+      const r = routeAt(heading + k * ROUTE_TURN);
+      let gap = Infinity;
+      for (const b of bodies) {
+        const t = clamp(_v.copy(b.pos).sub(r.start).dot(r.dir), 0, r.length);
+        gap = Math.min(gap, _w.copy(r.start).addScaledVector(r.dir, t).distanceTo(b.pos) - b.radius * STAR_HEAT_RANGE);
+      }
+      if (gap >= ROUTE_CLEAR) return r;
+      if (gap > bestGap) [best, bestGap] = [r, gap];
+    }
+    return best;
   }
 
   /**
@@ -3011,7 +3129,7 @@ export function createSim({
    * their quarry while they live (see ai.js stepQuarry). Nothing of its own side.
    */
   function breakOff(reaver, by, source) {
-    const who = by === 'player' ? player : [player, ...sim.wing, sim.freighter, ...sim.enemies].find((s) => s?.id === source);
+    const who = by === 'player' ? player : [player, ...sim.wing, ...sim.freighters, ...sim.enemies].find((s) => s?.id === source);
     if (!who?.alive || !hostile(who.side, reaver.side)) return;
     for (const e of reaver.escorts) {
       if (!e.alive || e.ai.guard !== reaver) continue;
@@ -3132,8 +3250,12 @@ export function createSim({
       return;
     }
     if (ship.freighter) {
-      emit({ type: 'freighterLost', id: ship.id });
+      const convoy = isConvoy(ship);
+      if (convoy) sim.mission.lost++;
+      // a convoy's says how many of it are left to save
+      emit({ type: 'freighterLost', id: ship.id, left: convoy ? sim.mission.total - sim.mission.saved - sim.mission.lost : null });
       emit({ type: 'despawn', id: ship.id });
+      if (convoy) convoyGone();
       return;
     }
     if (ship.wing) {
@@ -3225,7 +3347,7 @@ export function createSim({
     const kind = wreckClass(ship, !terrain);
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, WRECK_HULKS[kind]);
-    const ships = keep.length ? [player, ...sim.wing, ...(sim.freighter ? [sim.freighter] : []), ...sim.enemies].filter((s) => s.alive && s.mount?.host !== ship) : [];
+    const ships = keep.length ? [player, ...sim.wing, ...sim.freighters, ...sim.enemies].filter((s) => s.alive && s.mount?.host !== ship) : [];
     for (const cell of keep) {
       const pos = cell.center.clone().applyQuaternion(f.quaternion).add(f.position);
       const radius = cell.reach * HULK_FILL;
@@ -3535,6 +3657,7 @@ export function createSim({
     const points = pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo);
     payPlace(ship);
     sim.score += points;
+    sim.killScore += points;
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
   }
 
@@ -3558,14 +3681,16 @@ export function createSim({
   }
 
   /**
-   * The wing destroyed `ship`: WING_SHARE of its points (pointsOf), rounded, or in a squadron sector all of them (so
-   * it pays about what a solo sector does), as does your fleet's kill in a fleet battle (see hurt), and no combo (neither raised nor reset, nor its window
-   * restarted). It is not your kill: no kill, defeat or elite is counted.
+   * The wing destroyed `ship`: WING_SHARE of its points (pointsOf), rounded, or in a sector the wing flies (a squadron's,
+   * an escort's with a wing) all of them (so it pays about what a solo sector does), as does your fleet's kill in a
+   * fleet battle (see hurt), and no combo (neither raised nor reset, nor its window restarted). It is not your kill: no
+   * kill, defeat or elite is counted.
    */
   function scoreWingKill(ship) {
-    const points = Math.round(pointsOf(ship) * (squadron || fleetKill ? 1 : WING_SHARE));
+    const points = Math.round(pointsOf(ship) * (winged || fleetKill ? 1 : WING_SHARE));
     payPlace(ship);
     sim.score += points;
+    sim.killScore += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
   }
 
@@ -6549,15 +6674,16 @@ export function createSim({
   }
 
   /**
-   * The boss of `role` is down: the sector-clear bonus, the flawless bonus when the hull took no damage, and
-   * `boss`, the boss pay's clear share (see bosspay.js).
+   * The sector is cleared, its boss of `role` down or its objective settled: the sector-clear bonus, the flawless
+   * bonus when the hull took no damage, and `boss`, the boss pay's clear share (see bosspay.js) or the objective's
+   * bonus; `objective`, an objective sector's result (see directEscort), or null.
    */
-  function payClear(boss, role) {
+  function payClear(boss, role, objective = null) {
     const n = sim.sector;
     const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
     sim.score += bonus + boss;
     sim.cleared = true;
-    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, battle: battle?.over ?? null }); // a fleet battle's end, 'won' or 'lost'
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, battle: battle?.over ?? null, ...(objective ? { objective } : {}) }); // a fleet battle's end, 'won' or 'lost'
   }
 
   /**
@@ -6575,6 +6701,10 @@ export function createSim({
     }
     if (sim.phase === 'descend') {
       if (divingIn()) leaveLeg(true);
+      return;
+    }
+    if (escort) {
+      directEscort(dt);
       return;
     }
     if (raidDesign && sim.phase === 'arrive') { // a capital raid jumps in as the sector opens, flown by the side holding it
@@ -6624,41 +6754,117 @@ export function createSim({
       const perches = next.role === 'barbshell'; // it finds its own perch, and leaves first contact to the next group
       const ahead = perches ? null : ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
       if (!perches) sim.firstContact = false;
-      const rank = (elite) => (next.ace ? ROGUE_RINGS.ace : elite ? ROGUE_RINGS.elite : ROGUE_RINGS.plain); // a rogue's rings
-      const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion, undefined, {
-        side: next.side, rings: rank(next.elite === true || next.lead === true), mates: rank(next.elite === true), host: next.host,
-      });
-      const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
-      for (const e of group) {
-        e.wave = sim.waveIndex;
-        if (e === lead && next.pilot) seatPilot(e, next.pilot);
-        else if (next.elite === true || e === lead) makeElite(e);
-        else e.elite = false;
-        if (next.ace) {
-          toughen(e, ACE_HULL);
-          e.ace = aceRng.pick(ACE_NAMES);
-        }
-        if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
-        if (next.raid) e.raid = true;
-        if (e.kit || e.raid) warpIn(e); // a kitted elite, an ace or a rogue raid jumps in; a creature or a plain mate appears
-      }
-      if (next.raid && group.length > 0 && !raided) {
-        raided = true;
-        emit({ type: 'rogueRaid' });
-      }
-      if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
-      if (lead?.pilot) {
-        const p = lead.pilot;
-        emit({ type: 'pilotArrive', id: lead.id, role: p.role, tier: p.tier, name: fullName(p), callsign: p.callsign, rival: p.rival });
-        next.pilot = null;
-        next.kit = null; // the rest of a pack they lead flies plain
-      } else if (lead) emit({ type: 'eliteArrive', role: next.role });
-      if (lead) next.lead = false; // the rest of the group, if it waits for room, flies plain
-      next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
+      spawnPlanned(next, ahead, sim.waveIndex);
       if (next.count <= 0) queue.shift();
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+  }
+
+  /**
+   * A planned group `next` (one of a wave's, see planWaves) spawns at `ahead` (`{ position, quaternion }`, or round
+   * the player when null), its ships marked as of wave `wave`: its elite or lone elite, its ace, its kit and its rogue
+   * raid made so. As much of it as finds room is spawned, the rest left in `next.count` to wait for the next try.
+   * Returns the ships spawned.
+   */
+  function spawnPlanned(next, ahead, wave) {
+    const rank = (elite) => (next.ace ? ROGUE_RINGS.ace : elite ? ROGUE_RINGS.elite : ROGUE_RINGS.plain); // a rogue's rings
+    const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion, undefined, {
+      side: next.side, rings: rank(next.elite === true || next.lead === true), mates: rank(next.elite === true), host: next.host,
+    });
+    const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
+    for (const e of group) {
+      e.wave = wave;
+      if (e === lead && next.pilot) seatPilot(e, next.pilot);
+      else if (next.elite === true || e === lead) makeElite(e);
+      else e.elite = false;
+      if (next.ace) {
+        toughen(e, ACE_HULL);
+        e.ace = aceRng.pick(ACE_NAMES);
+      }
+      if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
+      if (next.raid) e.raid = true;
+      if (e.kit || e.raid) warpIn(e); // a kitted elite, an ace or a rogue raid jumps in; a creature or a plain mate appears
+    }
+    if (next.raid && group.length > 0 && !raided) {
+      raided = true;
+      emit({ type: 'rogueRaid' });
+    }
+    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
+    if (lead?.pilot) {
+      const p = lead.pilot;
+      emit({ type: 'pilotArrive', id: lead.id, role: p.role, tier: p.tier, name: fullName(p), callsign: p.callsign, rival: p.rival });
+      next.pilot = null;
+      next.kit = null; // the rest of a pack they lead flies plain
+    } else if (lead) emit({ type: 'eliteArrive', role: next.role });
+    if (lead) next.lead = false; // the rest of the group, if it waits for room, flies plain
+    next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
+    return group;
+  }
+
+  /**
+   * The escort director (see escort.js): a quiet arrival, then, once the convoy has been under way FAIR_START (its fair
+   * start), each attack's groups come once the convoy is its `at` along, every GROUP_GAP while the field has room (fieldMax), each at a clear spot ahead of the convoy or off a
+   * flank, facing it, and jumping in. Once the convoy is gone (through or lost) no more come, and the sector is cleared
+   * when the last attacker on the field is down: the objective's bonus in place of a boss's, or its deduction (see
+   * objectives.js).
+   */
+  function directEscort(dt) {
+    const m = sim.mission;
+    if (sim.phase === 'arrive') {
+      sim.phaseTimer -= dt;
+      if (sim.phaseTimer <= 0) sim.phase = 'escort';
+      return;
+    }
+    if (sim.phase !== 'escort') return;
+    m.underway += dt;
+    while (!m.done && m.underway >= FAIR_START && sim.waveIndex < m.attacks.length && m.attacks[sim.waveIndex].at <= m.progress) {
+      const a = m.attacks[sim.waveIndex];
+      for (const g of a.groups) queue.push({ ...g, wave: sim.waveIndex, from: a.from, ahead: a.ahead });
+      emit({ type: 'waveStart', index: sim.waveIndex, total: sim.waveTotal, ambush: false, elite: false, from: a.from });
+      sim.waveIndex++;
+    }
+    sim.spawnTimer -= dt;
+    const next = queue[0];
+    if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
+      sim.spawnTimer = rng.range(...GROUP_GAP);
+      const spot = attackSpot(next.from, next.ahead);
+      if (spot) {
+        for (const e of spawnPlanned(next, spot, next.wave)) {
+          e.attacker = true;
+          if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the convoy
+        }
+        if (next.count <= 0) queue.shift();
+      }
+    }
+    if (!m.done || queue.length > 0 || player.landing || sim.enemies.some((e) => e.alive && e.attacker)) return;
+    const { pay, deduction } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: sim.killScore });
+    sim.score -= deduction; // at most half of what this sector's kills earned (see settleObjective)
+    payClear(pay, 'escort', { kind: m.kind, saved: m.saved, total: m.total, won: m.won, deduction });
+    if (m.won) deliver(supplyKind(), 'boss');
+    openGate();
+  }
+
+  /**
+   * Where an attack from `from` (ahead, left or right) comes in: `ahead` ahead of the convoy's lead, or
+   * ATTACK_FLANK off its middle's side and FLANK_AHEAD ahead, stepped out by ATTACK_STEP a try until clear, facing the
+   * convoy's middle. Null when nowhere tried is clear (the group waits for the next try).
+   */
+  function attackSpot(from, ahead) {
+    const r = sim.mission.route, live = sim.freighters.filter((f) => f.alive && isConvoy(f));
+    if (live.length === 0) return null;
+    const middle = new Vector3();
+    for (const f of live) middle.add(f.flight.position);
+    middle.divideScalar(live.length);
+    const lead = live.reduce((a, b) => (progressOf(r, b.convoy, b.flight.position) > progressOf(r, a.convoy, a.flight.position) ? b : a));
+    for (let i = 0; i < ATTACK_TRIES; i++) {
+      const out = i * ATTACK_STEP, swing = rng.range(-ATTACK_SPREAD, ATTACK_SPREAD);
+      const position = from === 'ahead'
+        ? lead.flight.position.clone().addScaledVector(r.dir, ahead + out).addScaledVector(r.across, swing)
+        : middle.clone().addScaledVector(r.across, (from === 'left' ? -1 : 1) * (ATTACK_FLANK + out)).addScaledVector(r.dir, FLANK_AHEAD + swing);
+      if (isClearSpawn(position)) return { position, quaternion: lookRotation(position, middle, new Quaternion()) };
+    }
+    return null;
   }
 
   /** In the boss stage, a standing caller's dart pack every RELAY_PACK_EVERY, waiting for room under fieldMax. */
@@ -7425,7 +7631,7 @@ export function createSim({
       pull(w, dt);
       keepInside(w, dt);
     });
-    stepFreighter(dt);
+    stepFreighters(dt);
     stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
@@ -7508,7 +7714,7 @@ export function createSim({
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);
-    if (sim.freighter?.alive) collideTerrain(sim.freighter, dt);
+    for (const f of sim.freighters) if (f.alive) collideTerrain(f, dt);
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
@@ -7521,7 +7727,7 @@ export function createSim({
       stepDamageable(w.dmg, dt);
       if (w.stun > 0) w.stun = Math.max(0, w.stun - dt);
     }
-    if (sim.freighter?.alive) stepDamageable(sim.freighter.dmg, dt);
+    for (const f of sim.freighters) if (f.alive) stepDamageable(f.dmg, dt);
     compactWing();
 
     if (player.alive) {
@@ -7540,7 +7746,7 @@ export function createSim({
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.phase === 'gate' && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
-      if (sim.freighter?.alive) freighterSafe(sim.freighter); // a warp before its jump counts as safe
+      for (const f of sim.freighters) if (f.alive && !isConvoy(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
       sim.phase = 'warped';
       emit({ type: 'warp' });
       return;

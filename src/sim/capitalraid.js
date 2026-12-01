@@ -4,7 +4,7 @@
 // the run draws the cards and plans the complement (see run.js). Pure: every draw is from the stream it is handed.
 import { doorShut } from './capitaldoors.js';
 
-import { isSquadron } from './sectormix.js';
+import { SOLO } from './sectormix.js';
 import { SIDE_IDS } from './sides.js';
 
 /** The capital ship each side flies, by its design (see gen/capitalplan.js); a side without one has no raid sectors. */
@@ -102,15 +102,15 @@ export function escortOf(groups) {
  * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory`, drawn for a pilot of `side` (a
  * side's id, null unaligned), holds a capital raid, and whose: the design of the capital of the side whose space it is
  * (see CAPITALS), or null. Only a solo sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
- * there: a raid is a solo sector), never a planet sector, while the run has met (and the cards beside it hold, `drawn`)
- * fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it holds one, with
- * CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
+ * there nor an objective drawn there: a raid is a solo sector), never a planet sector, while the run has met (and the
+ * cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it
+ * holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
  * CAPITALS has one, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the Bastion, a
  * Hegemony or an unaligned pilot the Meridian.
  */
 export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0 }) {
   const roll = rng.next();
-  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || isSquadron(mix) || territory.kind !== 'rival') return null;
+  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || mix.kind !== SOLO.kind || territory.kind !== 'rival') return null;
   const design = raidCapital(side, territory.sides[0]);
   return design && roll < CAPITAL_RAID_ODDS ? design : null;
 }
