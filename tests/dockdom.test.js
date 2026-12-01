@@ -250,6 +250,22 @@ test('the War tab: the front map at full size, the campaign, both rosters whose 
   }
 });
 
+test("the War tab's line slides from where it stood once an opening: a redraw keeps where it stood but does not replay it", () => {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const fresh = { ...startingProgress(1), side: 'compact' };
+  const progress = { ...fresh, war: { ...fresh.war, campaign: { ...fresh.war.campaign, line: 12, runs: 2, path: [5, 12] } } };
+  const open = () => dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'war' });
+  open();
+  assert.ok(root.querySelector('.front-line').classList.contains('moved'));
+  root.querySelectorAll('.war-pilot')[0].click();
+  assert.equal(root.querySelector('.front-line').classList.contains('moved'), false, 'replayed on a redraw');
+  assert.ok(root.querySelector('.front-was'), 'where it stood is still marked');
+  dock.close();
+  open();
+  assert.ok(root.querySelector('.front-line').classList.contains('moved'), 'a new opening shows it again');
+});
+
 test('the Shop has no War card any more: the war lives in its own tab', () => {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });

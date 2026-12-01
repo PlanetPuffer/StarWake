@@ -22,6 +22,9 @@ const times = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 /** A pilot's tier and role: `Veteran strafer`. */
 const flies = (p) => `${cap(tierOf(p.xp))} ${encounterName(p.role).toLowerCase()}`;
 
+/** Whether pilot `p` has a history with you (they downed you, or you them): a rival of yours. */
+const hasHistory = (p) => p.record.you.kills + p.record.you.downed > 0;
+
 /** The side your side is at war with in `progress`'s campaign, or null when you fly for neither. */
 function rivalOf(progress) {
   const { sides } = progress.war.campaign;
@@ -39,7 +42,7 @@ export function pilotTiles(progress) {
     title: 'Pilots',
     note: rival ? null : 'Fly for a side at war to meet its rival\'s pilots.',
     tiles: roster.map((p) => {
-      const known = p.record.you.kills + p.record.you.downed > 0;
+      const known = hasHistory(p);
       return { id: `pilot:${p.id}`, label: p.callsign, rival: known, spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${known ? ', a rival of yours' : ''}` };
     }),
   };
@@ -90,7 +93,7 @@ export function rosterTiles(progress) {
       side,
       title: aligned ? `${yours ? 'Your pilots' : 'Rival pilots'} · ${SIDES[side].name}` : SIDES[side].name,
       tiles: rosters[side].map((p) => {
-        const rival = aligned && !yours && p.record.you.kills + p.record.you.downed > 0;
+        const rival = aligned && !yours && hasHistory(p);
         const out = p.out > 0 ? `, recovering, ${times(p.out, 'run')}` : '';
         return {
           id: `pilot:${p.id}`, label: p.callsign, rival, note: p.out > 0 ? `OUT ${p.out}` : rival ? '★' : null,

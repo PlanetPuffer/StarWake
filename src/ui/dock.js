@@ -171,6 +171,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
   let pilotPick = null;  // the Pilots page's chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place, or null
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
+  let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
   const box = el('div', 'dock-box', root);
@@ -385,9 +386,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    */
   function drawWar() {
     const v = warTabView(progress);
-    const front = el('section', 'dock-section war-front', body);
+    const front = el('section', 'dock-section', body);
     el('h3', null, front, mapTitle(v));
-    drawFrontMap(front, v, 'war-map');
+    drawFrontMap(front, v, 'war-map', { slide: !warSlid }); // the line slides from where it stood once an opening
+    warSlid = true;
     const campaign = el('section', 'dock-section', body);
     el('h3', null, campaign, 'Campaign');
     el('p', 'war-standing', campaign, v.standing);
@@ -864,6 +866,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       carrying = c;
       tab = t;
       confirming = false;
+      warSlid = false;
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size

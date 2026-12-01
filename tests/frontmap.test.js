@@ -56,13 +56,29 @@ test('each kind of card has its zone; a kind of territory or mix the map has not
   assert.equal(zoneOf(card(0, { kind: 'rival', sides: ['hegemony'] }), unaligned), 'rival');
 });
 
+test('unaligned: a raid in the near side\'s space sits on its home ground, a border of the two sides on the line in the middle band', () => {
+  const unaligned = { near: 'compact', far: 'hegemony', aligned: false, line: 0 };
+  const [r] = placeCards([card(0, { kind: 'rival', sides: ['compact'] }, { capital: 'meridian', boss: null })], unaligned);
+  assert.ok(r.x < HOME, JSON.stringify(r));
+  assert.match(destinationLabel(card(0, { kind: 'rival', sides: ['compact'] }, { capital: 'meridian', boss: null }), 9, 'raid', 0, unaligned), /deep in the Compact's ground$/);
+  const [b] = placeCards([card(0, { kind: 'border', sides: ['compact', 'hegemony'] })], unaligned);
+  assert.ok(b.y > FLANK && b.y < MAP_H - FLANK, 'not on the Bloom\'s flank: no Bloom there');
+  assert.equal(b.x, lineX(0));
+});
+
+test('a mix the map has not seen is placed as a solo sector of its holder would be', () => {
+  const view = { ...COMPACT, line: 30 };
+  const escort = card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort' } });
+  assert.deepEqual(placeCards([escort], view), placeCards([rival(0)], view));
+});
+
 test('where each sits says what it is: behind your line, across it, at the rival\'s home, at a flank; wherever the line stands', () => {
   for (const line of [-99, -60, -20, 0, 20, 60, 99]) {
     const L = lineX(line), view = { ...COMPACT, line };
     const [d, a, r] = placeCards([defence(0), attack(1), rival(2)], view);
     assert.ok(d.x < L, `a defence behind the line at ${line}`);
     assert.ok(a.x > L && r.x > L, `an attack and rival space across it at ${line}`);
-    assert.ok(a.x - L <= r.x - L + 1e-9 || dist(a, r) >= GAP, 'an attack at the line, rival space deeper');
+    assert.ok(a.x <= r.x, 'an attack at the line, rival space no nearer it');
     for (const p of [d, a, r]) assert.ok(p.y > FLANK && p.y < MAP_H - FLANK, 'in the middle band');
     const [x] = placeCards([raid(0)], view);
     assert.ok(x.x >= MAP_W - HOME, `a raid on the rival's home ground at ${line}`);
@@ -115,15 +131,17 @@ test('the map\'s text summary: the front, the line from your side, the pending s
   const unaligned = { ...view, near: 'compact', aligned: false, pending: null };
   assert.match(mapSummary(unaligned), /You fly for neither side\. The line stands at \+20 of 100 for the Compact\.$/);
   assert.match(mapSummary({ ...view, run: null, pending: null }), /campaign 2\. Your Compact/, 'the War tab: no run');
+  assert.match(mapSummary({ ...view, line: 0, pending: null }), / The line stands at the middle\.$/);
+  assert.match(mapSummary({ ...unaligned, line: 0 }), /The line stands at the middle for the Compact\.$/);
 });
 
-test('a destination\'s accessible name is its key, the whole of its card and where it sits; its tag says what it is', () => {
+test('a destination\'s accessible name is its key, its tag as shown, the whole of its card and where it sits; its tag says what it is', () => {
   const view = { ...COMPACT, line: 0 };
   const d = defence(0);
   const label = destinationLabel(d, 5, 'behind', 0, view);
-  assert.equal(label, `1: ${cardLines(d, 5).map((l) => l.text).join(' · ')} · behind your line`);
-  assert.match(destinationLabel(rival(1), 5, 'rival', 1, view), /^2: HEGEMONY SPACE · SOLO · .* · across the line$/);
-  assert.match(destinationLabel(raid(1), 9, 'raid', 1, view), /CAPITAL SHIP · .* · deep in the Hegemony's ground$/);
+  assert.equal(label, `1 DEFENCE: ${cardLines(d, 5).map((l) => l.text).join(' · ')} · behind your line`);
+  assert.match(destinationLabel(rival(1), 5, 'rival', 1, view), /^2 HEGEMONY: HEGEMONY SPACE · SOLO · .* · across the line$/);
+  assert.match(destinationLabel(raid(1), 9, 'raid', 1, view), /^2 RAID: .*CAPITAL SHIP · .* · deep in the Hegemony's ground$/, 'what a voice-control user sees, said');
   assert.match(destinationLabel(open(2), 5, 'open', 2, view), /at the open flank$/);
   assert.match(destinationLabel(border(2), 9, 'border', 2, view), /at the Bloom's flank, across the line$/);
   assert.deepEqual([defence(0), attack(0), rival(0), raid(0), border(0), bloom(0), open(0)].map((c) => destinationTag(c, zoneOf(c, view), view)),
@@ -158,6 +176,28 @@ test('the pilots\' marks: your side\'s recovering pilots at home, the rivals you
   assert.equal(anvil.rival, true);
   assert.ok(Math.abs(anvil.x - 70) < GAP && Math.abs(anvil.y - 30) < GAP, 'by where they were met');
   assert.deepEqual(pilotMarks({ campaign, near: 'compact', aligned: false, cast: [], sightings: {}, met: {} }), [], 'unaligned: none of yours');
+});
+
+test('a rival\'s mark stays on the map wherever they were met: near the rival\'s edge its label turns to the left, at the top it stacks down', () => {
+  const p = (id, callsign) => ({ id, callsign, out: 0 });
+  const campaign = { sides: ['compact', 'hegemony'], rosters: { compact: [], hegemony: [p('a', 'ANVIL'), p('b', 'KILN'), p('c', 'VISE')] } };
+  for (const at of [{ x: 98, y: 30 }, { x: 96, y: 30 }, { x: 50, y: 6 }, { x: 2, y: 54 }]) {
+    const marks = pilotMarks({ campaign, near: 'compact', aligned: true, sightings: { a: at, b: at, c: at } });
+    for (const m of marks) {
+      assert.ok(m.x >= 1 && m.x <= MAP_W - 1 && m.y >= 2 && m.y <= MAP_H - 1, `${JSON.stringify(at)}: ${JSON.stringify(m)}`);
+      if (m.x > MAP_W - 20) assert.equal(m.flip, true, 'its label to the left, on the map');
+    }
+    for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) assert.notEqual(marks[i].y, marks[j].y, 'stacked apart');
+  }
+});
+
+test('the warp screen\'s view folds what the run met as the bank does: a downing logged in an earlier sector stands', () => {
+  const progress = atWar(0);
+  const hegemony = progress.war.campaign.rosters.hegemony[0];
+  const run = { ...createRun(1, [], 'wayfarer', 'compact', {}, 0), sector: 5, war: { line: 0, ...NO_TALLY, pilots: [{ id: hegemony.id, callsign: hegemony.callsign, rival: false }], met: { [hegemony.id]: { downed: { how: 'burned', by: 'you' }, killedYou: false, kills: 0 } } } };
+  const s = { ...sim(true), pilotLog: { [hegemony.id]: { downed: null, killedYou: false, kills: 1 } } };
+  const v = routeMapView(progress, run, s, { [hegemony.id]: { x: 70, y: 30 } });
+  assert.equal(v.marks.find((m) => m.id === hegemony.id).downed, true);
 });
 
 // The views main.js and the dock hand the map.

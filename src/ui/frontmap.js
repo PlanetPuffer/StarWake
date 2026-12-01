@@ -9,6 +9,7 @@ import { FLANK, HOME, MAP_H, MAP_W, lineX, mapSummary, pendingLine } from './fro
 import { signedText } from './hud.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
+const EDGE = 20; // map units from an edge within which a label beside a line turns to the line's other side
 
 const node = (tag, attrs, parent, text) => {
   const e = document.createElementNS(SVG, tag);
@@ -34,10 +35,12 @@ const at = (n) => (n === 0 ? '0' : signedText(n));
 
 /**
  * The map of `view` (see frontmapmodel.js: routeMapView, warTabView, summaryMaps) into `parent`, as
- * `<div class="front-map">` holding its SVG and its summary sentence; `cls` adds a class (its size). Returns the
- * box, for destination buttons to be laid over it (positions in percent of it).
+ * `<div class="front-map">` holding its SVG and its summary sentence; `cls` adds a class (its size). A line that moved
+ * (the view's `from`) slides in from where it stood unless `slide` is false (a redraw of a map already shown), and the
+ * mark of where it stood stays either way. Returns the box, for destination buttons to be laid over it (positions in
+ * percent of it).
  */
-export function drawFrontMap(parent, view, cls = '') {
+export function drawFrontMap(parent, view, cls = '', { slide = true } = {}) {
   const box = el('div', `front-map${cls ? ` ${cls}` : ''}`, parent);
   const svg = node('svg', { class: 'front-svg', viewBox: `0 0 ${MAP_W} ${MAP_H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' }, box);
   const L = lineX(view.line);
@@ -54,8 +57,8 @@ export function drawFrontMap(parent, view, cls = '') {
   // Who is where, in words on the map.
   const label = (x, y, anchor, text, cl = 'front-label') => node('text', { class: cl, x, y, 'text-anchor': anchor }, svg, text);
   const nearName = view.aligned ? `YOURS · ${view.near.toUpperCase()}` : view.near.toUpperCase();
-  label(HOME + 1.5, FLANK + 4, 'start', nearName).setAttribute('fill', near);
-  label(MAP_W - HOME - 1.5, FLANK + 4, 'end', view.far.toUpperCase()).setAttribute('fill', far);
+  label(HOME + 1.5, FLANK + 4, 'start', nearName).setAttribute('style', `fill: ${near}`); // a style: the label class's fill outranks an attribute
+  label(MAP_W - HOME - 1.5, FLANK + 4, 'end', view.far.toUpperCase()).setAttribute('style', `fill: ${far}`);
   label(MAP_W / 2, FLANK - 2.5, 'middle', 'OPEN SPACE · ROGUES', 'front-label front-flank-label');
   label(MAP_W / 2, MAP_H - 2.5, 'middle', 'THE BLOOM\'S FLANK', 'front-label front-flank-label');
   // The shift pending, then the line over it.
@@ -63,14 +66,15 @@ export function drawFrontMap(parent, view, cls = '') {
   if (pending !== null) {
     const P = lineX(pending);
     node('line', { class: 'front-pending', x1: P, y1: FLANK, x2: P, y2: MAP_H - FLANK }, svg);
-    label(P, MAP_H - FLANK - 1.5, P > L ? 'start' : 'end', `${signedText(view.pending)} PENDING`, 'front-label front-pending-label');
+    const toRight = P > MAP_W - EDGE ? false : P < EDGE ? true : P > L; // on the side away from the line, unless that runs off the map
+    label(toRight ? P + 1 : P - 1, MAP_H - FLANK - 1.5, toRight ? 'start' : 'end', `${signedText(view.pending)} PENDING`, 'front-label front-pending-label');
   }
   const moved = view.from !== null && view.from !== undefined && view.from !== view.line;
   if (moved) node('line', { class: 'front-was', x1: lineX(view.from), y1: FLANK, x2: lineX(view.from), y2: MAP_H - FLANK }, svg);
-  const line = node('g', { class: moved ? 'front-line moved' : 'front-line' }, svg);
-  if (moved) line.setAttribute('style', `--from: ${lineX(view.from) - L}px`); // it slides in from where it stood (the page's front-move)
+  const line = node('g', { class: moved && slide ? 'front-line moved' : 'front-line' }, svg);
+  if (moved && slide) line.setAttribute('style', `--from: ${lineX(view.from) - L}px`); // it slides in from where it stood (the page's front-move)
   node('line', { x1: L, y1: 0, x2: L, y2: MAP_H }, line);
-  const right = L > MAP_W - 20; // near the rival's edge its label goes on the line's left
+  const right = L > MAP_W - EDGE; // near the rival's edge its label goes on the line's left
   node('text', { class: 'front-label front-line-label', x: right ? L - 1 : L + 1, y: FLANK + 9, 'text-anchor': right ? 'end' : 'start' }, line, `LINE ${at(view.line)}`);
   // The named pilots.
   for (const m of view.marks ?? []) {
@@ -78,7 +82,7 @@ export function drawFrontMap(parent, view, cls = '') {
     if (m.kind === 'rival') node('polygon', { points: '0,-1.6 1.6,0 0,1.6 -1.6,0' }, g);
     else node('path', { d: 'M-1.4 0.8 L0 -0.8 L1.4 0.8' }, g);
     const words = m.kind === 'rival' ? `${m.callsign}${m.rival ? ' ★' : ''}${m.downed ? ' · DOWN' : ''}` : `${m.callsign} · OUT ${m.out}`;
-    node('text', { x: 2.4, y: 1 }, g, words);
+    node('text', m.flip ? { x: -2.4, y: 1, 'text-anchor': 'end' } : { x: 2.4, y: 1 }, g, words);
   }
   if (view.ending) label(MAP_W / 2, MAP_H / 2 + 2, 'middle', view.ending, 'front-label front-ending');
   el('p', 'sr-only front-summary', box, mapSummary(view));

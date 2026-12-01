@@ -46,7 +46,24 @@ Shift+' a Reaver.
 
 ## The war
 
-- [ ] The war line under the warp screen's title, the "From the war" rows on the run summary, the Shop's War card.
+- [ ] The war caption under the warp screen's title and the "From the war" rows on the run summary.
+- **The front map (war PR 4).** Only the War tab was looked at in a browser, at 800×450 (it read clearly: grounds,
+  flanks, the line, rosters and a dossier). Not looked at:
+  - [ ] The warp screen's map (fly through a gate; for a squadron card, a side and sector 3+): the destinations where
+        their kinds say (defence left of the line, attack just right of it, rival space deeper, a raid at the rival's
+        edge, open space on the top flank, a Bloom border on the foot), their tags readable, the card under the map on
+        hover and focus, keys 1 to 4 (a Brigadier in your territory gets four), the shop beside it. Does it read at a
+        glance, and is the pick as quick as the cards were?
+  - [ ] The pending line (dashed, cyan) and its label; the side labels in their colours; a rival pilot's red mark where
+        you met them (and DOWN once downed), your recovering pilots on your edge.
+  - [ ] A narrow window (about 375 wide): the map under the title, keys only on the points, the card under the map,
+        the shop under that; a tap on a phone shows a destination's card and a second tap chooses it. A short window
+        (about 500 tall): the map shrinks with the height and the hint stays on screen.
+  - [ ] The run summary's map: the line sliding from where it stood (about a second and a half); a war's end ("WAR
+        WON" or "WAR LOST") and the next front's map beside it; Continue still on screen on a short window.
+  - [ ] The War tab at a narrow width: the map, the campaign, the squadron's note, both rosters and a dossier in one
+        scrolling column; the line's slide plays once when the dock opens, not on every click.
+  - [ ] Map text at small sizes (labels are drawn in map units, so they are about 7 px on a phone).
 
 ## Creatures
 

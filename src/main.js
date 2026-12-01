@@ -40,7 +40,7 @@ import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { castFor, lineFor } from './sim/campaign.js';
-import { mapSides, routeKey, routeMapView, sightingsAfter, spotOf } from './ui/frontmapmodel.js';
+import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -693,9 +693,7 @@ function enterRoute() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
-  const sides = mapSides(progress.war.campaign, run.side);
-  const here = spotOf(run, { ...sides, line: run.war.line ?? lineFor(progress.war.campaign, sides.near) }); // the sector just flown
-  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, here);
+  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
   routeScreen.show(routeCards(run, sim.ship.perks), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
 }
 

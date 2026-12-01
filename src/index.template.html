@@ -450,7 +450,8 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .dock-box[data-tab="encounters"] .dock-pane { grid-template-rows: minmax(72px, 1fr) auto auto minmax(120px, 1fr); }
 }
 
-/* The route screen: inside the warp tunnel, a card for each way the route can go, fading in once the tunnel is up. */
+/* The route screen: inside the warp tunnel, the front map with a destination for each way the route can go, fading in
+   once the tunnel is up. */
 #route { position: fixed; inset: 0; display: grid; justify-items: center; align-content: start; padding: max(16px, 14vh) 16px 16px; overflow-y: auto; } /* above the ship, which sits low in the tunnel */
 .route-box { display: grid; justify-items: center; gap: 18px; width: min(1080px, 100%); opacity: 0; animation: route-in var(--route-fade) ease-out var(--route-delay) forwards; }
 @keyframes route-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -485,7 +486,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 @media (prefers-reduced-motion: reduce) { .front-line.moved { animation: none; } }
 /* The warp screen's map: as wide as it can be beside the shop, and short enough to leave the hint on a short window.
    The destinations are buttons laid over it, centred on their points. */
-.route-front { display: grid; gap: 10px; width: min(680px, 100%, calc(46vh * 5 / 3)); min-width: min(300px, 100%); }
+.route-front { display: grid; gap: 10px; width: min(680px, calc(100vw - 32px), calc(46vh * 5 / 3)); } /* no %: its grid track is sized by it */
 .route-dest { position: absolute; z-index: 1; display: grid; justify-items: center; gap: 2px; min-width: 30px; min-height: 30px; padding: 3px 5px 4px; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--hud-dim); }
 .route-dest:hover, .route-dest:focus-visible { z-index: 2; background: rgba(6, 18, 30, 0.95); border-color: var(--gate); box-shadow: inset 0 0 0 1px var(--gate), 0 0 18px rgba(111, 243, 255, 0.3); }
 .route-dest[data-zone="behind"] { border-color: var(--ally); }
@@ -511,7 +512,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-line[data-kind="attacker"] .route-icon { stroke: var(--danger); }
 .route-line[data-kind="wing"] .route-icon { stroke: var(--ally); }
 .route-hint { margin: 0; padding: 6px 12px; font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); background: var(--panel); }
-/* The warp shop's strip, beside the cards (below them on a narrow screen). */
+/* The warp shop's strip, beside the map (below it on a narrow screen). */
 .route-body { display: grid; grid-auto-flow: column; justify-content: center; align-items: start; gap: 16px; width: 100%; }
 .route-shop { display: grid; gap: 8px; width: 250px; padding: 12px 14px 14px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
 .route-shop-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.24em; color: var(--gate); }
@@ -528,12 +529,12 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 @media (max-width: 1100px) { .route-body { grid-auto-flow: row; justify-items: center; } }
 /* A narrow window: the map takes the width, its destinations show their keys alone (the tag is in each one's name
    and its card under the map), and the shop goes under the card. A short window: the map shrinks with the height. */
-@media (max-width: 600px) { .route-front { width: min(100%, calc(46vh * 5 / 3)); } .route-dest-tag { display: none; } .route-shop { width: 100%; } }
+@media (max-width: 600px) { .route-dest-tag { display: none; } .route-shop { width: 100%; } }
 @media (max-height: 560px) { #route { padding-top: 12px; } .route-box { gap: 10px; } .route-detail { min-height: 0; } }
 /* The run summary's maps: the front as the run left it, and a war's next front. */
 .summary-front { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; width: min(780px, 100%); }
 .summary-front:empty { display: none; }
-.summary-map { display: grid; gap: 6px; width: min(380px, 100%); margin: 0; }
+.summary-map { display: grid; gap: 6px; width: min(380px, 100%, calc(20vh * 5 / 3)); margin: 0; } /* shrinks with the height, leaving Continue on a short window */
 .summary-map figcaption { font: 600 11px var(--font-mono); letter-spacing: 0.2em; color: var(--hud); text-align: left; }
 
 /* Shop cards: name and the button that pays (the price up front), then level, blurb and matchups. */
@@ -607,7 +608,6 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .dossier { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 6px 12px; margin: 12px 0 0; }
 .dossier dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dossier dd { margin: 0; font: 12px/1.5 var(--font-mono); color: var(--ink); }
-/* The War card's list of your side's pilots (see dock.js drawRoster). */
 .enc-entry { padding: 14px 16px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
 .enc-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
 .enc-title h3 { margin: 0; font-size: 17px; letter-spacing: 0.18em; }
@@ -653,7 +653,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   #dock { padding: 0; }
   .dock-box { height: 100vh; height: 100dvh; border: none; }
   .dock-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(120px, 32vh, 200px) minmax(0, 1fr); } /* a landscape phone keeps room for the cards */
-  .dock-box[data-tab="loadout"] .dock-main { grid-template-rows: minmax(0, 1fr); }
+  .dock-box[data-tab="loadout"] .dock-main, .dock-box[data-tab="war"] .dock-main { grid-template-rows: minmax(0, 1fr); } /* no preview pane on top */
   /* Shop: the short pane keeps the turning ship alone; the sheet goes to the top of the cards as a band. */
   .dock-box[data-tab="shop"] .dock-pane { display: block; }
   .dock-box[data-tab="shop"] .dock-stage { position: absolute; inset: 0; }

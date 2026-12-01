@@ -73,8 +73,8 @@ test('the destinations are real buttons on the map in card order, each named wit
   assert.ok(dests.every((b) => b.tag === 'button' && b.type === 'button'));
   assert.deepEqual(dests.map((b) => b.children[0].textContent), ['1', '2', '3', '4'], 'in the keys\' order, wherever they sit');
   assert.deepEqual(dests.map((b) => b.dataset.zone), ['rival', 'behind', 'open', 'raid']);
-  assert.match(dests[1].getAttribute('aria-label'), /^2: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
-  const map = root.all('front-map route-map')[0];
+  assert.match(dests[1].getAttribute('aria-label'), /^2 DEFENCE: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
+  const map = root.all('front-map')[0];
   assert.ok(dests.every((b) => map.children.includes(b)), 'laid over the map');
   assert.equal(map.children[0].getAttribute('aria-hidden'), 'true', 'the drawing is decoration to assistive tech…');
   assert.match(root.all('sr-only front-summary')[0].textContent, /^Front map of Ostrel Narrows/, '…with a sentence in its place');
@@ -91,6 +91,27 @@ test('a destination is chosen in one input, as a card was: one click, or one key
   assert.deepEqual(again.chosen, [2]);
   screen.choose(0);
   assert.deepEqual(chosen, [1], 'once chosen, nothing more');
+});
+
+test('a touch has no hover: the first tap on a destination shows its card, a second tap chooses it; a mouse click chooses at once', () => {
+  const { root, dests, chosen } = shown([card(0), card(1)], {});
+  const tap = (b) => { // a touch's events in a browser's order
+    b.dispatch('pointerenter', { pointerType: 'touch' });
+    b.dispatch('pointerdown', { pointerType: 'touch' });
+    b.dispatch('focus');
+    b.dispatch('click');
+  };
+  tap(dests[1]);
+  assert.deepEqual(chosen, [], 'chosen unread');
+  assert.equal(root.all('route-key').at(-1)?.textContent, '2', 'its card shows');
+  tap(dests[0]);
+  assert.deepEqual(chosen, [], 'another one read first');
+  tap(dests[0]);
+  assert.deepEqual(chosen, [0]);
+  const mouse = shown([card(0), card(1)], {});
+  mouse.dests[1].dispatch('pointerdown', { pointerType: 'mouse' });
+  mouse.dests[1].dispatch('click');
+  assert.deepEqual(mouse.chosen, [1]);
 });
 
 test("the page styles a squadron's lines: its own in the ally colour, a defence's attacker in danger, an attack's wing as allies", () => {

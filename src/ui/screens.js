@@ -185,7 +185,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
         const caption = document.createElement('figcaption');
         caption.textContent = mapTitle(map);
         figure.append(caption);
-        drawFrontMap(figure, map, 'summary-front-map');
+        drawFrontMap(figure, map);
         summaryFront.append(figure);
       }
       summaryList.replaceChildren();

@@ -6,6 +6,7 @@
 import { LINE_END, lineFor } from '../sim/campaign.js';
 import { SIDES, SIDE_IDS } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';
+import { foldMet } from '../sim/pilots.js';
 import { cardLines } from './routemodel.js';
 import { signedText } from './hud.js';
 import { frontFlavour, lineText, routeWarText, warReadout } from './warmodel.js';
@@ -19,6 +20,8 @@ export const FLANK = 12;
 /** The least distance between two destinations' centres, so no point covers another. */
 export const GAP = 8;
 const MID = MAP_H / 2;
+/** A pilot's mark: the room its label takes to its right (closer to the edge it goes left), and the step between stacked marks. */
+const MARK_ROOM = 20, MARK_STEP = 3.5;
 const TOP = FLANK / 2, FOOT = MAP_H - FLANK / 2;
 
 const clampLine = (n) => Math.max(-LINE_END, Math.min(LINE_END, n));
@@ -69,6 +72,9 @@ export function zoneOf(card, { near, far }) {
  * `x`, `y`, the `range` of x it may be moved along to keep clear of others, the way it moves first (`dir`), and
  * whether it sits on a `flank` (moved along it) or in the middle band (moved up and down first).
  */
+/** Whether a border card is between the two sides at war (an unaligned pilot's), not a side and the Bloom or the rogues. */
+const contested = (card) => card.territory.sides.every((s) => s !== 'bloom' && s !== 'rogue');
+
 function basis(card, zone, { near, line }) {
   const L = lineX(line);
   const behind = [2, L - 3], across = [L + 3, MAP_W - 2], whole = [2, MAP_W - 2];
@@ -80,10 +86,9 @@ function basis(card, zone, { near, line }) {
     case 'raid': return card.territory?.sides?.[0] === near
       ? { x: HOME / 2, y: MID, range: behind, dir: 1, flank: false }
       : { x: MAP_W - HOME / 2, y: MID, range: across, dir: -1, flank: false };
-    case 'border': {
-      const contested = card.territory.sides.every((s) => s !== 'bloom' && s !== 'rogue'); // unaligned: the two sides at war
-      return contested ? { x: L, y: FOOT, range: whole, dir: 1, flank: true } : { x: L + Math.max(10, room / 2), y: FOOT, range: whole, dir: 1, flank: true };
-    }
+    case 'border': return contested(card) // unaligned, the two sides at war: on the line itself
+      ? { x: L, y: MID, range: whole, dir: 1, flank: false }
+      : { x: L + Math.max(10, room / 2), y: FOOT, range: whole, dir: 1, flank: true };
     case 'bloom': return { x: L + Math.max(22, room * 0.8), y: FOOT, range: whole, dir: 1, flank: true };
     default: return { x: L, y: TOP, range: whole, dir: 1, flank: true };
   }
@@ -129,17 +134,18 @@ function whereWords(card, zone, { near, aligned }) {
     case 'attack': return 'just across the line';
     case 'rival': return 'across the line';
     case 'raid': return `deep in the ${short(card.territory?.sides?.[0])}'s ground`;
-    case 'border': return card.territory.sides.includes('bloom') ? 'at the Bloom\'s flank, across the line' : 'at the flank, on the line';
+    case 'border': return contested(card) ? 'on the line' : 'at the Bloom\'s flank, across the line';
     case 'bloom': return 'at the Bloom\'s flank';
     default: return 'at the open flank';
   }
 }
 
 /**
- * Destination `i`'s accessible name for sector `sector`: its key, everything its card says (routemodel.js cardLines),
- * and where it sits on the map.
+ * Destination `i`'s accessible name for sector `sector`: its key and its tag (what its button shows, so a voice
+ * control user can say it), everything its card says (routemodel.js cardLines), and where it sits on the map.
  */
-export const destinationLabel = (card, sector, zone, i, view) => [`${i + 1}: ${cardLines(card, sector).map((l) => l.text).join(' · ')}`, whereWords(card, zone, view)].join(' · ');
+export const destinationLabel = (card, sector, zone, i, view) =>
+  `${i + 1} ${destinationTag(card, zone, view)}: ${[...cardLines(card, sector).map((l) => l.text), whereWords(card, zone, view)].join(' · ')}`;
 
 /** A destination's tag on the map, what it is in a word: and a kind of sector the map does not know, its own name. */
 export function destinationTag(card, zone, view) {
@@ -172,18 +178,23 @@ export function sightingsAfter(prev, before, here, spot) {
 /**
  * The named pilots on the map: your side's pilots recovering (`recovering`, with the runs they are `out`), stacked on
  * your home ground; and each rival in `sightings` (`rival`) by where they were last seen, a downed one (in `met`)
- * said so, a rival of yours (`cast`'s `rival`) starred. Unaligned, none of yours.
+ * said so, a rival of yours (`cast`'s `rival`) starred. Every mark stays on the map: one near the rival's edge has its
+ * label to its left (`flip`), and several met in one place stack upward, or downward from near the top. Unaligned,
+ * none of yours.
  */
 export function pilotMarks({ campaign, near, aligned, cast = [], sightings = {}, met = {} }) {
   const out = aligned ? campaign.rosters[near].filter((p) => p.out > 0) : [];
   const band = MAP_H - 2 * FLANK;
-  const recovering = out.map((p, k) => ({ kind: 'recovering', id: p.id, callsign: p.callsign, out: p.out, x: HOME / 2, y: FLANK + ((k + 1) * band) / (out.length + 1) }));
+  const recovering = out.map((p, k) => ({ kind: 'recovering', id: p.id, callsign: p.callsign, out: p.out, x: HOME / 2, y: FLANK + ((k + 1) * band) / (out.length + 1), flip: false }));
   const stacked = {};
   const rivals = Object.entries(sightings).flatMap(([id, at]) => {
     const p = cast.find((x) => x.id === id) ?? Object.values(campaign.rosters).flat().find((x) => x.id === id);
     if (!p) return [];
     const k = (stacked[`${at.x},${at.y}`] = (stacked[`${at.x},${at.y}`] ?? -1) + 1);
-    return [{ kind: 'rival', id, callsign: p.callsign, rival: Boolean(p.rival), downed: Boolean(met[id]?.downed), x: at.x + 3, y: at.y - 5 - 3.5 * k }];
+    const flip = at.x > MAP_W - MARK_ROOM;
+    const x = clampTo([2, MAP_W - 2], at.x + (flip ? -3 : 3));
+    const up = at.y - 5 - MARK_STEP * k, down = at.y + 5 + MARK_STEP * k;
+    return [{ kind: 'rival', id, callsign: p.callsign, rival: Boolean(p.rival), downed: Boolean(met[id]?.downed), x, y: clampTo([2, MAP_H - 2], at.y - 5 < 2 ? down : up), flip }];
   });
   return [...recovering, ...rivals];
 }
@@ -203,16 +214,27 @@ function marksText(marks) {
 export function mapSummary(v) {
   const head = `Front map of ${v.name}${v.campaign ? `, campaign ${v.campaign}` : ''}${v.run ? `, run ${v.run}` : ''}.`;
   const parts = [head];
-  if (!v.aligned) parts.push(`You fly for neither side. The line stands at ${lineText(v.line)} for the ${short(v.near)}.`);
+  const stands = `The line stands ${v.line === 0 ? lineText(0) : `at ${lineText(v.line)}`}`; // "at the middle", "at +20 of 100"
+  if (!v.aligned) parts.push(`You fly for neither side. ${stands} for the ${short(v.near)}.`);
   else {
     parts.push(`Your ${short(v.near)} ground is on the left, the ${short(v.far)}'s on the right.`);
-    const stands = `The line stands at ${lineText(v.line)}`;
     if (v.assisted) parts.push(`${stands}. An assisted run: the line holds.`);
     else if (v.pending === null || v.pending === undefined) parts.push(`${stands}.`);
     else if (v.pending === 0) parts.push(`${stands}; this run has not moved it yet.`);
     else parts.push(`${stands}; this run has earned ${signedText(v.pending)}, which moves it when the run is banked.`);
   }
   return [...parts, ...marksText(v.marks ?? [])].join(' ');
+}
+
+/**
+ * The line the warp screen's map is drawn at for `run` with `progress`'s war: the line the run launched with, from its
+ * side; flying for neither side (no line), the campaign's own from its first side.
+ */
+const routeLine = (progress, run) => run.war.line ?? lineFor(progress.war.campaign, mapSides(progress.war.campaign, run.side).near);
+
+/** Where on the warp screen's map the sector `run` is in sits (see spotOf): where the pilots met in it were last seen. */
+export function sectorSpot(progress, run) {
+  return spotOf(run, { ...mapSides(progress.war.campaign, run.side), line: routeLine(progress, run) });
 }
 
 /**
@@ -224,10 +246,10 @@ export function routeMapView(progress, run, sim, sightings) {
   const c = progress.war.campaign;
   const sides = mapSides(c, run.side);
   const r = sides.aligned ? warReadout(progress, run, sim) : null;
-  const met = { ...(run.war.met ?? {}), ...(sim.pilotLog ?? {}) };
+  const met = foldMet(run.war.met ?? {}, sim.pilotLog ?? {}); // as the bank folds it: a downing once logged stands
   return {
-    name: c.front.name, flavour: frontFlavour(c.front), campaign: c.number, run: c.runs + 1, ...sides,
-    line: r ? r.line : lineFor(c, sides.near), pending: r ? r.pending : null, assisted: Boolean(r) && r.pending === null,
+    name: c.front.name, campaign: c.number, run: c.runs + 1, ...sides,
+    line: routeLine(progress, run), pending: r ? r.pending : null, assisted: Boolean(r) && r.pending === null,
     marks: pilotMarks({ campaign: c, ...sides, cast: run.war.pilots ?? [], sightings, met }),
     caption: routeWarText(r) ?? `FRONT · ${c.front.name.toUpperCase()} · NOT AT WAR`,
   };
@@ -250,7 +272,7 @@ export function warTabView(progress) {
   const from = c.runs === 0 || c.path.length === 0 ? null : c.path.length >= 2 ? view(c.path.at(-2)) : 0;
   const line = lineFor(c, sides.near);
   return {
-    name: c.front.name, flavour: frontFlavour(c.front), campaign: c.number, run: null, ...sides, line, from, pending: null,
+    name: c.front.name, campaign: c.number, run: null, ...sides, line, from, pending: null,
     marks: pilotMarks({ campaign: c, ...sides }),
     blurb: `${frontFlavour(c.front)} · the ${SIDES[a].short} against the ${SIDES[b].short}`,
     standing: `Campaign ${c.number} · ${runsText(c.runs)} · line ${lineText(line)}${sides.aligned ? '' : ` for the ${SIDES[a].short}`}`,

@@ -116,13 +116,16 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
       el('p', 'route-war', box, map.caption);
       const body = el('div', 'route-body', box);
       const front = el('div', 'route-front', body);
-      const mapBox = drawFrontMap(front, map, 'route-map');
+      const mapBox = drawFrontMap(front, map);
       const detail = el('div', 'route-detail', front); // the card of the destination hovered or focused; its button already says it all
       detail.setAttribute('aria-hidden', 'true');
+      let shownCard = null; // the destination whose card shows
+      let readFirst = false; // a touch on a destination whose card was not showing: its tap shows the card, not chooses
       const showCard = (i) => {
+        shownCard = i;
         detail.replaceChildren();
         if (i === null) {
-          el('p', 'route-detail-hint', detail, 'HOVER OR FOCUS A DESTINATION TO READ ITS CARD');
+          el('p', 'route-detail-hint', detail, 'POINT AT, FOCUS OR TAP A DESTINATION TO READ ITS CARD');
           return;
         }
         el('span', 'route-key', detail, String(i + 1));
@@ -144,8 +147,15 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
         Object.assign(button.style, { left: `${(x / MAP_W) * 100}%`, top: `${(y / MAP_H) * 100}%` });
         el('span', 'route-key', button, String(i + 1));
         el('span', 'route-dest-tag', button, destinationTag(cards[i], zone, map));
-        button.addEventListener('click', () => choose(i));
-        for (const type of ['pointerenter', 'focus']) button.addEventListener(type, () => showCard(i));
+        // A touch has no hover, so its first tap reads the card and a second chooses; a mouse or a key chooses at once.
+        button.addEventListener('pointerdown', (e) => { readFirst = e.pointerType === 'touch' && shownCard !== i; });
+        button.addEventListener('click', () => {
+          if (readFirst) showCard(i);
+          else choose(i);
+          readFirst = false;
+        });
+        button.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') showCard(i); }); // a touch's comes with its tap
+        button.addEventListener('focus', () => showCard(i));
       });
       shopStrip(shop, body);
       el('p', 'route-hint', box, `CLICK A DESTINATION OR PRESS 1–${cards.length}`);
