@@ -1145,3 +1145,13 @@ it), and add new deferred findings here in the PR that defers them.
 - **Defend and intercept** add their entries to `OBJECTIVES` and `SPECIAL_KINDS` (escort's 0.06 leaves 0.24 of the
   special share), their sizing by space, and their own HUD and card words beside `escortText`, `escortNote` and
   `bossLine`. The roster's convoy line and the freighter marks are the convoy's; a station or a courier needs its own.
+- **A card demoted from an escort to solo never holds a raid** (`capitalraid.js raidCard` reads the card's drawn
+  kind): a raid's rate falls by the escort's share of the cards it could have held, about 4% of sectors. Measure the
+  raid rate over runs; if it matters, the raid's own odds are the lever, not the escort's card.
+- **Both wingmen take stations on one freighter**, the first of the convoy still alive (`wing.js homeOf`), so the
+  others have none close. It
+  measured within every band; spreading them along the vee is a design call.
+- **An escort's clear waits only on ships marked `attacker`** (`world.js directEscort`). Nothing an escort fields
+  launches ships of its own today (no capitals, no carriers); a kit or kind that does must mark what it launches, or
+  the sector clears with them out. The wingman's `attacker` (the id that last hit it) shares the name; renaming one
+  would keep them apart.

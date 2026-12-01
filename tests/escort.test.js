@@ -83,6 +83,9 @@ test('an escort sector has no waves and no boss: a convoy of three of your side,
   // You face along the route, toward the warp point.
   const toEnd = sim.mission.route.end.clone().sub(sim.player.flight.position).normalize();
   assert.ok(forwardOf(sim.player.flight.quaternion, new Vector3()).dot(toEnd) > 0.95);
+  // Only you start by the convoy: the arena's home (what strays turn back to) stays its middle.
+  assert.ok(sim.player.flight.position.length() > 1000, 'you start near the edge, by the convoy');
+  assert.equal(sim.startPoint.length(), 0, "the arena's home is its middle");
 });
 
 test('the convoy crosses the sector slowly from one edge to a warp point at the far side, and through it is won: the bonus in place of a boss', () => {
@@ -132,7 +135,9 @@ test("the attackers come in groups along the route, from ahead and the flanks, t
       sim.killAllEnemies();
     }
     assert.ok(spawns.length > 0, `${side} in ${slot}`);
-    assert.ok(Math.min(...spawns.map((s) => s.t)) >= ARRIVE_TIME + FAIR_START - 1e-6, 'none before the convoy has been under way its fair start');
+    const first = Math.min(...spawns.map((s) => s.t));
+    assert.ok(first >= FAIR_START - 1e-6, 'none before the convoy has been under way its fair start');
+    assert.ok(first < FAIR_START + 1, `the first comes at the fair start, counted from the convoy's arrival: ${first.toFixed(2)}`);
     assert.ok(spawns[0].near > FAIR_AHEAD - 100, `the first come in well ahead: ${spawns[0].near.toFixed(0)}`);
     assert.ok(Math.min(...spawns.map((s) => s.near)) > 250, 'they come in at a distance, never on top of a freighter');
     for (const s of spawns) assert.ok(s.ship.side === holder || s.ship.side === 'compact' || s.ship.side === 'hegemony', s.ship.side);
@@ -187,9 +192,9 @@ test('lost: every freighter down, the HUD says so, no more attacks come, the res
   assert.equal(sim.mission.done, true);
   assert.equal(sim.mission.won, false);
   assert.equal(sim.cleared, false, 'not cleared while its attackers stay');
-  run(sim, 40, () => controls(sim));
-  const spawned = sim.enemies.filter((e) => e.attacker).length;
-  assert.ok(spawned <= queued, 'no attack comes after the convoy is lost');
+  const later = run(sim, 40, () => controls(sim));
+  assert.equal(typed(later, 'waveStart').length, 0, 'no attack comes after the convoy is lost');
+  assert.equal(typed(later, 'spawn').filter((e) => e.ship.attacker).length, 0, 'nor any attacker');
   sim.killScore = 1000; // what the sector's kills earned (as the kills would have)
   const score = sim.score;
   sim.killAllEnemies();
@@ -208,18 +213,19 @@ test('a partial result: two of three through pays two thirds of the bonus and ta
   sink(sim, live(sim)[0]);
   assert.equal(sim.mission.lost, 1);
   assert.equal(sim.mission.done, false);
+  sim.killScore = 900; // what the sector's kills earned (the debug kills below score nothing)
   const events = [];
   for (let i = 0; i < 60 * 140 && !sim.cleared; i++) {
     sim.killAllEnemies();
     sim.step(DT, controls(sim));
     events.push(...sim.drainEvents());
   }
-  sim.killScore = 0;
   const clear = typed(events, 'sectorClear')[0];
   assert.ok(clear);
   assert.equal(sim.mission.saved, 2);
   assert.equal(clear.boss, Math.round((10 * objectiveBonus(8) * 2) / 3));
   assert.equal(clear.objective.won, true);
+  assert.equal(clear.objective.deduction, Math.floor((DEDUCTION * 900) / 3), 'a third of the deduction');
   assert.equal(typed(events, 'convoyThrough').length, 1);
 });
 
@@ -310,6 +316,17 @@ test('a rider never takes a convoy freighter (nor a distress call\'s): each flie
   assert.equal(rideable({ freighter: true }, sim, rider), false, "a distress call's");
 });
 
+test('an escort plays no twist, even one handed to it (the debug twist key): an objective card never has one', () => {
+  for (const twist of ['ambush', 'elite', 'ion', 'bounty', 'salvage']) {
+    const territory = fillTerritory('rival1', 'compact', 'hegemony');
+    const run0 = { ...createRun(7, [], 'wayfarer', 'compact'), sector: 6, planet: false, twist, territory, mix: ESCORT };
+    const sim = createSim({ ...sectorOptions(run0), ship: ship('compact', 7) });
+    assert.equal(sim.twist, null, twist);
+    run(sim, ARRIVE_TIME + 1, () => controls(sim));
+    assert.equal(sim.phase, 'escort', twist);
+  }
+});
+
 test('an escort replays from its seed', () => {
   const trace = () => {
     const sim = escortSim({ seed: 21, number: 7 });
@@ -352,7 +369,8 @@ test('the messages: an escort arrives saying so (and its wing guarding it), an a
 
 test('the clear says how the escort went: won, with what it paid; lost, with what it cost', () => {
   const objective = (saved, deduction) => ({ kind: 'escort', saved, total: 3, won: saved > 0, deduction });
-  assert.equal(clearText({ role: 'escort', bonus: 100, boss: 400, flawless: false, objective: objective(2, 0) }), 'ESCORT WON · 2/3 THROUGH · SECTOR CLEAR · +500');
+  assert.equal(clearText({ role: 'escort', bonus: 100, boss: 400, flawless: false, objective: objective(3, 0) }), 'ESCORT WON · 3/3 THROUGH · SECTOR CLEAR · +500');
+  assert.equal(clearText({ role: 'escort', bonus: 100, boss: 400, flawless: false, objective: objective(2, 120) }), 'ESCORT WON · 2/3 THROUGH · SECTOR CLEAR · +500 · −120', 'a partial result says its share of the deduction');
   assert.equal(clearText({ role: 'escort', bonus: 100, boss: 0, flawless: false, objective: objective(0, 350) }), 'ESCORT LOST · SECTOR CLEAR · +100 · −350');
 });
 

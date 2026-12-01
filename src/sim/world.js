@@ -34,7 +34,7 @@ import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
-import { settleObjective } from './objectives.js';
+import { isObjective, settleObjective } from './objectives.js';
 import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
@@ -618,7 +618,9 @@ export function createSim({
     ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark })
     : null;
   const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
-  const twist = terrain || sector?.battle ? null : sector?.twist ?? null; // a twist plays out in space (never in a fleet battle); the surface keeps its own rules
+  // A twist plays out in space, never in a fleet battle nor an objective sector (whose card never has one, see
+  // objectives.js: a debug key may hand it one); the surface keeps its own rules.
+  const twist = terrain || sector?.battle || isObjective(sector?.mix) ? null : sector?.twist ?? null;
   const rng = createRng(seed).fork('sim');
   const hazardRng = createRng(seed).fork('hazard steps'); // its own stream, so a hazard leaves the rest of the sim alone
   let events = [];
@@ -801,10 +803,11 @@ export function createSim({
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
-  // You start at the middle of the arena (over it, on a surface), or in an escort beside the convoy's lead, facing along its route.
-  const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0)
-    : route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : new Vector3();
-  const startHeading = route ? lookRotation(startPoint, startPoint.clone().add(route.dir), new Quaternion()) : new Quaternion();
+  // The arena's home, what strays turn back to: its middle (over it, on a surface). You start there, or in an escort
+  // beside the convoy's lead, facing along its route.
+  const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
+  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : startPoint;
+  const startHeading = route ? lookRotation(youStart, youStart.clone().add(route.dir), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
@@ -821,7 +824,7 @@ export function createSim({
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
-    lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
+    lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
     lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
@@ -852,7 +855,7 @@ export function createSim({
     loadout: armed,
     enemies: [],
     rings: [],          // the shockwaves' shells: { center, r, hits, side, source, ...its wave } (see emitWave)
-    player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, startHeading, YOURS),
+    player: makeShip('player', flown.plan, flown.palette, playerParams, null, youStart, startHeading, YOURS),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
     twist, // the sector's twist in play (see twists.js), or null
@@ -6811,13 +6814,13 @@ export function createSim({
    */
   function directEscort(dt) {
     const m = sim.mission;
+    m.underway += dt; // the convoy is under way from the sector's first step, the arrival's quiet included
     if (sim.phase === 'arrive') {
       sim.phaseTimer -= dt;
       if (sim.phaseTimer <= 0) sim.phase = 'escort';
       return;
     }
     if (sim.phase !== 'escort') return;
-    m.underway += dt;
     while (!m.done && m.underway >= FAIR_START && sim.waveIndex < m.attacks.length && m.attacks[sim.waveIndex].at <= m.progress) {
       const a = m.attacks[sim.waveIndex];
       for (const g of a.groups) queue.push({ ...g, wave: sim.waveIndex, from: a.from, ahead: a.ahead });

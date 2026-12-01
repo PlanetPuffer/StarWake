@@ -708,14 +708,14 @@ export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' 
 
 /**
  * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, its fleet battle won
- * or lost (your capital's bar down: plainly said), or its escort won (with how many through) or lost (with what that
- * cost), and what it paid.
+ * or lost (your capital's bar down: plainly said), or its escort won (with how many through) or lost, and what it
+ * paid; an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost).
  */
 export function clearText(ev) {
   if (ev.objective?.kind === 'escort') {
-    const o = ev.objective;
-    if (!o.won) return `ESCORT LOST · SECTOR CLEAR · +${scoreText(ev.bonus)} · −${scoreText(o.deduction)}`;
-    return `ESCORT WON · ${o.saved}/${o.total} THROUGH · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
+    const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
+    if (!o.won) return `ESCORT LOST · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
+    return `ESCORT WON · ${o.saved}/${o.total} THROUGH · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
   }
   const what = ev.battle === 'won' ? 'BATTLE WON'
     : ev.battle === 'lost' ? 'BATTLE LOST · YOUR CAPITAL IS DOWN'
