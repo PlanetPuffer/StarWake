@@ -806,8 +806,8 @@ export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' 
 
 /**
  * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, its fleet battle won
- * or lost (your capital's bar down: plainly said), or its escort won (with how many through) or lost, and what it
- * paid; an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost); a defend's held
+ * (and whether you finished it, for the bonus), or its escort won (with how many through) or lost, and what it paid;
+ * an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost); a defend's held
  * (with what of the station stands, when not all) or lost, and its deduction likewise; an intercept's courier down or
  * escaped, and its deduction.
  */
@@ -828,14 +828,19 @@ export function clearText(ev) {
     const standing = o.saved < o.total ? ` · ${o.saved}/${o.total} STANDING` : '';
     return `STATION HELD${standing} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
   }
-  const what = ev.battle === 'won' ? 'BATTLE WON'
-    : ev.battle === 'lost' ? 'BATTLE LOST · YOUR CAPITAL IS DOWN'
-      : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
+  const what = ev.battle === 'won' ? `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`
+    : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
   return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
 
-/** The message as a fleet battle opens (a battleOpen event), for a pilot flying for `side`: who fights whom, and how it is won. */
-export const battleOpenText = (ev, side) => `FLEET BATTLE · ${(SIDES[side]?.short ?? side).toUpperCase()} AGAINST ${(SIDES[ev.rival]?.short ?? ev.rival).toUpperCase()} · BREAK ITS DEFENCES`;
+/** The message as a fleet battle ends (a battleOver event): lost, said plainly (a sector not cleared); won, none (its clear says it). */
+export const battleOverText = (ev) => (ev.won ? null : 'BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS');
+
+/**
+ * The message as a fleet battle opens (a battleOpen event), for a pilot flying for `side`: who fights whom, how it is
+ * won, and opening in your bay (see world.js stepOpening) that fire launches you at once.
+ */
+export const battleOpenText = (ev, side) => `FLEET BATTLE · ${(SIDES[side]?.short ?? side).toUpperCase()} AGAINST ${(SIDES[ev.rival]?.short ?? ev.rival).toUpperCase()} · BREAK ITS DEFENCES · FIRE TO LAUNCH`;
 
 /** The message as a capital raid opens (a capitalRaid event): its ship, and what cripples it. */
 export const raidText = (ev) => `CAPITAL RAID · ${CAPITAL_NAMES[ev.design]} · DOWN ITS GUNS AND EVERY BAY`;

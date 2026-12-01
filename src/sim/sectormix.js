@@ -11,18 +11,10 @@ import { SIDE_IDS } from './sides.js';
 import { LINE_END } from './campaign.js';
 import { BLOOM_FIELD, BORDER_FIELD, bloomHeld } from './territory.js';
 import { OBJECTIVES, objectiveSizing } from './objectives.js';
+import { BATTLE_MIX, BATTLE_ODDS } from './battleroute.js';
 
 /** The owner's shares of a run's sectors, measured over a run of ordinary length (ORDINARY_REACH), the line in the middle. */
 export const SECTOR_MIX = Object.freeze({ solo: 0.4, squadron: 0.3, special: 0.3 });
-
-/**
- * The special kinds on the route, each `[id, share, wingOdds, wing]`: its share of a run (as SECTOR_MIX's), out of
- * SECTOR_MIX.special, which they never sum past, the odds its card brings a wing of your side's, and how many. A kind
- * claims its part by adding its entry here: its sectors are drawn from the odds solo held for it, and no other card's
- * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js), then defend (PR 2) and intercept
- * (PR 3), each after the last so no earlier kind's draw moves; capital raids and fleet battles add theirs.
- */
-export const SPECIAL_KINDS = Object.freeze(['escort', 'defend', 'intercept'].map((id) => Object.freeze([id, OBJECTIVES[id].share, OBJECTIVES[id].wingOdds, OBJECTIVES[id].wing])));
 
 /** Sectors before this are solo, so a run opens simply. */
 export const MIX_FROM = 3;
@@ -42,6 +34,22 @@ const LIFT = (() => {
 })();
 /** What odds `odds` (a sector's from MIX_FROM) come to over an ordinary run: the inverse of the lift above. */
 export const runShare = (odds) => odds / LIFT;
+
+/**
+ * The special kinds on the route, each `[id, share, wingOdds, wing]`: its share of a run (as SECTOR_MIX's), out of
+ * SECTOR_MIX.special, which they never sum past, the odds its card brings a wing of your side's, and how many. A kind
+ * claims its part by adding its entry here: its sectors are drawn from the odds solo held for it, and no other card's
+ * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js), then defend (PR 2) and intercept
+ * (PR 3), each after the last so no earlier kind's draw moves; fleet battles last (their PR 4, see battleroute.js):
+ * their odds from sector 3 are a card's odds, 1/6, though a battle comes only from sector 7 (before it, and wherever
+ * its card rules turn one away, its slice is solo's), so of a run of ordinary length it takes far less than its 0.119
+ * held here; 0.001 of the special share is left. Capital raids keep their own draw out of solo's share (see
+ * capitalraid.js raidCard).
+ */
+export const SPECIAL_KINDS = Object.freeze([
+  ...['escort', 'defend', 'intercept'].map((id) => Object.freeze([id, OBJECTIVES[id].share, OBJECTIVES[id].wingOdds, OBJECTIVES[id].wing])),
+  Object.freeze([BATTLE_MIX.kind, runShare(BATTLE_ODDS), 0, BATTLE_MIX.wing]),
+]);
 
 /**
  * At either end of the line the squadron's share is this much more of itself, evenly from the middle (the war at an

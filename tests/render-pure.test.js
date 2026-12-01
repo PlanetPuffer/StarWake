@@ -308,6 +308,22 @@ test('camera shake turns the camera a little, differently each moment, and not a
   assert.ok(turns[0].angleTo(turns[1]) > 1e-4 && turns[1].angleTo(turns[2]) > 1e-4);
 });
 
+test("a fleet battle's opening shot: outside your capital on its far flank from the rival, looking at it, the rival framed beyond it", async () => {
+  const THREE = await import('three');
+  const { openingShot, BASE_FOV } = await import('../src/render/camera.js');
+  const camera = new THREE.PerspectiveCamera(30);
+  const cap = new THREE.Vector3(100, 20, -50), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7), length = 500;
+  const flank = new THREE.Vector3(1, 0, 0).applyQuaternion(turn), foe = cap.clone().addScaledVector(flank, 1800);
+  openingShot(camera, cap, turn, length, foe);
+  const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const toCap = cap.clone().sub(camera.position), toFoe = foe.clone().sub(camera.position);
+  assert.ok(toCap.length() > length / 2, `outside it: ${toCap.length().toFixed(0)} off`);
+  assert.ok(camera.position.clone().sub(cap).dot(flank) < 0, 'on its far flank from the rival');
+  assert.ok(look.angleTo(toCap) < 0.35, 'looking at it');
+  assert.ok(look.angleTo(toFoe) < THREE.MathUtils.degToRad(BASE_FOV / 2), 'the rival in the frame');
+  assert.equal(camera.fov, BASE_FOV);
+});
+
 /** Props of each wild biome's surface (a city's buildings have their own tests), with the colours the surface world draws them in. */
 async function biomeProps() {
   const THREE = await import('three');

@@ -166,6 +166,22 @@ test("the objective sectors' tags read on the map: an escort, a defend and an in
   }
 });
 
+test('a fleet battle sits on the line itself, where the fleets meet, tagged FLEET BATTLE, kept clear of the others; wherever the line stands', () => {
+  const battle = (i) => card(i, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'battle', wing: 0 }, battle: { rival: 'hegemony' } });
+  for (const line of [-99, -40, 0, 40, 99]) {
+    const view = { ...COMPACT, line };
+    const [b] = placeCards([battle(0)], view);
+    assert.equal(b.zone, 'battle');
+    assert.equal(b.x, lineX(line), `on the line at ${line}`);
+    assert.ok(b.y > FLANK && b.y < MAP_H - FLANK, 'in the middle band');
+    const points = placeCards([battle(0), attack(1), defence(2), rival(3)], view);
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(dist(points[i], points[j]) >= GAP - 1e-9, `${line}: ${JSON.stringify(points)}`);
+  }
+  const view = { ...COMPACT, line: 0 };
+  assert.equal(destinationTag(battle(0), 'battle', view), 'FLEET BATTLE');
+  assert.match(destinationLabel(battle(0), 8, 'battle', 0, view), /^1 FLEET BATTLE: FLEET BATTLE · AGAINST HEGEMONY · .* · on the line, where the fleets meet$/);
+});
+
 test('the route\'s keys: 1 to 4 on the digit row and the numpad, each the card at that place', () => {
   assert.deepEqual(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad4'].map(routeKey), [0, 1, 2, 3, 0, 3]);
   assert.deepEqual(['Digit5', 'Digit0', 'KeyA', 'Space'].map(routeKey), [-1, -1, -1, -1]);

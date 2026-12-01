@@ -85,7 +85,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 1 the bigger arena | merged #151 |
 | PR 2 hull bars, broadsides, the exposed core, the break-up | merged #154 |
 | PR 3 both fleets, bombers, the tug of war, the hull bars on the HUD | merged #185 |
-| PR 4 the route card, the opening in the bay, pay, standing, Encounters | later |
+| PR 4 the route card, the opening in the bay, pay, standing, Encounters | merged #PRNUM |
 | PR 5 your capital falling: the warp hole, leaving or staying | later |
 
 ### The war (`2026-11-26-war-campaign-design.md`)

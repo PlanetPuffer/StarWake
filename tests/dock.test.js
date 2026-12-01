@@ -129,9 +129,19 @@ test("a side's page opens with the side, once you have met anything on it; a kin
     assert.deepEqual(encounterPage(side, met).intro, { name, blurb, fights, counter }, side);
   }
   assert.equal(encounterPage('bosses', met).intro, null);
-  assert.deepEqual(encounterPage('compact-pilots', met), { id: 'compact-pilots', title: 'Compact pilots', side: 'compact', kind: 'pilots', intro: null, sections: [] }, 'the dock draws the pilots themselves (pilotsmodel.js)');
+  assert.deepEqual(encounterPage('compact-pilots', met), { id: 'compact-pilots', title: 'Compact pilots', side: 'compact', kind: 'pilots', intro: null, battles: null, sections: [] }, 'the dock draws the pilots themselves (pilotsmodel.js)');
   assert.equal(encounterPage('compact', met).kind, 'roster');
   assert.deepEqual(encounterPage('compact', met).sections.map((s) => s.title), pageOf('compact').sections.map((s) => s.title));
+});
+
+test("a rival side's page records the fleet battles won against it, once there is one (fleet battles PR 4)", () => {
+  const record = { defeated: { dart: 1 }, sideDefeats: {}, battlesWon: { hegemony: 3, compact: 1 } };
+  assert.deepEqual(encounterPage('hegemony', record).battles, { text: 'Fleet battles won against the Hegemony: 3', spoken: 'Fleet battles won against the Hegemony: 3' });
+  assert.equal(encounterPage('compact', record).battles.text, 'Fleet battles won against the Compact: 1');
+  assert.equal(encounterPage('rogue', record).battles, null, 'none won against them');
+  assert.equal(encounterPage('hegemony-pilots', record).battles, null, 'the roster page holds it, not the pilots');
+  assert.equal(encounterPage('capital-ships', record).battles, null, "a kind's page none");
+  assert.equal(encounterPage('hegemony', NONE).battles, null, 'a record from before them');
 });
 
 test("an entry's destroyed line: its count, then its side's on a side's page once you have fought that side's", () => {

@@ -47,12 +47,14 @@ export function mapSides(campaign, side) {
  * - `attack`: just across it (a squadron's attack into the rival's space);
  * - `rival`: across it (the rival's space);
  * - `raid`: a capital raid, on its holder's home ground;
+ * - `battle`: a fleet battle, on the line itself, where the two fleets meet (whatever space it is fought in);
  * - `border` and `bloom`: the Bloom's flank (a border with it, its own space);
  * - `open`: the top flank, no one's space, and the fallback for a kind of territory the map does not know.
  * A mix the map does not know (an objective sector's) is placed by who holds it, as a solo sector is.
  */
 export function zoneOf(card, { near, far }) {
   const t = card.territory;
+  if (card.battle) return 'battle';
   if (card.capital) return 'raid';
   switch (t?.kind) {
     case 'yours': return 'behind';
@@ -86,6 +88,7 @@ function basis(card, zone, { near, line }) {
     case 'raid': return card.territory?.sides?.[0] === near
       ? { x: HOME / 2, y: MID, range: behind, dir: 1, flank: false }
       : { x: MAP_W - HOME / 2, y: MID, range: across, dir: -1, flank: false };
+    case 'battle': return { x: L, y: MID, range: whole, dir: 1, flank: false }; // on the line itself, moved up and down off it first
     case 'border': return contested(card) // unaligned, the two sides at war: on the line itself
       ? { x: L, y: MID, range: whole, dir: 1, flank: false }
       : { x: L + Math.max(10, room / 2), y: FOOT, range: whole, dir: 1, flank: true };
@@ -134,6 +137,7 @@ function whereWords(card, zone, { near, aligned }) {
     case 'attack': return 'just across the line';
     case 'rival': return 'across the line';
     case 'raid': return `deep in the ${short(card.territory?.sides?.[0])}'s ground`;
+    case 'battle': return 'on the line, where the fleets meet';
     case 'border': return contested(card) ? 'on the line' : 'at the Bloom\'s flank, across the line';
     case 'bloom': return 'at the Bloom\'s flank';
     default: return 'at the open flank';
@@ -149,6 +153,7 @@ export const destinationLabel = (card, sector, zone, i, view) =>
 
 /** A destination's tag on the map, what it is in a word: and a kind of sector the map does not know, its own name. */
 export function destinationTag(card, zone, view) {
+  if (zone === 'battle') return 'FLEET BATTLE';
   const holder = card.territory?.sides?.[0];
   const word = {
     behind: view.aligned ? (isSquadron(card.mix) ? 'DEFENCE' : 'YOUR SPACE') : short(holder).toUpperCase(),

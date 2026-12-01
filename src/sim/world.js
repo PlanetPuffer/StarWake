@@ -17,7 +17,7 @@ import { markHull, playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
-import { BOSS_CLEAR_SHARE, bossPay, capitalPay } from './bosspay.js';
+import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -80,13 +80,13 @@ import { MATE_HULL, flyingMates } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
 import {
-  APPROACH, BAY, CAPITALS, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
+  APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
 } from './capitalraid.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, BOMBER_ROLES,
-  PART_REGEN_DELAY, SCATTER_GAP, SIDE_CAP, bombTarget, fleetGroups, gunScale, perkHull,
+  OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, SIDE_CAP, battleDesign, bombTarget, fleetGroups, gunScale, perkHull,
 } from './battle.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
@@ -103,7 +103,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, deckLocal, deckPose, glideAlong, glideEase, glideShare, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -943,7 +943,9 @@ export function createSim({
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
     comboTimer: 0,      // seconds left for the next kill to raise the combo
-    cleared: false,     // every wave of this sector was cleared
+    cleared: false,     // every wave of this sector was cleared (a fleet battle: won)
+    battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
+    opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
     flawless: true,     // the hull has taken no damage in this sector
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
@@ -3039,7 +3041,9 @@ export function createSim({
       part.arrival = cap.arrival;
       if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
     }
-    cap.payScale = (10 * capitalPay(sim.sector ?? 1) * (1 - BOSS_CLEAR_SHARE)) / cap.parts.reduce((n, p) => n + POINTS[p.role], 0);
+    const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1); // a battle's capital its share of the battle's pay
+    cap.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / cap.parts.reduce((n, p) => n + POINTS[p.role], 0);
+    cap.partsPaid = 0; // what its parts have paid, to you or your side's fleet (see payPlace)
   }
 
   /** `e` with its hoard (see stepIntakes) forgotten, as it is despawned rather than killed: none of it comes back. */
@@ -3969,7 +3973,7 @@ export function createSim({
       sim.comboTimer = COMBO_WINDOW;
     }
     const points = pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo);
-    payPlace(ship);
+    payPlace(ship, points);
     sim.score += points;
     sim.killScore += points;
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
@@ -3977,8 +3981,15 @@ export function createSim({
 
   /** Whether `ship` is a boss's part whose place's share of its pay was paid (see pointsOf). */
   const paidFor = (ship) => ship.place?.paid === true;
-  /** A scored kill of a boss's part pays its place's share. */
-  const payPlace = (ship) => { if (ship.place) ship.place.paid = true; };
+  /**
+   * A scored kill of a boss's part, for `points`, pays its place's share; a capital's part adds them to what its parts
+   * have paid (see armParts), which a fleet battle's win makes up to the whole (see directBattle).
+   */
+  const payPlace = (ship, points) => {
+    if (ship.place) ship.place.paid = true;
+    const host = ship.mount?.host;
+    if (host?.partsPaid !== undefined) host.partsPaid += points;
+  };
 
   /** The pay scale of the boss `ship` is or rides (see spawnBoss), or undefined for any other ship. */
   const payScaleOf = (ship) => (ship.mount?.host ?? ship).payScale;
@@ -4004,7 +4015,7 @@ export function createSim({
    */
   function scoreWingKill(ship) {
     const points = Math.round(pointsOf(ship) * (winged || fleetKill ? 1 : WING_SHARE));
-    payPlace(ship);
+    payPlace(ship, points);
     sim.score += points;
     sim.killScore += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
@@ -4559,19 +4570,19 @@ export function createSim({
   }
 
   /**
-   * A fleet battle opens (see battle.js): your side's capital (its design in CAPITALS, the Meridian standing in for a
-   * side with none yet, in its paint) jumps in broadside BATTLE_BESIDE behind you, the rival's BATTLE_APART beyond it,
-   * flank to flank, each with a full hull bar, its parts (a battle's, see armParts) and its fleet: its escort jumping
-   * in beside it toward the foe, the rest aboard for its bays (see fleetGroups: yours with your rank's extra squads), at
-   * most SIDE_CAP of a side out at once. Your squadron flies with you (see squadronArrival: every mate with the run,
-   * no anonymous wingmen). Null unless both capitals have room.
+   * A fleet battle opens (see battle.js): your side's capital (see battleDesign, in its paint) jumps in broadside
+   * BATTLE_BESIDE behind where you came in, the rival's BATTLE_APART beyond it, flank to flank, each with a full hull
+   * bar, its parts (a battle's, see armParts) and its fleet: its escort jumping in beside it toward the foe, the rest
+   * aboard for its bays (see fleetGroups: yours with your rank's extra squads), at most SIDE_CAP of a side out at once.
+   * Your squadron warps in where you came in (see squadronArrival: every mate with the run, no anonymous wingmen), and
+   * you open aboard your capital (see stepOpening). Null unless both capitals have room.
    */
   function openBattle(rival) {
     if (sim.capitals.length > MAX_CAPITALS - 2) return null;
-    const f = player.flight, side = sim.ship.side, designOf = (s) => CAPITALS[s] ?? 'meridian';
+    const f = player.flight, side = sim.ship.side;
     const a = broadside(f, -BATTLE_BESIDE), b = broadside(f, BATTLE_APART - BATTLE_BESIDE);
-    const ours = sim.warpCapital(a.position, a.quaternion, designOf(side), { side, hull: 1, parts: 'battle' });
-    const theirs = sim.warpCapital(b.position, b.quaternion, designOf(rival), { side: rival, hull: 1, parts: 'battle' });
+    const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
+    const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => ({ ...g, look: battleRng.int(0, 0xffffffff) }));
     battle = { ships: new Map(), over: null, scatter: [], ours: null, theirs: null };
@@ -4579,9 +4590,50 @@ export function createSim({
     battle.theirs = createFleet(theirs, looked(fleetGroups()), { most: SIDE_CAP, fit: fitFor(ours, null) });
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);
-    squadronArrival(MAX_WING, false);
+    squadronArrival(MAX_WING, false); // where you came in, before you are aboard
+    boardForOpening(ours, theirs);
     emit({ type: 'battleOpen', ours: ours.id, theirs: theirs.id, rival });
     return battle;
+  }
+
+  /**
+   * The opening's start (the fleet battles design, §2): you aboard capital `cap`, on the deck of the bay whose mouth
+   * faces `foe` most squarely (it frames the rival far off), as landing leaves you aboard, with no landing said (the bay
+   * panel is not for this) and none counted; the stick the game's, a lock or charge let go.
+   */
+  function boardForOpening(cap, foe) {
+    const toward = _rel.copy(foe.flight.position).sub(cap.flight.position).normalize();
+    const facing = (b) => _slotOpen.fromArray(b.open).applyQuaternion(cap.flight.quaternion).dot(toward);
+    const bay = cap.plan.bays.reduce((best, b) => (facing(b) > facing(best) ? b : best));
+    const from = deckLocal(bay, player.radius, new Vector3(), _dockTurn);
+    player.landing = { cap, bay, phase: 'aboard', t: GLIDE_TIME, from, ease: 1, turn: _dockTurn.clone(), swapped: false };
+    cancelHolds();
+    sim.opening = { phase: 'warp', t: 0, held: true }; // `held`: a skip button down, as one may be from the sector before
+    stepLanding(0); // on the deck now, not a step on
+  }
+
+  /**
+   * The opening a step on: your capital drops out of warp (phase 'warp', the view outside it), then you wait in its bay
+   * (phase 'bay') OPENING_BAY, then are launched (see flingOut), the bay's door held open for it as any (see
+   * openForYou); untouchable aboard, and for the launch's guard after. A press of fire, boost or a secondary in
+   * `controls` (yours, before the game takes the stick; one held since before the opening counts once let go) skips
+   * it: your capital's jump cut short if it is still jumping in, and launched now.
+   */
+  function stepOpening(controls, dt) {
+    const o = sim.opening, cap = player.landing.cap;
+    const down = controls.fire || controls.boost || controls.secondary, pressed = down && !o.held;
+    o.held = down;
+    if (pressed) {
+      if (arriving(cap)) {
+        cap.arrival = Math.min(cap.arrival, dt); // it arrives on this step (see stepCapitals), its parts with it
+        for (const p of cap.parts) p.arrival = Math.min(p.arrival, dt);
+      }
+      flingOut(false);
+      return;
+    }
+    if (o.phase === 'warp' && arriving(cap)) return;
+    if (o.phase === 'warp') Object.assign(o, { phase: 'bay', t: 0 });
+    if ((o.t += dt) >= OPENING_BAY - 1e-9) flingOut(false); // launched, as landing launches you (and the opening over)
   }
 
   /**
@@ -4811,13 +4863,15 @@ export function createSim({
 
   /**
    * The battle is `over` ('won' or 'lost') with capital `cap` (the beaten one) down: who finished it is said (see
-   * capitalfight.js finishedBy, for the finishing bonus to come). Won, its fleet's ships scatter and warp out, one
-   * every SCATTER_GAP, and it launches no more.
+   * capitalfight.js finishedBy: the finishing bonus is yours, see directBattle). Won, the rival capital counts as
+   * defeated whoever finished it (a boss downed, see run.js masteryGained), and its fleet's ships scatter and warp out,
+   * one every SCATTER_GAP, and it launches no more.
    */
   function endBattle(over, cap) {
-    battle.over = over;
+    battle.over = sim.battleOver = over;
     emit({ type: 'battleOver', won: over === 'won', by: cap.finishedBy, design: cap.design, side: cap.side, pos: cap.flight.position.clone() });
     if (over !== 'won') return;
+    defeat(cap.design);
     let k = 0;
     for (const e of sim.enemies) if (e.alive && e.carrier === cap.id) battle.scatter.push({ ship: e, at: sim.time + SCATTER_GAP * ++k });
   }
@@ -6675,6 +6729,7 @@ export function createSim({
     f.knock = 0;
     f.spin.set(0, 0, 0);
     player.landing = null;
+    sim.opening = null; // out of the bay, a battle's opening is over however you left it
     player.guard = LAUNCH_GUARD;
     emit({ type: 'launch', capital: l.cap.id, forced });
   }
@@ -7193,7 +7248,25 @@ export function createSim({
     const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
     sim.score += bonus + boss;
     sim.cleared = true;
-    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, battle: battle?.over ?? null, ...(objective ? { objective } : {}) }); // a fleet battle's end, 'won' or 'lost'
+    const won = battle ? { battle: battle.over, finished: battle.theirs.cap.finishedBy === 'player' } : { battle: null }; // a fleet battle won, finished by you or not
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, ...won, ...(objective ? { objective } : {}) });
+  }
+
+  /**
+   * A fleet battle over, you not aboard (a sector is never settled with you landed): the gate opens. Won, the sector
+   * clears, paying the win (battlePay's clear share, and whatever of its parts' share the parts left unpaid as the
+   * capital broke up, so the battle pays its whole however many were broken), the finishing bonus if you finished the
+   * rival's core (FINISH_SHARE), and a boss sector's supply drop. Lost, it is not cleared: no clear bonus (until your
+   * capital's fall is built, fleet battles PR 5; see the run's books for its standing and the war).
+   */
+  function directBattle() {
+    if (battle.over === 'won') {
+      const pay = battlePay(sim.sector), cap = battle.theirs.cap, finished = cap.finishedBy === 'player';
+      const unpaid = Math.max(0, Math.round(10 * pay * (1 - BOSS_CLEAR_SHARE)) - cap.partsPaid);
+      payClear(Math.round(10 * pay * BOSS_CLEAR_SHARE) + unpaid + (finished ? Math.round(10 * pay * FINISH_SHARE) : 0), null);
+      deliver(supplyKind(), 'boss');
+    }
+    openGate();
   }
 
   /**
@@ -7233,10 +7306,8 @@ export function createSim({
       if (openBattle(battleRival)) sim.phase = 'battle';
       return;
     }
-    if (sim.phase === 'battle') { // cleared once it is over, won or (until your capital's fall is built) lost
-      if (!battle.over || player.landing) return;
-      payClear(0, null);
-      openGate();
+    if (sim.phase === 'battle') {
+      if (battle.over && !player.landing) directBattle();
       return;
     }
     if (sim.phase === 'raid') { // cleared once its capital is crippled; its fighters still out fight on
@@ -8316,8 +8387,10 @@ export function createSim({
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
     player.guard = Math.max(0, player.guard - dt);
-    if (player.landing && !takesIn(player.landing.cap, sim.ship.side)) flingOut(true); // a capital breaking up throws you out
-    if (player.landing) controls = stick(controls); // from the mouth on, the stick is the game's
+    if (player.landing && !holdsAboard(player.landing.cap, sim.ship.side)) flingOut(true); // a capital breaking up throws you out
+    const opening = sim.opening !== null;
+    if (opening) stepOpening(controls, dt);
+    if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
     refreshPlayerParams(player.cloaked);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);

@@ -5,8 +5,8 @@
 //
 // A kind claims its part of the sector mix's special share by its entry here and one line in sectormix.js
 // SPECIAL_KINDS (`[id, share, wingOdds, wing]`): its cards are drawn from the odds solo held for it, its mix `{ kind, wing }`.
-// With escort's, defend's and intercept's 0.06 each the three objectives take 0.18 of a run, leaving 0.12 of the
-// special share for capital raids and fleet battles.
+// With escort's, defend's and intercept's 0.06 each the three objectives take 0.18 of a run; fleet battles hold 0.119
+// of the special share (see sectormix.js SPECIAL_KINDS), leaving 0.001.
 import { SIDE_IDS } from './sides.js';
 import { objectivePay } from './bosspay.js';
 

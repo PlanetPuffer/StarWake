@@ -166,6 +166,18 @@ Shift+' a Reaver.
       landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step, after
       the performance pass: about the prism's fight run alone, +35 to +48% in `npm run bench`, down from
       1.2 times and +71 to +81% before it; see the spec's Built: the performance pass).
+- [ ] A fleet battle on the route (flying for a side, from sector 7; Shift+X for one at once): the card's FLEET BATTLE ·
+      AGAINST line and two-hull icon, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
+      on the front map, the destination on the line in the middle, tagged FLEET BATTLE, in the boost colour with its
+      heavier border. Does one in about ten sectors from 7 feel "not rare, not frequent"?
+- [ ] The opening: your capital dropping out of warp seen from outside (your ship hidden), the cut to you in its bay
+      with the rival capital framed in the bay mouth far off, FIRE TO LAUNCH on the message, then the launch (a
+      Bastion's door opening for it); about 4 s in all. Fire, boost or secondary skips it at once, mid-warp too. Does
+      the outside shot frame the capital well for both the Meridian and the Bastion?
+- [ ] Winning: BATTLE WON · SECTOR CLEAR with the credits, and · YOU FINISHED IT when you finished the core yourself;
+      the standing and mastery after the run; the Encounters tab's side page saying "Fleet battles won against the …".
+- [ ] Losing (let your capital's bar fall): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, the gate opening and
+      the run going on, the front line moved back after the run.
 - [ ] Does a battle feel like the game's biggest fight with six of a side out at once (`SIDE_CAP`), and does breaking
       the rival's parts visibly move the bars?
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.

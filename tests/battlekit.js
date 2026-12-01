@@ -4,6 +4,8 @@ import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { RANKS } from '../src/sim/ranks.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
+import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { OPENING_BAY } from '../src/sim/battle.js';
 import { DT, controls } from './simkit.js';
 
 /** Your ship flying for `side` at rank `rank` (its standing at that rank's threshold, so its perks are the rank's). */
@@ -44,6 +46,12 @@ export function fly(sim, seconds, each = () => false, make = () => controls(sim)
     if (done) return true;
   }
   return false;
+}
+
+/** `sim`'s battle flown past its opening (see world.js stepOpening): both capitals arrived, you launched from your bay. */
+export function launched(sim) {
+  fly(sim, CAPITAL_ARRIVAL + OPENING_BAY + 0.1);
+  return sim;
 }
 
 /** The fleet ships of capital `cap` flying now. */

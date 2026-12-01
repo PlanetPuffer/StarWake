@@ -1356,3 +1356,35 @@ it), and add new deferred findings here in the PR that defers them.
 - `tests/scene.test.js` "generation over many seeds finishes quickly" is a wall-clock bound too, left in the parallel
   pass: it took 178 ms loaded against its 6,000 ms bound, an absolute guard against a runaway, not a ratio load skews.
 - If the parallel pass fails, the serial pass does not run (`&&`); fix the first failure and rerun.
+
+## Fleet battles, PR 4 (the route card, the opening, pay, standing, Encounters)
+
+- **Capital raids are rarer for side pilots** (the owner's call). A fleet battle takes solo rival cards, which is the
+  ground `raidCard` draws a raid from, so raids fell from 2.12% to 1.37% of cards from sector 8 to 15, for either
+  side (the cards of seeds 1 to 300; `tests/capitalraidcards.test.js` holds them over 1%). The proper fix is raids as
+  a special kind with their own share in `sectormix.js SPECIAL_KINDS`, as battles and the objectives have, rather
+  than a draw out of solo's share.
+- **Your squadron does not launch from the bay with you.** War PR 3 brings your mates in with `squadronArrival` where
+  you come in (`openBattle` in `world.js`), as you board for the opening, so they are already out when the bay
+  launches you (`flingOut(false)` from `stepOpening`, its skip and its end). Launching them from the bay behind you
+  needs `launchAlly` to take the battle's capital (it launches from `sim.home`, your squadron sector's capital only).
+- **A battle's odds are one card in 9.7 from sector 7 (one sector in 9.5), not the spec's eight.** The special share leaves room for
+  intercept's 0.06 with 0.001 to spare. Raising `BATTLE_ODDS` past 1/6 needs share from somewhere: from intercept,
+  or by moving raids out of solo's share (above).
+- **Minor (from the review): a sector won but left uncleared moves the war and records nothing.** A battle won while
+  you are aboard waits for you to launch to clear; a run ended in that window tallies `fleetWon` (`sectorOutcome`
+  reads `battleOver`) but counts no battle won (`battlesWon` asks for the clear). An objective is the same
+  (`objectiveWon` against `sim.mission.won`). One rule for both: the war counts on the clear too, or the record on
+  the outcome.
+- **Owner decision: a step between kinds over a fleet battle breaks the kinds band** (`stepBand(false)`, 1.23;
+  `tests/curve.test.js` measures it and holds only the same-kind step). A battle takes a sector out of the run's
+  steps, so the sector after one is two sectors' growth above the one before it; with a change of kind that reaches
+  28.3% (a Hegemony pilot's squadron defence of four at sector 6 into a defend at 8; between neighbouring sectors
+  with no battle, the route's kinds step 19% at most). Every pair of kinds a pilot can fly either side of a battle
+  was measured, with the escort and defend
+  steps the harness checks between neighbours. No number the spec leaves to the builder holds it: `BATTLE_FROM` at 8
+  still breaks it at sector 9 (a Hegemony border into a squadron's defence with the Bastion, 23.9%), and at 9 at
+  sector 10 (a squadron's defence of four into a defend, 24.6%). The root fix is that the curve does not advance over
+  a battle: the sector after one planned at the battle's own number (its waves, boss and hull growth), so the step
+  around a battle is one sector's. It touches how a run numbers its sectors for the curve, beyond this PR. Until then
+  the owner either accepts the breach or chooses that fix.

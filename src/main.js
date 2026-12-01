@@ -34,11 +34,12 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
+import { BATTLE_MIX } from './sim/battleroute.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -264,6 +265,7 @@ function route(ev) {
     case 'fightersLost': hud.message(lostText(ev), 2.5); break;
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
     case 'battleOpen': hud.message(battleOpenText(ev, sim.ship.side), 3.5); break;
+    case 'battleOver': if (battleOverText(ev)) hud.message(battleOverText(ev), GATE_NOTE_DELAY); break; // won, the clear says it
     case 'bossWarning':
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
       audio.bossAlarm();
@@ -545,8 +547,8 @@ function pause() {
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
-/** Whether the player is landed in a bay (aboard, whatever screen is over it). */
-const landed = () => sim.player.landing?.phase === 'aboard';
+/** Whether the player is landed in a bay (aboard, whatever screen is over it); not a fleet battle's opening, which launches you itself. */
+const landed = () => sim.player.landing?.phase === 'aboard' && !sim.opening;
 
 /** Fly on: in flight with the mouse locked, or, landed, aboard with the bay panel open. */
 function play() {
@@ -835,10 +837,10 @@ function warpCapitalAhead() {
 
 /**
  * Debug: this sector again from its space leg, as the run entered it, as a full fleet battle (the fleet battles
- * design, PR 3) against your first rival, in the battle arena, in that rival's space, with no twist and no planet: your
- * side's capital jumps in beside you as it opens, the rival's beyond it (see the world's openBattle); from one, a plain
- * sector again. An unaligned pilot has no capital to fight it with: refused, said so. Marks the run assisted. Once the
- * ship is destroyed it does nothing (see debugRebuild).
+ * design) against your first rival, in the battle arena, in that rival's space, with no twist and no planet, as a
+ * route card's battle (BATTLE_MIX): it opens with you aboard your side's capital as it jumps in, the rival's beyond
+ * it (see the world's openBattle); from one, a plain solo sector again. An unaligned pilot has no capital to fight it
+ * with: refused, said so. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugBattle() {
   if (!sim.player.alive) return;
@@ -847,10 +849,10 @@ function debugBattle() {
     return;
   }
   run.assisted = true;
-  if (run.battle) run = restartSector(run, { battle: null, arena: ARENA_RADIUS });
+  if (run.battle) run = restartSector(run, { battle: null, arena: ARENA_RADIUS, mix: SOLO });
   else {
     const territory = fillTerritory('rival1', run.side, {});
-    run = restartSector(run, { battle: { rival: territory.sides[0] }, arena: BATTLE_ARENA_RADIUS, capital: null, twist: null, planet: false, mix: SOLO, territory });
+    run = restartSector(run, { battle: { rival: territory.sides[0] }, arena: BATTLE_ARENA_RADIUS, capital: null, twist: null, planet: false, mix: BATTLE_MIX, territory });
   }
   buildSector();
   hud.message(run.battle ? 'FLEET BATTLE' : 'NO FLEET BATTLE', 1.5);

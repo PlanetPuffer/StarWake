@@ -26,10 +26,13 @@ export const LINE_END = 100;
  * tallies them sector by sector (see tallySector).
  * - `rivalCleared`: a sector of the rival's space cleared;
  * - `borderCleared`: a border cleared, the rival's space shared with the rogues, so half of it;
- * - `frontLost`: your space (a squadron's defence) entered and not cleared: you died there, or left it.
+ * - `frontLost`: your space (a squadron's defence) entered and not cleared: you died there, or left it;
+ * - `fleetWon`, `fleetLost`: a fleet battle won or lost (the fleet battles design, §6), the largest steps of all.
  * The rest are not on the route yet, so they are 0 until their sectors land (the war design, §1), when the campaign's
- * length is tuned again: a raid on the rival's capital (the capital ships project), a fleet battle won or lost (the
- * fleet battles project), and a sector left through a warp hole.
+ * length is tuned again: a raid on the rival's capital (the capital ships project) and a sector left through a warp
+ * hole. With the battles at ±12 a campaign keeps its length: ordinary play resolves one in a mean of 9.85 runs, median
+ * 9, 10th percentile 7 and 90th 14, with defend on the route too (9.1 before the battles and defend, 9.55 with the
+ * battles alone; tests/warpace.test.js, battles won at 0.65 odds there).
  * The named pilots' push (PR 2) is not a run's: it joins shiftOf's reasons there.
  * The war counts ground, not company (the sector mix): a squadron's attack is rival space and its defence your space.
  * `rivalCleared` was 7 and `borderCleared` 3.5 until the sector mix, whose attacks and solo map bring more rival space
@@ -37,7 +40,7 @@ export const LINE_END = 100;
  */
 export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
-  capitalRaid: 0, fleetWon: 0, fleetLost: 0, warpHole: 0,
+  capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
 });
 
 /** A run is worth its whole push from this many sectors entered; a shorter one its share of it (see runWeight). */
@@ -243,9 +246,14 @@ export function lineFor(campaign, side) {
  * Tally `tally` after a sector held by `territory` (see territory.js; null for none) was left, `cleared` or not: a
  * rival's space (solo, or a squadron's attack) or a border cleared, or your space (a squadron's defence) not. Today
  * the rival there is always the side at war. An objective sector cleared counts as its kind says, won or lost (its
- * `outcome`, `{ kind, won }`; null for none: see objectives.js objectiveMove), wherever it was.
+ * `outcome`, `{ kind, won }`; null for none: see objectives.js objectiveMove), wherever it was; a fleet battle over
+ * (`{ kind: 'battle', won }`) as fleetWon or fleetLost, cleared or not.
  */
 export function tallySector(tally, territory, cleared, outcome = null) {
+  if (outcome?.kind === 'battle') { // a fleet battle over, won (cleared) or lost (never cleared), whatever its space
+    const move = outcome.won ? 'fleetWon' : 'fleetLost';
+    return { ...tally, [move]: (tally[move] ?? 0) + 1 };
+  }
   if (cleared && outcome) {
     const move = objectiveMove(outcome.kind, outcome.won);
     return move ? { ...tally, [move]: tally[move] + 1 } : tally;

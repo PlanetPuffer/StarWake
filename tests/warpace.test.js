@@ -19,11 +19,14 @@ import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { LINE_END, LOSS_PAY, WIN_PAY, castFor, lineFor } from '../src/sim/campaign.js';
 import { runCredits } from './economykit.js';
 
-const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3 });
-const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5 });
+// A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
+// (unaided the battle is even, and your play tips it: tests/battlemodel.test.js), weak play loses more. Lost, the
+// sector is not cleared but the run goes on (fleet battles PR 4); a battle seats no named pilot (it has no waves).
+const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65 });
+const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35 });
 
-const sim = (cleared, pilotLog) => ({
-  score: 0, kills: 0, cleared, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
+const sim = (cleared, pilotLog, battleOver = null) => ({
+  score: 0, kills: 0, cleared, battleOver, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, pilotLog,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
 });
@@ -31,7 +34,7 @@ const sim = (cleared, pilotLog) => ({
 /** The named pilots seated in the run's sector as it stands, as the world seats them (see world.js createSim). */
 function seatedIn(run) {
   const { seed, sector: s } = sectorOptions(run);
-  if (!s.pilots) return [];
+  if (!s.pilots || s.battle) return [];
   const waves = planWaves(createRng(seed).fork('waves'), s.number, environmentOf(seed), {
     planet: s.planet === true, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory: s.territory, mix: s.mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
@@ -60,7 +63,10 @@ function fly(progress, rng, reach, play) {
   const sector = (died) => {
     const met = seatedIn(run);
     for (const p of met) names.add(p.id);
-    return sim(!died, logOf(met, play, rng, died));
+    const log = logOf(met, play, rng, died);
+    if (!run.battle || died) return sim(!died, log);
+    const won = rng.chance(play.battles);
+    return sim(won, log, won ? 'won' : 'lost');
   };
   while (run.sector < reach) run = advanceRun(run, sector(false), rng.pick(routeCards(run)));
   return { ...endRun(run, sector(true), progress), names: names.size };

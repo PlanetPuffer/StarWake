@@ -114,7 +114,7 @@ test('with no WebGL the Encounters pane says its show cannot be drawn, not a shi
 });
 
 test('mid-run the tab counts the run so far with the banked record, which it is handed apart', () => {
-  const run = { defeated: { dart: 3, silo: 2 }, elites: { dart: 1 }, sideDefeats: { compact: { dart: 2 } } };
+  const run = { defeated: { dart: 3, silo: 2 }, elites: { dart: 1 }, sideDefeats: { compact: { dart: 2 } }, battlesWon: {} };
   const { tile, root, progress, page } = openDock({ defeated: { dart: 12 }, sideDefeats: { compact: { dart: 4 } }, midRun: true, run, tab: 'loadout' });
   root.querySelector('[data-tab="encounters"]').click(); // the pause screen opens on the loadout
   assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 15 times, the Compact’s 6 times');
@@ -276,7 +276,7 @@ function openFlying(ship, { aboard = false, carrying = [] } = {}) {
   const base = { ...startingProgress(1), side: 'compact', stock: { decoy: 4 } };
   const progress = { ...base, fleet: { ...base.fleet, gunship: { tracks: base.fleet.wayfarer.tracks, secondarySlots: 2, moduleSlots: 1 } }, items: { ...base.items, scatter: 1 } };
   const loadouts = { wayfarer: { primary: { id: 'pulse', level: 1 } }, gunship: { primary: { id: 'scatter', level: 1 }, secondarySlots: 2 } };
-  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: { defeated: {}, elites: {}, sideDefeats: {} } });
+  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {} } });
   return { root, dock, picks };
 }
 

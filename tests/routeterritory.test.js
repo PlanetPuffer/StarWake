@@ -26,9 +26,10 @@ test("the territory and the mix change nothing else on the card, but that a plan
     const cards = [null, 'compact', 'hegemony'].map((side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 6 }));
     // A card's biome is compared only where no side's card has the Bloom in it (there it is the alien world: see bloomspace.test.js).
     const bloom = cards[0].map((_, i) => cards.some((c) => bloomIn(c[i].territory)));
-    // Nor its twist where a side's card holds an objective, which never has one (see run.js keepObjectives).
-    const objective = cards[0].map((_, i) => cards.some((c) => isObjective(c[i].mix)));
-    const strip = (c) => c.map(({ territory, mix, biome, twist, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome, twist: objective[i] ? null : twist }));
+    // Nor its twist where a side's card holds an objective or a fleet battle, which never has one (see run.js
+    // keepObjectives and offerBattle); whether a card is a battle is the mix's (battleroute.test.js).
+    const objective = cards[0].map((_, i) => cards.some((c) => isObjective(c[i].mix) || c[i].battle));
+    const strip = (c) => c.map(({ territory, mix, biome, twist, battle, battleOffered, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome, twist: objective[i] ? null : twist }));
     assert.deepEqual(strip(cards[1]), strip(cards[0]));
     assert.deepEqual(strip(cards[2]), strip(cards[0]));
   }
