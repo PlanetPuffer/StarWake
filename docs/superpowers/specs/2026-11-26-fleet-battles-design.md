@@ -371,7 +371,8 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   better); clusters of 4 to 10 solids (6 is as good as any).
 - **Measured.** `npm run bench`, the battle timed last after every other bench sim: before 0.424 ms a step against
   the prism's 0.235 (+81%; +71% and +78% in two more runs), after 0.330 against 0.234 (+41%; +38% and +35% in two
-  more). The battle alone in its own process: 0.205 → 0.159 ms (−22%). In `tests/fleetperf.test.js`, run alone: before
+  more). Rebased on the rider, on a busier machine, main and this branch taken in turn: main +74% twice, this branch
+  +38% and +48%. The battle alone in its own process: 0.205 → 0.159 ms (−22%). In `tests/fleetperf.test.js`, run alone: before
   1.20 times the prism's fight, after 1.02. The gap between the bench and the test is the JIT's: by the end of the
   bench the functions every sim shares (the step's loops, the hit tests) have seen every kind of ship, and a battle's
   hundred ships of a dozen kinds pay for that more than the prism's four.
