@@ -8,6 +8,19 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Switching sides in a campaign.** Change sides between runs and the war
+  goes on: you fight the same front from the other end of the line, your new
+  side's pilots and its own squadron pick fly with you, and your old side's
+  pick waits for your return. The pilots who flew on your wing remember you:
+  once you fly for the other side they are rivals of yours, starred, and come
+  for you once a run in their side's sectors, and their dossiers say how many
+  runs they flew with you. The Shop's side card says what a switch does
+  before you make it: where the line stands from that end, and which of your
+  pilots will fly against you. Flying for no side at war pauses the campaign
+  where it stands (nothing settles, no one recovers) until you fly for one of
+  its sides again, and the War tab and the warp screen say it is paused. A
+  squadron mate killed now counts among a campaign's notable dead.
+
 - **Wrecks wake.** In the Bloom's borders, a ship that dies is not always
   done: the Bloom grows over its wreck (a small ship's where it died, a big
   ship's on its largest drifting hulk), and six seconds later it rises again as

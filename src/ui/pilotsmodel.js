@@ -4,7 +4,7 @@
 import { ITEMS } from '../sim/arsenal.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
-import { HABITS, TRAIT_IDS, fullName, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
+import { HABITS, TRAIT_IDS, fullName, hasHistory, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
 import { mateLines } from './squadmodel.js';
 
 /** A trait's words at each of four steps, from the weakest (below 0.35, 0.6, 0.85, then up to 1). */
@@ -24,9 +24,6 @@ const times = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 /** A pilot's tier and role: `Veteran strafer`. */
 const flies = (p) => `${cap(tierOf(p.xp))} ${encounterName(p.role).toLowerCase()}`;
 
-/** Whether pilot `p` has a history with you (they downed you, or you them): a rival of yours. */
-const hasHistory = (p) => p.record.you.kills + p.record.you.downed > 0;
-
 /** The side your side is at war with in `progress`'s campaign, or null when you fly for neither. */
 function rivalOf(progress) {
   const { sides } = progress.war.campaign;
@@ -44,10 +41,12 @@ export function pilotTiles(progress, side) {
   return { note, tiles: note ? [] : rosterTiles(progress).find((r) => r.side === side).tiles };
 }
 
-/** A pilot's history with you in words. */
-function withYou({ kills, downed }) {
-  if (kills + downed === 0) return 'No history with you yet';
-  return [kills > 0 && `Downed you ${times(kills, 'time')}`, downed > 0 && `you shot them down ${times(downed, 'time')}`].filter(Boolean).join(' · ');
+/** A pilot's history with you in words: the runs they flew on your wing (before you switched sides, for a rival), then the fights. */
+function withYou({ kills, downed, wing }) {
+  const said = [
+    wing > 0 && `flew ${times(wing, 'run')} on your wing`, kills > 0 && `downed you ${times(kills, 'time')}`, downed > 0 && `you shot them down ${times(downed, 'time')}`,
+  ].filter(Boolean);
+  return said.length === 0 ? 'No history with you yet' : cap(said.join(' · '));
 }
 
 /**

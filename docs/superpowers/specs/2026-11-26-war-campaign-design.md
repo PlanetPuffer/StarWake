@@ -641,3 +641,48 @@ unchanged. My rulings, as the builder, are marked as such.
   - the RAID tag was not in its button's name.
   - Dismissed: the War tab's `subject` is read by the no-WebGL note, so it stays.
   - Deferred to the backlog: the "a rival of yours" rule shared with the sim.
+
+### PR 5: switching sides in a campaign (§5)
+
+Most of §5 was already true when this PR began: PR 1 keeps the line and reads it from whichever side you fly for, a
+run banks from its own side's view, and a run for a side not at war moves nothing; PR 3 saves a squadron pick per side.
+This PR adds what was missing: the pilots remembering you across a switch, the switch said before you make it, and
+the pause said in words. My rulings, as the builder, are marked as such.
+
+- **Your new side is your cast.** Switching (the Shop's side card, between runs only) changes nothing in the save's
+  war. Your new side's roster flies with you with its own saved pick (the default two picked when the campaign opened,
+  or what you picked when you last flew for it), as your rank with that side's standing allows. Your old side's pick
+  is kept for your return; its dead leave it as any pick's do.
+- **Flying with you is a history** (`pilots.js`). A pilot's record gains `you.wing`, the runs they launched with you
+  as a squadron mate. *(Ruling)* It counts a run launched, a squadron sector flown or not, as PR 3's ruling counts it
+  "flown with you" (one recovering does not launch). `hasHistory(p)` is the one rule now: they downed you, you downed
+  them, or they flew on your wing. It is used by:
+  - `castFor`'s `rival`: so after a switch, every pilot who flew on your wing is a rival of yours. They are seated once
+    a run in their side's sectors as any rival with a history is (`seating.js`, the seat paying for its toughness), and
+    starred on the nameplate, the HUD's marker, the map and the War tab. This settles the backlog's "a rival of yours
+    is decided in two places" (`castFor` and pilotsmodel.js).
+  - *(Ruling)* **The notable dead:** a squadron mate killed is now notable, and so joins a finished campaign's history
+    by name (at most six, as before). It follows from one rule, and losing a mate is meant to cost something.
+  - A pilot of your own side with a history (one you shot down while flying for the other side) is never treated as a
+    rival: your own side is never your rival, and they may fly in your squadron again. Their dossier still remembers.
+- **The dossier remembers:** "With you" reads `Flew 3 runs on your wing · you shot them down 1 time`.
+- **The switch, said before you make it** *(ruling)*. The Shop's card of the other side at war adds a line:
+  `Switching keeps the war: you fight it from the Hegemony's end, where the line stands at −20 of 100. KITE and ORCA,
+  who flew with you, will fly against you.` The pilots named are those of your side now alive who have flown on your
+  wing. No confirmation step: switching stays free and immediate, as the sides design has it.
+- **The pause.** A run for a side not at war, or for none, leaves the whole campaign as it stands: the line, its runs,
+  both rosters (recovery included: nothing moves between runs) and the picks. The next run for one of its sides takes
+  it up there. Today every pilot who has chosen flies for one of the two sides at war, so only an unaligned run (the
+  title's backdrop, the tests) is ever paused; the rule is written for when the Bloom is playable. The War tab's line
+  says `… for the Compact · paused`, the warp screen's caption `FRONT · <FRONT> · NOT AT WAR · PAUSED`, and the map's
+  sentence `You fly for neither side, so the campaign is paused.`
+- **The save** *(migration)*. `mergePilot` repairs `you.wing` as a whole number; a save from before this PR reads 0
+  for every pilot. *(Ruling)* An old save's runs with its squadron (PR 3 merged the day before) are not guessed from
+  the current pick: a pick is not proof a pilot flew. So a switch made before your mates fly another run with you
+  names none of them, and none come for you.
+- **The harness.** No band moved and none was re-measured: curve.test.js already seats every rival pilot as due
+  (`rival: true` for the whole cast), so any number of rivals with a history is inside what it holds. The pace model
+  flies one side and never switches, so `you.wing` never makes a rival there.
+- **Tests:** `tests/warswitch.test.js` (the wing count, the one rule, the old save, a switch end to end with the
+  former mates due in the next run, the notable dead, the pause and resuming, the side card, the War tab and dossier,
+  the pause's words), `dockdom.test.js` (the side card's line drawn).

@@ -119,7 +119,7 @@ test('a run settles the record: kills, kills of you, runs flown; experience from
   const xp = p.xp;
   const out = bankWar(w, run(), NO_TALLY, { [p.id]: { downed: null, killedYou: true, kills: 2 } });
   const after = rival(out.war).find((q) => q.id === p.id);
-  assert.deepEqual(after.record, { runs: 1, kills: 3, downed: 0, you: { kills: 1, downed: 0 } });
+  assert.deepEqual(after.record, { runs: 1, kills: 3, downed: 0, you: { kills: 1, downed: 0, wing: 0 } });
   assert.ok(after.xp > xp + 3, `xp ${xp} → ${after.xp}`);
   const idle = rival(out.war).find((q) => q.id === rival(w)[5].id);
   assert.equal(idle.record.runs, 1, 'every active pilot fights somewhere on the front each run');

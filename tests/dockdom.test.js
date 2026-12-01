@@ -263,6 +263,9 @@ test("the Shop's side card switches sides: it asks main.js, which saves and refr
   assert.deepEqual(chosen, ['hegemony']);
   const card = buy('side:compact').parentElement.parentElement;
   assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Recruit · 0 standing · Corporal at 10'), 'the standing shows on its card');
+  const other = buy('side:hegemony').parentElement.parentElement;
+  assert.match(other.querySelector('.card-war').textContent, /^Switching keeps the war: you fight it from the Hegemony's end, where the line stands at the middle\.$/, 'the switch says what it does to the war');
+  assert.equal(card.querySelector('.card-war'), null, 'the side you fly for says nothing of it');
 });
 
 /** A dock with a gunship owned besides the Wayfarer (the hangar's selected ship), open mid-run on the Loadout tab flying `ship`. */

@@ -130,8 +130,17 @@ const pickWeighted = (rng, weights) => {
   return weights[weights.length - 1][0];
 };
 
-/** A record with nothing in it: runs flown, kills, times downed, and with you (kills of you, times you downed them). */
-const newRecord = () => ({ runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0 } });
+/**
+ * A record with nothing in it: runs flown, kills, times downed, and with you: kills of you, times you downed them, and
+ * the runs they launched on your wing as a squadron mate (`wing`), which they remember once you fly for the other side.
+ */
+const newRecord = () => ({ runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0, wing: 0 } });
+
+/**
+ * Whether pilot `p` has a history with you: they downed you, you downed them, or they flew on your wing. One of the
+ * side you fight with a history is a rival of yours (campaign.js castFor), and one lost with it is notable.
+ */
+export const hasHistory = (p) => p.record.you.kills + p.record.you.downed + p.record.you.wing > 0;
 
 /**
  * A fresh pilot from `seed` for `side`, with `id` and `xp`: a name not in `taken` (names in use or remembered) and a
@@ -211,7 +220,7 @@ export const RECOVERY_MAX = 3;
  * A saved pilot of `side`, repaired field by field, or null with no id, no name or callsign, or no kit role: its seed
  * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
  * (else the role's first), its experience whole, its runs out recovering whole and at most RECOVERY_MAX, its record
- * whole numbers.
+ * whole numbers (the runs on your wing 0 for a save from before they were kept).
  */
 export function mergePilot(saved, side) {
   if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
@@ -224,7 +233,7 @@ export function mergePilot(saved, side) {
     habit: habitsFor(saved.role).includes(saved.habit) ? saved.habit : habitsFor(saved.role)[0],
     traits: Object.fromEntries(TRAIT_IDS.map((k) => [k, typeof t[k] === 'number' && Number.isFinite(t[k]) ? Math.max(0, Math.min(1, t[k])) : 0.4])),
     xp: whole(saved.xp), out: Math.min(RECOVERY_MAX, whole(saved.out)),
-    record: { runs: whole(r.runs), kills: whole(r.kills), downed: whole(r.downed), you: { kills: whole(you.kills), downed: whole(you.downed) } },
+    record: { runs: whole(r.runs), kills: whole(r.kills), downed: whole(r.downed), you: { kills: whole(you.kills), downed: whole(you.downed), wing: whole(you.wing) } },
   };
 }
 
@@ -295,6 +304,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  * `taken`. `perks` are the flown side's rank perks (ranks.js): `recovery` comes off its pilots' recovery (never under a
  * run) and `rookies` is the tier its rookies arrive at. In order, for each side:
  * - a pilot recovering counts down a run, and flies none;
+ * - each mate of yours who launched with the run (not recovering) counts a run on your wing (`record.you.wing`);
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives), a survivor out
  *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
@@ -324,11 +334,12 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         return;
       }
       gone.add(p.id);
-      dead.push({ name: fullName(p), callsign: p.callsign, side: s, notable: tierOf(p.xp) === 'veteran' || p.record.you.kills + p.record.you.downed > 0 });
+      dead.push({ name: fullName(p), callsign: p.callsign, side: s, notable: tierOf(p.xp) === 'veteran' || hasHistory(p) });
       say(p, 'killed');
     };
     for (const p of roster) {
       const mate = s === side && flew.has(p.id) && squadron.includes(p.id); // flew with you: their fate is the sectors'
+      if (mate) p.record.you.wing++;
       const m = s === rival || mate ? met[p.id] : undefined;
       if (m) {
         flew.add(p.id);

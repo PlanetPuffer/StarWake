@@ -8,6 +8,8 @@ import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
 import { SIDES, SIDE_IDS, standingRank, standingText } from '../sim/sides.js';
 import { RANKS, comingWith } from '../sim/ranks.js';
+import { lineFor } from '../sim/campaign.js';
+import { lineText } from './warmodel.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -33,15 +35,33 @@ function ladderOf(progress, id) {
   }));
 }
 
+/** Callsigns in words: `KITE`, `KITE and ORCA`, `KITE, ORCA and LARK`. */
+const listText = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
 /**
- * A side's card: how it fights, its refit (`effect`), your standing with it (`standing`) and its ladder (`ranks`, see
- * ladderOf); the side you fly for says so, and any other is a free switch (`action` 'side').
+ * What switching to side `id` does to the war (the war design, §5), or null when it does nothing: flying for one side
+ * at war, the other's card says the war goes on from its end of the line, where the line stands for it, and which of
+ * your pilots who flew on your wing (pilots.js `record.you.wing`) will fly against you.
+ */
+function switchLine(progress, id) {
+  const c = progress.war.campaign, to = lineFor(c, id);
+  if (id === progress.side || to === null || lineFor(c, progress.side) === null) return null;
+  const stands = to === 0 ? lineText(0) : `at ${lineText(to)}`;
+  const mates = c.rosters[progress.side].filter((p) => p.record.you.wing > 0).map((p) => p.callsign);
+  const against = mates.length > 0 ? ` ${listText(mates)}, who flew with you, will fly against you.` : '';
+  return `Switching keeps the war: you fight it from the ${SIDES[id].short}'s end, where the line stands ${stands}.${against}`;
+}
+
+/**
+ * A side's card: how it fights, its refit (`effect`), your standing with it (`standing`), its ladder (`ranks`, see
+ * ladderOf) and what switching to it does to the war (`war`, see switchLine); the side you fly for says so, and any
+ * other is a free switch (`action` 'side').
  */
 function sideCard(progress, id) {
   const chosen = progress.side === id;
   return {
     key: `side:${id}`, name: SIDES[id].name, blurb: SIDES[id].fights, effect: SIDES[id].refitLine, standing: standingText(standingOf(progress, id)),
-    ranks: ladderOf(progress, id),
+    ranks: ladderOf(progress, id), war: switchLine(progress, id),
     level: null, maxLevel: null, owned: chosen, chosen, purchase: null, price: null, affordable: false,
     action: chosen ? null : 'side', label: chosen ? 'Flying for' : 'Fly for',
   };
