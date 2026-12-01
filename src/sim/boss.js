@@ -371,7 +371,9 @@ export function shipHit(ship, p0, p1, pad, scale) {
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
   const grow = pad * SQRT3;
-  for (const leaf of clustersOf(h).leaves) {
+  const { leaves } = clustersOf(h);
+  work.solids += leaves.length;
+  for (const leaf of leaves) {
     if (segmentSphereHit(_a, _b, leaf.center, leaf.radius + grow + CLUSTER_SLACK) === null) continue; // nowhere near these
     work.solids += leaf.solids.length;
     for (const s of leaf.solids) {

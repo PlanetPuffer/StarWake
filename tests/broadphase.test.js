@@ -1,0 +1,115 @@
+// The broad phases the fleet battle performance pass added (see docs/superpowers/specs/2026-11-26-fleet-battles-design.md
+// "Built: the performance pass"): shots against their foes by chunks (src/sim/broadphase.js), and a hull's solids by
+// clusters (boss.js clustersOf). Each must find exactly what testing every ship, or every solid, finds.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { CHUNK_MOST, eachMet, shotChunks } from '../src/sim/broadphase.js';
+import { CLUSTER_MOST, clustersOf, hullOf, nearHull, shipHit, toLocal } from '../src/sim/boss.js';
+import { solidEntry, solidOut } from '../src/sim/solids.js';
+import { hullAvoidance } from '../src/sim/capital.js';
+import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
+
+const point = (rng, r) => new Vector3(rng.range(-r, r), rng.range(-r, r), rng.range(-r, r));
+
+/** A capital-like ship of `plan`'s hull at `position`, turned by `turn`. */
+const hulled = (plan, position = new Vector3(), turn = new Quaternion()) => ({ alive: true, radius: 0, hull: hullOf(plan), flight: { position, quaternion: turn, velocity: new Vector3() } });
+
+test('shots meet the foes a chunked list holds exactly as testing every one does, in order, the dead passed over', () => {
+  const rng = createRng(11).fork('broadphase');
+  for (let round = 0; round < 40; round++) {
+    // A capital's parts clustered round it, a few fighters out and about, a hull among them and the odd dead one.
+    const host = point(rng, 600), ships = [];
+    for (let i = 0; i < 50; i++) ships.push({ alive: rng.chance(0.9), radius: rng.range(4, 18), hull: null, flight: { position: point(rng, 450).add(host) } });
+    ships.splice(20, 0, hulled(MERIDIAN, host.clone(), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rng.range(0, 6))));
+    for (let i = 0; i < 12; i++) ships.push({ alive: true, radius: rng.range(4, 10), hull: null, flight: { position: point(rng, 1500) } });
+    const loose = () => ({ alive: rng.chance(0.9), radius: rng.range(4, 10), hull: null, flight: { position: point(rng, 450).add(host) } });
+    const takes = ships.map(() => rng.chance(0.8)), before = [loose(), loose()], after = [loose(), loose()]; // round the host, as a turned wingman fights
+    const foes = { before, ships, chunks: shotChunks(ships), takes, after };
+    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && ships.slice(c.start, c.end).every((s) => !s.hull)), 'chunks of spheres, no more than CHUNK_MOST');
+    for (let k = 0; k < 60; k++) {
+      const p0 = rng.chance(0.5) ? point(rng, 500).add(host) : point(rng, 1500), p1 = p0.clone().add(point(rng, rng.chance(0.2) ? 400 : 20));
+      const pad = rng.range(0.3, 3), scale = rng.pick([0.9, 1]), stopAfter = rng.int(1, 3);
+      const found = [];
+      eachMet(foes, p0, p1, pad, scale, (ship, t) => found.push([ship, t]) >= stopAfter);
+      const all = [...before, ...ships.filter((s, i) => takes[i]), ...after].filter((s) => s.alive)
+        .map((s) => [s, shipHit(s, p0, p1, pad, scale)]).filter(([, t]) => t !== null).slice(0, stopAfter);
+      assert.deepEqual(found, all);
+    }
+  }
+});
+
+test(`a hull's clusters (no more than ${CLUSTER_MOST} solids each) hold every solid once, and a path meets the hull where testing every solid finds`, () => {
+  const rng = createRng(12).fork('clusters');
+  for (const plan of [MERIDIAN, BASTION]) {
+    const ship = hulled(plan, point(rng, 300), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6)));
+    const { leaves, of } = clustersOf(ship.hull);
+    assert.ok(leaves.every((l) => l.solids.length <= CLUSTER_MOST && l.solids.every((s) => l.center.distanceTo(s.center) + s.extent <= l.radius + 1e-9)), 'each held in its sphere');
+    assert.deepEqual(ship.hull.solids.map((s, i) => leaves[of[i]].solids.includes(s)), ship.hull.solids.map(() => true));
+    assert.equal(leaves.reduce((n, l) => n + l.solids.length, 0), ship.hull.solids.length);
+    const a = new Vector3(), b = new Vector3();
+    for (let k = 0; k < 3000; k++) {
+      const p0 = point(rng, 600).add(ship.flight.position), p1 = p0.clone().add(point(rng, rng.chance(0.5) ? 500 : 15)), pad = rng.range(0, 30);
+      toLocal(ship, p0, a);
+      toLocal(ship, p1, b);
+      let every = null;
+      for (const s of ship.hull.solids) {
+        const t = solidEntry(s, a, b, pad);
+        if (t !== null && (every === null || t < every)) every = t;
+      }
+      assert.equal(shipHit(ship, p0, p1, pad, 1), every);
+    }
+  }
+});
+
+test('a hull made again after its solids change (a door) is clustered afresh', () => {
+  const ship = hulled(MERIDIAN);
+  const before = clustersOf(ship.hull);
+  const door = ship.hull.solids.pop();
+  ship.hull.clusters = null; // as capitaldoors.js does
+  assert.notEqual(clustersOf(ship.hull), before);
+  assert.ok(clustersOf(ship.hull).leaves.every((l) => !l.solids.includes(door)));
+});
+
+test("a fighter's push off a capital's hull, by its clusters, is what feeling every solid gives, to the last bit", () => {
+  const rng = createRng(13).fork('avoid');
+  for (const plan of [MERIDIAN, BASTION]) {
+    const cap = hulled(plan, point(rng, 200), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6)));
+    let felt = 0;
+    for (let k = 0; k < 2000; k++) {
+      const ship = { radius: rng.range(3, 12), flight: { position: point(rng, 650).add(cap.flight.position), velocity: point(rng, 200), quaternion: new Quaternion() } };
+      const got = hullAvoidance(ship, cap, 2, 14, 300, new Vector3());
+      const want = everySolid(ship, cap, 2, 14, 300, new Vector3());
+      assert.deepEqual(got.toArray(), want.toArray());
+      if (want.lengthSq() > 0) felt++;
+    }
+    assert.ok(felt > 100, `some paths felt the hull: ${felt}`);
+  }
+});
+
+/** capital.js hullAvoidance as it was before its clusters: every solid felt at every point (its AVOID_MOST is 12). */
+function everySolid(ship, cap, lookahead, margin, strength, out) {
+  const pos = ship.flight.position, vel = ship.flight.velocity, speed = vel.length(), reach = ship.radius + margin;
+  const end = vel.clone().multiplyScalar(lookahead).add(pos);
+  if (shipHit(cap, pos, end, reach, 1) === null) return out;
+  const dir = vel.clone().divideScalar(speed), gaps = Math.min(12 - 1, Math.ceil((speed * lookahead) / reach));
+  const at = new Vector3(), local = new Vector3(), n = new Vector3();
+  for (let k = 0; k <= gaps; k++) {
+    const t = k / gaps;
+    at.copy(vel).multiplyScalar(t * lookahead).add(pos);
+    if (!nearHull(cap, at, reach)) continue;
+    toLocal(cap, at, local);
+    for (const s of cap.hull.solids) {
+      if (local.distanceTo(s.center) >= reach + s.extent) continue;
+      const gap = solidOut(s, local, n);
+      if (gap >= reach) continue;
+      n.applyQuaternion(cap.flight.quaternion);
+      n.addScaledVector(dir, -n.dot(dir));
+      if (n.lengthSq() < 1e-6) n.set(0, 1, 0).applyQuaternion(ship.flight.quaternion);
+      out.addScaledVector(n.normalize(), (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength);
+    }
+  }
+  return out;
+}
+

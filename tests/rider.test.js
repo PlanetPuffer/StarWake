@@ -325,6 +325,26 @@ test('your fire hurts a turned wingman, a kill scores nothing; killing its rider
   assert.equal(ofType(ev2, 'wingDown')[0]?.callsign, w2.callsign, 'its loss is told as any wingman\'s');
 });
 
+test('a turned wingman freed by a bolt is yours again for the same step\'s missiles: they pass through it', () => {
+  const sim = field({ side: 'compact' });
+  across(sim, []);
+  const [w] = landed(sim.callWing({}));
+  const held = [[w, FAR, 0]];
+  across(sim, held);
+  w.dmg.hull = w.dmg.hullMax = 2000;
+  const rider = facingAcross(ahead(sim, 'rider', FAR - 15));
+  run(sim, LIMP_TIME + 0.5, () => across(sim, held));
+  assert.equal(w.side, 'bloom');
+  const before = w.dmg.hull + w.dmg.shield;
+  strike(sim, rider, 1000); // the bolts collide first in a step: this frees the wingman
+  const dir = w.flight.position.clone().sub(rider.flight.position).normalize();
+  sim.ordnance.spawn({ kind: 'missile', pos: w.flight.position.clone().addScaledVector(dir, w.radius + 3), vel: dir.multiplyScalar(-600), damage: 50, life: 0.1, owner: 'player' });
+  run(sim, DT, () => across(sim, held));
+  assert.equal(rider.alive, false);
+  assert.equal(w.side, 'compact');
+  assert.equal(w.dmg.hull + w.dmg.shield, before, 'the missile passed through your own wingman');
+});
+
 test('a wingman held for good becomes a fusion of your side, lost to the Bloom, and scores as one', () => {
   const sim = field({ side: 'hegemony', raiders: 'compact' });
   across(sim, []);

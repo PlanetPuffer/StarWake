@@ -117,7 +117,7 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
       _nearLeaf[c] = _local.distanceTo(leaves[c].center) < reach + leaves[c].radius + CLUSTER_SLACK; // within a reach of its cluster's sphere
       if (_nearLeaf[c]) near += leaves[c].solids.length;
     }
-    work.solids += near;
+    work.solids += leaves.length + near;
     for (let i = 0; i < solids.length; i++) { // in the hull's order, as the pushes add up
       const s = solids[i];
       if (!_nearLeaf[of[i]] || _local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach

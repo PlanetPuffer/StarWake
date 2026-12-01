@@ -779,7 +779,7 @@ const takesQuarry = (ship) => QUARRY_SET.has(ship.role) || hunts(ship);
  */
 export function sideQuarry(ship, sim) {
   const d = sim.decoy;
-  if (d?.alive && QUARRY_ROLES.includes(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
+  if (d?.alive && QUARRY_SET.has(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
   const q = hold(ship)?.quarry;
   return q && q !== sim.player && q.alive && !q.hidden ? q : null;
 }
@@ -1534,7 +1534,9 @@ function lance(ship, sim, dt, pattern) {
  */
 function turret(ship, sim, dt) {
   if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
-  const t = quarry(ship, sim);
+  const w = sideQuarry(ship, sim);
+  if (!w && !comesForYou(ship, sim)) return HOLD; // your side's with no quarry: nothing it may aim at (see quarry, visible)
+  const t = w ? w.flight : target(sim);
   return sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
 }
 
@@ -2152,10 +2154,9 @@ const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CON
  * than `minDot` along `up` (the cosine of the widest angle from up it fires at).
  */
 function sights(ship, sim, up, range, minDot, t = target(sim)) {
-  if (!visible(sim, ship)) return false;
   _rel.copy(t.position).sub(ship.flight.position);
   const d = _rel.length();
-  return d <= range && _rel.dot(up) > minDot * d;
+  return d <= range && _rel.dot(up) > minDot * d && visible(sim, ship); // the sight line first: a capital's turrets have dozens
 }
 
 const _left = []; // track's angle left on each mount, this step
