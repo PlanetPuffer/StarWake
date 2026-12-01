@@ -2,11 +2,10 @@
 // space) warps in with its escort at one edge of the sector, crosses it to a warp point at the far side and charges its
 // jump there. You have until it jumps to destroy it. Won when it is destroyed; lost when it jumps, its escort staying to
 // be destroyed. All or nothing. This module is pure: it plans the sector from its own stream and holds the clock's and
-// the route's numbers; the courier's are its role's (ai.js ROLE_STATS.courier), the world flies it, its escort and its
+// the route's numbers; the courier's own are its role's (ai.js ROLE_STATS.courier), the world flies it, its escort and its
 // rearguard (see world.js), and the frame settles it (objectives.js).
 import { planWaves } from './run.js';
 import { objectiveSizing } from './objectives.js';
-import { ROLE_STATS } from './ai.js';
 
 /** The courier's route runs through the arena's middle, this long: from where it warps in to its warp point. */
 export const ROUTE_LENGTH = 2400;
@@ -20,8 +19,8 @@ export const START_OFF = 450;
  * point a good while before (its route at its speed) and charges there, so the clock, not its flight, decides.
  */
 export const INTERCEPT_TIME = 75;
-/** Within this of its warp point the courier holds there, charging its jump (see ai.js courier). */
-export const WARP_HOLD = ROLE_STATS.courier.hold;
+/** Within this of its warp point the courier is holding there, charging its jump (see ai.js courier, world.js directIntercept). */
+export const WARP_HOLD = 30;
 /**
  * The attacks: one for each of the sector's waves, sized as its space's sizing says (see objectives.js
  * objectiveSizing). The first is the courier's escort, out with it as it warps in, its darts flying guard on it; the

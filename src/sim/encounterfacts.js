@@ -23,7 +23,7 @@ import { DOOR_HOLD } from './capitaldoors.js';
 import { SIDES, ownSide } from './sides.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
-import { MIX_FROM } from './sectormix.js';
+import { OBJECTIVE_FROM } from './objectives.js';
 import { INTERCEPT_TIME } from './intercept.js';
 
 /** A count as the prose writes it. */
@@ -364,7 +364,7 @@ function foundOf(id, section) {
     return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
   }
   if (section === 'Ground') return groundPlaces(id);
-  if (id === 'courier') return { from: MIX_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or its borders, the side holding it's", "In open space, a rogue's"] };
+  if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
     return { from: REAVER_FROM, places: [`With a rogue raid: ${shareWords(REAVER_OPEN_ODDS)} of open space's raids, ${shareWords(REAVER_ODDS)} of the rest`, 'The whole raid: it and its two escorts, in place of the plain rogues'] };
   }

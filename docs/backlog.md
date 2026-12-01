@@ -1333,4 +1333,10 @@ it), and add new deferred findings here in the PR that defers them.
 - **Named pilots never fly an intercept's escort or rearguard**, as with escort and defend (planned by
   `intercept.js planIntercept`, not seated). A rival ace flying the courier's guard is the war design's call.
 - **Objectives are still not weighted by the front line** (see PR 2's note): intercept has a flat share too.
+- **"Never unwinnable" checks each stock ship reaches the courier, not that it kills it** (`tests/intercept.test.js`,
+  from the review): the kill is measured by the harness's kill time (within its band for a stock ship) and the chase
+  stand-in (the Wayfarer, half the model's damage). A sim check of each of the six stock ships killing it under its
+  mines would close the gap.
+- **The HUD reads `ARRIVING` for an intercept's first 3 s** (ARRIVE_TIME), its clock already running, as a defend's
+  does (from the review). Show the clock from the first step if the owner wants it.
 - **The intercept card's icon is still the convoy's vee** (`route.js ICONS.objective`), as the defend card's.

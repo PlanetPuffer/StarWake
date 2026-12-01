@@ -105,10 +105,10 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 20, pitchRate: 1.5, yawRate: 1.4, rollRate: 2.0, alignRate: 2.5 },
   },
   // An intercept's courier (see intercept.js): built to run, not to fight. It carries no guns; it flies for its warp
-  // point (its `bound`, set by the world), holding within `hold` of it as it charges its jump, and drops a mine astern
+  // point (its `bound`, set by the world), slowing onto it to hold there as it charges its jump, and drops a mine astern
   // every `mines.gap` while you are within `mines.reach` of it. A light hull for a ship, a good shield.
   courier: {
-    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, hold: 30, mines: Object.freeze({ reach: 350, gap: 2.5 }),
+    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, mines: Object.freeze({ reach: 350, gap: 2.5 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 0, accel: 30, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
   },
   frigate: {

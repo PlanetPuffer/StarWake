@@ -15,7 +15,7 @@ import {
 } from '../src/sim/intercept.js';
 import { DEDUCTION, OBJECTIVES, objectiveBonus, objectiveSizing } from '../src/sim/objectives.js';
 import { ESCORT_REACH, ROLE_STATS, pickQuarry, rideable } from '../src/sim/ai.js';
-import { huntable } from '../src/sim/wing.js';
+import { huntable, yoursToTake } from '../src/sim/wing.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -44,6 +44,13 @@ const courierOf = (sim) => sim.enemies.find((e) => e.role === 'courier') ?? null
 /** Your controls parked out of the fight: far above the arena, still, nothing pressed. */
 function idle(sim) {
   sim.player.flight.position.set(0, 1500, 0);
+  sim.player.flight.velocity.set(0, 0, 0);
+  return controls(sim);
+}
+
+/** Your controls parked at `home` (where you started, off the courier's line, your wing beside you): still, nothing pressed. */
+function idleAt(sim, home) {
+  sim.player.flight.position.copy(home);
   sim.player.flight.velocity.set(0, 0, 0);
   return controls(sim);
 }
@@ -233,6 +240,23 @@ test("its escort's darts fly guard on the courier until you come near it, as a R
   assert.ok(guarded > 0, 'some escorts hold darts');
 });
 
+test("a hit on the courier breaks its escort's darts off after you, for good, as a hit on a Reaver does", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = interceptSim({ seed, number: 6 });
+    run(sim, 4, () => idle(sim));
+    const c = courierOf(sim);
+    const darts = sim.enemies.filter((e) => e.alive && e.ai?.guard === c);
+    if (darts.length === 0) continue;
+    strike(sim, c, 1, () => idle(sim)); // a scratch, from you
+    for (const e of darts) {
+      assert.equal(e.ai.guard, null, `seed ${seed}: off its guard`);
+      assert.equal(e.ai.quarry, sim.player, 'after you');
+    }
+    return;
+  }
+  assert.fail('no escort held darts');
+});
+
 test('the courier is fenced: no other side takes it as a quarry or hurts it, so no rival catches it for you', () => {
   const sim = interceptSim({ side: 'hegemony', slot: 'border', number: 9, seed: 4 });
   run(sim, 3, () => idle(sim));
@@ -256,6 +280,23 @@ test("the wing flies with you and never chases the courier on its own: it is the
     sim.player.target = c;
     assert.equal(huntable(w, c, sim), true, 'but as your target');
     sim.player.target = null;
+  }
+  assert.equal(yoursToTake(c), true, "a called strike's fighters and a formation wingman's snap shots pass it by too (see wing.js strikeFoe, crossing)");
+});
+
+test("a called strike's fighters, with no target of yours, go for the nearest fair enemy but never the courier", () => {
+  const sim = interceptSim({ seed: 6, wing: WING });
+  run(sim, 3, () => idle(sim));
+  const c = courierOf(sim);
+  for (const e of sim.enemies) if (e !== c) e.alive = false; // the courier the only enemy out
+  const w = sim.wing[0];
+  w.job = 'strike'; // as a Talons call's fighter (see abilities.js)
+  sim.player.flight.position.copy(c.flight.position).add(new Vector3(0, 40, 0)); // nearest you
+  for (let i = 0; i < 30; i++) {
+    sim.player.target = null;
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    assert.notEqual(w.mind.foe, c, 'it leaves the courier to you');
   }
 });
 
@@ -284,12 +325,14 @@ const RUNS = ['compact', 'hegemony'].flatMap((side) => ['rival1', 'open', 'borde
 const IDLE_RUNS = RUNS.filter((r) => r.seed === 1);
 
 /**
- * Fly `sim`'s intercept to its decision with you idle out of the fight, or, with `hunter` (a pilot from curvekit.js),
+ * Fly `sim`'s intercept to its decision with you idle where you started (its line passing START_OFF off you, your wing
+ * beside you), or, with `hunter` (a pilot from curvekit.js),
  * going after the courier (see chase): every HUNT_TICK while you are within HUNT_RANGE of it, it takes the pilot's
  * model damage per second times HUNT_SHARE (on target that share of the time), in its kind. Returns `{ won, at }`:
  * whether it was won, and when (seconds into the sector) it was decided.
  */
 function flyIntercept(sim, hunter = null) {
+  const home = sim.player.flight.position.clone();
   let next = HUNT_TICK;
   for (let i = 0; i < 60 * (INTERCEPT_TIME + 2) && !sim.mission.done; i++) {
     const c = courierOf(sim);
@@ -303,7 +346,7 @@ function flyIntercept(sim, hunter = null) {
         });
       }
     }
-    sim.step(DT, hunter ? chase(sim) : idle(sim));
+    sim.step(DT, hunter ? chase(sim) : idleAt(sim, home));
     sim.drainEvents();
   }
   return { won: sim.mission.won === true, at: sim.mission.elapsed };

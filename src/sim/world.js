@@ -3303,8 +3303,8 @@ export function createSim({
   const shipsHere = () => [player, ...sim.wing, ...sim.freighters, ...(sim.station ? [sim.station] : NONE), ...sim.enemies];
 
   /**
-   * `reaver` is hurt by `by` (see destroy) with a shot from ship `source` (its id; -1: none): its escorts still guarding
-   * it break off after whoever that was (the player, a wingman, the freighter, the station or another side's ship), held on them as
+   * `reaver` (a Reaver, or an intercept's courier: a ship with `escorts`) is hurt by `by` (see destroy) with a shot from
+   * ship `source` (its id; -1: none): its escorts still guarding it break off after whoever that was (the player, a wingman, the freighter, the station or another side's ship), held on them as
    * their quarry while they live (see ai.js stepQuarry). Nothing of its own side.
    */
   function breakOff(reaver, by, source) {
@@ -7494,6 +7494,7 @@ export function createSim({
     const c = addEnemy('courier', at, lookRotation(at, r.end, new Quaternion()), interception.look, { fenced: true });
     c.bound = r.end;
     c.flight.throttle = 1;
+    c.escorts = []; // its escort's darts, once out (see directIntercept)
     sim.courier = c;
     warpIn(c);
     emit({ type: 'courierArrive', id: c.id, pos: at.clone() });
@@ -7541,6 +7542,7 @@ export function createSim({
             e.ai.guard = c;
             e.ai.flank = flank;
             flank = -flank;
+            c.escorts.push(e); // a hit on it breaks them off (see breakOff)
           }
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in by the courier
         }
@@ -7556,8 +7558,8 @@ export function createSim({
   }
 
   /**
-   * Where an intercept's attack from `from` comes in: its escort beside the courier, off its flank, ATTACK_SPREAD
-   * either way; its rearguard REAR_BEHIND behind it on its line, swung up to ATTACK_SPREAD across. Each try steps
+   * Where an intercept's attack from `from` comes in: its escort ESCORT_SPAWN × 2 behind the courier on its line, its
+   * rearguard REAR_BEHIND behind it, each swung up to ATTACK_SPREAD across. Each try steps
    * ATTACK_STEP in toward the courier (so a spot never lies further out of the arena than the courier is), facing
    * along its route. Null when nowhere tried is clear, or the courier is gone (the group waits for the next try).
    */

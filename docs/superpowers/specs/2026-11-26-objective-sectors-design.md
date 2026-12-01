@@ -515,7 +515,10 @@ marked.
 - **The courier** (`ai.js ROLE_STATS.courier`, `sidekits.js courierFrame`). An original design, a shared raider role
   in every kit: a long sealed hull with an eye forward, three dark cargo canisters racked down each flank, a tower
   aft, two mirrored pairs of engines and a jump ring astern; no guns. Light class, hull 150 and shield 90, top speed
-  55, turning as a light ship. It flies for its warp point and holds there (within `hold` 30) charging. While you are
+  55, turning as a light ship. *(Ruling: "fast" is read as the clock, not its speed. It is slower than any fighter of
+  yours, so a pilot who goes after it always catches it, and the 75 s decide; tougher than a frigate, so catching it
+  is not the end of the fight. Its mines are its only arms.)* It flies for its warp point and holds there (within
+  `WARP_HOLD` 30) charging. While you are
   within 350 it drops a mine astern every 2.5 s (the minelayer's mine). It is fenced *(ruling)*: no other side takes
   it as a quarry or hurts it, so no rival catches it for you, and it never wakes in a border. Its kill pays as a
   ship's (400). The Encounters tab has its page (51 encounters).
@@ -526,7 +529,8 @@ marked.
   reaches its warp point well before and charges there, so the clock decides, not its flight.
 - **The attacks.** One a wave of the sector (`planWaves` with no environment, no twist and no rogue raid, from the
   sector seed's `courier` fork). The first is its escort, out with it as it warps in, `ESCORT_SPAWN` × 2 behind it;
-  its darts fly guard on it (as a Reaver's escorts do) until you come near it, then break off at you. The rest are its
+  its darts fly guard on it (as a Reaver's escorts do) until you come near it, then break off at you; a hit on the
+  courier breaks them off after whoever made it, for good, as a hit on a Reaver does (`world.js breakOff`). The rest are its
   rearguard, evenly from `REAR_FIRST` 15 s to `REAR_LAST` 60% of the clock, `REAR_BEHIND` 300 behind it on its line,
   each try stepped toward the courier until clear. They wait for room on the field as a wave's groups do; once the
   courier is down or gone no more come.
@@ -535,8 +539,9 @@ marked.
   rule (the escort stays, no bonus, kill pay halved). The first result stands: a jump after a kill, or a kill after a
   jump, never happens. The debug skip destroys it unscored and razes the attackers.
 - **The wing** *(ruling)*. At a plain sector's odds (`wingOdds` 0.3/0.7), at most two. It flies with you, not on
-  guard: it takes the courier only as your target (`wing.js huntable` treats it as a bounty's ace), so allies never
-  catch it for you.
+  guard: the courier is yours to take as a bounty's ace is (`wing.js yoursToTake`): a wingman hunts it only as your
+  target or when it is shot at, and a called strike's fighters and a formation wingman's snap shots pass it by, so
+  allies never catch it for you (*from the review*: the strike and the snap shots had passed by only an ace).
 - **The sizing, by kind of space** *(ruling, tuned on the harness)*. Rival space: weight 1.04 of a solo sector's
   waves, field room −3; a border: 1, room 4; open space: 1.16, room −3. With a wing, `wingField` 4 more room and a
   new per-space `wingWeight` (rival and open space 0.88; a border none, so 1) on the weight, on top of a squadron of

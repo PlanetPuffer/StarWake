@@ -642,14 +642,13 @@ const canWake = (role) => !ROLE_STATS[role].creature && (SIDE_ROLES.has(role) ||
 /**
  * The claims in a sector's planned waves `plan` (its raiders flying for `raiders`): for each wave, `[{ role, count,
  * host }]`, the sector's first WAKE_CAP ships that can wake, wave by wave and group by group, each to rise as a fusion
- * of its `host`, the side that built it (a fusion's own host). A fenced ship (an intercept's courier) never wakes.
+ * of its `host`, the side that built it (a fusion's own host).
  */
 function claimsOf(plan, raiders) {
   let left = WAKE_CAP;
   return plan.map((groups) => {
     const claimed = [];
     for (const g of groups) {
-      if (g.fenced) continue;
       for (const [role, n] of shipsOf(g)) {
         if (left <= 0 || !canWake(role)) continue;
         const count = Math.min(n, left);
