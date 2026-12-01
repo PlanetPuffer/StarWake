@@ -88,7 +88,7 @@ const DEBUG_KEYS = [
   ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
   ['Shift+F', "Spawn a skimmer shoal ahead: the Bloom's own fighters"],
   ['Shift+E', 'Spawn a rider ahead, with a gunboat of the raiders beyond it for it to take (it rides you if it reaches you first)'],
-  ['Shift+K', "Wreck a gunboat and a dart of the raiders ahead for the Bloom, wherever you are: their growth creeps over the wrecks for 6 s, then they rise as fusions unless you shoot it first"],
+  ['Shift+K', "Wreck a gunboat and a dart of the raiders ahead for the Bloom, anywhere in space: their growth creeps over the wrecks for 6 s, then they rise as fusions unless you shoot it first"],
   ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
   ['Shift+U', "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)"],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],

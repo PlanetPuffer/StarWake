@@ -531,22 +531,28 @@ and the fleet battle performance pass (#189). Numbers as above unless named here
   `growth`, which pays and drops nothing). Being a ship of `sim.enemies` gives it every weapon's hit path, the shots'
   broad phase, the aim assist and the edge arrows, and holds its wave open. Its look is one design, `growth`
   (`shipplan.js growthDesign`, `gen/fusion.js growthPlan`): a knot of flesh lumps, each crossed by a glowing vein,
-  sized to the wreck. It swells from 35% of its size to whole as it creeps, its veins beating faster as it nears rising
+  sized to the wreck. Where a small ship died it swells from 35% of its size to whole as it creeps; on a hulk from the
+  size of the hulk's chunk (so it shows over the wreck from the first); its veins beat faster as it nears rising
   (`render/actors.js LOOKS.husk`).
   - **A small ship's wreck** (its chunks stay visual): the husk stands where it died, `HUSK_SIZE` (1.2) of its radius.
-  - **A big ship's wreck** (missile frigates and up): the husk rides the wreck's largest hulk, `HUSK_OVER` (1.2) of
-    the hulk's sphere, so a shot meets the growth before the hulk. The hulk turns the Bloom's (`side`), so no Reaver
-    strips it while it creeps (`strippable`: flesh has nothing to bolt on). A big wreck whose every cell was kept a
-    chunk (born on a living ship) is claimed as a small one is. The hulk gone first (faded, crushed, eaten), the claim
-    dies with it. Shot away, the growth takes its hulk with it; risen, the hulk is gone too (the wreck rose).
+  - **A big ship's wreck** (missile frigates and up): the husk rides the wreck's largest hulk, `HUSK_OVER` (1.5) of
+    the hulk's sphere (past its chunk's tips, which reach `1 / HULK_FILL` of it), so the growth shows over the wreck
+    and a shot meets it before the hulk. The hulk turns the Bloom's (`side`), so no Reaver strips it while it creeps
+    (`strippable`: flesh has nothing to bolt on), and is `claimed`, so a crowd of wrecks' oldest-first fade
+    (`MAX_WRECK_HULKS`) passes it over. A big wreck whose every cell was kept a chunk (born on a living ship) is
+    claimed as a small one is. The hulk gone from under it first (crushed, eaten), the claim ends quietly (no blast,
+    no word) and gives its slot back, as a hulk stripped before its claim began does. Shot away, the growth takes its hulk with it; risen, the hulk is gone too (the wreck rose).
 - **When and where** (`wakesIn`): only where the Bloom is (`territory.js bloomIn`: its space, a border with it; a
   sector that merely has its field's creatures does not), only in space, and **only while a wave is fought** (the
   director's `wave`; `free`, a sandbox with no sector, counts as one endless wave). *(My call)* So nothing begins to
   wake in the arrival, a breather, **the boss stage (which comes only once the sector's last wave is down)**, a
   descent, a surface, a capital raid, a fleet battle or an escort. A claim and what rises from it are of the wave the
   ship died in (`wave`), so they hold that wave open: the last wave is down only once its claims have risen and been
-  killed or been shot away, and with the cap that is at most three more ships. A debug clearance (K, J) leaves
-  nothing to claim.
+  killed or been shot away, and with the cap that is at most three more ships. A claim noted on a wave's last kill
+  holds it too (the director counts the claims noted that step, which begin the next), so its growth begins and its
+  ship rises in that wave, never in a breather or the boss's stage (tested). A debug clearance (K, J) leaves nothing
+  to claim, a claim noted the step before included. *(My call)* A rammer that blows itself up on you is a ship that
+  died there: it can wake as any other.
 - **Who wakes** (`wakeAs`): an enemy of a shared raider role or a side-unique one (the Aegis, the Tether, the Reaver),
   and a wingman, as its called role (a side fighter's) or, flying a player ship, as a strafer (the role a fused
   wingman pays as, the rider's ruling). Never the player, the freighter, a creature, a boss or its parts, a capital or
@@ -556,13 +562,18 @@ and the fleet battle performance pass (#189). Numbers as above unless named here
 - **The numbers** *(my calls)*: `WAKE_TIME` 6 s of creep; `WAKE_HULL` 0.5, a woken ship rises at half the toughness
   its role has fused (`fusionStats`: its flesh `FLESH_SHARE` of it, healing, no shield); the growth is `HUSK_SHARE`
   (0.25) of that: a dart's 4 to 5 hull at sectors 7 to 12, a strafer's 12 to 15, a gunboat's 42 to 49 (one to five
-  pulse shots); `WAKE_CAP` 3 claims a sector, each counting whether it rises or is shot away (a stripped hulk gives
-  its slot back). The woken ships come outside the field's room (they rise where their wrecks are), so a sector's
+  pulse shots); `WAKE_CAP` 3 claims a sector, each counting whether it rises or is shot away (a hulk stripped
+  before its claim begins, or gone from under it, gives its slot back). The woken ships come outside the field's room (they rise where their wrecks are), so a sector's
   field can stand up to three over it.
 - **Rising** (`rise`): the husk and its hulk go, and a fusion of what died takes their place (`addEnemy` with its
   host, and its own hull and paint: the dead ship's plan, overgrown again; a wingman's paint is its host build's, not
-  your ally lights). No pilot, kit, elite, ace or bounty rings come back. Its erratic stream is its own, as every
-  fusion's.
+  your ally lights). No pilot, kit, elite or ace comes back, and its bounty rings are taken off (`sidekits.js
+  withoutBounty`: it carries no bounty now). A fusion that wakes is overgrown a second time, a heavier knot of flesh:
+  it has died once more. Its erratic stream is its own, as every fusion's.
+- **Determinism:** the claims draw only from forks of the dead ship's look (`growth`, `growth paint`), but what they
+  change moves later draws, as any ship's spawn or wreck does: a risen ship's AI state draws from the sim's stream
+  (`addEnemy`, as every spawn), and a husk shot to pieces breaks up from the wrecks' stream. A sector where nothing
+  wakes draws as it did.
 - **Named pilots** (#183): a named pilot's wreck wakes as the ship, not the pilot: the pilot's fate was settled when
   they were shot down (`downPilot`, the war's log, before the claim). The woken ship carries no `pilot`, callsign or
   kit (tested).
@@ -584,7 +595,7 @@ and the fleet battle performance pass (#189). Numbers as above unless named here
   says that where it holds space a ship that dies rises again as a fusion unless you shoot the glowing growth first.
   The husk is no encounter of its own.
 - **Debug:** `Shift+K` spawns a gunboat and a dart of the raiders ahead and wrecks both for the Bloom to claim,
-  wherever you are and past the cap (`sim.wakeWreck`).
+  anywhere in space (not on a surface) and past the cap (`sim.wakeWreck`).
 - **The harness** (`tests/curvekit.js`, `claimsOf`): where the Bloom is, each plan's first `WAKE_CAP` ships that can
   wake are claimed, wave by wave, group by group (so today all in its first wave). `WAKE_STOPPED` (0.5, the model's
   own assumption, a guess: the growth is marked, warned of and a few shots' work) of the claims are shot away,

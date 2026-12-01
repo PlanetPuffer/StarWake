@@ -7,7 +7,7 @@ import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
-import { SIDE_ROLES, buildersOf, planSideShip } from '../gen/sidekits.js';
+import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
@@ -1185,7 +1185,7 @@ export function createSim({
     updateBossPhase() {
       if (sim.boss) updatePhase(sim.boss);
     },
-    /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, wherever and whenever, past WAKE_CAP. */
+    /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
       forced = true;
       destroy(ship, null);
@@ -2942,7 +2942,9 @@ export function createSim({
    * skipped wave is: what an intake's carrier took comes back to no one (see spillHoard).
    */
   function raze(match) {
-    razing = true; // a debug clearance leaves nothing for the Bloom to claim
+    razing = true; // a debug clearance leaves nothing for the Bloom to claim, not even a claim noted the step before
+    sim.wakes -= claims.length;
+    claims.length = 0;
     do {
       for (const e of sim.enemies) if (e.alive && match(e)) destroy(forget(e), null);
       hatch();
@@ -3426,8 +3428,9 @@ export function createSim({
       cell.hulk = createHulk({ pos, vel, radius, life: HULK_LIFE[kind], side: ship.side });
       wreckHulks.push(cell.hulk);
     }
+    const fading = wreckHulks.filter((w) => !w.claimed); // a hulk the Bloom is claiming lasts its creep (see beginClaim)
     const over = wreckHulks.length - MAX_WRECK_HULKS;
-    for (let i = 0; i < over; i++) wreckHulks[i].life = Math.min(wreckHulks[i].life, HULK_FADE);
+    for (let i = 0; i < Math.min(over, fading.length); i++) fading[i].life = Math.min(fading[i].life, HULK_FADE);
     if (keep.length) rebuildObstacleGrid();
     return { quaternion: f.quaternion.clone(), velocity, cells };
   }
@@ -3437,7 +3440,8 @@ export function createSim({
   // growth, stands where it died (a small ship's, its chunks visual) or rides the largest hulk of its wreck (a big
   // ship's), creeping for WAKE_TIME; then the wreck rises as a fusion of what it was (rise). Shot away first (any
   // fire may), it is stopped, and the wreck under it goes with it (stopClaim). At most WAKE_CAP claims a sector
-  // (`sim.wakes`); a debug clearance (raze) leaves none, and the debug key's wreck (wakeWreck) is claimed anywhere.
+  // (`sim.wakes`); a debug clearance (raze) leaves none, and the debug key's wreck (wakeWreck) is claimed anywhere in
+  // space.
   const claims = []; // the claims noted this step, begun at the next stepClaims: { ship, as, hulk, pos, quaternion, wave }
   let razing = false, forced = false;
 
@@ -3455,8 +3459,9 @@ export function createSim({
   /**
    * Claim `c` begins: its husk spawns, the Bloom's, gunless and held in place, HUSK_SHARE of the toughness the wreck
    * would rise with. On a hulk it is HUSK_OVER the hulk's sphere (a shot meets the growth first) and the hulk is the
-   * Bloom's (flesh: no Reaver strips it); a hulk stripped or gone before the claim begins wakes nothing (its slot
-   * comes back).
+   * Bloom's (flesh: no Reaver strips it) and `claimed` (it outlasts a crowd of wrecks' fade, see breakUp); a hulk
+   * stripped or gone before the claim begins wakes nothing (its slot comes back). It rises without the bounty rings
+   * it wore: it carries no bounty now.
    */
   function beginClaim(c) {
     const { ship, as, hulk } = c;
@@ -3472,23 +3477,29 @@ export function createSim({
     const palette = pickPalette(createRng(look).fork('growth paint'), 'creature', 'husk');
     const h = makeShip('husk', plan, palette, ROLE_STATS.husk.flight, dmg, hulk ? hulk.pos.clone() : c.pos, c.quaternion, { side: 'bloom', class: 'creature' });
     // What it claims: the dead ship's id, the hulk it rides (or null), what it rises as, and its hull, paint and look.
-    h.claim = { of: ship.id, hulk, role: as.role, host: as.host, plan: ship.plan, palette: ship.wing ? null : ship.palette, look };
+    h.claim = { of: ship.id, hulk, role: as.role, host: as.host, plan: withoutBounty(ship.plan), palette: ship.wing ? null : ship.palette, look };
     Object.assign(h, { fusion: null, erratic: null, wave: c.wave, look, hidden: false, elite: false });
-    if (hulk) hulk.side = 'bloom';
+    if (hulk) Object.assign(hulk, { side: 'bloom', claimed: true });
     sim.enemies.push(h);
     emit({ type: 'spawn', ship: h });
     emit({ type: 'wakeClaim', id: h.id, of: ship.id, pos: h.flight.position.clone(), big: hulk !== null, callsign: ship.wing ? ship.callsign : null });
   }
 
-  /** The claims a step on: those noted begin, each husk rides its hulk (gone, the claim dies) and creeps, and rises at full. */
+  /**
+   * The claims a step on: those noted begin, each husk rides its hulk and creeps, and rises at full. A hulk gone from
+   * under its husk (crushed, eaten) wakes nothing: the husk goes quietly and its slot comes back, as a hulk stripped
+   * before its claim began gives its own.
+   */
   function stepClaims(dt) {
     for (const c of claims) beginClaim(c);
     claims.length = 0;
     for (const h of sim.enemies) {
       if (!h.alive || h.role !== 'husk') continue;
       const { hulk } = h.claim;
-      if (hulk && !hulk.alive) { // faded, crushed or eaten under it: nothing left to wake
-        destroy(h, null);
+      if (hulk && !hulk.alive) {
+        h.alive = false;
+        sim.wakes--;
+        emit({ type: 'despawn', id: h.id });
         continue;
       }
       if (hulk) {
@@ -7100,7 +7111,9 @@ export function createSim({
       if (next.count <= 0) queue.shift();
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
-    if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+    // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
+    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex) || claims.some((c) => c.wave === sim.waveIndex);
+    if (queue.length === 0 && !open) clearWave();
   }
 
   /**

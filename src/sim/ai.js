@@ -342,7 +342,7 @@ export const ROLE_STATS = {
   relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
   tender: { class: 'structure', big: true, hull: 60, shield: 10, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
   // The Bloom's growth creeping over a wreck it claims (the creature expansion, §1; see wake.js and the world's
-  // claimWreck): held where the wreck is (`moored`, so outside the field's room), gunless, its toughness set by the
+  // beginClaim): held where the wreck is (`moored`, so outside the field's room), gunless, its toughness set by the
   // wreck's (HUSK_SHARE); its `creep` runs 0 to 1, and at 1 the wreck rises. A `growth`: it pays and drops nothing.
   husk: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, creature: true, moored: true, growth: true, flight: FLIGHT_DEFAULTS },
 };

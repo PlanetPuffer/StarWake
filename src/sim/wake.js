@@ -2,7 +2,7 @@
 // Growth creeps over it (a `husk`, a creature of the Bloom's standing where the ship died, or riding the largest hulk
 // of a big ship's wreck) for WAKE_TIME, and the wreck rises as a fusion of the ship it was, at WAKE_HULL of its fused
 // toughness, unless the growth is shot away first. Capped at WAKE_CAP claims a sector, so a fight always ends. The
-// world does the claiming, the creeping and the rising (see world.js claimWreck and stepClaims); this is their rules.
+// world does the claiming, the creeping and the rising (see world.js noteClaim, beginClaim and stepClaims); this is their rules.
 import { ROLE_STATS } from './ai.js';
 import { SIDE_IDS, ownSide } from './sides.js';
 import { SIDE_ROLES } from '../gen/sidekits.js';
@@ -21,8 +21,11 @@ export const WAKE_SCORE = 0.25;
 export const HUSK_SHARE = 0.25;
 /** A husk on a small ship's wreck stands this many times the ship's radius: a knot of growth where it died. */
 export const HUSK_SIZE = 1.2;
-/** A husk on a hulk is this share bigger than the hulk's sphere, so a shot meets the growth before the hulk. */
-export const HUSK_OVER = 1.2;
+/**
+ * A husk on a hulk is this share bigger than the hulk's sphere: past the tips of its chunk (which reach 1 / HULK_FILL
+ * of it, see wreck.js), so the growth shows over the wreck and a shot meets it before the hulk.
+ */
+export const HUSK_OVER = 1.5;
 
 /** The sides a woken ship can have been built by: the playable two and the rogues. */
 const HOSTS = new Set([...SIDE_IDS, 'rogue']);

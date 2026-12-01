@@ -16,6 +16,8 @@ import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
+import { HULK_FILL } from '../sim/wreck.js';
+import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
@@ -36,7 +38,8 @@ const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
-const HUSK_FROM = 0.35; // the Bloom's growth on a wreck starts this share of its size, and swells to whole as it creeps
+const HUSK_FROM = 0.35; // the Bloom's growth where a small ship died starts this share of its size, and swells to whole as it creeps
+const HUSK_ON_HULK = 1 / (HULK_FILL * HUSK_OVER); // on a hulk it starts as big as the hulk's chunk, so it shows over it from the first
 
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
@@ -113,8 +116,8 @@ const LOOKS = {
     mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.25 + 0.1 * Math.sin(t * 3));
   },
   husk(ship, mesh, t) { // the Bloom's growth on a wreck swells as it creeps over it, its veins beating faster as it nears rising
-    const creep = ship.ai.creep;
-    mesh.scale.setScalar(HUSK_FROM + (1 - HUSK_FROM) * creep);
+    const creep = ship.ai.creep, from = ship.claim.hulk ? HUSK_ON_HULK : HUSK_FROM;
+    mesh.scale.setScalar(from + (1 - from) * creep);
     mesh.userData.setGlow(0.35 + 0.45 * creep + 0.2 * Math.sin(t * (3 + 12 * creep)));
   },
   spore(ship, mesh, t) {

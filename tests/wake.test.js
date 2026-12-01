@@ -15,6 +15,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
 import { DT, controls, landed, placeAhead, run } from './simkit.js';
 import { sideCopy } from '../src/sim/sides.js';
+import { HULK_FADE, MAX_WRECK_HULKS } from '../src/sim/wreck.js';
 import { dangerous, wakeText, wakingWrecks } from '../src/ui/hud.js';
 
 const BORDER = Object.freeze({ kind: 'border', sides: ['hegemony', 'bloom'] });
@@ -214,8 +215,14 @@ test('a woken ship pays WAKE_SCORE of its points and drops nothing, a rogue no b
   let paid = 0;
   for (let i = 0; i < 6; i++) {
     sim.wakes = 0; // each a sector's first
-    const r = risen(sim, 'dart', { side: 'rogue' });
+    const rogue = target(sim, 'dart', 200, 0, { side: 'rogue' });
+    assert.ok(rogue.plan.parts.some((p) => p.bounty), 'a rogue wears bounty rings');
+    kill(sim, rogue);
+    const rose = run(sim, WAKE_TIME + 0.2, () => controls(sim));
+    const r = sim.enemies.find((x) => x.id === ofType(rose, 'wakeRise')[0]?.id);
+    r.stun = 1000;
     assert.equal(r.fusion, 'rogue');
+    assert.ok(!r.plan.parts.some((p) => p.bounty), 'its bounty rings do not come back');
     const pickups = sim.pickups.length, bounty = sim.bounty;
     const events = kill(sim, r);
     const [k] = ofType(events, 'kill');
@@ -260,8 +267,10 @@ test("a named pilot's wreck wakes as the ship, not the pilot: the woken ship car
     const e = sim.enemies.find((x) => x.alive && x.pilot);
     for (const o of sim.enemies) if (o !== e) o.stun = 1000;
     const record = e.pilot;
-    kill(sim, e);
+    const died = kill(sim, e);
     assert.equal(e.alive, false);
+    assert.ok(ofType(died, 'pilotDown').some((x) => x.id === e.id), 'the pilot was downed as the ship fell');
+    assert.ok(sim.pilotLog[record.id].downed, "the war's log has their fate");
     const h = husks(sim).find((x) => x.claim.of === e.id);
     assert.ok(h, 'its wreck is claimed');
     const events = run(sim, WAKE_TIME + 0.2, () => controls(sim));
@@ -270,7 +279,7 @@ test("a named pilot's wreck wakes as the ship, not the pilot: the woken ship car
     assert.equal(r.pilot ?? null, null, 'no pilot');
     assert.equal(r.callsign ?? null, null);
     assert.equal(r.kit ?? null, null);
-    assert.ok(record, 'the pilot was downed as theirs');
+    assert.equal(ofType(events, 'pilotArrive').length, 0, 'no pilot comes back with it');
     return;
   }
   assert.fail('no seed');
@@ -290,6 +299,71 @@ test('a wreck claimed in a wave belongs to that wave, and so does what rises', (
   const events = run(sim, WAKE_TIME + 0.2, () => controls(sim));
   const r = sim.enemies.find((x) => x.id === ofType(events, 'wakeRise').find((ev) => ev.of === e.id)?.id);
   assert.equal(r.wave, 0);
+});
+
+test("a claim on a wave's last kill holds that wave open: its growth begins and its ship rises in it", () => {
+  const sector = { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: BORDER };
+  const sim = createSim({ seed: 3, environment: 'belt', sector, ship: shipStats({ ...startingProgress(1), side: 'compact' }) });
+  sim.invincible = true;
+  for (const w of sim.waves) {
+    w.splice(1); // each wave one ship that can wake
+    Object.assign(w[0], { role: 'dart', count: 1 });
+  }
+  for (let i = 0; i < 40 / DT && !sim.enemies.some((x) => x.alive && x.wave === 0 && !(x.arrival > 0)); i++) run(sim, DT, () => controls(sim));
+  const e = sim.enemies.find((x) => x.alive && x.wave === 0);
+  e.stun = 1000;
+  kill(sim, e);
+  assert.equal(sim.phase, 'wave', 'not cleared under a claim');
+  assert.equal(sim.waveIndex, 0);
+  const h = husks(sim).find((x) => x.claim.of === e.id);
+  assert.equal(h?.wave, 0, 'begun in its wave');
+  const events = run(sim, WAKE_TIME + 0.2, () => controls(sim));
+  const r = sim.enemies.find((x) => x.id === ofType(events, 'wakeRise').find((ev) => ev.of === e.id)?.id);
+  assert.ok(r, 'it rose');
+  assert.equal(sim.phase, 'wave', 'risen in its wave, which it holds open');
+  assert.equal(sim.waveIndex, 0);
+  assert.equal(r.wave, 0);
+});
+
+test('a claimed hulk outlasts the oldest-first fade of a crowd of wrecks', () => {
+  const sim = border();
+  kill(sim, target(sim, 'gunboat', 300));
+  const [h] = husks(sim);
+  const hulk = h.claim.hulk;
+  sim.wakes = WAKE_CAP; // no more claims
+  for (let i = 0; sim.wreckHulks.length <= MAX_WRECK_HULKS; i++) kill(sim, target(sim, 'gunboat', 300 + 60 * i, 90 * (i + 1)));
+  run(sim, HULK_FADE + 0.5, () => controls(sim));
+  assert.equal(hulk.alive, true, 'not faded under its growth');
+  assert.equal(h.alive, true);
+});
+
+test('a claim whose wreck goes from under it ends quietly and gives its slot back', () => {
+  const sim = border();
+  kill(sim, target(sim, 'gunboat', 300));
+  const [h] = husks(sim);
+  const wakes = sim.wakes;
+  h.claim.hulk.life = DT; // faded (or crushed, or eaten)
+  const events = run(sim, DT * 3, () => controls(sim));
+  assert.equal(h.alive, false);
+  assert.ok(ofType(events, 'despawn').some((x) => x.id === h.id));
+  assert.equal(ofType(events, 'explode').filter((x) => x.id === h.id).length, 0, 'no blast');
+  assert.equal(ofType(events, 'wakeStop').length, 0, 'nothing stopped it');
+  assert.equal(ofType(events, 'wakeRise').length, 0);
+  assert.equal(sim.wakes, wakes - 1, 'its slot back');
+});
+
+test('a debug clearance leaves nothing to claim, a claim noted the step before included', () => {
+  const sim = border();
+  const e = target(sim, 'dart');
+  const from = e.flight.position.clone().add(new Vector3(0, e.radius + 3, 0));
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -600, 0), damage: 1e7, owner: 'player', life: 0.1, radius: 0.6 });
+  for (let i = 0; i < 4 && e.alive; i++) sim.step(DT, controls(sim));
+  assert.equal(e.alive, false);
+  assert.equal(husks(sim).length, 0, 'noted, not yet begun');
+  sim.killAllEnemies();
+  run(sim, DT * 3, () => controls(sim));
+  assert.equal(husks(sim).length, 0);
+  assert.equal(sim.wakes, 0);
 });
 
 test('nothing wakes in the arrival', () => {
@@ -367,7 +441,7 @@ test('the HUD: a claim, a rise and a stop say so; each waking wreck is marked wi
   assert.ok(dangerous(marks[0].ship), 'its edge arrow warns');
 });
 
-test('debug: a ship wrecked for the Bloom is claimed wherever you are, past the cap', () => {
+test('debug: a ship wrecked for the Bloom is claimed anywhere in space, past the cap', () => {
   const sim = border({ territory: { kind: 'rival', sides: ['hegemony'] } });
   sim.wakes = WAKE_CAP;
   const e = target(sim, 'gunboat', 300);

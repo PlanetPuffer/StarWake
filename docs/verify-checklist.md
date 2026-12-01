@@ -89,8 +89,8 @@ Shift+' a Reaver.
 - [ ] A rider on you: the aim drift (does it feel like a fight for the controls, not a broken stick?), the misfire
       clunk, boosting it off in about a second.
 - [ ] Wrecks waking (Shift+K: a gunboat and a dart ahead, wrecked for the Bloom): the growth swelling and glowing over
-      the dart's spot and on the gunboat's largest drifting hulk, the WAKING ring and its seconds, the edge arrow's
-      warning, the HUD's WRECK WAKING / WRECK WOKEN / WAKE STOPPED, the rise (a burst, the ship back overgrown and
+      the dart's spot and on the gunboat's largest drifting hulk (showing over the hulk from the first second?), the
+      WAKING ring and its seconds, the edge arrow's warning, the HUD's WRECK WAKING / WRECK WOKEN / WAKE STOPPED, the rise (a burst, the ship back overgrown and
       flying erratically). Is 6 s long enough to turn and shoot it, and is the growth easy to see and hit? In a real
       border (Y to the border, from sector 7), wingmen's wrecks rising against you (Shift+B, let one die).
 
