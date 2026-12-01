@@ -26,6 +26,7 @@ import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MA
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { capitalOf } from '../sim/yourcapital.js';
+import { fullName } from '../sim/pilots.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
@@ -310,15 +311,16 @@ export const STATION_NAME = 'STATION';
  * The roster: one row per live wingman, in the wing's order, then each live freighter: its id, callsign (a distress
  * call's FREIGHTER_NAME, a convoy's numbered by its lane), hull and shield (shares of their maximums), what it has left
  * as the roster shows it (a beacon wingman's seconds, or a distress call's freighter's seconds to its jump, rounded up,
- * as '13 S'; a convoy freighter's share of its route flown, as '45%'; null for a wingman the beacon did not bring), and
- * an elite's kit line (see kitLine; '' for a plain wingman and a freighter); last a defend's standing station, STATION_NAME,
- * with the seconds left on its timer (rounded up, as '84 S'; none once it is decided).
+ * as '13 S'; a convoy freighter's share of its route flown, as '45%'; null for a wingman the beacon did not bring), an
+ * elite's kit line (see kitLine; '' for a plain wingman and a freighter) and a squadron mate's `name` (null for anyone
+ * else); last a defend's standing station, STATION_NAME, with the seconds left on its timer (rounded up, as '84 S';
+ * none once it is decided).
  */
 export function rosterRows(sim) {
   const left = sim.beacon ? `${Math.ceil(sim.beacon.left)} S` : null;
   const row = (s, callsign, says) => ({
     id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: says,
-    kit: kitLine(s), taken: Boolean(s.taken), lost: Boolean(s.fusion),
+    kit: kitLine(s), taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
   for (const f of sim.freighters) {
@@ -378,12 +380,16 @@ export function freighterBox(half) {
   return `M-${a},-${b} V-${a} H-${b} M${b},-${a} H${a} V-${b} M${a},${b} V${a} H${b} M-${b},${a} H-${a} V${b}`;
 }
 
+/** A squadron mate's name in capitals (see squadron.js), or null for a ship flown by anyone else. */
+const mateName = (s) => (s.mate ? fullName(s.mate).toUpperCase() : null);
+
 /**
  * What wingman `w`'s chevron says `distance` from you: its callsign, whether it is an elite (its chevron doubled), and
- * an elite's kit line within ALLY_KIT_RANGE ('' farther, and for a plain wingman).
+ * within ALLY_KIT_RANGE a squadron mate's name and an elite's kit line ('' farther, and for a plain wingman).
  */
 export const wingLabel = (w, distance) => ({
-  callsign: w.callsign, elite: Boolean(w.kit), kit: distance <= ALLY_KIT_RANGE ? kitLine(w) : '', taken: Boolean(w.taken), lost: Boolean(w.fusion),
+  callsign: w.callsign, elite: Boolean(w.kit), kit: distance <= ALLY_KIT_RANGE ? [mateName(w), kitLine(w)].filter(Boolean).join(' · ') : '',
+  taken: Boolean(w.taken), lost: Boolean(w.fusion),
 });
 
 /** What the roster is built from; it is rebuilt only when this changes (its bars and seconds are drawn every frame). */
@@ -398,12 +404,18 @@ export function riderText(ev) {
   if (!ev.callsign) return null;
   if (ev.type === 'riderLatch') return `${ev.callsign} TAKEN · SHOOT THE RIDER OFF`;
   if (ev.type === 'riderFree') return `${ev.callsign} FREED`;
-  if (ev.type === 'riderFuse') return `${ev.callsign} LOST TO THE BLOOM`;
+  if (ev.type === 'riderFuse') return `${ev.callsign}${ev.name ? ` · ${ev.name.toUpperCase()}` : ''} LOST TO THE BLOOM`;
   return null;
 }
 
-/** What the wing says: breaking off before the beacon's time is up, or one of it shot down. */
-export const wingText = (ev) => (ev.type === 'wingLeaving' ? 'WING BREAKING OFF' : `${ev.callsign} IS DOWN`);
+/**
+ * What the wing says: breaking off before the beacon's time is up, or one of it shot down: a squadron mate by name and
+ * how (as a rival's downing is said, see pilotDownText).
+ */
+export function wingText(ev) {
+  if (ev.type === 'wingLeaving') return 'WING BREAKING OFF';
+  return ev.name ? `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}` : `${ev.callsign} IS DOWN`;
+}
 
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
 export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
@@ -495,19 +507,22 @@ export function defendNote(sim) {
 
 /**
  * A squadron sector's note (see sectormix.js), '' anywhere else: a defence and who attacks your space, or an attack
- * and whose space it goes into, and the wing that flies with you (from `sim.wing`, leaving out a beacon's), its elites
- * said so (see planWing); with your side's capital there (see yourcapital.js), they launch from it.
+ * and whose space it goes into, and the wing that flies with you (from `sim.wing`, leaving out a beacon's): your
+ * squadron's mates by callsign, then the anonymous wingmen, their elites said so (see planWing); with your side's
+ * capital there (see yourcapital.js), they launch from it.
  */
 export function squadronNote(sim) {
   if (!isSquadron(sim.mix)) return '';
-  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
+  const wing = sim.wing.filter((w) => w.alive && !w.beacon), mates = wing.filter((w) => w.mate).map((w) => w.callsign);
+  const rest = wing.filter((w) => !w.mate), n = rest.length, elite = rest.some((w) => w.kit) ? 'ELITE ' : '';
+  const anon = n === 0 ? null : n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN` : `${n} ${elite}WINGMEN`;
+  const who = [...mates, anon].filter(Boolean);
   const capital = capitalOf(sim.mix), from = capital ? ` FROM THE ${CAPITAL_NAMES[capital]}` : '';
-  const flies = capital
-    ? `${n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN LAUNCHES` : `${n} ${elite}WINGMEN LAUNCH`}${from}`
-    : n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
+  const named = who.length === 1 ? who[0] : `${who.slice(0, -1).join(', ')} AND ${who.at(-1)}`, one = wing.length === 1;
+  const flies = who.length === 0 ? null : capital ? `${named} ${one ? 'LAUNCHES' : 'LAUNCH'}${from}` : `${named} ${one ? 'FLIES' : 'FLY'} WITH YOU`;
   const holder = SIDES[sim.territory.sides[0]].short.toUpperCase();
   const what = sim.mix.role === 'defence' ? `DEFENCE · THE ${holder} ATTACKS` : `ATTACK · INTO ${holder} SPACE`;
-  return `SQUADRON · ${what}${n > 0 ? ` · ${flies}` : ''}`;
+  return `SQUADRON · ${what}${flies ? ` · ${flies}` : ''}`;
 }
 
 const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;
@@ -626,7 +641,8 @@ export function kitLine(ship) {
   const name = (id) => ITEMS[id].name.toUpperCase();
   const module = kit.module && (kit.module.throws > 0 ? `${name(kit.module.id)} ${'●'.repeat(kit.module.throws)}` : name(kit.module.id));
   const items = [kit.primary && name(kit.primary.id), ...kit.secondaries.map((s) => name(s.id)), module, kit.shield && name(kit.shield)];
-  const rank = ship.pilot ? `${ship.pilot.tier.toUpperCase()} ${ship.pilot.callsign}` : ship.ace ? 'ACE' : 'ELITE';
+  // A named pilot's tier and callsign; a squadron mate's tier alone, their callsign and name already beside it.
+  const rank = ship.mate ? ship.pilot.tier.toUpperCase() : ship.pilot ? `${ship.pilot.tier.toUpperCase()} ${ship.pilot.callsign}` : ship.ace ? 'ACE' : 'ELITE';
   return [rank, ...items.filter(Boolean)].join(' · ');
 }
 
@@ -1113,7 +1129,7 @@ export function createHud(root) {
       roster.hidden = rows.length === 0;
       rosterUi = rows.map((r) => {
         const line = el('div', 'roster-line', roster);
-        el('span', 'roster-name', line, r.callsign);
+        el('span', 'roster-name', line, r.name ? `${r.callsign} · ${r.name}` : r.callsign);
         const track = el('span', 'roster-track', line);
         return {
           line, shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line),

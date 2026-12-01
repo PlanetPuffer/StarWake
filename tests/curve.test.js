@@ -12,7 +12,7 @@ import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/s
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, defendWaves, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -25,7 +25,6 @@ import { LINE_END, castFor, newWar } from '../src/sim/campaign.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { WAKE_CAP } from '../src/sim/wake.js';
 
-const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const model = sectors.map((s) => {
   const waves = sectorWaves(s), boss = bossSoak(s);
@@ -33,19 +32,6 @@ const model = sectors.map((s) => {
 });
 const at = (s) => model[s - 1];
 
-/**
- * The bands (see the spec, "The bands"), as multiples of the reference. The kill times (from 1.8× and 2.1×) and the
- * gunned floor (from 1×) are the owner's, for the sides (the sides design, "Built: PR 2"): Hegemony armour takes the
- * pulse's edge, and infighting and the Compact's shields against kinetic fire ease the late sectors.
- */
-const BANDS = Object.freeze({
-  clear: { last: 12, attrition: 1.5, killTime: 2 },   // a maxed Wayfarer can clear every sector to 12
-  deep: { last: 15, attrition: 2, killTime: 2.2 },    // looser to 15
-  step: 1.08,          // no wall: past sector 6, each sector at most this far above the one before, of the same kind (see stepBand)
-  kinds: 1.23,         // a step from one kind of sector into another (see stepBand): the owner's accepted figure
-  upgrades: 3,         // a stock Wayfarer's sector 8 at least this
-  gunned: 0.9,         // a Wayfarer maxed with its guns maxed too: sector 12 at least this
-});
 /**
  * The steps the bands hold, in one place. Between consecutive sectors of the same kind (a solo sector into the next
  * solo sector of its space, an escort into the next escort), BANDS.step: no wall. From one kind of sector into another
@@ -231,23 +217,6 @@ test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed 
   assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
 });
 
-/**
- * Every band, for a pilot's sector costs `of` (`[{ s, stock, maxed }]`, a cost per sector to LAST) and `gunned`, its
- * sector 12 with its guns maxed too; no wall from the sector after `from` (a kind of sector a run meets only from
- * there; see BORDER_FROM).
- */
-function holdsBands(of, gunned, from = 6) {
-  for (const { s, maxed } of of) {
-    const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
-    assert.ok(x(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
-    assert.ok(x(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
-  }
-  for (let s = Math.max(7, from + 1); s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= stepBand(true), `sector ${s}: a wall (${((of[s - 1].maxed.attrition / of[s - 2].maxed.attrition - 1) * 100).toFixed(1)}%)`);
-  assert.ok(of[11].maxed.attrition > of[5].maxed.attrition, 'sector 12 is harder than sector 6');
-  assert.ok(x(of[7].stock.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(of[7].stock.attrition, ref.attrition).toFixed(2)}×`);
-  assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${x(gunned.attrition, ref.attrition).toFixed(2)}×`);
-}
-
 // The sides design and the sector mix. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and
 // every band holds for every pilot (each playable side in its refit, and unaligned) in every kind of sector a run can
 // send it (see sectormix.js and territory.js): a squadron's defence of your space and its attack into the rival's (each
@@ -331,7 +300,7 @@ for (const side of PILOTS) {
         });
         const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
         t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(held));
+        holdsBands(of, g, ref, firstOf(held));
       });
     }
   }
@@ -391,7 +360,7 @@ for (const side of SIDE_IDS) {
       });
       const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
       t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×; veterans ${cast.filter((p) => p.tier === 'veteran').length} of ${cast.length}`);
-      holdsBands(of, g, firstOf(held));
+      holdsBands(of, g, ref, firstOf(held));
     });
   }
 }
@@ -426,7 +395,7 @@ for (const side of SIDE_IDS) {
         });
         const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
         t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g);
+        holdsBands(of, g, ref);
         const solo = { ...held, mix: SOLO };
         for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
           const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
@@ -467,7 +436,7 @@ for (const side of SIDE_IDS) {
         });
         const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
         t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g);
+        holdsBands(of, g, ref);
         let worst = 0;
         for (const before of [2, 4].map((wing) => ({ ...held, mix: squad('defence', wing) }))) {
           for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
@@ -567,15 +536,7 @@ test("neither side's refit is worth more than the other's, each on its own weapo
 // and the second item in place of the stock one in its slot (the refractor of the standard shield, the mortar of the
 // seeker); see curvekit's pilot and armedCost. Their worth to each side (below) is measured against the reference's
 // rogues, as the refits' is.
-const GEAR_FITS = Object.freeze({
-  compact: [['beamcarbine', {}], ['pulse', { shield: 'refractor' }], ['beamcarbine', { shield: 'refractor' }]],
-  hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
-});
-/**
- * The lift to a squadron's elite odds (rank 1's perk) of a pilot who can fly `ids` (items; the stock ones have no
- * rank): the perks of the lowest rank that sells every side item among them, since side gear is bought by rank.
- */
-const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0));
+/** The lift to a squadron's elite odds (rank 1's perk) of a pilot who can fly `ids`: the perks of curvekit.js rankFor's rank. */
 const liftFor = (ids) => rankPerks(rankFor(ids)).allyElites;
 const fitName = (primary, fit) => [primary, fit.shield, fit.secondary].filter(Boolean).join(' + ');
 
@@ -588,7 +549,7 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
         const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, regulars), maxed: armedCost(s, maxed, held, lift, regulars) }));
         const g = armedCost(12, gunned, held, lift, regulars);
         t.diagnostic(`${named(held)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(held));
+        holdsBands(of, g, ref, firstOf(held));
       }
     });
   }
@@ -644,7 +605,7 @@ for (const [side, ids] of Object.entries(LADDERS)) {
         const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift), maxed: armedCost(s, maxed, held, lift) }));
         const g = armedCost(12, gunned, held, lift);
         t.diagnostic(`${named(held)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, firstOf(held));
+        holdsBands(of, g, ref, firstOf(held));
       }
     });
   }

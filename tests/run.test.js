@@ -320,8 +320,8 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
-    war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} },
-    entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], met: {} } },
+    war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} },
+    entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} } },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -613,7 +613,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
   assert.deepEqual(o.sector, {
     number: 4, boss: run.boss, twist: run.twist, mix: SOLO, territory: run.territory, hull: null, score: 0, slot: 0, capital: null, battle: null, planet: true, stage: 'surface', carry: run.carry, arena: 1600,
-    consumables: [], pick: 0, pilots: null,
+    consumables: [], pick: 0, pilots: null, squadron: [],
   });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);

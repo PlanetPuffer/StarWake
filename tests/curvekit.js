@@ -7,6 +7,7 @@
 // quarry roles of every other off you, rogue raids join, and a squadron's wing fights beside you (the sector mix: in
 // your space or the rival's, see sectormix.js); with the creature
 // expansion (§7) the creatures that hunt are drawn off you by the other sides' ships in turn.
+import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
@@ -20,7 +21,7 @@ import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
-import { statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
 import { classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
@@ -86,20 +87,81 @@ export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78 });
 export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98 });
 
 /**
- * A squadron's wing of `count` in sector `s` with your rank's `lift` to its elite odds, as the model takes it on the
- * average over its arrival: `wingmen` beside you and `fire`, their landed guns in plain wingmen. An elite arrival at
- * the plain odds is eliteCount of them; one that came of the lift keeps the count (see wing.js planWing); `regulars`
- * (a Colonel's, launched from your capital) are all elites, the count kept.
+ * Your squadron's mates (the war design, §3) land this many times a plain wingman's share, by the tier they fly at:
+ * measured in the sim as ELITE_WING_FIRE was (a squadron attack of three, both playable sides, sectors 4, 8 and 12,
+ * five seeds each, the wave phase, each mate a pilot of the fresh roster at their own traits and habit, their kit drawn
+ * at the tier; the same seeds' anonymous wing measured beside them read its elites at 1.80). A mate's elite hull and
+ * kit are spent by their traits: inaccuracy (spread and lead), breaking off hurt and slower re-picks cost a regular
+ * about 40% of an elite wingman's landed fire (1.05 against 1.80).
  */
-export function squadronWing(s, count, lift = 0, regulars = false) {
-  if (count === 0) return { wingmen: 0, fire: 0 };
-  if (regulars) return { wingmen: count, fire: count * ELITE_WING_FIRE };
-  const halved = eliteOdds(s), kept = eliteOdds(s, lift) - halved, plain = 1 - halved - kept, elites = eliteCount(count);
+export const MATE_FIRE = Object.freeze({ rookie: 0.92, regular: 1.05, veteran: 1.36 });
+/** A mate is beside you this share of the waves: their hull is 1.125 to 3 times a plain wingman's, who lived 0.95 to 1. */
+export const MATE_PRESENCE = 1;
+
+/**
+ * A squadron's wing of `count` in sector `s` with your rank's `lift` to its elite odds, as the model takes it on the
+ * average over its arrival: `wingmen` beside you (at their presence, see WING_PRESENCE) and `fire`, their landed guns
+ * in plain wingmen. Your `mates` (the tiers they fly at) take places first, one each, at MATE_FIRE and MATE_PRESENCE;
+ * the places left are anonymous: an elite arrival at the plain odds is eliteCount of them; one that came of the lift
+ * keeps the count (see wing.js planWing); `regulars` (a Colonel's, launched from your capital) are all elites, the
+ * count kept.
+ */
+export function squadronWing(s, count, lift = 0, regulars = false, mates = []) {
+  const named = mates.slice(0, count), rest = count - named.length;
+  const ours = { wingmen: named.length * MATE_PRESENCE, fire: named.reduce((n, t) => n + MATE_FIRE[t], 0) };
+  if (rest === 0) return ours;
+  if (regulars) return { wingmen: ours.wingmen + rest * WING_PRESENCE, fire: ours.fire + rest * ELITE_WING_FIRE };
+  const halved = eliteOdds(s), kept = eliteOdds(s, lift) - halved, plain = 1 - halved - kept, elites = eliteCount(rest);
   return {
-    wingmen: (plain + kept) * count + halved * elites,
-    fire: plain * count + (halved * elites + kept * count) * ELITE_WING_FIRE,
+    wingmen: ours.wingmen + ((plain + kept) * rest + halved * elites) * WING_PRESENCE,
+    fire: ours.fire + plain * rest + (halved * elites + kept * rest) * ELITE_WING_FIRE,
   };
 }
+/**
+ * The bands (see the spec, "The bands"), as multiples of the reference. The kill times (from 1.8× and 2.1×) and the
+ * gunned floor (from 1×) are the owner's, for the sides (the sides design, "Built: PR 2"): Hegemony armour takes the
+ * pulse's edge, and infighting and the Compact's shields against kinetic fire ease the late sectors.
+ */
+export const BANDS = Object.freeze({
+  clear: { last: 12, attrition: 1.5, killTime: 2 },   // a maxed Wayfarer can clear every sector to 12
+  deep: { last: 15, attrition: 2, killTime: 2.2 },    // looser to 15
+  step: 1.08,          // no wall: past sector 6, each sector at most this far above the one before, of the same kind (see curve.test.js stepBand)
+  kinds: 1.23,         // a step from one kind of sector into another (see curve.test.js stepBand): the owner's accepted figure
+  upgrades: 3,        // a stock Wayfarer's sector 8 at least this
+  gunned: 0.9,         // a Wayfarer maxed with its guns maxed too: sector 12 at least this
+});
+/** The last sector the bands are measured to. */
+export const LAST = 15;
+/**
+ * Each side's gear fitted (the sides design, §6), the bands held for flying for that side: the primary in place of
+ * the pulse blasters and the second item in place of the stock one in its slot (see pilot).
+ */
+export const GEAR_FITS = Object.freeze({
+  compact: [['beamcarbine', {}], ['pulse', { shield: 'refractor' }], ['beamcarbine', { shield: 'refractor' }]],
+  hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
+});
+/** The lowest rank that sells every side item among `ids` (items; the stock ones have no rank): side gear is bought by rank. */
+export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0));
+
+/**
+ * Every band, for a pilot's sector costs `of` (`[{ s, stock, maxed }]`, a cost per sector to LAST) and `gunned`, its
+ * sector 12 with its guns maxed too; no wall from the sector after `from` (a kind of sector a run meets only from
+ * there; see BORDER_FROM). Each a multiple of `ref`, the reference's cost (REFERENCE_SECTOR, a stock Wayfarer).
+ */
+export function holdsBands(of, gunned, ref, from = 6) {
+  for (const { s, maxed } of of) {
+    const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+    assert.ok(times(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${times(maxed.attrition, ref.attrition).toFixed(2)}×`);
+    assert.ok(times(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${times(maxed.killTime, ref.killTime).toFixed(2)}×`);
+  }
+  for (let s = Math.max(7, from + 1); s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= BANDS.step, `sector ${s}: a wall (${((of[s - 1].maxed.attrition / of[s - 2].maxed.attrition - 1) * 100).toFixed(1)}%)`);
+  assert.ok(of[11].maxed.attrition > of[5].maxed.attrition, 'sector 12 is harder than sector 6');
+  assert.ok(times(of[7].stock.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${times(of[7].stock.attrition, ref.attrition).toFixed(2)}×`);
+  assert.ok(times(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${times(gunned.attrition, ref.attrition).toFixed(2)}×`);
+}
+
+const times = (v, r) => v / r; // as a multiple of the reference
+
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
 /** A sector planned with no mix shift (see run.js mixShift): the creatures' shares and the elites' odds as they were. */
@@ -343,10 +405,10 @@ function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage })
  *   weapon of another kind is worth what it kills);
  * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt.
  * Its sector is `held` (see sectorWaves; the reference's rogues, null, unless given), a squadron's wing lifted by
- * `lift` (your rank's).
+ * `lift` (your rank's), your squadron's `mates` (the tiers they fly at) in its first places.
  */
-export function armedCost(s, player, held = null, lift = 0, regulars = false) {
-  const waves = wavesOf(s, player.kind, held, lift, regulars);
+export function armedCost(s, player, held = null, lift = 0, regulars = false, mates = []) {
+  const waves = wavesOf(s, player.kind, held, lift, regulars, mates);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -354,7 +416,7 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false) {
     slots += w.slots;
     field += w.soak * Math.min(w.slots, waves.field);
   }
-  const work = (kind) => wavesOf(s, kind, held, lift, regulars).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, held, lift, regulars, mates).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -375,9 +437,13 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false) {
 }
 
 const memo = new Map();
-/** sectorWaves (its sector `held`) and bossSoak for sector `s` against `kind`, each worked out once. */
+/**
+ * sectorWaves (its sector `held`) and bossSoak for sector `s` against `kind`, each worked out once; and the waves the
+ * world plans for a sector, which sectorWaves, escortWaves and defendWaves measure (read, never changed) for every
+ * flight and wing.
+ */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind, held = null, lift = 0, regulars = false) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars}`, () => sectorWaves(s, { kind, held, lift, regulars }));
+export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = []) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates}`, () => sectorWaves(s, { kind, held, lift, regulars, mates }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks
@@ -497,74 +563,55 @@ function rivalsOf(groups, raiders, wing, field) {
  * turrets', before the same growth (COVER_LANDED bolts a second, in your side's kind by the work it has; none without
  * it). A quarry role's threat, and a hunting creature's, is its share on you beside the hostile ships of its wave and
  * the wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT). `lift` is your rank's lift
- * to the wing's elite odds and `regulars` whether your capital launches its wing as regulars (a Colonel's; see
- * squadronWing). `cast` seats those named pilots (campaign.js castFor's, every rival among them due) as the world
- * does (see seating.js), on each seed's `pilots` fork. `gunLoss` is the share of your gun's damage a rider on you takes
- * (see RIDER_GUN), over the waves weighted by their work (a wave with one takes it for as long as that wave lasts, the
- * rider counted alive throughout). `sparesBoss`: your capital's there, so neither its turrets nor the wing it launched
- * touch the boss (see wing.js spares).
+ * to the wing's elite odds, `regulars` whether your capital launches its wing as regulars (a Colonel's) and `mates`
+ * the tiers of your squadron flying (see squadronWing): their room on the field and a veteran's larger waves (see
+ * sectormix.js MATE_ROOM). `cast` seats those named pilots (campaign.js castFor's, every rival among them due) as the
+ * world does (see seating.js), on each seed's `pilots` fork. `gunLoss` is the share of your gun's damage a rider on you
+ * takes (see RIDER_GUN), over the waves weighted by their work (a wave with one takes it for as long as that wave
+ * lasts, the rider counted alive throughout). `sparesBoss`: your capital's there, so neither its turrets nor the wing
+ * it launched touch the boss (see wing.js spares).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, woken = true } = {}) {
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
-  const plans = [];
-  for (const env of ENVIRONMENTS) {
-    for (let seed = 0; seed < SEEDS; seed++) {
-      const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}) });
-      const plan = cast ? seatPilots(createRng(seed).fork('pilots'), planned, s, { cast, due: cast.filter((p) => p.rival).map((p) => p.id) }) : planned;
-      plans.push({ env, waves: plan });
-    }
-  }
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, woken });
+  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const planned = remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
+    const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans } : {};
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}) }) };
+  })));
+  const plans = cast
+    ? planned.map(({ env, seed, waves }) => ({ env, waves: seatPilots(createRng(seed).fork('pilots'), waves, s, { cast, due: cast.filter((p) => p.rival).map((p) => p.id) }) }))
+    : planned;
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, woken });
 }
 
 /**
  * The model of planned waves, as sectorWaves gives it, over `plans` (each `{ env, waves }`, a plan's waves of groups in
  * its environment) for sector `s` held by `territory` with `mix`'s field room, `wingmen` beside you (`lift`, your
- * rank's to their elite odds, `regulars` whether your capital launches them as regulars) and `charge`, the ships of
- * your side's the wing guards beside you (an escort's freighters, a defend's station): with one, each wingman, on
- * guard, counts as 1 / QUARRY_GUARD of a ship beside you, as pickQuarry weighs it (see onYou). With your side's capital
- * in `mix`, its cover too (see sectorWaves); with `station`, the side whose defend's station stands, its turrets' as
- * the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that side's kind by the work it has).
+ * rank's to their elite odds, `regulars` whether your capital launches them as regulars, `mates` your squadron's
+ * tiers among them) and `charge`, the ships of your side's the wing guards beside you (an escort's freighters, a
+ * defend's station): with one, each wingman, on guard, counts as 1 / QUARRY_GUARD of a ship beside you, as pickQuarry
+ * weighs it (see onYou). With your side's capital in `mix`, its cover too (see sectorWaves); with `station`, the side
+ * whose defend's station stands, its turrets' as the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that
+ * side's kind by the work it has).
  */
-function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, charge = 0, station = null, woken = false }) {
+function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, mates = [], charge = 0, station = null, woken = false }) {
   const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
-  const raiders = raiderSide(territory), squad = squadronWing(s, wingmen, lift, regulars && home !== null), wing = squad.wingmen * WING_PRESENCE;
+  const raiders = raiderSide(territory), squad = squadronWing(s, wingmen, lift, regulars && home !== null, mates), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
-  const field = MAX_ENEMIES + fieldRoom(territory, mix);
-  const waves = [], by = {};
-  let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0, covered = 0, lost = 0, claims = 0, risen = 0;
-  for (const { env, waves: plan } of plans) {
-    const claimed = woken && bloomIn(territory) ? claimsOf(plan, raiders) : plan.map(() => []);
-    for (const [i, planned] of plan.entries()) {
-      const rising = claimed[i].map((c) => ({ role: c.role, count: c.count * (1 - WAKE_STOPPED), host: c.host, side: 'bloom', wake: true }));
-      const groups = rising.length ? [...planned, ...rising] : planned;
-      const rivalsFor = rivalsOf(groups, raiders, beside, field);
-      let work = 0, room = 0, ridden = 0;
-      for (const c of claimed[i]) {
-        work += c.count * huskSoak(c, kind); // every claim's growth is shot at; WAKE_STOPPED of them die of it
+  const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
+  const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes), { by, threat, bolts, ordnance, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field);
+  const lost = waves.reduce((n, w, i) => n + w.soak * RIDER_GUN * Math.min(1, ridden[i]), 0);
+  const energy = wing > 0 ? soaksOf(plans, 'energy', raiders, wakes).worked : 0, covered = coverKind ? soaksOf(plans, coverKind, raiders, wakes).worked : 0;
+  let claims = 0, risen = 0;
+  for (const { waves: plan } of wokenOf(plans, raiders, wakes)) {
+    for (const { claimed } of plan) {
+      for (const c of claimed) {
         claims += c.count;
         risen += c.count * (1 - WAKE_STOPPED);
       }
-      for (const g of groups) {
-        const c = groupCost(g, kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)), env });
-        ridden += c.ridden;
-        if (wing > 0) energy += groupCost(g, 'energy', { raiders, env }).soak;
-        if (coverKind) covered += groupCost(g, coverKind, { raiders, env }).soak;
-        work += c.soak;
-        threat += c.threat;
-        bolts += c.bolts;
-        ordnance += c.ordnance;
-        for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
-        room += c.slots;
-      }
-      waves.push({ soak: work, slots: room });
-      slots += room;
-      lost += work * RIDER_GUN * Math.min(1, ridden);
     }
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
-  const soaked = waves.reduce((n, w) => n + w.soak, 0);
   const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) * (home ? HOME_WING[home] : 1) : 0;
   const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered) : 0;
   return {
@@ -614,6 +661,80 @@ function huskSoak(c, kind) {
   return (HUSK_SHARE * WAKE_HULL * (hull + flesh)) / multiplier(kind, 'creature');
 }
 
+// measureWaves's sums over a sector's plans, each worked out once for the plans: a group's soak turns on the kind
+// against it, its threat on the ships beside it (see groupCost), and neither on your squadron's tiers or your rank.
+const sums = new WeakMap();
+const sumOf = (plans, key, make) => {
+  const of = sums.get(plans) ?? sums.set(plans, new Map()).get(plans);
+  return of.has(key) ? of.get(key) : of.set(key, make()).get(key);
+};
+
+/**
+ * `plans` with their wrecks waking where `wakes` (see claimsOf): each wave's `claimed` and its `groups`, the risen
+ * (WAKE_STOPPED of the claims shot away) among them.
+ */
+const wokenOf = (plans, raiders, wakes) => sumOf(plans, `woken ${raiders} ${wakes}`, () => plans.map(({ env, waves: plan }) => {
+  const claimed = wakes ? claimsOf(plan, raiders) : plan.map(() => []);
+  return {
+    env,
+    waves: plan.map((planned, i) => {
+      const rising = claimed[i].map((c) => ({ role: c.role, count: c.count * (1 - WAKE_STOPPED), host: c.host, side: 'bloom', wake: true }));
+      return { groups: rising.length ? [...planned, ...rising] : planned, claimed: claimed[i] };
+    }),
+  };
+}));
+
+/**
+ * Over `plans` (their wrecks waking where `wakes`), against `kind`, its raiders `raiders`: each wave's `{ soak, slots }`
+ * (every claim's growth shot at), their `total` soak, and `worked`, the groups' alone summed group by group (as the
+ * wing's and the cover's work always was).
+ */
+const soaksOf = (plans, kind, raiders, wakes) => sumOf(plans, `soak ${kind} ${raiders} ${wakes}`, () => {
+  const waves = [];
+  let worked = 0;
+  for (const { env, waves: plan } of wokenOf(plans, raiders, wakes)) {
+    for (const { groups, claimed } of plan) {
+      let soak = 0, slots = 0;
+      for (const c of claimed) soak += c.count * huskSoak(c, kind); // every claim's growth is shot at; WAKE_STOPPED of them die of it
+      for (const g of groups) {
+        const c = groupCost(g, kind, { raiders, env });
+        soak += c.soak;
+        worked += c.soak;
+        slots += c.slots;
+      }
+      waves.push({ soak, slots });
+    }
+  }
+  return { waves, total: waves.reduce((n, w) => n + w.soak, 0), worked };
+});
+
+/**
+ * Over `plans` (their wrecks waking where `wakes`), its raiders `raiders`, `beside` hostile ships' worth beside you on
+ * its `field` (see rivalsOf): the threat on you (`by` the kind it deals), its bolts' and ordnance's, the slots, and each
+ * wave's `ridden` (see groupCost).
+ */
+const threatsOf = (plans, raiders, wakes, beside, field) => sumOf(plans, `threat ${raiders} ${wakes} ${beside} ${field}`, () => {
+  const by = {}, ridden = [];
+  let threat = 0, bolts = 0, ordnance = 0, slots = 0;
+  for (const { env, waves: plan } of wokenOf(plans, raiders, wakes)) {
+    for (const { groups } of plan) {
+      const rivalsFor = rivalsOf(groups, raiders, beside, field);
+      let rides = 0;
+      for (const g of groups) {
+        const c = groupCost(g, STOCK.kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)), env }); // its threat is the same against any kind
+        rides += c.ridden;
+        threat += c.threat;
+        bolts += c.bolts;
+        ordnance += c.ordnance;
+        for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
+        slots += c.slots;
+      }
+      ridden.push(rides);
+    }
+  }
+  return { by, threat, bolts, ordnance, slots, ridden };
+});
+
 // An escort (the objective sectors design, "Escort"; see escort.js): no waves and no boss, but the holder's attacks on
 // the convoy, each a wave of the sector's raiders with no field's creatures, and the convoy's freighters beside you,
 // drawing the quarry roles off you as any ship of your side does (the wing on guard less, see ai.js QUARRY_GUARD), and the wing's fire as a squadron's. CONVOY_PRESENCE is the
@@ -625,15 +746,15 @@ export const CONVOY_PRESENCE = 0.7;
 /**
  * An escort sector `s` `held` (`{ territory, mix }`, its mix an escort's) as sectorWaves has a sector's waves: its
  * attacks over as many seeds as sectorWaves plans (the `convoy` fork, as the world plans it), with the convoy beside
- * you and the escort's wing, if its card brought one.
+ * you and the escort's wing, if its card brought one, `mates` (the tiers of your squadron) taking its places first.
  */
-export function escortWaves(s, { kind = STOCK.kind, held, lift = 0 }) {
+export function escortWaves(s, { kind = STOCK.kind, held, lift = 0, mates = [] }) {
   const { territory, mix } = held;
-  const plans = [];
-  for (let seed = 0; seed < ENVIRONMENTS.length * SEEDS; seed++) {
-    plans.push({ env: null, waves: planEscort(createRng(seed).fork('convoy'), s, { territory, mix }).attacks.map((a) => a.groups) });
-  }
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, charge: CONVOY_SIZE * CONVOY_PRESENCE });
+  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const plans = remember(`escort plans ${s} ${JSON.stringify(held)} ${veterans}`, () => Array.from({ length: ENVIRONMENTS.length * SEEDS }, (_, seed) => ({
+    env: null, waves: planEscort(createRng(seed).fork('convoy'), s, { territory, mix, veterans }).attacks.map((a) => a.groups),
+  })));
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, mates: flying, charge: CONVOY_SIZE * CONVOY_PRESENCE });
 }
 
 // A defend (the objective sectors design, "Defend"; see defend.js): no waves and no boss, but the holder's attacks on
@@ -658,15 +779,16 @@ export const STATION_BESIDE = 0.75;
 /**
  * A defend sector `s` `held` (`{ territory, mix }`, its mix a defend's, in your space) by a pilot flying for `side`,
  * as sectorWaves has a sector's waves: its attacks over as many seeds as sectorWaves plans (the `station` fork, as the
- * world plans it), with the station beside you and its turrets firing, and the defend's wing, if its card brought one.
+ * world plans it), with the station beside you and its turrets firing, and the defend's wing, if its card brought one,
+ * `mates` (the tiers of your squadron) taking its places first.
  */
-export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0 }) {
+export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates = [] }) {
   const { territory, mix } = held;
-  const plans = [];
-  for (let seed = 0; seed < ENVIRONMENTS.length * SEEDS; seed++) {
-    plans.push({ env: null, waves: planDefend(createRng(seed).fork('station'), s, { territory, mix }).attacks.map((a) => a.groups) });
-  }
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, charge: STATION_BESIDE, station: side });
+  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const plans = remember(`defend plans ${s} ${JSON.stringify(held)} ${veterans}`, () => Array.from({ length: ENVIRONMENTS.length * SEEDS }, (_, seed) => ({
+    env: null, waves: planDefend(createRng(seed).fork('station'), s, { territory, mix, veterans }).attacks.map((a) => a.groups),
+  })));
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, mates: flying, charge: STATION_BESIDE, station: side });
 }
 
 // A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): a rival's space with

@@ -22,6 +22,30 @@ All notable changes to Starwake are recorded here. The format follows
   Bloom's page in Encounters says so. Debug: Shift+K wrecks a gunboat and a
   dart ahead for the Bloom to claim.
 
+- **Your squadron.** Pick which of your side's pilots fly with you in the
+  War tab's Squadron section: two slots, a third at Lieutenant and a fourth
+  at Marshal. A new campaign picks your two most experienced pilots for you.
+  In every squadron sector your picked pilots launch in place of the
+  anonymous wingmen (the sector's count is unchanged: your mates first,
+  anonymous wingmen for the rest), launching from your side's capital's
+  bays where it is there. The first two fly an escort that brings a wing
+  and a defend, and in a fleet battle they fly beside your fleet. Each
+  mate flies their own ship in your side's paint with a personal marking,
+  a wingman's kit at their tier, and fights by their traits and habit: a
+  skittish one breaks off hurt, a hunter goes for your target, a
+  grudge-holder goes after whoever hurt them. With mates flying, a sector
+  holds a few more enemies at once, and each veteran makes its waves a
+  little larger, so a squadron helps without carrying you. The HUD names them
+  on the roster and their markers, and says when one goes down and how. A
+  mate shot down faces the survival roll at the end of the run (recovering,
+  or killed and replaced by a rookie) and is gone for the rest of that run;
+  a mate the Bloom fuses is lost the same way, one freed from a rider is
+  unharmed. Kills and survival raise a mate's record and experience, and
+  the pilots flying with you skip the front's end-of-run reckoning. The run
+  summary has a Squadron row, and your pilots' dossiers say what they fly
+  with you. A Grand Marshal's mates arrive as veterans, without changing
+  their record. Recovering pilots can't be picked; the dead leave the pick.
+
 - **The front map.** Between sectors, the warp screen is now a map of the war's
   front: your side's ground on the left, the rival's on the right, the front
   line between them where it stood at launch, and a dashed line where this

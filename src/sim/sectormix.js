@@ -75,6 +75,27 @@ export const SQUADRON_FIELD = 1;
  * for the Bastion and a Hegemony pilot's attrition sits within 2% of its ceiling before any gear or roster.
  */
 export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
+/**
+ * Your squadron's mates (the war design, §3) bring one more enemy onto the field for every MATE_ROOM of them flying,
+ * rounded up: a mate fills their place whatever their tier, where an anonymous elite arrival is half its count, so a
+ * squadron is more ships beside you than the wing it replaces. Each veteran flying makes the waves VETERAN_WAVE larger
+ * again (of a solo sector's), for a veteran's fire. Together they keep a squadron helping and never carrying (see the
+ * war design, "Built: PR 3"). With your capital there, the mates' room is MATE_CAPITAL_ROOM's by its design: the
+ * Meridian's as without it (none, and three veterans leave a Compact pilot's stock sector 8 under its floor, 2.97);
+ * the Bastion's none (one, and a Hegemony pilot's sector 12 attrition passes its ceiling, 1.51). In an objective
+ * sector it is MATE_OBJECTIVE_ROOM's by its kind: an escort's (none, and two veterans leave a gunned Compact pilot's
+ * sector 12 under its floor); a defend's by the side attacking it, so by yours, as your capital's is: against the
+ * Hegemony (you fly for the Compact) as anywhere (none, and a gunned Compact pilot's sector 12 falls under its floor
+ * whoever flies, 0.87 to 0.89); against the Compact none (one, in its small field, and a Hegemony pilot's step into
+ * it from a squadron's defence of four places passes its band, to 1.248, and two veterans its sector 12 attrition,
+ * 1.54).
+ */
+export const MATE_ROOM = 2;
+export const VETERAN_WAVE = 0.005;
+export const MATE_CAPITAL_ROOM = Object.freeze({ meridian: true, bastion: false });
+export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }) });
+/** Whether your squadron's mates bring room in an objective of `kind` its `holder` attacks (see MATE_OBJECTIVE_ROOM). */
+const objectiveMateRoom = (kind, holder) => MATE_OBJECTIVE_ROOM[kind] === true || MATE_OBJECTIVE_ROOM[kind]?.[holder] === true;
 
 /** A solo sector's mix. */
 export const SOLO = Object.freeze({ kind: 'solo' });
@@ -88,25 +109,40 @@ export const isSquadron = (mix) => mix?.kind === 'squadron';
  */
 export const wingOf = (mix) => mix?.wing ?? 0;
 
-/** What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman where a wing flies, else 1. */
-export const waveScale = (mix) => (wingOf(mix) > 0 ? 1 + SQUADRON_BASE + SQUADRON_STEP * wingOf(mix) : 1);
+/**
+ * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman where a wing flies, with
+ * VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM); else 1.
+ */
+export const waveScale = (mix, veterans = 0) => {
+  const wing = wingOf(mix);
+  return wing > 0 ? 1 + SQUADRON_BASE + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
+};
 
-/** The most room a sector adds to the field: an objective's, a squadron's with its biggest wing and your capital, a border's or Bloom space's. */
+/** The room your squadron's `mates` flying in a wing of `wing` places add (see MATE_ROOM). */
+const mateRoom = (wing, mates) => Math.ceil(Math.min(mates, wing) / MATE_ROOM);
+/** The room a squadron's wing of `wing` places adds, `mates` of them your squadron's, with your `capital` (a design, or none). */
+const squadronRoom = (wing, mates, capital) => SQUADRON_FIELD * wing
+  + (capital ? CAPITAL_FIELD[capital] + (MATE_CAPITAL_ROOM[capital] ? mateRoom(wing, mates) : 0) : mateRoom(wing, mates));
+/**
+ * The most room a sector adds to the field: an objective's, a squadron's with its biggest wing all mates (with your
+ * capital, either design, or without it), a border's or Bloom space's.
+ */
 export const MAX_FIELD_ROOM = Math.max(
-  SQUADRON_FIELD * SQUADRON_WING[1] + Math.max(...Object.values(CAPITAL_FIELD)), BORDER_FIELD, BLOOM_FIELD,
-  ...Object.values(OBJECTIVES).flatMap((o) => Object.values(o.sizing).map((z) => z.field + o.wingField)),
+  ...[null, ...Object.keys(CAPITAL_FIELD)].map((capital) => squadronRoom(SQUADRON_WING[1], SQUADRON_WING[1], capital)), BORDER_FIELD, BLOOM_FIELD,
+  ...Object.entries(OBJECTIVES).flatMap(([kind, o]) => Object.values(o.sizing).map((z) => z.field + o.wingField + (MATE_OBJECTIVE_ROOM[kind] ? mateRoom(o.wing ?? 0, o.wing ?? 0) : 0))),
 );
 /**
  * The room a sector of `mix` held by `territory` (either null: none) adds to the field: an objective's own in that
  * space (see objectives.js objectiveSizing) and its kind's `wingField` more when its card brings a wing (an escort's
- * wing guards the convoy, so takes one place whatever its count), a squadron's (and your capital's), a border's or Bloom space's (a
- * squadron never flies there: its attack is into rival 1's space, a playable side's; nor an objective: see
- * objectives.js).
+ * wing guards the convoy, so takes one place whatever its count; with `mates` of it your squadron's, see
+ * MATE_OBJECTIVE_ROOM), a squadron's (with `mates` of its places your squadron's, see MATE_ROOM, and your capital's,
+ * see MATE_CAPITAL_ROOM), a border's or Bloom space's (a squadron never flies there: its attack is into rival 1's
+ * space, a playable side's; nor an objective: see objectives.js).
  */
-export function fieldRoom(territory, mix) {
+export function fieldRoom(territory, mix, mates = 0) {
   const objective = objectiveSizing(mix, territory);
-  if (objective) return objective.field + (wingOf(mix) > 0 ? OBJECTIVES[mix.kind].wingField : 0);
-  if (wingOf(mix) > 0) return SQUADRON_FIELD * wingOf(mix) + (mix.capital ? CAPITAL_FIELD[mix.capital] : 0);
+  if (objective) return objective.field + (wingOf(mix) > 0 ? OBJECTIVES[mix.kind].wingField : 0) + (objectiveMateRoom(mix.kind, territory.sides[0]) ? mateRoom(wingOf(mix), mates) : 0);
+  if (wingOf(mix) > 0) return squadronRoom(wingOf(mix), mates, mix.capital ?? null);
   if (territory?.kind === 'border') return BORDER_FIELD;
   return bloomHeld(territory) ? BLOOM_FIELD : 0;
 }

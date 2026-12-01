@@ -459,7 +459,8 @@ export function extraGroup(rng, mix, groups) {
  * the ace a rogue, a side-unique role its own side's (see sides.js ownSide: the role mix holds it only as far as its
  * side flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's
  * with BORDER_SHARE, drawn group by group from `sideRng`. A squadron's waves (its `mix`, see sectormix.js waveScale)
- * are larger, and `weight` scales every wave's size again (an escort's attacks, see escort.js). With `raidRng`,
+ * are larger (more so for each of the `veterans` of your squadron flying in it), and `weight` scales every wave's size
+ * again (an escort's attacks, see escort.js). With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
  * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). From RIDER_FROM a wave holding a
@@ -467,14 +468,14 @@ export function extraGroup(rng, mix, groups) {
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1,
+  reaverRng = null, weight = 1, veterans = 0,
 } = {}) {
   const bloom = bloomHeld(territory);
   const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const scale = weight * waveScale(mix);
+  const scale = weight * waveScale(mix, veterans);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(scale * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
@@ -547,10 +548,11 @@ export function planComplement(rng, s) {
  * never written back. The war's front line is at `line` (from the side's view, see campaign.js lineFor; null when it
  * is not at war), fixed for the run too: its cards' mixes are drawn from it, and the line moves only when the run banks.
  * `cast` is the rival pilots it may meet (campaign.js castFor; none when not at war), and what it meets of them is
- * kept (`war.met`, see foldMet) for the bank to settle. What it took is recorded, so the stock is settled only when
- * the run banks (see endRun).
+ * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
+ * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
+ * What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -587,7 +589,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, met: {} }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet and what it met of them
+    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {} }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, and what became of both
   });
 }
 
@@ -665,7 +667,7 @@ export function advanceRun(run, sim, card) {
  * nova), the
  * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (all but one the Bloom has fused; each wingman's ship, look, callsign, temperament,
  * hull and shield, an elite's kit as planned and as spent, as yours is, whether the beacon brought it, and a called
- * side fighter's job, call, build and guns) with the beacon's timer.
+ * side fighter's job, call, build and guns, and a squadron mate's pilot) with the beacon's timer.
  */
 export function foldLeg(run, sim, leg) {
   const { dmg, flight, secondaries, modules, ability, novaArmed, overcharge } = sim.player;
@@ -701,6 +703,7 @@ export function foldLeg(run, sim, leg) {
           novaArmed: w.kit.novaArmed,
         } : null,
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
+        pilot: w.mate ?? null, // a squadron mate's who they are (see squadron.js)
       })),
       beacon: sim.beacon ? { ...sim.beacon } : null,
     },
@@ -711,7 +714,8 @@ export function foldLeg(run, sim, leg) {
  * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the sector's seed,
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
  * `biome` in its place, debug). Its `pilots` (see seating.js): the cast but those downed this run, and the rivals
- * among them not met yet (`due`); null when the run meets none.
+ * among them not met yet (`due`); null when the run meets none. Its `squadron`: the run's mates but those downed this
+ * run (see squadron.js; the world flies them in a squadron sector).
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
@@ -728,6 +732,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       capital: run.capital, battle: run.battle,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
+      squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed),
     },
     surface,
   };

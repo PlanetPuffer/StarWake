@@ -9,9 +9,10 @@ import { wornPalette } from './palettes.js';
 /**
  * A personal marking on `plan`'s hull, drawn by `rng` (the ship seed's own fork, so no other draw shifts): one or two
  * bands round the hull in the marking paint, each a little way either side of its middle and of its own width, so
- * every pilot's reads as theirs. The plan is changed; its size is not (the bands sit on the hull).
+ * every pilot's reads as theirs (a Colonel's, and each squadron mate's: see world.js addWingman). The plan is changed;
+ * its size is not (the bands sit on the hull).
  */
-function markHull(plan, rng) {
+export function markHull(plan, rng) {
   const hull = plan.parts.find((p) => p.kind === 'hull');
   const [, y, z] = hull.pos, L = hull.size[2];
   const bands = rng.int(1, 2), at = z + L * rng.range(-0.08, 0.08), gap = L * rng.range(0.05, 0.08), width = rng.range(0.12, 0.22);

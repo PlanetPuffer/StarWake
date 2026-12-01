@@ -47,13 +47,14 @@ export const ATTACK_FROM = Object.freeze(['ahead', 'left', 'right']);
  * at 0, held for the fair start), where it comes from (ahead, left, right), how far ahead (FAIR_AHEAD for the first,
  * else ATTACK_AHEAD) and its groups, a wave of the sector's raiders with no field's creatures (the holder's attackers,
  * not the field's), no twist and no rogue raid, its elites, kits and sides as a wave's (see planWaves), each drawn from
- * a fork of its own; with a wing, enlarged as a squadron's of that many (see sectormix.js waveScale).
+ * a fork of its own; with a wing, enlarged as a squadron's of that many, and more for each of the `veterans` of your
+ * squadron flying in it (see sectormix.js waveScale).
  */
-export function planEscort(rng, s, { territory, mix }) {
+export function planEscort(rng, s, { territory, mix, veterans = 0 }) {
   const heading = rng.range(0, 2 * Math.PI);
   const looks = Array.from({ length: CONVOY_SIZE }, () => rng.int(0, 0xffffffff));
   const waves = planWaves(rng.fork('attacks'), s, null, {
-    territory, mix, weight: objectiveSizing(mix, territory).weight,
+    territory, mix, weight: objectiveSizing(mix, territory).weight, veterans,
     eliteRng: rng.fork('elites'), kitRng: rng.fork('kits'), sideRng: rng.fork('sides'),
   });
   const step = waves.length > 2 ? (ATTACK_LAST - ATTACK_FIRST) / (waves.length - 2) : 0;

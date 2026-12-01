@@ -12,7 +12,7 @@ import { RANK_TITLES, STANDING_RANKS } from './sides.js';
 /** The systems a waiting perk leans on: whether each is built, and its name as the Shop says it ("coming with …"). */
 export const SYSTEMS = Object.freeze({
   pilots: { built: true, name: 'named pilots' },            // the war: named pilots, downed, recovering and replaced (war PR 2)
-  squadron: { built: false, name: 'the squadron' },         // the war: your squadron and its named pilots
+  squadron: { built: true, name: 'the squadron' },          // the war: your squadron and its named pilots (war PR 3)
   fighters: { built: true, name: 'capital fighters' },      // your capital launching squads in fleet battles (see battle.js) and squadron sectors (see yourcapital.js)
   bombers: { built: true, name: 'fleet battle bombers' },   // your side's bombers on a fleet battle's bombing runs (see battle.js)
   rivals: { built: false, name: 'rival pilots' },           // the war: rivals who remember the pilots they fought
@@ -59,8 +59,11 @@ export const RANKS = Object.freeze(PERKS.map((parts, i) => Object.freeze({ rank:
 /** The system a part waits on, by its Shop name, or null when it is live. */
 export const comingWith = (p) => (p.needs && !SYSTEMS[p.needs].built ? SYSTEMS[p.needs].name : null);
 
-/** Each effect's value before any rank brings it. */
-const UNSET = { allyElites: 0, aboard: 0, dress: false, routeExtra: 0, squadSlots: 2, recovery: 0, rookies: 'rookie', changeFee: true, squadTier: 'rookie', extraSquads: 0, bomberHull: 1, mates: 'regular', squadLeader: null, known: false };
+/**
+ * Each effect's value before any rank brings it. `mates` is the least tier a squadron mate flies at (see squadron.js
+ * flownTier): before Grand Marshal, their own.
+ */
+const UNSET = { allyElites: 0, aboard: 0, dress: false, routeExtra: 0, squadSlots: 2, recovery: 0, rookies: 'rookie', changeFee: true, squadTier: 'rookie', extraSquads: 0, bomberHull: 1, mates: 'rookie', squadLeader: null, known: false };
 
 const live = RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p) === null));
 

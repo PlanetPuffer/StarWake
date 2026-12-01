@@ -114,10 +114,54 @@ function drawRosters(seed, names, carried = {}) {
 
 /**
  * A campaign from seed `seed`, the `number`th, between the playable sides, the line in the middle (see drawFront),
- * with a fresh cast on each side (see drawRosters) and no dead yet.
+ * with a fresh cast on each side (see drawRosters), each side's squadron picked for it (see defaultPick), and no dead
+ * yet.
  */
 function startCampaign(seed, number, taken, after = null, names = [], carried = {}) {
-  return { seed, number, sides: [...SIDE_IDS], front: drawFront(seed, taken, after), line: 0, runs: 0, path: [], ...drawRosters(seed, names, carried), dead: [] };
+  const cast = drawRosters(seed, names, carried);
+  const squadron = Object.fromEntries(SIDE_IDS.map((s) => [s, defaultPick(cast.rosters[s])]));
+  return { seed, number, sides: [...SIDE_IDS], front: drawFront(seed, taken, after), line: 0, runs: 0, path: [], ...cast, squadron, dead: [] };
+}
+
+// Your squadron (the war design, §3): the pilots of your side's roster you have picked to fly with you, saved with the
+// campaign for each side (`campaign.squadron`, `{ [side]: [id] }`, in the order picked). Who of them launches with a
+// run is squadron.js's (the rank's slots, those not recovering).
+
+/** The most a side's pick holds: the most slots a rank gives (Marshal's, see ranks.js). */
+export const SQUAD_MAX = 4;
+/** The pick a campaign opens with: this many, the slots before any rank. */
+const SQUAD_OPENING = 2;
+
+/**
+ * The squadron picked for you as a campaign opens (and for a save from before the squadron): `roster`'s most
+ * experienced pilots not recovering, SQUAD_OPENING of them, the roster's order breaking a tie.
+ */
+export function defaultPick(roster) {
+  return roster.filter((p) => p.out === 0).map((p, i) => [p, i]).sort(([a, i], [b, j]) => b.xp - a.xp || i - j).slice(0, SQUAD_OPENING).map(([p]) => p.id);
+}
+
+/**
+ * A side's saved pick, repaired against its `roster`: the ids still on it, each once, at most SQUAD_MAX, in the order
+ * picked; one recovering stays picked (they fly again once recovered). A pick that is not a list (a save from before)
+ * is the default; an empty one is kept, flying with no one being a pick too.
+ */
+function mergePick(saved, roster) {
+  if (!Array.isArray(saved)) return defaultPick(roster);
+  const ids = new Set(roster.map((p) => p.id));
+  return [...new Set(saved.filter((id) => ids.has(id)))].slice(0, SQUAD_MAX);
+}
+
+/**
+ * `campaign` with pilot `id` of `side`'s roster taken out of its squadron if picked, else picked: only while one of
+ * `slots` (the rank's, see ranks.js `squadSlots`) is free and they are not recovering. Unchanged (the same campaign)
+ * when they cannot be.
+ */
+export function toggleMate(campaign, side, id, slots) {
+  const pick = campaign.squadron[side] ?? [];
+  if (pick.includes(id)) return { ...campaign, squadron: { ...campaign.squadron, [side]: pick.filter((x) => x !== id) } };
+  const p = campaign.rosters[side]?.find((x) => x.id === id);
+  if (!p || p.out > 0 || pick.length >= Math.min(slots, SQUAD_MAX)) return campaign;
+  return { ...campaign, squadron: { ...campaign.squadron, [side]: [...pick, id] } };
 }
 
 /** The war a save starts with: its first campaign, from `seed`, and no history. */
@@ -250,31 +294,55 @@ export const NOTABLE_MAX = 6;
 export const DEAD_MAX = 60;
 
 /**
- * Bank `run` (its `side`, `assisted`, `sector`, `seed` and its `war.line`, the line as it stood at launch, null when it
- * was not flown for a side at war) into `war`, with the run's whole `tally` and `met`, the rival pilots it met (see
- * pilots.js settlePilots), the flown side's rank `perks` (ranks.js): `{ war, line, pay }`. A run for a side at war that
- * was not assisted settles both rosters (settlePilots, on a stream of the campaign's seed, its run and the run's seed),
- * then moves the line by what it did and the pilots' push as they now stand (see shiftOf, pilotReasons) and counts.
- * `line` is the summary's report of it, from the side flown's view (`{ name, side, from, to, runs, reasons, weight,
- * pilots, resolved }`, `pilots` settlePilots's news). At either end the campaign `resolved` (`{ won, runs, path,
- * next }`, the path from the side's view and `next` the new front's name), it joins the history with its notable dead,
- * the next campaign opens, and `pay` is WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line.
+ * The summary's word on each mate of `mates` (the run's squadron, see squadron.js squadronFor) from `met` and the
+ * settling's `news`: `{ id, name, callsign, kills, fate }`, `fate` `'flew'`, `'downed'` (with `out`, the runs they are
+ * out) or `'killed'`.
+ */
+function squadronLines(mates, met, news) {
+  return mates.map((m) => {
+    const said = news.find((n) => n.id === m.id && (n.what === 'downed' || n.what === 'killed'));
+    return {
+      id: m.id, name: `${m.given} ${m.family}`, callsign: m.callsign, kills: met[m.id]?.kills ?? 0,
+      fate: said?.what ?? 'flew', ...(said?.what === 'downed' ? { out: said.out } : {}),
+    };
+  });
+}
+
+/**
+ * Bank `run` (its `side`, `assisted`, `sector`, `seed`, its `war.line`, the line as it stood at launch, null when it
+ * was not flown for a side at war, and its `war.squadron`, the mates who launched with it) into `war`, with the run's
+ * whole `tally` and `met`, the named pilots it met and its mates' logs (see pilots.js settlePilots), the flown side's
+ * rank `perks` (ranks.js): `{ war, line, pay }`. A run for a side at war that was not assisted settles both rosters
+ * (settlePilots, on a stream of the campaign's seed, its run and the run's seed), drops the dead from each side's
+ * squadron, then moves the line by what it did and the pilots' push as they now stand (see shiftOf, pilotReasons) and
+ * counts. `line` is the summary's report of it, from the side flown's view (`{ name, side, from, to, runs, reasons,
+ * weight, pilots, squadron, resolved }`, `pilots` settlePilots's news, `squadron` each mate's word, see
+ * squadronLines). At either end the campaign `resolved` (`{ won, runs, path, next }`, the path from the side's view and
+ * `next` the new front's name), it joins the history with its notable dead, the next campaign opens, and `pay` is
+ * WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line.
  */
 export function bankWar(war, run, tally, met = {}, perks = NO_PERKS) {
   const was = war.campaign;
   const from = lineFor(was, run.side);
   if (run.assisted || from === null || run.war?.line === null || run.war?.line === undefined) return { war, line: null, pay: NO_PAY };
   const runs = was.runs + 1;
+  const mates = run.war.squadron ?? [];
   const settled = settlePilots(was.rosters, {
-    side: run.side, rival: was.sides.find((s) => s !== run.side), met, perks,
+    side: run.side, rival: was.sides.find((s) => s !== run.side), met, perks, squadron: mates.map((m) => m.id),
     rng: createRng(hashSeed(was.seed, 'reckoning', runs, run.seed ?? 0)), seed: was.seed, made: was.made, taken: namesTaken(was, war.history),
   });
-  const c = { ...was, rosters: settled.rosters, made: settled.made, dead: [...was.dead, ...settled.dead].slice(-DEAD_MAX) };
+  const c = {
+    ...was, rosters: settled.rosters, made: settled.made, dead: [...was.dead, ...settled.dead].slice(-DEAD_MAX),
+    squadron: Object.fromEntries(was.sides.map((s) => [s, mergePick(was.squadron?.[s], settled.rosters[s])])), // the dead leave it
+  };
   const shift = shiftOf(from, tally, run.sector, pilotReasons(c, run.side));
   const ours = run.side === c.sides[0];
   const view = (n) => (ours ? n : -n || 0);
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);
-  const report = { name: c.front.name, side: run.side, from, to: shift.to, runs, reasons: shift.reasons, weight: shift.weight, pilots: settled.news, resolved: null };
+  const report = {
+    name: c.front.name, side: run.side, from, to: shift.to, runs, reasons: shift.reasons, weight: shift.weight, pilots: settled.news,
+    squadron: squadronLines(mates, met, settled.news), resolved: null,
+  };
   if (Math.abs(shift.to) < LINE_END) return { war: { ...war, campaign: { ...c, line: view(shift.to), runs, path } }, line: report, pay: NO_PAY };
   const won = shift.to > 0;
   const next = nextCampaign(c, war.history);
@@ -305,6 +373,7 @@ export function mergeWarLine(saved) {
     name: saved.name, side: saved.side, from: savedPoint(saved.from), to: savedPoint(saved.to), runs: whole(saved.runs), weight,
     reasons: reasons.map(({ key, count, move }) => ({ key, count: whole(count), move })),
     pilots: mergeNews(saved.pilots),
+    squadron: mergeSquadronLines(saved.squadron),
     resolved: isRecord(r) ? {
       won: r.won === true, runs: whole(r.runs),
       path: Array.isArray(r.path) ? r.path.filter((n) => typeof n === 'number' && Number.isFinite(n)).map(savedPoint) : [],
@@ -327,6 +396,20 @@ function mergeNews(saved) {
     id: typeof n.id === 'string' ? n.id : '', side: n.side, name: n.name, callsign: n.callsign, what: n.what,
     ...(TIERS.includes(n.tier) ? { tier: n.tier } : {}), ...(n.what === 'downed' ? { out: Math.max(1, whole(n.out)) } : {}),
   }));
+}
+
+const FATES = ['flew', 'downed', 'killed'];
+
+/**
+ * A saved war line's word on its squadron (see squadronLines), repaired: each with a name and a callsign, its kills
+ * whole, its fate a known one (else flew), the runs out only for one downed. None for a line from before the squadron.
+ */
+function mergeSquadronLines(saved) {
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((m) => isRecord(m) && named(m.name) && named(m.callsign)).map((m) => {
+    const fate = FATES.includes(m.fate) ? m.fate : 'flew';
+    return { id: typeof m.id === 'string' ? m.id : '', name: m.name, callsign: m.callsign, kills: whole(m.kills), fate, ...(fate === 'downed' ? { out: Math.max(1, whole(m.out)) } : {}) };
+  });
 }
 
 /** A campaign's saved dead: each with a name, a callsign and a playable side, notable only when true; the last DEAD_MAX. */
@@ -360,7 +443,8 @@ const mergeSides = (s) => (Array.isArray(s) && s.length === 2 && s.every((id) =>
  * A war from whatever was saved, field by field: a campaign needs its seed (else, as for a save from before the war,
  * its first campaign starts from `seed`, see newWar); its number at least 1; its sides two playable ones; its front
  * as saved, else drawn again from its seed; its line whole and short of either end; its runs whole; its path whole
- * positions, the last PATH_MAX. The history keeps entries with a name and a playable side.
+ * positions, the last PATH_MAX; each side's squadron as mergePick repairs it. The history keeps entries with a name
+ * and a playable side.
  */
 export function mergeWar(saved, seed) {
   if (!isRecord(saved) || !isRecord(saved.campaign) || !isU32(saved.campaign.seed)) return newWar(seed);
@@ -392,6 +476,7 @@ export function mergeWar(saved, seed) {
       runs: whole(c.runs),
       path: Array.isArray(c.path) ? c.path.filter(finite).map(cleanLine).slice(-PATH_MAX) : [],
       ...cast,
+      squadron: Object.fromEntries(sides.map((s) => [s, mergePick(isRecord(c.squadron) ? c.squadron[s] : undefined, cast.rosters[s])])),
       dead,
     },
     history,

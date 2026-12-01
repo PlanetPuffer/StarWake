@@ -396,7 +396,7 @@ My rulings, as the builder, are marked as such.
   - A new front carries up to three veterans a side (`CARRY_VETERANS`), and a finished campaign's notable dead (a
     veteran, or one with a history with you; at most 6) join its history.
 - **The ranks' seam.** `SYSTEMS.pilots` is built. Rank 4's perk (the Captain's) is live: your side's downed pilots are out one run less (never under one), and its
-  rookies arrive as regulars. The squadron perks wait for PR 3.
+  rookies arrive as regulars. The squadron perks wait for PR 3 (*since built*).
 - **The pilots push the line** (`pilotReasons`, two reasons in `shiftOf`: `ourPilots` and `theirPilots`). Each
   side's active pilots push for it at `TIER_PUSH` (rookie 0.5, regular 1, veteran 1.5) × `PILOT_PUSH` = 3 a banked
   run, whatever the run's length.
@@ -425,7 +425,135 @@ My rulings, as the builder, are marked as such.
     kit, traits in words, habit, record, history with you) takes the card's place. Choosing a pilot also shows
     their role's ship once you have destroyed one;
   - the Shop's War card, which lists your own side's roster (*since replaced* by PR 4's War tab).
-  - Your side's pilots do not fly with you yet (PR 3).
+  - Your side's pilots do not fly with you yet (*since built*: PR 3).
+
+### PR 3: your squadron (§3)
+
+Built after PR 4 (the War tab). My rulings, as the builder, are marked as such.
+
+- **Slots** (`SYSTEMS.squadron`, ranks.js `squadSlots`): two, a third at rank 3 (Lieutenant) and a fourth at rank 9
+  (Marshal). The spec's "up to three" is the ranks' four (`SQUAD_MAX`).
+- **The pick** (`campaign.squadron`, per side, saved with the campaign):
+  - *(Ruling)* A new campaign, and each next front, opens with the side's two most experienced pilots not recovering
+    picked (`defaultPick`).
+  - `toggleMate` picks or unpicks one; a recovering pilot can't be picked, nor one past the rank's slots.
+  - *(Ruling)* `mergeWar` repairs a saved pick: ids still on the roster, each once, at most four, in the order picked.
+    A recovering pilot stays picked and flies again once recovered. The dead leave the pick (they leave the roster).
+    An empty pick is kept: flying with no one is a pick too. A save from before PR 3 gets the default.
+- **Who launches** (`squadronFor`, src/sim/squadron.js). *(Ruling)* It is fixed when the run launches: the picked
+  pilots not recovering, in the order picked, up to the slots. Each is a mate: their traits now, the tier they fly at,
+  and from their own seed their ship, look, kit and temperament on the wing.
+  - *(Ruling)* **Ship and kit.** The ship is one of the six player ships, drawn from the pilot's seed. The kit is a
+    wingman's (`planKit(..., 'wingman')`, drawn afresh at each tier as a rival's is) at `MATE_LEVEL` (rookie 1,
+    regular 3, veteran 5), a rookie's with no module. A veteran's secondaries fly as an ace's.
+  - *(Ruling)* **Toughness.** `MATE_HULL` = `ELITE_WING_HULL` × the tier's `PILOT_HULL` ÷ a regular's: a rookie 1.125,
+    a regular 1.5 (an elite wingman), a veteran 3.
+  - **Rank 10** ("mates arrive as veterans", `perks.mates`): `flownTier` flies each at the higher of their own tier and
+    a veteran's. Their record and xp are untouched.
+- **In the sim** (world.js `squadronArrival`).
+  - A squadron sector launches the mates first, then anonymous wingmen for the rest of its places (`wingArrival`, its
+    elite odds as before); the count is unchanged.
+  - **Your capital** (capital ships PR 4, #188): with it there, the mates launch from its bays first, then its other
+    allies. A mate hurt breaks off for a bay, is repaired aboard and comes out again as themselves; docking is not
+    being downed. *(Ruling)* A mate aboard when your capital falls is not downed: they sit out the rest of the sector.
+  - **An escort** (objective sectors PR 1, #187) that brings a wing flies the first two of the squadron in it (the
+    coordinator's ruling), through the same `squadronArrival` (`flyingMates` reads `wingOf(mix)`). On a convoy they
+    hold stations and guard it as any escort wingman does (wing.js `convoyThink`), so their habits and nerve show only
+    where they hunt.
+  - **A defend** (objective sectors PR 2, #192) always brings a wing of two, so the first two of the squadron fly it
+    the same way, guarding the station as its wingmen do.
+  - A mate flies in your side's paint with a marking: a band round the hull (`markHull`) in the side's mark colour
+    (`markPaint`: gold for the Compact, crimson for the Hegemony).
+  - `squadronArrival(count, anonymous, marks)` is the one function that launches them, inside the world: a winged
+    sector's first leg calls it, and so does a fleet battle. Outside it, `sim.launchSquadron(count, { anonymous })`
+    reaches the same function. It skips a mate already flying, aboard your capital or downed this sector.
+    **Fleet battles:** `openBattle` calls `squadronArrival(MAX_WING, false)` as the battle opens, so your mates jump
+    in with you and no anonymous wingmen (your fleet is the rest of your side). It was simple, so it is called.
+  - A mate is a wingman with a `pilot` (`seatMate`): logged in `sim.pilotLog` as a rival is (`downed`, `kills`).
+    *(Ruling)* A mate's downing is always `by: 'other'`: one you shot down had been turned by a rider, and your own
+    pilot is never your rival (their record of you stays clean).
+    `wingDown` carries their name and how they died. An enemy a mate kills counts to them.
+  - A mate shot down is gone for the rest of the run. The run's squadron drops anyone downed, across sectors and legs
+    (`foldLeg` carries a mate down to a planet and back as themselves).
+  - *(Ruling)* **The rider** (#184). A mate freed by killing the rider is untouched. A mate taken for good
+    (`FUSE_TIME`) is logged downed, `burned` by other, and goes through the survival roll; `riderFuse` carries their
+    name.
+- **On the wing** (wing.js). No orders: they fly the wing system as it stands, with their traits (pilots.js
+  `pilotFlying`) and habit.
+  - **Accuracy:** shot spread over a perfect shot's (`enemySpread` × (spread − 1), on its own `squadron aim` fork),
+    and lead.
+  - **Aggression:** `press` on the pass distance and the time between passes.
+  - **Nerve:** below `breakAt` of hull they break off for `PILOT_BREAK`, once a sector: back to your wing, holding
+    fire. A stubborn mate never does. A mate relaunched from your capital's bay keeps their state (the same sector);
+    a planet's leg is a new sim, so it starts afresh there.
+  - **Reflexes:** how often they re-pick a quarry (temper × `repick`), flare reaction and lock time.
+  - *(Ruling)* **Habits on the wing:**
+    - **grudge:** whoever hurt them stays their attacker for good (not `ATTACKER_TIME`);
+    - **hunter:** your target weighs `NUDGE²` (other wingmen `NUDGE`);
+    - **jinker:** weaves as a rival's jinker does while an enemy sits on their tail;
+    - **stubborn:** never breaks off;
+    - **wingmate:** hunts within `MATE_ROAM` = 0.5 of their roam, keeping close;
+    - **opener:** changes nothing on the wing. A wingman's kit never waits on the elites' shared gap, so every mate
+      already opens with their secondary, and the dossier says just that.
+- **Settling** (`settlePilots`). A mate downed rolls to live as a rival does (PR 2's `SURVIVE` + nerve). Kills, the run
+  flown and surviving raise their record and xp. The front's end-of-run reckoning (`RECKONING`) applies only to your
+  side's pilots not flying with you.
+- **The sizing** (`tests/curvekit.js`, `tests/squadbands.js`, and `tests/curvesquad-*.test.js`: each playable side,
+  with your capital and without).
+  - **Measured in the sim** (a squadron attack of three, both playable sides, sectors 4, 8 and 12, five seeds, the
+    damage a wingman lands a second over a plain wingman's): an elite 1.80 (the model's `ELITE_WING_FIRE` 1.75 holds),
+    a rookie mate 0.92, a regular 1.05, a veteran 1.36. The traits cost a mate much of an elite's fire (accuracy alone
+    takes a regular from about 2.1 to 1.05). These are `MATE_FIRE`; a mate counts as a whole wingman beside you
+    (`MATE_PRESENCE` = 1), where an anonymous elite arrival is half its count.
+  - Without a change, mates' full presence let the Compact's gunned floor fall to 0.86 (band 0.9).
+  - *(Ruling)* **Re-balanced by what the squadron brings** (sectormix.js):
+    - `MATE_ROOM` = 2: one more enemy on the field for every two mates flying, rounded up;
+    - `VETERAN_WAVE` = 0.005: each veteran flying makes the waves half a percent (of a solo sector's) larger again
+      (`waveScale`, passed to `planWaves`, `planEscort` and `planDefend` as `veterans`). At 0.01 a Hegemony squadron of three
+      places, one each of veteran, rookie and regular, put sector 12 attrition at 1.51.
+    - One more enemy a mate broke the Hegemony's attrition ceiling at four mates (1.56 against 1.5); one for every two
+      alone left a Compact squadron of three veterans and an anonymous elite too easy for a stock ship (sector 8 at
+      2.995 against the floor of 3). Both together hold.
+    - With your capital, `MATE_CAPITAL_ROOM`: the Meridian's mates bring their room as without it (none, and three
+      veterans leave a Compact pilot's stock sector 8 at 2.97); the Bastion's none (their room puts a Hegemony pilot's
+      sector 12 attrition at 1.51 with two places).
+    - An escort's mates bring the same room over its own field, and its attacks the same veteran step (`planEscort`
+      takes `veterans`). Without them, one rookie mate in an escort let the Compact's gunned floor fall to 0.89.
+    - A defend's attacks take the same veteran step. Its mates' room is `MATE_OBJECTIVE_ROOM`'s by the side attacking
+      it, so by yours, as your capital's is: against the Hegemony (you fly for the Compact) as anywhere (without it a
+      gunned Compact pilot's sector 12 falls to 0.87 to 0.89 whoever flies); against the Compact none (with it, in the
+      defend's small field, a Hegemony pilot's step in from a squadron's defence of four places reaches 1.248 against
+      the band of 1.23, and two veterans put sector 12 attrition at 1.54). The Hegemony's defend sat close to both
+      before PR 3 (a step of 1.223, attrition 1.464).
+  - **Every band holds** for each side, with your capital and without, in a squadron sector of two, three and four
+    places, one mate to as many as the places of each tier, and a full squadron of mixed tiers, on every flight
+    curve.test.js holds the bands for (the pulse blasters at each rank it tells apart, a Colonel's capital launching the anonymous rest as
+    regulars; each gear fit and side ability at the rank that sells it); and in an escort and a defend, each with its
+    wing of two, with the step into a defend from a squadron's defence of two places and of four, the same mates
+    flying. No band was loosened. The closest, over all of them (none of them an escort's or a defend's):
+    - the Compact: kill time 1.999 (band 2.0), attrition 1.365 (1.5), gunned 0.904 (0.9);
+    - the Hegemony: kill time 1.985, attrition 1.497, gunned 0.928.
+    - Those are close: the kill time and the Hegemony's attrition sit within a fraction of a percent of their
+      ceilings in the worst squadron (a mixed or veteran one at the wing's edge), so a change to mates' fire, their
+      room or the squadron sizing should rerun tests/curvesquad-*.test.js first.
+  - **A gap that was there before** (reported, not this PR's to close): curve.test.js holds a gear fit only at the rank
+    that sells it, so a Colonel flying the beam carbine with your Meridian (the rest launched as regulars) is never
+    measured. With no mates at all its stock sector 8 sits at 2.83 against the floor of 3; mates bring it to 2.92 to 2.99. The
+    same holds for a Hegemony Colonel's mass driver and siege mortar (2.96 with mates). See docs/backlog.md.
+  - *(Ruling)* **"Help and never carry."** Against the anonymous wing they replace, a veteran squadron takes about the
+    same attrition and a rookie one about 2% more, while clearing faster and fighting more enemies for more points.
+    The stock sector 8 floor is the "never carry" check, and it holds.
+- **On the page:**
+  - the War tab's Squadron section (`src/ui/squadmodel.js`): `Squadron · N slots`, a tile per pilot of your side,
+    pressed when picked, marked `FLIES`, `OUT n` or `NO SLOT`, a click picking or unpicking at once. Flying for no side
+    at war it says to fly for one;
+  - your pilots' dossiers add "With your wing" (tier and ship), "Wing kit" and "On your wing" (the habit in words);
+  - the HUD: the roster line `KITE · ANWEN SOLL` (their kit line leads with their tier alone), a mate's marker naming
+    them over the kit line in kit range, the
+    arrival note naming them (`KITE, ORCA AND A WINGMAN FLY WITH YOU`), `KITE DOWN · ANWEN SOLL · BURNING`, and the
+    rider's fuse naming them;
+  - the summary's Squadron row (`KITE (Anwen Soll) 3 kills · came home`, `shot down, out 2 runs`, `killed`); the Pilots row
+    leaves out the news the Squadron row already gives.
 
 ### PR 4: the front map and the War tab (§4)
 

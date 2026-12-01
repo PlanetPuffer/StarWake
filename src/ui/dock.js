@@ -11,7 +11,7 @@
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
 // and where it is found.
 // War (the ally blue) is the one home for the war: the front map at full size (see frontmap.js), the campaign and the
-// last ones, the squadron's place, and both sides' rosters, a pilot's tile opening their dossier.
+// last ones, your squadron's picker, and both sides' rosters, a pilot's tile opening their dossier.
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
@@ -33,6 +33,7 @@ import {
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 import { dossier, pilotTiles, rosterTiles } from './pilotsmodel.js';
+import { squadPicker } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
 import { drawFrontMap, mapTitle } from './frontmap.js';
 
@@ -150,13 +151,13 @@ function drawMastery(parent, panel, ship, where) {
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
+ * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron) and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
  * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
@@ -393,7 +394,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
 
   /**
    * The War tab: the front map at full size (see frontmapmodel.js warTabView), the campaign and the last ones, the
-   * squadron's place, both sides' rosters as tiles and the chosen pilot's dossier under them.
+   * your squadron's picker, both sides' rosters as tiles and the chosen pilot's dossier under them.
    */
   function drawWar() {
     const v = warTabView(progress);
@@ -406,10 +407,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'war-standing', campaign, v.standing);
     el('p', 'dock-note', campaign, v.blurb);
     el('p', 'dock-note', campaign, v.history.length > 0 ? `Last: ${v.history.join(' · ')}` : 'No campaign finished yet');
-    // The squadron's picker (war PR 3) comes here: up to three of your pilots to fly with you.
-    const squadron = el('section', 'dock-section war-squadron', body);
-    el('h3', null, squadron, 'Squadron');
-    el('p', 'dock-note', squadron, 'Picking up to three of your pilots to fly with you comes with the squadron.');
+    drawSquadron(squadPicker(progress));
     for (const r of rosterTiles(progress)) {
       const sectionEl = el('section', 'dock-section war-roster', body);
       el('h3', null, sectionEl, r.title);
@@ -422,6 +420,24 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     card.id = 'war-dossier';
     el('h3', null, card, file.name);
     drawDossierLines(card, file);
+  }
+
+  /**
+   * The War tab's Squadron section (see squadmodel.js squadPicker): a toggle a pilot of your side, picked pressed,
+   * one who cannot be picked now disabled; a pick goes to main.js (`onPickMate`), which saves it and refreshes.
+   */
+  function drawSquadron(v) {
+    const sectionEl = el('section', 'dock-section war-squadron', body);
+    el('h3', null, sectionEl, v.slots > 0 ? `Squadron · ${v.slots} slots` : 'Squadron');
+    el('p', 'dock-note', sectionEl, v.note);
+    if (v.rows.length === 0) return;
+    const grid = el('div', 'enc-tiles', sectionEl);
+    for (const r of v.rows) {
+      const b = button(grid, `enc-tile war-mate${r.flies ? ' flies' : ''}`, '', { act: 'mate', id: r.id }, { pressed: r.picked, disabled: r.disabled });
+      b.setAttribute('aria-label', r.spoken);
+      el('span', 'enc-tile-name', b, r.label);
+      if (r.note) el('span', 'enc-tile-count', b, r.note);
+    }
   }
 
   /** A dossier's lines (see pilotsmodel.js dossier) into `parent`. */
@@ -838,6 +854,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         page = d.page;
         render(); // the entry chosen stays in the pane
         break;
+      case 'mate': onPickMate(d.id); break;
       case 'entry':
         pilotPick = null;
         entry = d.id;

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { SQUADRON_BASE, SQUADRON_STEP } from '../src/sim/sectormix.js';
+import { SQUADRON_BASE, SQUADRON_STEP, VETERAN_WAVE } from '../src/sim/sectormix.js';
 import {
   ACE_ROLES, BLOOM_BODIES, FUSION_HOSTS, BORDER_SHARE, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, SKIMMER_SHOAL, WAVE_WEIGHT, bloomMix, planWaves, roleMix, waveCount, waveSize,
 } from '../src/sim/run.js';
@@ -39,6 +39,17 @@ test("the sides change no one's role: a rival's space, a border's and open space
     const strip = (waves) => plain(waves).map((w) => w.map(({ side, ...g }) => g));
     const none = planWaves(createRng(seed).fork('waves'), 6, 'wrecks', { eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits') });
     for (const t of [T.rival, T.border, T.open]) assert.deepEqual(strip(plan(seed, 6, 'wrecks', t)), none, `${t.kind}`);
+  }
+});
+
+test("each veteran of your squadron flying makes a squadron's waves VETERAN_WAVE larger, no more veterans than its places; a solo sector's never", () => {
+  assert.ok(VETERAN_WAVE > 0);
+  for (let seed = 0; seed < 30; seed++) {
+    const mix = { kind: 'squadron', role: 'attack', wing: 2 };
+    for (const veterans of [1, 2, 3]) {
+      plain(plan(seed, 10, 'belt', T.rival, { mix, veterans })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + SQUADRON_BASE + SQUADRON_STEP * 2 + VETERAN_WAVE * Math.min(veterans, 2)) * waveSize(10, i)), `seed ${seed} wave ${i}`));
+    }
+    assert.deepEqual(plan(seed, 10, 'belt', T.rival, { mix: { kind: 'solo' }, veterans: 2 }), plan(seed, 10, 'belt', T.rival, { mix: { kind: 'solo' } }));
   }
 });
 

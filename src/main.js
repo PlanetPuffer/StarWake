@@ -41,7 +41,8 @@ import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
-import { castFor, lineFor } from './sim/campaign.js';
+import { castFor, lineFor, toggleMate } from './sim/campaign.js';
+import { squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -669,11 +670,13 @@ function takeSide(id) {
 
 /**
  * Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks), with the
- * war's line as it stands from your side's view (null when your side is not at war), fixed for the run.
+ * war's line as it stands from your side's view (null when your side is not at war), fixed for the run, and your
+ * squadron as your rank flies it (squadron.js squadronFor), fixed for the run too.
  */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(progress.war.campaign, progress.side), castFor(progress.war.campaign, progress.side));
+  const { campaign } = progress.war;
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks));
   sightings = {};
   buildSector();
   play();
@@ -1165,6 +1168,11 @@ const dock = createDock(document.getElementById('dock'), {
   },
   onChoosePerk(ship, rank, choice) {
     progress = choosePerk(progress, ship, rank, choice);
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onPickMate(id) { // a pilot of your side into or out of your squadron, within your rank's slots
+    progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, shipStats(progress).perks.squadSlots) } };
     saveProgress();
     dock.refresh(progress, loadouts);
   },
