@@ -33,7 +33,8 @@ test("a mate's record counts the runs they launched with you, a sector flown or 
   const by = (id) => [...out.rosters.compact, ...out.rosters.hegemony].find((p) => p.id === id);
   assert.equal(by(mate.id).record.you.wing, 1);
   assert.equal(by(idle.id).record.you.wing, 1, 'launched with you, no squadron sector came');
-  if (by(home.id)) assert.equal(by(home.id).record.you.wing, 0, 'one at home did not fly with you');
+  assert.ok(by(home.id), 'seed 1 spares them the reckoning');
+  assert.equal(by(home.id).record.you.wing, 0, 'one at home did not fly with you');
   for (const p of out.rosters.hegemony) assert.equal(p.record.you.wing, 0, 'a rival never flies on your wing');
   const resting = { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((p) => (p.id === mate.id ? { ...p, out: 2 } : p)) } };
   assert.equal(settle(resting, { squadron: [mate.id] }).rosters.compact.find((p) => p.id === mate.id).record.you.wing, 0, 'one recovering did not launch');
@@ -69,7 +70,8 @@ test('switching sides: the line counts from the other end, the new side\'s pick 
   assert.ok(c.line > 0, 'the Compact pushed');
   // Switch: the same campaign, read from the Hegemony's end.
   assert.equal(lineFor(c, 'hegemony'), -c.line);
-  assert.deepEqual(squadronFor(c, 'hegemony', NO_PERKS).map((m) => m.id), c.squadron.hegemony.filter((id) => c.rosters.hegemony.find((p) => p.id === id).out === 0).slice(0, NO_PERKS.squadSlots));
+  assert.equal(c0.squadron.hegemony.length, 2);
+  assert.deepEqual(squadronFor(c, 'hegemony', NO_PERKS).map((m) => m.id), c0.squadron.hegemony, "the Hegemony's own pick, as it opened (none of them met, so none recovering)");
   const flewWithYou = c.rosters.compact.filter((p) => p.record.you.wing > 0).map((p) => p.id);
   assert.ok(flewWithYou.length > 0);
   const cast = castFor(c, 'hegemony');
@@ -82,10 +84,11 @@ test('switching sides: the line counts from the other end, the new side\'s pick 
   const after = bankWar(war, runFor('hegemony', [], 30, lineFor(c, 'hegemony')), { ...NO_TALLY, rivalCleared: 3 }, {}).war.campaign;
   assert.ok(after.line < c.line);
   assert.equal(after.runs, c.runs + 1);
-  for (const id of after.squadron.compact) assert.ok(c.squadron.compact.includes(id), 'the Compact pick waits for you');
+  assert.ok(c.squadron.compact.length > 0);
+  assert.deepEqual(after.squadron.compact, c.squadron.compact, 'the Compact pick waits for you');
 });
 
-test('a former mate killed is one of the notable dead', () => {
+test('flying on your wing alone does not make a pilot one of the notable dead: fighting you does', () => {
   const c = newWar(9).campaign;
   const p = c.rosters.compact.find((q) => q.xp < 12);
   const flown = { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((q) => (q.id === p.id ? { ...q, record: { ...q.record, you: { kills: 0, downed: 0, wing: 3 } } } : q)) } };
@@ -97,7 +100,7 @@ test('a former mate killed is one of the notable dead', () => {
     });
     const dead = out.dead.find((d) => d.callsign === p.callsign);
     if (dead) {
-      assert.equal(dead.notable, true);
+      assert.equal(dead.notable, false);
       seen = true;
     }
   }
@@ -133,10 +136,13 @@ test("the side card says what a switch does to the war: its end of the line, and
   const [mine, other] = hangarSections(p)[0].cards;
   const [a, , b] = p.war.campaign.rosters.compact;
   assert.equal(mine.war, null, 'your own side\'s card says nothing of it');
-  assert.equal(other.war, `Switching keeps the war: you fight it from the Hegemony's end, where the line stands at −20 of 100. ${a.callsign} and ${b.callsign}, who flew with you, will fly against you.`);
+  assert.equal(other.war, `Switching keeps the war: you fight it from the Hegemony's end, where the line stands at −20 of 100. ${a.callsign} and ${b.callsign} know you: they will come for you.`);
   assert.equal(hangarSections(atWar('compact', 0))[0].cards[1].war, "Switching keeps the war: you fight it from the Hegemony's end, where the line stands at the middle.");
   const three = hangarSections(atWar('compact', 0, { 0: 1, 1: 1, 2: 1 }))[0].cards[1].war;
-  assert.match(three, /middle\. [A-Z]+, [A-Z]+ and [A-Z]+, who flew with you, will fly against you\.$/);
+  assert.match(three, /middle\. [A-Z]+, [A-Z]+ and [A-Z]+ know you: they will come for you\.$/);
+  const fought = atWar('compact', 0);
+  fought.war.campaign.rosters.compact[4].record.you.downed = 1; // shot down when you flew for the Hegemony
+  assert.match(hangarSections(fought)[0].cards[1].war, new RegExp(`middle\\. ${fought.war.campaign.rosters.compact[4].callsign} knows you: they will come for you\\.$`), 'a history of any kind, as castFor counts it');
   assert.equal(hangarSections(atWar('hegemony', 20))[0].cards[0].war, "Switching keeps the war: you fight it from the Compact's end, where the line stands at +20 of 100.");
 });
 
@@ -148,10 +154,10 @@ test('after a switch, your old squadron are starred rivals on the War tab, and t
   assert.deepEqual([rivals.tiles[0].rival, rivals.tiles[0].note], [true, '★']);
   assert.match(rivals.tiles[0].spoken, /, a rival of yours$/);
   const lines = Object.fromEntries(dossier(p, `pilot:${mate.id}`).lines);
-  assert.equal(lines['With you'], 'Flew 3 runs on your wing');
+  assert.equal(lines['With you'], 'Flew 3 runs with you');
   const both = atWar('hegemony', 20, { 0: 1 });
   both.war.campaign.rosters.compact[0].record.you.downed = 2;
-  assert.equal(Object.fromEntries(dossier(both, `pilot:${mate.id}`).lines)['With you'], 'Flew 1 run on your wing · you shot them down 2 times');
+  assert.equal(Object.fromEntries(dossier(both, `pilot:${mate.id}`).lines)['With you'], 'Flew 1 run with you · you shot them down 2 times');
 });
 
 test('flying for no side at war, the War tab and the map say the campaign is paused', () => {

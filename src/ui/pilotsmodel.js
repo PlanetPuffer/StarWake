@@ -44,7 +44,7 @@ export function pilotTiles(progress, side) {
 /** A pilot's history with you in words: the runs they flew on your wing (before you switched sides, for a rival), then the fights. */
 function withYou({ kills, downed, wing }) {
   const said = [
-    wing > 0 && `flew ${times(wing, 'run')} on your wing`, kills > 0 && `downed you ${times(kills, 'time')}`, downed > 0 && `you shot them down ${times(downed, 'time')}`,
+    wing > 0 && `flew ${times(wing, 'run')} with you`, kills > 0 && `downed you ${times(kills, 'time')}`, downed > 0 && `you shot them down ${times(downed, 'time')}`,
   ].filter(Boolean);
   return said.length === 0 ? 'No history with you yet' : cap(said.join(' · '));
 }

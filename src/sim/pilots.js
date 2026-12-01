@@ -138,7 +138,8 @@ const newRecord = () => ({ runs: 0, kills: 0, downed: 0, you: { kills: 0, downed
 
 /**
  * Whether pilot `p` has a history with you: they downed you, you downed them, or they flew on your wing. One of the
- * side you fight with a history is a rival of yours (campaign.js castFor), and one lost with it is notable.
+ * side you fight with a history is a rival of yours (campaign.js castFor). (A pilot lost is notable for a fight with
+ * you, not for flying on your wing: see settlePilots.)
  */
 export const hasHistory = (p) => p.record.you.kills + p.record.you.downed + p.record.you.wing > 0;
 
@@ -312,7 +313,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   (a mate's fate is what happened in the sectors);
  * - every pilot who flew and still flies counts a run (RUN_XP); a tier reached is news.
  * Returns `{ rosters, made, dead, news }`: `dead` the names lost (`{ name, callsign, side, notable }`, notable a
- * veteran or one with a history with you); `news` what the summary tells (`{ id, side, name, callsign, what, tier?,
+ * veteran or one who fought you: downed you or was downed by you); `news` what the summary tells (`{ id, side, name, callsign, what, tier?,
  * out? }`, `what` one of downed, killed, joined, promoted).
  */
 export function settlePilots(rosters, { side, rival, met, squadron = [], rng, seed, made, taken, perks }) {
@@ -334,7 +335,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         return;
       }
       gone.add(p.id);
-      dead.push({ name: fullName(p), callsign: p.callsign, side: s, notable: tierOf(p.xp) === 'veteran' || hasHistory(p) });
+      dead.push({ name: fullName(p), callsign: p.callsign, side: s, notable: tierOf(p.xp) === 'veteran' || p.record.you.kills + p.record.you.downed > 0 });
       say(p, 'killed');
     };
     for (const p of roster) {

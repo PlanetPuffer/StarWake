@@ -9,7 +9,8 @@ import { trackEffect } from './dockmodel.js';
 import { SIDES, SIDE_IDS, standingRank, standingText } from '../sim/sides.js';
 import { RANKS, comingWith } from '../sim/ranks.js';
 import { lineFor } from '../sim/campaign.js';
-import { lineText } from './warmodel.js';
+import { standsText } from './warmodel.js';
+import { hasHistory } from '../sim/pilots.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -41,15 +42,15 @@ const listText = (words) => (words.length < 2 ? words.join('') : `${words.slice(
 /**
  * What switching to side `id` does to the war (the war design, §5), or null when it does nothing: flying for one side
  * at war, the other's card says the war goes on from its end of the line, where the line stands for it, and which of
- * your pilots who flew on your wing (pilots.js `record.you.wing`) will fly against you.
+ * your side's pilots know you (pilots.js hasHistory: they flew on your wing, or you fought them) and so will be rivals
+ * of yours who come for you.
  */
 function switchLine(progress, id) {
   const c = progress.war.campaign, to = lineFor(c, id);
   if (id === progress.side || to === null || lineFor(c, progress.side) === null) return null;
-  const stands = to === 0 ? lineText(0) : `at ${lineText(to)}`;
-  const mates = c.rosters[progress.side].filter((p) => p.record.you.wing > 0).map((p) => p.callsign);
-  const against = mates.length > 0 ? ` ${listText(mates)}, who flew with you, will fly against you.` : '';
-  return `Switching keeps the war: you fight it from the ${SIDES[id].short}'s end, where the line stands ${stands}.${against}`;
+  const known = c.rosters[progress.side].filter(hasHistory).map((p) => p.callsign);
+  const against = known.length > 0 ? ` ${listText(known)} ${known.length === 1 ? 'knows' : 'know'} you: they will come for you.` : '';
+  return `Switching keeps the war: you fight it from the ${SIDES[id].short}'s end, where the line stands ${standsText(to)}.${against}`;
 }
 
 /**

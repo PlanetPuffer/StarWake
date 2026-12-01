@@ -16,10 +16,11 @@ All notable changes to Starwake are recorded here. The format follows
   for you once a run in their side's sectors, and their dossiers say how many
   runs they flew with you. The Shop's side card says what a switch does
   before you make it: where the line stands from that end, and which of your
-  pilots will fly against you. Flying for no side at war pauses the campaign
-  where it stands (nothing settles, no one recovers) until you fly for one of
-  its sides again, and the War tab and the warp screen say it is paused. A
-  squadron mate killed now counts among a campaign's notable dead.
+  pilots know you and will come for you. Flying for a side not in the war
+  pauses the campaign where it stands (nothing settles, no one recovers)
+  until you fly for one of its sides again, and the War tab and the warp
+  screen say so; no player can reach this yet (both playable sides are at
+  war), so it waits for the Bloom.
 
 - **Wrecks wake.** In the Bloom's borders, a ship that dies is not always
   done: the Bloom grows over its wreck (a small ship's where it died, a big

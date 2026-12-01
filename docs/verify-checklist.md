@@ -108,17 +108,17 @@ Shift+' a Reaver.
         MERIDIAN"); one hurt flies in, and comes out again as themselves.
   - [ ] An escort that brings a wing: your first two mates hold stations on the convoy.
   - [ ] A defend: your first two mates launch as its wing and guard the station.
+  - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
+        what the survival roll made of it.
 - **Switching sides in a campaign (war PR 5).** Nothing of it was looked at in a browser.
   - [ ] The Shop's Side section, flying for a side at war: the other side's card has the line "Switching keeps the
-        war: you fight it from the …'s end, where the line stands at …", naming your pilots who flew with you; it reads
+        war: you fight it from the …'s end, where the line stands at …", naming your pilots who know you ("KITE and ORCA know you: they will come for you"); it reads
         clearly under the refit line and does not crowd the ladder. Your own side's card has no such line.
   - [ ] Fly a run or two with your squadron, then switch sides: the War tab's map shows your new side on the left and
         the line from its end; the Squadron section shows the new side's pilots and its pick; your old mates are
-        starred under Rival pilots, and a dossier says "Flew N runs on your wing".
+        starred under Rival pilots, and a dossier says "Flew N runs with you".
   - [ ] In the next run for the new side (from sector 4, in your old side's sectors), an old mate warps in as a rival
         ("RIVAL · KITE · …"), starred on their marker. Switch back: your old pick is still there.
-  - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
-        what the survival roll made of it.
 
 ## Creatures
 
