@@ -1204,7 +1204,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **The perf baseline moved up** (the raid step-time fix, see the spec's Built: PR 4): the prism's fight is now timed
   while its lance is up, about 0.19 ms a step against the 0.17 the margins were set against. The owner may tighten
   `CAPITAL_MARGIN`, `STACKED_MARGIN` and the fleet and arena margins by as much to keep the old absolute budgets.
-  Running the perf files apart from the parallel suite would make them immune to load outright.
+  (The perf files now run apart from the parallel suite, in a serial pass of their own: see "Performance tests
+  reliable".)
 - **A General's extra squad is not in the harness** (it replaces allies lost, which the model's `WING_PRESENCE`
   already keeps near whole); nor are allies lost to the fight in general. If allies die often in play, the reserve is
   worth modelling.
@@ -1233,8 +1234,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **`BATTLE_MARGIN` is 1, not the owner's 15%** (`tests/fleetperf.test.js`): with the beam-timed baseline the
   battle's best of three tries held 15% in three loaded full runs (0.82 to 0.88) but not a fourth (1.27). Tighten
-  it when the levers below land, or if loaded runs settle; the exchanges' tightened bounds (under 0.6, adding under
-  0.25) rest on three loaded runs (at most 0.30 and 0.10).
+  it when the levers below land; the exchanges' tightened bounds (under 0.6, adding under 0.25) rest on three loaded
+  runs (at most 0.30 and 0.10). The perf files no longer run loaded (see "Performance tests reliable"), so the
+  margin that load forced is the owner's to tighten from serial-pass measurements.
 - **The bench still has the battle at +35 to +48% of the prism's fight** (the battle timed last, after every other
   bench sim); run alone it is within 15%. The levers left, none exact:
   aim the far capital's turrets at half rate when nothing is near them (about 7% of a step), step a capital's parts
@@ -1340,3 +1342,17 @@ it), and add new deferred findings here in the PR that defers them.
 - **The HUD reads `ARRIVING` for an intercept's first 3 s** (ARRIVE_TIME), its clock already running, as a defend's
   does (from the review). Show the clock from the first step if the owner wants it.
 - **The intercept card's icon is still the convoy's vee** (`route.js ICONS.objective`), as the defend card's.
+
+## Performance tests reliable
+
+- `npm test` runs every test file but the step-time ones in parallel, then `tests/<name>perf.test.js` (arena, capital,
+  fleet) in a serial pass with `--test-concurrency=1`. Run in parallel (Node runs `availableParallelism() - 1` files
+  at once, 27 on the bench machine), the other files slowed the prism's
+  baseline step from about 0.19 ms to 0.62 to 0.98 ms, and slowed a squadron sector's more than that: the squadron
+  case failed in 3 of 3 full runs on `main` at d472d475 and passed alone. The fleet battle's three tries, there only
+  for load, are gone; no budget changed.
+- A new test file that times the sim (through `tests/benchkit.js`) must be named `<name>perf.test.js`, or it runs
+  loaded. `tests/perf.test.js` (the frame probe's unit tests) times nothing and stays in the parallel pass.
+- `tests/scene.test.js` "generation over many seeds finishes quickly" is a wall-clock bound too, left in the parallel
+  pass: it took 178 ms loaded against its 6,000 ms bound, an absolute guard against a runaway, not a ratio load skews.
+- If the parallel pass fails, the serial pass does not run (`&&`); fix the first failure and rerun.
