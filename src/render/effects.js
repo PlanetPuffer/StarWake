@@ -51,7 +51,7 @@ const look = (scale, color) => Object.freeze({
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
 const LOOKS = {
-  bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT) },
+  bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
@@ -60,7 +60,8 @@ const LOOKS = {
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet or driver) fired by `owner` (the player, the enemies or the wing) is
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet or driver) fired by `owner` (the player, the enemies, the wing, or
+ * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
 export function boltShape(kind, owner) {
@@ -72,6 +73,7 @@ const MUZZLE = {
   beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
+MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
 /** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id; the player's). */
 export function muzzleColor(owner, weapon) {
   if (owner !== 'player') return MUZZLE[owner];

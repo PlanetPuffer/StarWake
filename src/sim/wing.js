@@ -100,11 +100,13 @@ export const eliteCount = (count) => Math.ceil(count / 2);
  * rank's lift to the odds (see eliteOdds); it draws nothing. An elite that comes only of the lift (the roll falls between
  * the plain odds and the lifted ones) keeps the arrival's count, every wingman an elite: the owner's rule, so a rank's
  * elites add to the wing rather than halve it (the rank perks design, "Built"). A forced elite arrival halves.
+ * `regulars` (a Colonel's capital's allies, see ranks.js `squadTier`) makes every wingman an elite and keeps the count,
+ * the roll still drawn.
  */
-export function planWing(rng, kitRng, count, sector, taken, elite = null, lift = 0) {
+export function planWing(rng, kitRng, count, sector, taken, elite = null, lift = 0, regulars = false) {
   const roll = rng.next();
-  const isElite = elite ?? roll < eliteOdds(sector, lift);
-  const halved = isElite && (elite !== null || roll < eliteOdds(sector));
+  const isElite = regulars || (elite ?? roll < eliteOdds(sector, lift));
+  const halved = !regulars && isElite && (elite !== null || roll < eliteOdds(sector));
   return planArrival(rng, halved ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman') : null }));
 }
 
@@ -140,13 +142,22 @@ export const CONVOY_REACH = 300;
 const fair = (e) => targetable(e) && !e.grounded && !e.friendly;
 
 /**
+ * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
+ * launchAlly) never goes for a fenced ship (the sector's boss, its parts and adds, a caller's pack): the capital covers
+ * you, it never wins the sector for you (the capital ships design, §3).
+ */
+export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
+/** Fair game for wingman `w`: fair, and not a ship it spares. */
+const fairFor = (w, e) => fair(e) && !spares(w, e);
+
+/**
  * May wingman `w` go for `e` (`sim`'s): fair game, and if it is a bounty's ace, your target or the one that shot `w`
  * (the bounty is yours to take). What it hunts (see weighed) and what its swarm paints.
  */
-export const huntable = (w, e, sim) => fair(e) && (!e.ace || e === sim.player.target || e.id === w.attacker);
+export const huntable = (w, e, sim) => fairFor(w, e) && (!e.ace || e === sim.player.target || e.id === w.attacker);
 
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
-export const foeOf = (w) => (w.mind.foe && fair(w.mind.foe) ? w.mind.foe : null);
+export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe : null);
 
 /**
  * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
@@ -167,7 +178,7 @@ function weighed(w, e, sim) {
 function attackerOf(w, sim) {
   if (sim.time - w.attackedAt > ATTACKER_TIME) return null;
   const e = sim.enemies.find((x) => x.id === w.attacker);
-  return e && fair(e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
+  return e && fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
 }
 
 /** The enemy a hunting `w` goes for: the one weighed nearest, keeping its current one unless another is SWITCH × nearer. */
@@ -217,7 +228,7 @@ export function think(w, sim, rng, dt) {
   const m = w.mind;
   m.think -= dt;
   if (m.doing === 'escort') m.linger -= dt;
-  if (m.foe && !fair(m.foe)) m.think = 0;
+  if (m.foe && !fairFor(w, m.foe)) m.think = 0;
   if (m.think > 0) return;
   m.think = w.temper.repick;
   const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
@@ -299,7 +310,7 @@ function strikeFoe(w, sim) {
   if (t && huntable(w, t, sim)) return t;
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
-    if (!fair(e) || e.ace) continue;
+    if (!fairFor(w, e) || e.ace) continue;
     const d = e.flight.position.distanceTo(p.flight.position);
     if (d < bestD) [best, bestD] = [e, d];
   }
@@ -402,6 +413,22 @@ export function wingControls(w, sim, dt) {
 }
 
 /**
+ * `w`'s controls making for its capital's bay (`w.dock`, see the world's dockAlly): for its `point` (out in front of
+ * the mouth, then in), closing on it at the capital's speed and a little more, holding its fire, flying round what is
+ * ahead on the way out front but not once it turns in, where the slot's walls would turn it off its line.
+ */
+export function dockControls(w, sim) {
+  const f = w.flight, d = w.dock;
+  forwardOf(f.quaternion, _fwd);
+  const to = _a.copy(d.point).sub(f.position), dist = to.length();
+  if (dist > 1e-6) to.divideScalar(dist);
+  else to.copy(_fwd);
+  const steer = d.phase === 'approach' ? steerFor(w, sim, to) : steerToward(f, to);
+  const want = d.cap.flight.velocity.length() + Math.min(dist * 0.8, w.params.maxSpeed);
+  return { ...steer, throttle: throttleFor(f, w.params, want), boost: false, fire: false, aim: null };
+}
+
+/**
  * `w`'s gun: how fast its shots fly, and how near an enemy must be for it to fire: WING_GUN's reach, or an elite's kit
  * gun's own where that is shorter (a scatter gun's). Shared, never built per call.
  */
@@ -416,7 +443,7 @@ function gunOf(w, sim) {
 function crossing(w, sim, reach) {
   const f = w.flight;
   for (const e of sim.enemies) {
-    if (!fair(e) || e.ace) continue;
+    if (!fairFor(w, e) || e.ace) continue;
     _rel.copy(e.flight.position).sub(f.position);
     if (_rel.length() < reach && _fwd.angleTo(_rel) < WING_GUN.cone) return e;
   }

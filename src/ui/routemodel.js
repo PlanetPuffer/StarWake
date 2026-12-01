@@ -9,6 +9,7 @@ import { ITEMS } from '../sim/arsenal.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { isObjective, objectiveBonus } from '../sim/objectives.js';
 import { CONVOY_SIZE } from '../sim/escort.js';
+import { capitalOf } from '../sim/yourcapital.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -34,7 +35,8 @@ function holderText({ kind, sides }) {
  * Who holds a card's sector and its mix (see sectormix.js), as its lines: a solo sector's holder and SOLO (kind
  * 'territory'); a squadron's holder, attack or defence (kind 'squadron'), and its wing: in a defence with who attacks
  * your space (kind 'attacker', a threat), in an attack on its own (kind 'wing', your allies); an objective's holder and
- * kind (kind 'objective'), and its wing guarding the convoy when it brings one (kind 'wing').
+ * kind (kind 'objective'), and its wing guarding the convoy when it brings one (kind 'wing'); and your side's capital
+ * when it is there (kind 'yourcapital', see yourcapital.js).
  */
 function holderLines(territory, mix) {
   if (isObjective(mix)) {
@@ -46,7 +48,11 @@ function holderLines(territory, mix) {
   const wing = defence
     ? { kind: 'attacker', text: `${sideName(territory.sides[0])} ATTACKS · ${mix.wing} WINGMEN` }
     : { kind: 'wing', text: `${mix.wing} WINGMEN FLY WITH YOU` };
-  return [{ kind: 'squadron', text: `${holderText(territory)} · SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}` }, wing];
+  const capital = capitalOf(mix);
+  return [
+    { kind: 'squadron', text: `${holderText(territory)} · SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}` }, wing,
+    ...(capital ? [{ kind: 'yourcapital', text: `YOUR CAPITAL · ${CAPITAL_NAMES[capital]}` }] : []),
+  ];
 }
 
 /** What a card's sector ends in: its boss, a capital raid's ship, or an objective's stake (an escort's convoy and bonus). */

@@ -29,7 +29,8 @@ export const BUSIEST_BOSS = 'prism';
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
  * arrived, the player invincible (so the fight runs its whole length). With `capital`, a capital of that design
  * (`true`: a Meridian carrier) lies broadside across the fight (see warpBroadside), arrived. `arena` is the sector's
- * arena radius (see planSector).
+ * arena radius (see planSector). A boss with a beam (the prism's lance, the dreadnought's) is timed only while it is
+ * up (see busy and timeSteps): its fight is that, and the cooldown between costs a tenth of it.
  */
 export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss, hull: null, score: 0, slot: 0, arena } });
@@ -40,6 +41,7 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
     sim.drainEvents();
   }
   if (!sim.boss) throw new Error(`no ${boss} came`);
+  if (sim.boss.ai?.beam) sim.benchBusy = beaming;
   if (capital) warpBroadside(sim, capital === true ? 'meridian' : capital);
   for (let i = 0; i < 3 / DT; i++) { // settle in: the capital arrives, the boss opens its fight
     sim.step(DT, pilot(sim));
@@ -64,6 +66,37 @@ export function capitalSector({ seed = 7, capital = true, design = 'meridian' } 
   sim.invincible = true;
   if (capital) warpBroadside(sim, design);
   for (let i = 0; i < 12 / DT; i++) { // the first waves come in
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+
+/**
+ * A squadron sector with your side's capital in it (see docs/superpowers/specs/2026-11-26-capital-ships-design.md
+ * "Built: PR 4"): belt sector BENCH_SECTOR of `seed`, a defence of `side`'s space with a wing of three launched from
+ * your capital (the Compact's Meridian, the Hegemony's Bastion), its turrets covering, the fight BUSIEST_BOSS's. Its
+ * waves coming as the director sends them, 12 s in; or with `boss`, its waves skipped to its boss's fight, 3 s in (and
+ * timed as bossFight's: a beam boss only while its beam is up).
+ */
+export function yourSquadron({ seed = 7, side = 'compact', boss = false } = {}) {
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
+  const sim = createSim({
+    seed, environment: 'belt', ship: shipStats({ ...startingProgress(seed), side }),
+    sector: {
+      number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0,
+      mix: { kind: 'squadron', role: 'defence', wing: 3, capital: CAPITALS[side] }, territory: { kind: 'yours', sides: [rival] },
+    },
+  });
+  sim.invincible = true;
+  for (let i = 0; boss && i < 6000 && !(sim.boss && sim.boss.arrival === 0); i++) {
+    if (sim.phase !== 'boss' || !sim.boss) sim.skipWave();
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  if (boss && !sim.boss) throw new Error(`no ${BUSIEST_BOSS} came`);
+  if (boss && sim.boss.ai?.beam) sim.benchBusy = beaming;
+  for (let i = 0; i < (boss ? 3 : 12) / DT; i++) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }
@@ -159,9 +192,27 @@ export function fleetBattle({ seed = 7, seconds = 40 } = {}) {
   return sim;
 }
 
-/** Milliseconds `steps` steps of `sim` take, fought by its bench pilot (the boss pilot unless it was given one). */
+/** A boss sector's boss has its beam up (charging or sweeping; see beam.js), or is gone. */
+const beaming = (sim) => !sim.boss?.alive || sim.boss.ai.beam.mode !== 'idle';
+
+/** The most steps timeSteps runs untimed waiting for a sim to be busy: a prism's whole cooldown and more. */
+export const BUSY_WAIT = 20 / DT;
+
+/**
+ * Milliseconds `steps` steps of `sim` take, fought by its bench pilot (the boss pilot unless it was given one). A sim
+ * with a `benchBusy` (a boss fight with a beam: see bossFight) is first stepped, untimed, until it is busy, so each
+ * chunk starts in its fight, not its lull. Without this a prism's fight was timed over its 6 s lance and part of its 6 s
+ * cooldown (at a tenth of the cost): the median of the chunks fell in the lance's low tail while a steady sim's fell in
+ * its middle, and load, which slows the middle of a sim's chunks more than its fastest, pushed every ratio against the
+ * prism toward its budget (a raid's failed once in a loaded full run).
+ */
 export function timeSteps(sim, steps) {
-  const fly = sim.benchPilot ?? pilot, t0 = performance.now();
+  const fly = sim.benchPilot ?? pilot;
+  for (let i = 0; sim.benchBusy && !sim.benchBusy(sim) && i < BUSY_WAIT; i++) {
+    sim.step(DT, fly(sim));
+    sim.drainEvents();
+  }
+  const t0 = performance.now();
   for (let i = 0; i < steps; i++) {
     sim.step(DT, fly(sim));
     sim.drainEvents();

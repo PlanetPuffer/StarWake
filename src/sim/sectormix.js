@@ -64,6 +64,17 @@ export const SQUADRON_WING = Object.freeze([2, 4]);
 export const SQUADRON_BASE = 0.08;
 export const SQUADRON_STEP = 0.02;
 export const SQUADRON_FIELD = 1;
+/**
+ * With your side's capital in it (see yourcapital.js) a squadron sector's field holds CAPITAL_FIELD more enemies at
+ * once, by its design, for what the capital adds to your side (its turrets' cover, a Colonel's regulars): its waves as
+ * they were, more of them on you at a time. The Meridian's cover lands about 60% more than the Bastion's (whose guns
+ * face up and down, its bays out), though the Bastion's wing loses less flying from it, so the Meridian's holds 2 and
+ * the Bastion's 1. Not its waves: larger, they would lengthen the fight into the kill-time ceiling (a Compact pilot's
+ * squadron with your capital sits within 4% of it). Each is where every band holds (the harness,
+ * tests/curve.test.js): one fewer for the Meridian and a Compact Colonel's gunned floor falls under (0.89); one more
+ * for the Bastion and a Hegemony pilot's attrition sits within 2% of its ceiling before any gear or roster.
+ */
+export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
 
 /** A solo sector's mix. */
 export const SOLO = Object.freeze({ kind: 'solo' });
@@ -80,22 +91,22 @@ export const wingOf = (mix) => mix?.wing ?? 0;
 /** What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman where a wing flies, else 1. */
 export const waveScale = (mix) => (wingOf(mix) > 0 ? 1 + SQUADRON_BASE + SQUADRON_STEP * wingOf(mix) : 1);
 
-/** The most room a sector adds to the field: an objective's, a squadron's, a border's or Bloom space's. */
+/** The most room a sector adds to the field: an objective's, a squadron's with its biggest wing and your capital, a border's or Bloom space's. */
 export const MAX_FIELD_ROOM = Math.max(
-  SQUADRON_FIELD * SQUADRON_WING[1], BORDER_FIELD, BLOOM_FIELD,
+  SQUADRON_FIELD * SQUADRON_WING[1] + Math.max(...Object.values(CAPITAL_FIELD)), BORDER_FIELD, BLOOM_FIELD,
   ...Object.values(OBJECTIVES).flatMap((o) => Object.values(o.sizing).map((z) => z.field + o.wingField)),
 );
 /**
  * The room a sector of `mix` held by `territory` (either null: none) adds to the field: an objective's own in that
  * space (see objectives.js objectiveSizing) and its kind's `wingField` more when its card brings a wing (an escort's
- * wing guards the convoy, so takes one place whatever its count), a squadron's, a border's or Bloom space's (a
+ * wing guards the convoy, so takes one place whatever its count), a squadron's (and your capital's), a border's or Bloom space's (a
  * squadron never flies there: its attack is into rival 1's space, a playable side's; nor an objective: see
  * objectives.js).
  */
 export function fieldRoom(territory, mix) {
   const objective = objectiveSizing(mix, territory);
   if (objective) return objective.field + (wingOf(mix) > 0 ? OBJECTIVES[mix.kind].wingField : 0);
-  if (wingOf(mix) > 0) return SQUADRON_FIELD * wingOf(mix);
+  if (wingOf(mix) > 0) return SQUADRON_FIELD * wingOf(mix) + (mix.capital ? CAPITAL_FIELD[mix.capital] : 0);
   if (territory?.kind === 'border') return BORDER_FIELD;
   return bloomHeld(territory) ? BLOOM_FIELD : 0;
 }

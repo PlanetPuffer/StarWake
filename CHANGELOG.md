@@ -25,6 +25,22 @@ All notable changes to Starwake are recorded here. The format follows
   last ones, both sides' rosters with a dossier for each pilot, and a place
   for your squadron. It replaces the Shop's War card.
 
+- **Your side's capital on the front line.** A share of squadron sectors (more
+  often a defence of your space than an attack) now has your side's capital
+  there as you arrive: the Meridian carrier for a Compact pilot, the Bastion for
+  a Hegemony pilot. The route card says YOUR CAPITAL, and your wing launches
+  from its bays instead of warping in. A badly hurt wingman breaks off, flies
+  back into a bay, is repaired and comes out again. Its turrets cover the space
+  near its hull (and the mouths of its bays, so enemies no longer wait there
+  while you are aboard), but they never touch the sector's boss or its adds and
+  their kills pay you nothing (they leave a bounty's ace to you, as your wing
+  does); the wingmen it launches leave the boss and its adds to you too;
+  nothing can hurt the capital. You can land on it as on any capital of yours.
+  These sectors hold more enemies at once: two more with the Meridian, one
+  with the Bastion. Colonels have the capital launch their wing as regulars (all
+  elites), and Generals have an extra squad aboard that replaces wingmen lost.
+  Debug: Y now cycles squadron sectors with your capital first.
+
 - **The rider: the Bloom takes ships.** From sector 8, a wave of the Bloom's
   raiders in a border with the Bloom sometimes brings a rider, a clawed lime
   creature that flies at a ship and rides it. A rival ship or a wingman it

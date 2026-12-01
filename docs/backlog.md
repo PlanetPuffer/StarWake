@@ -661,8 +661,6 @@ it), and add new deferred findings here in the PR that defers them.
   Boost in to see "TOO FAST TO LAND".
 - The landing count lives in the sector's sim, so a planet sector's space and orbit legs would each start it again.
   No capital appears in a planet sector today; carry it in `foldLeg`'s carry if one ever does.
-- Until the capital's turrets exist (capital ships PR 2), enemies that hunt only you gather at the bay's mouth while
-  you are aboard; the spec has the turrets drive them off.
 - The bay panel sits right of centre; on a short window it may overlap the HUD's item bay at the bottom right.
 - Owner's call: a rearm the wallet cannot cover takes what it holds, so with nothing spendable it is free (my reading
   of "nothing aboard but the ship change is refused for want of credits"). If that is too generous, refuse it short
@@ -1155,3 +1153,26 @@ it), and add new deferred findings here in the PR that defers them.
   launches ships of its own today (no capitals, no carriers); a kit or kind that does must mark what it launches, or
   the sector clears with them out. The wingman's `attacker` (the id that last hit it) shares the name; renaming one
   would keep them apart.
+
+## Capital ships, PR 4 (your side's capital in squadron sectors)
+
+- **The bay guns are not drawn.** Each bay's mouth fires the cover's bolts from a gun the model of the capital does
+  not show (a Bastion's own mounts cannot see off its bays). Draw a small turret at each mouth, or move the gun to a
+  drawn mount that can see the mouth.
+- **The perf baseline moved up** (the raid step-time fix, see the spec's Built: PR 4): the prism's fight is now timed
+  while its lance is up, about 0.19 ms a step against the 0.17 the margins were set against. The owner may tighten
+  `CAPITAL_MARGIN`, `STACKED_MARGIN` and the fleet and arena margins by as much to keep the old absolute budgets.
+  Running the perf files apart from the parallel suite would make them immune to load outright.
+- **A General's extra squad is not in the harness** (it replaces allies lost, which the model's `WING_PRESENCE`
+  already keeps near whole); nor are allies lost to the fight in general. If allies die often in play, the reserve is
+  worth modelling.
+- **The cover and the home wing's numbers are measured with the pilot holding still** at the sector's start, 450 off
+  the capital, as WING_FIRE was. A pilot who fights near the hull gets more cover, one who fights far off less.
+- **An ally's kit ordnance that hurts without naming its shooter** would not be caught by `hurt`'s guard for a
+  fenced ship (the guard matches the shot's `source` against every ally the capital has launched, `sim.home.allies`).
+  Every path checked passes it (bolts, the lance, blasts, flares, shells); a new kit weapon must too.
+- **Owner's call: "regulars" means two things.** A Colonel's `squadTier: 'regular'` is 1.15 times the hull for a
+  fleet battle's squads (`battle.js` `TIER_HULL`); in a squadron sector with your capital it launches every ally as an
+  elite (a kit and the elite wing's hull and fire), a bigger lift for the same words. It is also why a Grand
+  Marshal's elite leader adds nothing there. If the owner wants the two alike, the squadron sector's would become a
+  hull lift on its allies, and the curve rerun.
