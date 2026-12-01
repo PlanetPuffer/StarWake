@@ -353,6 +353,17 @@ function withLoneElite(rng, groups) {
 
 /** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
 export const BORDER_SHARE = 0.3;
+
+/**
+ * The rider (the creature expansion, §2) comes with the Bloom's raiders from RIDER_FROM, a sector after its borders
+ * open (BORDER_FROM: the skimmers and fusions are met first): a wave holding a Bloom raider group (see bloomRaider)
+ * brings one with RIDER_ODDS, about one a border sector, an event more than a constant (see planWaves).
+ */
+export const RIDER_FROM = BORDER_FROM + 1;
+export const RIDER_ODDS = 0.25;
+
+/** A group the Bloom fields as a raider (see planWaves): a skimmer shoal or a fusion. */
+const bloomRaider = (g) => g.side === 'bloom' && (g.role === 'skimmer' || g.host !== undefined);
 /** From this sector a sector may hold a rogue raid… */
 export const RAID_FROM = 2;
 /** …with these odds: this many raiders (by WAVE_WEIGHT) jumping in at the end of its middle wave. */
@@ -423,7 +434,8 @@ export function extraGroup(rng, mix, groups) {
  * are larger. With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
- * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). No stream shifts the waves' rosters.
+ * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). From RIDER_FROM a wave holding a
+ * Bloom raider group brings a rider with RIDER_ODDS (from a fork of `sideRng`). No stream shifts the waves' rosters.
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
@@ -472,6 +484,11 @@ export function planWaves(rng, s, environment = null, {
       // bloomRaiders): a skimmer shoal (SKIMMER_SHOAL) but at fusionShare; an elite or a lead (its kit its host's) stays.
       if (!bloom && !g.elite && !g.lead && !fusions.chance(fusionShare(s))) Object.assign(g, { role: 'skimmer', count: fusions.int(...SKIMMER_SHOAL) });
       else g.host = fusions.pick(FUSION_HOSTS);
+    }
+    // From RIDER_FROM a wave the Bloom fields raiders in (a skimmer shoal or a fusion) brings a rider with RIDER_ODDS.
+    if (s >= RIDER_FROM) {
+      const riders = sideRng.fork('riders');
+      for (const groups of waves) if (groups.some(bloomRaider) && riders.chance(RIDER_ODDS)) groups.push({ role: 'rider', count: 1, side: 'bloom' });
     }
   }
   const open = territory?.kind === 'open';
@@ -614,7 +631,7 @@ export function advanceRun(run, sim, card) {
  * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
  * was armed and left (each secondary's charges and recharge, each module and the ability running or cooling down, the
  * nova), the
- * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (each wingman's ship, look, callsign, temperament,
+ * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (all but one the Bloom has fused; each wingman's ship, look, callsign, temperament,
  * hull and shield, an elite's kit as planned and as spent, as yours is, whether the beacon brought it, and a called
  * side fighter's job, call, build and guns) with the beacon's timer.
  */
@@ -642,7 +659,7 @@ export function foldLeg(run, sim, leg) {
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
-      wing: sim.wing.filter((w) => w.alive).map((w) => ({
+      wing: sim.wing.filter((w) => w.alive && !w.fusion).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, beacon: w.beacon,
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {

@@ -309,7 +309,7 @@ export function rosterRows(sim) {
   const left = sim.beacon ? Math.ceil(sim.beacon.left) : null;
   const row = (s, callsign, secs) => ({
     id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: secs,
-    kit: kitLine(s),
+    kit: kitLine(s), taken: Boolean(s.taken), lost: Boolean(s.fusion),
   });
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
   const f = sim.freighter;
@@ -337,10 +337,25 @@ export function freighterBox(half) {
  * What wingman `w`'s chevron says `distance` from you: its callsign, whether it is an elite (its chevron doubled), and
  * an elite's kit line within ALLY_KIT_RANGE ('' farther, and for a plain wingman).
  */
-export const wingLabel = (w, distance) => ({ callsign: w.callsign, elite: Boolean(w.kit), kit: distance <= ALLY_KIT_RANGE ? kitLine(w) : '' });
+export const wingLabel = (w, distance) => ({
+  callsign: w.callsign, elite: Boolean(w.kit), kit: distance <= ALLY_KIT_RANGE ? kitLine(w) : '', taken: Boolean(w.taken), lost: Boolean(w.fusion),
+});
 
 /** What the roster is built from; it is rebuilt only when this changes (its bars and seconds are drawn every frame). */
 export const rosterLayout = (rows) => rows.map((r) => r.id).join('|');
+
+/**
+ * What a rider's event says (see the world's latchOn, release and fuseHost): on you, to boost; on a wingman, that it is
+ * taken (shoot the rider off), freed, or lost for good. Null for a rider's doings on any other ship.
+ */
+export function riderText(ev) {
+  if (ev.type === 'riderLatch' && ev.you) return 'RIDER · BOOST TO THROW IT OFF';
+  if (!ev.callsign) return null;
+  if (ev.type === 'riderLatch') return `${ev.callsign} TAKEN · SHOOT THE RIDER OFF`;
+  if (ev.type === 'riderFree') return `${ev.callsign} FREED`;
+  if (ev.type === 'riderFuse') return `${ev.callsign} LOST TO THE BLOOM`;
+  return null;
+}
 
 /** What the wing says: breaking off before the beacon's time is up, or one of it shot down. */
 export const wingText = (ev) => (ev.type === 'wingLeaving' ? 'WING BREAKING OFF' : `${ev.callsign} IS DOWN`);
@@ -970,7 +985,7 @@ export function createHud(root) {
         el('span', 'roster-name', line, r.callsign);
         const track = el('span', 'roster-track', line);
         return {
-          shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line),
+          line, shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line),
           kit: r.kit ? el('div', 'roster-kit', roster) : null, // an elite's kit, on a line of its own under it
         };
       });
@@ -980,6 +995,7 @@ export function createHud(root) {
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
       ui.left.textContent = r.left === null ? '' : `${r.left} S`;
+      ui.line.classList.toggle('taken', r.taken || r.lost); // a rider holds it, or the Bloom has it for good
       if (ui.kit) ui.kit.textContent = r.kit; // read each frame: a flares module's pips count down
     });
   }
@@ -1384,7 +1400,8 @@ export function createHud(root) {
         if (seen) {
           mark.setAttribute('transform', `translate(${s.x},${s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2})`);
           const said = wingLabel(w, at.distanceTo(me.position));
-          label.textContent = said.callsign;
+          label.textContent = said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign;
+          mark.classList.toggle('taken', said.taken || said.lost); // in the Bloom's mark colour, a rider on it
           second.style.display = said.elite ? '' : 'none';
           label.setAttribute('y', said.elite ? -15 : -10); // above the doubled chevron
           kit.textContent = said.kit;

@@ -304,8 +304,11 @@ export function materialsFor(palette) {
   };
 }
 
-/** The colour of a kitted ship's wingtip strobes: an elite wingman's the ally colour, an enemy elite's or ace's white. */
-export const strobeColor = (ship) => (ship.wing ? ALLY_COLOR : 0xffffff);
+/**
+ * The colour of a kitted ship's wingtip strobes: an elite wingman's the ally colour, an enemy elite's or ace's white,
+ * and a wingman's the Bloom has fused (built again, see the world's fuseHost) white: it is no longer yours.
+ */
+export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0xffffff);
 
 /**
  * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by

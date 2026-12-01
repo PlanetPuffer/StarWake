@@ -43,6 +43,8 @@ const BAIT_SPREAD = 30;
 /** The wrecks staged past an encounter that strips them (a Reaver), by side, WRECK_SPREAD apart BAIT_GAP beyond it, WRECK_SIZE across. */
 const WRECKS = Object.freeze({ reaver: Object.freeze(['compact', 'hegemony']) });
 const WRECK_SPREAD = 70;
+/** The ship staged past an encounter that takes ships (a rider), BAIT_GAP beyond it: one for it to take and turn on you. */
+const PREY = Object.freeze({ rider: 'gunboat' });
 const WRECK_SIZE = 8;
 
 /**
@@ -70,7 +72,7 @@ function lend(id, loadout) {
 
 /**
  * The ships of `id`'s variant staged in `sim`: its usual group (a hostile satellite alone, moored where it spawns),
- * with what it needs beside it, its lead kitted (and jumping in from hyperspace) if elite.
+ * with what it needs beside it (a ship to guard, drops or wrecks to take, a ship to ride), its lead kitted (and jumping in from hyperspace) if elite.
  */
 function stageGroup(sim, id, variant) {
   const at = new Vector3(0, 0, -AHEAD);
@@ -83,6 +85,7 @@ function stageGroup(sim, id, variant) {
   const ward = ESCORTS[id];
   if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward)[0]);
   (BAIT[id] ?? []).forEach((kind, k, all) => sim.addPickup(kind, at.clone().add(new Vector3((k - (all.length - 1) / 2) * BAIT_SPREAD, 0, -BAIT_GAP)), new Vector3()));
+  if (PREY[id]) sim.spawnGroup(PREY[id], at.clone().add(new Vector3(0, 0, -BAIT_GAP)), Infinity, undefined, designLooks(PREY[id])[0]);
   (WRECKS[id] ?? []).forEach((side, k, all) => sim.addWreck(at.clone().add(new Vector3((k - (all.length - 1) / 2) * WRECK_SPREAD, 0, -BAIT_GAP)), WRECK_SIZE, side));
   if (variant.elite) {
     sim.makeElite(group[0]);

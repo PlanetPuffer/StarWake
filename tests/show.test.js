@@ -41,7 +41,7 @@ function play(show, seconds, each = () => {}) {
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
-  'leechLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
+  'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
@@ -60,8 +60,11 @@ function isAct(ev, own) {
 }
 /** The encounters with no weapon: their act is to be hit (a 'hit' on them, or hp lost). */
 const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo']);
-/** The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict cracking. */
-const DIES = new Set(['rammer', 'spore', 'tank', 'pod', 'derelict']);
+/**
+ * The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict
+ * cracking, a rider consumed as the ship it holds becomes the Bloom's.
+ */
+const DIES = new Set(['rammer', 'spore', 'tank', 'pod', 'derelict', 'rider']);
 
 test('every encounter, at every variant (and every phase of a boss), stages in its design', () => {
   for (const id of ENCOUNTER_IDS) {
@@ -103,6 +106,7 @@ test('the usual groups: darts three, fins a shoal, spores a brood, the shield dr
   assert.equal(count('shielder'), 1);
   assert.equal(count('shielder', 'dart'), 3);
   assert.equal(count('sniper'), 1);
+  assert.equal(count('rider', 'gunboat'), 1, 'a ship for the rider to take');
   assert.equal(stage('tank').staged.structures.length, 3);
   assert.equal(stage('mast').staged.structures.length, 1);
   const row = stage('tank').sim;

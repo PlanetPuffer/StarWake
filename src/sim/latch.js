@@ -1,5 +1,5 @@
 // Latching: one ship riding a spot on another's hull, whoever the host is (you, a wingman, a rival raider). The leech
-// latches so (see the world's stepCreatures); the creature expansion's rider reuses it. A latched ship carries
+// and the rider latch so (see the world's stepCreatures), each counting only its own kind on a host. A latched ship carries
 // `latch: { host, offset }` (null when free): `offset` is its spot in the host's own frame, on the host's upper rear
 // hull, scaled to the host's size. The world pins it there each step and flings it off on release. Draws only on the
 // rng it is given.
@@ -13,11 +13,11 @@ export function attach(ship, host, rng) {
   ship.latch = { host, offset };
 }
 
-/** The live ships of `ships` latched onto `host`. */
-export const ridersOn = (ships, host) => ships.filter((e) => e.alive && e.latch?.host === host);
+/** The live ships of `ships` latched onto `host`, only those of `role` if one is given. */
+export const ridersOn = (ships, host, role = null) => ships.filter((e) => e.alive && e.latch?.host === host && (!role || e.role === role));
 
-/** The hosts the live latched ships of `ships` ride. */
-export const hostsOf = (ships) => new Set(ships.filter((e) => e.alive && e.latch).map((e) => e.latch.host));
+/** The hosts the live latched ships of `ships` ride, only those of `role` if one is given. */
+export const hostsOf = (ships, role = null) => new Set(ships.filter((e) => e.alive && e.latch && (!role || e.role === role)).map((e) => e.latch.host));
 
 /** A latched `ship` rides its spot on its host: placed there, turned and moving as its host. */
 export function pinLatched(ship) {

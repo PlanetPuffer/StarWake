@@ -1082,3 +1082,30 @@ it), and add new deferred findings here in the PR that defers them.
   `perkHull`; a sim test docking and relaunching an escort would pin it.
 - A battle capital's parts still pay a raid's share of the capital's pay ("kills pay as usual", §6); PR 4 should
   check the battle's pay with them in it.
+
+## Creature expansion, PR 3 (the rider)
+
+- **The harness's `RIDER_AIM` (0.15) is a guess**: the share of your gun the drift costs with the aim assist off.
+  Worth a sim measurement (a pilot's hits on a target with and without a rider on it); the riders move the bands by
+  0.3%, so it is not urgent. `RIDER_ON` takes the model's pilot as boosting a rider off at once.
+- **A taken rival saves you nothing in the model** (its limp time, the rivals it turns on): conservative. Count it if
+  riders ever become common.
+- **A taken ally's cost is not modelled**: no wave with a rider has a wing today. A front line against the Bloom (the
+  Bloom playable, §5) or Bloom space with a wing would need it.
+- **A fused wingman holds its place on your wing** (`MAX_WING`) until it is killed, so a beacon cannot call a full
+  wing past it. Decide whether it should leave the wing's count once fused.
+- **Your loyal wingmen never pick a turned mate as their foe**, though their bolts can hit it, and an elite's swarm
+  kit may paint and launch at it (`swarmCandidates` reads `foesOf('wing')`); they go for the rider. Decide
+  whether they should fight a mate the Bloom has fused.
+- **A turned ship carries on the manoeuvre it was flying** (a dart's break-off after the rider came close) before it
+  turns on its old side; its behaviour state is not reset on the turn.
+- **A called fighter (Needles, Talons) is a wingman, so a rider can take it**; it is turned and freed as a wingman is.
+  Its job is not ended by the take: turned, it fights for the Bloom; freed, it takes its job up again.
+- **Freeing a ship cuts its limp's time left from its `stun`** (`world.js release`), so an EMP's or a ram's stun
+  running over the limp is shortened too. Small; a limp timer of its own, apart from `stun`, would end it.
+- **Only the ship that changes sides re-picks at once** (`regroup`): other ships keep a quarry on it for up to
+  `QUARRY_EVERY` (1.5 s). And a freed distress raider loses its hold on the freighter (`quarryT = Infinity`), re-picking
+  as any raider. Both rare.
+- **The leech's latch spot is drawn from the world's rng** (the rider's has a fork of its own, `rider spot`). Moving
+  the leech's to a fork would shift every later main-stream draw in sectors with leeches, so it waits for a change
+  that re-seeds anyway.

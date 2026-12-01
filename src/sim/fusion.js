@@ -21,3 +21,18 @@ export function fusionStats(role, host) {
   const total = built.hull + built.shield, flesh = FLESH_SHARE * total;
   return { class: built.class, hull: total - flesh, shield: 0, flesh, fleshRate: FLESH_HEAL * flesh };
 }
+
+/**
+ * Damage state `d` (see damage.js) grown over as a fusion's is built (see fusionStats), in place: a ship a rider has held
+ * for good (see the world's ride). Its hull and shield's total is kept, FLESH_SHARE of it flesh healing at FLESH_HEAL
+ * and the rest hull, with no shield; each layer holds the share of itself the ship's toughness had left.
+ */
+export function fuse(d) {
+  const total = d.hullMax + d.shieldMax, left = (d.hull + d.shield) / total;
+  d.fleshMax = FLESH_SHARE * total;
+  d.fleshRate = FLESH_HEAL * d.fleshMax;
+  d.hullMax = total - d.fleshMax;
+  d.shield = d.shieldMax = 0;
+  d.flesh = left * d.fleshMax;
+  d.hull = left * d.hullMax;
+}

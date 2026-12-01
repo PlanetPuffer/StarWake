@@ -34,7 +34,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -52,6 +52,7 @@ import { createFrameStats, probeText } from './ui/perf.js';
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
 const SPAWN_AHEAD = 150;
+const RIDER_PREY = 60; // the gunboat Shift+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const BOSS_PHASE_NOTES = {
@@ -84,6 +85,7 @@ const DEBUG_KEYS = [
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
   ['Shift+F', "Spawn a skimmer shoal ahead: the Bloom's own fighters"],
+  ['Shift+E', 'Spawn a rider ahead, with a gunboat of the raiders beyond it for it to take (it rides you if it reaches you first)'],
   ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
   ['Shift+U', "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)"],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
@@ -298,6 +300,15 @@ function route(ev) {
       audio.hit(true);
       break;
     case 'leechShed': if (ev.you) audio.hit(false, 0.6); break;
+    case 'riderLatch': case 'riderFree': case 'riderFuse': { // on you, or on a wingman: a rival's is no warning of yours
+      const text = riderText(ev);
+      if (!text) break;
+      hud.message(text, 2);
+      if (ev.type === 'riderLatch') audio.hit(true);
+      break;
+    }
+    case 'riderShed': if (ev.you) audio.hit(false, 0.6); break;
+    case 'misfire': audio.hit(false, 0.3, 'weak'); break; // a rider on you jammed the shot: a dull clunk where it would have fired
     case 'tractorCue': if (ev.you) audio.lockTone(); break; // a Tether aims its tractor at you
     case 'tractor': if (ev.you) audio.hit(true); break; // and takes hold (the HUD's warning says how to break it)
     case 'tractorBreak': if (ev.you) audio.hit(false, 0.6); break;
@@ -752,6 +763,15 @@ function reaverAhead() {
   sim.addWreck(at.clone().addScaledVector(right, -80), 8, 'hegemony');
 }
 
+/** Debug (Shift+E): a rider ahead, and a gunboat of the raiders' RIDER_PREY beyond it, for it to take and turn. */
+function riderAhead() {
+  const p = sim.player;
+  if (!p.alive) return;
+  const f = p.flight, ahead = forwardOf(f.quaternion, new Vector3());
+  const prey = sim.spawnGroup('gunboat', ahead.clone().multiplyScalar(SPAWN_AHEAD + RIDER_PREY).add(f.position));
+  if (prey.length === 0 || sim.spawnGroup('rider', ahead.multiplyScalar(SPAWN_AHEAD).add(f.position)).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 function spawnBossAhead(role) {
   const p = sim.player;
@@ -937,6 +957,11 @@ function debugKey(e) {
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
     run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyE') {
+    run.assisted = true;
+    riderAhead();
     return;
   }
   if (e.shiftKey && e.code === 'Quote') {

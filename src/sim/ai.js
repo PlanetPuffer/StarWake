@@ -314,6 +314,12 @@ export const ROLE_STATS = {
     class: 'creature', hull: 12, shield: 0, fireInterval: 0.9, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 125, minSpeed: 30, accel: 65, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.6, alignRate: 3.2 },
   },
+  // A rider: the Bloom's takeover creature (the creature expansion, §2). Soft and gunless, it flies at a ship it may
+  // take (see rideable) and latches on as a leech does (see latch.js); what it does to its host is the world's.
+  rider: {
+    class: 'creature', hull: 30, shield: 0, fireInterval: Infinity, creature: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 110, minSpeed: 10, accel: 75, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.0, alignRate: 3.5 },
+  },
   mimic: {
     class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
@@ -730,7 +736,12 @@ export function target(sim) {
 
 const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often (a named pilot by their reflexes)…
 export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you…
-export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most
+export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most…
+/**
+ * …but a rider, which never takes your ship (it only rides you: see the world's riderOnYou), as this much: it would
+ * rather take a ship near it than ride you, so it goes for you only when you are about as near as what it could take.
+ */
+export const RIDER_YOU = 1.5;
 /**
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
@@ -742,7 +753,7 @@ export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat
  * PREY_YOU), and never for its own side. Its effect lands on its prey (see the world's stepCreatures and stepRings).
  * A needlefin hunts with its shoal (see createShoal), a latched leech its host (see stepQuarry).
  */
-export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing', 'skimmer']);
+export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing', 'skimmer', 'rider']);
 /** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood, a ground hive's spore or an ovarch's shoal stays on you, as before). */
 export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
 /** `ship` takes a quarry: a raider role of QUARRY_ROLES (fenced or not: see pickQuarry), or a creature that hunts. */
@@ -772,15 +783,16 @@ const hold = (ship) => ship.ai?.shoal ?? ship.ai;
 export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.alive && comesForYou(ship, sim) ? sim.player : null);
 
 /**
- * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for. The
- * player counts (seen and alive) at QUARRY_YOU of their distance (a hunting creature at PREY_YOU), so it prefers
- * them; then the live wing, a distress call's freighter, and every other enemy of a hostile side that shows (not
- * hidden), flies free (not a part pinned to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
+ * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for, and
+ * a wingman the Bloom has turned (see wing.js). The player counts (seen and alive) at QUARRY_YOU of their distance (a
+ * hunting creature at PREY_YOU, a rider at RIDER_YOU), so it prefers them; then the live wing, a distress call's
+ * freighter, and every other enemy of a hostile side that shows (not hidden), flies free (not a part pinned to its
+ * host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
- * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. With no one else out,
- * the player or null. Draws nothing.
+ * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
+ * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
  */
-function pickQuarry(ship, sim) {
+export function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
   const habit = ship.pilot?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
@@ -789,13 +801,14 @@ function pickQuarry(ship, sim) {
     if (g) return g;
   }
   if (habit === 'hunter' && seen) return p;
+  const rider = ship.role === 'rider';
   let best = null, bestD = Infinity;
   const nearer = (w) => {
-    if (!w?.alive || arriving(w) || !hostile(ship.side, w.side) || !watched(w)) return;
+    if (!w?.alive || arriving(w) || !hostile(ship.side, w.side) || !watched(w) || (rider && !rideable(w, sim, ship))) return;
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
-  if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (hunts(ship) ? PREY_YOU : QUARRY_YOU)];
+  if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (rider ? RIDER_YOU : hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   for (const w of sim.wing) nearer(w);
   nearer(sim.freighter);
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
@@ -814,6 +827,14 @@ function grudgeOf(ship, sim) {
   const w = sim.wing.find((x) => x.id === id) ?? (sim.freighter?.id === id ? sim.freighter : null) ?? sim.enemies.find((x) => x.id === id);
   return w?.alive && !w.hidden && !arriving(w) && hostile(ship.side, w.side) ? w : null;
 }
+
+/**
+ * Whether rider `rider` may take `ship` (see the world's stepCreatures): any ship of a side hostile to the Bloom that a
+ * quarry may be (see pickQuarry: never a boss, its parts, a capital or its parts, a ground site, a creature or a
+ * fusion, which are fenced or the Bloom's), but never the distress call's freighter (it flies its own course, with no
+ * guns to turn), nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
+ */
+export const rideable = (ship, sim, rider) => ship !== sim.freighter && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
 
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY (a named pilot, times their `repick`), and at once when the ship other than you it is on is
@@ -2191,12 +2212,13 @@ function seek(ship, sim, avoidWeight) {
 
 /**
  * A leech flies straight at its prey (see quarry); the world latches it on contact and pins it while it rides (see
- * latch.js). With LEECH_MAX already latched on its prey it waits LEECH_WAIT off.
+ * latch.js). With LEECH_MAX leeches already latched on its prey it waits LEECH_WAIT off. A rider flies so too (its
+ * prey is one it may take, see rideable: so never one another rider holds).
  */
 function leech(ship, sim) {
   if (ship.latch) return HOLD;
   const prey = preyShip(ship, sim);
-  if (!prey || ridersOn(sim.enemies, prey).length < LEECH_MAX) return seek(ship, sim, 0.5);
+  if (!prey || ship.role !== 'leech' || ridersOn(sim.enemies, prey, 'leech').length < LEECH_MAX) return seek(ship, sim, 0.5);
   const t = quarry(ship, sim);
   _a.copy(ship.flight.position).sub(t.position);
   if (_a.lengthSq() < 1e-12) _a.set(0, 1, 0);
@@ -2596,6 +2618,7 @@ function roleState(role, rng) {
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { cooldown: 0, shake: 0 }; // latched or not: its `latch` (see latch.js)
+  if (role === 'rider') return { cooldown: 0, shake: 0, riding: 0 }; // `riding`: how long it has held its host (see the world's ride)
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
   if (role === 'spore') return { life: SPORE_LIFE };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
@@ -2613,7 +2636,7 @@ const BEHAVIOURS = {
   ironmaw, capacitor: () => HOLD, pulser, saw, gear: () => HOLD,
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
-  leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
+  leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
@@ -2718,8 +2741,8 @@ function matePull(ship, sim, out) {
   if (mate && near > MATE_GAP) out.addScaledVector(_mate.copy(mate.flight.position).sub(pos).divideScalar(near), MATE_PULL);
 }
 
-/** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
-const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+/** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire (a wingman too, see the world). */
+export const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 
 export function aiControls(ship, sim, dt) {
   if (ship.stun > 0) {
@@ -2728,9 +2751,11 @@ export function aiControls(ship, sim, dt) {
   }
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
-  // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
-  const e = ship.erratic;
-  const c = ship.pilot ? pilotControls(ship, sim, dt) : e ? erraticControls(e, BEHAVIOURS[ship.role](ship, sim, dt * e.pace), dt) : BEHAVIOURS[ship.role](ship, sim, dt);
+  // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered;
+  // a named pilot the Bloom has fused (see the world's fuseHost) flies their own way so.
+  const e = ship.erratic, clock = e ? dt * e.pace : dt;
+  const flown = ship.pilot ? pilotControls(ship, sim, clock) : BEHAVIOURS[ship.role](ship, sim, clock);
+  const c = e ? erraticControls(e, flown, dt) : flown;
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
   return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });
