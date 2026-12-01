@@ -40,7 +40,7 @@ import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { castFor, lineFor } from './sim/campaign.js';
-import { routeWarText, warReadout } from './ui/warmodel.js';
+import { mapSides, routeKey, routeMapView, sightingsAfter, spotOf } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -128,6 +128,7 @@ const hud = createHud(document.getElementById('hud'));
 let sim = null;
 let view = null;
 let run = null; // the run being flown (or the last one, banked: `run.over`)
+let sightings = {}; // where on the front map the run last met each rival pilot (see frontmapmodel.js sightingsAfter)
 let mode;
 setMode('title');
 let hadLock = false;
@@ -657,6 +658,7 @@ function takeSide(id) {
 function launch() {
   dock.close();
   run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(progress.war.campaign, progress.side), castFor(progress.war.campaign, progress.side));
+  sightings = {};
   buildSector();
   play();
 }
@@ -691,7 +693,10 @@ function enterRoute() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
-  routeScreen.show(routeCards(run, sim.ship.perks), run.sector + 1, warpShop(run, sim, progress), routeWarText(warReadout(progress, run, sim)));
+  const sides = mapSides(progress.war.campaign, run.side);
+  const here = spotOf(run, { ...sides, line: run.war.line ?? lineFor(progress.war.campaign, sides.near) }); // the sector just flown
+  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, here);
+  routeScreen.show(routeCards(run, sim.ship.perks), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
 }
 
 /**
@@ -1177,7 +1182,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (typing) return;
-  const card = mode === 'route' ? ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) : -1; // the route screen's keys are fixed
+  const card = mode === 'route' ? routeKey(e.code) : -1; // the route screen's keys are fixed: 1 to 4
   if (card >= 0) {
     routeScreen.choose(card);
   } else if (action === 'tuning') {

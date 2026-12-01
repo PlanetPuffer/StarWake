@@ -345,6 +345,11 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 }
 .dock-box[data-tab="loadout"] { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); }
 .dock-box[data-tab="encounters"] { --accent: var(--boost); --accent-dim: rgba(196, 162, 255, 0.34); --accent-wash: rgba(196, 162, 255, 0.07); }
+.dock-box[data-tab="war"] { --accent: var(--ally); --accent-dim: rgba(61, 139, 255, 0.4); --accent-wash: rgba(61, 139, 255, 0.08); }
+.dock-box[data-tab="war"] .dock-main { grid-template-columns: minmax(0, 1fr); }
+.war-map { width: min(100%, 960px, calc(58vh * 5 / 3)); }
+.war-standing { margin: 0 0 6px; font: 500 13px var(--font-mono); color: var(--ink); }
+.war-dossier .dossier { max-width: 640px; }
 .dock-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 28px; padding: 14px 20px 0; border-bottom: 1px solid var(--accent-dim); }
 .dock-head h2 { margin: 0 0 13px; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink); }
 .dock-tabs { display: flex; gap: 4px; }
@@ -451,9 +456,43 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 @keyframes route-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .route-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-align: center; color: var(--ink); text-shadow: 0 0 14px rgba(111, 243, 255, 0.5); }
 .route-war { margin: -8px 0 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-align: center; color: var(--hud); overflow-wrap: anywhere; }
-.route-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 250px); justify-content: center; gap: 12px; width: 100%; }
-.route-card { display: grid; justify-items: start; gap: 14px; padding: 14px 18px 18px; text-align: left; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
-.route-card:hover, .route-card:focus-visible { background: rgba(6, 18, 30, 0.92); border-color: var(--gate); box-shadow: inset 0 0 0 1px var(--gate), 0 0 24px rgba(111, 243, 255, 0.25); }
+/* The front map (src/ui/frontmap.js): exactly 5:3, so its SVG (drawn unscaled to that box) and the destinations laid
+   over it in percent agree. Each ground in its side's mark, the flanks the rogues' and the Bloom's, all faint. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.front-map { position: relative; aspect-ratio: 5 / 3; background: rgba(4, 12, 24, 0.72); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
+.front-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; }
+.front-ground { opacity: 0.07; }
+.front-home { opacity: 0.16; }
+.front-flank { opacity: 0.06; }
+.front-grid { stroke: rgba(159, 226, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.front-edge { stroke: rgba(159, 226, 255, 0.22); stroke-width: 1; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.front-label { font: 600 2.1px var(--font-mono); letter-spacing: 0.12em; fill: var(--hud-soft); }
+.front-flank-label { fill: rgba(159, 226, 255, 0.4); }
+.front-line line { stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(230, 237, 247, 0.6)); }
+.front-line-label { fill: var(--ink); }
+.front-line.moved { animation: front-move 1.4s cubic-bezier(0.3, 0.7, 0.3, 1) 0.6s backwards; } /* from where it stood (--from, in map units) */
+@keyframes front-move { from { transform: translateX(var(--from)); } }
+.front-was { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.35; vector-effect: non-scaling-stroke; }
+.front-pending { stroke: var(--gate); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.front-pending-label { fill: var(--gate); }
+.front-pilot text { font: 600 1.9px var(--font-mono); letter-spacing: 0.1em; }
+.front-pilot.rival polygon { fill: none; stroke: var(--danger); stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.front-pilot.rival text { fill: var(--danger); }
+.front-pilot.downed { opacity: 0.55; }
+.front-pilot.recovering path { fill: none; stroke: var(--ally); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.front-pilot.recovering text { fill: var(--ally); }
+.front-ending { font-size: 5px; fill: var(--ink); letter-spacing: 0.3em; }
+@media (prefers-reduced-motion: reduce) { .front-line.moved { animation: none; } }
+/* The warp screen's map: as wide as it can be beside the shop, and short enough to leave the hint on a short window.
+   The destinations are buttons laid over it, centred on their points. */
+.route-front { display: grid; gap: 10px; width: min(680px, 100%, calc(46vh * 5 / 3)); min-width: min(300px, 100%); }
+.route-dest { position: absolute; z-index: 1; display: grid; justify-items: center; gap: 2px; min-width: 30px; min-height: 30px; padding: 3px 5px 4px; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--hud-dim); }
+.route-dest:hover, .route-dest:focus-visible { z-index: 2; background: rgba(6, 18, 30, 0.95); border-color: var(--gate); box-shadow: inset 0 0 0 1px var(--gate), 0 0 18px rgba(111, 243, 255, 0.3); }
+.route-dest[data-zone="behind"] { border-color: var(--ally); }
+.route-dest[data-zone="attack"], .route-dest[data-zone="rival"], .route-dest[data-zone="raid"] { border-color: rgba(255, 85, 71, 0.7); }
+.route-dest-tag { font: 600 9px var(--font-mono); letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
+.route-detail { display: grid; justify-items: start; gap: 10px; min-height: 150px; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
+.route-detail-hint { margin: 0; align-self: center; font: 500 11px var(--font-mono); letter-spacing: 0.12em; color: var(--hud-dim); }
 .route-key { padding: 3px 8px; font: 500 12px var(--font-mono); letter-spacing: 0; color: var(--void); background: var(--hud); }
 .route-lines { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .route-line { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--ink); }
@@ -487,7 +526,15 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-offer-held:empty, .route-offer-refusal:empty { display: none; }
 .route-shop-hint { margin: 2px 0 0; font: 500 10px var(--font-mono); letter-spacing: 0.1em; color: var(--hud-dim); }
 @media (max-width: 1100px) { .route-body { grid-auto-flow: row; justify-items: center; } }
-@media (max-width: 600px) { .route-cards { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); } .route-shop { width: 100%; } }
+/* A narrow window: the map takes the width, its destinations show their keys alone (the tag is in each one's name
+   and its card under the map), and the shop goes under the card. A short window: the map shrinks with the height. */
+@media (max-width: 600px) { .route-front { width: min(100%, calc(46vh * 5 / 3)); } .route-dest-tag { display: none; } .route-shop { width: 100%; } }
+@media (max-height: 560px) { #route { padding-top: 12px; } .route-box { gap: 10px; } .route-detail { min-height: 0; } }
+/* The run summary's maps: the front as the run left it, and a war's next front. */
+.summary-front { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; width: min(780px, 100%); }
+.summary-front:empty { display: none; }
+.summary-map { display: grid; gap: 6px; width: min(380px, 100%); margin: 0; }
+.summary-map figcaption { font: 600 11px var(--font-mono); letter-spacing: 0.2em; color: var(--hud); text-align: left; }
 
 /* Shop cards: name and the button that pays (the price up front), then level, blurb and matchups. */
 .hcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
@@ -561,8 +608,6 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .dossier dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dossier dd { margin: 0; font: 12px/1.5 var(--font-mono); color: var(--ink); }
 /* The War card's list of your side's pilots (see dock.js drawRoster). */
-.war-roster { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
-.roster-pilot { font: 400 10px/1.4 var(--font-mono); color: var(--ink); }
 .enc-entry { padding: 14px 16px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
 .enc-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
 .enc-title h3 { margin: 0; font-size: 17px; letter-spacing: 0.18em; }
@@ -728,6 +773,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
     </div>
     <div class="screen-extra" hidden><button type="button" id="btn-loadout">Loadout</button> <button type="button" id="btn-controls">Controls</button></div>
     <div id="summary" hidden>
+      <div class="summary-front"></div>
       <dl></dl>
       <button type="button" id="btn-continue">Continue</button>
     </div>

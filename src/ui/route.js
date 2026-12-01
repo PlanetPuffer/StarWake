@@ -1,8 +1,11 @@
-// The route screen: inside the warp tunnel between sectors, a card for each way the route can go, and beside them
-// the warp shop's strip. A card is picked by a click or its number key, an offer bought by a click (or Tab and
-// Enter; it has no number keys, so picking a card never buys), once the cards have faded in (see routemodel.js);
+// The route screen: inside the warp tunnel between sectors, a map of the war's front (frontmap.js) with a destination
+// on it for each way the route can go, the card of the one hovered or focused under it, and beside them the warp
+// shop's strip. A destination is picked by a click or its number key, an offer bought by a click (or Tab and Enter;
+// it has no number keys, so picking a destination never buys), once the screen has faded in (see routemodel.js);
 // main.js builds the sector a card names and makes the purchase.
 import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from './routemodel.js';
+import { MAP_H, MAP_W, destinationLabel, destinationTag, placeCards } from './frontmapmodel.js';
+import { drawFrontMap } from './frontmap.js';
 
 const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
@@ -46,11 +49,12 @@ function icon(kind, parent) {
 }
 
 /**
- * The screen in `root`. `show(cards, sector, shop, war)` puts up the cards for sector `sector`, the warp shop's strip
- * (`shop`, see warpshop.js warpShop) and the war's line under the title (`war`, see warmodel.js routeWarText; null for
- * none); `setShop(shop)` shows the strip as it stands after a purchase; `update(dt)` each frame while it shows;
- * `choose(i)` picks card `i` (a number key), which calls `onChoose(card)` once the cards can be chosen; a click on an
- * offer calls `onBuy(id)` then too; `hide()` takes it down.
+ * The screen in `root`. `show(cards, sector, shop, map)` puts up the front map (`map`, see frontmapmodel.js
+ * routeMapView, its caption under the title) with a destination on it for each of the cards for sector `sector`, and
+ * the warp shop's strip (`shop`, see warpshop.js warpShop); `setShop(shop)` shows the strip as it stands after a
+ * purchase; `update(dt)` each frame while it shows; `choose(i)` picks card `i` (a number key, see frontmapmodel.js
+ * routeKey), which calls `onChoose(card)` once the cards can be chosen; a click on an offer calls `onBuy(id)` then
+ * too; `hide()` takes it down.
  */
 export function createRouteScreen(root, { onChoose, onBuy }) {
   let state = null;
@@ -102,31 +106,49 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
   }
 
   return {
-    show(cards, sector, shop, war = null) {
+    show(cards, sector, shop, map) {
       state = createRouteState(cards);
       root.replaceChildren();
       root.style.setProperty('--route-fade', `${FADE}s`);
       root.style.setProperty('--route-delay', `${ROUTE_DELAY - FADE}s`);
       const box = el('div', 'route-box', root);
       el('h2', 'route-title', box, `SECTOR ${sector} · CHOOSE YOUR ROUTE`);
-      if (war) el('p', 'route-war', box, war);
+      el('p', 'route-war', box, map.caption);
       const body = el('div', 'route-body', box);
-      const row = el('div', 'route-cards', body);
-      cards.forEach((card, i) => {
-        const button = el('button', 'route-card', row);
-        button.type = 'button';
-        el('span', 'route-key', button, String(i + 1));
-        const lines = el('ul', 'route-lines', button);
-        for (const line of cardLines(card, sector)) {
+      const front = el('div', 'route-front', body);
+      const mapBox = drawFrontMap(front, map, 'route-map');
+      const detail = el('div', 'route-detail', front); // the card of the destination hovered or focused; its button already says it all
+      detail.setAttribute('aria-hidden', 'true');
+      const showCard = (i) => {
+        detail.replaceChildren();
+        if (i === null) {
+          el('p', 'route-detail-hint', detail, 'HOVER OR FOCUS A DESTINATION TO READ ITS CARD');
+          return;
+        }
+        el('span', 'route-key', detail, String(i + 1));
+        const lines = el('ul', 'route-lines', detail);
+        for (const line of cardLines(cards[i], sector)) {
           const li = el('li', 'route-line', lines);
           li.dataset.kind = line.kind;
           icon(line.kind, li);
           el('span', null, li, line.text);
         }
+      };
+      showCard(null);
+      // The destinations, as real buttons in card order (the keys' order), each placed where it is on the map.
+      placeCards(cards, map).forEach(({ zone, x, y }, i) => {
+        const button = el('button', 'route-dest', mapBox);
+        button.type = 'button';
+        button.dataset.zone = zone;
+        button.setAttribute('aria-label', destinationLabel(cards[i], sector, zone, i, map));
+        Object.assign(button.style, { left: `${(x / MAP_W) * 100}%`, top: `${(y / MAP_H) * 100}%` });
+        el('span', 'route-key', button, String(i + 1));
+        el('span', 'route-dest-tag', button, destinationTag(cards[i], zone, map));
         button.addEventListener('click', () => choose(i));
+        for (const type of ['pointerenter', 'focus']) button.addEventListener(type, () => showCard(i));
       });
       shopStrip(shop, body);
-      el('p', 'route-hint', box, `CLICK A CARD OR PRESS 1–${cards.length}`);
+      el('p', 'route-hint', box, `CLICK A DESTINATION OR PRESS 1–${cards.length}`);
       root.hidden = false;
     },
     setShop,

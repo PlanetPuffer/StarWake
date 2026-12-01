@@ -1,11 +1,11 @@
 // Named pilots on the page (the war design, §2): a nameplate on warp-in, a marker that follows them, their name when
 // they fall and when they down you, the summary's pilot news, a Pilots page of dossiers in the Encounters tab, and
-// your own side's roster on the Shop's War card.
+// both sides' rosters on the hangar's War tab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kitLine, pilotArriveText, pilotDownText, pilotMarks, destroyedText } from '../src/ui/hud.js';
-import { warCard, warRows } from '../src/ui/warmodel.js';
-import { dossier, pilotTiles, rosterList, traitWords } from '../src/ui/pilotsmodel.js';
+import { warRows } from '../src/ui/warmodel.js';
+import { dossier, pilotTiles, rosterTiles, traitWords } from '../src/ui/pilotsmodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { HABITS, fullName } from '../src/sim/pilots.js';
 
@@ -74,12 +74,20 @@ test("the Pilots page: the rival's roster as tiles, a dossier for each; none whe
   assert.equal(dossier(progress, 'pilot:nobody'), null);
 });
 
-test("the Shop's War card lists your own side's roster; none unaligned", () => {
-  const list = rosterList(progress);
-  assert.equal(list.length, mine.length);
-  assert.match(list[0], new RegExp(`^${mine[0].callsign} · ${fullName(mine[0])} · (Rookie|Regular|Veteran) `));
-  assert.deepEqual(warCard(progress).roster, list);
-  assert.equal(warCard({ ...progress, side: null }).roster, null);
+test("the War tab's rosters: both sides', yours first, a tile a pilot with its dossier; recovering and rivals marked", () => {
+  const [ours, rivals] = rosterTiles(progress);
+  assert.deepEqual([ours.side, ours.title, rivals.side, rivals.title], ['compact', 'Your pilots · Meridian Compact', 'hegemony', 'Rival pilots · Corvane Hegemony']);
+  assert.deepEqual(ours.tiles.map((t) => t.label), mine.map((p) => p.callsign));
+  assert.deepEqual(rivals.tiles.map((t) => t.id), theirs.map((p) => `pilot:${p.id}`));
+  assert.match(ours.tiles[0].spoken, new RegExp(`^${mine[0].callsign}, ${fullName(mine[0])}, (Rookie|Regular|Veteran) `));
+  for (const t of [...ours.tiles, ...rivals.tiles]) assert.notEqual(dossier(progress, t.id), null, 'each has a dossier');
   const out = { ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, compact: mine.map((x, i) => (i === 0 ? { ...x, out: 2 } : x)) } } } };
-  assert.match(rosterList(out)[0], /recovering, 2 runs$/);
+  const tile = rosterTiles(out)[0].tiles[0];
+  assert.equal(tile.note, 'OUT 2');
+  assert.match(tile.spoken, /, recovering, 2 runs$/);
+  const known = { ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, hegemony: theirs.map((x, i) => (i === 0 ? { ...x, record: { ...x.record, you: { kills: 1, downed: 0 } } } : x)) } } } };
+  assert.equal(rosterTiles(known)[1].tiles[0].rival, true);
+  assert.equal(rosterTiles(known)[1].tiles[0].note, '★');
+  const unaligned = rosterTiles({ ...progress, side: null });
+  assert.deepEqual(unaligned.map((s) => s.title), ['Meridian Compact', 'Corvane Hegemony'], 'unaligned: neither is yours');
 });

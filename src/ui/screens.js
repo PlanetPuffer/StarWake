@@ -8,6 +8,8 @@ import { RANK_TITLES, SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { createControls } from './controls.js';
 import { warRows } from './warmodel.js';
+import { summaryMaps } from './frontmapmodel.js';
+import { drawFrontMap, mapTitle } from './frontmap.js';
 
 const keysOf = (...actions) => actions.map(keyText).join(' / ');
 
@@ -92,6 +94,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   const extra = root.querySelector('.screen-extra');
   const summary = root.querySelector('#summary');
   const summaryList = summary.querySelector('dl');
+  const summaryFront = summary.querySelector('.summary-front');
   const sides = root.querySelector('#sides');
   const quality = root.querySelector('#btn-quality');
   let onTitle = true;
@@ -175,6 +178,16 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
       face('pause', 'PAUSED', PAUSE_SUB);
     },
     showSummary(s) {
+      summaryFront.replaceChildren();
+      for (const map of summaryMaps(s.war)) { // the line moving to where this run left it; a war's end and the next front
+        const figure = document.createElement('figure');
+        figure.className = 'summary-map';
+        const caption = document.createElement('figcaption');
+        caption.textContent = mapTitle(map);
+        figure.append(caption);
+        drawFrontMap(figure, map, 'summary-front-map');
+        summaryFront.append(figure);
+      }
       summaryList.replaceChildren();
       for (const [label, value] of summaryRows(s)) {
         const dt = document.createElement('dt');

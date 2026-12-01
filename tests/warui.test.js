@@ -1,10 +1,9 @@
-// The war's plain readouts (the war design, §1, until the front map of PR 4): the line and the run count on the warp
-// screen with the shift pending, what moved and why on the summary, and the campaign in the hangar.
+// The war's readouts in words (the war design, §1): the warp screen's caption over the front map, with the line, the
+// run count and the shift pending, and what moved and why on the summary. The map and the War tab: frontmap.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frontFlavour, lineText, routeWarText, warCard, warReadout, warRows } from '../src/ui/warmodel.js';
+import { frontFlavour, lineText, routeWarText, warReadout, warRows } from '../src/ui/warmodel.js';
 import { summaryRows } from '../src/ui/screens.js';
-import { hangarSections } from '../src/ui/hangar.js';
 import { createRun, warReport } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { MOVES, NO_TALLY } from '../src/sim/campaign.js';
@@ -61,22 +60,4 @@ test('the summary: the shift and the line now, why it moved, and a resolved war\
   assert.ok(rows.some(([l, v]) => l === 'From the war' && v === '+4,000'), JSON.stringify(rows));
   assert.ok(rows.some(([l]) => l === 'War won'));
   assert.ok(!summaryRows({ ...base, fromWar: 0, war: null }).some(([l]) => l === 'From the war' || l.startsWith('Front line')));
-});
-
-test("the hangar's War section: the front, its flavour, the line from your side's view, runs flown and the last campaigns", () => {
-  const progress = atWar(-20, 'hegemony');
-  const card = warCard(progress);
-  assert.equal(card.name, 'Ostrel Narrows');
-  assert.equal(card.standing, 'Campaign 1 · 3 runs · line +20 of 100');
-  assert.equal(card.blurb, 'Nebula and wreck field · the Compact against the Hegemony');
-  assert.equal(card.effect, 'No campaign finished yet');
-  assert.equal(card.action, null);
-  assert.equal(card.label, 'At war');
-  const done = { ...progress, war: { ...progress.war, history: [{ name: 'Varga Shoals', side: 'compact', won: true, runs: 8 }, { name: 'Ilith Gulf', side: 'hegemony', won: false, runs: 7 }] } };
-  assert.equal(warCard(done).effect, 'Last: Varga Shoals, won for the Compact in 8 runs · Ilith Gulf, lost for the Hegemony in 7 runs');
-  assert.equal(warCard({ ...progress, side: null }).label, 'No side');
-  assert.equal(warCard({ ...progress, side: null }).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact');
-  const sections = hangarSections(progress);
-  assert.equal(sections[1].title, 'War');
-  assert.deepEqual(sections[1].cards, [card]);
 });

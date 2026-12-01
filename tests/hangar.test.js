@@ -14,7 +14,7 @@ const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots 
 
 test('the hangar lists ships, tracks, items and slots with their prices', () => {
   const sections = hangarSections({ ...startingProgress(1), credits: 500 });
-  assert.deepEqual(sections.map((s) => s.title), ['Side', 'War', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
+  assert.deepEqual(sections.map((s) => s.title), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
 
   const wayfarer = card(sections, 'Ships', 'Wayfarer');
   assert.deepEqual([wayfarer.label, wayfarer.chosen, wayfarer.owned, wayfarer.action, wayfarer.purchase], ['Flying', true, true, null, null]);

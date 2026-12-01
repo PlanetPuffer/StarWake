@@ -1,6 +1,7 @@
 // The named pilots in words (the war design, §2): the Encounters tab's Pilots page (a tile for each pilot of the side
-// you fight, and their dossier) and the Shop's War card's list of your own side's roster. Pure: the dock draws them.
+// you fight, and their dossier) and the War tab's rosters of both sides. Pure: the dock draws them.
 import { ITEMS } from '../sim/arsenal.js';
+import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { HABITS, TRAIT_IDS, fullName, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
 
@@ -75,11 +76,27 @@ export function dossier(progress, id) {
 }
 
 /**
- * The Shop's War card's list of your own side's roster in `progress`: a line a pilot (callsign, name, tier and role,
- * one recovering said so). Null when you fly for neither side at war.
+ * The War tab's rosters in `progress`'s campaign: a section a side, yours first (`Your pilots`, `Rival pilots`; flying
+ * for neither, by name alone), each a tile a pilot (`pilot:<id>`, their callsign) with a `note` (OUT and the runs left
+ * for one recovering, ★ for a rival of yours) and what a screen reader says of them. Each opens their dossier.
  */
-export function rosterList(progress) {
-  const c = progress.war.campaign;
-  if (!c.sides.includes(progress.side)) return null;
-  return c.rosters[progress.side].map((p) => `${p.callsign} · ${fullName(p)} · ${flies(p)}${p.out > 0 ? ` · recovering, ${times(p.out, 'run')}` : ''}`);
+export function rosterTiles(progress) {
+  const { sides, rosters } = progress.war.campaign;
+  const aligned = sides.includes(progress.side);
+  const order = aligned ? [progress.side, sides.find((s) => s !== progress.side)] : sides;
+  return order.map((side) => {
+    const yours = aligned && side === progress.side;
+    return {
+      side,
+      title: aligned ? `${yours ? 'Your pilots' : 'Rival pilots'} · ${SIDES[side].name}` : SIDES[side].name,
+      tiles: rosters[side].map((p) => {
+        const rival = aligned && !yours && p.record.you.kills + p.record.you.downed > 0;
+        const out = p.out > 0 ? `, recovering, ${times(p.out, 'run')}` : '';
+        return {
+          id: `pilot:${p.id}`, label: p.callsign, rival, note: p.out > 0 ? `OUT ${p.out}` : rival ? '★' : null,
+          spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${rival ? ', a rival of yours' : ''}${out}`,
+        };
+      }),
+    };
+  });
 }

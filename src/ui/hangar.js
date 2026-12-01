@@ -7,7 +7,6 @@ import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
 import { SIDES, SIDE_IDS, standingRank, standingText } from '../sim/sides.js';
-import { warCard } from './warmodel.js';
 import { RANKS, comingWith } from '../sim/ranks.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
@@ -137,7 +136,7 @@ function slotCards(progress, ship) {
 }
 
 /**
- * The shop's sections in order, the sides first, then the war's campaign (see warmodel.js warCard), then each side's
+ * The shop's sections in order, the sides first (the war has a tab of its own: see dock.js), then each side's
  * gear and its abilities (sold only while you fly for it, from their ranks; the item sections list none of them), each
  * with its cards as the dock's Shop tab draws them; the Upgrades and Slots are `viewed`'s (a ship id: the flown ship
  * unless another is being viewed), and say whose in their titles.
@@ -147,7 +146,6 @@ export function hangarSections(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Side', cards: SIDE_IDS.map((id) => sideCard(progress, id)) },
-    { title: 'War', cards: [warCard(progress)] },
     ...SIDE_IDS.flatMap((id) => [
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
