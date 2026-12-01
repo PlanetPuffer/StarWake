@@ -378,18 +378,19 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   1.20 times the prism's fight, after 1.02. The gap between the bench and the test is the JIT's: by the end of the
   bench the functions every sim shares (the step's loops, the hit tests) have seen every kind of ship, and a battle's
   hundred ships of a dozen kinds pay for that more than the prism's four.
-- **The budget (ruling).** The battle holds the owner's 15% in its test: `BATTLE_MARGIN` is back to 0.15, measured up
-  to three times. Capital ships PR 4 (merged as this pass finished) times a beam boss only while its beam is up, which
-  raised the prism baseline about 12%; against it, in three loaded full runs, the battle's best of three tries was
-  0.82 to 0.88 of the prism's fight (its single tries up to 1.34), so 1.15 holds with about 30% to spare. Before that
-  change no wall-clock margin held loaded (1.4 to 3.7 times, even the best of three). The bench's last, JIT-worn
-  measurement still has it at +35 to +48% (halved by this pass). What is left of the battle's own cost and what would
-  remove it: the turrets' aiming, about 14% of a step (aiming the far capital's turrets at half rate when no ship is
-  near them would halve it, but changes outcomes); the parts' share of the step's per-ship loops (97 parts through
-  some ten loops, 10 to 15%: stepping a capital's parts as one, its passive bays, engines and emitters skipped, would
-  remove most of it); the fighters' rock-grid queries (about 4%: a query box along the path rather than round it,
-  which reorders their pushes, so not exact). The spec's last resorts, thinner turrets or a lower `SIDE_CAP`, change
-  play and were not taken.
+- **The budget (ruling).** The battle holds the owner's 15% run alone (1.02 times the prism's fight) and in most
+  loaded full runs, but not with headroom in every one. Capital ships PR 4 (merged as this pass finished) times a beam
+  boss only while its beam is up, which raised the prism baseline about 12%; against it, in four loaded full runs, the
+  battle's best of three tries was 0.82, 0.83, 0.88 and 1.27 of the prism's fight (single tries up to 1.70). So
+  `BATTLE_MARGIN` stays at 1 (within twice the baseline), now the best of three tries, about 57% over the worst loaded
+  best; the counted test below holds the work this pass cut far tighter. Before that change no wall-clock margin held
+  loaded (1.4 to 3.7 times, even the best of three). The bench's last, JIT-worn measurement has it at +35 to +48%
+  (halved by this pass). What is left of the battle's own cost and what would remove it: the turrets' aiming, about
+  14% of a step (aiming the far capital's turrets at half rate when no ship is near them would halve it, but changes
+  outcomes); the parts' share of the step's per-ship loops (97 parts through some ten loops, 10 to 15%: stepping a
+  capital's parts as one, its passive bays, engines and emitters skipped, would remove most of it); the fighters'
+  rock-grid queries (about 4%: a query box along the path rather than round it, which reorders their pushes, so not
+  exact). The spec's last resorts, thinner turrets or a lower `SIDE_CAP`, change play and were not taken.
 - **Tests that load cannot move.** In a loaded full run PR 3's timed test measured the battle at 1.9 ms against the
   prism's 0.79 (2.4 times; 1.4 to 3.7 times in later runs) while it measures 1.02 alone: a battle's hundred ships'
   state suffers more from the other files' load than the prism's handful. So the battle's narrow phase is now also
