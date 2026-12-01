@@ -1074,6 +1074,8 @@ it), and add new deferred findings here in the PR that defers them.
 - The rank perks barely move the battle (a Grand Marshal's tilt −0.002 to +0.02): they toughen fleet ships, and the
   capitals' broadsides and the bombers' runs decide it. If rank should tilt it, a perk that counts there (bombers'
   damage to parts, say) would; the test asserts only the bound.
+- The best-play model (`tests/battlemodel.test.js`) flies only for the Compact, against the Bastion; its order for a
+  Meridian rival (emitters before the other defences) is not flown. One more battle, about 20 s of test time.
 - A battle lost reads as any cleared sector to the run summary: a FLAWLESS badge can show on a lost battle. PR 4's
   pay and summary should say a lost battle.
 - An escort keeping its escort role through a repair aboard (`stow` carries `escort`) is tested only through

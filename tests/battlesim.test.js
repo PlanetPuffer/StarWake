@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, PART_REGEN_DELAY, SIDE_CAP, TIER_HULL, gunScale, isDefence } from '../src/sim/battle.js';
+import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, LEADER_HULL, PART_REGEN_DELAY, SIDE_CAP, TIER_HULL, gunScale, isDefence } from '../src/sim/battle.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
@@ -14,6 +14,7 @@ import { breakPart } from './capitalkit.js';
 import { approach, flyIn } from './landingkit.js';
 import { bayModel } from '../src/sim/landing.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { rankPerks } from '../src/sim/ranks.js';
 import { POINTS, WING_SHARE } from '../src/sim/world.js';
 
 /** A shot of yours down onto capital `cap`'s core, hard enough to finish it (as tests/benchkit.js capitalExchange's). */
@@ -144,18 +145,22 @@ test("a battle capital's part waits PART_REGEN_DELAY for its shield to come back
   for (const cap of sim.capitals) for (const p of cap.parts) assert.equal(p.dmg.regenDelay, PART_REGEN_DELAY);
 });
 
-test("a Grand Marshal's fleet flies tougher: its escort a tier up (no escort takes the bomber or the leader's hull); the rival's as ever", () => {
+test("a Grand Marshal's fleet flies tougher: a tier up, its bombers' hulls, an elite leading each group (no escort takes the bomber or the leader's hull); the rival's as ever", () => {
   const at = (rank) => {
     const sim = battleSector({ rank });
     fly(sim, 0.5);
     const { ours, theirs } = capitalsOf(sim);
-    return { ours: fleetOf(sim, ours), theirs: fleetOf(sim, theirs) };
+    const escort = { ours: fleetOf(sim, ours), theirs: fleetOf(sim, theirs) };
+    fly(sim, 60, () => fleetOf(sim, ours).some((e) => !e.escort && e.role === 'frigate'));
+    return { escort, launched: fleetOf(sim, ours).filter((e) => !e.escort) };
   };
-  const plain = at(0), marshal = at(10);
-  const hull = (ships, role) => ships.find((e) => e.role === role).dmg.hullMax;
-  assert.ok(Math.abs(hull(marshal.ours, 'gunboat') - hull(plain.ours, 'gunboat') * TIER_HULL.regular) < 1e-6, 'a tier up');
-  assert.ok(Math.abs(hull(marshal.ours, 'frigate') - hull(plain.ours, 'frigate') * TIER_HULL.regular) < 1e-6, 'a tier up, no bomber hull');
-  assert.equal(hull(marshal.theirs, 'gunboat'), hull(plain.theirs, 'gunboat'), "the rival's as ever");
+  const plain = at(0), marshal = at(10), gm = rankPerks(10);
+  const hull = (ships, role, lead) => ships.find((e) => e.role === role && (lead === undefined || e.lead === lead)).dmg.hullMax;
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+  near(hull(marshal.escort.ours, 'gunboat'), hull(plain.escort.ours, 'gunboat') * TIER_HULL.regular, 'the escort a tier up');
+  near(hull(marshal.escort.ours, 'frigate'), hull(plain.escort.ours, 'frigate') * TIER_HULL.regular, 'the escort, no bomber hull');
+  near(hull(marshal.launched, 'frigate', true), hull(plain.launched, 'frigate', true) * TIER_HULL.regular * gm.bomberHull * LEADER_HULL, "a round's bomber leading it");
+  assert.equal(hull(marshal.escort.theirs, 'gunboat'), hull(plain.escort.theirs, 'gunboat'), "the rival's as ever");
 });
 
 test("a bomber never holds its run on a bay behind a shut door: the Bastion's bays are open to it only as they open", () => {

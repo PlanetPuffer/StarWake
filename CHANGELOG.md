@@ -11,12 +11,14 @@ All notable changes to Starwake are recorded here. The format follows
 - **The fleet battle, for now behind a debug key.** Flying for a side, Shift+X
   rebuilds the sector as a fleet battle against a rival (and again back to a
   plain sector), marking the run assisted. Your side's capital drops in beside
-  you and the rival's far off, flank to flank, each with a hull bar and its
-  parts, an escort of larger ships, and about thirty fighters its bays launch in
+  you and the rival's far off, flank to flank (the Compact's Meridian, the
+  Hegemony's Bastion, whose armoured doors open to launch its fighters and take
+  them in), each with a hull bar and its parts, an escort of larger ships, and about thirty fighters its bays launch in
   rounds (at most six of a side out at once). The two capitals trade broadsides
   on their hull bars. Only bombers and you can break a capital's parts: each
   side's bombers fly runs at the other's defences first, then its bays, its
-  engines last. A side whose defences fall is hit harder, and one whose engines
+  engines last, passing over a bay behind a shut door. A battle capital's
+  parts are slower to bring their shields back than elsewhere. A side whose defences fall is hit harder, and one whose engines
   fall hits less hard. Bars at the top of the screen show both hulls, and marks
   show the bombers on their runs. Your fleet's kills pay you in full. Bring the
   rival's bar down and finish its exposed core (or let your capital's guns do
@@ -27,7 +29,9 @@ All notable changes to Starwake are recorded here. The format follows
 - **The rank perks for your capital's fighters and the fleet battle's bombers
   now work** in the fleet battle, as tougher ships for your side: its fighters
   launching as regulars, its bombers' hulls, and an elite leading each group,
-  from the ranks that grant them. The Shop no longer lists them as coming.
+  from the ranks that grant them. They barely change who wins: the capitals'
+  broadsides and the bombers' runs decide it. The Shop no longer lists them as
+  coming.
 
 - **Capital raids: the Meridian carrier as a sector's boss.** From sector 8 a
   route card in the Compact's space can hold a capital raid (CAPITAL SHIP ·
