@@ -11,16 +11,16 @@ import { KITS } from '../src/sim/kits.js';
 const idsOn = (page) => page.sections.flatMap((s) => s.ids);
 const sectionIds = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the pages: each side, then the war\'s pilots, then each kind that no side builds', () => {
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.id), ['compact', 'hegemony', 'rogue', 'bloom', 'pilots', 'satellites', 'ground', 'bosses', 'capital-ships']);
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.title), ['Compact', 'Hegemony', 'Rogues', 'Bloom', 'Pilots', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.side), [...SIM_SIDES, null, null, null, null, null]);
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.kind), ['roster', 'roster', 'roster', 'roster', 'pilots', 'roster', 'roster', 'roster', 'roster']);
+test("the pages: each side, a side at war's pilots after it, then each kind that no side builds", () => {
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.id), ['compact', 'compact-pilots', 'hegemony', 'hegemony-pilots', 'rogue', 'bloom', 'satellites', 'ground', 'bosses', 'capital-ships']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.title), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.side), ['compact', 'compact', 'hegemony', 'hegemony', 'rogue', 'bloom', null, null, null, null]);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.kind), ['roster', 'pilots', 'roster', 'pilots', 'roster', 'roster', 'roster', 'roster', 'roster', 'roster']);
   for (const p of ENCOUNTER_PAGES) {
     assert.equal(pageOf(p.id), p);
     assert.ok(p.sections.every((s) => s.ids.length > 0), `${p.id}: no empty section`);
   }
-  assert.deepEqual(pageOf('pilots').sections, [], 'the pilots are the campaign\'s, not the catalogue\'s');
+  for (const side of SIDE_IDS) assert.deepEqual(pageOf(`${side}-pilots`).sections, [], 'the pilots are the campaign\'s, not the catalogue\'s');
   assert.throws(() => pageOf('crystal'));
 });
 
