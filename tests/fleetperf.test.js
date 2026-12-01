@@ -54,21 +54,13 @@ test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tes
   assert.ok(hulls <= HULL_SPHERES_MOST, `${hulls.toFixed(0)} spheres a step in its hulls`);
 });
 
-// The battle's step against the busiest boss sector's, timed. Load from the suite's other files slows a hundred ships'
-// step more than a boss fight's handful, so one try can land far over while another clears it: it is measured up to
-// TRIES times, and a real regression fails every one. The owner's 15% holds run alone (1.02) and in most loaded runs,
-// but one loaded run's best try was 1.27: so within twice it, about 57% over that; the counted test above holds the
-// work this pass cut far tighter.
+// The battle's step against the busiest boss sector's, timed. The owner's 15% holds run alone (1.02), but BATTLE_MARGIN
+// was set when this file ran alongside the suite's other files (one loaded run's best try was 1.27): so within twice
+// it; the counted test above holds the work this pass cut far tighter. `npm test` now runs the timing files in a
+// serial pass of their own, so no load skews it (see docs/backlog.md for tightening it).
 const BATTLE_MARGIN = 1;
-const TRIES = 3;
 
 test(`a full fleet battle, both fleets out to their cap of ${SIDE_CAP}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  const battle = fleetBattle(), base = bossFight(BUSIEST_BOSS);
-  const tries = [];
-  for (let i = 0; i < TRIES; i++) {
-    const [b, t] = benchInTurn([base, battle]);
-    tries.push(`${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
-    if (t <= b * (1 + BATTLE_MARGIN)) return;
-  }
-  assert.fail(`the battle, over every try: ${tries.join('; ')}`);
+  const [b, t] = benchInTurn([bossFight(BUSIEST_BOSS), fleetBattle()]);
+  assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
 });

@@ -2,6 +2,8 @@
 // sector as a run meets it, its waves skipped to its boss stage and its boss fought by a pilot, its time a step
 // measured headless. The capital ships' performance budget (see
 // docs/superpowers/specs/2026-11-26-capital-ships-design.md §4) is held against the busiest of these.
+// A test file that times steps with it is named `<name>perf.test.js`: `npm test` runs those after the rest, one file at
+// a time, so no other test file loads the machine while they time (load skews the ratios, not only the times).
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { broadside } from '../src/sim/capital.js';

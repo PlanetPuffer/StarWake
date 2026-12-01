@@ -336,7 +336,10 @@ npm test
 ```
 
 The tests use Node's built-in runner and need no browser. They cover the
-simulation, including a bot-flown fight, and also rebuild the page.
+simulation, including a bot-flown fight, and also rebuild the page. Most
+files run in parallel; the step-time tests (`tests/<name>perf.test.js`)
+then run on their own, one file at a time, because they time the simulation
+and the other files' load would skew them.
 
 | Path | Contents |
 |---|---|
