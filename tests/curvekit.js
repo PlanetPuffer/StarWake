@@ -439,7 +439,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
 const memo = new Map();
 /**
  * sectorWaves (its sector `held`) and bossSoak for sector `s` against `kind`, each worked out once; and the waves the
- * world plans for a sector, which sectorWaves and escortWaves measure (read, never changed) for every flight and wing.
+ * world plans for a sector, which sectorWaves, escortWaves and defendWaves measure (read, never changed) for every
+ * flight and wing.
  */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
 export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = []) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates}`, () => sectorWaves(s, { kind, held, lift, regulars, mates }));

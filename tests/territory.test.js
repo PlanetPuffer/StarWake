@@ -122,7 +122,7 @@ test("your squadron's mates bring one more onto a squadron's field for every MAT
   assert.equal(MATE_ROOM, 2);
   assert.deepEqual([0, 1, 2, 3, 4].map((mates) => fieldRoom(yours, DEFENCE, mates) - 3 * SQUADRON_FIELD), [0, 1, 1, 2, 2], 'three places: no more than three mates count');
   assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'] }, SOLO, 2), 0, 'mates fly only in a squadron sector');
-  assert.ok(MAX_FIELD_ROOM >= SQUADRON_WING[1] * SQUADRON_FIELD + Math.ceil(SQUADRON_WING[1] / MATE_ROOM), 'the most room counts a squadron of the biggest wing, all mates');
+  assert.ok(MAX_FIELD_ROOM >= fieldRoom(yours, { ...DEFENCE, wing: SQUADRON_WING[1] }, SQUADRON_WING[1]), 'the most room counts a squadron of the biggest wing, all mates');
   for (const capital of ['meridian', 'bastion']) {
     const mix = { ...DEFENCE, capital }, bare = fieldRoom(yours, mix, 0);
     assert.equal(bare, 3 * SQUADRON_FIELD + CAPITAL_FIELD[capital]);

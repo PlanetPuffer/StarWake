@@ -538,7 +538,7 @@ Built after PR 4 (the War tab). My rulings, as the builder, are marked as such.
       room or the squadron sizing should rerun tests/curvesquad-*.test.js first.
   - **A gap that was there before** (reported, not this PR's to close): curve.test.js holds a gear fit only at the rank
     that sells it, so a Colonel flying the beam carbine with your Meridian (the rest launched as regulars) is never
-    measured. With no mates at all its stock sector 8 sits at 2.83 against the floor of 3; mates bring it to 2.99. The
+    measured. With no mates at all its stock sector 8 sits at 2.83 against the floor of 3; mates bring it to 2.92 to 2.99. The
     same holds for a Hegemony Colonel's mass driver and siege mortar (2.96 with mates). See docs/backlog.md.
   - *(Ruling)* **"Help and never carry."** Against the anonymous wing they replace, a veteran squadron takes about the
     same attrition and a rookie one about 2% more, while clearing faster and fighting more enemies for more points.

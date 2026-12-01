@@ -65,7 +65,7 @@ export function squadronFor(campaign, side, perks) {
 
 /**
  * The mates of `squadron` (a run's, as it stands) who fly a sector of `mix`: wherever a wing of your side flies (a
- * squadron sector's, or an escort's when its card brings one: see sectormix.js wingOf), the mates take its places
+ * squadron sector's, an escort's when its card brings one, a defend's: see sectormix.js wingOf), the mates take its places
  * first, so as many of them as there are places; none in a sector with no wing.
  */
 export const flyingMates = (squadron, mix) => squadron.slice(0, wingOf(mix));

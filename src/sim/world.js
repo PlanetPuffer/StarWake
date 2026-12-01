@@ -2565,7 +2565,7 @@ export function createSim({
    * room for and none already flying or aboard your capital; anonymous wingmen (wingArrival) the places left, unless
    * `anonymous` is false; each marked with `marks` (your capital's `carrier`: they launch from its bays, and dock and
    * relaunch as its other allies do, still themselves). The one call that brings your squadron in: a winged sector's (a
-   * squadron's, or an escort's that brings a wing) first leg calls it with its wing, and a fleet battle as it opens with every place and no anonymous wingmen (its
+   * squadron's, an escort's that brings a wing, a defend's) first leg calls it with its wing, and a fleet battle as it opens with every place and no anonymous wingmen (its
    * fleet is the rest of your side: see openBattle). Returns the wingmen that came.
    */
   function squadronArrival(count, anonymous = true, marks = {}) {

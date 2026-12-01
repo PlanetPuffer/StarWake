@@ -1285,7 +1285,7 @@ it), and add new deferred findings here in the PR that defers them.
 - **Mates on a convoy fly its stations** (`convoyThink`), so their habits and nerve do not show in an escort.
 - **A defend's mates' room is by the side attacking it** (`sectormix.js MATE_OBJECTIVE_ROOM`), as your capital's is by
   its design: the one lever that held both sides' bands (see the spec, "Built: PR 3"). The Hegemony's defend sat
-  within a percent of its step band and attrition ceiling before mates flew it; if the defend's sizing is re-tuned,
+  within a percent of its step band (1.223 against 1.23) and 2.4% under its attrition ceiling before mates flew it; if the defend's sizing is re-tuned,
   rerun tests/curvesquad-*.test.js and see whether one rule can serve both sides.
 - **Your mates in a fleet battle** jump in with you as the battle opens and are not part of your fleet's count or its
   tug of war; their fate is logged as in any sector.

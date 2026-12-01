@@ -124,11 +124,11 @@ const mateRoom = (wing, mates) => Math.ceil(Math.min(mates, wing) / MATE_ROOM);
 const squadronRoom = (wing, mates, capital) => SQUADRON_FIELD * wing
   + (capital ? CAPITAL_FIELD[capital] + (MATE_CAPITAL_ROOM[capital] ? mateRoom(wing, mates) : 0) : mateRoom(wing, mates));
 /**
- * The most room a sector adds to the field: an objective's, a squadron's with its biggest wing all mates and your
- * capital, a border's or Bloom space's.
+ * The most room a sector adds to the field: an objective's, a squadron's with its biggest wing all mates (with your
+ * capital, either design, or without it), a border's or Bloom space's.
  */
 export const MAX_FIELD_ROOM = Math.max(
-  ...Object.keys(CAPITAL_FIELD).map((capital) => squadronRoom(SQUADRON_WING[1], SQUADRON_WING[1], capital)), BORDER_FIELD, BLOOM_FIELD,
+  ...[null, ...Object.keys(CAPITAL_FIELD)].map((capital) => squadronRoom(SQUADRON_WING[1], SQUADRON_WING[1], capital)), BORDER_FIELD, BLOOM_FIELD,
   ...Object.entries(OBJECTIVES).flatMap(([kind, o]) => Object.values(o.sizing).map((z) => z.field + o.wingField + (MATE_OBJECTIVE_ROOM[kind] ? mateRoom(o.wing ?? 0, o.wing ?? 0) : 0))),
 );
 /**
