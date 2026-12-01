@@ -110,9 +110,9 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| Pages by side, side copy, counts by side; the old one-look raider designs deleted | building |
-| The skimmer's entry (on the Bloom's page as a creature) | with this PR |
-| The Pilots page per side (a `pilots` page after each side at war's roster) | with this PR |
+| Pages by side, side copy, counts by side; the old one-look raider designs deleted | merged #190 |
+| The skimmer's entry (on the Bloom's page as a creature) | merged #190 (the rider too) |
+| The Pilots page per side (a `pilots` page after each side at war's roster) | merged #190 |
 
 ## Open with the owner
 
