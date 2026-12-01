@@ -276,6 +276,25 @@ function minelayerFrame(r, kit) {
   return { parts, hull, engines: pair(...engine), guns: [] };
 }
 
+/**
+ * A courier (an intercept's, see sim/intercept.js): built to run, not to fight. A long sealed hull with no guns and no
+ * wings, its cargo in canisters racked three to a flank, a small tower set far aft, a cluster of four engines, and its
+ * jump ring (the side's emitter, lit) standing astern of them.
+ */
+function courierFrame(r, kit) {
+  const L = r.range(5.6, 6.4), W = r.range(1, 1.2), H = 0.8, parts = [];
+  const hull = kit.hull(parts, { L, W, H, taper: 0.5 });
+  parts.push(eye(0.2, [0, H * 0.3, -L / 2 - 0.01]));
+  const cl = L * 0.17, cd = r.range(0.42, 0.5);
+  for (const z of [-L * 0.2, 0, L * 0.2]) parts.push(part('canister', 'cylinder', [cd, cd, cl], [halfAt(hull, z)[0] + cd * 0.35, -H * 0.12, z], { mirror: true, material: 'dark' }));
+  kit.tower(parts, { z: L * 0.3, w: W * 0.5, l: L * 0.18, top: H / 2, eyes: 1 });
+  const ez = L / 2 + 0.2, ex = W * 0.24;
+  const upper = kit.engine(parts, [ex, H * 0.18, ez], 0.16, 0.5);
+  const lower = kit.engine(parts, [ex, -H * 0.18, ez], 0.16, 0.5);
+  kit.emitter(parts, [0, 0, ez + 0.55], W * 0.95);
+  return { parts, hull, engines: [...pair(...upper), ...pair(...lower)], guns: [] };
+}
+
 /** A long hull under its tower, missile pods slung at the tips of its wings (its guns their launch points). */
 function frigateFrame(r, kit) {
   const L = r.range(5, 6), W = 1.1, H = 0.9, parts = [];
@@ -496,7 +515,7 @@ function tetherFrame(r, kit) {
 }
 
 const FRAMES = {
-  dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, frigate: frigateFrame,
+  dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, courier: courierFrame, frigate: frigateFrame,
   shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */

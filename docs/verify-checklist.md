@@ -69,6 +69,20 @@ Shift+' a Reaver.
       round the station with an attack out.
 - [ ] A defend's route card: `YOUR SPACE · DEFEND`, `2 WINGMEN GUARD THE STATION`, `THE STATION · N CREDITS AT STAKE`
       (its icon is still the convoy's vee: see docs/backlog.md).
+- [ ] An intercept (Shift+O flying for a side, the fourth press; again for a plain sector): you start off the
+      courier's line facing where it warps in; the arrival line `INTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS ·
+      1:15`; the courier warping in with its escort, in the rival's kit and paint (does it read as a courier, long and
+      gunless with its cargo racks and jump ring, not as a fighter, at high and low quality?); the HUD line `INTERCEPT
+      · m:ss · COURIER n%` and its bar, its box, its edge arrow at any range, its radar diamond kept at the rim; the
+      escort's darts flying guard on it and breaking off at you; each `ATTACK n/N · ITS REARGUARD` coming in behind it;
+      its mines dropped astern only while you are near; `COURIER CHARGING ITS JUMP` once it reaches its warp point;
+      destroying it, `COURIER DOWN · CLEAR THE ESCORT` and the clear's `COURIER DOWN · SECTOR CLEAR · +N`; letting it
+      go, its warp flash, `COURIER ESCAPED · NO BONUS · KILL PAY HALVED` and the clear's `COURIER ESCAPED · … · −N`.
+      Does 75 s feel tight but fair in the slowest ship (the mattock)? Do the mines bite without making the chase
+      pointless? With a wing of two (a drawn card), do the wingmen fight the escort and leave the courier to you?
+- [ ] An intercept's route card: `HEGEMONY SPACE · INTERCEPT` (or `BORDER · …`, `OPEN SPACE · ROGUES · INTERCEPT`),
+      `2 WINGMEN FLY WITH YOU` when it brings one, `THE COURIER · N CREDITS AT STAKE`; its front-map point tagged
+      `INTERCEPT`.
 
 ## The war
 

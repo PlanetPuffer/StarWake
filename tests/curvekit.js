@@ -18,6 +18,7 @@ import {
 } from '../src/sim/ai.js';
 import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
+import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
@@ -203,6 +204,7 @@ export const THREAT = Object.freeze({
   rammer: at(RAMMER_BLAST_DAMAGE, RUN_UP, 'blast'),                              // one blast a run-up
   sniper: at(SNIPE_DAMAGE, AIM_TIME + mid(SNIPER_REST), 'beam'),                 // aims, then moves
   minelayer: at(ENEMY_MINE.damage * Math.ceil(LAY_TIME / MINE_GAP), LAY_TIME + RUN_UP, 'mine'), // a lay's mines, the first as it starts, then the run-up
+  courier: at(ENEMY_MINE.damage, ROLE_STATS.courier.mines.gap, 'mine'), // an intercept's: a mine astern each gap, as if you were always within its reach
   frigate: at(2 * ENEMY_MISSILE.damage, mid(FRIGATE_RELOAD), 'missile'),        // a pair of missiles a reload
   shielder: 0,                                                                  // it wards; it never fires
   pulsedrone: at(ROLE_STATS.pulsedrone.wave.damage, ROLE_STATS.pulsedrone.pulse.every, 'ring'), // a wave a pulse (its missiles popped are the player's loss, not its damage)
@@ -279,7 +281,7 @@ export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts (a Reaver's and a Tether's too), a scavenger's spew and barbs. */
 const BOLT_ROLES = new Set(['dart', 'skimmer', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
-const ORDNANCE_ROLES = new Set(['frigate', 'minelayer']);
+const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
 
 /**
  * The side abilities' model (the sides design, §5): each is taken at its average over its cycle (its `duration`, then
@@ -512,17 +514,18 @@ const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / 
  * (that threat by the kind it deals, `none` for untyped), `bolts` (the part of it fired as bolts, which a refractor
  * turns back), `ordnance` (the part of it fired as missiles and mines) and `slots` (its room on the field, its brood's
  * too), in environment `env` (a Reaver's plates, see platesIn); and `ridden`, the share of the time a rider of it
- * rides you (RIDER_ON, at its share on you).
+ * rides you (RIDER_ON, at its share on you). A `fenced` group (an intercept's courier, see interceptWaves) keeps its
+ * role's own toughness, unleaned, and its fire is untyped, as the world's makeShip has it.
  */
 export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0, env = null } = {}) {
   let work = 0, threat = 0, bolts = 0, ordnance = 0, ridden = 0;
   const byKind = {};
   for (const [role, n, rank] of shipsOf(g)) {
     if (role === 'rider') ridden += n * RIDER_ON * onYou(role, rivals);
-    const side = sideOf(role, g, raiders);
+    const side = g.fenced ? null : sideOf(role, g, raiders);
     work += n * soak(role, hullOf(rank), kind, side, g.host, env) * (g.wake ? WAKE_HULL : 1); // a woken wreck at its share
     const dps = n * THREAT[role] * threatOf(role, rank) * onYou(role, rivals);
-    for (const [k, share] of threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
+    for (const [k, share] of g.fenced ? [['none', 1]] : threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
@@ -535,12 +538,14 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
  * average: the field (its slots, at most `field`: MAX_ENEMIES and its territory's room) less that ship, times the share of the wave's toughness on
  * other sides (a ship stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores, gone in a
  * hit, count for little), and `wing`, the wingmen beside you (at WING_PRESENCE). Its toughness untyped, its hull and shield as its side
- * builds them: you are not all that kills it, so the share is not your weapon's.
+ * builds them: you are not all that kills it, so the share is not your weapon's. A fenced group (an intercept's courier)
+ * is no other side's quarry and takes none: it is left out.
  */
 function rivalsOf(groups, raiders, wing, field) {
   const bySide = {};
   let all = 0, slots = 0;
   for (const g of groups) {
+    if (g.fenced) continue;
     for (const [role, n, rank] of shipsOf(g)) {
       const side = sideOf(role, g, raiders), { hull, shield, flesh } = buildOf(role, side, g.host);
       const work = n * hullOf(rank) * (hull + shield + flesh) * (g.wake ? WAKE_HULL : 1);
@@ -637,13 +642,14 @@ const canWake = (role) => !ROLE_STATS[role].creature && (SIDE_ROLES.has(role) ||
 /**
  * The claims in a sector's planned waves `plan` (its raiders flying for `raiders`): for each wave, `[{ role, count,
  * host }]`, the sector's first WAKE_CAP ships that can wake, wave by wave and group by group, each to rise as a fusion
- * of its `host`, the side that built it (a fusion's own host).
+ * of its `host`, the side that built it (a fusion's own host). A fenced ship (an intercept's courier) never wakes.
  */
 function claimsOf(plan, raiders) {
   let left = WAKE_CAP;
   return plan.map((groups) => {
     const claimed = [];
     for (const g of groups) {
+      if (g.fenced) continue;
       for (const [role, n] of shipsOf(g)) {
         if (left <= 0 || !canWake(role)) continue;
         const count = Math.min(n, left);
@@ -789,6 +795,27 @@ export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates 
     env: null, waves: planDefend(createRng(seed).fork('station'), s, { territory, mix, veterans }).attacks.map((a) => a.groups),
   })));
   return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, mates: flying, charge: STATION_BESIDE, station: side });
+}
+
+// An intercept (the objective sectors design, "Intercept"; see intercept.js): no waves and no boss, but the holder's
+// courier, fenced (its toughness its role's own, its mines untyped, no other side's quarry), out with its escort as the
+// first attack, then its rearguard, each a wave of the sector's raiders with no field's creatures; the wing flying with
+// you, its fire a squadron's. Nothing of your side's stands beside you to draw them off.
+
+/**
+ * An intercept sector `s` `held` (`{ territory, mix }`, its mix an intercept's) as sectorWaves has a sector's waves:
+ * its attacks over as many seeds as sectorWaves plans (the `courier` fork, as the world plans it), the courier with its
+ * escort, and the intercept's wing, if its card brought one.
+ */
+export function interceptWaves(s, { kind = STOCK.kind, held, lift = 0 }) {
+  const { territory, mix } = held;
+  const plans = [];
+  for (let seed = 0; seed < ENVIRONMENTS.length * SEEDS; seed++) {
+    const waves = planIntercept(createRng(seed).fork('courier'), s, { territory, mix }).attacks.map((a) => a.groups);
+    waves[0] = [{ role: 'courier', count: 1, fenced: true }, ...waves[0]];
+    plans.push({ env: null, waves });
+  }
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift });
 }
 
 // A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): a rival's space with

@@ -34,7 +34,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -96,9 +96,9 @@ const DEBUG_KEYS = [
   ['Shift+H', "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)"],
   ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector"],
   ['Shift+X', "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector"],
-  ['Shift+O', "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again for a plain sector (flying for a side)"],
+  ['Shift+O', "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again as an intercept in your rival's space: its courier to destroy before it jumps; again for a plain sector (flying for a side)"],
   ['K', 'Destroy all enemies'],
-  ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in an escort or a defend, win it)'],
+  ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in an escort, a defend or an intercept, win it)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
@@ -380,6 +380,8 @@ function route(ev) {
     case 'convoyThrough': case 'convoyLost': hud.message(escortText(ev), 3); break;
     case 'stationWarn': hud.message(defendText(ev), 2); break;
     case 'stationHeld': case 'stationLost': hud.message(defendText(ev), 3); break;
+    case 'courierCharge': hud.message(interceptText(ev), 2); break;
+    case 'courierDown': case 'courierJump': hud.message(interceptText(ev), 3); break;
     case 'freighterSafe': hud.message(distressText(ev), RESCUE_NOTE); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
@@ -920,8 +922,8 @@ function debugCapitalRaid() {
  * Debug: this sector again from its space leg, as the run entered it, as an objective sector (no twist, no planet, no
  * capital raid, no fleet battle: an objective card never has them, see objectives.js), in turn: an escort in your
  * first rival's space, then one with its wing, then a defend in your space attacked by that rival (with its wing, as
- * its card always brings one), then as it was drawn but solo; says which. Only for a pilot flying for a side (whose
- * convoy or station it is). Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * its card always brings one), then an intercept in that rival's space (solo), then as it was drawn but solo; says
+ * which. Only for a pilot flying for a side (whose convoy or station it is, and who intercepts). Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugObjective() {
   if (!sim.player.alive) return;
@@ -931,10 +933,11 @@ function debugObjective() {
   }
   run.assisted = true;
   const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side);
-  const next = kind === 'defend' ? null
-    : kind !== 'escort' ? { mix: { kind: 'escort', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'ESCORT' }
-      : run.mix.wing === 0 ? { mix: { kind: 'escort', wing: OBJECTIVES.escort.wing }, territory: fillTerritory('rival1', run.side), says: 'ESCORT · WITH A WING' }
-        : { mix: { kind: 'defend', wing: OBJECTIVES.defend.wing }, territory: fillTerritory('yours', run.side, rival), says: 'DEFEND · WITH A WING' };
+  const next = kind === 'intercept' ? null
+    : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }
+      : kind !== 'escort' ? { mix: { kind: 'escort', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'ESCORT' }
+        : run.mix.wing === 0 ? { mix: { kind: 'escort', wing: OBJECTIVES.escort.wing }, territory: fillTerritory('rival1', run.side), says: 'ESCORT · WITH A WING' }
+          : { mix: { kind: 'defend', wing: OBJECTIVES.defend.wing }, territory: fillTerritory('yours', run.side, rival), says: 'DEFEND · WITH A WING' };
   run = next === null
     ? restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) }) // never a solo sector in your space
     : restartSector(run, { mix: next.mix, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: next.territory });

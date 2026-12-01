@@ -65,15 +65,14 @@ export function planEscort(rng, s, { territory, mix, veterans = 0 }) {
 }
 
 /**
- * The route through an arena for a heading: `{ start, end, dir, across, length }`, from ROUTE_LENGTH / 2 behind the
- * middle to as far ahead of it along `dir` (level, at `angle` round the up axis), `across` its right.
+ * The route through an arena for a heading: `{ start, end, dir, across, length }`, from `length` / 2 behind the
+ * middle (a convoy's ROUTE_LENGTH unless given: an intercept's courier flies a shorter one) to as far ahead of it along
+ * `dir` (level, at `angle` round the up axis), `across` its right.
  */
-export function routeAt(angle) {
+export function routeAt(angle, length = ROUTE_LENGTH) {
   const dir = new Vector3(Math.sin(angle), 0, -Math.cos(angle));
   const across = new Vector3(-dir.z, 0, dir.x);
-  return {
-    start: dir.clone().multiplyScalar(-ROUTE_LENGTH / 2), end: dir.clone().multiplyScalar(ROUTE_LENGTH / 2), dir, across, length: ROUTE_LENGTH,
-  };
+  return { start: dir.clone().multiplyScalar(-length / 2), end: dir.clone().multiplyScalar(length / 2), dir, across, length };
 }
 
 /** Where freighter `lane` (an index into FORMATION) of a convoy on `route` starts its lane, into `out`. */

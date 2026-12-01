@@ -494,3 +494,104 @@ On PR 1's frame (#187), adding only what a defend needs. The rulings are the bui
   back, more escorts when it is pushed forward") is not built for either kind: each has a flat share of the run
   (`sectormix.js mixOdds`), as PR 1 built escort's. Weighting them moves the campaign's pace, which is near its band's
   top (`tests/warpace.test.js`), and the war's tally; it belongs with the war's tuning. See docs/backlog.md.
+
+## Built: PR 3, intercept
+
+On the frame of PR 1 (#187) and PR 2 (#192), adding only what an intercept needs. The rulings are the builder's unless
+marked.
+
+- **The frame entry** (`objectives.js OBJECTIVES.intercept`). Share 0.06 of a run, drawn out of the special share by
+  PR 1's seam (`sectormix.js SPECIAL_KINDS`, intercept after defend so no earlier draw moves). Measured over ordinary
+  runs at the middle of the war: intercept 3.6% of a pilot's sectors, defend 3.3%, escort 2.6% (never two objectives
+  running, so each kind added trims the others' measured shares; see docs/backlog.md). A capital raid is a solo
+  card, so the objectives' share comes out of its odds too: at sectors 8 and 12 a side pilot now meets one on about
+  1.2% to 1.4% of cards, and `tests/capitalraidcards.test.js`'s floor is 0.5% (was 1%). PR 1's exclusions apply: from sector 3, no planet, no twist, no capital raid, never two objectives running,
+  never for an unaligned pilot. The campaign's pace (`tests/warpace.test.js`): a mean of 9.86 runs (was 9.93).
+- **Where it is found.** A playable rival's space, a border it holds (the border's first side a playable one; the
+  Bloom runs no couriers) and open space, placed where the map draws, as an escort is (no `slot`). The courier is the
+  holder's, in its kit and paint; in open space *(ruling)* the rogues'.
+- **The war** *(coordinator)*. A won intercept counts as a rival sector cleared (`rivalCleared`) wherever it was; a
+  lost one counts for nothing.
+- **The courier** (`ai.js ROLE_STATS.courier`, `sidekits.js courierFrame`). An original design, a shared raider role
+  in every kit: a long sealed hull with an eye forward, three dark cargo canisters racked down each flank, a tower
+  aft, two mirrored pairs of engines and a jump ring astern; no guns. Light class, hull 150 and shield 90, top speed
+  55, turning as a light ship. It flies for its warp point and holds there (within `hold` 30) charging. While you are
+  within 350 it drops a mine astern every 2.5 s (the minelayer's mine). It is fenced *(ruling)*: no other side takes
+  it as a quarry or hurts it, so no rival catches it for you, and it never wakes in a border. Its kill pays as a
+  ship's (400). The Encounters tab has its page (51 encounters).
+- **The route and the start** *(ruling)*. `intercept.js ROUTE_LENGTH` 2400 through the arena's middle, turned until
+  clear of every body's heat as an escort's is (`world.js clearRoute`, now taking a length). You start `START_OFF` 450
+  off the route's middle on its left, facing where it warps in: it comes toward you.
+- **The clock** *(ruling)*. `INTERCEPT_TIME` 75 s from the sector's first step; at 0 it jumps wherever it is. It
+  reaches its warp point well before and charges there, so the clock decides, not its flight.
+- **The attacks.** One a wave of the sector (`planWaves` with no environment, no twist and no rogue raid, from the
+  sector seed's `courier` fork). The first is its escort, out with it as it warps in, `ESCORT_SPAWN` × 2 behind it;
+  its darts fly guard on it (as a Reaver's escorts do) until you come near it, then break off at you. The rest are its
+  rearguard, evenly from `REAR_FIRST` 15 s to `REAR_LAST` 60% of the clock, `REAR_BEHIND` 300 behind it on its line,
+  each try stepped toward the courier until clear. They wait for room on the field as a wave's groups do; once the
+  courier is down or gone no more come.
+- **Won, lost** *(owner: all or nothing)*. Won when the courier is destroyed; the sector clears once the attackers out
+  are down, the whole bonus in place of a boss's, and a supply drops as a boss's does. Lost when it jumps: the frame's
+  rule (the escort stays, no bonus, kill pay halved). The first result stands: a jump after a kill, or a kill after a
+  jump, never happens. The debug skip destroys it unscored and razes the attackers.
+- **The wing** *(ruling)*. At a plain sector's odds (`wingOdds` 0.3/0.7), at most two. It flies with you, not on
+  guard: it takes the courier only as your target (`wing.js huntable` treats it as a bounty's ace), so allies never
+  catch it for you.
+- **The sizing, by kind of space** *(ruling, tuned on the harness)*. Rival space: weight 1.04 of a solo sector's
+  waves, field room −3; a border: 1, room 4; open space: 1.16, room −3. With a wing, `wingField` 4 more room and a
+  new per-space `wingWeight` (rival and open space 0.88, a border 0.95) on the weight, on top of a squadron of two's
+  enlargement. Both playable sides alike. Why:
+  - No charge draws fire and no creatures fight in rival or open space, so the field is smaller than a solo sector's
+    (room below zero) for the attacks to cost what a sector does; a border's Bloom groups come in its attacks, so its
+    room is positive.
+  - A wing that flies with you shares your fight rather than holding part of it off, so the frame's sizing gains
+    `wingWeight` (absent: 1, as an escort's and a defend's are). One weight for every space did not hold: the
+    Hegemony's attrition in rival space with a wing needed 0.915 or less, the Compact's gunned floor in a border with
+    a wing 0.945 or more. The waves round in whole ships, so the weight moves in steps of about 0.05; the room is the
+    finer lever.
+  - The harness (`curvekit.js interceptWaves`) puts the courier in the first attack as a fenced group, its mine a
+    threat every gap as if you were always within its reach.
+
+  The measured bands, the worst over every sector, each over its band (sectors 13 to 15 held their own):
+
+  | Pilot | Space | Wing | Attrition | Kill time | Step (≤ 1.08) | Kinds (≤ 1.23) | Gunned (≥ 0.9) | Stock at 8 (≥ 3) |
+  |---|---|---|---|---|---|---|---|---|
+  | Compact | Hegemony's | none | 0.816 | 0.985 | 1.069 | 1.059 | 0.910 | 4.03 |
+  | Compact | Hegemony's | two | 0.826 | 0.918 | 1.071 | 1.080 | 0.930 | 3.86 |
+  | Compact | border | none | 0.847 | 0.939 | 1.054 | 1.110 | 0.944 | 4.14 |
+  | Compact | border | two | 0.807 | 0.954 | 1.048 | 1.066 | 0.909 | 3.77 |
+  | Compact | open | none | 0.817 | 0.952 | 1.070 | 1.070 | 0.910 | 4.03 |
+  | Compact | open | two | 0.871 | 0.902 | 1.072 | 1.140 | 0.981 | 4.07 |
+  | Hegemony | Compact's | none | 0.978 | 0.879 | 1.069 | 1.129 | 1.090 | 4.83 |
+  | Hegemony | Compact's | two | 0.992 | 0.819 | 1.071 | 1.144 | 1.117 | 4.62 |
+  | Hegemony | border | none | 0.954 | 0.880 | 1.066 | 1.219 | 1.064 | 4.64 |
+  | Hegemony | border | two | 0.891 | 0.890 | 1.063 | 1.147 | 1.003 | 4.13 |
+  | Hegemony | open | none | 0.933 | 0.999 | 1.070 | 1.124 | 1.040 | 4.60 |
+  | Hegemony | open | two | 0.973 | 0.946 | 1.072 | 1.172 | 1.096 | 4.53 |
+
+  The step between kinds is from a solo sector of the same space the sector before; the same-kind step from sector 7
+  on. The thin margins: the Hegemony's open-space kill time (0.999), its rival-space attrition with a wing (0.992),
+  the Compact's gunned floor in a border with a wing (0.909) and alone in rival and open space (0.910), and the
+  Hegemony's step in from a solo border sector (1.219).
+- **Anti-goals** (`tests/intercept.test.js`).
+  - An idle player loses at every wing size: won 0 of 18 alone and 0 of 18 with a wing of two (sectors 4, 8 and 12 ×
+    both sides × rival, border and open space, seed 1).
+  - It is never lost in the opening: in the same runs every loss comes at the clock.
+  - A pursuing pilot wins: 72 of 72 alone and 72 of 72 with a wing (seeds 1 to 4 over the same), the stand-in flying
+    at the courier and landing half the model pilot's damage a second.
+  - Never unwinnable: each of the six ships, stock, reaches the courier with 65.7 s (the mattock) to 68.8 s (the
+    interceptor) of 75 left at worst.
+- **The HUD and the route card.**
+  - The arrival line: `INTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS · 1:15`, with its wing when it brings one.
+  - The phase line: `INTERCEPT · m:ss · COURIER n%`, with `· CHARGING ITS JUMP` at its warp point, then `COURIER DOWN ·
+    CLEAR THE ESCORT` or `COURIER ESCAPED · CLEAR THE ESCORT`.
+  - Messages: `ATTACK n/N · ITS ESCORT` and `· ITS REARGUARD`, `COURIER CHARGING ITS JUMP`, `COURIER DOWN · CLEAR THE
+    ESCORT`, `COURIER ESCAPED · NO BONUS · KILL PAY HALVED`.
+  - The clear: `COURIER DOWN · SECTOR CLEAR · +X`, or `COURIER ESCAPED · SECTOR CLEAR · +X · −D`.
+  - Its bar in the boss bar's place (`COURIER`), its box, its edge arrow at any range, a radar diamond in its glow held
+    at the rim. A warp flash as it jumps. An intercept's music is a fight's.
+  - The card: `HEGEMONY SPACE · INTERCEPT` (or a border's, or open space's), `2 WINGMEN FLY WITH YOU`, `THE COURIER ·
+    N CREDITS AT STAKE`. The front map's tags are now tested for escort, defend and intercept.
+- **Debug.** Shift+O now cycles escort, escort with its wing, a defend with its wing, an intercept in your rival's
+  space (solo), then plain.
+- **Not built: picking weighted by the front line**, as for PR 1 and 2 (see docs/backlog.md).

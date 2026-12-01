@@ -57,6 +57,8 @@ test("a sector's wing is its squadron's or its escort's: the waves' size reads i
   assert.equal(fieldRoom(RIVAL, { kind: 'escort', wing: 2 }), rival.field + wingField, 'its wing takes one place, whatever its count');
   assert.equal(fieldRoom(OPEN, { kind: 'escort', wing: 2 }), open.field + wingField);
   assert.deepEqual(objectiveSizing(ESCORT, RIVAL), rival);
+  assert.deepEqual(objectiveSizing({ kind: 'escort', wing: 2 }, RIVAL), { weight: rival.weight, field: rival.field + wingField });
+  for (const z of Object.values(OBJECTIVES.escort.sizing)) assert.equal(z.wingWeight, undefined, 'its wing guards the convoy: its attacks as a squadron of two would bring');
   assert.deepEqual(objectiveSizing(ESCORT, OPEN), open);
   assert.equal(objectiveSizing(SOLO, RIVAL), null);
   assert.ok(MAX_FIELD_ROOM >= Math.max(rival.field, open.field) + wingField);
@@ -200,7 +202,7 @@ const DEFEND = Object.freeze({ kind: 'defend', wing: OBJECTIVES.defend.wing });
 const YOURS = fillTerritory('yours', 'compact', 'hegemony');
 
 test('defend claims its part of the special share after escort: one entry, its run share, a wing always, of its capped count', () => {
-  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend'], 'escort first, so no escort draw moves');
+  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id).slice(0, 2), ['escort', 'defend'], 'escort first, so no escort draw moves');
   assert.deepEqual(SPECIAL_KINDS[1], ['defend', OBJECTIVES.defend.share, OBJECTIVES.defend.wingOdds, OBJECTIVES.defend.wing]);
   assert.equal(OBJECTIVES.defend.share, 0.06);
   assert.equal(OBJECTIVES.defend.wingOdds, 1, 'a front-line sector, with its wingmen: a wing always');
@@ -228,7 +230,8 @@ test("a defend card is your space against one rival, as a squadron's defence is:
   assert.equal(ok({ after: DEFEND }), false);
   assert.equal(objectiveCard(ESCORT, { k: 5, planet: false, territory: RIVAL, after: DEFEND }), false);
   const { yours } = OBJECTIVES.defend.sizing;
-  assert.deepEqual(objectiveSizing(DEFEND, YOURS), yours);
+  assert.deepEqual(objectiveSizing(DEFEND, YOURS), { weight: yours.weight, field: yours.field + OBJECTIVES.defend.wingField }, 'its wing always comes');
+  assert.equal(yours.wingWeight, undefined, 'its wing guards the station: its attacks as a squadron of two would bring');
   assert.equal(fieldRoom(YOURS, DEFEND), yours.field + OBJECTIVES.defend.wingField);
   assert.equal(waveScale(DEFEND), waveScale({ kind: 'squadron', role: 'defence', wing: DEFEND.wing }), 'its waves sized as a squadron of its wing');
   assert.ok(MAX_FIELD_ROOM >= yours.field + OBJECTIVES.defend.wingField);
@@ -301,4 +304,119 @@ test('a won defend earns a point of standing more; lost, none, and the war its f
   assert.equal(advanceRun(run, ended(true, won), card).objectivesWon, 1);
   assert.equal(advanceRun(run, ended(true, lost), card).war.frontLost, 1);
   assert.equal(advanceRun(run, ended(true, won), card).war.frontLost, 0);
+});
+
+// ---- Intercept (the objective sectors design, "Intercept"; its sim is tests/intercept.test.js) ----
+
+const INTERCEPT = Object.freeze({ kind: 'intercept', wing: 0 });
+const BORDER = fillTerritory('border', 'compact', 'hegemony');
+
+test('intercept claims its part of the special share after defend: one entry, its run share, a wing as an escort brings one, of two', () => {
+  assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend', 'intercept'], 'after defend, so no escort or defend draw moves');
+  assert.deepEqual(SPECIAL_KINDS[2], ['intercept', OBJECTIVES.intercept.share, OBJECTIVES.intercept.wingOdds, OBJECTIVES.intercept.wing]);
+  assert.equal(OBJECTIVES.intercept.share, 0.06);
+  assert.equal(OBJECTIVES.intercept.wing, 2, 'solo or a squadron of at most two: allies never win it for you');
+  assert.equal(OBJECTIVES.intercept.wingOdds, OBJECTIVES.escort.wingOdds, 'a wing as often as a plain sector brings one');
+  assert.ok(SPECIAL_KINDS.reduce((n, [, share]) => n + share, 0) <= SECTOR_MIX.special);
+  const all = Array.from({ length: 8000 }, (_, seed) => drawMix(createRng(seed), 'compact', 8, 0));
+  const intercepts = all.filter((m) => m.kind === 'intercept');
+  assert.ok(Math.abs(intercepts.length / all.length - mixOdds(0).special[2][1]) < 0.01, `intercept odds ${intercepts.length / all.length}`);
+  assert.ok(intercepts.every((m) => m.wing === 0 || m.wing === OBJECTIVES.intercept.wing));
+});
+
+test('an intercept card: from sector 3, in rival space, a border or open space (a playable rival holding it), never on a planet, never after an objective', () => {
+  const ok = (over) => objectiveCard(INTERCEPT, { k: 5, planet: false, territory: RIVAL, after: SOLO, ...over });
+  assert.equal(ok({}), true);
+  assert.equal(ok({ territory: OPEN }), true);
+  assert.equal(ok({ territory: BORDER }), true, 'borders too');
+  assert.equal(ok({ territory: fillTerritory('rival2', 'compact', 'hegemony', { bloomSpace: true }) }), false, 'not in Bloom space: the Bloom runs no couriers');
+  assert.equal(ok({ territory: YOURS }), false, 'never your own space');
+  assert.equal(ok({ k: OBJECTIVE_FROM - 1 }), false);
+  assert.equal(ok({ planet: true }), false);
+  for (const after of [ESCORT, DEFEND, INTERCEPT]) assert.equal(ok({ after }), false, `never after a ${after.kind}`);
+  assert.equal(objectiveCard(ESCORT, { k: 5, planet: false, territory: RIVAL, after: INTERCEPT }), false);
+  assert.equal(OBJECTIVES.intercept.slot, undefined, 'placed where the map draws, as a solo sector is');
+});
+
+test("an intercept's sizing is its space's, both sides alike; a wing flying with you widens the field and trims the attacks, by its space", () => {
+  const { sizing, wingField } = OBJECTIVES.intercept;
+  assert.deepEqual(Object.keys(sizing).sort(), ['border', 'open', 'rival']);
+  const WING = { kind: 'intercept', wing: 2 };
+  for (const [t, z] of [[RIVAL, sizing.rival], [OPEN, sizing.open], [BORDER, sizing.border]]) {
+    assert.deepEqual(objectiveSizing(INTERCEPT, t), { weight: z.weight, field: z.field });
+    assert.deepEqual(objectiveSizing(WING, t), { weight: z.weight * z.wingWeight, field: z.field + wingField });
+    assert.ok(z.wingWeight > 0 && z.wingWeight < 1, 'a wing beside you takes some of the fire off you');
+    assert.equal(fieldRoom(t, INTERCEPT), z.field);
+    assert.equal(fieldRoom(t, WING), z.field + wingField);
+    assert.ok(MAX_FIELD_ROOM >= z.field + wingField);
+  }
+  assert.ok(sizing.rival.field < 0 && sizing.open.field < 0, 'no charge draws fire and no creatures fight in it: a smaller field');
+  assert.equal(wingField, 4);
+  assert.equal(waveScale({ kind: 'intercept', wing: 2 }), waveScale({ kind: 'squadron', role: 'attack', wing: 2 }));
+  assert.equal(waveScale(INTERCEPT), 1);
+});
+
+test("on the route an intercept card has no twist, planet or raid, and holds a rival's space, a border or open space; never for an unaligned pilot", () => {
+  const cards = [];
+  for (let seed = 0; seed < 1200; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', seed % 2 ? 'compact' : 'hegemony', {}, 0), sector: 4 + (seed % 9), route: [seed % 2, 1] };
+    const drawn = routeCards(run);
+    assert.ok(drawn.filter((c) => isObjective(c.mix)).length <= 1, `seed ${seed}: at most one objective a draw`);
+    cards.push(...drawn);
+  }
+  const intercepts = cards.filter((c) => c.mix.kind === 'intercept');
+  assert.ok(intercepts.length > 20, `${intercepts.length} intercept cards`);
+  for (const card of intercepts) {
+    assert.equal(card.twist, null);
+    assert.equal(card.planet, false);
+    assert.equal(card.capital, null);
+    assert.ok(OBJECTIVES.intercept.found(card.territory), JSON.stringify(card.territory));
+  }
+  assert.ok(intercepts.some((c) => c.territory.kind === 'border'), 'some in a border');
+  for (let seed = 0; seed < 300; seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0), sector: 6, route: [0], mix: INTERCEPT, territory: RIVAL };
+    assert.ok(routeCards(run).every((c) => !isObjective(c.mix)), `seed ${seed}: never after an intercept`);
+    assert.ok(routeCards({ ...createRun(seed, [], 'wayfarer', null), sector: 6, route: [0] }).every((c) => c.mix.kind !== 'intercept'));
+  }
+});
+
+test("intercept's measured share of an ordinary run, after its card rules", (t) => {
+  for (const side of ['compact', 'hegemony']) {
+    const rng = createRng(hashSeed(11, 'intercept share', side));
+    let sectors = 0, intercepts = 0;
+    for (let r = 0; r < 800; r++) {
+      let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0);
+      const reach = rng.int(...ORDINARY_REACH);
+      for (;;) {
+        sectors++;
+        if (run.mix.kind === 'intercept') intercepts++;
+        if (run.sector >= reach) break;
+        run = advanceRun(run, fakeSim, rng.pick(routeCards(run)));
+      }
+    }
+    t.diagnostic(`${side}: intercept ${((intercepts / sectors) * 100).toFixed(1)}% of an ordinary run's sectors (drawn at ${OBJECTIVES.intercept.share * 100}%)`);
+    assert.ok(intercepts / sectors > 0.02 && intercepts / sectors <= OBJECTIVES.intercept.share, `${intercepts / sectors}`);
+  }
+});
+
+test('for the war an intercept won counts as a rival sector cleared, wherever it was; lost, as nothing', () => {
+  const won = { kind: 'intercept', won: true }, lost = { kind: 'intercept', won: false };
+  for (const t of [RIVAL, OPEN, BORDER]) {
+    assert.deepEqual(tallySector(NO_TALLY, t, true, won), { ...NO_TALLY, rivalCleared: 1 }, t.kind);
+    assert.deepEqual(tallySector(NO_TALLY, t, true, lost), NO_TALLY, `${t.kind}: lost moves nothing`);
+  }
+});
+
+test('a won intercept earns a point of standing more and the war its rival sector; lost, neither; all or nothing', () => {
+  const progress = { ...startingProgress(1), side: 'compact' };
+  const run = { ...createRun(3, [], 'wayfarer', 'compact', {}, 0), sector: 6, mix: INTERCEPT, territory: RIVAL };
+  const standing = (sim) => endRun(run, sim, progress).progress.standing.compact?.points ?? 0;
+  const won = { kind: 'intercept', won: true, done: true }, lost = { kind: 'intercept', won: false, done: true };
+  assert.equal(standing(ended(true, won)) - standing(ended(true, lost)), 1);
+  const card = routeCards(run)[0];
+  assert.equal(advanceRun(run, ended(true, won), card).objectivesWon, 1);
+  assert.equal(advanceRun(run, ended(true, won), card).war.rivalCleared, 1);
+  assert.equal(advanceRun(run, ended(true, lost), card).war.rivalCleared, 0);
+  assert.deepEqual(settleObjective({ sector: 6, saved: 1, total: 1, kills: 900 }), { won: true, pay: 10 * objectiveBonus(6), deduction: 0 });
+  assert.deepEqual(settleObjective({ sector: 6, saved: 0, total: 1, kills: 900 }), { won: false, pay: 0, deduction: 450 });
 });

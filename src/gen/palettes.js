@@ -118,6 +118,7 @@ const TYPE_GROUP = {
   buzzsaw: 'amber', // a buzzsaw hurts on contact, as a rammer does
   aegis: 'green', // an Aegis wards the ships about it, as a shield drone does: kill it first
   reaver: 'red', // a Reaver's stolen turret fires bolts
+  courier: 'orange', // a courier drops mines, as a minelayer does
   tether: 'amber', // a Tether grabs you, as a buzzsaw does: break its arms or boost away
 };
 

@@ -22,6 +22,23 @@ All notable changes to Starwake are recorded here. The format follows
   screen say so; no player can reach this yet (both playable sides are at
   war), so it waits for the Bloom.
 
+- **Intercept, the third objective sector.** A courier of the side holding the
+  space (the rogues' in open space) warps in with its escort, crosses the
+  sector to a warp point and charges its jump there; 75 seconds into the
+  sector it is gone. Destroy it first. It is a new ship, long and gunless, in
+  its side's kit and paint; it drops a mine astern every few seconds while you
+  are near. Its escort breaks off to stop you, and a rearguard comes in behind
+  it over the first part of the clock. Won when the courier is destroyed (clear
+  what is left of its escort for the bonus); lost when it jumps: no bonus and
+  the kill pay halved. Found in a rival's space, the borders it holds and open
+  space, on a card reading `INTERCEPT` with `THE COURIER` at stake; a won one
+  counts for the war as a rival sector cleared, a lost one for nothing. It
+  comes alone or with a wing of at most two, who fly with you and never chase
+  the courier on their own. The HUD keeps its clock and its health, it is
+  marked on the radar and by an edge arrow at any range, and the Encounters
+  tab has its page. Debug: Shift+O now cycles escort, escort with a wing,
+  defend, intercept, then plain.
+
 - **Wrecks wake.** In the Bloom's borders, a ship that dies is not always
   done: the Bloom grows over its wreck (a small ship's where it died, a big
   ship's on its largest drifting hulk), and six seconds later it rises again as

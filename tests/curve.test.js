@@ -12,7 +12,7 @@ import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/s
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
+import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -446,6 +446,51 @@ for (const side of SIDE_IDS) {
           }
         }
         t.diagnostic(`the worst step in from your space: ${worst.toFixed(3)}×`);
+      });
+    }
+  }
+}
+
+// An intercept (the objective sectors design, "Intercept"; see curvekit.js interceptWaves) is met by a side pilot only,
+// in its rival's space, a border or open space, from OBJECTIVE_FROM, alone or with the wing its card brought (at most
+// two, flying with you). For each, every band holds over every sector (its courier and its attacks as the waves' work,
+// no boss; intercept into intercept a step of the same kind; a border's from BORDER_FROM), and the step into one from a
+// solo sector of the same space the sector before is a step between kinds.
+const intercept = (wing) => Object.freeze({ kind: 'intercept', wing });
+const INTERCEPT_KINDS = ['rival1', 'border', 'open'].flatMap((slot) => [[slot, 0], [slot, OBJECTIVES.intercept.wing]]);
+const interceptsOf = (side) => (side ? INTERCEPT_KINDS.map(([slot, wing]) => heldBy(side, slot, intercept(wing))) : []);
+const interceptName = (held) => `${named({ ...held, mix: SOLO })}${held.mix.wing ? ` (${held.mix.wing} wingmen)` : ''}`;
+
+test("an intercept is met by a side pilot only, in its rival's space, a border or open space (see objectives.js)", () => {
+  assert.deepEqual(interceptsOf(null), []);
+  for (const side of SIDE_IDS) {
+    for (const held of interceptsOf(side)) assert.ok(OBJECTIVES.intercept.found(held.territory), interceptName(held));
+    assert.ok(!OBJECTIVES.intercept.found(heldBy(side, 'yours', SOLO).territory), 'not your space');
+  }
+});
+
+for (const side of SIDE_IDS) {
+  for (const held of interceptsOf(side)) {
+    const ranks = held.mix.wing ? RANK_STEPS : [null];
+    for (const rank of ranks) {
+      const lift = rank === null ? 0 : rankPerks(rank).allyElites;
+      test(`the bands hold over an intercept flying for the ${SIDES[side].short} in ${interceptName(held)}${ranked(rank === null ? undefined : lift, rank)}`, (t) => {
+        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+        const of = sectors.map((s) => {
+          const waves = interceptWaves(s, { held, lift });
+          return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
+        });
+        const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
+        t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        holdsBands(of, g, firstOf(held));
+        const solo = { ...held, mix: SOLO };
+        let worst = 0;
+        for (let s = Math.max(7, OBJECTIVE_FROM, firstOf(held) + 1); s <= LAST; s++) {
+          const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
+          worst = Math.max(worst, step);
+          assert.ok(step <= stepBand(false), `sector ${s}: a wall from ${named(solo)} (${((step - 1) * 100).toFixed(1)}%)`);
+        }
+        t.diagnostic(`the worst step in from solo: ${worst.toFixed(3)}×`);
       });
     }
   }

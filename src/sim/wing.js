@@ -171,10 +171,11 @@ export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
 const fairFor = (w, e) => fair(e) && !spares(w, e);
 
 /**
- * May wingman `w` go for `e` (`sim`'s): fair game, and if it is a bounty's ace, your target or the one that shot `w`
- * (the bounty is yours to take). What it hunts (see weighed) and what its swarm paints.
+ * May wingman `w` go for `e` (`sim`'s): fair game, and if it is a bounty's ace or an intercept's courier, your target or
+ * the one that shot `w` (the bounty, and the courier, are yours to take: see intercept.js). What it hunts (see weighed)
+ * and what its swarm paints.
  */
-export const huntable = (w, e, sim) => fairFor(w, e) && (!e.ace || e === sim.player.target || e.id === w.attacker);
+export const huntable = (w, e, sim) => fairFor(w, e) && ((!e.ace && e.role !== 'courier') || e === sim.player.target || e.id === w.attacker);
 
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
 export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe : null);

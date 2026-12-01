@@ -44,6 +44,7 @@ import { approachOf } from '../sim/landing.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { DEFEND_TIME, stationHealth } from '../sim/defend.js';
+import { INTERCEPT_TIME } from '../sim/intercept.js';
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
@@ -58,8 +59,11 @@ export function dangerous(e) {
     || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
 }
 
-/** How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to you. */
-export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
+/**
+ * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
+ * you, and an intercept's courier, which you must find.
+ */
+export const arrowRange = (e) => (e.role === 'barbshell' || e.role === 'courier' ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
@@ -365,6 +369,21 @@ export function defendText(ev) {
   }
 }
 
+/**
+ * What an intercept says (see intercept.js): the courier charging its jump at its warp point, and the intercept
+ * decided, the courier down or away with what that costs (see objectives.js settleObjective).
+ */
+export function interceptText(ev) {
+  switch (ev.type) {
+    case 'courierCharge': return 'COURIER CHARGING ITS JUMP';
+    case 'courierDown': return 'COURIER DOWN · CLEAR THE ESCORT';
+    default: return 'COURIER ESCAPED · NO BONUS · KILL PAY HALVED';
+  }
+}
+
+/** What of ship `s`'s health is left (0 to 1): its hull and shield over their maximums. */
+const healthOf = (s) => (s.dmg.hull + s.dmg.shield) / (s.dmg.hullMax + s.dmg.shieldMax);
+
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
 const clock = (seconds) => {
   const s = Math.max(0, Math.ceil(seconds - 1e-9));
@@ -480,7 +499,18 @@ export function placeLabel(sim) {
  */
 export function arrivalText(sim) {
   const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
-  return [line, squadronNote(sim), escortNote(sim), defendNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
+  return [line, squadronNote(sim), escortNote(sim), defendNote(sim), interceptNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
+}
+
+/**
+ * An intercept's note (see intercept.js), '' anywhere else: the goal and its time, and the wing flying with you when it
+ * brings one (from `sim.wing`, leaving out a beacon's), its elites said so, as a squadron's are (squadronNote).
+ */
+export function interceptNote(sim) {
+  if (sim.mission?.kind !== 'intercept') return '';
+  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
+  const flies = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
+  return `INTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS · ${clock(INTERCEPT_TIME)}${n > 0 ? ` · ${flies}` : ''}`;
 }
 
 /**
@@ -672,6 +702,7 @@ export function twistNote(twist) {
 /** A wave's message as it starts (a waveStart event): an ambush and an elite wave say so. */
 export function waveText(ev) {
   if (ev.from === 'station') return `ATTACK ${ev.index + 1}/${ev.total} · ON THE STATION`; // a defend's
+  if (ev.from === 'escort' || ev.from === 'rearguard') return `ATTACK ${ev.index + 1}/${ev.total} · ITS ${ev.from.toUpperCase()}`; // an intercept's
   if (ev.from) return `ATTACK ${ev.index + 1}/${ev.total} · FROM ${ev.from === 'ahead' ? 'AHEAD' : `THE ${ev.from.toUpperCase()}`}`;
   const n = `WAVE ${ev.index + 1}/${ev.total}`;
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
@@ -748,6 +779,11 @@ export function phaseLabel(sim) {
       if (!m.done) return `DEFEND · ${clock(m.left)} · STATION ${Math.round(100 * stationHealth(sim.station))}%`;
       return `${m.won ? 'STATION HELD' : 'STATION LOST'} · CLEAR THE ATTACKERS`;
     }
+    case 'intercept': {
+      const m = sim.mission;
+      if (m.done) return `${m.won ? 'COURIER DOWN' : 'COURIER ESCAPED'} · CLEAR THE ESCORT`;
+      return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
+    }
     case 'gate': return 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
@@ -772,9 +808,15 @@ export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' 
  * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, its fleet battle won
  * or lost (your capital's bar down: plainly said), or its escort won (with how many through) or lost, and what it
  * paid; an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost); a defend's held
- * (with what of the station stands, when not all) or lost, and its deduction likewise.
+ * (with what of the station stands, when not all) or lost, and its deduction likewise; an intercept's courier down or
+ * escaped, and its deduction.
  */
 export function clearText(ev) {
+  if (ev.objective?.kind === 'intercept') {
+    const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
+    if (!o.won) return `COURIER ESCAPED · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
+    return `COURIER DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
+  }
   if (ev.objective?.kind === 'escort') {
     const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
     if (!o.won) return `ESCORT LOST · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
@@ -818,12 +860,16 @@ export function raidLine(sim) {
 }
 
 /**
- * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
+ * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, the hull shares where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
  */
 export function bossBar(sim) {
-  const b = sim.boss;
+  const b = sim.boss, c = sim.courier;
+  if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
+    const d = c.dmg;
+    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, marks: [], fuse: null };
+  }
   if (!b?.alive) return null;
   const d = b.dmg;
   return {
@@ -1422,7 +1468,7 @@ export function createHud(root) {
           arrow.style.display = '';
           tint(arrow, markOf(e, sim));
           arrow.classList.toggle('arrow-danger', dangerous(e));
-          arrow.classList.toggle('arrow-boss', e === sim.boss);
+          arrow.classList.toggle('arrow-boss', e === sim.boss || e === sim.courier); // an intercept's courier is marked as a boss is
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';
