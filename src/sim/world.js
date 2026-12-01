@@ -7,7 +7,7 @@ import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
-import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
+import { SIDE_ROLES, buildersOf, planSideShip } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
@@ -3421,12 +3421,12 @@ export function createSim({
 
   /**
    * One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not); a shared raider
-   * role's counted for `side`, the side that built it, too.
+   * role's counted for `side` too, when that side built it (a fusion's side, the Bloom, builds none: it wakes another's).
    */
   function defeat(id, side = null) {
     if (!isEncounter(id)) return;
     sim.defeated[id] = (sim.defeated[id] ?? 0) + 1;
-    if (SIDE_ROLES.has(id)) sim.sideDefeats = addSideCounts(sim.sideDefeats, { [side]: { [id]: 1 } });
+    if (SIDE_ROLES.has(id) && buildersOf(id).includes(side)) sim.sideDefeats = addSideCounts(sim.sideDefeats, { [side]: { [id]: 1 } });
   }
 
   /**

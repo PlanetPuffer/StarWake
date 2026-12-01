@@ -9,7 +9,7 @@ import { STANDING_RANKS } from '../src/sim/sides.js';
 import { foldMet } from '../src/sim/pilots.js';
 
 const fake = (cleared, pilotLog = {}) => ({
-  score: 0, kills: 0, cleared, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
+  score: 0, kills: 0, cleared, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, combo: 1, comboTimer: 0, flawless: true, loadout: {}, pilotLog,
   player: { dmg: { hull: 100, hullMax: 100, shield: 0 }, flight: { boost: 0 }, secondaries: [], modules: [], ability: null, novaArmed: false, selected: 0, consumables: [], pick: 0, overcharge: 0, perkUses: {} },
 });

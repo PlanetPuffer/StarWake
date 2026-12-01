@@ -591,10 +591,12 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
 });
 
 test('restarting a sector from its space leg leaves the run as it entered the sector: no leg counts twice', () => {
-  const entered = advanceRun(createRun(5), sectorSim({ score: 900, kills: 10, chips: 50, bounty: 30, rescue: 20, defeated: { dart: 4 } }), { ...first(createRun(5)), planet: true });
-  const surfaced = foldLeg(entered, legSim({ score: 2000, kills: 6, chips: 40, bounty: 70, rescue: 15, defeated: { dart: 3 } }), 'surface');
+  const entered = advanceRun(createRun(5), sectorSim({ score: 900, kills: 10, chips: 50, bounty: 30, rescue: 20, defeated: { dart: 4 }, sideDefeats: { compact: { dart: 4 } } }), { ...first(createRun(5)), planet: true });
+  const surfaced = foldLeg(entered, legSim({ score: 2000, kills: 6, chips: 40, bounty: 70, rescue: 15, defeated: { dart: 3 }, sideDefeats: { compact: { dart: 1 }, rogue: { dart: 2 } } }), 'surface');
+  assert.deepEqual(surfaced.sideDefeats, { compact: { dart: 5 }, rogue: { dart: 2 } }, 'the leg banks its record by side');
   const again = restartSector(surfaced, { twist: 'ion' });
   assert.deepEqual(again, { ...entered, twist: 'ion' });
+  assert.deepEqual(again.sideDefeats, { compact: { dart: 4 } });
   assert.deepEqual(restartSector(entered, { sectorSeed: 7 }), { ...entered, sectorSeed: 7 }, 'on the space leg it is the same sector again');
   const flown = advanceRun(again, sectorSim({ score: 1500, kills: 4 }), first(again));
   assert.equal(flown.kills, entered.kills + 4, 'the first leg\'s kills counted once');

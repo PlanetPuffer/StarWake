@@ -97,6 +97,15 @@ test("a player kill of a shared type counts for the side that built it too; one 
   assert.deepEqual(sim.sideDefeats, {}, "the Bloom's creatures and the Compact's own Aegis: one side builds each");
 });
 
+test("a fusion counts by type alone: the Bloom flies it, and no side's page holds the Bloom's darts", () => {
+  const sim = arena();
+  const e = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -80)), undefined, 7, { side: 'bloom', host: 'hegemony' });
+  shoot(sim, sim.player.flight.position.clone(), e.flight.position.clone(), { damage: 1e6 });
+  assert.equal(e.alive, false);
+  assert.deepEqual(sim.defeated, { dart: 1 });
+  assert.deepEqual(sim.sideDefeats, {});
+});
+
 test('a player kill and a structure brought down are defeats', () => {
   const sim = arena();
   const dart = dartAhead(sim, 80);

@@ -19,7 +19,8 @@ const layoutOf = (plan) => (DECK.every((k) => Math.abs(plan.pivots[k].at[0]) > 1
 const quietArena = () => arena({}, { enemySpread: 0 }, 5, { bare: {} });
 /** The first look its gunboat is laid out in `layout` from. */
 const lookOf = (layout) => {
-  for (let look = 0; ; look++) if (layoutOf(quietArena().spawnEnemy('gunboat', new Vector3(0, 0, -300), new Quaternion(), look).plan) === layout) return look;
+  for (let look = 0; look < 200; look++) if (layoutOf(quietArena().spawnEnemy('gunboat', new Vector3(0, 0, -300), new Quaternion(), look).plan) === layout) return look;
+  throw new Error(`no gunboat laid out ${layout} in 200 looks`);
 };
 
 /** A quiet arena with a gunboat laid out in `layout` held still at the origin; `where()` is the player. */

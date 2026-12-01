@@ -115,7 +115,9 @@ All notable changes to Starwake are recorded here. The format follows
   they are, how they fight and what beats them. Each type still keeps one
   defeated count. Once you have downed a side's version of a shared type, its
   tile and card also show how many of those were that side's (Compact ×5).
-  Older saves start with no counts by side. The old one-look designs of the
+  The rival side's named pilots move to a Pilots page of their own, after the
+  sides' pages; choosing a pilot whose ship you know shows it in their side's
+  look. Older saves start with no counts by side. The old one-look designs of the
   shared raider types are gone: every raider, in a fight or in the tab's show,
   now wears its side's look.
 

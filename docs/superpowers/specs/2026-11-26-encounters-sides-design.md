@@ -47,8 +47,14 @@ The rulings made while building it:
 - **The skimmer** (#177, merged while this was building) is a creature, listed under Creatures, so it is on the
   Bloom's page by the Creatures rule with nothing added. A side-only raider of a playable side or the rogues lands on
   its side's page by being listed in `OWN_SIDE`.
-- **The Pilots page.** Every page has a `kind`, and today every page is a `roster`. The war's PR 2 adds a `pilots`
-  page for each side, placed right after that side's roster page, and a branch in the dock to draw that kind.
+- **The Pilots page.** War PR 2 (#183) landed while this was building, with the rival side's pilots drawn as a
+  section under the tiles. Here they are a page of their own: every page has a `kind`, a `roster` or `pilots`, and
+  the one Pilots page comes after the sides' pages. It is one page, not one per side, because it shows only the side
+  yours is at war with (pilotsmodel.js), so which side it holds changes with yours. Its tab has no met count: the
+  pilots are the campaign's, not a catalogue to complete. Choosing a pilot whose ship you know stages that ship as
+  their side's page does, in their side's look, and marks it chosen there.
+- **Accessibility.** The page shown is a region named by its title, and each page button controls it. The side's
+  opening is a section with its own heading, a sibling of the kinds' sections rather than their parent.
 - **One copy source.** `sideCopy(side)` in `src/sim/sides.js` gives each side's name, blurb, how it fights and what
   beats it (`counter`, new for the playable sides). The rogues and the Bloom have the same fields in `NPC_SIDES`.
   `SIM_SIDES` is the pages' order.
@@ -57,7 +63,8 @@ The rulings made while building it:
   you have met (2/14).
 - **The record by side.** `sideDefeats` (`{ [side]: { [role]: n } }`) sits beside the record by type, which still
   counts every defeat and still unlocks the tile. It counts only the shared roles, since a side-only ship has one
-  side and its count is the type's. It is kept through the sim, the run, a restart of the sector, the banked progress
+  side and its count is the type's. A fusion (#177) counts by type alone: it flies for the Bloom, which builds no
+  shared role in its own look, so no page would show the count. It is kept through the sim, the run, a restart of the sector, the banked progress
   and a reset, and `mergeSideDefeats` cleans it from a save. A save from before has none.
 - **A side's count shows only above 0.** On the Hegemony's page, a dart you have downed only from the Compact is
   unlocked and shows its count by type, with no Hegemony count beside it.
