@@ -6,7 +6,7 @@ import { forwardOf, upOf } from '../sim/flight.js';
 
 const OFFSET = new THREE.Vector3(0, 3.2, 11);
 const LOOK_AHEAD = 40;
-const BASE_FOV = 70;
+export const BASE_FOV = 70;
 const FOLLOW_RATE = 14; // light smoothing on the aim, so mouse turns feel immediate but not jittery
 
 /** rad: about the most a full shake turns the camera on each axis. */
@@ -16,6 +16,7 @@ const _v = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _sq = new THREE.Quaternion();
 const _t = new THREE.Vector3();
+const _o = new THREE.Vector3();
 
 export function createChaseRig() {
   return { quaternion: new THREE.Quaternion(), ready: false };
@@ -39,6 +40,24 @@ export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boos
   const fov = BASE_FOV + boostFov * boostT;
   if (Math.abs(camera.fov - fov) > 0.01) {
     camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+/**
+ * A fleet battle's opening shot (the fleet battles design, §2): the camera outside your capital (at `position`, turned
+ * `quaternion`, `length` long) as it drops out of warp, off its far flank from the rival's (at `foe`), a little above
+ * and ahead of its middle, looking across it toward the rival, so the rival is framed far off beyond it.
+ */
+export function openingShot(camera, position, quaternion, length, foe) {
+  const away = _v.copy(foe).sub(position).normalize();
+  const up = upOf(quaternion, _t);
+  camera.position.copy(position).addScaledVector(away, -0.9 * length).addScaledVector(up, 0.25 * length)
+    .addScaledVector(forwardOf(quaternion, _o), 0.4 * length);
+  camera.up.copy(up);
+  camera.lookAt(_o.copy(position).addScaledVector(away, 0.25 * length));
+  if (camera.fov !== BASE_FOV) {
+    camera.fov = BASE_FOV;
     camera.updateProjectionMatrix();
   }
 }

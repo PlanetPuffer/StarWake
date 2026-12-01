@@ -577,6 +577,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     const pilots = model.kind === 'pilots' ? pilotTiles(progress, model.side) : null;
     if (pilots) drawPilotTiles(pageEl, pilots);
     if (model.intro) drawIntro(pageEl, model.intro);
+    if (model.battles) el('p', 'enc-battles', pageEl, model.battles.text);
     for (const section of model.sections) {
       const sectionEl = el('section', 'dock-section', pageEl);
       el('h3', null, sectionEl, section.title);
@@ -766,6 +767,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   /** The record the Encounters tab counts: the banked one, with the run so far mid-run. */
   const recordSeen = () => (run ? {
     defeated: addCounts(progress.defeated, run.defeated), elites: addCounts(progress.elites, run.elites), sideDefeats: addSideCounts(progress.sideDefeats, run.sideDefeats),
+    battlesWon: addCounts(progress.battlesWon, run.battlesWon),
   } : progress);
 
   /**

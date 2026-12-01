@@ -4,6 +4,7 @@ import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from 
 import { bountyFor } from '../src/sim/twists.js';
 import { objectiveBonus } from '../src/sim/objectives.js';
 import { scoreText } from '../src/ui/hud.js';
+import { battlePay } from '../src/sim/bosspay.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 const SOLO = Object.freeze({ kind: 'solo' });
@@ -62,6 +63,18 @@ test("a card says who holds it and whether you fly it solo or with a squadron, a
   assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'] }), [{ kind: 'territory', text: 'BLOOM SPACE · SOLO' }]);
   assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'bloom'] }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND BLOOM · SOLO' }]);
   assert.deepEqual(holder({ kind: 'open', sides: ['rogue'] }), [{ kind: 'territory', text: 'OPEN SPACE · ROGUES · SOLO' }]);
+});
+
+test("a fleet battle's card is marked as one, naming the rival, its space and the rival's capital with what winning pays in place of a boss", () => {
+  assert.deepEqual(cardLines(card(0, { mix: { kind: 'battle', wing: 0 }, battle: { rival: 'hegemony' } }), 8), [
+    { kind: 'battle', text: 'FLEET BATTLE · AGAINST HEGEMONY' },
+    { kind: 'territory', text: 'HEGEMONY SPACE · YOUR CAPITAL AND FLEET WITH YOU' },
+    { kind: 'environment', text: 'NEBULA' },
+    { kind: 'capital', text: `RIVAL CAPITAL · BASTION · ${scoreText(battlePay(8))} CREDITS TO WIN` },
+  ]);
+  const compact = cardLines(card(0, { territory: { kind: 'rival', sides: ['compact'] }, mix: { kind: 'battle', wing: 0 }, battle: { rival: 'compact' } }), 9);
+  assert.equal(compact[0].text, 'FLEET BATTLE · AGAINST COMPACT');
+  assert.equal(compact.at(-1).text, `RIVAL CAPITAL · MERIDIAN CARRIER · ${scoreText(battlePay(9))} CREDITS TO WIN`);
 });
 
 test("an escort's card says so, its wing guarding the convoy, and what is at stake in place of a boss", () => {

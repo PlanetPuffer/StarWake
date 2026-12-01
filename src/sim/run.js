@@ -4,7 +4,7 @@
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
-import { ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { SIDE_IDS, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
@@ -12,7 +12,8 @@ import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
-import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, territoryFor } from './territory.js';
+import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
+import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
@@ -102,11 +103,14 @@ export function routeCards(run, perks = NO_PERKS) {
   const mixes = createRng(hashSeed(run.seed, 'sector mix', k, route));
   const raids = createRng(hashSeed(run.seed, 'capital raid', k, route));
   const yours = createRng(hashSeed(run.seed, 'your capital', k, route));
-  let drawn = 0; // capital raids among these cards
+  let drawn = 0, battle = false; // capital raids and fleet battles among these cards
   const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
-    const drawnMix = drawMix(mixes, run.side, k, run.war.line ?? 0);
+    const mixed = drawMix(mixes, run.side, k, run.war.line ?? 0);
+    const fight = battleCard(mixed, { k, planet, after: run.battle, held: battle }); // a battle turned away is solo, as its slice was before it landed
+    battle ||= fight;
+    const drawnMix = isBattle(mixed) && !fight ? SOLO : mixed;
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
     const draw = drawSlot(territories, run.side), territory = territoryFor(draw, run.side, k, mix);
     const capital = raidCard(raids, { k, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
@@ -114,12 +118,33 @@ export function routeCards(run, perks = NO_PERKS) {
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory) : null, // an objective is never a planet's: such a card falls back to solo
-      boss: rng.pick(bosses), twist: capital ? null : twist, mix, territory, capital, [SOLO_AT]: solo,
+      boss: rng.pick(bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return keepObjectives(run, k, cards);
+  return offerBattle(run, k, route, keepObjectives(run, k, cards), count);
+}
+
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`, the first `count` the route's own and the rest a rank's extra)
+ * with a fleet battle offered when one is due (see battleroute.js): once BATTLE_DUE sectors from BATTLE_FROM on have
+ * offered none (`run.lastBattle`, the last sector that did) and the draw holds none, one of the route's own solo cards
+ * with no planet and no capital raid becomes a battle in the rival's space, with no twist, picked on its own stream so
+ * nothing else on the cards moves; with none such, it waits a sector. Every card then carries `battleOffered`, whether
+ * the draw holds a battle, for the run to note (see advanceRun).
+ */
+function offerBattle(run, k, route, cards, count) {
+  const due = SIDE_IDS.includes(run.side) && !run.battle && k - 1 - Math.max(run.lastBattle, BATTLE_FROM - 1) >= BATTLE_DUE;
+  const solo = cards.filter((c) => c.mix.kind === SOLO.kind && !c.planet && !c.capital && c.index < count);
+  let out = cards;
+  if (due && !cards.some((c) => c.battle) && solo.length > 0) {
+    const pick = createRng(hashSeed(run.seed, 'fleet battle', k, route)).pick(solo);
+    const territory = fillTerritory('rival1', run.side, null);
+    out = cards.map((c) => (c === pick ? { ...c, mix: BATTLE_MIX, territory, twist: null, battle: { rival: territory.sides[0] } } : c));
+  }
+  const offered = out.some((c) => c.battle);
+  return out.map((c) => ({ ...c, battleOffered: offered }));
 }
 
 /**
@@ -148,11 +173,12 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
   const planet = allowed && rng.chance(PLANET_ODDS);
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
-  const boss = rng.pick(bosses), drawnMix = drawMix(rng, run.side, k, run.war.line ?? 0);
+  const boss = rng.pick(bosses), mixed = drawMix(rng, run.side, k, run.war.line ?? 0);
+  const drawnMix = isBattle(mixed) ? SOLO : mixed; // never a fleet battle's: the route's own cards offer those
   const draw = drawSlot(rng, run.side), territory = territoryFor(draw, run.side, k, drawnMix);
   return {
     index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss, twist,
-    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, // never a capital raid's
+    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, battle: null, // never a capital raid's
     [SOLO_AT]: territoryFor(draw, run.side, k, SOLO),
   };
 }
@@ -575,6 +601,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     capitalRaids: 0, // capital raid sectors flown
     mix: SOLO,     // this sector's mix (see sectormix.js): sector 1 is solo
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
+    lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
+    battlesWon: {}, // fleet battles won and cleared, by the rival side beaten (see battlesWon)
     territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, SOLO), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
@@ -629,8 +657,9 @@ export function advanceRun(run, sim, card) {
     territory: card.territory,
     capital: card.capital,
     capitalRaids: run.capitalRaids + (card.capital ? 1 : 0),
-    battle: null, // no route card holds a fleet battle yet (fleet battles PR 4): only the debug key stages one
-    arena: ARENA_RADIUS,
+    battle: card.battle ?? null,
+    arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
+    lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
@@ -649,6 +678,7 @@ export function advanceRun(run, sim, card) {
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     squadronsCleared: squadronsCleared(run, sim),
     objectivesWon: objectivesWon(run, sim),
+    battlesWon: battlesWon(run, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim) },
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
@@ -814,17 +844,37 @@ const perksOf = (progress, side) => (side ? rankPerks(standingRank(standingOf(pr
 const objectivesWon = (run, sim) => run.objectivesWon + (objectiveWon(sim) ? 1 : 0);
 
 /**
+ * The fleet battles the run has won, by the rival beaten, if it ends now in `sim`'s sector: those behind, and this one
+ * once cleared won (see world.js directBattle).
+ */
+const battlesWon = (run, sim) => (run.battle && sim.cleared && sim.battleOver === 'won' ? addCounts(run.battlesWon, { [run.battle.rival]: 1 }) : run.battlesWon);
+
+/**
+ * What a cleared boss sector earns in standing (see masteryGained: its clear and its boss), which a battle won is
+ * worth BATTLE_STANDING times.
+ */
+const SECTOR_STANDING = 2;
+
+/**
  * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each
  * squadron sector cleared (the sides design, §1, and the sector mix) and each objective sector won (the objective
- * sectors design). None for an assisted run.
+ * sectors design), and for each fleet battle won what makes it BATTLE_STANDING times a cleared sector's (the fleet
+ * battles design, §6: its clear and its rival capital are in masteryGained). None for an assisted run.
  */
-const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim));
+const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim)
+  + (BATTLE_STANDING - 1) * SECTOR_STANDING * Object.values(battlesWon(run, sim)).reduce((n, k) => n + k, 0));
 
 /**
  * The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js),
- * an objective sector by its outcome.
+ * an objective sector by its outcome, a fleet battle by its end once over.
  */
-const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared, sim.mission ? { kind: sim.mission.kind, won: sim.mission.won } : null);
+const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared, sectorOutcome(run, sim));
+
+/** What `sim`'s sector settled for the war beyond its space (see campaign.js tallySector): its objective, its battle, or null. */
+function sectorOutcome(run, sim) {
+  if (sim.mission) return { kind: sim.mission.kind, won: sim.mission.won };
+  return run.battle && sim.battleOver ? { kind: 'battle', won: sim.battleOver === 'won' } : null;
+}
 
 /**
  * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js
@@ -910,6 +960,7 @@ export function endRun(run, sim, progress) {
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
+      battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
       mastery,
       standing,
     },

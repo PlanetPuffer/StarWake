@@ -267,10 +267,14 @@ function inOpening(bay, local, pad) {
 }
 
 /**
- * Whether `cap` takes in a ship flying for `side`: one of that side's, here (not still jumping in) and not breaking up
- * (its core finished in a fleet fight, see capitalfight.js). One aboard that stops taking you in throws you out.
+ * Whether `cap` keeps a ship flying for `side` aboard: one of that side's, not breaking up (its core finished in a
+ * fleet fight, see capitalfight.js). One aboard that stops keeping you throws you out; one jumping in carries you (a
+ * fleet battle opens with you aboard, see the world's openBattle).
  */
-export const takesIn = (cap, side) => cap.alive && !cap.finishedBy && !arriving(cap) && side !== null && cap.side === side;
+export const holdsAboard = (cap, side) => cap.alive && !cap.finishedBy && side !== null && cap.side === side;
+
+/** Whether `cap` takes in a ship flying for `side`: one that holds it aboard (see holdsAboard), here (not still jumping in). */
+export const takesIn = (cap, side) => holdsAboard(cap, side) && !arriving(cap);
 
 /**
  * Whether bay `i` of capital `cap`'s plan is open: always, unless the capital carries its parts (see the world's

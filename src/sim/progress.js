@@ -8,7 +8,7 @@
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
-import { SIDES, SIDE_IDS, standingRank } from './sides.js';
+import { SIDES, SIDE_IDS, SIM_SIDES, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
@@ -205,6 +205,7 @@ export function startingProgress(shipSeed) {
     side: null, standing: {}, // no side yet: the game asks (see sides.js)
     war: newWar(shipSeed), // the war's campaign and its history (see campaign.js)
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
+    battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
   };
 }
 
@@ -218,6 +219,7 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: structuredClone(progress.war),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
+    battlesWon: { ...progress.battlesWon },
   };
 }
 
@@ -374,7 +376,19 @@ export function mergeProgress(saved, shipSeed) {
     defeated: mergeDefeats(src.defeated),
     elites: mergeElites(src.elites),
     sideDefeats: mergeSideDefeats(src.sideDefeats),
+    battlesWon: mergeBattlesWon(src.battlesWon),
   };
+}
+
+/** The fleet battles won from whatever was saved: by a known side, whole counts above 0, else none. */
+function mergeBattlesWon(saved) {
+  const won = {};
+  if (!isRecord(saved)) return won;
+  for (const side of SIM_SIDES) {
+    const n = Object.hasOwn(saved, side) ? cleanAmount(saved[side]) : 0;
+    if (n > 0) won[side] = n;
+  }
+  return won;
 }
 
 /**

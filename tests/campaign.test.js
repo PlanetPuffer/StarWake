@@ -56,11 +56,12 @@ test('a run tallies each sector it leaves: rival space and borders cleared, fron
   assert.deepEqual(t, { rivalCleared: 1, borderCleared: 1, frontLost: 1 });
 });
 
-test('what moves the line: forward for rival space and borders cleared, back for front lines lost; the movers not on the route yet are zero', () => {
+test('what moves the line: forward for rival space and borders cleared, back for front lines lost, a fleet battle either way (see battlepay.test.js); the movers not on the route yet are zero', () => {
   assert.ok(MOVES.rivalCleared > 0);
   assert.ok(MOVES.borderCleared > 0 && MOVES.borderCleared < MOVES.rivalCleared);
   assert.ok(MOVES.frontLost < 0);
-  for (const k of ['capitalRaid', 'fleetWon', 'fleetLost', 'warpHole']) assert.equal(MOVES[k], 0, k);
+  assert.ok(MOVES.fleetWon > 0 && MOVES.fleetLost < 0);
+  for (const k of ['capitalRaid', 'warpHole']) assert.equal(MOVES[k], 0, k);
   const s = shiftOf(0, tally({ rivalCleared: 2, frontLost: 1 }), 8);
   assert.equal(s.to, 2 * MOVES.rivalCleared + MOVES.frontLost);
   assert.deepEqual(s.reasons, [

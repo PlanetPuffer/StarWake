@@ -3,16 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, LEADER_HULL, PART_REGEN_DELAY, SIDE_CAP, TIER_HULL, gunScale, isDefence } from '../src/sim/battle.js';
+import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, SIDE_CAP, TIER_HULL, gunScale, isDefence } from '../src/sim/battle.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
+import { doorShut } from '../src/sim/capitaldoors.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
-import { battleSector, capitalsOf, fleetOf, fly } from './battlekit.js';
+import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
 import { breakPart } from './capitalkit.js';
 import { approach, flyIn } from './landingkit.js';
-import { bayModel } from '../src/sim/landing.js';
+import { LAUNCH_GUARD, bayModel, holdsAboard, takesIn } from '../src/sim/landing.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { POINTS, WING_SHARE } from '../src/sim/world.js';
@@ -25,15 +26,23 @@ const coreShot = (sim, cap) => {
 
 const opened = (options) => {
   const sim = battleSector(options);
+  launched(sim);
+  return sim;
+};
+
+/** A battle with both capitals just arrived (you still in your bay): the field has room for a ship more. */
+const arrived = (options) => {
+  const sim = battleSector(options);
   fly(sim, CAPITAL_ARRIVAL + 0.5);
   return sim;
 };
 
-test('the battle opens as the sector does: your capital beside you, the rival\'s far off, flank to flank, both with bars and parts; no waves, boss, twist or distress call', () => {
+test('the battle opens as the sector does: your capital jumps in BATTLE_BESIDE behind where you came in, the rival\'s far off, flank to flank, both with bars and parts; no waves, boss, twist or distress call', () => {
   const sim = battleSector();
-  let at = null; // you and the capitals as the battle opens
+  const start = sim.player.flight.position.clone();
+  let at = null; // the capitals as the battle opens
   fly(sim, CAPITAL_ARRIVAL + 0.5, (e) => {
-    if (e.type === 'battleOpen') at = { you: sim.player.flight.position.clone(), ours: sim.capitals[0].flight.position.clone(), theirs: sim.capitals[1].flight.position.clone(), heading: sim.capitals.map((c) => new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion)) };
+    if (e.type === 'battleOpen') at = { ours: sim.capitals[0].flight.position.clone(), theirs: sim.capitals[1].flight.position.clone(), heading: sim.capitals.map((c) => new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion)), aboard: sim.player.landing?.phase === 'aboard' };
   });
   const { ours, theirs } = capitalsOf(sim);
   assert.equal(sim.phase, 'battle');
@@ -46,9 +55,98 @@ test('the battle opens as the sector does: your capital beside you, the rival\'s
     assert.ok(cap.hullBar && cap.hullBar.hp === cap.hullBar.max, 'a full bar');
     assert.ok(cap.parts.length > 0 && cap.battle, 'its parts, for a battle');
   }
-  assert.ok(Math.abs(at.ours.distanceTo(at.you) - BATTLE_BESIDE) < 5, 'yours lies beside you');
+  assert.ok(Math.abs(at.ours.distanceTo(start) - BATTLE_BESIDE) < 5, 'yours behind where you came in');
   assert.ok(Math.abs(at.theirs.distanceTo(at.ours) - BATTLE_APART) < 5, "the rival's far off");
   assert.ok(at.heading[0].angleTo(at.heading[1]) < 0.01, 'flank to flank');
+  assert.equal(at.aboard, true, 'it opens in your bay');
+});
+
+/** Your capital's bay (by index) whose mouth faces the rival's capital most squarely. */
+const facingBay = (ours, theirs) => {
+  const toward = theirs.flight.position.clone().sub(ours.flight.position).normalize();
+  const facing = (b) => new Vector3(...b.open).applyQuaternion(ours.flight.quaternion).dot(toward);
+  return ours.plan.bays.reduce((best, b, i) => (facing(b) > facing(ours.plan.bays[best]) ? i : best), 0);
+};
+
+test(`the opening: you aboard your capital as it drops out of warp, then in its bay facing the rival for OPENING_BAY, then launched as landing launches you, unhurt until the launch's guard is over`, () => {
+  for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+    const sim = battleSector({ side, rival, mortal: true });
+    const phases = [];
+    let launch = null, bay = null;
+    fly(sim, CAPITAL_ARRIVAL + OPENING_BAY + 1, (e) => {
+      if (sim.opening && phases.at(-1) !== sim.opening.phase) phases.push(sim.opening.phase);
+      if (sim.opening?.phase === 'warp') {
+        const { ours, theirs } = capitalsOf(sim);
+        bay ??= facingBay(ours, theirs);
+        assert.equal(sim.player.landing?.phase, 'aboard', 'aboard as it jumps in');
+        assert.equal(sim.player.landing.cap, ours);
+        assert.equal(sim.player.landing.bay, ours.plan.bays[bay], 'in the bay that faces the rival');
+      }
+      if (e.type === 'launch') launch = { e, time: sim.time, guard: sim.player.guard, open: !doorShut(capitalsOf(sim).ours, bay), forward: new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion) };
+      if (e.type === 'landed') assert.fail('no landing said: the bay panel is not for the opening');
+      return false;
+    });
+    const { ours, theirs } = capitalsOf(sim);
+    assert.deepEqual(phases, ['warp', 'bay'], side);
+    assert.ok(launch, 'launched');
+    assert.equal(launch.e.forced, false);
+    assert.ok(Math.abs(launch.time - (CAPITAL_ARRIVAL + OPENING_BAY)) < 0.05, `launched at ${launch.time.toFixed(2)} s: a few seconds`);
+    assert.equal(launch.guard, LAUNCH_GUARD, "landing's launch, its guard and all");
+    assert.ok(launch.open, `${side}: its bay's door open for the launch`);
+    assert.ok(launch.forward.dot(theirs.flight.position.clone().sub(ours.flight.position).normalize()) > 0.7, 'out toward the rival');
+    assert.equal(sim.opening, null);
+    assert.equal(sim.player.landing, null);
+    assert.equal(sim.player.dmg.hull, sim.player.dmg.hullMax, 'unhurt');
+  }
+});
+
+test('the opening is skipped by fire, boost or a secondary: launched at once, your capital there', () => {
+  for (const press of [{ fire: true }, { boost: true }, { secondary: true }]) {
+    for (const after of [0.2, CAPITAL_ARRIVAL + 0.3]) { // as it drops out of warp, and in the bay
+      const sim = battleSector();
+      fly(sim, after);
+      let launched = false;
+      fly(sim, 2 * DT, (e) => { if (e.type === 'launch') launched = true; }, () => controls(sim, press));
+      const { ours } = capitalsOf(sim);
+      assert.ok(launched, `${JSON.stringify(press)} at ${after}`);
+      assert.equal(sim.opening, null);
+      assert.equal(ours.arrival, 0, 'your capital there as you launch');
+      assert.equal(sim.player.guard > 0, true);
+    }
+  }
+});
+
+test('the skip is a press, not a hold, and the press only skips: a button held as the sector opens waits, and the skipping fire fires nothing', () => {
+  const held = battleSector();
+  fly(held, 1, () => false, () => controls(held, { fire: true }));
+  assert.equal(held.opening?.phase, 'warp', 'a fire held from the warp in skips nothing');
+  fly(held, DT);
+  const sim = battleSector();
+  fly(sim, 0.2);
+  let shots = 0;
+  fly(sim, DT, (e) => { if (e.type === 'shot' && e.owner === 'player' && !e.drone) shots++; }, () => controls(sim, { fire: true }));
+  assert.equal(sim.opening, null, 'skipped');
+  assert.equal(shots, 0, 'the skipping press fired nothing');
+});
+
+test("any way out of the bay ends the opening: the bay panel's own launch too", () => {
+  const sim = battleSector();
+  fly(sim, 0.2);
+  assert.equal(sim.launch(), true);
+  assert.equal(sim.opening, null);
+  fly(sim, 2 * DT);
+  assert.equal(sim.player.landing, null);
+});
+
+test("a capital jumping in carries you aboard: only one breaking up throws you out", () => {
+  const sim = battleSector();
+  fly(sim, DT);
+  const { ours } = capitalsOf(sim);
+  assert.ok(ours.arrival > 0 && sim.player.landing, 'aboard while it jumps in');
+  assert.equal(takesIn(ours, 'compact'), false, 'no one lands on a capital still jumping in');
+  assert.equal(holdsAboard(ours, 'compact'), true);
+  ours.finishedBy = 'theirs';
+  assert.equal(holdsAboard(ours, 'compact'), false);
 });
 
 test('a battle needs a side: an unaligned pilot has none', () => {
@@ -128,7 +226,7 @@ test("bombers fly their runs at the other capital's parts", () => {
 });
 
 test("your fleet's kills pay you in full, as a squadron sector's wing's", () => {
-  const sim = opened();
+  const sim = arrived();
   const { ours } = capitalsOf(sim);
   const mine = fleetOf(sim, ours)[0];
   const foe = sim.spawnEnemy('dart', mine.flight.position.clone().add(new Vector3(0, 30, 0)), undefined, undefined, { side: 'hegemony' });
@@ -177,7 +275,7 @@ test("a bomber never holds its run on a bay behind a shut door: the Bastion's ba
 });
 
 test("a beacon wingman's kill in a battle pays the wing's share, as anywhere: only your fleet's pay in full", () => {
-  const sim = opened();
+  const sim = arrived();
   const foe = sim.spawnEnemy('dart', new Vector3(0, 0, -300), undefined, undefined, { side: 'hegemony' });
   sim.projectiles.spawn({ pos: foe.flight.position.clone().add(new Vector3(0, 5, 0)), vel: new Vector3(0, -400, 0), damage: 1e6, owner: 'wing', life: 1, radius: 0.6, source: -1, side: 'compact' });
   sim.step(DT, controls(sim));
@@ -260,19 +358,19 @@ test('the battle is won as the rival capital breaks up: its fighters scatter and
   assert.equal(partsScored, 0, 'no blast of their own: gone with its sections');
 });
 
-test("the battle is lost as your capital's bar reaches zero: a plain message, and the sector clears normally", () => {
+test("the battle is lost as your capital's bar reaches zero: the gate opens, the sector not cleared (see battlepay.test.js)", () => {
   const sim = opened();
   const { ours } = capitalsOf(sim);
   fly(sim, 20);
   ours.hullBar.hp = 1;
-  let over = null, cleared = false;
+  let over = null;
   fly(sim, 60, (e) => {
     if (e.type === 'battleOver') over = e;
-    if (e.type === 'sectorClear') cleared = true;
-    return cleared;
+    return sim.phase === 'gate';
   });
   assert.equal(over?.won, false);
-  assert.ok(cleared);
+  assert.equal(sim.phase, 'gate');
+  assert.equal(sim.cleared, false);
 });
 
 test('the battle is the same every run of a seed', () => {

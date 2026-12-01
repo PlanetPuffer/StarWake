@@ -421,3 +421,101 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   Deferred to the backlog: `foesFor`'s cache is dropped by length. Dismissed, with the reasons above:
   - the counters live in the sim, not outside it;
   - the later-bolt change of outcome, which is deliberate.
+
+## Built: PR 4
+
+- **The route card** (`src/sim/battleroute.js`). A fleet battle is a special kind in the sector mix,
+  `BATTLE_MIX = { kind: 'battle', wing: 0 }`, drawn from the odds solo held for it (`SPECIAL_KINDS`, after escort,
+  defend and intercept so none of their draws move). A card keeps a drawn battle only from `BATTLE_FROM` (7), never on a planet card,
+  never right after a battle sector, and at most one a draw (`battleCard`); a battle turned away is solo, as its slice
+  was before it landed. One is due once `BATTLE_DUE` (10) sectors from sector 7 have offered none (`run.lastBattle`):
+  the route's own solo card without a planet or raid is turned into one, picked on its own stream (`offerBattle` in
+  `run.js`). A rank's extra card never holds a battle. A side pilot only: unaligned, a battle's slice is solo. The card
+  is in rival 1's space (`territoryFor`), holds `battle: { rival }`, no twist, and a sector built from it is the PR 3
+  battle in the battle arena (`advanceRun` sets `battle` and `arena`), with no waves, boss, twist or descent.
+- **The rate (ruling: "not rare, not frequent").** Drawn at `BATTLE_ODDS` 1/6, the card rules turn about a third away,
+  so from sector 7 a battle is 9.8% of cards (one in 10.2) and 10.0% of sectors flown (one in 10)
+  (`tests/battleroute.test.js`, a pilot picking at random): a run to sector 12 meets 0.62 of one (none in 276 of 600),
+  and two are 5.0 sectors apart on average, 2 at least and 13 at most. The spec's "about one card in eight" is as near
+  as the special share allows beside the three objectives.
+- **The shares.** The battle holds `runShare(1/6)` = 0.119 of the special share's 0.3; escort, defend and intercept
+  0.06 each; 0.001 is left. Because a battle comes only from sector 7 and its rules turn many away, it takes far less
+  of a run than it holds: measured over runs of ordinary length at the line's middle, solo 57.8%, squadron 30.4%,
+  escort 2.6%, defend 3.3%, intercept 3.6%, battle 2.3% (`tests/sectormix.test.js`), the same for both sides.
+- **Capital raids are rarer (owner's note).** A battle takes solo rival cards, the raid's ground, so from sector 8 to
+  15 raids fell from 1.71% to 0.96% of cards, for either side (seeds 1 to 300; 2.12% before intercept and the
+  battles). The proper fix is raids as a special kind with their own share; see docs/backlog.md.
+- **The card says so.** `FLEET BATTLE · AGAINST <RIVAL>` with two hulls bow to bow, the rival's space `· YOUR CAPITAL
+  AND FLEET WITH YOU`, and in the boss's place `RIVAL CAPITAL · <DESIGN> · N CREDITS TO WIN` (`routemodel.js`). On the
+  front map it stands on the line, in the middle, where the fleets meet, tagged FLEET BATTLE, in the boost colour with
+  a heavier border (`frontmapmodel.js` zone `battle`).
+- **The opening (staging).** As the battle opens (`boardForOpening` in `world.js`) you are already aboard your
+  capital, in the bay whose mouth best faces the rival (`landing.phase` `aboard`, `sim.opening`). While your capital
+  drops out of warp (`CAPITAL_ARRIVAL`, 2.5 s) the camera watches it from outside, off its far flank and above, your
+  ship hidden (`openingShot` in `camera.js`). Then the cut to you in the bay, the bay mouth framing the rival capital
+  `BATTLE_APART` (1,800) off, for `OPENING_BAY` (1.5 s), the HUD saying `· FIRE TO LAUNCH`. Then landing's own launch
+  (`flingOut`), with its `LAUNCH_GUARD` (2 s) of safety: about 4 s in all. A press of fire, boost or secondary (one
+  held from the sector before counts once let go) skips it at any point, finishing the capital's jump at once; the
+  press does nothing else. A Bastion opens the bay's door for the launch, as for any launch. Your
+  capital carries you while it jumps in (`holdsAboard`, which no longer asks it to have arrived; `takesIn`, the
+  landing rule, still does). Nothing can hurt you aboard; the rest of the field starts as PR 3's.
+- **Won (pay).** The rival capital pays `battlePay` (`bosspay.js`): `BATTLE_PAY` 1.5 times the top of the sector's
+  boss-pay band. Its parts pay half of ten times it as you or your fleet break them (`payScale`, as a raid's), the win
+  the other half (`BOSS_CLEAR_SHARE`) and whatever of the parts' half they left unpaid as it broke up (`partsPaid`,
+  ruling from the review: a capital whose bar falls with parts standing takes them down unscored, so the win makes
+  the battle pay its whole however many were broken), and finishing the core yourself `FINISH_SHARE` 0.25 more. At
+  sector 8, `battlePay` is 1,350, so 13,500 score in all (6,750 in the parts, 6,750 for the win), plus 3,375 for
+  finishing it yourself (BATTLE WON · YOU FINISHED IT). Fleet kills pay as before. A won battle also brings a supply
+  drop, as a boss does.
+- **Won (books).** The win counts as a boss downed for mastery (`defeat(design)` at `endBattle`) and as a sector
+  cleared (`SECTOR_CREDITS`), and adds `(BATTLE_STANDING − 1) × 2` standing so a battle won is worth three cleared
+  sectors' (`BATTLE_STANDING` 3, `run.js standingGained`). The run counts `battlesWon` by rival, banked into progress;
+  the Encounters tab's side page says `Fleet battles won against the <side>: N` (`dockmodel.js encounterPage`).
+- **The war.** `MOVES.fleetWon` 12 and `fleetLost` −12, the largest steps of all (`campaign.js`; the war tallies a
+  battle by its outcome, wherever it was). In the war's pace model (`tests/warpace.test.js`, battles won at 0.65 in
+  ordinary play, 0.35 in weak), ordinary play resolves a campaign in a mean of 9.72 runs, median 9, 10th percentile 7,
+  90th 13, least 6, most 17, won 100 of 100; weak play loses 28 of 30 (2 undecided), a mean of 25.9 runs. Before the
+  battles and defend it was 9.1; with defend and intercept but no battles, 9.86.
+- **Lost (for now, ruling).** Your capital's bar down: `BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS`
+  (`battleOverText`), and the run goes on: the gate opens, but the sector is not cleared (no `sectorClear`, no clear
+  credits, mastery or standing) and the war tallies `fleetLost`. PR 5 brings the warp hole and the stay-or-leave.
+- **Your squadron (war PR 3).** Your mates warp in where you come in (`squadronArrival` in `openBattle`), as you board
+  for the opening, so they are already out when the bay launches you (landing's own `flingOut`); launching them from
+  the bay behind you is in docs/backlog.md.
+- **The harness.** A battle sector is outside the wave bands; `tests/battlemodel.test.js` still holds its own model
+  with the opening in it (unaided about 6.4 to 6.9 minutes, margins under 0.075; best play 5.53 minutes at margin
+  0.97; a Grand Marshal tilts it 0.002). `tests/curve.test.js` checks a step over a battle: for each side and each
+  kind of space, sector s against s − 2 (the battle between) from sector 8 to 15 stays in `stepBand` (the most, 17.7%
+  up). Owner bands untouched.
+- **Not held: a step between kinds over a battle (owner decision).** The same test measures every pair of kinds a
+  pilot can fly either side of a battle (and the escort and defend steps the harness checks between neighbours):
+  two sectors' growth with a change of kind reaches 28.3% (a Hegemony pilot's squadron defence of four at sector 6
+  into a defend at 8), past the kinds band's 23%. Between neighbouring sectors with no battle the route's kinds step
+  19% at most. No builder's number holds it: `BATTLE_FROM` 8 still breaks it at sector 9 (23.9%), 9 at sector 10
+  (24.6%). The root fix is that the curve does not advance over a battle (the sector after one planned at the
+  battle's own number); it is beyond this PR, so `BATTLE_FROM` stays 7 and the owner decides (docs/backlog.md).
+- **Performance.** `tests/fleetperf.test.js` holds, the counted test and the timed one at `BATTLE_MARGIN` 1. The
+  counted test read one battle (seed 7), and its count follows where that fight goes: rebased onto the squadron and
+  intercept its hulls read 255 against the bound of 130, and on main itself every one of seeds 1 to 8 but 7 broke that bound and
+  one the shots' 700. It now pools seeds 1 to 8: 624 spheres a step for the shots (1,398 without the chunks; 638 on
+  main) and 298 in the hulls (541 without the clusters; 321 on main), the hulls' bound raised to 400 so either broad
+  phase undone still fails it. The timed test passed run with the battle model. `npm run bench` has the full battle
+  at +53% of the prism's fight, near the performance pass's +35 to +48% on a noisy baseline (the prism's fight timed
+  0.78 to 1.38 ms a step across the bench's own sections). The opening adds next to no work: aboard, the field runs as PR 3's.
+- **Debug.** Shift+X still stages a battle in place (now with the opening) and back.
+- **Review.** An independent review of the branch. Fixed from it:
+  - A battle whose rival's bar fell with parts standing paid only the win's half: the win now pays what the parts
+    left unpaid (`partsPaid`, above).
+  - The opening's skip was a held button, not a press, and the press that skipped also fired: it is now a press
+    (`held`), and that step's controls are the game's.
+  - Any way out of the bay ends the opening (`flingOut` clears it), so the bay panel's own launch cannot strand it.
+  - The step between kinds over a battle, which the earlier check left out on a wrong claim, is measured (above).
+  - The rate's statements agree; the battle-open message's always-true flag and a duplicate guard are gone; long
+    comment lines rewrapped; a stale CHANGELOG line.
+
+  Dismissed or deferred:
+  - A battle won while you are aboard, the run ended before you launch, moves the war but records no battle won:
+    the same rule as an objective's (`objectiveWon` asks for the clear, the war's outcome does not). Deferred, for
+    both, to docs/backlog.md.
+  - The plan doc names identifiers that changed while building: it is the plan as written, not a record.
+- **Semver:** minor.

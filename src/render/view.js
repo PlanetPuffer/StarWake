@@ -15,7 +15,7 @@ import { createCapitalFight } from './capitalfight.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createDecoy } from './decoy.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, shakeCamera } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createHazards } from './hazards.js';
@@ -171,7 +171,12 @@ export function createView(sim, gfx) {
       const player = sim.player;
       const p = actors.meshOf(player);
       boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
-      if (player.alive && p) {
+      const outside = sim.opening?.phase === 'warp' ? player.landing.cap : null; // a fleet battle's opening: your capital seen dropping out of warp
+      if (p) p.visible = player.alive && !outside; // aboard it, out of sight until the cut to its bay
+      if (outside) {
+        const foe = sim.capitals.find((c) => c !== outside) ?? outside;
+        openingShot(camera, outside.flight.position, outside.flight.quaternion, outside.plan.length, foe.flight.position);
+      } else if (player.alive && p) {
         updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
         shakeCamera(camera, shake, time);
       }

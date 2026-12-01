@@ -39,6 +39,48 @@ All notable changes to Starwake are recorded here. The format follows
   tab has its page. Debug: Shift+O now cycles escort, escort with a wing,
   defend, intercept, then plain.
 
+- **Fleet battles.** Flying for a side, from sector 7 a route card can read
+  `FLEET BATTLE · AGAINST <RIVAL>`: your side's capital and its fleet against
+  the rival's (the Compact's Meridian, the Hegemony's Bastion), in an arena of
+  2,600 in radius against the usual 1,600 (its field spread wider and thinner,
+  so it runs as smoothly), in place of the sector's waves, boss and twist, with
+  no planet descent. About one sector in ten from sector 7 is one, never two running, and
+  one is offered once ten sectors have passed without one. On the front map it
+  stands on the line, where the fleets meet, tagged FLEET BATTLE. The sector
+  opens with your capital dropping out of warp, seen from outside, then cuts
+  to you in its bay, the rival capital framed in the bay mouth 1,800 off, and
+  launches you (fire, boost or secondary skips it). Both capitals trade
+  broadsides on their hull bars, each with an escort of larger ships and about
+  thirty fighters its bays launch in rounds, six of a side out at once (a
+  Bastion's armoured doors open to launch and take them in); hurt fighters go
+  home to repair. Both sides fly bombers at the other capital's defences
+  first, then its bays, its engines last (marked BOMBER), and only you and
+  bombers can break a capital's parts, which are slower to bring their shields
+  back than elsewhere. A side whose defences fall is hit
+  harder, and one whose engines fall hits less hard; bars at the top of the
+  HUD show both hulls. Your fleet's kills pay you in full. Bring the rival's
+  bar down and finish its exposed core, or let your capital's guns do it.
+  Your rank's perks for your capital's fighters and bombers (regulars, tougher
+  bombers, an elite leading each group) work here; they barely change who
+  wins. The Shop no longer lists them as coming.
+  - **Won:** BATTLE WON. The rival capital pays one and a half times the top
+    of the sector's boss pay, half as you and your fleet break its parts and
+    the rest with the win, plus a quarter more if you finished its core yourself (YOU FINISHED
+    IT). It counts as a boss downed for mastery, gives three times a cleared
+    sector's standing, and moves the war's front line further than anything
+    else does. The Encounters tab's side pages count fleet battles won
+    against each rival.
+  - **Lost:** BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS. The run
+    goes on, the sector is not cleared (no clear bonus, no standing), and the
+    front line moves back as far.
+  - You can land aboard your capital mid-battle to repair, rearm and refit;
+    the strip aboard shows both hull bars.
+  - Capital raids are a little rarer for side pilots, since battles take some
+    of the same cards.
+  - Debug: Shift+X stages a battle in place and back, and `O` rebuilds the
+    current sector at the battle arena's size and back, each marking the run
+    assisted.
+
 - **Wrecks wake.** In the Bloom's borders, a ship that dies is not always
   done: the Bloom grows over its wreck (a small ship's where it died, a big
   ship's on its largest drifting hulk), and six seconds later it rises again as
@@ -171,31 +213,6 @@ All notable changes to Starwake are recorded here. The format follows
   shots pass through it. Debug: Shift+O now goes escort, escort with a wing,
   defend, then plain.
 
-- **The fleet battle, for now behind a debug key.** Flying for a side, Shift+X
-  rebuilds the sector as a fleet battle against a rival (and again back to a
-  plain sector), marking the run assisted. Your side's capital drops in beside
-  you and the rival's far off, flank to flank (the Compact's Meridian, the
-  Hegemony's Bastion, whose armoured doors open to launch its fighters and take
-  them in), each with a hull bar and its parts, an escort of larger ships, and about thirty fighters its bays launch in
-  rounds (at most six of a side out at once). The two capitals trade broadsides
-  on their hull bars. Only bombers and you can break a capital's parts: each
-  side's bombers fly runs at the other's defences first, then its bays, its
-  engines last, passing over a bay behind a shut door. A battle capital's
-  parts are slower to bring their shields back than elsewhere. A side whose defences fall is hit harder, and one whose engines
-  fall hits less hard. Bars at the top of the screen show both hulls, and marks
-  show the bombers on their runs. Your fleet's kills pay you in full. Bring the
-  rival's bar down and finish its exposed core (or let your capital's guns do
-  it) and its fighters scatter and warp out: BATTLE WON. If your capital's bar
-  falls first, it is BATTLE LOST and the sector clears normally. You can land in
-  your capital's bays as ever; the strip aboard shows both hull bars. The
-  route, the battle's pay and standing come later.
-- **The rank perks for your capital's fighters and the fleet battle's bombers
-  now work** in the fleet battle, as tougher ships for your side: its fighters
-  launching as regulars, its bombers' hulls, and an elite leading each group,
-  from the ranks that grant them. They barely change who wins: the capitals'
-  broadsides and the bombers' runs decide it. The Shop no longer lists them as
-  coming.
-
 - **The Encounters tab by side.** The tab now has a page per side: the
   Compact, the Hegemony, the Rogues and the Bloom, then a page each for
   satellites, ground targets, bosses and capital ships. A shared type such as
@@ -243,7 +260,7 @@ All notable changes to Starwake are recorded here. The format follows
   every bay to cripple it. In the Hegemony's own Bastion a door opens for you as
   you line up on a bay, so landing is as easy as on the Meridian. In a fleet
   fight its forge core is struck from above, down the canyon. Debug: Shift+H
-  warps in your side's capital, Shift+X now stages the Meridian against the
+  warps in your side's capital, a fleet battle sets the Meridian against the
   Bastion, and Shift+Z builds the raid with the capital you meet in the first
   rival's space.
 
@@ -762,13 +779,6 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+H's carrier now flies for your side, so you can land on it, as
     can your side's capital in Shift+X's fleet battle.
 
-- **A fleet battle's larger arena, for now behind a debug key.** A sector can be
-  built with an arena of 2,600 in radius against the usual 1,600, its field
-  spread wider and thinner (as many rocks, wrecks and derelicts as a normal
-  sector), so it runs as smoothly. Nothing builds one in play until fleet
-  battles arrive; debug key `O` rebuilds the current sector at that size (and
-  again back to normal), marking the run assisted. Every other sector is as it
-  was.
 - **Each playable side sells two items of its own.** The Shop has a gear section
   for each side, showing what each item is and the rank it is sold from. Each
   item is sold, and levels up, only while you fly for its side and once you hold

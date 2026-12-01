@@ -43,6 +43,16 @@ export function bossPay(role, s) {
  */
 export const capitalPay = (s) => Math.round(bandAt(s)[1]);
 
+/** A fleet battle won pays this many times capitalPay (the fleet battles design, §6): the war's biggest fight. */
+export const BATTLE_PAY = 1.5;
+/**
+ * What a fleet battle won pays in sector `s`, in whole credits at ×1: the rival capital's parts their share and the
+ * win the clear's (BOSS_CLEAR_SHARE), as a boss's; the finishing bonus (FINISH_SHARE) on top of it.
+ */
+export const battlePay = (s) => Math.round(BATTLE_PAY * capitalPay(s));
+/** Finishing the rival capital's core yourself pays this share of battlePay more (see world.js's battle clear). */
+export const FINISH_SHARE = 0.25;
+
 /**
  * What an objective sector puts at stake in sector `s` (see objectives.js): what a boss of the middle of the sector's
  * band pays, weight ½. The bosses' ladder is untouched.

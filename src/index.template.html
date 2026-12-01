@@ -493,6 +493,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-dest:hover, .route-dest:focus-visible { z-index: 2; background: rgba(6, 18, 30, 0.95); border-color: var(--gate); box-shadow: inset 0 0 0 1px var(--gate), 0 0 18px rgba(111, 243, 255, 0.3); }
 .route-dest[data-zone="behind"] { border-color: var(--ally); }
 .route-dest[data-zone="attack"], .route-dest[data-zone="rival"], .route-dest[data-zone="raid"] { border-color: rgba(255, 85, 71, 0.7); }
+.route-dest[data-zone="battle"] { border-color: var(--boost); border-width: 2px; } /* on the line: the war's biggest fight */
 .route-dest-tag { font: 600 9px var(--font-mono); letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
 .route-detail { display: grid; justify-items: start; gap: 10px; min-height: 150px; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
 .route-detail-hint { margin: 0; align-self: center; font: 500 11px var(--font-mono); letter-spacing: 0.12em; color: var(--hud-dim); }
@@ -517,6 +518,8 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-line[data-kind="objective"] .route-icon { stroke: var(--ally); }
 .route-line[data-kind="stake"] { color: var(--gate); }
 .route-line[data-kind="stake"] .route-icon { stroke: var(--gate); }
+.route-line[data-kind="battle"] { color: var(--boost); }
+.route-line[data-kind="battle"] .route-icon { stroke: var(--boost); }
 .route-line[data-kind="yourcapital"] { color: var(--ally); }
 .route-line[data-kind="yourcapital"] .route-icon { stroke: var(--ally); }
 .route-hint { margin: 0; padding: 6px 12px; font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); background: var(--panel); }
@@ -611,6 +614,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .enc-page-met { font: 10px var(--font-mono); letter-spacing: normal; opacity: 0.75; }
 .enc-intro { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--accent-dim); }
 .enc-intro h3 { margin: 0; font-size: 13px; letter-spacing: 0.18em; }
+.enc-battles { margin: 12px 0 0; font: 12px/1.5 var(--font-mono); letter-spacing: 0.06em; color: var(--accent); }
 .enc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
 .enc-tile { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 6px; padding: 8px 10px; text-align: left; letter-spacing: normal; text-transform: none; border-color: var(--accent-dim); background: var(--accent-wash); }
 .enc-tile-side { flex-basis: 100%; font: 10px var(--font-mono); opacity: 0.75; }

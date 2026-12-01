@@ -2,7 +2,7 @@
 // the battle, the bombers on their runs marked, the phase line, and the end said plainly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMBER_MARKS, battleBars, bombersOnRun, clearText, phaseLabel } from '../src/ui/hud.js';
+import { BOMBER_MARKS, battleBars, battleOpenText, battleOverText, bombersOnRun, clearText, phaseLabel } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { arena } from './simkit.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
@@ -27,6 +27,11 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   assert.equal(battleBars(sim).theirs.state, 'CORE EXPOSED · 13s');
   theirs.finishedBy = 'player';
   assert.equal(battleBars(sim).theirs.state, 'BREAKING UP');
+});
+
+test('the battle opening says who fights whom, how it is won, and, as it opens in your bay, how to launch at once', () => {
+  assert.equal(battleOpenText({ rival: 'hegemony' }, 'compact'), 'FLEET BATTLE · COMPACT AGAINST HEGEMONY · BREAK ITS DEFENCES · FIRE TO LAUNCH');
+  assert.equal(battleOpenText({ rival: 'compact' }, 'hegemony'), 'FLEET BATTLE · HEGEMONY AGAINST COMPACT · BREAK ITS DEFENCES · FIRE TO LAUNCH');
 });
 
 test('the phase line says the battle and how it is won', () => {
@@ -54,8 +59,10 @@ test(`the bombers on their runs are marked, both sides', nearest first, at most 
   assert.deepEqual([...sides].sort(), [false, true], "yours and the rival's");
 });
 
-test('the end is said plainly as the sector clears: won, or lost with your capital down', () => {
-  assert.equal(clearText({ battle: 'won', role: null, bonus: 1200, boss: 0, flawless: false }), 'BATTLE WON · SECTOR CLEAR · +1,200');
-  assert.equal(clearText({ battle: 'lost', role: null, bonus: 1200, boss: 0, flawless: false }), 'BATTLE LOST · YOUR CAPITAL IS DOWN · SECTOR CLEAR · +1,200');
+test('the end is said plainly: won as the sector clears, with the pay and whether you finished it; lost as your capital goes, with no clear', () => {
+  assert.equal(clearText({ battle: 'won', finished: false, role: null, bonus: 1200, boss: 6750, flawless: false }), 'BATTLE WON · SECTOR CLEAR · +7,950');
+  assert.equal(clearText({ battle: 'won', finished: true, role: null, bonus: 1200, boss: 10125, flawless: true }), 'BATTLE WON · YOU FINISHED IT · SECTOR CLEAR · +11,325 · FLAWLESS');
   assert.equal(clearText({ battle: null, role: 'meridian', bonus: 1200, boss: 300, flawless: true }), 'MERIDIAN CARRIER CRIPPLED · SECTOR CLEAR · +1,500 · FLAWLESS');
+  assert.equal(battleOverText({ won: false }), 'BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS');
+  assert.equal(battleOverText({ won: true }), null, 'won, the clear says it');
 });

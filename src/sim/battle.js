@@ -4,13 +4,22 @@
 // its bays down launch fewer of its fighters and bombers. Bombers of both sides fly bombing runs at the other's parts,
 // which only they and you can break. The numbers, the fleets' complement and fitting, the guns' scale and a bomber's
 // pick; the world flies it (see world.js openBattle). Pure: it draws nothing.
-import { BAY, ENGINE } from './capitalraid.js';
+import { BAY, CAPITALS, ENGINE } from './capitalraid.js';
 import { GUN_FLOOR } from './capitalfight.js';
+
+/** The capital side `side` fights a battle in: its own (CAPITALS), the Meridian standing in for a side with none yet. */
+export const battleDesign = (side) => CAPITALS[side] ?? 'meridian';
 
 /** The capitals start this far apart, centre to centre, flank to flank, and close slowly (see capitalfight.js fightHeading). */
 export const BATTLE_APART = 1800;
-/** Yours lies this far off you as the battle opens, broadside across your tail: its rings 60 clear of you. */
+/** Yours jumps in this far behind where the sector brings you in, broadside across it (and you aboard: see the opening). */
 export const BATTLE_BESIDE = 260;
+/**
+ * The opening (the fleet battles design, §2): you are aboard your capital as it drops out of warp (CAPITAL_ARRIVAL,
+ * seen from outside), then in the bay whose mouth faces the rival for this many seconds, then launched as landing
+ * launches you. Fire, boost or a secondary skips it (see world.js stepOpening).
+ */
+export const OPENING_BAY = 1.5;
 
 /** The roles that fly as bombers: those that carry missiles (the frigate) and heavy guns (the gunboat). */
 export const BOMBER_ROLES = Object.freeze(['frigate', 'gunboat']);

@@ -32,6 +32,7 @@ test('each playable side flies a capital ship of its own; a side without one (th
 test(`a raid card is a rival's solo space held by a side with a capital, from sector ${CAPITAL_RAID_FROM}, never a planet's, and rare`, () => {
   const met = { compact: new Set(), hegemony: new Set(), null: new Set() };
   for (const side of ['compact', 'hegemony', null]) {
+    let all = 0, raided = 0; // from CAPITAL_RAID_FROM, pooled: a side pilot's battles (from sector 7) take some of the solo cards a raid comes on, so a sector's own sample is too small to hold its rarity
     for (let k = 2; k <= 12; k++) {
       const draws = cardsAt(side, k); // over the default seeds: at 120 a sector's share is a handful of raids, and noise (a defend's cards took 0.6% more of them)
       const cards = draws.flat(), raids = cards.filter((c) => c.capital);
@@ -48,13 +49,17 @@ test(`a raid card is a rival's solo space held by a side with a capital, from se
       for (const draw of draws) assert.ok(draw.filter((c) => c.capital).length <= 1, 'one card of a draw at most');
       if (k < CAPITAL_RAID_FROM) assert.equal(raids.length, 0, `${side} sector ${k}`);
       else {
-        // A raid is a solo card, so the objective kinds' share comes out of its odds: with intercept on the route (the
-        // objective sectors' PR 3) a side pilot meets one on about 1% of sector 8's and 12's cards (2,000 seeds: 1.17%,
-        // 1.38%), which 300 seeds read as low as 0.85%. Floor 0.5% (was 1%), until raids claim their own share (backlog).
+        // A raid is a solo card, so the special kinds' share comes out of its odds: with intercept (the objective
+        // sectors' PR 3) and fleet battles (their PR 4) on the route a side pilot meets one on 0.96% of the cards from
+        // sector 8 to 15 (1.71% before the battles), and a sector's 300 seeds read as few as 0.43%. Each sector holds
+        // some, and the sectors pooled hold 0.5%, until raids claim their own share (backlog).
         const share = raids.length / cards.length;
-        assert.ok(share > 0.005 && share < 0.12, `${side} sector ${k}: ${share.toFixed(3)} of cards`);
+        assert.ok(share > 0 && share < 0.12, `${side} sector ${k}: ${share.toFixed(3)} of cards`);
+        all += cards.length;
+        raided += raids.length;
       }
     }
+    assert.ok(raided / all > 0.005,`${side}: ${(raided / all).toFixed(3)} of cards from sector ${CAPITAL_RAID_FROM}`);
   }
   assert.deepEqual([...met.compact], ['bastion'], 'a Compact pilot meets the Bastion');
   assert.deepEqual([...met.hegemony], ['meridian'], 'a Hegemony pilot the Meridian');

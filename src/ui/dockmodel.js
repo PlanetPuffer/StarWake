@@ -315,12 +315,16 @@ export const encounterPageTabs = (defeated) => ENCOUNTER_PAGES.map((page) => {
  * (`intro`: who they are, how they fight, what beats them, from sides.js), once you have met anything on it; then its
  * tiles by section. A tile you have defeated shows its name and how many you have destroyed, and on its side's page,
  * once you have fought that side's, how many of them were that side's (`side`); one you have not is `???` and carries
- * nothing else, so a locked tile gives nothing away. `spoken` is what a screen reader says for it.
+ * nothing else, so a locked tile gives nothing away. `spoken` is what a screen reader says for it. A side's roster
+ * page also records the fleet battles won against it (`battles`, from `battlesWon`), once there is one.
  */
-export function encounterPage(pageId, { defeated, sideDefeats }) {
+export function encounterPage(pageId, { defeated, sideDefeats, battlesWon = {} }) {
   const page = pageOf(pageId);
   const met = pageIds(page).some((id) => timesDefeated(defeated, id));
   const intro = page.side && met ? (({ name, blurb, fights, counter }) => ({ name, blurb, fights, counter }))(sideCopy(page.side)) : null;
+  const won = page.side && page.kind === 'roster' ? timesDefeated(battlesWon, page.side) : 0;
+  const text = won ? `Fleet battles won against the ${sideCopy(page.side).short}: ${won}` : null;
+  const battles = text && { text, spoken: text };
   const sections = page.sections.map(({ title, ids }) => ({
     title,
     tiles: ids.map((id) => {
@@ -332,7 +336,7 @@ export function encounterPage(pageId, { defeated, sideDefeats }) {
       return { id, locked: false, label: name, count, side: n ? { label: short, count: n } : null, spoken };
     }),
   }));
-  return { id: page.id, title: page.title, side: page.side, kind: page.kind, intro, sections };
+  return { id: page.id, title: page.title, side: page.side, kind: page.kind, intro, battles, sections };
 }
 
 /** The card's count of type `id` (from the record `{ defeated, sideDefeats }`), and `side`'s beside it once you have fought that side's. */

@@ -16,6 +16,7 @@ import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AI
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
+import { BATTLE_FROM } from '../src/sim/battleroute.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
@@ -515,6 +516,47 @@ test('no wall into the first border: from any kind of sector before it, at most 
     }
   }
   t.diagnostic(`the most: ${((most - 1) * 100).toFixed(1)}% up`);
+});
+
+// A fleet battle (the fleet battles design, "Built: PR 4") is outside the wave bands: it flies no waves and no boss
+// (tests/battlesim.test.js), and its own check holds it (tests/battlemodel.test.js: even unaided, won clearly but not
+// instantly by your best play). What the bands must still hold is the run around one: a battle takes a sector out of
+// the run's steps, so the sector after it steps up from the one before it two sectors' worth. Between sectors of one
+// kind that step over the battle is held to a step between kinds. Between kinds it is not held: two sectors' growth
+// and a change of kind reach about 28% (a Hegemony pilot's squadron defence of four into a defend), past the kinds
+// band at any BATTLE_FROM, so it is measured here and left to the owner (see docs/backlog.md, fleet battles PR 4).
+test('over a fleet battle, from BATTLE_FROM, the sector after it is at most a step between kinds above the one of its kind before it', (t) => {
+  let most = 0, across = 0, worst = '';
+  for (const side of SIDE_IDS) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
+    const maxed = pilot(5, 1, side), kinds = territoriesOf(side), memo = new Map();
+    const attrition = (s, held, waves = sectorWaves(s, { held }), boss = at(s).boss) => {
+      const key = `${s} ${JSON.stringify(held.mix)} ${JSON.stringify(held.territory)}`;
+      if (!memo.has(key)) memo.set(key, cost(s, maxed, { waves, boss }).attrition);
+      return memo.get(key);
+    };
+    const flown = (s, held) => held.territory.kind !== 'border' || s >= BORDER_FROM;
+    const between = (s, before, after, into) => {
+      const step = into / attrition(s - 2, before);
+      const label = (h) => (h.mix.kind === 'defend' ? 'a defend' : h.mix.kind === 'escort' ? `an escort in ${named({ ...h, mix: SOLO })}` : named(h));
+      if (step > across) [across, worst] = [step, `${side}, sector ${s}: ${label(before)} into ${label(after)}`];
+    };
+    for (let s = BATTLE_FROM + 1; s <= LAST; s++) {
+      for (const held of kinds) {
+        const step = attrition(s, held) / attrition(s - 2, held);
+        assert.ok(step <= stepBand(false), `${side}, sector ${s}: ${named(held)} over a battle, ${((step - 1) * 100).toFixed(1)}%`);
+        most = Math.max(most, step);
+      }
+      for (const before of kinds.filter((h) => flown(s - 2, h))) {
+        for (const after of kinds.filter((h) => flown(s, h))) between(s, before, after, attrition(s, after));
+      }
+      for (const held of escortsOf(side)) between(s, { ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
+      for (const held of defendsOf(side)) {
+        const into = attrition(s, held, defendWaves(s, { held, side, lift: 0 }), 0);
+        for (const wing of [2, 4]) between(s, { ...held, mix: squad('defence', wing) }, held, into);
+      }
+    }
+  }
+  t.diagnostic(`the most over a battle, one kind: ${((most - 1) * 100).toFixed(1)}% up; between kinds (not held): ${((across - 1) * 100).toFixed(1)}% (${worst})`);
 });
 
 test('the sectors measured are every kind each pilot can meet', () => {

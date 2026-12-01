@@ -2,6 +2,7 @@
 // moves the line once, when it is banked.
 import { test } from 'node:test';
 import { isObjective } from '../src/sim/objectives.js';
+import { isBattle } from '../src/sim/battleroute.js';
 import assert from 'node:assert/strict';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { advanceRun, createRun, endRun, mergeSummary, routeCards, warReport } from '../src/sim/run.js';
@@ -54,8 +55,10 @@ test("each card's mix is drawn from the run's line, and its territory from the m
     const mixes = createRng(hashSeed(9, 'sector mix', 4, '1.0')), stream = createRng(hashSeed(9, 'territory', 4, '1.0'));
     for (const card of routeCards(later)) {
       const drawn = drawMix(mixes, 'hegemony', 4, line), { capital, ...mix } = card.mix; // your capital beside it, on a stream of its own (see yourcapital.test.js)
-      const dropped = isObjective(drawn) && card.mix === SOLO; // an objective the card rules drop is solo, in the slot the map drew (see run.js keepObjectives)
-      assert.deepEqual(mix, dropped ? SOLO : drawn, 'an objective the card rules drop is solo');
+      // An objective or a fleet battle the card rules drop is solo, in the slot the map drew (see run.js keepObjectives
+      // and battleroute.js battleCard: none before BATTLE_FROM).
+      const dropped = (isObjective(drawn) || isBattle(drawn)) && card.mix === SOLO;
+      assert.deepEqual(mix, dropped ? SOLO : drawn, 'an objective or a battle the card rules drop is solo');
       assert.deepEqual(card.territory, drawTerritory(stream, 'hegemony', 4, dropped ? SOLO : drawn));
     }
   }

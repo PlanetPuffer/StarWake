@@ -10,6 +10,8 @@ import { isSquadron } from '../sim/sectormix.js';
 import { isObjective, objectiveBonus } from '../sim/objectives.js';
 import { CONVOY_SIZE } from '../sim/escort.js';
 import { capitalOf } from '../sim/yourcapital.js';
+import { battleDesign } from '../sim/battle.js';
+import { battlePay } from '../sim/bosspay.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -57,12 +59,26 @@ function holderLines(territory, mix) {
   ];
 }
 
+/**
+ * A fleet battle's card's lines (see battleroute.js): marked as one, naming the rival, then whose space it is fought in
+ * with your side's capital and fleet.
+ */
+const battleLines = (territory, { rival }) => [
+  { kind: 'battle', text: `FLEET BATTLE · AGAINST ${sideName(rival)}` },
+  { kind: 'territory', text: `${holderText(territory)} · YOUR CAPITAL AND FLEET WITH YOU` },
+];
+
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
 const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER' };
 
-/** What a card's sector ends in: its boss, a capital raid's ship, or an objective's stake (an escort's convoy, a defend's station or an intercept's courier, and its bonus). */
+/**
+ * What a card's sector ends in: its boss, a capital raid's ship, a fleet battle's rival capital and what winning pays
+ * (see bosspay.js battlePay), or an objective's stake (an escort's convoy, a defend's station or an intercept's
+ * courier, and its bonus).
+ */
 function bossLine(card, sector) {
   if (card.capital) return { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` };
+  if (card.battle) return { kind: 'capital', text: `RIVAL CAPITAL · ${CAPITAL_NAMES[battleDesign(card.battle.rival)]} · ${scoreText(battlePay(sector))} CREDITS TO WIN` };
   if (isObjective(card.mix)) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
@@ -71,15 +87,16 @@ function bossLine(card, sector) {
 }
 
 /**
- * A card's lines for sector `sector`, one per thing it tells: who holds it, its environment, its planet (a planet
- * sector only), its boss (or, on a capital raid's card, its capital ship, which comes in the boss's place; on an
- * objective's, what is at stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
+ * A card's lines for sector `sector`, one per thing it tells: who holds it (a fleet battle's, that it is one), its
+ * environment, its planet (a planet sector only), its boss (or, on a capital raid's card, its capital ship, which comes
+ * in the boss's place; on a fleet battle's, the rival's capital and what winning pays; on an objective's, what is at
+ * stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
  * twisted card only; a salvage field pays nothing more).
  */
 export function cardLines(card, sector) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
-    ...holderLines(card.territory, card.mix),
+    ...(card.battle ? battleLines(card.territory, card.battle) : holderLines(card.territory, card.mix)),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
     bossLine(card, sector),
