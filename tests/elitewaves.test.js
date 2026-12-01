@@ -241,7 +241,9 @@ function fakeSim() {
 
 test('mergeElites keeps only the ships, by role, with a whole count above 0', () => {
   const ships = ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids;
-  assert.deepEqual(ships.filter((s) => ownSide(s) === null).sort(), Object.keys(KITS).sort(), 'every shared ship is a kit role (a side-unique one flies no elites)');
+  // an intercept's courier is shared but never in a wave (see intercept.js), so it flies no elites either
+  assert.deepEqual(ships.filter((s) => ownSide(s) === null && s !== 'courier').sort(), Object.keys(KITS).sort(), 'every shared wave ship is a kit role (a side-unique one flies no elites)');
+  assert.equal(KITS.courier, undefined);
   assert.deepEqual(mergeElites({ rammer: 2, leech: 1, battery: 1 }), { rammer: 2 });
   assert.deepEqual(mergeElites(null), {});
   assert.deepEqual(mergeElites([1]), {});

@@ -149,6 +149,23 @@ test('a destination\'s accessible name is its key, its tag as shown, the whole o
   assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort' } }), 'rival', view), 'HEGEMONY · ESCORT', 'a kind it has not seen still says itself');
 });
 
+test("the objective sectors' tags read on the map: an escort, a defend and an intercept, each where its space sits, naming its kind", () => {
+  const view = { ...COMPACT, line: 0 };
+  const objective = (territory, kind) => card(0, territory, { mix: { kind, wing: 2 }, boss: null });
+  const cards = [
+    [objective({ kind: 'rival', sides: ['hegemony'] }, 'escort'), 'rival', 'HEGEMONY · ESCORT'],
+    [objective({ kind: 'yours', sides: ['hegemony'] }, 'defend'), 'behind', 'YOUR SPACE · DEFEND'],
+    [objective({ kind: 'rival', sides: ['hegemony'] }, 'intercept'), 'rival', 'HEGEMONY · INTERCEPT'],
+    [objective({ kind: 'border', sides: ['hegemony', 'bloom'] }, 'intercept'), 'border', 'BORDER · INTERCEPT'],
+    [objective({ kind: 'open', sides: ['rogue'] }, 'intercept'), 'open', 'OPEN · INTERCEPT'],
+  ];
+  for (const [c, zone, tag] of cards) {
+    assert.equal(zoneOf(c, view), zone, tag);
+    assert.equal(destinationTag(c, zone, view), tag);
+    assert.ok(destinationLabel(c, 6, zone, 0, view).startsWith(`1 ${tag}: `), tag);
+  }
+});
+
 test('the route\'s keys: 1 to 4 on the digit row and the numpad, each the card at that place', () => {
   assert.deepEqual(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad4'].map(routeKey), [0, 1, 2, 3, 0, 3]);
   assert.deepEqual(['Digit5', 'Digit0', 'KeyA', 'Space'].map(routeKey), [-1, -1, -1, -1]);

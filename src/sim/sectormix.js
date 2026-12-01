@@ -19,10 +19,10 @@ export const SECTOR_MIX = Object.freeze({ solo: 0.4, squadron: 0.3, special: 0.3
  * The special kinds on the route, each `[id, share, wingOdds, wing]`: its share of a run (as SECTOR_MIX's), out of
  * SECTOR_MIX.special, which they never sum past, the odds its card brings a wing of your side's, and how many. A kind
  * claims its part by adding its entry here: its sectors are drawn from the odds solo held for it, and no other card's
- * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js), then defend (PR 2), after it so
- * no escort's draw moves; intercept, capital raids and fleet battles add theirs.
+ * draw moves. Escort is the first (the objective sectors' PR 1, see objectives.js), then defend (PR 2) and intercept
+ * (PR 3), each after the last so no earlier kind's draw moves; capital raids and fleet battles add theirs.
  */
-export const SPECIAL_KINDS = Object.freeze(['escort', 'defend'].map((id) => Object.freeze([id, OBJECTIVES[id].share, OBJECTIVES[id].wingOdds, OBJECTIVES[id].wing])));
+export const SPECIAL_KINDS = Object.freeze(['escort', 'defend', 'intercept'].map((id) => Object.freeze([id, OBJECTIVES[id].share, OBJECTIVES[id].wingOdds, OBJECTIVES[id].wing])));
 
 /** Sectors before this are solo, so a run opens simply. */
 export const MIX_FROM = 3;
@@ -88,12 +88,13 @@ export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
  * Hegemony (you fly for the Compact) as anywhere (none, and a gunned Compact pilot's sector 12 falls under its floor
  * whoever flies, 0.87 to 0.89); against the Compact none (one, in its small field, and a Hegemony pilot's step into
  * it from a squadron's defence of four places passes its band, to 1.248, and two veterans its sector 12 attrition,
- * 1.54).
+ * 1.54); an intercept's in every space, for both sides (none, and a gunned Compact pilot's sector 12 falls under its
+ * floor whoever flies, 0.82 to 0.88).
  */
 export const MATE_ROOM = 2;
 export const VETERAN_WAVE = 0.005;
 export const MATE_CAPITAL_ROOM = Object.freeze({ meridian: true, bastion: false });
-export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }) });
+export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }), intercept: true });
 /** Whether your squadron's mates bring room in an objective of `kind` its `holder` attacks (see MATE_OBJECTIVE_ROOM). */
 const objectiveMateRoom = (kind, holder) => MATE_OBJECTIVE_ROOM[kind] === true || MATE_OBJECTIVE_ROOM[kind]?.[holder] === true;
 
@@ -133,7 +134,7 @@ export const MAX_FIELD_ROOM = Math.max(
 );
 /**
  * The room a sector of `mix` held by `territory` (either null: none) adds to the field: an objective's own in that
- * space (see objectives.js objectiveSizing) and its kind's `wingField` more when its card brings a wing (an escort's
+ * space and its kind's `wingField` more when its card brings a wing (see objectives.js objectiveSizing; an escort's
  * wing guards the convoy, so takes one place whatever its count; with `mates` of it your squadron's, see
  * MATE_OBJECTIVE_ROOM), a squadron's (with `mates` of its places your squadron's, see MATE_ROOM, and your capital's,
  * see MATE_CAPITAL_ROOM), a border's or Bloom space's (a squadron never flies there: its attack is into rival 1's
@@ -141,7 +142,7 @@ export const MAX_FIELD_ROOM = Math.max(
  */
 export function fieldRoom(territory, mix, mates = 0) {
   const objective = objectiveSizing(mix, territory);
-  if (objective) return objective.field + (wingOf(mix) > 0 ? OBJECTIVES[mix.kind].wingField : 0) + (objectiveMateRoom(mix.kind, territory.sides[0]) ? mateRoom(wingOf(mix), mates) : 0);
+  if (objective) return objective.field + (objectiveMateRoom(mix.kind, territory.sides[0]) ? mateRoom(wingOf(mix), mates) : 0);
   if (wingOf(mix) > 0) return squadronRoom(wingOf(mix), mates, mix.capital ?? null);
   if (territory?.kind === 'border') return BORDER_FIELD;
   return bloomHeld(territory) ? BLOOM_FIELD : 0;

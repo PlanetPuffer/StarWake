@@ -104,6 +104,13 @@ export const ROLE_STATS = {
     class: 'light', hull: 45, shield: 15, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 20, pitchRate: 1.5, yawRate: 1.4, rollRate: 2.0, alignRate: 2.5 },
   },
+  // An intercept's courier (see intercept.js): built to run, not to fight. It carries no guns; it flies for its warp
+  // point (its `bound`, set by the world), slowing onto it to hold there as it charges its jump, and drops a mine astern
+  // every `mines.gap` while you are within `mines.reach` of it. A light hull for a ship, a good shield.
+  courier: {
+    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, mines: Object.freeze({ reach: 350, gap: 2.5 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 0, accel: 30, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
+  },
   frigate: {
     class: 'light', hull: 60, shield: 30, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 15, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
@@ -1222,6 +1229,22 @@ function minelayer(ship, sim, dt) {
   ai.gap -= dt;
   if (ai.gap > 0) return c;
   ai.gap += MINE_GAP;
+  return { ...c, act: 'mine' };
+}
+
+/**
+ * A courier (an intercept's, see intercept.js) flies for its warp point (its `bound`), slowing as it nears and holding
+ * there, charging its jump; with none (the Encounters tab's) it runs from you. While you are within its `mines.reach`
+ * it drops a mine astern every `mines.gap` (`act`: `mine`), the first as you come in.
+ */
+function courier(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, { flight: params, mines } = ROLE_STATS.courier, t = target(sim);
+  if (ship.bound) _way.copy(ship.bound);
+  else _way.copy(f.position).sub(t.position).normalize().multiplyScalar(200).add(f.position);
+  const c = closeOn(ship, sim, _way, sim.zero, params, 1.5);
+  ai.gap = Math.max(0, ai.gap - dt);
+  if (!sim.player.alive || ai.gap > 0 || f.position.distanceTo(t.position) > mines.reach) return c;
+  ai.gap = mines.gap;
   return { ...c, act: 'mine' };
 }
 
@@ -2601,6 +2624,7 @@ function roleState(role, rng) {
   if (role === 'tether') return { mode: 'move', timer: TETHER_FIRST, charge: 0, mark: null, held: null, hold: 0, strain: 0 }; // what it aims at, holds, and for how long; how long it has been boosted against
   if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
+  if (role === 'courier') return { gap: 0 }; // until its next mine may drop
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'shielder') return { warding: false };
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
@@ -2658,7 +2682,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   pdturret: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent, as are a battle capital's once its core lies exposed
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,

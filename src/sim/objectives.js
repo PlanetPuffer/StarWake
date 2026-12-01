@@ -1,12 +1,12 @@
 // Objective sectors (docs/superpowers/specs/2026-11-26-objective-sectors-design.md): sectors whose goal is not "the
 // waves, then the boss". The frame every kind shares, pure: which cards may hold one, what is at stake, how a sector
 // settles once its objective is won or lost, and what it counts for in the war. Each kind's own rules are its module's
-// (escort.js, defend.js); its numbers that the sector mix and the war read are its entry in OBJECTIVES.
+// (escort.js, defend.js, intercept.js); its numbers that the sector mix and the war read are its entry in OBJECTIVES.
 //
 // A kind claims its part of the sector mix's special share by its entry here and one line in sectormix.js
 // SPECIAL_KINDS (`[id, share, wingOdds, wing]`): its cards are drawn from the odds solo held for it, its mix `{ kind, wing }`.
-// Intercept (the next PR) adds its own the same way; with escort's and defend's 0.06 each the three objectives would
-// take 0.18 of a run, leaving 0.12 of the special share for capital raids and fleet battles.
+// With escort's, defend's and intercept's 0.06 each the three objectives take 0.18 of a run, leaving 0.12 of the
+// special share for capital raids and fleet battles.
 import { SIDE_IDS } from './sides.js';
 import { objectivePay } from './bosspay.js';
 
@@ -22,7 +22,10 @@ export const DEDUCTION = 0.5;
  * - `sizing`, by the kind of space it is in (`rival`, `open`): `weight`, its attackers' as a share of a solo sector's
  *   waves (see run.js planWaves), and `field`, the room it adds to the field (see sectormix.js fieldRoom). Each kind
  *   of space sizes its own: rogues attack in open space, the rival's own forces in its space, and their fire differs.
- *   Both playable sides alike;
+ *   Both playable sides alike. And `wingWeight` (absent: 1), its attackers' weight when its card brings a wing, as a
+ *   share of its own (on top of a squadron's enlargement, see sectormix.js waveScale): a wing that guards a charge (an
+ *   escort's, a defend's) fights what comes for it, so 1; a wing that flies with you (an intercept's) fights beside
+ *   you, and how much it takes off you differs with the space's field;
  * - `wingField`, the room a wing adds to the field when its card brings one, whatever its count and space;
  * - `slot`, the map slot its card is placed in whatever the map draws (`yours`: your space, as a squadron's defence),
  *   absent for a kind drawn from the map like a solo sector;
@@ -52,13 +55,36 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'yours',
     won: null, lost: 'frontLost',
   }),
+  // Intercept (intercept.js): a courier of the side holding the space (the rogues' in open space) crossing it to its
+  // jump, with its escort. In a playable rival's space, a border it holds (the Bloom runs no couriers) or open space.
+  // A wing as an escort's comes (at a plain sector's odds, at most two), flying with you: allies never catch the
+  // courier for you. Won, a rival sector cleared wherever it was; lost, nothing.
+  intercept: Object.freeze({
+    share: 0.06, wingOdds: 0.3 / 0.7, wing: 2,
+    sizing: Object.freeze({
+      rival: Object.freeze({ weight: 1.04, field: -3, wingWeight: 0.88 }),
+      border: Object.freeze({ weight: 1, field: 4 }),
+      open: Object.freeze({ weight: 1.16, field: -3, wingWeight: 0.88 }),
+    }),
+    wingField: 4,
+    found: (t) => t.kind === 'open' || ((t.kind === 'rival' || t.kind === 'border') && SIDE_IDS.includes(t.sides[0])),
+    won: 'rivalCleared', lost: null,
+  }),
 });
 
 /** The map slot a card of `mix`'s kind is placed in whatever the map draws (an objective's `slot`; see territory.js drawTerritory), or null. */
 export const objectiveSlot = (mix) => (isObjective(mix) ? OBJECTIVES[mix.kind].slot ?? null : null);
 
-/** How an objective of `mix`'s kind is sized in `territory` (see OBJECTIVES `sizing`): `{ weight, field }`, or null. */
-export const objectiveSizing = (mix, territory) => (isObjective(mix) ? OBJECTIVES[mix.kind].sizing[territory?.kind] ?? null : null);
+/**
+ * How an objective sector of `mix` is sized in `territory` (see OBJECTIVES `sizing`): `{ weight, field }`, its space's,
+ * and with a wing its `wingWeight` times the weight and its kind's `wingField` more room; or null.
+ */
+export function objectiveSizing(mix, territory) {
+  const z = isObjective(mix) ? OBJECTIVES[mix.kind].sizing[territory?.kind] ?? null : null;
+  if (!z) return null;
+  const { weight, field, wingWeight = 1 } = z;
+  return mix.wing > 0 ? { weight: weight * wingWeight, field: field + OBJECTIVES[mix.kind].wingField } : { weight, field };
+}
 
 /** Whether `mix` (null: none) is an objective sector's. */
 export const isObjective = (mix) => Object.hasOwn(OBJECTIVES, mix?.kind ?? '');

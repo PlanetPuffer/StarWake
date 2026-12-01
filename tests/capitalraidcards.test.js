@@ -48,8 +48,11 @@ test(`a raid card is a rival's solo space held by a side with a capital, from se
       for (const draw of draws) assert.ok(draw.filter((c) => c.capital).length <= 1, 'one card of a draw at most');
       if (k < CAPITAL_RAID_FROM) assert.equal(raids.length, 0, `${side} sector ${k}`);
       else {
+        // A raid is a solo card, so the objective kinds' share comes out of its odds: with intercept on the route (the
+        // objective sectors' PR 3) a side pilot meets one on about 1% of sector 8's and 12's cards (2,000 seeds: 1.17%,
+        // 1.38%), which 300 seeds read as low as 0.85%. Floor 0.5% (was 1%), until raids claim their own share (backlog).
         const share = raids.length / cards.length;
-        assert.ok(share > 0.01 && share < 0.12, `${side} sector ${k}: ${share.toFixed(3)} of cards`);
+        assert.ok(share > 0.005 && share < 0.12, `${side} sector ${k}: ${share.toFixed(3)} of cards`);
       }
     }
   }

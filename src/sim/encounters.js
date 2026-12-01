@@ -8,7 +8,7 @@ import { SIM_SIDES } from './sides.js';
 
 /** The kinds of encounter, in order, and the ids in each: the catalogue the Encounters tab's pages are made from (see encounterpages.js). */
 export const ENCOUNTER_SECTIONS = Object.freeze([
-  { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether'] },
+  { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether'] },
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },

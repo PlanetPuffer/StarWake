@@ -136,6 +136,12 @@ test("your squadron's mates bring one more onto a squadron's field for every MAT
   const defend = { kind: 'defend', wing: 2 }, against = (side) => ({ kind: 'yours', sides: [side] });
   assert.equal(fieldRoom(against('hegemony'), defend, 2) - fieldRoom(against('hegemony'), defend, 0), 1, "a defend's two mates bring one more against the Hegemony");
   assert.equal(fieldRoom(against('compact'), defend, 2), fieldRoom(against('compact'), defend, 0), 'and none against the Compact');
-  assert.deepEqual(MATE_OBJECTIVE_ROOM, { escort: true, defend: { hegemony: true, compact: false } });
+  assert.deepEqual(MATE_OBJECTIVE_ROOM, { escort: true, defend: { hegemony: true, compact: false }, intercept: true });
   assert.ok(MAX_FIELD_ROOM >= fieldRoom(against('hegemony'), defend, 2));
+  const intercept = { kind: 'intercept', wing: 2 };
+  for (const space of [open, { kind: 'rival', sides: ['hegemony'] }, { kind: 'border', sides: ['compact', 'bloom'] }]) {
+    assert.equal(fieldRoom(space, intercept, 2) - fieldRoom(space, intercept, 0), 1, `an intercept's two mates bring one more in ${space.kind} space`);
+    assert.equal(fieldRoom(space, intercept, 1) - fieldRoom(space, intercept, 0), 1, 'and one alone');
+    assert.ok(MAX_FIELD_ROOM >= fieldRoom(space, intercept, 2));
+  }
 });

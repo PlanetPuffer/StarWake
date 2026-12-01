@@ -1309,3 +1309,34 @@ it), and add new deferred findings here in the PR that defers them.
   seat paying for its toughness, so no band moves). If that crowds the rivals the owner wants remembered, a rival
   could need a minimum of runs on your wing, or the latest pick only.
 
+## Objective sectors, PR 3 (intercept)
+
+- **The capital raid's card floor is loosened to 0.5%** (`tests/capitalraidcards.test.js`, was 1%): a raid is a solo
+  card, so every objective kind's share comes out of its odds. With intercept on the route a side pilot meets a raid on
+  about 1.2% to 1.4% of sector 8's and 12's cards (2,000 seeds), which 300 seeds read as low as 0.85%. Give raids a
+  share of their own, then restore the floor.
+- **Escort's measured share is down to 2.6% at the middle of the war** (`tests/sectormix.test.js`, its floor 2%):
+  never two objectives running, so each kind added trims the others'. The next special kind should re-measure it.
+- **The harness has the courier always dropping mines** (`tests/curvekit.js THREAT.courier`): a mine every gap, as if
+  you were always within its reach. In play it drops them only while you are within 350; a chaser who strikes from
+  further out takes fewer. Measure the share in the sim (the chase stand-in in `tests/intercept.test.js`) and scale
+  the threat.
+- **The thin margins of the sizing**: the Hegemony's open-space kill time at 0.999 of its band, its rival-space
+  attrition with a wing at 0.992, the Compact's gunned floor at 0.910 (rival and open space alone) and 0.906 (your
+  squadron's mates flying), and the Hegemony's step in from a solo border sector at 1.219 against 1.23. The next
+  change to the harness, the rearguard, squadron sectors or the mates must re-measure (`tests/curve.test.js` and
+  `tests/curvesquad-*.test.js`).
+- **An intercept's mates' room is the same for both sides** (`MATE_OBJECTIVE_ROOM.intercept` true), unlike a
+  defend's. Measured only on rank and squad cases at the pulse blasters, as the escort's and defend's are.
+- **The campaign's pace is 9.86 runs** (`tests/warpace.test.js`, band 6 to 10), down from 9.93: intercept's won counts
+  as a rival sector cleared, which pushes the line.
+- **Named pilots never fly an intercept's escort or rearguard**, as with escort and defend (planned by
+  `intercept.js planIntercept`, not seated). A rival ace flying the courier's guard is the war design's call.
+- **Objectives are still not weighted by the front line** (see PR 2's note): intercept has a flat share too.
+- **"Never unwinnable" checks each stock ship reaches the courier, not that it kills it** (`tests/intercept.test.js`,
+  from the review): the kill is measured by the harness's kill time (within its band for a stock ship) and the chase
+  stand-in (the Wayfarer, half the model's damage). A sim check of each of the six stock ships killing it under its
+  mines would close the gap.
+- **The HUD reads `ARRIVING` for an intercept's first 3 s** (ARRIVE_TIME), its clock already running, as a defend's
+  does (from the review). Show the clock from the first step if the owner wants it.
+- **The intercept card's icon is still the convoy's vee** (`route.js ICONS.objective`), as the defend card's.

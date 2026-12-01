@@ -23,6 +23,8 @@ import { DOOR_HOLD } from './capitaldoors.js';
 import { SIDES, ownSide } from './sides.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
+import { OBJECTIVE_FROM } from './objectives.js';
+import { INTERCEPT_TIME } from './intercept.js';
 
 /** A count as the prose writes it. */
 export function countWords(n) {
@@ -64,6 +66,10 @@ const ENTRIES = {
   minelayer: {
     name: 'Minelayer', description: 'Runs up beside your path and crosses it, sowing mines across the way ahead.',
     tip: 'Bring it down before it crosses, and watch the path it just laid.',
+  },
+  courier: {
+    name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds.`,
+    tip: 'Meet it head-on as it comes, before its escort closes round it: a chase from astern flies into its mines.',
   },
   frigate: {
     name: 'Missile frigate', description: 'Keeps its distance, circling, and launches homing missiles.',
@@ -358,6 +364,7 @@ function foundOf(id, section) {
     return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
   }
   if (section === 'Ground') return groundPlaces(id);
+  if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
     return { from: REAVER_FROM, places: [`With a rogue raid: ${shareWords(REAVER_OPEN_ODDS)} of open space's raids, ${shareWords(REAVER_ODDS)} of the rest`, 'The whole raid: it and its two escorts, in place of the plain rogues'] };
   }

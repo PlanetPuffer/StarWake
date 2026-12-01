@@ -171,10 +171,16 @@ export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
 const fairFor = (w, e) => fair(e) && !spares(w, e);
 
 /**
- * May wingman `w` go for `e` (`sim`'s): fair game, and if it is a bounty's ace, your target or the one that shot `w`
- * (the bounty is yours to take). What it hunts (see weighed) and what its swarm paints.
+ * Whether `e` is yours to take: a bounty's ace or an intercept's courier (see intercept.js). A wingman goes for one only
+ * as your target or when it shot the wingman (see huntable); a called strike and a formation wingman's shots pass it by.
  */
-export const huntable = (w, e, sim) => fairFor(w, e) && (!e.ace || e === sim.player.target || e.id === w.attacker);
+export const yoursToTake = (e) => Boolean(e.ace) || e.role === 'courier';
+
+/**
+ * May wingman `w` go for `e` (`sim`'s): fair game, and if it is yours to take (see yoursToTake), your target or the one
+ * that shot `w`. What it hunts (see weighed) and what its swarm paints.
+ */
+export const huntable = (w, e, sim) => fairFor(w, e) && (!yoursToTake(e) || e === sim.player.target || e.id === w.attacker);
 
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
 export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe : null);
@@ -347,13 +353,13 @@ function jobThink(w, sim) {
   m.linger = Infinity;
 }
 
-/** What a striking fighter `w` goes for: your target while it may (see huntable), else the fair enemy nearest you (not an ace). */
+/** What a striking fighter `w` goes for: your target while it may (see huntable), else the fair enemy nearest you (not one yours to take, see yoursToTake). */
 function strikeFoe(w, sim) {
   const p = sim.player, t = p.target;
   if (t && huntable(w, t, sim)) return t;
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
-    if (!fairFor(w, e) || e.ace) continue;
+    if (!fairFor(w, e) || yoursToTake(e)) continue;
     const d = e.flight.position.distanceTo(p.flight.position);
     if (d < bestD) [best, bestD] = [e, d];
   }
@@ -505,11 +511,11 @@ function gunOf(w, sim) {
   return _gun;
 }
 
-/** A fair enemy (not an ace) within `reach` across `w`'s nose cone, or null: the one a wingman flying your wing fires at. */
+/** A fair enemy (not one yours to take, see yoursToTake) within `reach` across `w`'s nose cone, or null: the one a wingman flying your wing fires at. */
 function crossing(w, sim, reach) {
   const f = w.flight;
   for (const e of sim.enemies) {
-    if (!fairFor(w, e) || e.ace) continue;
+    if (!fairFor(w, e) || yoursToTake(e)) continue;
     _rel.copy(e.flight.position).sub(f.position);
     if (_rel.length() < reach && _fwd.angleTo(_rel) < WING_GUN.cone) return e;
   }

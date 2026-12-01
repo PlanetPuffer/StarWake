@@ -37,10 +37,10 @@ const _rel = new Vector3();
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
  * and return how many. `incoming` is the HUD's missiles homing on the player (incomingMissiles' `{ missile }`, the
  * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, missiles homing on you,
- * every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or shard a dot,
+ * an intercept's courier (a diamond in its glow, as the boss), every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or shard a dot,
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
  * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), drops, other missiles (no
- * mines, flak or eggs). Past the range the boss, homing missiles, the freighter and the station stay, faded and held in at the rim;
+ * mines, flak or eggs). Past the range the boss, the courier, homing missiles, the freighter and the station stay, faded and held in at the rim;
  * everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {
@@ -69,9 +69,11 @@ export function radarBlips(sim, me, incoming, out) {
   const scanning = sim.scan > 0;
   const boss = sim.boss?.alive && bodily(sim.boss) && (!sim.boss.hidden || scanning) ? sim.boss : null; // split into shards, its shards are its marks
   if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
+  const courier = sim.courier?.alive ? sim.courier : null;
+  if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
   for (const e of sim.enemies) {
-    if (!e.alive || riding(e) || e === sim.boss || (e.hidden && !scanning)) continue;
+    if (!e.alive || riding(e) || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
     const own = mark === null; // the boss's part or shard, or a ground target: in its flame
     const shape = own ? (e.grounded ? 'square' : 'dot') : mark.shape;
