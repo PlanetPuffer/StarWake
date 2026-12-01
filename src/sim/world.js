@@ -7,10 +7,11 @@ import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { RAIDER_FINISH, factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
-import { SIDE_ROLES, buildersOf, planSideShip } from '../gen/sidekits.js';
+import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
-import { overgrow } from '../gen/fusion.js';
+import { growthPlan, overgrow } from '../gen/fusion.js';
 import { fuse, fusionStats } from './fusion.js';
+import { HUSK_OVER, HUSK_SHARE, HUSK_SIZE, WAKE_CAP, WAKE_HULL, WAKE_SCORE, WAKE_TIME, wakeAs, wakesIn } from './wake.js';
 import { createErratic, erraticControls } from './erratic.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
@@ -828,6 +829,7 @@ export function createSim({
     waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
+    wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
     derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: youStart.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
@@ -1182,6 +1184,12 @@ export function createSim({
     /** The boss's phase follows its hull, as after a hit: a new phase is announced and sheds what it sheds. */
     updateBossPhase() {
       if (sim.boss) updatePhase(sim.boss);
+    },
+    /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
+    wakeWreck(ship) {
+      forced = true;
+      destroy(ship, null);
+      forced = false;
     },
     killAllEnemies() {
       raze(() => true);
@@ -2934,10 +2942,14 @@ export function createSim({
    * skipped wave is: what an intake's carrier took comes back to no one (see spillHoard).
    */
   function raze(match) {
+    razing = true; // a debug clearance leaves nothing for the Bloom to claim, not even a claim noted the step before
+    sim.wakes -= claims.length;
+    claims.length = 0;
     do {
       for (const e of sim.enemies) if (e.alive && match(e)) destroy(forget(e), null);
       hatch();
     } while (sim.enemies.some((e) => e.alive && match(e)));
+    razing = false;
   }
 
   /**
@@ -2949,9 +2961,10 @@ export function createSim({
    * bounty rings (ROGUE_RINGS: a plain rogue's unless given; a side-unique rogue its own, a Reaver's three), but a
    * fenced one none: it carries no bounty (see destroy). A Reaver's stolen turret starts on one of the playable sides'
    * kinds, drawn from its look. With a `host` side it is a fusion (see fusion.js), the Bloom's: its host's build
-   * overgrown, flesh over its hull, flying erratically from its own stream.
+   * overgrown, flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
+   * (`body`, overgrown again) and paint (`paint`; null: its host's build's, from its look).
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null } = {}) {
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null } = {}) {
     const side = isCreature(role) || host ? 'bloom' : ownSide(role) ?? given ?? raiders;
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const stats = { ...ROLE_STATS[role], ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, ROLE_STATS[role])) };
@@ -2962,9 +2975,9 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role);
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role));
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
-    const palette = built ? pickSidePalette(looks, build, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
+    const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, factionOf(role, isCreature(role)), role));
     if (stats.disguised) palette.rock = plan.material;
     const dmg = createDamageable({
       hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate, flesh: (stats.flesh ?? 0) * tough, fleshRate: (stats.fleshRate ?? 0) * tough,
@@ -3294,7 +3307,13 @@ export function createSim({
     if (ship.pilot) downPilot(ship, blow, by);
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: bodily(ship) ? breakUp(ship) : null }); // a boss split into shards has no body to break up
+    const wreck = bodily(ship) ? breakUp(ship) : null; // a boss split into shards has no body to break up
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck });
+    noteClaim(ship, wreck);
+    if (ship.role === 'husk') {
+      stopClaim(ship, by);
+      return;
+    }
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
       endModules();
@@ -3330,7 +3349,7 @@ export function createSim({
     } else if (by === 'wing') scoreWingKill(ship);
     if (by) {
       if (ship.kit) kitDrops(ship);
-      else if (!wasPaid) dropFrom(ship);
+      else if (!wasPaid && !ship.woken) dropFrom(ship); // a woken wreck dropped what it had as it first died
       if (ship.ace) {
         const credits = Math.round(bountyFor(sim.sector) * (by === 'wing' ? WING_BOUNTY : 1));
         sim.bounty += credits;
@@ -3409,10 +3428,121 @@ export function createSim({
       cell.hulk = createHulk({ pos, vel, radius, life: HULK_LIFE[kind], side: ship.side });
       wreckHulks.push(cell.hulk);
     }
+    const fading = wreckHulks.filter((w) => !w.claimed); // a hulk the Bloom is claiming lasts its creep (see beginClaim)
     const over = wreckHulks.length - MAX_WRECK_HULKS;
-    for (let i = 0; i < over; i++) wreckHulks[i].life = Math.min(wreckHulks[i].life, HULK_FADE);
+    for (let i = 0; i < Math.min(over, fading.length); i++) fading[i].life = Math.min(fading[i].life, HULK_FADE);
     if (keep.length) rebuildObstacleGrid();
     return { quaternion: f.quaternion.clone(), velocity, cells };
+  }
+
+  // Wrecks waking (the creature expansion, §1; see wake.js). A ship that dies where the Bloom is, while a wave is
+  // fought, is noted as it breaks up (noteClaim), and its claim begins at the next stepClaims: a husk, the Bloom's
+  // growth, stands where it died (a small ship's, its chunks visual) or rides the largest hulk of its wreck (a big
+  // ship's), creeping for WAKE_TIME; then the wreck rises as a fusion of what it was (rise). Shot away first (any
+  // fire may), it is stopped, and the wreck under it goes with it (stopClaim). At most WAKE_CAP claims a sector
+  // (`sim.wakes`); a debug clearance (raze) leaves none, and the debug key's wreck (wakeWreck) is claimed anywhere in
+  // space.
+  const claims = []; // the claims noted this step, begun at the next stepClaims: { ship, as, hulk, pos, quaternion, wave }
+  let razing = false, forced = false;
+
+  /** Dead `ship` (its wreck `wreck`, see breakUp) is noted for the Bloom to claim, if it may wake here and now. */
+  function noteClaim(ship, wreck) {
+    if (razing || terrain || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return;
+    const as = wakeAs(ship);
+    if (!as) return;
+    const hulks = (wreck?.cells ?? []).map((c) => c.hulk).filter(Boolean);
+    const hulk = hulks.length ? hulks.reduce((a, b) => (b.radius > a.radius ? b : a)) : null;
+    sim.wakes++;
+    claims.push({ ship, as, hulk, pos: ship.flight.position.clone(), quaternion: ship.flight.quaternion.clone(), wave: sim.phase === 'wave' ? sim.waveIndex : null });
+  }
+
+  /**
+   * Claim `c` begins: its husk spawns, the Bloom's, gunless and held in place, HUSK_SHARE of the toughness the wreck
+   * would rise with. On a hulk it is HUSK_OVER the hulk's sphere (a shot meets the growth first) and the hulk is the
+   * Bloom's (flesh: no Reaver strips it) and `claimed` (it outlasts a crowd of wrecks' fade, see breakUp); a hulk
+   * stripped or gone before the claim begins wakes nothing (its slot comes back). It rises without the bounty rings
+   * it wore: it carries no bounty now.
+   */
+  function beginClaim(c) {
+    const { ship, as, hulk } = c;
+    if (hulk && (hulk.stripped || !hulk.alive)) {
+      sim.wakes--;
+      return;
+    }
+    const look = ship.look ?? ship.id;
+    const grown = fusionStats(as.role, as.host);
+    const dmg = createDamageable({ hull: HUSK_SHARE * WAKE_HULL * (grown.hull + grown.flesh) * sim.difficulty.hull });
+    const radius = hulk ? hulk.radius * HUSK_OVER : ship.radius * HUSK_SIZE;
+    const plan = growthPlan(createRng(look).fork('growth'), radius);
+    const palette = pickPalette(createRng(look).fork('growth paint'), 'creature', 'husk');
+    const h = makeShip('husk', plan, palette, ROLE_STATS.husk.flight, dmg, hulk ? hulk.pos.clone() : c.pos, c.quaternion, { side: 'bloom', class: 'creature' });
+    // What it claims: the dead ship's id, the hulk it rides (or null), what it rises as, and its hull, paint and look.
+    h.claim = { of: ship.id, hulk, role: as.role, host: as.host, plan: withoutBounty(ship.plan), palette: ship.wing ? null : ship.palette, look };
+    Object.assign(h, { fusion: null, erratic: null, wave: c.wave, look, hidden: false, elite: false });
+    if (hulk) Object.assign(hulk, { side: 'bloom', claimed: true });
+    sim.enemies.push(h);
+    emit({ type: 'spawn', ship: h });
+    emit({ type: 'wakeClaim', id: h.id, of: ship.id, pos: h.flight.position.clone(), big: hulk !== null, callsign: ship.wing ? ship.callsign : null });
+  }
+
+  /**
+   * The claims a step on: those noted begin, each husk rides its hulk and creeps, and rises at full. A hulk gone from
+   * under its husk (crushed, eaten) wakes nothing: the husk goes quietly and its slot comes back, as a hulk stripped
+   * before its claim began gives its own.
+   */
+  function stepClaims(dt) {
+    for (const c of claims) beginClaim(c);
+    claims.length = 0;
+    for (const h of sim.enemies) {
+      if (!h.alive || h.role !== 'husk') continue;
+      const { hulk } = h.claim;
+      if (hulk && !hulk.alive) {
+        h.alive = false;
+        sim.wakes--;
+        emit({ type: 'despawn', id: h.id });
+        continue;
+      }
+      if (hulk) {
+        h.flight.position.copy(hulk.pos);
+        h.flight.velocity.copy(hulk.vel);
+      }
+      h.ai.creep = Math.min(1, h.ai.creep + dt / WAKE_TIME);
+      if (h.ai.creep >= 1 - 1e-9) rise(h);
+    }
+  }
+
+  /**
+   * Husk `h`'s wreck rises: the husk and its hulk go, and a fusion of what it claimed takes their place, in the dead
+   * ship's own hull overgrown again (its paint too, but a wingman's, which wears its host build's), at WAKE_HULL of
+   * its fused toughness, `woken` (it never wakes again) and of the husk's wave. No pilot, kit, elite or bounty comes
+   * back: a named pilot's fate was settled as they fell.
+   */
+  function rise(h) {
+    const c = h.claim;
+    h.alive = false;
+    if (c.hulk?.alive) removeHulk(c.hulk);
+    const e = addEnemy(c.role, h.flight.position.clone(), h.flight.quaternion.clone(), c.look, { host: c.host, body: c.plan, paint: c.palette });
+    for (const k of ['hull', 'hullMax', 'flesh', 'fleshMax', 'fleshRate']) e.dmg[k] *= WAKE_HULL;
+    e.flight.velocity.copy(h.flight.velocity);
+    e.woken = true;
+    e.elite = false;
+    e.wave = h.wave;
+    emit({ type: 'wakeRise', id: e.id, of: c.of, husk: h.id, pos: h.flight.position.clone() });
+    emit({ type: 'despawn', id: h.id });
+  }
+
+  /** Husk `h` is destroyed, by `by` (see destroy): its claim is stopped, the wreck under it gone too; it pays nothing. */
+  function stopClaim(h, by) {
+    if (h.claim.hulk?.alive) removeHulk(h.claim.hulk);
+    emit({ type: 'wakeStop', id: h.id, of: h.claim.of, pos: h.flight.position.clone(), by });
+    emit({ type: 'despawn', id: h.id });
+  }
+
+  /** Wreck hulk `w` is gone at once: its growth rose from it, or was shot away with it. */
+  function removeHulk(w) {
+    w.alive = false;
+    wreckHulks.splice(wreckHulks.indexOf(w), 1);
+    rebuildObstacleGrid();
   }
 
   /**
@@ -3729,12 +3859,14 @@ export function createSim({
 
   /**
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
-   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace. A part pays once a place:
+   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
+   * its POINTS, rounded. A part pays once a place:
    * one in a place already paid (a socket's rebuild, a shard where one fell in an earlier shattering) pays nothing.
    */
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
+    if (ship.woken) return Math.round(POINTS[ship.role] * WAKE_SCORE); // a woken wreck, at its share (it never carries a kit)
     return scale ? Math.round(POINTS[ship.role] * scale) : POINTS[ship.role] * (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
   }
 
@@ -6979,7 +7111,9 @@ export function createSim({
       if (next.count <= 0) queue.shift();
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
-    if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+    // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
+    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex) || claims.some((c) => c.wave === sim.waveIndex);
+    if (queue.length === 0 && !open) clearWave();
   }
 
   /**
@@ -7926,6 +8060,7 @@ export function createSim({
     stepIntakes(dt);
     stepStrips(dt);
     stepWrecks(dt);
+    stepClaims(dt); // the Bloom's growth rides the hulks as they drifted, and what rises is among the shots' foes this step
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose
     stepTethers(dt); // and a Tether's tractor reels in what it holds

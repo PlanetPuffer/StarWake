@@ -8,6 +8,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Wrecks wake.** In the Bloom's borders, a ship that dies is not always
+  done: the Bloom grows over its wreck (a small ship's where it died, a big
+  ship's on its largest drifting hulk), and six seconds later it rises again as
+  a fusion of the ship it was, overgrown, at half its toughness. Shoot the
+  glowing growth first and the wreck is gone for good: the growth is marked
+  with WAKING and its seconds left, its edge arrow warns, and the HUD says when
+  a wreck is waking and when one has woken. At most three wrecks wake a sector,
+  only while a wave is fought (never in the boss's stage), and a woken ship
+  never wakes again. Your wingmen's wrecks wake against you; a wreck a Reaver
+  stripped cannot wake. A woken ship pays a quarter of its points and drops
+  nothing; a named pilot's wreck rises as the ship, without the pilot. The
+  Bloom's page in Encounters says so. Debug: Shift+K wrecks a gunboat and a
+  dart ahead for the Bloom to claim.
+
 - **The front map.** Between sectors, the warp screen is now a map of the war's
   front: your side's ground on the left, the rival's on the right, the front
   line between them where it stood at launch, and a dashed line where this

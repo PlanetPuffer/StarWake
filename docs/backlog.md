@@ -1205,3 +1205,13 @@ it), and add new deferred findings here in the PR that defers them.
   that window would misalign them; dropping the cache where ships join or leave, not by length, would end it.
 - `src/sim/work.js` counts two kinds of work for the tests; if a later pass cuts other work (the AI's picks, the
   parts' loops), count it there and bound it in `tests/fleetperf.test.js` the same way.
+
+## Creature expansion, wrecks wake
+
+- **`WAKE_STOPPED` (0.5) is the harness's guess** (`tests/curvekit.js`): the share of the Bloom's claims a pilot shoots
+  away before they rise. Measure it in the sim (a model pilot that turns on a marked growth within its reach, sectors
+  7 to 12 of a border) and replace the guess; at 0 (none stopped) the borders would carry about twice this PR's
+  +2.2% of attrition.
+- **The model takes the claims in the first wave** (each plan's first `WAKE_CAP` ships that can wake). In the sim
+  they are the first three that die, often in the first wave too, but a slow first wave can carry some into the
+  next. A per-wave spread would move little: the cap is three a sector.

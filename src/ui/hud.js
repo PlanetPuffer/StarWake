@@ -41,17 +41,19 @@ import { createRadar } from './radar.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
+import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
- * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire.
+ * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
+ * wreck, which rises as a fusion unless shot first (see wake.js).
  */
 export function dangerous(e) {
   const { mode } = e.ai;
   return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'barbshell' && mode === 'tell');
+    || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
 }
 
 /** How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to you. */
@@ -803,6 +805,31 @@ export function bombersOnRun(sim) {
     .map((e) => ({ ship: e, ours: e.friendly === true }));
 }
 
+/**
+ * The wrecks the Bloom is claiming (see the world's beginClaim), nearest first, at most WAKE_CAP (a sector's claims):
+ * each `{ ship, left }`, its husk and the whole seconds left before it rises.
+ */
+export function wakingWrecks(sim) {
+  const me = sim.player.flight.position;
+  return sim.enemies
+    .filter((e) => e.alive && e.role === 'husk')
+    .sort((a, b) => a.flight.position.distanceTo(me) - b.flight.position.distanceTo(me))
+    .slice(0, WAKE_CAP)
+    .map((e) => ({ ship: e, left: Math.ceil(WAKE_TIME * (1 - e.ai.creep)) }));
+}
+
+/**
+ * What a waking wreck's event says (see the world's beginClaim, rise and stopClaim): a claim begun (a wingman's by its
+ * callsign), a wreck risen, a claim your side stopped; null for one stopped by anything else (a rival's fire, its
+ * wreck gone from under it).
+ */
+export function wakeText(ev) {
+  if (ev.type === 'wakeClaim') return `${ev.callsign ? `${ev.callsign}'S ` : ''}WRECK WAKING · SHOOT THE GROWTH`;
+  if (ev.type === 'wakeRise') return 'WRECK WOKEN';
+  if (ev.type === 'wakeStop') return ev.by === 'player' || ev.by === 'wing' ? 'WAKE STOPPED' : null;
+  return null;
+}
+
 /** The most docking fighters marked at once. */
 const DOCK_MARKS = 4;
 /** The fighters making for a bay to dock (see the world's dockFighter), nearest first, at most DOCK_MARKS. */
@@ -901,6 +928,13 @@ export function createHud(root) {
     svg('polygon', { points: '-6,-4 6,-4 0,5' }, mark);
     svg('text', { y: 17 }, mark).textContent = 'BOMBER';
     return mark;
+  });
+  // A wreck the Bloom is claiming: a ring over its growth with WAKING and its seconds left under it, in view only (its
+  // edge arrow warns out of view, see dangerous).
+  const wakeMarks = Array.from({ length: WAKE_CAP }, () => {
+    const mark = svg('g', { class: 'wake-mark' }, overlay);
+    svg('circle', { r: 10 }, mark);
+    return { mark, label: svg('text', { y: 24 }, mark) };
   });
   // A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it.
   const aceMark = svg('g', { class: 'ace-mark' }, overlay);
@@ -1410,6 +1444,17 @@ export function createHud(root) {
         if (!seen) return;
         mark.classList.toggle('ours', b.ours);
         mark.setAttribute('transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(b.ship).position.distanceTo(camera.position)) / 2})`);
+      });
+
+      // Each wreck the Bloom is claiming: its ring and seconds left, in view.
+      const waking = p.alive ? wakingWrecks(sim) : [];
+      wakeMarks.forEach(({ mark, label }, i) => {
+        const w = waking[i], s = w ? projectToScreen(view.poseOf(w.ship).position, camera, width, height) : null;
+        const seen = Boolean(w) && onScreen(s, width, height);
+        mark.style.display = seen ? '' : 'none';
+        if (!seen) return;
+        mark.setAttribute('transform', `translate(${s.x},${s.y})`);
+        label.textContent = `WAKING ${w.left}`;
       });
 
       // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.

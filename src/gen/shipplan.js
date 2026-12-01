@@ -28,6 +28,7 @@ export const ROLE_RADIUS = {
   // battery on a sponson roof 64 across.
   pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [9, 10],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
+  husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
@@ -959,6 +960,25 @@ function leechDesign(r) {
     parts.push(spot(0.12, [0.3, 0.38, 0.3], { mirror: true }));
   }
   return { design: lamprey ? 'lamprey' : 'tick', parts, engines: [], guns: [] };
+}
+
+/** How many lumps the Bloom's growth on a wreck has (see growthDesign). */
+export const GROWTH_LUMPS = Object.freeze([4, 6]);
+
+/**
+ * The Bloom's growth on a wreck it has claimed (the creature expansion, §1: the world's husk, planned at the wreck's
+ * size): a knot of flesh lumps round a core, each lump crossed by a glowing vein. Nothing of a hull: the wreck is its
+ * chunks or its hulk.
+ */
+function growthDesign(rng) {
+  const parts = [part('core', 'sphere', [1.1, 0.8, 1.2], [0, 0, 0], { material: 'flesh' })];
+  for (let n = rng.int(...GROWTH_LUMPS); n > 0; n--) {
+    const a = rng.range(0, Math.PI * 2), y = rng.range(-0.5, 0.5), r = rng.range(0.25, 0.45), out = 1 - r, flat = Math.sqrt(1 - y * y);
+    const at = [Math.cos(a) * out * flat, y * out, Math.sin(a) * out * flat];
+    parts.push(part('flesh', 'sphere', [r * 2, r * 1.4, r * 2.2], at, { material: 'flesh' }));
+    parts.push(part('vein', 'box', [r * 0.14, r * 0.12, r * 2.4], [at[0], at[1] + r * 0.6, at[2]], { rot: [0, rng.range(-1.2, 1.2), 0], material: 'vein' }));
+  }
+  return { design: 'growth', parts, engines: [], guns: [] };
 }
 
 /**
@@ -2246,7 +2266,7 @@ const DESIGNS = {
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
-  leech: [leechDesign], rider: [riderDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
+  leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],

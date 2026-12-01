@@ -2,6 +2,7 @@
 // the host is still recognisable, with the Bloom's flesh grown over part of it in lumps, each lump crossed by a glowing
 // vein (the skimmer's aqua, render/ships.js VEIN_COLOR).
 import { part } from './parts.js';
+import { planShip } from './shipplan.js';
 
 /** How many of the hull's parts flesh grows over (fewer on a ship with fewer). */
 export const GROWTHS = Object.freeze([3, 5]);
@@ -29,3 +30,9 @@ export function overgrow(plan, rng) {
   }
   return { ...plan, parts: [...plan.parts, ...grown] };
 }
+
+/**
+ * The Bloom's growth on a wreck it has claimed (the creature expansion, §1: the world's husk), `radius` across, from
+ * `rng`: its one design (see shipplan.js growthDesign), sized to the wreck.
+ */
+export const growthPlan = (rng, radius) => planShip(rng, 'husk', radius);

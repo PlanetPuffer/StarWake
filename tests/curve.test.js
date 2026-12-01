@@ -12,7 +12,7 @@ import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/s
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -23,6 +23,7 @@ import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
 import { LINE_END, castFor, newWar } from '../src/sim/campaign.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { WAKE_CAP } from '../src/sim/wake.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -134,6 +135,27 @@ test("the rider costs your gun, not your hull: a share of it lost while one ride
   assert.ok(Math.abs(c.dps - MAXED.dps * (1 - waves.gunLoss)) < 1e-9, 'your damage less what the riders take');
   const boss = cost(12, MAXED, { waves, boss: 1000 });
   assert.ok(Math.abs(boss.bossTime - boss.bossWork / MAXED.dps) < 1e-9, 'on the boss your gun is whole: no rider comes with it');
+});
+
+// Wrecks waking (the creature expansion, §1; see curvekit.js claimsOf): where the Bloom is, the first WAKE_CAP ships of
+// the sector that can wake are claimed; WAKE_STOPPED of the claims are shot away (the growth's work), the rest rise as
+// fusions at WAKE_HULL (their work, their threat, their room) in the wave they died in.
+test('woken wrecks add work and threat where the Bloom is, and nowhere else', (t) => {
+  const border = { territory: { kind: 'border', sides: ['hegemony', 'bloom'] }, mix: SOLO };
+  for (const s of [BORDER_FROM, 9, 12]) {
+    const waves = sectorWaves(s, { held: border }), none = sectorWaves(s, { held: border, woken: false });
+    assert.equal(waves.claims, WAKE_CAP, `sector ${s}: every sector has WAKE_CAP ships that can wake`);
+    assert.ok(Math.abs(waves.risen - WAKE_CAP * (1 - WAKE_STOPPED)) < 1e-9);
+    assert.equal(none.claims, 0);
+    const work = (w) => w.waves.reduce((n, x) => n + x.soak, 0) / w.plans;
+    const maxed = pilot(5, 1, 'compact');
+    const up = cost(s, maxed, { waves, boss: 0 }).attrition / cost(s, maxed, { waves: none, boss: 0 }).attrition - 1;
+    t.diagnostic(`sector ${s}: ${waves.claims} claims, ${waves.risen} risen; work +${((work(waves) / work(none) - 1) * 100).toFixed(1)}%, the waves' attrition +${(up * 100).toFixed(1)}%`);
+    assert.ok(work(waves) > work(none) && work(waves) < 1.15 * work(none), 'more work, within reason');
+  }
+  for (const held of [null, { territory: { kind: 'rival', sides: ['hegemony'] }, mix: SOLO }, { territory: { kind: 'open', sides: ['rogue'] }, mix: SOLO }]) {
+    assert.equal(sectorWaves(12, { held }).claims, 0, JSON.stringify(held));
+  }
 });
 
 test("the threat table is the sim's own numbers: a cycle's damage over the cycle's length, times the share that lands", () => {
@@ -422,15 +444,18 @@ function firstOf({ territory }) {
 
 // A border opens at BORDER_FROM (see territory.js): the step into a run's first border, from any sector it can fly
 // before it, is no wall either.
-test('no wall into the first border: from any kind of sector before it, at most 8% up', () => {
+test('no wall into the first border: from any kind of sector before it, at most 8% up', (t) => {
+  let most = 0;
   for (const side of PILOTS) {
     const kinds = territoriesOf(side), border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
     const into = cost(BORDER_FROM, maxed, { waves: sectorWaves(BORDER_FROM, { held: border }), boss: at(BORDER_FROM).boss }).attrition;
     for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {
       const was = cost(BORDER_FROM - 1, maxed, { waves: sectorWaves(BORDER_FROM - 1, { held: before }), boss: at(BORDER_FROM - 1).boss }).attrition;
       assert.ok(into / was <= BANDS.step, `${side} from ${named(before)}: ${((into / was - 1) * 100).toFixed(1)}%`);
+      most = Math.max(most, into / was);
     }
   }
+  t.diagnostic(`the most: ${((most - 1) * 100).toFixed(1)}% up`);
 });
 
 test('the sectors measured are every kind each pilot can meet', () => {

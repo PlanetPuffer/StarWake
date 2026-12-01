@@ -128,7 +128,7 @@ function visor(parts, n, w, y, z) {
 /**
  * A rogue's kit: a sound airframe of one side's, drawn by `r`, every part of it that kit's own and as symmetrical as
  * the kit builds it. What makes it a rogue is its patching and paint (`finish`): its bounty rings round the hull's
- * forward half, one per ring of `bounty`, hazard bars across its nose, a replaced panel in Compact ivory (mid-span on
+ * forward half, one per ring of `bounty` (each part marked `bounty`, see withoutBounty), hazard bars across its nose, a replaced panel in Compact ivory (mid-span on
  * one wing, or on a wingless frame a plate on one side of its deck) and a plate of Hegemony graphite bolted
  * to the other flank.
  */
@@ -140,7 +140,7 @@ function scavenged(parts, hull, r, bounty) {
   const [, y, z] = hull.pos, [, H, L] = hull.size, top = y + H / 2;
   for (let k = 0; k < bounty; k++) {
     const at = z - L * (0.22 - 0.09 * k), [hw, hh] = halfAt(hull, at), t = Math.min(hw, hh) * 0.2;
-    parts.push(part('stripe', 'ring', [2 * hw + t, 2 * hh + t, t], [0, y, at], { material: 'mark' }));
+    parts.push({ ...part('stripe', 'ring', [2 * hw + t, 2 * hh + t, t], [0, y, at], { material: 'mark' }), bounty: true });
   }
   for (const dz of [0.42, 0.35]) {
     const bz = z - L * dz;
@@ -532,3 +532,6 @@ export const buildersOf = (role) => (ownSide(role) ? [ownSide(role)] : SIDE_ROLE
  * role by.
  */
 export const planRole = (rng, role, side = ownSide(role)) => (side ? planSideShip(rng, role, side, { bounty: ROGUE_RINGS[role] ?? 1 }) : planShip(rng, role));
+
+/** `plan` with its bounty rings (see scavenged) taken off: a ship that carries no bounty any more (a woken wreck's). */
+export const withoutBounty = (plan) => ({ ...plan, parts: plan.parts.filter((p) => !p.bounty) });

@@ -55,7 +55,7 @@ export const NPC_SIDES = Object.freeze({
   bloom: {
     name: 'The Bloom', short: 'Bloom',
     blurb: 'The creatures: living ships of violet and green flesh, veined in glowing aqua.',
-    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields.',
+    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields. Where it holds space, a ship that dies is not done: the Bloom grows over its wreck, and it rises again as a fusion, a ship overgrown with its flesh, unless you shoot the glowing growth before it wakes.',
     counter: 'Beaten by the Hegemony, whose kinetic fire tears their flesh; they beat the Compact, whose shields their acid eats.',
   },
 });
