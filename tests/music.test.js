@@ -63,6 +63,7 @@ test('a wave is a fight, the open gate a lift, anything else calm', () => {
   assert.equal(intensityFor('boss'), 'fight', 'the boss fight is a fight');
   assert.equal(intensityFor('raid'), 'fight', 'a capital raid is a fight');
   assert.equal(intensityFor('escort'), 'fight', 'an escort is a fight');
+  assert.equal(intensityFor('defend'), 'fight', 'a defend is a fight');
   for (const phase of ['arrive', 'breather', undefined]) assert.equal(intensityFor(phase), 'calm');
 });
 

@@ -124,16 +124,24 @@ export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: n
 
 /**
  * Whom the wing flies with: an escort's convoy (the first of its freighters still out, see escort.js) while it is
- * out, else you. In an escort the wing guards the convoy (see convoyThink), whoever its wingmen are: the sector's
- * kind decides it.
+ * out, a defend's station (see defend.js) while it stands, else you. In an escort or a defend the wing guards its
+ * charge (see guardThink), whoever its wingmen are: the sector's kind decides it.
  */
-export const homeOf = (sim) => sim.freighters.find((f) => f.alive && f.convoy !== undefined) ?? sim.player;
+export const homeOf = (sim) => sim.freighters.find((f) => f.alive && f.convoy !== undefined) ?? (sim.station?.alive ? sim.station : sim.player);
 /** In an escort a wingman's station is this far off the convoy freighter's hull (its spot, out past the radius)… */
 export const CONVOY_STATION = 30;
 /** …and it engages only an enemy this close to a freighter of the convoy… */
 export const CONVOY_GUARD = 220;
-/** …and to itself: what comes at the convoy near it. */
+/** …and to itself: what comes at its charge near it (a convoy's or a station's). */
 export const CONVOY_REACH = 300;
+/** In a defend a wingman's post is this far off the station (out past its radius)… */
+export const STATION_POST = 60;
+/** …and it engages only an enemy this close to the station's middle: inside its turrets' cover, about. */
+export const STATION_GUARD = 320;
+
+/** Whether enemy `e` comes at the wing's charge (see homeOf): within CONVOY_GUARD of a convoy freighter or STATION_GUARD of a station. */
+const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.distanceTo(e.flight.position) <= STATION_GUARD)
+  || sim.freighters.some((f) => f.alive && f.convoy !== undefined && f.flight.position.distanceTo(e.flight.position) <= CONVOY_GUARD);
 
 /**
  * Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part), and
@@ -209,8 +217,8 @@ function pickSpot(w, rng) {
 
 /**
  * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first, then hunting,
- * then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort it guards the
- * convoy instead (see convoyThink). Draws from `rng` (the wing's stream) only for spots.
+ * then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort or a defend it guards the
+ * convoy or the station instead (see guardThink). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
   if (w.side !== sim.player.side) { // a rider's, before any job of yours
@@ -222,7 +230,7 @@ export function think(w, sim, rng, dt) {
     return;
   }
   if (homeOf(sim) !== sim.player) {
-    convoyThink(w, sim);
+    guardThink(w, sim);
     return;
   }
   const m = w.mind;
@@ -262,26 +270,26 @@ function turnedThink(w, sim) {
 }
 
 /**
- * A wingman's mind in an escort, every step, in place of its hunting: it holds a close station on the convoy (its
- * favourite spot, CONVOY_STATION off the convoy's lead, see homeOf and spotPoint) and engages only what comes at the
- * convoy near it: the fair enemy nearest it within CONVOY_REACH of it and CONVOY_GUARD of a convoy freighter. It
- * drops its fight once that enemy leaves the convoy, so it never roams off after one.
+ * A wingman's mind in an escort or a defend, every step, in place of its hunting: it holds a close station on its
+ * charge (its favourite spot, CONVOY_STATION off the convoy's lead or STATION_POST off the station, see homeOf and
+ * spotPoint) and engages only what comes at the charge near it: the fair enemy nearest it within CONVOY_REACH of it
+ * and at the charge (see atCharge). It drops its fight once that enemy leaves the charge, so it never roams off after one.
  */
-function convoyThink(w, sim) {
+function guardThink(w, sim) {
   const m = w.mind;
   let foe = null, bestD = Infinity;
   for (const e of sim.enemies) {
     if (!huntable(w, e, sim)) continue;
     const d = e.flight.position.distanceTo(w.flight.position);
     if (d > CONVOY_REACH || d >= bestD) continue;
-    if (sim.freighters.some((f) => f.alive && f.convoy !== undefined && f.flight.position.distanceTo(e.flight.position) <= CONVOY_GUARD)) [foe, bestD] = [e, d];
+    if (atCharge(sim, e)) [foe, bestD] = [e, d];
   }
   if (foe !== m.foe) m.pass = 0;
   m.foe = foe;
   m.doing = foe ? 'hunt' : 'escort';
   if (foe) return;
   m.spot = w.temper.spot;
-  m.range = CONVOY_STATION;
+  m.range = homeOf(sim) === sim.station ? STATION_POST : CONVOY_STATION;
   m.linger = Infinity;
 }
 
@@ -344,13 +352,14 @@ function keepApart(w, sim, out) {
 
 /**
  * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
- * by its radius; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
+ * by its radius; a defend's station by its hull's reach; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
  * and each part a ship is pushed out of too (a ringfort's ring or a prism's shard by its hull, a leviathan's coil by
  * its radius). Empty with none.
  */
 export function bulk(sim) {
   _bulk.length = 0;
   for (const fr of sim.freighters) if (fr.alive) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
+  if (sim.station?.alive) _bulk.push({ pos: sim.station.flight.position, radius: sim.station.hull.reach });
   const b = sim.boss;
   if (!b?.alive) return _bulk;
   if (bodily(b)) _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius });

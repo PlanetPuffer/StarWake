@@ -12,6 +12,7 @@
 // is off the route for now (BLOOM_SPACE): its slot is open space, and only its borders are met. Unaligned you hold no
 // territory, and the two rivals are the two playable sides.
 import { SIDE_IDS } from './sides.js';
+import { objectiveSlot } from './objectives.js';
 
 /** A solo sector's map: its slots and their odds, the same along the whole run and wherever the war's line stands. */
 export const TERRITORY_MAP = Object.freeze([['rival1', 5 / 14], ['rival2', 3 / 14], ['border', 3 / 14], ['open', 3 / 14]]);
@@ -82,13 +83,25 @@ export function fillTerritory(slot, side, attacker, { bloom = true, bloomSpace =
 
 /**
  * Who holds sector `sector` of mix `mix` (see sectormix.js) for a pilot flying for `side`, from `rng` (see
- * fillTerritory): a squadron's defence your space, its attack rival 1's, any other sector's its slot on the map (a
- * border's rival 1's before BORDER_FROM; the Bloom's open space before BLOOM_FROM). Always the same two draws, the slot
- * and your space's attacker (one of your playable rivals), so one card's never shift another's.
+ * fillTerritory): drawSlot's two draws, placed by territoryFor. Always the same two draws, so one card's never shift
+ * another's.
  */
-export function drawTerritory(rng, side, sector, mix) {
+export const drawTerritory = (rng, side, sector, mix) => territoryFor(drawSlot(rng, side), side, sector, mix);
+
+/** A territory's two draws from `rng` for a pilot flying for `side`: the map's slot and your space's attacker (one of your playable rivals). */
+export function drawSlot(rng, side) {
   const drawn = slotAt(rng.next());
-  const attacker = rng.pick(SIDE_IDS.filter((id) => id !== side));
-  const slot = mix.kind === 'squadron' ? (mix.role === 'defence' ? 'yours' : 'rival1') : drawn === 'border' && sector < BORDER_FROM ? 'rival1' : drawn;
+  return { drawn, attacker: rng.pick(SIDE_IDS.filter((id) => id !== side)) };
+}
+
+/**
+ * The territory a `draw` (see drawSlot) places sector `sector` of mix `mix` in: a squadron's defence your space, its
+ * attack rival 1's, an objective that names its slot that one (a defend's your space, see objectives.js
+ * objectiveSlot), any other sector's its slot on the map (a border's rival 1's before BORDER_FROM; the Bloom's open
+ * space before BLOOM_FROM). Draws nothing, so a card turned from one mix to another is placed again from the same draw.
+ */
+export function territoryFor({ drawn, attacker }, side, sector, mix) {
+  const placed = mix.kind === 'squadron' ? (mix.role === 'defence' ? 'yours' : 'rival1') : objectiveSlot(mix);
+  const slot = placed ?? (drawn === 'border' && sector < BORDER_FROM ? 'rival1' : drawn);
   return fillTerritory(slot, side, attacker, { bloom: sector >= BLOOM_FROM });
 }

@@ -12,7 +12,7 @@ import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/s
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, cost, defendWaves, escortWaves, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -432,6 +432,51 @@ for (const side of SIDE_IDS) {
           const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
           assert.ok(of[s - 1].maxed.attrition / before <= stepBand(false), `sector ${s}: a wall from ${escortName(solo)} (${((of[s - 1].maxed.attrition / before - 1) * 100).toFixed(1)}%)`);
         }
+      });
+    }
+  }
+}
+
+// A defend (the objective sectors design, "Defend"; see curvekit.js defendWaves) is met by a side pilot only, in its
+// own space, from OBJECTIVE_FROM, always with the wing its card brings (OBJECTIVES.defend: wingOdds 1, a wing of two,
+// or one elite in its place as anywhere; the model averages the two). For each, every band holds over every
+// sector (its attacks as the waves' work, no boss; defend into defend a step of the same kind), and the steps into one
+// from a sector of your space the sector before (a squadron's defence, of the fewest wingmen or the most: your space
+// has no solo sector) are steps between kinds.
+const defend = (wing) => Object.freeze({ kind: 'defend', wing });
+const defendsOf = (side) => (side ? [heldBy(side, 'yours', defend(OBJECTIVES.defend.wing))] : []);
+const defendName = (held) => `your space against the ${SIDES[held.territory.sides[0]].short}${held.mix.wing ? ` (${held.mix.wing} wingmen)` : ''}`;
+
+test('a defend is met by a side pilot only, in its own space (see objectives.js)', () => {
+  assert.deepEqual(defendsOf(null), []);
+  for (const side of SIDE_IDS) {
+    for (const held of defendsOf(side)) assert.ok(OBJECTIVES.defend.found(held.territory), defendName(held));
+    for (const slot of ['rival1', 'border', 'open']) assert.ok(!OBJECTIVES.defend.found(heldBy(side, slot, SOLO).territory), slot);
+  }
+});
+
+for (const side of SIDE_IDS) {
+  for (const held of defendsOf(side)) {
+    for (const rank of RANK_STEPS) {
+      const lift = rankPerks(rank).allyElites;
+      test(`the bands hold over a defend flying for the ${SIDES[side].short} in ${defendName(held)}${ranked(lift, rank)}`, (t) => {
+        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+        const of = sectors.map((s) => {
+          const waves = defendWaves(s, { held, side, lift });
+          return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
+        });
+        const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
+        t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        holdsBands(of, g);
+        let worst = 0;
+        for (const before of [2, 4].map((wing) => ({ ...held, mix: squad('defence', wing) }))) {
+          for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
+            const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: before, lift }), boss: 0 }).attrition;
+            worst = Math.max(worst, step);
+            assert.ok(step <= stepBand(false), `sector ${s}: a wall from ${named(before)} (${((step - 1) * 100).toFixed(1)}%)`);
+          }
+        }
+        t.diagnostic(`the worst step in from your space: ${worst.toFixed(3)}×`);
       });
     }
   }

@@ -93,6 +93,28 @@ All notable changes to Starwake are recorded here. The format follows
   marker, a roster line with its share of the route flown and a radar square
   in your side's colour; attacks say where they come from. Debug: Shift+O
   rebuilds the sector as an escort, then with its wing, then plain.
+- **Defend sectors, the second objective sector.** Flying for a side, from
+  sector 3 a route card can read `YOUR SPACE · DEFEND`, `2 WINGMEN GUARD THE
+  STATION` and `THE STATION · N CREDITS AT STAKE`. A station of your side
+  stands in the sector (the Compact's a ringed hub on docking spines and solar
+  wings, the Hegemony's a terraced keep with blockhouses), its light turrets
+  covering the space near it. The rival attacks it in waves for 2:30, coming
+  for the station and for you; there are no waves of the field's and no boss.
+  The first attack comes only 12 seconds in, from ahead of you. Hold it until
+  the timer runs out and the defend is won: once the attackers still out are
+  down the sector clears with a share of a boss-sized bonus by what of the
+  station stands (in thirds: all of it, two thirds, a third), and one extra
+  standing. Lose it and the HUD says STATION LOST: the attackers stay until
+  destroyed, there is no bonus, and the sector's kill pay is halved (never
+  below nothing). It always brings a wing of two (or an elite), who keep near
+  the station and engage only what comes at it. A held defend counts for the
+  war as a front line held, which moves nothing; a lost one as a front line
+  lost. About one sector in twenty-five is a defend, never two objectives
+  running. The HUD line shows the time left and the station's health, and the
+  station warns at half and a quarter; it has a marker, a hull bar, a radar
+  square and a roster line with its seconds. You cannot land on it, and your
+  shots pass through it. Debug: Shift+O now goes escort, escort with a wing,
+  defend, then plain.
 
 - **The fleet battle, for now behind a debug key.** Flying for a side, Shift+X
   rebuilds the sector as a fleet battle against a rival (and again back to a

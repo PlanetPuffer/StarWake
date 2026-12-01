@@ -7,6 +7,7 @@ import { createRun, routeCards } from '../src/sim/run.js';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { CAPITAL_FIELD, MAX_FIELD_ROOM, SOLO, SQUADRON_FIELD, drawMix, fieldRoom, waveScale } from '../src/sim/sectormix.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
+import { isObjective } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS, capitalOf, yourCapital } from '../src/sim/yourcapital.js';
 import { cardLines } from '../src/ui/routemodel.js';
 import { squadronNote } from '../src/ui/hud.js';
@@ -65,8 +66,8 @@ test("the capital's draw moves nothing else on a card: its mix is the sector mix
     const mixes = createRng(hashSeed(run.seed, 'sector mix', 7, run.route.join('.')));
     for (const card of routeCards(run)) {
       const { capital, ...rest } = card.mix, drawn = drawMix(mixes, 'compact', 7, 0);
-      // An escort the card rules turn away (see objectives.js objectiveCard and run.js) falls back to solo.
-      assert.deepEqual(rest, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn);
+      // An objective the card rules turn away (see objectives.js objectiveCard and run.js) falls back to solo.
+      assert.deepEqual(rest, isObjective(drawn) && card.mix === SOLO ? SOLO : drawn);
       if (capital === undefined) continue;
       assert.equal(capital, 'meridian');
     }

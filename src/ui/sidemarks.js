@@ -43,7 +43,7 @@ export function markOf(ship, sim) {
 /**
  * The sides present in `sim` as a mask of MARK_ORDER bits: each side with a live ship anywhere in the sector wearing
  * its mark (see markOf; a hidden one only while a scan runs), your side's by your wingmen (each by its own side: one a
- * rider has turned wears the Bloom's) and the freighter (not by you alone). None while your ship is destroyed. Cheap and allocation-free, for each frame.
+ * rider has turned wears the Bloom's), the freighter and a defend's station (not by you alone). None while your ship is destroyed. Cheap and allocation-free, for each frame.
  */
 export function sidesPresent(sim) {
   if (!sim.player.alive) return 0;
@@ -55,7 +55,7 @@ export function sidesPresent(sim) {
     if (m) mask |= MARK_BIT.get(m);
   }
   for (const w of sim.wing) if (w.alive) mask |= MARK_BIT.get(markOf(w, sim)); // yours, or the Bloom's once a rider turns it
-  if (sim.freighters.some((f) => f.alive)) mask |= BIT.ally;
+  if (sim.freighters.some((f) => f.alive) || sim.station?.alive) mask |= BIT.ally;
   return mask;
 }
 

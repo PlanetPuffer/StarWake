@@ -1,12 +1,12 @@
 // Objective sectors (docs/superpowers/specs/2026-11-26-objective-sectors-design.md): sectors whose goal is not "the
 // waves, then the boss". The frame every kind shares, pure: which cards may hold one, what is at stake, how a sector
 // settles once its objective is won or lost, and what it counts for in the war. Each kind's own rules are its module's
-// (escort.js); its numbers that the sector mix and the war read are its entry in OBJECTIVES.
+// (escort.js, defend.js); its numbers that the sector mix and the war read are its entry in OBJECTIVES.
 //
 // A kind claims its part of the sector mix's special share by its entry here and one line in sectormix.js
 // SPECIAL_KINDS (`[id, share, wingOdds, wing]`): its cards are drawn from the odds solo held for it, its mix `{ kind, wing }`.
-// Defend and intercept (the next two PRs) add theirs the same way; with escort's 0.06 the three objectives would take
-// 0.18 of a run, leaving 0.12 of the special share for capital raids and fleet battles.
+// Intercept (the next PR) adds its own the same way; with escort's and defend's 0.06 each the three objectives would
+// take 0.18 of a run, leaving 0.12 of the special share for capital raids and fleet battles.
 import { SIDE_IDS } from './sides.js';
 import { objectivePay } from './bosspay.js';
 
@@ -24,6 +24,8 @@ export const DEDUCTION = 0.5;
  *   of space sizes its own: rogues attack in open space, the rival's own forces in its space, and their fire differs.
  *   Both playable sides alike;
  * - `wingField`, the room a wing adds to the field when its card brings one, whatever its count and space;
+ * - `slot`, the map slot its card is placed in whatever the map draws (`yours`: your space, as a squadron's defence),
+ *   absent for a kind drawn from the map like a solo sector;
  * - `found(territory)`, where it may be;
  * - `won` and `lost`, the war tally's mover it counts for once its sector is cleared (null: nothing; see campaign.js).
  */
@@ -38,7 +40,22 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open' || (t.kind === 'rival' && SIDE_IDS.includes(t.sides[0])),
     won: 'rivalCleared', lost: null,
   }),
+  // Defend (defend.js): a station of your side's in your own space, held for a set time against the rival named on
+  // the card. Its card is placed in your space (`slot`) as a squadron's defence is, and as a front-line sector it
+  // always brings a wing, capped so allies never win it for you (see the objective sectors design, "Built: PR 2").
+  // Won, a front line held, which moves nothing (as a squadron's defence held); lost, a front line lost.
+  defend: Object.freeze({
+    share: 0.06, wingOdds: 1, wing: 2,
+    sizing: Object.freeze({ yours: Object.freeze({ weight: 0.93, field: 1 }) }),
+    wingField: 1,
+    slot: 'yours',
+    found: (t) => t.kind === 'yours',
+    won: null, lost: 'frontLost',
+  }),
 });
+
+/** The map slot a card of `mix`'s kind is placed in whatever the map draws (an objective's `slot`; see territory.js drawTerritory), or null. */
+export const objectiveSlot = (mix) => (isObjective(mix) ? OBJECTIVES[mix.kind].slot ?? null : null);
 
 /** How an objective of `mix`'s kind is sized in `territory` (see OBJECTIVES `sizing`): `{ weight, field }`, or null. */
 export const objectiveSizing = (mix, territory) => (isObjective(mix) ? OBJECTIVES[mix.kind].sizing[territory?.kind] ?? null : null);
@@ -61,7 +78,7 @@ export const objectiveBonus = (s) => objectivePay(s);
 
 /**
  * How an objective sector settles as it clears, in score (credits are the score ÷ 10): `saved` of `total` (an escort's
- * freighters through) is `won` with any, and pays that share of the bonus, all of it at the clear (there is no kill or
+ * freighters through; a defend's station's health in thirds, see defend.js stationSaved) is `won` with any, and pays that share of the bonus, all of it at the clear (there is no kill or
  * part to pay the rest); the lost share takes that share of DEDUCTION off `kills`, the score the sector's kills earned,
  * so never more than they did.
  */

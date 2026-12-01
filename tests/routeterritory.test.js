@@ -2,6 +2,7 @@
 // route on a stream of its own (a squadron's attack or defence deciding it, see sectormix.js), and the run carries it
 // into the sector.
 import { test } from 'node:test';
+import { isObjective } from '../src/sim/objectives.js';
 import assert from 'node:assert/strict';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { advanceRun, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -25,7 +26,9 @@ test("the territory and the mix change nothing else on the card, but that a plan
     const cards = [null, 'compact', 'hegemony'].map((side) => routeCards({ ...createRun(seed, [], 'wayfarer', side), sector: 6 }));
     // A card's biome is compared only where no side's card has the Bloom in it (there it is the alien world: see bloomspace.test.js).
     const bloom = cards[0].map((_, i) => cards.some((c) => bloomIn(c[i].territory)));
-    const strip = (c) => c.map(({ territory, mix, biome, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome }));
+    // Nor its twist where a side's card holds an objective, which never has one (see run.js keepObjectives).
+    const objective = cards[0].map((_, i) => cards.some((c) => isObjective(c[i].mix)));
+    const strip = (c) => c.map(({ territory, mix, biome, twist, ...rest }, i) => ({ ...rest, biome: bloom[i] ? null : biome, twist: objective[i] ? null : twist }));
     assert.deepEqual(strip(cards[1]), strip(cards[0]));
     assert.deepEqual(strip(cards[2]), strip(cards[0]));
   }

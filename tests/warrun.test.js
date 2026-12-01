@@ -1,6 +1,7 @@
 // The war in a run (the war design, §1): a run reads the front line as it stood at launch, tallies what it does, and
 // moves the line once, when it is banked.
 import { test } from 'node:test';
+import { isObjective } from '../src/sim/objectives.js';
 import assert from 'node:assert/strict';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { advanceRun, createRun, endRun, mergeSummary, routeCards, warReport } from '../src/sim/run.js';
@@ -53,8 +54,9 @@ test("each card's mix is drawn from the run's line, and its territory from the m
     const mixes = createRng(hashSeed(9, 'sector mix', 4, '1.0')), stream = createRng(hashSeed(9, 'territory', 4, '1.0'));
     for (const card of routeCards(later)) {
       const drawn = drawMix(mixes, 'hegemony', 4, line), { capital, ...mix } = card.mix; // your capital beside it, on a stream of its own (see yourcapital.test.js)
-      assert.deepEqual(mix, drawn.kind === 'escort' && card.mix === SOLO ? SOLO : drawn, 'an escort the card rules drop is solo');
-      assert.deepEqual(card.territory, drawTerritory(stream, 'hegemony', 4, drawn));
+      const dropped = isObjective(drawn) && card.mix === SOLO; // an objective the card rules drop is solo, in the slot the map drew (see run.js keepObjectives)
+      assert.deepEqual(mix, dropped ? SOLO : drawn, 'an objective the card rules drop is solo');
+      assert.deepEqual(card.territory, drawTerritory(stream, 'hegemony', 4, dropped ? SOLO : drawn));
     }
   }
   const strip = (line) => routeCards({ ...createRun(4, [], 'wayfarer', 'compact', {}, line), sector: 5 }).map(({ territory, mix, ...rest }) => rest);

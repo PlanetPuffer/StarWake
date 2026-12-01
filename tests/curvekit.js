@@ -16,6 +16,7 @@ import {
   STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_GUARD, QUARRY_ROLES, QUARRY_YOU, PREY_YOU, REAVER_ESCORTS, RIDER_YOU,
 } from '../src/sim/ai.js';
 import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
+import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
@@ -520,14 +521,16 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
 /**
  * The model of planned waves, as sectorWaves gives it, over `plans` (each `{ env, waves }`, a plan's waves of groups in
  * its environment) for sector `s` held by `territory` with `mix`'s field room, `wingmen` beside you (`lift`, your
- * rank's to their elite odds, `regulars` whether your capital launches them as regulars) and `convoy`, an escort's
- * freighters beside you: then each wingman, on guard, counts as 1 / QUARRY_GUARD of a ship beside you, as pickQuarry
- * weighs it (see onYou). With your side's capital in `mix`, its cover too (see sectorWaves).
+ * rank's to their elite odds, `regulars` whether your capital launches them as regulars) and `charge`, the ships of
+ * your side's the wing guards beside you (an escort's freighters, a defend's station): with one, each wingman, on
+ * guard, counts as 1 / QUARRY_GUARD of a ship beside you, as pickQuarry weighs it (see onYou). With your side's capital
+ * in `mix`, its cover too (see sectorWaves); with `station`, the side whose defend's station stands, its turrets' as
+ * the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that side's kind by the work it has).
  */
-function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, convoy = 0, woken = false }) {
-  const home = capitalOf(mix), coverKind = home ? fireKind(CAPITAL_PLANS[home].side, 'pdturret') : null;
+function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, charge = 0, station = null, woken = false }) {
+  const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
   const raiders = raiderSide(territory), squad = squadronWing(s, wingmen, lift, regulars && home !== null), wing = squad.wingmen * WING_PRESENCE;
-  const beside = convoy > 0 ? wing / QUARRY_GUARD + convoy : wing;
+  const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
   const field = MAX_ENEMIES + fieldRoom(territory, mix);
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0, covered = 0, lost = 0, claims = 0, risen = 0;
@@ -547,7 +550,7 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
         const c = groupCost(g, kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)), env });
         ridden += c.ridden;
         if (wing > 0) energy += groupCost(g, 'energy', { raiders, env }).soak;
-        if (home) covered += groupCost(g, coverKind, { raiders, env }).soak;
+        if (coverKind) covered += groupCost(g, coverKind, { raiders, env }).soak;
         work += c.soak;
         threat += c.threat;
         bolts += c.bolts;
@@ -563,7 +566,7 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
   const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) * (home ? HOME_WING[home] : 1) : 0;
-  const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : 0;
+  const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered) : 0;
   return {
     waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, coverDps, sparesBoss: home !== null, field,
     plans: plans.length, gunLoss: lost / soaked, claims: claims / plans.length, risen: risen / plans.length,
@@ -630,7 +633,40 @@ export function escortWaves(s, { kind = STOCK.kind, held, lift = 0 }) {
   for (let seed = 0; seed < ENVIRONMENTS.length * SEEDS; seed++) {
     plans.push({ env: null, waves: planEscort(createRng(seed).fork('convoy'), s, { territory, mix }).attacks.map((a) => a.groups) });
   }
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, convoy: CONVOY_SIZE * CONVOY_PRESENCE });
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, charge: CONVOY_SIZE * CONVOY_PRESENCE });
+}
+
+// A defend (the objective sectors design, "Defend"; see defend.js): no waves and no boss, but the holder's attacks on
+// your side's station, each a wave of the sector's raiders with no field's creatures; the station beside you, drawing
+// the quarry roles off you as any ship of your side does (the wing on guard less, see ai.js QUARRY_GUARD), its turrets
+// firing as your capital's cover does, and the wing's fire as a squadron's.
+
+/**
+ * The station, as the model takes it, measured in the sim (a defend with no wing, both playable sides, sectors 4, 8
+ * and 12, five seeds each, the timer's whole run, the pilot holding still beside it and not firing, the station kept
+ * standing): its turrets land STATION_LANDED of their TURRET_DAMAGE bolts a second on the attackers, by design (the
+ * Compact's station has six turrets, the Hegemony's eight: 0.78 to 1.17 and 1.25 to 1.83 by sector)…
+ */
+export const STATION_LANDED = Object.freeze({ compact: 1.03, hegemony: 1.6 });
+/**
+ * …and it draws the quarry roles off you as this many ships beside you would, as the model's share reads it (see
+ * onYou): measured the same way, of the attackers that take a quarry a quarter to two fifths go for the station (it
+ * counts at ai.js QUARRY_STATION, to its hull), 0.51 to 1.28 ships by sector and side.
+ */
+export const STATION_BESIDE = 0.75;
+
+/**
+ * A defend sector `s` `held` (`{ territory, mix }`, its mix a defend's, in your space) by a pilot flying for `side`,
+ * as sectorWaves has a sector's waves: its attacks over as many seeds as sectorWaves plans (the `station` fork, as the
+ * world plans it), with the station beside you and its turrets firing, and the defend's wing, if its card brought one.
+ */
+export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0 }) {
+  const { territory, mix } = held;
+  const plans = [];
+  for (let seed = 0; seed < ENVIRONMENTS.length * SEEDS; seed++) {
+    plans.push({ env: null, waves: planDefend(createRng(seed).fork('station'), s, { territory, mix }).attacks.map((a) => a.groups) });
+  }
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: wingOf(mix), lift, charge: STATION_BESIDE, station: side });
 }
 
 // A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): a rival's space with

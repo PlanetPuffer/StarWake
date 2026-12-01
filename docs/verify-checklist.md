@@ -55,6 +55,20 @@ Shift+' a Reaver.
 - [ ] An escort's route card: `HEGEMONY SPACE · ESCORT` (or `OPEN SPACE · ROGUES · ESCORT`), `2 WINGMEN GUARD THE
       CONVOY` when it brings one, and `3 FREIGHTERS · N CREDITS AT STAKE` in the boss's place, with their icons and
       colours (the convoy's in the ally azure, the stake's in the gate's colour).
+- [ ] A defend (Shift+O flying for a side, the third press; again for a plain sector): the station in your side's look
+      (the Compact's ring-and-spine station, the Hegemony's terraced keep: does each read clearly as a station and not
+      a ship, at high and low quality?), you starting beside it facing out; the arrival line `DEFEND · HOLD THE
+      STATION 2:30 · 2 WINGMEN GUARD IT`; the HUD line `DEFEND · m:ss · STATION n%` counting down; the station's box,
+      hull bar, edge arrow and radar square, and the roster's `STATION` line with its seconds; the first attack
+      coming only 12 s in, from ahead; each `ATTACK n/N · ON THE STATION`, the attackers jumping in round it and
+      going for it and for you; its turrets' bolts (drawn and heard as your capital's cover); `STATION AT 50%` and
+      `25%`; `STATION HELD · CLEAR THE ATTACKERS` as the timer runs out, and the clear's `STATION HELD · … · +N` (with
+      `n/3 STANDING` when hurt); letting it fall, its break-up, `STATION LOST · …` and the clear's `STATION LOST · … ·
+      −N`. Flying into it pushes you out; you cannot land on it. Do its two wingmen keep near it and only engage what
+      comes at it? Does 2:30 feel right, and the station's health (does it fall without you, hold with you)? Frame rate
+      round the station with an attack out.
+- [ ] A defend's route card: `YOUR SPACE · DEFEND`, `2 WINGMEN GUARD THE STATION`, `THE STATION · N CREDITS AT STAKE`
+      (its icon is still the convoy's vee: see docs/backlog.md).
 
 ## The war
 
