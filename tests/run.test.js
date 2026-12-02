@@ -5,6 +5,7 @@ import {
   WAVE_WEIGHT, foldLeg, restartSector, sectorOptions, curveOf, curveAfter,
 } from '../src/sim/run.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
+import { fillTerritory } from '../src/sim/territory.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
@@ -390,6 +391,27 @@ test('a sector behind the route on the curve is built at its curve: its waves an
   assert.deepEqual(behind.difficulty, difficulty(8));
   assert.deepEqual(behind.waves, level.waves, 'the waves are sector 8’s');
   assert.notDeepEqual(createSim(sectorOptions({ ...run, curveLag: 0 })).difficulty, behind.difficulty);
+  // An objective's plan and a squadron's wing follow the curve too.
+  const rival = fillTerritory('rival1', 'compact', 'hegemony');
+  const escort = { ...run, mix: { kind: 'escort', wing: 0 }, territory: rival, twist: null };
+  const plan = (r) => JSON.stringify(createSim(sectorOptions(r)).mission);
+  assert.equal(plan(escort), plan({ ...escort, sector: 8, curveLag: 0 }), 'an escort is planned at sector 8');
+  assert.notEqual(plan(escort), plan({ ...escort, curveLag: 0 }));
+  // The wing's elite odds grow with the sector to a cap (wing.js eliteOdds), so the wing is compared early, where they differ.
+  const wing = (r) => {
+    const sim = createSim(sectorOptions(r));
+    for (let i = 0; i < Math.round(3 / DT); i++) sim.step(DT, controls(sim));
+    assert.ok(sim.wing.length > 0, 'the wing is out');
+    return sim.wing.map((w) => [w.shipId, w.kit?.plan ?? null]);
+  };
+  let told = 0;
+  for (let seed = 1; seed <= 80; seed++) { // elite odds 5% apart a sector: a few seeds tell them
+    const squadron = { ...createRun(seed, [], 'wayfarer', 'compact'), sector: 4, curveLag: 1, mix: { kind: 'squadron', role: 'attack', wing: 3 }, territory: rival, twist: null };
+    const lagged = wing(squadron);
+    assert.deepEqual(lagged, wing({ ...squadron, sector: 3, curveLag: 0 }), `seed ${seed}: the wing is sector 3's`);
+    if (JSON.stringify(lagged) !== JSON.stringify(wing({ ...squadron, curveLag: 0 }))) told++;
+  }
+  assert.ok(told > 0, 'no seed whose wing tells sector 3 from 4');
 });
 
 test('the route after a battle draws from the curve’s boss pool and opens no capital raid before CAPITAL_RAID_FROM on the curve', () => {

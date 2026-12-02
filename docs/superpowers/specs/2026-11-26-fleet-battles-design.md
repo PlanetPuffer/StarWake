@@ -612,6 +612,16 @@ The fix for PR 4's open breach (a step between kinds over a battle, 28.3% agains
   side and the escort and defend steps, within `stepBand(false)`, and one kind within `stepBand(true)`. The worst
   between kinds was 28.3% and is 22.3% (a Hegemony pilot's squadron defence of four into a defend, either side of a
   battle at 7); one kind was 17.7% and is 7.4%.
+- **Review.** An independent review found no bugs. Fixed from it: `createSim`'s doc still said the waves came from
+  the number; most moved consumers had no test (a sim behind the route now matches its curve's escort plan and, at
+  sectors 3 and 4 where the wing's elite odds still differ, its wing); the CHANGELOG called the curve "the battle's
+  sector number"; a long doc line; the lag written directly (`curveLag + 1` over a battle); the roadmap row; the two
+  notes below. Not every moved consumer has its own test (seating, distress, surface sites, lone hostiles, a raid's
+  complement): each reads the same `curve` local or `sim.curve`, which the tests above pin.
+- **Semver:** patch (a fix to PR 4's balance breach; nothing new, no save or config shape broken).
 - **What a player notices.** The sector after a battle is a little easier than it was (one sector's growth above the
   one before it, not two), and its boss and any capital raid come from one sector earlier's pool. Its number, pay and
-  the war count as before.
+  the war count as before. A later battle is itself built at its place on the curve (its scaling and its fighters'),
+  one sector lower for each battle before it, as any sector is; the battle tests build at an explicit number.
+  The Encounters' "from sector N" (the ironmaw, raids, the Reaver) is now the earliest shown sector, met a sector
+  later for each battle flown before it.

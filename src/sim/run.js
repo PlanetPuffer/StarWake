@@ -69,8 +69,8 @@ const SOLO_AT = Symbol('solo territory');
  * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss, drawn from the pool of the next sector's place on the curve (see curveAfter: a
- * fleet battle holds the curve), as a capital raid's opening is; the rest goes by the sector number. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
- * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
+ * fleet battle holds the curve), as a capital raid's opening is; the rest goes by the sector number. From PLANET_FROM
+ * each card is a planet sector with PLANET_ODDS, never after a planet sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
  * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `mix` (solo or a squadron's attack or defence, see sectormix.js) and `territory` (who holds it,
@@ -682,7 +682,7 @@ export function advanceRun(run, sim, card) {
     leg: 'space',
     carry: null,
     sector: run.sector + 1,
-    curveLag: run.sector + 1 - curveAfter(run),
+    curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
     sectorSeed: card.sectorSeed,
     environment: sim.plan.environment,
     score: sim.score,

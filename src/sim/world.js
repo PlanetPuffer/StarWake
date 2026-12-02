@@ -576,10 +576,10 @@ export function spreadDirection(dir, degrees, rng, out) {
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the scene's
  * ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see progress.js
  * shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight numbers, hull and
- * shield without touching the tuning itself. `sector` (`{ number, boss, hull, score, slot }`, see run.js) makes this
- * a sector of a run: its waves come from the number, it ends with `boss`, and the hull, selected secondary and
- * consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last sector. Without one
- * nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
+ * shield without touching the tuning itself. `sector` (`{ number, curve, boss, hull, score, slot }`, see run.js) makes
+ * this a sector of a run: its waves come from its curve (see below), it ends with `boss`, and the hull, selected
+ * secondary and consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last
+ * sector. Without one nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
  * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield
  * (`sim.terrain`) in place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
  *
