@@ -68,8 +68,9 @@ const SOLO_AT = Symbol('solo territory');
  * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
  * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
- * flown's, and none has its boss. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
- * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
+ * flown's, and none has its boss, drawn from the pool of the next sector's place on the curve (see curveAfter: a
+ * fleet battle holds the curve), as a capital raid's opening is; the rest goes by the sector number. From PLANET_FROM
+ * each card is a planet sector with PLANET_ODDS, never after a planet sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
  * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `mix` (solo or a squadron's attack or defence, see sectormix.js) and `territory` (who holds it,
@@ -97,7 +98,8 @@ export function routeCards(run, perks = NO_PERKS) {
   const planets = Array.from({ length: count }, () => allowed && rng.chance(PLANET_ODDS));
   const due = allowed && k - 1 - Math.max(run.lastPlanet, PLANET_FROM - 1) >= PLANET_DUE;
   if (due && !planets.includes(true)) planets[rng.int(0, count - 1)] = true;
-  const bosses = bossPool(k).filter((b) => b !== run.boss);
+  const level = curveAfter(run); // the next sector's place on the curve, which its boss and a capital raid's opening go by
+  const bosses = bossPool(level).filter((b) => b !== run.boss);
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
   const territories = createRng(hashSeed(run.seed, 'territory', k, route));
   const mixes = createRng(hashSeed(run.seed, 'sector mix', k, route));
@@ -113,7 +115,7 @@ export function routeCards(run, perks = NO_PERKS) {
     const drawnMix = isBattle(mixed) && !fight ? SOLO : mixed;
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
     const draw = drawSlot(territories, run.side), territory = territoryFor(draw, run.side, k, mix);
-    const capital = raidCard(raids, { k, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
+    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
@@ -582,7 +584,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
-    seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
+    seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
@@ -620,6 +622,18 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     war: { line, ...NO_TALLY, pilots: cast, squadron, met: {} }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, and what became of both
   });
 }
+
+/**
+ * The run's sector's place on the difficulty curve: its sector number less `run.curveLag`, the fleet battles flown
+ * before it, since the curve does not advance over a battle (the fleet battles design, "Built: the curve over a
+ * battle"). What a sector is built from follows it (its waves, scaling, boss pool and the like: see sectorOptions);
+ * what a player counts by follows the route's `run.sector` (the number shown, the route's draws, pay, the war). A run
+ * made before the lag was kept has none.
+ */
+export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
+
+/** The curve place of the sector after the run's: a sector up, or the same after a fleet battle (it flies no waves and no boss). */
+export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
 const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war'];
@@ -668,6 +682,7 @@ export function advanceRun(run, sim, card) {
     leg: 'space',
     carry: null,
     sector: run.sector + 1,
+    curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
     sectorSeed: card.sectorSeed,
     environment: sim.plan.environment,
     score: sim.score,
@@ -758,7 +773,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   return {
     seed,
     sector: {
-      number: run.sector, boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
+      number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital, battle: run.battle,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),

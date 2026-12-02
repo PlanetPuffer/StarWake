@@ -176,6 +176,8 @@ Shift+' a Reaver.
       the outside shot frame the capital well for both the Meridian and the Bastion?
 - [ ] Winning: BATTLE WON · SECTOR CLEAR with the credits, and · YOU FINISHED IT when you finished the core yourself;
       the standing and mastery after the run; the Encounters tab's side page saying "Fleet battles won against the …".
+- [ ] The sector after a fleet battle (fly one from the route, then warp on): it should feel one sector harder than
+      the one before the battle, not two; its SECTOR number on the HUD still counts the battle.
 - [ ] Losing (Shift+J in a battle drops your capital's bar): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, then
       WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT; the warp hole (violet, no struts, its disc throbbing)
       and its WARP HOLE marker or edge arrow; the phase line BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR

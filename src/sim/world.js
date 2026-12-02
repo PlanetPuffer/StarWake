@@ -576,10 +576,10 @@ export function spreadDirection(dir, degrees, rng, out) {
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the scene's
  * ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see progress.js
  * shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight numbers, hull and
- * shield without touching the tuning itself. `sector` (`{ number, boss, hull, score, slot }`, see run.js) makes this
- * a sector of a run: its waves come from the number, it ends with `boss`, and the hull, selected secondary and
- * consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last sector. Without one
- * nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
+ * shield without touching the tuning itself. `sector` (`{ number, curve, boss, hull, score, slot }`, see run.js) makes
+ * this a sector of a run: its waves come from its curve (see below), it ends with `boss`, and the hull, selected
+ * secondary and consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last
+ * sector. Without one nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
  * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield
  * (`sim.terrain`) in place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
  *
@@ -596,6 +596,10 @@ export function spreadDirection(dir, degrees, rng, out) {
  * at the centre as a site's pad is. Its raiders fly for `raiders`, in that side's look, as anywhere (the show stages
  * an entry's side by it).
  *
+ * `sector.number` is the run's sector number, the route's: shown, and what the sector pays by. `sector.curve` is its
+ * place on the difficulty curve (see run.js curveOf; its number when left out), what it is built and scaled by: its
+ * waves and objective plans, enemy scaling, wing, a raid's complement, distress calls, a surface's targets and fliers.
+ *
  * `sector.territory` (see territory.js) is who holds the sector: each wave group flies for the side its plan gives it
  * (see run.js planWaves). `sector.mix` (see sectormix.js) is the sector's kind: a squadron's wing flies with you from
  * its first leg, in your space or the rival's. `raiders` is the side every other raider role flies for (a boss, its
@@ -608,6 +612,7 @@ export function createSim({
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
   if (sector && bare) throw new Error('a bare sim has no sector');
+  const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
   const plan = planSector(seed, environment, {
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: bloomIn(sector?.territory ?? null),
@@ -619,8 +624,8 @@ export function createSim({
   const ground = groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
   // A city in a run has districts (see gen/districts.js) in place of sites.
-  const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: sector.number, start: { x: 0, z: 0 } }) : [];
-  const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
+  const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : [];
+  const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } }) : [];
   const pads = [...sites.map((s) => s.pad), ...districts.flatMap((d) => [d.pad, d.generator.pad])];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = surface ? createTerrain(surfacePlan, pads) : null;
@@ -782,27 +787,27 @@ export function createSim({
   const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length);
   // An escort sector (see escort.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
   const escort = sector && !terrain && stage === null && mix?.kind === 'escort'
-    ? planEscort(createRng(seed).fork('convoy'), sector.number, { territory, mix, veterans })
+    ? planEscort(createRng(seed).fork('convoy'), curve, { territory, mix, veterans })
     : null;
   const route = escort ? clearRoute(escort.heading) : null; // the convoy's line across the arena
   // A defend sector (see defend.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
-  const defend = defending ? planDefend(createRng(seed).fork('station'), sector.number, { territory, mix, veterans }) : null;
+  const defend = defending ? planDefend(createRng(seed).fork('station'), curve, { territory, mix, veterans }) : null;
   const stationAt = defend ? new Vector3() : null; // where the station stands: the arena's middle (see `kept`)
   // An intercept sector (see intercept.js): its plan, from its own stream, or null. Its attackers are its waves; it has
   // no boss. Its courier flies `courierRoute`, a line through the arena's middle clear of the bodies' heat.
   const interception = sector && !terrain && stage === null && mix?.kind === 'intercept'
-    ? planIntercept(createRng(seed).fork('courier'), sector.number, { territory, mix, veterans })
+    ? planIntercept(createRng(seed).fork('courier'), curve, { territory, mix, veterans })
     : null;
   const courierRoute = interception ? clearRoute(interception.heading, COURIER_ROUTE) : null;
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception
-    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
+    ? planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
       reaverRng: createRng(seed).fork('reaver'), veterans,
     })
     : [];
   // The named pilots the run may meet here, seated in space on their own stream (see seating.js); none on a surface.
-  const waves = sector?.pilots && !terrain ? seatPilots(createRng(seed).fork('pilots'), planned, sector.number, sector.pilots) : planned;
+  const waves = sector?.pilots && !terrain ? seatPilots(createRng(seed).fork('pilots'), planned, curve, sector.pilots) : planned;
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
@@ -818,7 +823,7 @@ export function createSim({
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
   const callable = Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
   const distress = callable
-    ? planDistress(createRng(seed).fork('distress'), sector.number, plan.environment, { planet: sector.planet === true })
+    ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
@@ -905,7 +910,8 @@ export function createSim({
     enemies: [],
     rings: [],          // the shockwaves' shells: { center, r, hits, side, source, ...its wave } (see emitWave)
     player: makeShip('player', flown.plan, flown.palette, playerParams, null, youStart, startHeading, YOURS),
-    sector: sector ? sector.number : null,
+    sector: sector ? sector.number : null, // the route's number: shown, and what the sector pays by
+    curve: sector ? curve : null, // its place on the difficulty curve: what the sector is built and scaled by
     stage, // the leg of a planet sector (space, surface, orbit), or null
     twist, // the sector's twist in play (see twists.js), or null
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
@@ -939,7 +945,7 @@ export function createSim({
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
-    difficulty: sector ? difficulty(sector.number) : NO_SCALING,
+    difficulty: sector ? difficulty(curve) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
     comboTimer: 0,      // seconds left for the next kill to raise the combo
@@ -1333,7 +1339,7 @@ export function createSim({
      */
     callDistress() {
       if (!callable || !player.alive) return null;
-      const call = planCall(createRng(seed).fork('distress debug'), sector.number, plan.environment);
+      const call = planCall(createRng(seed).fork('distress debug'), curve, plan.environment);
       return arriveDistress(call, sim.phase === 'wave' ? sim.waveIndex : null);
     },
     step,
@@ -1531,9 +1537,9 @@ export function createSim({
    * mimics). The mix is the surface's (see surfaceMix); an alien world counts as one with creatures.
    */
   function groundRoles(r) {
-    const mix = surfaceMix(sector.number, plan.environment, surface.biome, sector.territory ?? null).map(([role]) => role);
-    const kinds = targetKinds(sector.number, livingGround(surface.biome) || mix.some(isCreature)); // living ground has creatures whatever its field
-    const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
+    const mix = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null).map(([role]) => role);
+    const kinds = targetKinds(curve, livingGround(surface.biome) || mix.some(isCreature)); // living ground has creatures whatever its field
+    const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(curve / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
   }
@@ -1558,7 +1564,7 @@ export function createSim({
       m.flight.velocity.set(0, 0, 0);
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
-    const air = surfaceMix(sector.number, plan.environment, surface.biome, sector.territory ?? null).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
+    const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
@@ -2588,7 +2594,7 @@ export function createSim({
    */
   function wingArrival(count, marks = {}, elite = null, kit = null) {
     const room = wingRoom(), regulars = marks.carrier !== undefined && sim.ship.perks.squadTier === 'regular'; // a Colonel's capital launches regulars
-    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.sector ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars);
+    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.curve ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars);
     return arrive(specs.map((s) => ({ ...s, kit: kit ?? s.kit, ...marks })));
   }
 
@@ -3174,7 +3180,7 @@ export function createSim({
    * with room for its largest size, HOSTILE_RANGE from the start, all from the hostile satellites' stream.
    */
   function placeHostile() {
-    const role = sector && !terrain ? planHostile(hostileRng, sector.number, plan.environment, sector.planet === true) : null;
+    const role = sector && !terrain ? planHostile(hostileRng, curve, plan.environment, sector.planet === true) : null;
     if (!role) return;
     for (let attempt = 0; attempt < 24; attempt++) {
       const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
@@ -4562,7 +4568,7 @@ export function createSim({
     const { position, quaternion } = broadside(player.flight, RAID_AHEAD);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
-    const groups = planComplement(createRng(seed).fork('capital complement'), sim.sector ?? 1).map((g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) }));
+    const groups = planComplement(createRng(seed).fork('capital complement'), sim.curve ?? 1).map((g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) }));
     const escort = escortOf(groups);
     raid = createFleet(cap, groups.slice(escort));
     const toward = player.flight.position.clone().sub(position).normalize(), along = forwardOf(quaternion, new Vector3());
@@ -7231,7 +7237,7 @@ export function createSim({
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
     if (sim.calls) { // a standing relay calls one more group
-      queue.push(extraGroup(hostileRng, roleMix(sector.number, plan.environment), queue));
+      queue.push(extraGroup(hostileRng, roleMix(curve, plan.environment), queue));
       flashCallers();
     }
     const ambush = index === 0 && twist === 'ambush';

@@ -8,7 +8,7 @@ import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU, RIDER_YOU,
 } from '../src/sim/ai.js';
-import { RIDER_FROM, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
+import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
@@ -520,12 +520,13 @@ test('no wall into the first border: from any kind of sector before it, at most 
 
 // A fleet battle (the fleet battles design, "Built: PR 4") is outside the wave bands: it flies no waves and no boss
 // (tests/battlesim.test.js), and its own check holds it (tests/battlemodel.test.js: even unaided, won clearly but not
-// instantly by your best play). What the bands must still hold is the run around one: a battle takes a sector out of
-// the run's steps, so the sector after it steps up from the one before it two sectors' worth. Between sectors of one
-// kind that step over the battle is held to a step between kinds. Between kinds it is not held: two sectors' growth
-// and a change of kind reach about 28% (a Hegemony pilot's squadron defence of four into a defend), past the kinds
-// band at any BATTLE_FROM, so it is measured here and left to the owner (see docs/backlog.md, fleet battles PR 4).
-test('over a fleet battle, from BATTLE_FROM, the sector after it is at most a step between kinds above the one of its kind before it', (t) => {
+// instantly by your best play). What the bands must still hold is the run around one. The curve does not advance over
+// a battle (run.js curveAfter; the design's "Built: the curve over a battle"), so the sector after a battle at curve b
+// is planned at b, one sector's growth above the one before it at b − 1, and held as any neighbouring pair is: within
+// a step of one kind, and within a step between kinds from any kind a pilot can fly before it into any after.
+// A battle is at BATTLE_FROM on the curve at least: a run's first is at the route's own number, and two are never
+// running, so each later one stands a sector further up the curve than the one before it.
+test('over a fleet battle, the sector after it is at most a step above the one before it: a step of one kind, or between kinds', (t) => {
   let most = 0, across = 0, worst = '';
   for (const side of SIDE_IDS) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
     const maxed = pilot(5, 1, side), kinds = territoriesOf(side), memo = new Map();
@@ -535,28 +536,30 @@ test('over a fleet battle, from BATTLE_FROM, the sector after it is at most a st
       return memo.get(key);
     };
     const flown = (s, held) => held.territory.kind !== 'border' || s >= BORDER_FROM;
-    const between = (s, before, after, into) => {
-      const step = into / attrition(s - 2, before);
-      const label = (h) => (h.mix.kind === 'defend' ? 'a defend' : h.mix.kind === 'escort' ? `an escort in ${named({ ...h, mix: SOLO })}` : named(h));
-      if (step > across) [across, worst] = [step, `${side}, sector ${s}: ${label(before)} into ${label(after)}`];
-    };
-    for (let s = BATTLE_FROM + 1; s <= LAST; s++) {
-      for (const held of kinds) {
-        const step = attrition(s, held) / attrition(s - 2, held);
-        assert.ok(step <= stepBand(false), `${side}, sector ${s}: ${named(held)} over a battle, ${((step - 1) * 100).toFixed(1)}%`);
+    const label = (h) => (h.mix.kind === 'defend' ? 'a defend' : h.mix.kind === 'escort' ? `an escort in ${named({ ...h, mix: SOLO })}` : named(h));
+    for (let b = BATTLE_FROM; b <= LAST; b++) {
+      const s = curveAfter({ sector: b, battle: { rival: 'rival' } }), was = b - 1; // the sector after the battle, on the curve
+      const between = (before, after, into) => {
+        const step = into / attrition(was, before);
+        if (step > across) [across, worst] = [step, `${side}, battle at ${b}: ${label(before)} into ${label(after)}`];
+        assert.ok(step <= stepBand(false), `${side}, over a battle at ${b}: ${label(before)} into ${label(after)}, ${((step - 1) * 100).toFixed(1)}%`);
+      };
+      for (const held of kinds.filter((h) => flown(was, h))) {
+        const step = attrition(s, held) / attrition(was, held);
+        assert.ok(step <= stepBand(true), `${side}, over a battle at ${b}: ${named(held)}, ${((step - 1) * 100).toFixed(1)}%`);
         most = Math.max(most, step);
       }
-      for (const before of kinds.filter((h) => flown(s - 2, h))) {
-        for (const after of kinds.filter((h) => flown(s, h))) between(s, before, after, attrition(s, after));
+      for (const before of kinds.filter((h) => flown(was, h))) {
+        for (const after of kinds.filter((h) => flown(s, h))) between(before, after, attrition(s, after));
       }
-      for (const held of escortsOf(side)) between(s, { ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
+      for (const held of escortsOf(side)) between({ ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
       for (const held of defendsOf(side)) {
         const into = attrition(s, held, defendWaves(s, { held, side, lift: 0 }), 0);
-        for (const wing of [2, 4]) between(s, { ...held, mix: squad('defence', wing) }, held, into);
+        for (const wing of [2, 4]) between({ ...held, mix: squad('defence', wing) }, held, into);
       }
     }
   }
-  t.diagnostic(`the most over a battle, one kind: ${((most - 1) * 100).toFixed(1)}% up; between kinds (not held): ${((across - 1) * 100).toFixed(1)}% (${worst})`);
+  t.diagnostic(`the most over a battle, one kind: ${((most - 1) * 100).toFixed(1)}% up; between kinds: ${((across - 1) * 100).toFixed(1)}% (${worst})`);
 });
 
 test('the sectors measured are every kind each pilot can meet', () => {

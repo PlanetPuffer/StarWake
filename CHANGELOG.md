@@ -323,6 +323,12 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The sector after a fleet battle is a little easier.** A battle has no
+  waves and no boss, so the difficulty no longer climbs over one: the sector
+  after it is one sector's step above the one before the battle, not two (its
+  waves, enemies' toughness, wing and boss are those the battle's place on the
+  difficulty curve would have had). Its sector number, pay and the war still
+  count the battle.
 - **A capital raid is only ever a solo card.** A card drawn as an escort never
   holds one, as a squadron's never did.
 - **The sector mix: solo and squadron sectors.** Each route card now says
