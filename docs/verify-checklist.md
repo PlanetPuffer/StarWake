@@ -176,8 +176,16 @@ Shift+' a Reaver.
       the outside shot frame the capital well for both the Meridian and the Bastion?
 - [ ] Winning: BATTLE WON · SECTOR CLEAR with the credits, and · YOU FINISHED IT when you finished the core yourself;
       the standing and mastery after the run; the Encounters tab's side page saying "Fleet battles won against the …".
-- [ ] Losing (let your capital's bar fall): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, the gate opening and
-      the run going on, the front line moved back after the run.
+- [ ] Losing (Shift+J in a battle drops your capital's bar): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, then
+      WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT; the warp hole (violet, no struts, its disc throbbing)
+      and its WARP HOLE marker or edge arrow; the phase line BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR
+      CAPITAL; the fight going on round you (your fleet's ships fighting on, none docking, the rival's still
+      launching); your capital breaking up about 20 s later. Fly through the hole:
+      the next sector's route, no clear, the front line moved back after the run. Again, landed aboard as it falls
+      (land, then Shift+J): launched at once, CAPITAL BREAKING UP · LAUNCHED, and no bay cue on it after. Again,
+      staying: J (or breaking every turret and bay yourself) cripples the rival: BASTION (or MERIDIAN CARRIER)
+      CRIPPLED · HALF CLEAR BONUS · +N, the phase line WARP HOLE OPEN, the hole where it was. Does staying feel worth
+      it, and is half a raid's clear right?
 - [ ] Does a battle feel like the game's biggest fight with six of a side out at once (`SIDE_CAP`), and does breaking
       the rival's parts visibly move the bars?
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.

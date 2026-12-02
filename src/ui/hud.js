@@ -768,7 +768,7 @@ export function phaseLabel(sim) {
     }
     case 'boss': return 'BOSS';
     case 'raid': return 'CAPITAL RAID · CRIPPLE IT';
-    case 'battle': return 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE';
+    case 'battle': return sim.battleOver === 'lost' ? 'BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR CAPITAL' : 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE';
     case 'escort': {
       const m = sim.mission;
       if (!m.done) return `ESCORT · ${m.saved}/${m.total} THROUGH · ${Math.round(100 * m.progress)}%`;
@@ -784,7 +784,7 @@ export function phaseLabel(sim) {
       if (m.done) return `${m.won ? 'COURIER DOWN' : 'COURIER ESCAPED'} · CLEAR THE ESCORT`;
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
     }
-    case 'gate': return 'GATE OPEN';
+    case 'gate': return sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
@@ -828,10 +828,14 @@ export function clearText(ev) {
     const standing = o.saved < o.total ? ` · ${o.saved}/${o.total} STANDING` : '';
     return `STATION HELD${standing} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
   }
+  if (ev.battle === 'lost') return `${CAPITAL_NAMES[ev.role]} CRIPPLED · HALF CLEAR BONUS · +${scoreText(ev.bonus + ev.boss)}`; // your capital fallen: a sector not cleared
   const what = ev.battle === 'won' ? `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`
     : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
   return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
+
+/** The message as the way out opens (a gateOpen event): the gate, or a fleet battle's warp hole, which leaves the fight on. */
+export const gateOpenText = (ev) => (ev.hole ? 'WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT' : 'WARP GATE OPEN · FLY THROUGH IT');
 
 /** The message as a fleet battle ends (a battleOver event): lost, said plainly (a sector not cleared); won, none (its clear says it). */
 export const battleOverText = (ev) => (ev.won ? null : 'BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS');
@@ -960,8 +964,8 @@ export const signedText = (n) => `${n < 0 ? '−' : '+'}${scoreText(Math.abs(n))
 /** The combo multiplier, shown only once it is above ×1. */
 export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');
 
-/** The gate marker's label: its distance in whole units. */
-export const gateText = (distance) => `GATE ${Math.round(distance)}`;
+/** The gate marker's label: what it is (a gate, or a fleet battle's warp hole) and its distance in whole units. */
+export const gateText = (distance, hole = false) => `${hole ? 'WARP HOLE' : 'GATE'} ${Math.round(distance)}`;
 
 /** A ground target marker's label: its distance in whole units. */
 export const targetText = (distance) => `${Math.round(distance)}`;
@@ -1490,14 +1494,14 @@ export function createHud(root) {
       for (let i = scanned; i < scanMarks.length; i++) scanMarks[i].style.display = 'none';
 
       // The open gate: a marker with its distance while it is in view, an edge arrow while it is not.
-      const gateOn = sim.phase === 'gate' && p.alive;
+      const gateOn = sim.gate !== null && p.alive; // a warp hole open in a fight too
       const gs = gateOn ? projectToScreen(sim.gate.pos, camera, width, height) : null;
       const gateSeen = gateOn && onScreen(gs, width, height);
       gateMark.style.display = gateSeen ? '' : 'none';
       gateArrow.style.display = gateOn && !gateSeen ? '' : 'none';
       if (gateSeen) {
         gateMark.setAttribute('transform', `translate(${gs.x},${gs.y})`);
-        gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position));
+        gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole);
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
       const heading = approachOf(sim), bs = heading ? projectToScreen(heading.mouth, camera, width, height) : null;

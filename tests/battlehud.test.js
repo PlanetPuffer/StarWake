@@ -2,7 +2,7 @@
 // the battle, the bombers on their runs marked, the phase line, and the end said plainly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMBER_MARKS, battleBars, battleOpenText, battleOverText, bombersOnRun, clearText, phaseLabel } from '../src/ui/hud.js';
+import { BOMBER_MARKS, battleBars, battleOpenText, battleOverText, bombersOnRun, clearText, gateText, gateOpenText, phaseLabel } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { arena } from './simkit.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
@@ -65,4 +65,16 @@ test('the end is said plainly: won as the sector clears, with the pay and whethe
   assert.equal(clearText({ battle: null, role: 'meridian', bonus: 1200, boss: 300, flawless: true }), 'MERIDIAN CARRIER CRIPPLED · SECTOR CLEAR · +1,500 · FLAWLESS');
   assert.equal(battleOverText({ won: false }), 'BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS');
   assert.equal(battleOverText({ won: true }), null, 'won, the clear says it');
+});
+
+test('your capital fallen: the phase line points to the warp hole or the rival to cripple; its marker says WARP HOLE; the crippled clear says half', () => {
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: 'lost' }), 'BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR CAPITAL');
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: null }), 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE');
+  assert.equal(phaseLabel({ phase: 'gate', gate: { hole: true } }), 'WARP HOLE OPEN');
+  assert.equal(phaseLabel({ phase: 'gate', gate: { hole: false } }), 'GATE OPEN');
+  assert.equal(gateText(399.6, true), 'WARP HOLE 400');
+  assert.equal(gateText(399.6, false), 'GATE 400');
+  assert.equal(clearText({ battle: 'lost', crippled: true, role: 'bastion', bonus: 2000, boss: 2250, flawless: false }), 'BASTION CRIPPLED · HALF CLEAR BONUS · +4,250');
+  assert.equal(gateOpenText({ hole: true }), 'WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT');
+  assert.equal(gateOpenText({ hole: false }), 'WARP GATE OPEN · FLY THROUGH IT');
 });
