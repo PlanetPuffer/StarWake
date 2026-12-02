@@ -7,9 +7,11 @@ session's): the sector after a battle is planned at the battle's own number on t
 
 ## Shape
 
-- `run.curve`: the curve position of the run's sector. 1 at `createRun`; `curveAfter(run)` is the next sector's,
-  `run.curve + 1`, or `run.curve` when the run's sector is a battle. `advanceRun` sets it. A run without the field (made
-  before it existed) reads its sector number (`curveOf`). Runs are not stored mid-way (only the summary is), so
+- `run.curveLag`: how far the curve stands behind the route's `run.sector` (the battles flown); 0 at `createRun`.
+  `curveOf(run)` is `run.sector − run.curveLag`; `curveAfter(run)` the next sector's, a sector up or the same when the
+  run's sector is a battle. `advanceRun` keeps the lag. (Built first as an absolute `run.curve`; changed to a lag
+  because tests and debug that set `run.sector` would have left an absolute curve behind.) A run without the field
+  (made before it existed) has no lag. Runs are not stored mid-way (only the summary is), so
   "surviving a save" means surviving every run transform: `restartSector`, `foldLeg`, `advanceRun`.
 - `sectorOptions` passes `sector.curve` beside `sector.number`. `createSim` keeps `sim.sector` (the route's number)
   and adds `sim.curve` (`sector.curve ?? sector.number`).
@@ -24,7 +26,7 @@ session's): the sector after a battle is planned at the battle's own number on t
 ## Tests first
 
 1. `tests/run.test.js`: curve 1 at start; advances a sector normally, holds over a battle; restartSector and foldLeg
-   keep it; a run with no `curve` reads its sector; sectorOptions carries it; the route after a battle at 7 never
+   keep it; a run with no `curveLag` is at its sector; sectorOptions carries it; the route after a battle at 7 never
    draws the ironmaw (from 8) or a capital raid.
 2. `tests/world*.test.js`: a sim at sector 9, curve 8 has sector 9 and difficulty(8), and its waves are sector 8's.
 3. `tests/curve.test.js`: the step over a battle: before at b − 1, after at `curveAfter` of the battle at b, every pair
