@@ -135,6 +135,7 @@ test("stay and cripple the rival capital: half a capital raid's clear (its bonus
   assert.equal(clear.flawless, false);
   assert.equal(seen.some((e) => e.type === 'supply'), false, 'no supply drop');
   assert.equal(sim.cleared, false, 'not a cleared sector: no credits, mastery or standing for it');
+  assert.equal(sim.defeated[theirs.design], undefined, 'no boss downed (see run.js masteryGained)');
   assert.equal(sim.phase, 'gate', 'the fight is over');
   assert.equal(sim.gate, hole, 'the warp hole stays where it is');
   assert.equal(seen.filter((e) => e.type === 'gateOpen').length, 0);

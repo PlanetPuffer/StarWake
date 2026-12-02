@@ -2,7 +2,7 @@
 // the battle, the bombers on their runs marked, the phase line, and the end said plainly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMBER_MARKS, battleBars, battleOpenText, battleOverText, bombersOnRun, clearText, gateText, gateOpenText, phaseLabel } from '../src/ui/hud.js';
+import { BOMBER_MARKS, THROWN_OUT_TEXT, battleBars, battleOpenText, battleOverText, bombersOnRun, clearText, gateText, gateOpenText, phaseLabel } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { arena } from './simkit.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
@@ -77,4 +77,6 @@ test('your capital fallen: the phase line points to the warp hole or the rival t
   assert.equal(clearText({ battle: 'lost', crippled: true, role: 'bastion', bonus: 2000, boss: 2250, flawless: false }), 'BASTION CRIPPLED · HALF CLEAR BONUS · +4,250');
   assert.equal(gateOpenText({ hole: true }), 'WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT');
   assert.equal(gateOpenText({ hole: false }), 'WARP GATE OPEN · FLY THROUGH IT');
+  // Launched as your capital falls, in the same frame as the loss: the one message says both (the break-up is 20 s off).
+  assert.equal(THROWN_OUT_TEXT, 'BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED');
 });

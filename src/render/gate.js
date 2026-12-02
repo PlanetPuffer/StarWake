@@ -1,6 +1,6 @@
 // The warp gate: a bright cyan ring with a faint shimmering disc inside, hidden until the sector's last wave is
 // cleared. The ring lies in its local XY plane, so its local +Z is the gate's normal. A fleet battle lost opens a warp
-// hole in its place: the same ring torn open, violet, without its struts, its disc deeper and throbbing faster.
+// hole in its place: the same ring in violet, without its struts, its disc deeper and throbbing faster.
 import * as THREE from 'three';
 
 const COLOR = new THREE.Color(0x6ff3ff);

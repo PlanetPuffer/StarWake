@@ -34,7 +34,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -358,7 +358,7 @@ function route(ev) {
       break;
     case 'gateOpen':
       audio.gateChime();
-      after(GATE_NOTE_DELAY, () => hud.message(gateOpenText(ev), 3));
+      after(GATE_NOTE_DELAY, () => { if (!ev.hole || sim.phase === 'battle') hud.message(gateOpenText(ev), 3); }); // a hole's fight already over (the rival crippled) says nothing more
       break;
     case 'warp':
       hud.warpFlash();
@@ -580,7 +580,7 @@ function enterBay() {
 
 /** Thrown out of the bay by the capital breaking up (see world.js flingOut): flying again, the panel closed if it was open. */
 function thrownOut() {
-  hud.message('CAPITAL BREAKING UP · LAUNCHED', 2.5);
+  hud.message(THROWN_OUT_TEXT, 2.5);
   if (mode !== 'aboard') return; // still gliding in: flying already
   bay.close();
   if (dock.isOpen) dock.close(); // refitting when it came

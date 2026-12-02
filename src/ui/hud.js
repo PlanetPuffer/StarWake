@@ -834,6 +834,12 @@ export function clearText(ev) {
   return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
 
+/**
+ * The message as your capital throws you out of its bay: only a fleet battle's capital falls (see landing.js
+ * holdsAboard), in the same step as the battle is lost, so it says the loss too (its break-up is 20 s off).
+ */
+export const THROWN_OUT_TEXT = 'BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED';
+
 /** The message as the way out opens (a gateOpen event): the gate, or a fleet battle's warp hole, which leaves the fight on. */
 export const gateOpenText = (ev) => (ev.hole ? 'WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT' : 'WARP GATE OPEN · FLY THROUGH IT');
 

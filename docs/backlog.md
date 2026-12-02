@@ -1404,3 +1404,8 @@ it), and add new deferred findings here in the PR that defers them.
   holes reach other sectors (the war design), decide whether a battle's hole counts too.
 - **The music stays calm through a battle** (`music.js intensityFor` does not list `battle` among the fights): before
   this PR too. A lost battle's fight going on keeps it so.
+- **A crippled clear after the fall counts your fleet's bombers' parts** (the builder's reading of "if you cripple
+  the enemy capital alone"): the half clear can come while you fly for the hole. If the owner meant your own hand
+  only, `directBattle` should ask that you broke the last part.
+- **The loss's message still says NO CLEAR BONUS** although staying can earn half of one (PR 4's text, kept: leaving
+  earns none). Reword it if it misleads in play.

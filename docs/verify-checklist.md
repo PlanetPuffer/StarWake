@@ -182,7 +182,7 @@ Shift+' a Reaver.
       CAPITAL; the fight going on round you (your fleet's ships fighting on, none docking, the rival's still
       launching); your capital breaking up about 20 s later. Fly through the hole:
       the next sector's route, no clear, the front line moved back after the run. Again, landed aboard as it falls
-      (land, then Shift+J): launched at once, CAPITAL BREAKING UP · LAUNCHED, and no bay cue on it after. Again,
+      (land, then Shift+J): launched at once, BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED, and no bay cue on it after. Again,
       staying: J (or breaking every turret and bay yourself) cripples the rival: BASTION (or MERIDIAN CARRIER)
       CRIPPLED · HALF CLEAR BONUS · +N, the phase line WARP HOLE OPEN, the hole where it was. Does staying feel worth
       it, and is half a raid's clear right?
