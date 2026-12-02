@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, masteryGained, mergeSummary,
-  WAVE_WEIGHT, foldLeg, restartSector, sectorOptions,
+  WAVE_WEIGHT, foldLeg, restartSector, sectorOptions, curveOf, curveAfter,
 } from '../src/sim/run.js';
+import { BATTLE_MIX } from '../src/sim/battleroute.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
@@ -316,7 +317,7 @@ test('difficulty: the hull grows 12% a sector to sector 6 and 6% after it, to 2.
 test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer: Patchwork, 30%), counts only cleared sectors, and flies the chosen card', () => {
   const run = createRun(42);
   assert.deepEqual(run, {
-    seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
+    seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
@@ -326,7 +327,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
-    ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
+    ...run, sector: 2, curveLag: 0, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
     sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
     squadronsCleared: 0, // sector 1 is solo
     mastery: { wayfarer: 1 }, // the sector cleared, flown in the Wayfarer
@@ -344,6 +345,67 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   assert.equal(third.sectorsCleared, 2);
   assert.equal(third.chips, 25);
   assert.equal(third.score, 3000, 'the sim counts the carried score on');
+});
+
+// The curve does not advance over a fleet battle (the fleet battles design, "Built: the curve over a battle"): a battle
+// flies no waves and no boss, so the sector after one is planned at the battle's own place on the curve, while the
+// sector number, the route, pay and the war's counts go on by the route.
+test('the curve: a sector up at each warp, none over a fleet battle; the sector number goes on by the route', () => {
+  const run = createRun(7, [], 'wayfarer', 'compact');
+  assert.equal(curveOf(run), 1);
+  assert.equal(curveAfter({ ...run, sector: 6 }), 7);
+  const battle = { ...run, sector: 7, mix: BATTLE_MIX, battle: { rival: 'hegemony' } };
+  assert.equal(curveAfter(battle), 7, 'the sector after a battle is at the battle’s place on the curve');
+  const after = advanceRun(battle, leaving(battle), first(battle));
+  assert.deepEqual([after.sector, after.curveLag, curveOf(after)], [8, 1, 7], 'the route counts the battle; the curve does not');
+  const on = advanceRun(after, leaving(after), first(after));
+  assert.deepEqual([on.sector, curveOf(on)], [9, 8], 'and the curve goes on a sector a warp after it');
+  const twice = advanceRun({ ...on, battle: { rival: 'hegemony' }, mix: BATTLE_MIX }, leaving(on), first(on));
+  assert.deepEqual([twice.sector, twice.curveLag, curveOf(twice)], [10, 2, 8], 'each battle holds it once more');
+  assert.equal(sectorOptions(after).sector.number, 8, 'the sector shown is the route’s');
+  assert.equal(sectorOptions(after).sector.curve, 7, 'what it is built at, the curve’s');
+});
+
+test('the curve survives a restart, a planet leg and a run made before it was kept (no lag: at its sector)', () => {
+  const run = { ...createRun(3, [], 'wayfarer', 'compact'), sector: 9, curveLag: 1 };
+  assert.equal(curveOf(restartSector(run)), 8);
+  assert.equal(curveOf(foldLeg({ ...run, planet: true }, sectorSim({ player: { ...sectorSim().player, flight: {}, modules: [], ability: null, novaArmed: false, overcharge: 0 } }), 'surface')), 8);
+  const { curveLag, ...old } = run;
+  assert.equal(curveLag, 1);
+  assert.equal(curveOf(old), 9, 'a run with no lag kept is at its sector number');
+  assert.equal(curveAfter(old), 10);
+  assert.equal(curveAfter({ ...old, battle: { rival: 'hegemony' } }), 9);
+  assert.equal(sectorOptions(old).sector.curve, 9);
+  const next = advanceRun(old, leaving(old), first(old));
+  assert.deepEqual([next.sector, next.curveLag], [10, 0]);
+  assert.equal(advanceRun({ ...old, battle: { rival: 'hegemony' }, mix: BATTLE_MIX }, leaving(old), first(old)).curveLag, 1);
+});
+
+test('a sector behind the route on the curve is built at its curve: its waves and scaling, its number and pay the route’s', () => {
+  const run = { ...createRun(11, [], 'wayfarer', 'compact'), sector: 9, curveLag: 1 };
+  const behind = createSim(sectorOptions(run));
+  const level = createSim(sectorOptions({ ...run, sector: 8, curveLag: 0 }));
+  assert.equal(behind.sector, 9, 'the number shown (and paid by) is the route’s');
+  assert.equal(behind.curve, 8);
+  assert.deepEqual(behind.difficulty, difficulty(8));
+  assert.deepEqual(behind.waves, level.waves, 'the waves are sector 8’s');
+  assert.notDeepEqual(createSim(sectorOptions({ ...run, curveLag: 0 })).difficulty, behind.difficulty);
+});
+
+test('the route after a battle draws from the curve’s boss pool and opens no capital raid before CAPITAL_RAID_FROM on the curve', () => {
+  const bosses = (battle) => {
+    const seen = new Set();
+    for (let seed = 1; seed <= 200; seed++) {
+      const run = { ...createRun(seed, [], 'wayfarer', 'compact'), sector: 7, battle, mix: battle ? BATTLE_MIX : SOLO };
+      for (const c of routeCards(run)) {
+        seen.add(c.boss);
+        if (battle) assert.equal(c.capital, null, `seed ${seed}: a capital raid at curve 7`);
+      }
+    }
+    return seen;
+  };
+  assert.ok(bosses(null).has('ironmaw'), 'sector 8 after a plain sector draws the ironmaw (from 8)');
+  assert.ok(!bosses({ rival: 'hegemony' }).has('ironmaw'), 'sector 8 after a battle is at 7 on the curve: no ironmaw');
 });
 
 test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the best', () => {
@@ -612,7 +674,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   const p = planet.planets[planet.descent];
   assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
   assert.deepEqual(o.sector, {
-    number: 4, boss: run.boss, twist: run.twist, mix: SOLO, territory: run.territory, hull: null, score: 0, slot: 0, capital: null, battle: null, planet: true, stage: 'surface', carry: run.carry, arena: 1600,
+    number: 4, curve: 4, boss: run.boss, twist: run.twist, mix: SOLO, territory: run.territory, hull: null, score: 0, slot: 0, capital: null, battle: null, planet: true, stage: 'surface', carry: run.carry, arena: 1600,
     consumables: [], pick: 0, pilots: null, squadron: [],
   });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });

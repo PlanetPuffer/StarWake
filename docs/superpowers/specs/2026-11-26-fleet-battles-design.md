@@ -494,6 +494,7 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
   19% at most. No builder's number holds it: `BATTLE_FROM` 8 still breaks it at sector 9 (23.9%), 9 at sector 10
   (24.6%). The root fix is that the curve does not advance over a battle (the sector after one planned at the
   battle's own number); it is beyond this PR, so `BATTLE_FROM` stays 7 and the owner decides (docs/backlog.md).
+  Fixed since: see "Built: the curve over a battle".
 - **Performance.** `tests/fleetperf.test.js` holds, the counted test and the timed one at `BATTLE_MARGIN` 1. The
   counted test read one battle (seed 7), and its count follows where that fight goes: rebased onto the squadron and
   intercept its hulls read 255 against the bound of 130, and on main itself every one of seeds 1 to 8 but 7 broke that bound and
@@ -577,3 +578,40 @@ leave to next section, without no extra rewards of clearing the sector and no st
   the view's comment no longer claims a torn ring; a test that the crippled clear downs no boss. Deferred to the
   backlog: the bombers' share in the crippled clear, and the loss's NO CLEAR BONUS wording.
 - **Semver:** minor.
+
+## Built: the curve over a battle
+
+The fix for PR 4's open breach (a step between kinds over a battle, 28.3% against the kinds band's 23%).
+
+- **Ruling (the coordinating session's): the curve does not advance over a battle.** A battle flies no waves and no
+  boss, so the sector after one is planned at the battle's own place on the curve (its waves, boss and hull growth),
+  and the step around a battle is one sector's, not two. The owner's bands are untouched.
+- **Where it lives.** `run.curveLag` (`run.js`): how many sectors the curve stands behind the route's `run.sector`,
+  the battles flown. `curveOf(run)` is the sector's place on the curve (`run.sector − run.curveLag`), `curveAfter(run)`
+  the next sector's (a sector up, or the same after a battle); `advanceRun` keeps the lag. Kept as a lag, not a second
+  position, so the route's number stays the one count of where a run is and anything that sets `run.sector` (debug,
+  tests) moves the curve with it. Runs are not stored mid-way (only their summary is), so surviving a save means
+  surviving every run change: `restartSector`, `foldLeg` and the debug rebuilds keep it; a run with no lag (made before
+  it was kept) is at its sector number. `sectorOptions` passes `sector.curve` beside `sector.number`; `createSim` keeps
+  `sim.sector` (the route's) and adds `sim.curve` (`sector.curve`, else its number: a sim built outside a run is at
+  its own number).
+- **Follow the curve** (what a sector is built and scaled by): the enemies' hull and damage (`difficulty`), the waves
+  (`planWaves`) and the escort, defend and intercept plans, the named pilots' seating, distress calls, lone hostiles
+  and extra groups' mixes, a surface's targets, fliers, guard sites and city districts, the wing (`planWing`), a
+  capital raid's complement; in the route's draw, the boss pool and the capital raid's opening sector
+  (`CAPITAL_RAID_FROM`), both difficulty, both past `BATTLE_FROM`.
+- **Follow the route** (unchanged): the sector number on the HUD, the route screen and the summary; every route draw
+  and its seed (card count, planets, twists, the mix, territory and borders, objectives, battles' offer and due
+  count); the scene (`planSector`, the descent planet and its biome, so a card's planet is the one flown); pay (boss,
+  battle and capital pay, the clear and flawless bonus, bounties, rescues, objective pay, the surface bonus, landing's
+  prices); the war's tally and the line's shift, mastery and standing. Every gate the route keeps below `BATTLE_FROM`
+  (borders open at 7 too) reads the same either way: a run's first battle is at its own route number, two are never
+  running, so the curve after a battle is at `BATTLE_FROM` at least.
+- **Measured.** `tests/curve.test.js` now holds the step over a battle as any neighbouring pair: the sector after a
+  battle at curve b (`curveAfter`) against the one before at b − 1, for each side, every kind a pilot can fly either
+  side and the escort and defend steps, within `stepBand(false)`, and one kind within `stepBand(true)`. The worst
+  between kinds was 28.3% and is 22.3% (a Hegemony pilot's squadron defence of four into a defend, either side of a
+  battle at 7); one kind was 17.7% and is 7.4%.
+- **What a player notices.** The sector after a battle is a little easier than it was (one sector's growth above the
+  one before it, not two), and its boss and any capital raid come from one sector earlier's pool. Its number, pay and
+  the war count as before.

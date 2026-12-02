@@ -1379,18 +1379,11 @@ it), and add new deferred findings here in the PR that defers them.
   reads `battleOver`) but counts no battle won (`battlesWon` asks for the clear). An objective is the same
   (`objectiveWon` against `sim.mission.won`). One rule for both: the war counts on the clear too, or the record on
   the outcome.
-- **Owner decision: a step between kinds over a fleet battle breaks the kinds band** (`stepBand(false)`, 1.23;
-  `tests/curve.test.js` measures it and holds only the same-kind step). A battle takes a sector out of the run's
-  steps, so the sector after one is two sectors' growth above the one before it; with a change of kind that reaches
-  28.3% (a Hegemony pilot's squadron defence of four at sector 6 into a defend at 8; between neighbouring sectors
-  with no battle, the route's kinds step 19% at most). Every pair of kinds a pilot can fly either side of a battle
-  was measured, with the escort and defend
-  steps the harness checks between neighbours. No number the spec leaves to the builder holds it: `BATTLE_FROM` at 8
-  still breaks it at sector 9 (a Hegemony border into a squadron's defence with the Bastion, 23.9%), and at 9 at
-  sector 10 (a squadron's defence of four into a defend, 24.6%). The root fix is that the curve does not advance over
-  a battle: the sector after one planned at the battle's own number (its waves, boss and hull growth), so the step
-  around a battle is one sector's. It touches how a run numbers its sectors for the curve, beyond this PR. Until then
-  the owner either accepts the breach or chooses that fix.
+- **Fixed (the coordinating session's ruling): a step between kinds over a fleet battle broke the kinds band.** The
+  sector after a battle stood two sectors' growth above the one before it, 28.3% across a change of kind against
+  `stepBand(false)`'s 23%. The curve no longer advances over a battle (`run.curveLag`, `curveOf`, `curveAfter` in
+  `run.js`): the worst step between kinds over a battle is now 22.3%, held in `tests/curve.test.js` as any
+  neighbouring pair's. See the fleet battles design, "Built: the curve over a battle".
 
 ## Fleet battles, PR 5 (your capital falling: the warp hole, leaving or staying)
 
