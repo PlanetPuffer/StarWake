@@ -138,14 +138,14 @@ test("any way out of the bay ends the opening: the bay panel's own launch too", 
   assert.equal(sim.player.landing, null);
 });
 
-test("a capital jumping in carries you aboard: only one breaking up throws you out", () => {
+test("a capital jumping in carries you aboard: only one fallen (its bar down, its core exposed) throws you out", () => {
   const sim = battleSector();
   fly(sim, DT);
   const { ours } = capitalsOf(sim);
   assert.ok(ours.arrival > 0 && sim.player.landing, 'aboard while it jumps in');
   assert.equal(takesIn(ours, 'compact'), false, 'no one lands on a capital still jumping in');
   assert.equal(holdsAboard(ours, 'compact'), true);
-  ours.finishedBy = 'theirs';
+  ours.core = { hp: CORE_HP, left: 20, foe: -1 }; // its bar down (see capitalfight.js)
   assert.equal(holdsAboard(ours, 'compact'), false);
 });
 
@@ -305,7 +305,7 @@ test("your fire on your own capital's exposed core does nothing: only the rival'
   assert.equal(ours.core.hp, hp);
 });
 
-test("a capital whose bar is down launches no more, but its fighters making for a bay still dock", () => {
+test("a capital whose bar is down launches no more and takes none in: its fighters making for a bay turn back to the fight", () => {
   const sim = opened();
   const { theirs } = capitalsOf(sim);
   fly(sim, 20);
@@ -319,7 +319,8 @@ test("a capital whose bar is down launches no more, but its fighters making for 
     if (e.type === 'fighterDocked' && e.capital === theirs.id) docked++;
     for (const f of fleetOf(sim, theirs)) if (!known.has(f.id)) known.add(f.id) && launched++;
   });
-  assert.ok(docked > 0, 'they dock');
+  assert.equal(docked, 0, 'none docks');
+  assert.ok(fleetOf(sim, theirs).every((e) => !e.dock), 'none making for a bay');
   assert.equal(launched, 0, 'none comes out');
 });
 
@@ -358,7 +359,7 @@ test('the battle is won as the rival capital breaks up: its fighters scatter and
   assert.equal(partsScored, 0, 'no blast of their own: gone with its sections');
 });
 
-test("the battle is lost as your capital's bar reaches zero: the gate opens, the sector not cleared (see battlepay.test.js)", () => {
+test("the battle is lost as your capital's bar reaches zero: a warp hole opens, the sector not cleared (see battlefall.test.js)", () => {
   const sim = opened();
   const { ours } = capitalsOf(sim);
   fly(sim, 20);
@@ -366,10 +367,10 @@ test("the battle is lost as your capital's bar reaches zero: the gate opens, the
   let over = null;
   fly(sim, 60, (e) => {
     if (e.type === 'battleOver') over = e;
-    return sim.phase === 'gate';
+    return sim.gate !== null;
   });
   assert.equal(over?.won, false);
-  assert.equal(sim.phase, 'gate');
+  assert.equal(sim.gate?.hole, true);
   assert.equal(sim.cleared, false);
 });
 

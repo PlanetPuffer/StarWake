@@ -70,16 +70,24 @@ All notable changes to Starwake are recorded here. The format follows
     sector's standing, and moves the war's front line further than anything
     else does. The Encounters tab's side pages count fleet battles won
     against each rival.
-  - **Lost:** BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS. The run
-    goes on, the sector is not cleared (no clear bonus, no standing), and the
-    front line moves back as far.
+  - **Lost:** BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS. A warp
+    hole opens (violet, marked WARP HOLE) and the fight goes on: fly through
+    it for the next sector with what your kills scored, or stay and fight
+    beside what is left of your fleet. Kills still pay, but you cannot land
+    (if you were aboard, the bay launches you) and the rival capital can no
+    longer be destroyed, only crippled: that ends the fight and pays half a
+    capital raid's clear (`<CAPITAL> CRIPPLED · HALF CLEAR BONUS`). Either
+    way the sector is not cleared (no clear credits, mastery or standing) and
+    the front line moves back as far.
   - You can land aboard your capital mid-battle to repair, rearm and refit;
-    the strip aboard shows both hull bars.
+    the strip aboard shows both hull bars. A capital whose bar is down takes
+    no one in: its fighters turn back to the fight.
   - Capital raids are a little rarer for side pilots, since battles take some
     of the same cards.
   - Debug: Shift+X stages a battle in place and back, and `O` rebuilds the
     current sector at the battle arena's size and back, each marking the run
-    assisted.
+    assisted. Shift+J drops your capital's bar so the battle is lost; J then
+    cripples the rival.
 
 - **Wrecks wake.** In the Bloom's borders, a ship that dies is not always
   done: the Bloom grows over its wreck (a small ship's where it died, a big

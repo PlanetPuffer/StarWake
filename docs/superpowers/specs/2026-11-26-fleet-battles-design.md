@@ -519,3 +519,61 @@ decisions in the same order), checked by hashing the sim's whole state every 10 
     both, to docs/backlog.md.
   - The plan doc names identifiers that changed while building: it is the plan as written, not a record.
 - **Semver:** minor.
+
+## Built: PR 5
+
+The owner's words, which bind this PR: "So battle is lost, you can continue on fighting, or go through a warp hole to
+leave to next section, without no extra rewards of clearing the sector and no standings earning." PR 4's end stands:
+`BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS`, `fleetLost` (−12) for the war, the sector not cleared.
+
+- **The warp hole.** *(Ruling: as the bar falls, not at the break-up 20 s later, so leaving is open at once.)* As
+  your capital's bar falls (you not aboard; see landing below), a warp hole opens where a gate
+  would (`openGate(true)` in `world.js`: `sim.gate` with `hole: true`, a `gateOpen` event with `hole`), and the phase
+  stays `battle`: the fight goes on (a gate's `gate` phase calms your wing). Crossing it warps you as a
+  gate does: the crossing now reads `sim.gate`, not the phase. The HUD marks it `WARP HOLE` with its distance, the
+  phase line says `BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR CAPITAL`, and the message after the loss
+  `WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT`. It is drawn as the gate's ring in violet, no
+  struts, its disc deeper and throbbing faster (`src/render/gate.js`).
+- **Leaving.** Through the hole the run moves on to the next sector with what your kills scored: no clear bonus, no
+  sector credits, mastery or standing (the sector is not cleared), and the war tallies the battle lost.
+  *(Ruling)* The war's `warpHole` mover (0) is not tallied as well: the battle lost is the move.
+- **Staying (rulings).** What remains to fight: the rival capital (its turrets keep firing on you and your fleet,
+  its bays keep launching what is left of its complement), its fleet, and your fleet's ships already out, which fight
+  on and still pay you in full, as kills always do here. Your capital's bombers keep their runs on the rival's parts.
+  The rival's bombers, with nothing of yours left to bomb, fight as any ship (PR 3's rule).
+- **You cannot land (ruling).** A capital whose bar is down holds no one: `landing.js holdsAboard` now asks that its
+  core is not exposed (it asked that it was not breaking up, 20 s later). Aboard as it falls, its bay launches you at
+  once (landing's forced launch, `BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED`, in place of the loss's message in the same frame); flying, it takes no one in and shows no bay cue.
+  Without the ruling you could land in the 20 s before the break-up and be thrown out again.
+- **Your capital's fighters (ruling).** A capital whose bar is down launches and takes in no more: its fighters making
+  for a bay turn back to the fight (`stepFleets`; PR 3 let them dock into a capital about to break up, where they
+  vanished with it). Those aboard as it falls are lost with it. The rule is the rival's too: in a battle won, its
+  fighters no longer dock in the core's window before they scatter.
+- **Your squadron mates (ruling).** In a fleet battle your mates never board your capital (they jump in with you, and
+  only a squadron sector's capital, `sim.home`, takes them in), so none can be aboard as it falls: they fight on as
+  your wing and leave with you. The backlog's note on a mate aboard a capital that falls is answered so.
+- **The rival capital cannot be destroyed** once yours has fallen: nothing but your capital's broadsides hurt its bar,
+  and a fallen capital's shells land on nothing (PR 2), so its bar never moves again and its core is never exposed.
+- **Crippling it.** The rival capital crippled after your fall (the capital ships design's rule, `crippled`: most
+  turrets and every bay down) ends the fight. *(Ruling)* It counts whoever breaks the last part, you or your fleet's
+  bombers, as "you cripple … alone" is read as "crippling only, not destroying" (and a bomber's part pays you as
+  ever). The phase goes to `gate` with the hole kept where it is. *(Ruling on "half a boss sector's clear bonus")* It pays half of what a capital raid's crippled
+  capital clears for: half the sector's clear bonus (`CLEAR_BONUS` × n) and half the capital's clear share
+  (`capitalPay`), no flawless bonus and no supply drop (`payCrippled`); at sector 8, 2,000 + 2,250. It says
+  `<CAPITAL> CRIPPLED · HALF CLEAR BONUS · +N`. *(Ruling)* The sector is still not cleared: no sector credits,
+  mastery, standing or boss downed (the owner's "no extra rewards of clearing the sector and no standing earning"),
+  and the war tallies the battle lost. A rival already crippled as yours falls clears so at once.
+- **Debug.** J in a battle drops the rival's bar to its last broadside as before, and once yours has fallen cripples
+  the rival (unscored, as a raid's); Shift+J drops your capital's bar to its last broadside, so it falls in moments.
+- **Saved data:** none changed (the hole lives in the sector's sim).
+- **Harness and performance:** a battle sector is outside the wave bands; nothing before the fall changed but the
+  docking rule after a bar is down, so `tests/battlemodel.test.js` and `tests/fleetperf.test.js` hold unchanged.
+- **Not in this PR:** a battle won while you are aboard and the run ended before you launch still moves the war
+  without recording the battle (PR 4's backlog note): it is the won side, shared with the objectives' rule.
+- **Review.** An independent review of the branch found no blockers. Fixed from it: launched aboard as your capital
+  fell, the launch's message (`CAPITAL BREAKING UP`, untrue 20 s before the break-up) replaced the loss's in the same
+  frame: it now says `BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED`; the hole's `OR STAY AND FIGHT` no longer shows
+  once the fight is already over (a rival crippled before yours fell); the two readings above are marked as rulings;
+  the view's comment no longer claims a torn ring; a test that the crippled clear downs no boss. Deferred to the
+  backlog: the bombers' share in the crippled clear, and the loss's NO CLEAR BONUS wording.
+- **Semver:** minor.

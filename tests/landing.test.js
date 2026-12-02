@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
+import { CORE_HP, CORE_WINDOW } from '../src/sim/capitalfight.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { forwardOf, scaledParams } from '../src/sim/flight.js';
 import { hullPoint, toLocal } from '../src/sim/boss.js';
@@ -202,17 +203,17 @@ test('a rival\'s bays take no one in', () => {
   assert.equal(sim.player.landing, null);
 });
 
-test('a capital finished in a fleet fight takes no one in: it is breaking up', () => {
+test('a capital fallen in a fleet fight takes no one in: its bar is down', () => {
   const sim = quiet();
   const cap = withCarrier(sim);
-  cap.finishedBy = 'capital'; // its core finished (see capitalfight.js): it breaks up
+  cap.core = { hp: CORE_HP, left: CORE_WINDOW, foe: -1 }; // its bar down, its core exposed (see capitalfight.js)
   sim.invincible = true;
   approach(sim, cap, 20);
   assert.equal(typed(flyIn(sim, 1.5), 'landing').length, 0);
   assert.equal(sim.player.landing, null);
 });
 
-test('your capital finished while you land on it throws you out of the bay, protected, gliding or aboard', () => {
+test('your capital fallen while you land on it throws you out of the bay, protected, gliding or aboard', () => {
   for (const phase of ['glide', 'aboard']) {
     const sim = quiet();
     const cap = withCarrier(sim);
@@ -220,10 +221,10 @@ test('your capital finished while you land on it throws you out of the bay, prot
     run(sim, phase === 'glide' ? 1.5 : 1.5 + GLIDE_TIME + 0.1, () => controls(sim));
     assert.equal(sim.player.landing?.phase, phase);
     const at = sim.player.flight.position.clone();
-    cap.finishedBy = 'capital';
+    cap.core = { hp: CORE_HP, left: CORE_WINDOW, foe: -1 };
     const launched = typed(run(sim, DT, () => controls(sim)), 'launch');
     assert.equal(sim.player.landing, null, `${phase}: out`);
-    assert.deepEqual(launched.map((e) => e.forced), [true], `${phase}: launched by the break-up, said so`);
+    assert.deepEqual(launched.map((e) => e.forced), [true], `${phase}: launched by the fall, said so`);
     assert.ok(sim.player.guard > 0, `${phase}: protected`);
     assert.ok(sim.player.flight.position.distanceTo(at) < 5, `${phase}: flung from where it was, not moved`);
     const out = new Vector3(...cap.plan.bays[BAY].open).applyQuaternion(cap.flight.quaternion);

@@ -913,7 +913,7 @@ export function createSim({
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
     waveIndex: 0,
     waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : interception ? interception.attacks.length : waves.length,
-    gate: null,         // { pos, normal, radius } once the boss is down
+    gate: null,         // { pos, normal, radius, hole } once the boss is down; a warp hole (`hole`) once a fleet battle is lost (see directBattle)
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
     // ruins' pads here.
@@ -1235,17 +1235,27 @@ export function createSim({
       destroy(ship, null);
       forced = false;
     },
+    /** Debug: in a fleet battle not yet over, your capital's bar drops to its last broadside, so it falls in moments. */
+    loseBattle() {
+      if (sim.phase !== 'battle' || battle.over) return;
+      const bar = battle.ours.cap.hullBar;
+      bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
+    },
     killAllEnemies() {
       raze(() => true);
       compactEnemies();
     },
     /**
      * Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or
-     * arrives now); in a capital raid its capital is crippled; in a fleet battle the rival's bar drops to one broadside;
-     * in an escort, the convoy's live freighters warp through and its attackers blow up; in an intercept, the courier and
-     * its attackers blow up (won).
+     * arrives now); in a capital raid its capital is crippled; in a fleet battle the rival's bar drops to one broadside,
+     * or once yours has fallen the rival capital is crippled; in an escort, the convoy's live freighters warp through
+     * and its attackers blow up; in an intercept, the courier and its attackers blow up (won).
      */
     skipWave() {
+      if (sim.phase === 'battle' && battle.over === 'lost') {
+        crippleNow(battle.theirs.cap);
+        return;
+      }
       if (sim.phase === 'battle') { // the rival capital's bar down to its last broadside, so it falls in moments
         const bar = battle.theirs.cap.hullBar;
         bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
@@ -1270,9 +1280,8 @@ export function createSim({
         compactEnemies();
         return;
       }
-      if (sim.phase === 'raid') { // the raid's capital crippled, unscored
-        for (const p of raid.cap.parts) if (p.alive && (TURRETS.has(p.role) || p.role === BAY)) destroy(p, null);
-        compactEnemies();
+      if (sim.phase === 'raid') {
+        crippleNow(raid.cap);
         return;
       }
       if (sim.phase === 'boss') {
@@ -4843,6 +4852,12 @@ export function createSim({
     }
   }
 
+  /** Debug: capital `cap` crippled, unscored: its turrets and bays down. */
+  function crippleNow(cap) {
+    for (const p of cap.parts) if (p.alive && (TURRETS.has(p.role) || p.role === BAY)) destroy(p, null);
+    compactEnemies();
+  }
+
   /**
    * Bomber `e`'s run: its quarry held on a part of its foe's it can hurt while one stands (see battle.js bombTarget):
    * not one its ring's emitters shield, nor a bay behind its shut door (a Bastion's, see capitalraid.js behindDoor).
@@ -4897,13 +4912,13 @@ export function createSim({
 
   /**
    * Each fleet's fighters repair aboard, break off for a bay and dock, and its bays standing launch (crippled, none
-   * stands), once its capital has arrived; a capital whose bar is down launches no more, and once broken up its
-   * fighters making for a bay turn back to the fight.
+   * stands), once its capital has arrived. A capital fallen (its bar down: its core exposed, then broken up) launches
+   * and takes in no more: its fighters making for a bay turn back to the fight (the fleet battles design, §6).
    */
   function stepFleets(dt) {
     for (const fleet of fleets) {
       const cap = fleet.cap;
-      if (!cap.alive) { // broken up: its fighters making for a bay go back to the fight
+      if (!cap.alive || cap.core) {
         for (const e of sim.enemies) if (e.alive && e.carrier === cap.id && e.dock) e.dock = null;
         continue;
       }
@@ -4915,7 +4930,6 @@ export function createSim({
         dockFighter(fleet, e);
         if (e.alive) fleet.out++;
       }
-      if (cap.hullBar?.hp <= 0) continue; // its bar down, it launches no more (its fighters still dock)
       for (const b of fleet.bays) if (b.part.alive) stepBay(fleet, b, dt);
     }
   }
@@ -6718,7 +6732,7 @@ export function createSim({
   /**
    * The player out of its bay: facing out of the mouth, flung out at FLING_SPEED against the capital at full throttle,
    * untouchable for LAUNCH_GUARD; from the deck when aboard, from where it is mid-glide. `forced` when its capital, no
-   * longer taking anyone in (see landing.js takesIn: breaking up), throws it out.
+   * longer taking anyone in (see landing.js holdsAboard: fallen), throws it out.
    */
   function flingOut(forced) {
     const l = player.landing, f = player.flight;
@@ -7253,11 +7267,14 @@ export function createSim({
   }
 
   /**
-   * A fleet battle over, you not aboard (a sector is never settled with you landed): the gate opens. Won, the sector
-   * clears, paying the win (battlePay's clear share, and whatever of its parts' share the parts left unpaid as the
-   * capital broke up, so the battle pays its whole however many were broken), the finishing bonus if you finished the
-   * rival's core (FINISH_SHARE), and a boss sector's supply drop. Lost, it is not cleared: no clear bonus (until your
-   * capital's fall is built, fleet battles PR 5; see the run's books for its standing and the war).
+   * A fleet battle over, you not aboard (a sector is never settled with you landed). Won, the sector clears, paying
+   * the win (battlePay's clear share, and whatever of its parts' share the parts left unpaid as the capital broke up,
+   * so the battle pays its whole however many were broken), the finishing bonus if you finished the rival's core
+   * (FINISH_SHARE), and a boss sector's supply drop; the gate opens. Lost (your capital's bar down, the fleet battles
+   * design, §6): a warp hole opens and the fight goes on. Through it the run moves on with what your kills earned;
+   * staying, the rival capital crippled (it can no longer be destroyed) ends the fight with half a capital raid's clear
+   * (see payCrippled), the hole kept. Either way the sector is not cleared: no clear credits, mastery or standing (see
+   * the run's books; the war tallies the battle lost).
    */
   function directBattle() {
     if (battle.over === 'won') {
@@ -7265,8 +7282,25 @@ export function createSim({
       const unpaid = Math.max(0, Math.round(10 * pay * (1 - BOSS_CLEAR_SHARE)) - cap.partsPaid);
       payClear(Math.round(10 * pay * BOSS_CLEAR_SHARE) + unpaid + (finished ? Math.round(10 * pay * FINISH_SHARE) : 0), null);
       deliver(supplyKind(), 'boss');
+      openGate();
+      return;
     }
-    openGate();
+    if (!sim.gate) openGate(true);
+    if (!battle.theirs.cap.crippled) return;
+    payCrippled(battle.theirs.cap);
+    sim.phase = 'gate';
+  }
+
+  /**
+   * The rival capital `cap` crippled after your capital fell: half of what a capital raid's crippled capital clears
+   * for (its sector's clear bonus and the capital's clear share, see capitalPay), no flawless bonus and no supply drop.
+   * Said as a clear (`crippled`), but the sector is not cleared (see directBattle).
+   */
+  function payCrippled(cap) {
+    const n = sim.sector;
+    const bonus = Math.round((CLEAR_BONUS * n) / 2), boss = Math.round((10 * capitalPay(n) * BOSS_CLEAR_SHARE) / 2);
+    sim.score += bonus + boss;
+    emit({ type: 'sectorClear', bonus, flawless: false, boss, role: cap.design, battle: 'lost', finished: false, crippled: true });
   }
 
   /**
@@ -7765,14 +7799,17 @@ export function createSim({
     return nearest ?? best;
   }
 
-  /** The last wave is cleared: the warp gate opens, facing the player. */
-  function openGate() {
+  /**
+   * The last wave is cleared: the warp gate opens, facing the player, and the sector is calm (`gate`). A warp hole
+   * (`hole`: a fleet battle lost, see directBattle) opens the same way but leaves the phase alone: the fight goes on.
+   */
+  function openGate(hole = false) {
     const pos = findGateSpot();
     const normal = player.flight.position.clone().sub(pos);
     if (normal.lengthSq() < 1e-6) forwardOf(player.flight.quaternion, normal).negate();
-    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS };
-    sim.phase = 'gate';
-    emit({ type: 'gateOpen', pos: pos.clone() });
+    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS, hole };
+    if (!hole) sim.phase = 'gate';
+    emit({ type: 'gateOpen', pos: pos.clone(), hole });
   }
 
   /** The step from `from` to `to` passes through the gate's ring (either way). */
@@ -8387,7 +8424,7 @@ export function createSim({
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
     player.guard = Math.max(0, player.guard - dt);
-    if (player.landing && !holdsAboard(player.landing.cap, sim.ship.side)) flingOut(true); // a capital breaking up throws you out
+    if (player.landing && !holdsAboard(player.landing.cap, sim.ship.side)) flingOut(true); // a capital fallen (its bar down) throws you out
     const opening = sim.opening !== null;
     if (opening) stepOpening(controls, dt);
     if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
@@ -8568,7 +8605,7 @@ export function createSim({
     if (twist === 'salvage') driftSalvage(dt);
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
-    if (sim.phase === 'gate' && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
+    if (sim.gate && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
       for (const f of sim.freighters) if (f.alive && !isConvoy(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
       sim.phase = 'warped';
       emit({ type: 'warp' });

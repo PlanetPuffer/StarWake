@@ -93,6 +93,22 @@ test('the gate is hidden until it opens, then sits at its spot facing along its 
   assert.doesNotThrow(() => gate.update(1.5));
 });
 
+test("a fleet battle's warp hole is drawn apart from a gate: another colour, no struts", async () => {
+  const { createGate } = await import('../src/render/gate.js');
+  const { Vector3 } = await import('three');
+  const look = (hole) => {
+    const gate = createGate();
+    gate.show({ pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30, hole });
+    gate.update(1);
+    const [ring, , spokes] = gate.object.children;
+    return { color: ring.material.color.getHex(), struts: spokes.visible };
+  };
+  const gate = look(false), hole = look(true);
+  assert.equal(gate.struts, true);
+  assert.equal(hole.struts, false);
+  assert.notEqual(hole.color, gate.color);
+});
+
 test('the pickup view shows live pickups only, in their colours', async () => {
   const { createPickups } = await import('../src/render/pickups.js');
   const { Vector3 } = await import('three');

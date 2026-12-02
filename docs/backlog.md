@@ -1279,8 +1279,10 @@ it), and add new deferred findings here in the PR that defers them.
   above the one that sells it, and size the Colonel's regulars to match.
 - **The mates' room with your capital is by design** (`MATE_CAPITAL_ROOM`: the Meridian's, not the Bastion's), as
   measured, not from a mechanism. If `CAPITAL_FIELD` or `HOME_WING` change, re-measure it.
-- **A mate aboard your capital when it falls** sits out the sector and is not downed. If the owner wants the capital's
-  fall to cost them, log them downed with it.
+- ~~**A mate aboard your capital when it falls** sits out the sector and is not downed.~~ Answered by fleet battles
+  PR 5: only a squadron sector's capital (`sim.home`) takes mates in, and it never falls; the one capital that can
+  fall, a fleet battle's, never boards them, so no mate is aboard one as it falls. If mates ever land in a battle,
+  log them downed with it.
 - **A mate's break-off and jink copy the rival's** (wing.js `breaking` and `mateControls` against ai.js
   `pilotControls`): the same trigger and the same weave, so the JINK constants are exported for the copy. A shared
   helper in pilots.js or ai.js would keep the two from drifting; it touches the rivals' code, so it is its own change.
@@ -1389,3 +1391,21 @@ it), and add new deferred findings here in the PR that defers them.
   a battle: the sector after one planned at the battle's own number (its waves, boss and hull growth), so the step
   around a battle is one sector's. It touches how a run numbers its sectors for the curve, beyond this PR. Until then
   the owner either accepts the breach or chooses that fix.
+
+## Fleet battles, PR 5 (your capital falling: the warp hole, leaving or staying)
+
+- **The crippled clear's pay is the builder's reading** of the spec's "half a boss sector's clear bonus": half a
+  capital raid's crippled clear (half `CLEAR_BONUS` × n and half the capital's clear share), with no sector credits,
+  mastery or standing. The owner's own words say staying earns no clear rewards; if they meant the crippled clear to
+  pay nothing either, `payCrippled` in `world.js` goes, and the fight simply goes on until you leave.
+- **Staying has no end but the crippled clear or the hole.** A rival you cannot cripple keeps launching its fleet to
+  its complement; nothing times the sector out. If play shows players stuck, a timer could close the fight.
+- **The war's `warpHole` mover (0) is never tallied**: a battle left by the hole tallies `fleetLost` alone. When warp
+  holes reach other sectors (the war design), decide whether a battle's hole counts too.
+- **The music stays calm through a battle** (`music.js intensityFor` does not list `battle` among the fights): before
+  this PR too. A lost battle's fight going on keeps it so.
+- **A crippled clear after the fall counts your fleet's bombers' parts** (the builder's reading of "if you cripple
+  the enemy capital alone"): the half clear can come while you fly for the hole. If the owner meant your own hand
+  only, `directBattle` should ask that you broke the last part.
+- **The loss's message still says NO CLEAR BONUS** although staying can earn half of one (PR 4's text, kept: leaving
+  earns none). Reword it if it misleads in play.

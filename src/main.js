@@ -34,7 +34,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -99,7 +99,8 @@ const DEBUG_KEYS = [
   ['Shift+X', "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector"],
   ['Shift+O', "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again as an intercept in your rival's space: its courier to destroy before it jumps; again for a plain sector (flying for a side)"],
   ['K', 'Destroy all enemies'],
-  ['J', 'Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in an escort, a defend or an intercept, win it if it is not lost yet, and clear the attackers)'],
+  ['J', "Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in a fleet battle, drop the rival capital's bar to its last broadside, or once yours has fallen cripple it; in an escort, a defend or an intercept, win it if it is not lost yet, and clear the attackers)"],
+  ['Shift+J', "In a fleet battle, drop your capital's bar to its last broadside, so it falls in moments: the battle lost, the warp hole open"],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
@@ -357,7 +358,7 @@ function route(ev) {
       break;
     case 'gateOpen':
       audio.gateChime();
-      after(GATE_NOTE_DELAY, () => hud.message('WARP GATE OPEN · FLY THROUGH IT', 3));
+      after(GATE_NOTE_DELAY, () => { if (!ev.hole || sim.phase === 'battle') hud.message(gateOpenText(ev), 3); }); // a hole's fight already over (the rival crippled) says nothing more
       break;
     case 'warp':
       hud.warpFlash();
@@ -579,7 +580,7 @@ function enterBay() {
 
 /** Thrown out of the bay by the capital breaking up (see world.js flingOut): flying again, the panel closed if it was open. */
 function thrownOut() {
-  hud.message('CAPITAL BREAKING UP · LAUNCHED', 2.5);
+  hud.message(THROWN_OUT_TEXT, 2.5);
   if (mode !== 'aboard') return; // still gliding in: flying already
   bay.close();
   if (dock.isOpen) dock.close(); // refitting when it came
@@ -1039,6 +1040,11 @@ function debugKey(e) {
   if (e.shiftKey && e.code === 'Quote') {
     run.assisted = true;
     reaverAhead();
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyJ') {
+    run.assisted = true;
+    sim.loseBattle();
     return;
   }
   if (e.shiftKey && e.code === 'KeyR') {

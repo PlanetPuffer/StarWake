@@ -1,9 +1,9 @@
 // A fleet battle's pay, standing, war and record (the fleet battles design, §6, "Built: PR 4"). Won, the sector clears
 // and pays BATTLE_PAY times the top of the sector's boss-pay band (its rival capital's parts their share, the win the
 // clear's), and the finishing bonus to the pilot who finished the core; it counts as a boss downed for mastery, gives
-// BATTLE_STANDING times a cleared sector's standing, moves the war line by fleetWon and is recorded per rival. Lost
-// (until your capital's fall is built), the gate opens but the sector is not cleared: no clear bonus, no standing, and
-// the line moves back by fleetLost.
+// BATTLE_STANDING times a cleared sector's standing, moves the war line by fleetWon and is recorded per rival. Lost,
+// a warp hole opens but the sector is not cleared: no clear bonus, no standing, and the line moves back by fleetLost
+// (staying on after the fall is battlefall.test.js's).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -39,7 +39,7 @@ function end(sim, cap, { finish = false } = {}) {
   fly(sim, 120, (e) => {
     seen.push(e);
     if (finish && e.type === 'coreExposed' && e.id === cap.id) coreShot(sim, cap);
-    return sim.phase === 'gate';
+    return sim.gate !== null;
   });
   return seen;
 }
@@ -105,13 +105,13 @@ test("won, the battle pays its whole however many parts were broken: the win pay
   }
 });
 
-test('lost: the gate opens, but the sector is not cleared and pays no clear bonus', () => {
+test('lost: a warp hole opens, but the sector is not cleared and pays no clear bonus', () => {
   const sim = battle();
   const { ours, theirs } = capitalsOf(sim);
   const seen = end(sim, ours);
   assert.equal(seen.find((e) => e.type === 'battleOver')?.won, false);
   assert.equal(seen.some((e) => e.type === 'sectorClear'), false, 'no clear, no bonus');
-  assert.equal(sim.phase, 'gate', 'the gate opens: the run goes on');
+  assert.equal(sim.gate?.hole, true, 'a warp hole opens: the run goes on');
   assert.equal(sim.cleared, false);
   assert.equal(sim.battleOver, 'lost');
   assert.equal(sim.defeated[theirs.design], undefined);
