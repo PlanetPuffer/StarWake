@@ -148,7 +148,7 @@ export function clearBroadside(flight, places, bodies) {
 export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies = NO_BODIES) {
   const f = cap.flight;
   const near = bodiesNear(cap.hull, f.position, bodies, CAPITAL_LOOK + CAPITAL_CLEAR, _near);
-  const before = near.length ? bodyClearance(cap.hull, f.position, f.quaternion, near) : Infinity;
+  const before = near.length ? bodyClearance(cap.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity; // only ever a floor up to KEEP
   _was.copy(f.position);
   _wasTurn.copy(f.quaternion);
   if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
@@ -187,6 +187,7 @@ function offBody(cap, near, out) {
   _ahead.copy(_dir).multiplyScalar(CAPITAL_LOOK).add(f.position);
   let body = null, least = CAPITAL_CLEAR;
   for (const b of near) {
+    if (b.pos.distanceTo(_ahead) - hull.reach - b.harm >= least) continue; // its reach keeps it clear enough ahead
     const ahead = bodyGap(hull, _ahead, f.quaternion, b);
     if (ahead < least && ahead < bodyGap(hull, f.position, f.quaternion, b)) {
       body = b;

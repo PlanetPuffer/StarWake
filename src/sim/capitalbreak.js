@@ -88,7 +88,7 @@ export function stepSections(sections, dt, emit, bodies = NO_BODIES) {
     }
     s.solid = s.life > HULK_FADE;
     const near = bodiesNear(s.hull, f.position, bodies, 2 * CAPITAL_KEEP, _near); // a step drifts it far less than that
-    const before = near.length ? bodyClearance(s.hull, f.position, f.quaternion, near) : Infinity;
+    const before = near.length ? bodyClearance(s.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     _was.copy(f.position);
     _wasTurn.copy(f.quaternion);
     f.position.addScaledVector(f.velocity, dt);

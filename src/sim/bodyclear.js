@@ -31,9 +31,12 @@ export function bodyGap(hull, position, quaternion, b) {
   return hullGap(_probe, b.pos) - b.harm;
 }
 
-/** The least of `bodyGap` over `bodies` (Infinity with none); a body its reach keeps farther than that is not measured. */
-export function bodyClearance(hull, position, quaternion, bodies) {
-  let gap = Infinity;
+/**
+ * The least of `bodyGap` over `bodies`, or `enough` (Infinity by default) if none comes nearer: a body its reach keeps
+ * farther than the least so far (or than `enough`) is not measured.
+ */
+export function bodyClearance(hull, position, quaternion, bodies, enough = Infinity) {
+  let gap = enough;
   for (const b of bodies) {
     if (b.pos.distanceTo(position) - hull.reach - b.harm >= gap) continue;
     gap = Math.min(gap, bodyGap(hull, position, quaternion, b));
@@ -53,7 +56,7 @@ export function bodyClearance(hull, position, quaternion, bodies) {
 export function holdClear(ship, position, quaternion, before, bodies, turn = 0) {
   if (!bodies.length) return;
   const f = ship.flight, floor = Math.min(before, CAPITAL_KEEP);
-  const clear = () => bodyClearance(ship.hull, f.position, f.quaternion, bodies) >= floor;
+  const clear = () => bodyClearance(ship.hull, f.position, f.quaternion, bodies, floor) >= floor;
   if (clear()) return;
   _turned.copy(f.quaternion);
   if (turn > 0) _moved.copy(forwardOf(quaternion, _moved)).multiplyScalar(f.position.distanceTo(position)).add(position); // under way: on along its old heading
