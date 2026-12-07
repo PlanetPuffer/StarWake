@@ -121,6 +121,17 @@ test("a pitch up lights the nose's bottom jet, and a roll right the right wingti
   assert.equal(lit(roll, [0, -1, 0], (at) => near(at[0], span)), 0, "the right tip's down jet fires");
 });
 
+test('ordinary steering lights no jet: a gentle turn on any axis, and a small correction', () => {
+  for (const turn of ['pitch', 'yaw', 'roll']) {
+    const levels = levelsOver({ ...HOLD, [turn]: 0.25 });
+    assert.deepEqual([...levels], [...levels].map(() => 0), `a gentle ${turn} fires a jet`);
+  }
+  const nudge = levelsOver(HOLD, { settle: 0, setup: (s) => s.velocity.set(-10, 0, -30) });
+  assert.deepEqual([...nudge], [...nudge].map(() => 0), 'a small sideways drift fires a jet');
+  assert.ok(Math.max(...levelsOver({ ...HOLD, yaw: 0.7 })) > 0, 'a firm turn lights nothing');
+  assert.ok(Math.max(...levelsOver(HOLD, { settle: 0, setup: (s) => s.velocity.set(-20, 0, -30) })) > 0, 'a real sideways push lights nothing');
+});
+
 test('a brake fires the retros', () => {
   const levels = levelsOver({ ...HOLD, throttle: -1 }, { settle: 2, setup: (s) => { s.throttle = 1; s.velocity.set(0, 0, -P.maxSpeed); } });
   assert.ok(lit(levels, [0, 0, -1], () => true) > 0.5, 'the retros');
@@ -201,9 +212,9 @@ test('a jet lights at once and dies back over a moment: a puff, not a flicker', 
   assert.deepEqual([...levels], [1, 0], 'lit at once');
   targets[0] = 0;
   easeLevels(levels, targets, DT);
-  assert.ok(levels[0] > 0.6 && levels[0] < 1, `one frame on: ${levels[0]}`);
-  for (let i = 0; i < 30; i++) easeLevels(levels, targets, DT);
-  assert.ok(levels[0] < 0.01, `half a second on: ${levels[0]}`);
+  assert.ok(levels[0] > 0.4 && levels[0] < 1, `one frame on: ${levels[0]}`);
+  for (let i = 0; i < 20; i++) easeLevels(levels, targets, DT);
+  assert.ok(levels[0] < 0.01, `a third of a second on: ${levels[0]}`);
 });
 
 test("what a player's ship has fitted never moves its jets", async () => {

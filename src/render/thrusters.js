@@ -4,10 +4,10 @@
 // player's does.
 import * as THREE from 'three';
 
-const SPIN_DEAD = 0.6;  // a turn lights its jets from this speed at the hull (u/s, the turn's rate times the radius)…
-const SPIN_FULL = 3;    // …fully from this
-const PUSH_DEAD = 4;    // a push lights its jets from this acceleration (u/s², on a fighter)…
-const PUSH_FULL = 30;   // …fully from this
+const SPIN_DEAD = 2.4;  // a turn lights its jets from this speed at the hull (u/s, the turn's rate times the radius)…
+const SPIN_FULL = 6.5;  // …fully from this
+const PUSH_DEAD = 16;   // a push lights its jets from this acceleration (u/s², on a fighter)…
+const PUSH_FULL = 45;   // …fully from this
 const PUSH_RADIUS = 3;  // a ship bigger than this needs less push to light its jets: by √(this / its radius)
 
 const _dq = new THREE.Quaternion();
@@ -61,11 +61,11 @@ export function jetLevels(thrusters, radius, omega, push, out) {
   return out;
 }
 
-const DECAY = 0.08;     // a jet falls back over this (s), so a short correction reads as a puff
-const FLAME = 4.5;      // a jet at full is this many nozzle widths long
+const DECAY = 0.05;     // a jet falls back over this (s), so a short correction reads as a brief puff
+const FLAME = 3;        // a jet at full is this many nozzle widths long
 const LIT = 0.02;       // a jet below this level is not drawn
 export const MAX_JETS = 160; // drawn at most; the player's ship first, then the others as they arrived (the latest dropped first)
-const COLOR = new THREE.Color(1.5, 1.7, 2.1); // a gas jet's cold blue-white, past 1 so the bloom catches it
+const COLOR = new THREE.Color(1.1, 1.25, 1.55); // a gas jet's cold blue-white, past 1 so the bloom catches it
 
 /** Each of `levels` toward its target in `targets` over `dt`: up to it at once, back down over DECAY. */
 export function easeLevels(levels, targets, dt) {
