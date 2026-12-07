@@ -1,5 +1,5 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
-// shells, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and returning blades. Slots are reused; nothing is
+// shells, spore pods, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and returning blades. Slots are reused; nothing is
 // allocated per shot or per step. The pool only moves them (homing, drag, arming, burning out); the world does
 // fusing and damage.
 import { Vector3 } from 'three';
@@ -35,6 +35,7 @@ export function createOrdnance(max = 160) {
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (a dropped mine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
+    linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
 
@@ -122,6 +123,7 @@ export function createOrdnance(max = 160) {
       s.out = spec.out ?? 0;
       s.curve = spec.curve ?? 0;
       s.axis.copy(spec.axis ?? Z0);
+      s.linger = spec.linger ?? 0;
       api.activeCount++;
       return s;
     },

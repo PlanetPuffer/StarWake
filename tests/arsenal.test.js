@@ -62,10 +62,10 @@ test("every primary, shield and module's level 1 and level 5 stats match the spe
 });
 
 test('the id lists hold every item of their kind once, in catalogue order', () => {
-  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'beamcarbine', 'massdriver']);
+  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'beamcarbine', 'massdriver', 'acidsprayer']);
   assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova', 'refractor']);
   assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone', 'flares']);
-  assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp', 'siegemortar']);
+  assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp', 'siegemortar', 'sporepod']);
   for (const id of Object.keys(ITEMS)) assert.ok(typeof ITEMS[id].name === 'string' && typeof ITEMS[id].blurb === 'string', id);
 });
 

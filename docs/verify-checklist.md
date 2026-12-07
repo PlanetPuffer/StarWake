@@ -256,7 +256,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         fair?
 - **The Bloom's last three abilities (creature expansion PR 4c).** Nothing of it was looked at in a browser. Fly for
   the Bloom, Shift+C for credits, earn ranks 3 to 5, buy Regrow, Acid spit and Shed in the Shop's side category (it
-  should list all six, still named "Bloom abilities"), and fit one in the Loadout's ability slot (key X).
+  should list all six, after the two gear items, under "Bloom gear" since PR 5), and fit one in the Loadout's ability slot (key X).
   - [ ] The three HUD icons (a cross knitting in a ring, droplets fanning from a mouth, a hollow shell behind a
         chevron): readable at the ability row's size? The Loadout's numbers for each (Hull regrown, Burn, Husk lasts).
   - [ ] Regrow (take some hits, X): the green ring and fling of droplets, the hull bar filling, "REGROW"; X again at full:
@@ -268,6 +268,19 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         turning on it for 2.5 to 3 s, then fading. In a leviathan's acid cloud (Shift+−): no damage while it runs.
         Many darts burning at once (a gout through a pack): does the fuming hold the frame rate?
         (Nothing latches onto a Bloom pilot today, so its shedding of leeches and riders cannot be seen on one.)
+- **The Bloom's gear (creature expansion PR 5).** Nothing of it was looked at in a browser. Fly for the Bloom, Shift+C
+  for credits, earn ranks 2 and 4, buy the Acid sprayer and the Spore pod in the Shop's side category (now named "Bloom
+  gear", its two gear items before its six abilities), and fit them in the Loadout (its numbers for each: Fire rate,
+  Damage per droplet, Droplets, Burn, Burns for, Range; Damage a second inside, Cloud radius, Lingers, Range, Charges,
+  Recharge).
+  - [ ] The sprayer (Shift+1 for a dart pack): the fat green droplets and the green muzzle flash, the wet hiss (does it
+        tire the ear at 9 to 12 pulls a second?), its short reach (380: does it read as a stream, not a gun?), the darts
+        fuming green as they burn on after you sweep off them, the kills yours.
+  - [ ] Against shields (Shift+Y for an Aegis, or a navy's border): the shield bar going fast.
+  - [ ] The spore pod (right click, a pack ahead): the pulsing mauve sac, the flak's thump, the burst (a mauve ring, a
+        soft burst sound), the mauve cloud hanging 5 s and fading, never read as a leviathan's green acid cloud; ships
+        inside losing their shields and not getting them back. With your wing (Shift+B) flying through it: no harm.
+  - [ ] The Encounters tab: every layer's weakness line now shows acid (strong on shields, weak on armour).
 
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
       the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.

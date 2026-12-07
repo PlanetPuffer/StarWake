@@ -28,7 +28,7 @@ test('each playable side\'s ladder: six abilities, two at rank 1 and one more at
   for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2, 3, 4, 5]);
   for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => PRICES.unlock[id]), [500, 500, 700, 900, 1100, 1300], 'the ladder dearer a rung');
   assert.deepEqual(abilitiesOf('bloom').map((id) => ITEMS[id].name), ['Rider', 'Wake', 'Shoal', 'Regrow', 'Acid spit', 'Shed'], "the spec's names");
-  for (const id of abilitiesOf('bloom')) assert.equal(ITEMS[id].damageKind, undefined, `${id}: no item kind (acid is not yet one your weapons deal: see abilities.js SPIT_KIND)`);
+  for (const id of abilitiesOf('bloom')) assert.equal(ITEMS[id].damageKind, id === 'acidspit' ? 'acid' : undefined, `${id}: only the spit deals a kind of its own (what the others bring fires its own)`);
   for (const id of ABILITY_IDS) {
     assert.equal(ITEMS[id].kind, 'ability');
     assert.ok(PRICES.unlock[id] > 0, id);

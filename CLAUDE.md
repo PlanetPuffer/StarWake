@@ -12,6 +12,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
 - `npm test`: the full suite, about 10 minutes and over 4,000 tests. Always run it in the background.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
+- `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
+  its numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
 
 ## Where the state lives (read these, not old chats)

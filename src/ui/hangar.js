@@ -173,7 +173,7 @@ export function hangarSections(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Side', cards: PLAYABLE_SIDES.map((id) => sideCard(progress, id)) },
-    ...PLAYABLE_SIDES.flatMap((id) => [ // a side with none yet (the Bloom's gear: its PR 5) shows no section
+    ...PLAYABLE_SIDES.flatMap((id) => [ // a section with no cards is not shown
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
     ].filter((section) => section.cards.length > 0)),
@@ -205,7 +205,7 @@ export function shopCategories(progress, viewed = progress.ship) {
   const titled = (title, s) => ({ ...s, title });
   const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
   const cats = [
-    { id: 'side', title: side ? `${SIDES[side].short} ${own.some((s) => s.title === 'Gear') ? 'gear' : 'abilities'}` : '', group: 'Your side', sections: own }, // the Bloom's abilities before its gear
+    { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own }, // named for its gear, as every playable side has
     { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },
     { id: 'upgrades', title: 'Upgrades', group: 'Your ship', sections: [by[`Upgrades · ${whose}`], by[`Slots · ${whose}`]] },
     { id: 'weapons', title: 'Weapons', group: 'Arsenal', sections: [by.Primaries, by.Secondaries] },

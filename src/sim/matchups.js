@@ -29,6 +29,13 @@ export const effectOf = (m) => (m > 1 ? 'strong' : m < 1 ? 'weak' : null);
 /** How each kind of damage your weapons deal fares against `layer` ('shield' or a class), in WEAPON_KINDS order. */
 export const layerHits = (layer) => WEAPON_KINDS.map((kind) => ({ kind, multiplier: TABLE[kind][layer], effect: effectOf(TABLE[kind][layer]) }));
 
+/**
+ * The kind a spore pod's cloud deals a ship (the Bloom's gear, the creature expansion PR 5), by whether its shield
+ * holds: acid while it does (the cloud eats shields as acid does), untyped once it is down (its spores rot any hull
+ * alike). So the pod itself names no one kind.
+ */
+export const sporeKind = (shieldUp) => (shieldUp ? 'acid' : null);
+
 /** The kind of damage item `id` deals, or null for one that deals none. */
 export const kindOf = (id) => ITEMS[id]?.damageKind ?? null;
 

@@ -3,10 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ATTACKS, RAISES, SPIT_CONE, SPIT_KIND, createAbility, drainProof, inGout, regrowInto, regrowRefusal, riderRefusal, shoalSpots, wreckFor } from '../src/sim/abilities.js';
+import { ATTACKS, RAISES, SPIT_CONE, createAbility, drainProof, inGout, regrowInto, regrowRefusal, riderRefusal, shoalSpots, wreckFor } from '../src/sim/abilities.js';
 import { QUARRY_ROLES } from '../src/sim/ai.js';
 import { createDamageable } from '../src/sim/damage.js';
-import { WEAPON_KINDS } from '../src/sim/matchups.js';
+import { WEAPON_KINDS, kindOf } from '../src/sim/matchups.js';
 import { fireKind } from '../src/sim/sides.js';
 
 test('a rider takes your target within its reach, if a rider could take it: never a boss or part, a structure, a freighter, a station, or a ship already ridden', () => {
@@ -66,7 +66,7 @@ test('regrow knits the hull first, the flesh with what is left, never the shield
   assert.ok(!ATTACKS.has('regrow') && !ATTACKS.has('shed'));
 });
 
-test("an acid spit's gout: the ships within its reach and SPIT_CONE of the nose, by their hulls; acid, the Bloom's fire, yet no weapon's kind", () => {
+test("an acid spit's gout: the ships within its reach and SPIT_CONE of the nose, by their hulls; acid, the Bloom's fire and the item's kind", () => {
   const fwd = new Vector3(0, 0, -1), at = new Vector3(), reach = 200;
   const ship = (x, z, radius = 5) => ({ flight: { position: new Vector3(x, 0, z) }, radius });
   assert.ok(inGout(ship(0, -150), at, fwd, reach));
@@ -78,9 +78,9 @@ test("an acid spit's gout: the ships within its reach and SPIT_CONE of the nose,
   assert.ok(!inGout(ship(100 * edge + 8, -100, 0.5), at, fwd, reach), 'outside it');
   assert.ok(inGout(ship(100 * edge + 3, -100, 6), at, fwd, reach), 'a hull that reaches into the cone');
   assert.ok(inGout(ship(0, 0, 3), at, fwd, reach), 'one on your nose');
-  assert.equal(SPIT_KIND, fireKind('bloom', 'skimmer'));
-  assert.equal(SPIT_KIND, 'acid');
-  assert.ok(!WEAPON_KINDS.includes('acid'), 'acid is not yet a kind your weapons deal (the gear, PR 5)');
+  assert.equal(kindOf('acidspit'), fireKind('bloom', 'skimmer'), "the spit deals the Bloom's fire");
+  assert.equal(kindOf('acidspit'), 'acid');
+  assert.ok(WEAPON_KINDS.includes('acid'), "acid is a kind your weapons deal (the Bloom's gear, PR 5)");
   assert.ok(ATTACKS.has('acidspit'), 'it strikes at ships: it breaks a cloak');
 });
 

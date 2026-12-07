@@ -1,7 +1,8 @@
 // A leviathan's acid wake: puffs laid along the path its head flies, each shrinking and thinning as it fades over
-// CLOUD_LIFE. A preallocated pool: slots are reused, nothing is allocated per puff or per step. Every puff lives as
-// long, so the slots are written in turn and a full cloud's next puff takes the oldest's. The cloud only lays and fades
-// its puffs; the world drains whoever is inside one (see the world's stepCloud).
+// CLOUD_LIFE (or the life it was laid with: a spore pod's cloud, see the world's stepSpores). A preallocated pool:
+// slots are reused, nothing is allocated per puff or per step. The slots are written in turn, so a full cloud's next
+// puff takes the oldest's (every puff of one cloud lives about as long). The cloud only lays and fades its puffs; the
+// world drains whoever is inside one (see the world's stepCloud and stepSpores).
 import { Vector3 } from 'three';
 
 export const CLOUD_STEP = 30;  // a puff every this far along the path…
@@ -10,12 +11,12 @@ export const LOB_PUFF = 9;     // (an ovarch's lob bursts into puffs this big)
 export const CLOUD_LIFE = 5;   // …each shrinking to nothing over this long
 export const MAX_PUFFS = 48;   // a 5 s wake at a charge's 120 is 20 puffs, a lob's burst 7: room to spare
 
-/** How far a puff reaches now: its radius when laid, shrinking evenly to nothing at CLOUD_LIFE. */
-export const puffReach = (puff) => puff.radius * Math.max(0, 1 - puff.age / CLOUD_LIFE);
+/** How far a puff reaches now: its radius when laid, shrinking evenly to nothing at the end of its life. */
+export const puffReach = (puff) => puff.radius * Math.max(0, 1 - puff.age / puff.life);
 
 export function createCloud(max = MAX_PUFFS) {
   // serial counts the puffs laid into a slot, so a view can tell a new one from the one before it.
-  const puffs = Array.from({ length: max }, (_, index) => ({ index, serial: 0, active: false, pos: new Vector3(), radius: 0, age: 0 }));
+  const puffs = Array.from({ length: max }, (_, index) => ({ index, serial: 0, active: false, pos: new Vector3(), radius: 0, age: 0, life: CLOUD_LIFE }));
   let next = 0;           // the slot the next puff takes: the free one, or the oldest
   const last = new Vector3(); // where the path traced so far last laid a puff (or began)
   let tracing = false;
@@ -23,8 +24,8 @@ export function createCloud(max = MAX_PUFFS) {
   const api = {
     max,
     activeCount: 0,
-    /** A puff at `pos` (copied) of `radius`, in the next slot: the oldest goes when the cloud is full. Returns it. */
-    lay(pos, radius) {
+    /** A puff at `pos` (copied) of `radius` living `life`, in the next slot: the oldest goes when the cloud is full. Returns it. */
+    lay(pos, radius, life = CLOUD_LIFE) {
       const p = puffs[next];
       next = (next + 1) % max;
       if (!p.active) api.activeCount++;
@@ -33,6 +34,7 @@ export function createCloud(max = MAX_PUFFS) {
       p.pos.copy(pos);
       p.radius = radius;
       p.age = 0;
+      p.life = life;
       return p;
     },
     /**
@@ -47,12 +49,12 @@ export function createCloud(max = MAX_PUFFS) {
       }
       for (let d = last.distanceTo(pos); d >= CLOUD_STEP; d -= CLOUD_STEP) api.lay(last.lerp(pos, CLOUD_STEP / d), WAKE_PUFF);
     },
-    /** Every puff ages; those past CLOUD_LIFE are gone. */
+    /** Every puff ages; those past their life are gone. */
     step(dt) {
       for (const p of puffs) {
         if (!p.active) continue;
         p.age += dt;
-        if (p.age >= CLOUD_LIFE) {
+        if (p.age >= p.life) {
           p.active = false;
           api.activeCount--;
         }
@@ -60,8 +62,21 @@ export function createCloud(max = MAX_PUFFS) {
     },
     /** Whether a sphere at `pos` of `radius` reaches into any puff. */
     touches(pos, radius) {
-      for (const p of puffs) if (p.active && p.pos.distanceTo(pos) < puffReach(p) + radius) return true;
-      return false;
+      return api.touching(pos, radius) !== null;
+    },
+    /**
+     * The first puff a sphere at `pos` of `radius` reaches into, or null; given `score`, the one of those it reaches
+     * that scores highest, never one scoring 0 or less (a puff a dome stops, say).
+     */
+    touching(pos, radius, score = null) {
+      let best = null, top = 0;
+      for (const p of puffs) {
+        if (!p.active || p.pos.distanceTo(pos) >= puffReach(p) + radius) continue;
+        if (!score) return p;
+        const v = score(p);
+        if (v > top) { best = p; top = v; }
+      }
+      return best;
     },
     forEachActive(fn) {
       for (const p of puffs) if (p.active) fn(p);

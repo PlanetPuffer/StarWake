@@ -12,7 +12,7 @@ import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } fr
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
+import { BANDS, GUNNED, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -678,6 +678,37 @@ test("neither side's gear is worth more than the other's: each piece and the pai
   }
 });
 
+// The Bloom's gear against the navies' (the creature expansion, PR 5; the builder's rule, in the spirit of PR 4b's for
+// its abilities): each Bloom piece (its primary over the pulse blasters, its second item over the seeker, the two
+// together) within 5% of the Compact's same piece or of the Hegemony's, as a ratio of gains, and worth something. The
+// navies' own rule (the test above) is unchanged.
+test("the Bloom's gear is worth about what the navies' is: each piece and the pair within 5% of the Compact's or the Hegemony's", (t) => {
+  const pieces = [
+    ['primary', gearGain('bloom', 'acidsprayer'), gearGain('compact', 'beamcarbine'), gearGain('hegemony', 'massdriver')],
+    ['second item', gearGain('bloom', 'pulse', { secondary: 'sporepod' }), gearGain('compact', 'pulse', { shield: 'refractor' }), gearGain('hegemony', 'pulse', { secondary: 'siegemortar' })],
+    ['both', gearGain('bloom', 'acidsprayer', { secondary: 'sporepod' }), gearGain('compact', 'beamcarbine', { shield: 'refractor' }), gearGain('hegemony', 'massdriver', { secondary: 'siegemortar' })],
+  ];
+  for (const [what, bloom, compact, hegemony] of pieces) {
+    t.diagnostic(`${what}: Bloom ×${bloom.toFixed(4)} (Compact ×${compact.toFixed(4)}, Hegemony ×${hegemony.toFixed(4)})`);
+    assert.ok(bloom > 1, `${what} is worth something`);
+    assert.ok([compact, hegemony].some((navy) => Math.abs(bloom / navy - 1) <= 0.05), `${what}: Bloom ×${bloom.toFixed(3)} against ×${compact.toFixed(3)} and ×${hegemony.toFixed(3)}`);
+  }
+});
+
+test("the model counts the acid sprayer's burn, untyped, beside its droplets, and the spore pod's cloud as acid on a shield and untyped below", () => {
+  const sprayer = pilot(5, 1, 'bloom', 'acidsprayer'), pod = pilot(5, 1, 'bloom', 'pulse', { secondary: 'sporepod' });
+  assert.equal(sprayer.kind, 'acid');
+  assert.equal(sprayer.burn.kind, null);
+  assert.ok(sprayer.burn.dps > 0 && pilot(5, 1, 'bloom').burn.dps === 0, 'only the sprayer burns');
+  const unburnt = { ...sprayer, burn: { kind: null, dps: 0 } };
+  assert.ok(armedCost(12, sprayer).killTime < armedCost(12, unburnt).killTime, 'the burn shortens the fight');
+  assert.equal(pod.extra.kind, SPORES);
+  assert.ok(pod.extra.own > pod.extra.seeker, 'more than the seeker it replaces, before the kinds');
+  // a cloud's work: less than an untyped hit's (a shield goes at acid's 1.5), less than acid's (no armour resists it)
+  const work = (kind) => wavesOf(12, kind).waves.reduce((n, w) => n + w.soak, 0);
+  assert.ok(work(SPORES) < work(null) && work(SPORES) < work('acid'), `${work(SPORES)} against ${work(null)} and ${work('acid')}`);
+});
+
 test('the model takes a ramped gun at its average over the fire it is held for, and the stock fit adds nothing', () => {
   assert.equal(rampAverage(1.5, 3), 0.75);
   assert.equal(rampAverage(6, 3), 0.25);
@@ -690,7 +721,7 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
     assert.ok(ramped > armedCost(12, flat(p)).killTime && ramped < armedCost(12, flat(p, p.ramp.open)).killTime, 'between cold and full');
   }
   const plain = pilot(5);
-  assert.equal(plain.extra.dps, 0);
+  assert.equal(plain.extra.own, plain.extra.seeker);
   assert.equal(plain.refract, 0);
   assert.ok(Math.abs(armedCost(12, plain).attrition - at(12).maxed.attrition) < 1e-9, 'the curve\'s own pilot costs what cost says');
 });

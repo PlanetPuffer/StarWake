@@ -14,7 +14,7 @@ export const MAX_LEVEL = 5;
 //   charge hold to charge, release once charged to fire (early: nothing); held on past the charge it overcharges,
 //          building to `overcharge` times the shot over `overchargeTime` more, then holding there until released
 //   click  fire on press
-// `side` and `rank`: side gear (see the sides design, §6), sold only while you fly for that side (sides.js SIDE_IDS)
+// `side` and `rank`: side gear (see the sides design, §6), sold only while you fly for that side (sides.js PLAYABLE_SIDES)
 // from that standing rank, and armed only while you fly for it (see progress.js usable). Every other item is anyone's.
 // The side abilities (kind 'ability', the sides design §5) carry them too: each side's ladder, a rung opened a rank.
 export const ITEMS = {
@@ -52,6 +52,13 @@ export const ITEMS = {
     base: { speed: 700, range: 900, spinFloor: 0.3, spinUp: 1.5, spinDown: 0.8 },
     l1: { rate: 6, damage: 17.7 },
     l5: { rate: 8, damage: 27.3 },
+  },
+  acidsprayer: {
+    kind: 'primary', damageKind: 'acid', side: 'bloom', rank: 2, name: 'Acid sprayer',
+    blurb: 'A short stream of acid from your flesh: it eats through shields, and leaves the ship it reaches burning for a moment after, so you can sweep it across a pack.',
+    base: { pellets: 2, cone: 0.5, speed: 520, range: 380, burnTime: 1.5 },
+    l1: { rate: 9, damage: 5, burn: 30 },
+    l5: { rate: 12, damage: 8, burn: 47 },
   },
   seeker: {
     kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',
@@ -108,6 +115,13 @@ export const ITEMS = {
     base: { speed: 220, range: 900, blast: 60 },
     l1: { damage: 70, charges: 2, recharge: 9 },
     l5: { damage: 130, charges: 3, recharge: 6 },
+  },
+  sporepod: {
+    kind: 'secondary', use: 'click', side: 'bloom', rank: 4, name: 'Spore pod',
+    blurb: 'Fires a spore sac that bursts beside the first enemy it passes, or at its range, into a cloud that hangs there a few seconds and eats at every enemy inside it: their shields as acid does, kept from coming back while they are in it, then any hull alike. It never touches you or your own.',
+    base: { speed: 200, range: 700, fuse: 20, linger: 5 },
+    l1: { damage: 45, blast: 40, charges: 2, recharge: 8 },
+    l5: { damage: 80, blast: 50, charges: 3, recharge: 5 },
   },
   standard: {
     kind: 'shield', name: 'Standard shield',
@@ -265,8 +279,8 @@ export const ITEMS = {
     l1: { duration: 5, cooldown: 34, rateMul: 1.25, damageMul: 1.2 },
     l5: { duration: 6, cooldown: 30, rateMul: 1.4, damageMul: 1.3 },
   },
-  // The Bloom's ladder (the creature expansion, §5): taking things and its own body. None carries a damage kind: what
-  // each brings fires its own (a ridden ship its side's, a woken wreck its host's, a skimmer acid).
+  // The Bloom's ladder (the creature expansion, §5): taking things and its own body. The first three carry no damage
+  // kind: what each brings fires its own (a ridden ship its side's, a woken wreck its host's, a skimmer acid).
   launchrider: {
     kind: 'ability', side: 'bloom', rank: 1, name: 'Rider',
     blurb: 'A rider leaps from your flesh onto the ship you target and takes it: it fights for you for a while, then the rider lets go and it is theirs again. Shoot the rider off and it is freed at once. Not a boss, its parts, a structure or a ship already ridden.',
@@ -288,8 +302,8 @@ export const ITEMS = {
     l1: { count: 3, duration: 10, cooldown: 70 },
     l5: { count: 4, duration: 14, cooldown: 60 },
   },
-  // The Bloom's last three (PR 4c): its own body. The spit deals acid, the Bloom's fire, as abilities.js SPIT_KIND, not
-  // as an item kind: acid is not one of the kinds your weapons deal until the Bloom's gear brings one.
+  // The Bloom's last three (PR 4c): its own body. The spit deals acid, the Bloom's fire, as its item kind (since the
+  // Bloom's gear made acid one of the kinds your weapons deal, PR 5).
   regrow: {
     kind: 'ability', side: 'bloom', rank: 3, name: 'Regrow',
     blurb: 'Your flesh knits over your wounds at once: a share of your hull grows back, the hull beneath first, then the flesh over it. Not the shield.',
@@ -298,7 +312,7 @@ export const ITEMS = {
     l5: { heal: 0.25, cooldown: 60 },
   },
   acidspit: {
-    kind: 'ability', side: 'bloom', rank: 4, name: 'Acid spit',
+    kind: 'ability', damageKind: 'acid', side: 'bloom', rank: 4, name: 'Acid spit',
     blurb: 'A gout of acid from your nose: every enemy close ahead of you is struck, its shield eaten away, and its hull burns for a few seconds after.',
     base: { duration: 0, burnTime: 3 },
     l1: { reach: 200, damage: 70, burn: 15, cooldown: 24 },

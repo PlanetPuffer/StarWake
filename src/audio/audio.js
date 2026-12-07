@@ -26,7 +26,7 @@ const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
   'flak', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
-  'flares', 'breach', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+  'flares', 'breach', 'spray', 'spores', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -522,6 +522,20 @@ function buildSound(ctx, every) {
       tone('triangle', 1350, 1200, t, 0.22, 0.03 * gain);
       tone('sine', 80, 40, t, 0.2, 0.2 * gain);
       burst(t, 0.05, 0.08 * gain, 'highpass', 3500, 2000);
+    },
+    /** The acid sprayer: a short wet hiss over a soft falling blip, quiet, as it fires fast. */
+    spray() {
+      const t = ctx.currentTime;
+      burst(t, 0.07, 0.05, 'bandpass', 2200, 900);
+      tone('sawtooth', 520, 260, t, 0.06, 0.015);
+    },
+    /** A spore pod's cloud breaking open: a soft, breathy puff under a low wobble; `gain` its falloff. */
+    spores(gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      burst(t, 0.5, 0.1 * gain, 'lowpass', 900, 250);
+      burst(t + 0.05, 0.35, 0.04 * gain, 'bandpass', 1400, 600);
+      tone('triangle', 140, 90, t, 0.4, 0.05 * gain);
     },
     droneLaunch() {
       const t = ctx.currentTime;

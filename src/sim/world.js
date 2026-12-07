@@ -31,7 +31,7 @@ import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
-import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
+import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
@@ -60,10 +60,10 @@ import { LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
-import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
+import { GOLDEN, SPRAY_BURN_KIND, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
-  ATTACKS, CALLS, FIGHTERS, SPIT_KIND, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, drainProof, freshMove, holdRefusal, inGout, movingOf, phased, reelIn,
+  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, drainProof, freshMove, holdRefusal, inGout, movingOf, phased, reelIn,
   regrowInto, regrowRefusal, riderRefusal, running, shellLeaves, shoalSpots, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing, wreckFor,
 } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
@@ -112,7 +112,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
@@ -443,8 +443,12 @@ const GLOB_RADIUS = 4;
 export const MAX_GLOBS = 16;
 /** A player inside its acid cloud takes this a second (times the damage scale), as acid: no hit, no shove. */
 export const CLOUD_DPS = 12;
-/** A ship your acid spit set burning (see stepBurns) smokes this often, seconds. */
+/** A ship your acid set burning (see stepBurns) smokes this often, seconds. */
 const BURN_PUFF = 0.4;
+/** Your spore pods' clouds hold up to this many puffs: SPORE_PUFFS a pod, several pods' clouds at once. */
+const MAX_SPORES = 48;
+/** A spore pod's cloud: this many puffs, one on its burst and one out along each of the six ways of its flight's frame. */
+export const SPORE_PUFFS = 7;
 /** A ship whose role has a `contact` hurts a player this close to it, past both their hulls (see stepContact). */
 export const CONTACT_GAP = 1;
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
@@ -911,6 +915,7 @@ export function createSim({
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
+    spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
     wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
     zones: [], // …the danger zones hurting (see zones.js)…
     wellOf: new Map(), // …and each well's carrier by its id and its parts' ids
@@ -2402,7 +2407,7 @@ export function createSim({
 
   /**
    * An acid spit: a gout from your nose strikes every foe it reaches (see abilities.js inGout; not one behind a dome)
-   * for its `damage` of acid (SPIT_KIND) at once, as your hit, and sets each ship it hurt burning (see stepBurns).
+   * for its `damage` of acid (its item's kind) at once, as your hit, and sets each ship it hurt burning (see sear).
    */
   function spitAcid({ reach, damage, burn, burnTime }) {
     const f = player.flight, fwd = forwardOf(f.quaternion, new Vector3());
@@ -2414,24 +2419,43 @@ export function createSim({
       hits.push({ ship: e, amount: damage, at: e.flight.position.clone().addScaledVector(from, e.radius), from });
     }
     const before = new Map(hits.map(({ ship: e }) => [e, layersOf(e)]));
-    strike(hits, 'player', SPIT_KIND, player.id);
+    const kind = kindOf('acidspit');
+    strike(hits, 'player', kind, player.id);
     const burnt = new Set();
     for (const { ship: e } of hits) {
       if (!e.alive || burnt.has(oneBody(e)) || layersOf(e) >= before.get(e)) continue; // only what the gout hurt burns (not a jammed gear, a shielded part, a ring)
       burnt.add(oneBody(e));
-      e.burn = { left: burnTime, dps: burn, puff: 0 };
+      sear(e, burn, burnTime, kind);
     }
   }
 
   /** All `e` has left to lose: its shield, flesh and hull. */
   const layersOf = (e) => e.dmg.shield + e.dmg.flesh + e.dmg.hull;
 
+  /**
+   * An acid sprayer's droplet hurt `e`: it burns at the shot's `burn` (the sprayer's, through your gun: see guns.js
+   * primaryShot) for the sprayer's `burnTime`, of SPRAY_BURN_KIND (see sear).
+   */
+  function sprayBurn(e) {
+    const { shot, stats } = player.primary;
+    if (shot.burn > 0) sear(e, shot.burn, stats.burnTime, SPRAY_BURN_KIND);
+  }
+
+  /**
+   * Set `e` burning at `dps` of `kind` for `time`, as your hit (see stepBurns): one burn a ship, so a new one takes the
+   * place of one already on it only when it has more left to deal (an acid spit's over a sprayer's, or a fresh one).
+   */
+  function sear(e, dps, time, kind) {
+    if (e.burn && e.burn.dps * e.burn.left >= dps * time) return;
+    e.burn = { left: time, dps, kind, puff: e.burn?.puff ?? 0 };
+  }
+
   /** Whether a burn on `e` still eats at it: it lives and is still your foe (a ship turned to your side is passed). */
   const burnsOn = (e) => e.alive && (e.wing ? turnedWing(e) : !passedBy(e));
 
   /**
-   * Each ship your acid spit set burning takes its `dps` of acid a step on, as your hit, until its time is up, smoking
-   * (`burning`) every BURN_PUFF.
+   * Each ship your acid set burning (an acid spit, the acid sprayer: see sear) takes its `dps` of its kind a step on, as
+   * your hit, until its time is up, smoking (`burning`) every BURN_PUFF.
    */
   function stepBurns(dt) {
     for (const ships of [sim.enemies, sim.wing]) {
@@ -2441,14 +2465,14 @@ export function createSim({
           e.burn = null;
           continue;
         }
-        const { dps } = e.burn, t = Math.min(dt, e.burn.left);
+        const { dps, kind } = e.burn, t = Math.min(dt, e.burn.left);
         if ((e.burn.puff -= dt) <= 0) {
           e.burn.puff += BURN_PUFF;
           emit({ type: 'burning', id: e.id, pos: e.flight.position.clone(), radius: e.radius });
         }
         e.burn.left -= t;
         if (e.burn.left <= 1e-9) e.burn = null;
-        hurt(e, dps * t, null, null, 'player', SPIT_KIND, player.id);
+        hurt(e, dps * t, null, null, 'player', kind, player.id);
       }
     }
   }
@@ -6227,6 +6251,24 @@ export function createSim({
     if (player.alive && sim.cloud.touches(player.flight.position, player.radius)) drain(player, CLOUD_DPS * sim.difficulty.damage * dt);
   }
 
+  /**
+   * Your spore pods' clouds age, and each of your foes inside one (see foesOf: never you, your wing or a ship on your
+   * side) takes that puff's `damage` a second, as your hit, acid while its shield holds and untyped once it is down (see
+   * matchups.js sporeKind; every hit holds its shield's regen), once a step however many puffs or clouds reach it (the
+   * strongest no standing dome stops), and a body once however many of its parts are in it (see strike).
+   */
+  function stepSpores(dt) {
+    sim.spores.step(dt);
+    if (sim.spores.activeCount === 0) return;
+    const hits = [];
+    for (const e of foesOf('player')) {
+      if (!e.alive) continue;
+      const puff = sim.spores.touching(e.flight.position, e.radius, (p) => (domeStop(p.pos, e.flight.position) ? 0 : p.damage));
+      if (puff) hits.push({ ship: e, amount: puff.damage * dt, at: null, from: null });
+    }
+    strike(hits, 'player', (e) => sporeKind(e.dmg.shield > 0), player.id); // a leviathan and its segments in it: one body, eaten once
+  }
+
   /** Each latched ship rides its spot on its host's hull (see latch.js). */
   function pinRiders() {
     for (const e of sim.enemies) if (e.alive && e.latch) pinLatched(e);
@@ -6638,7 +6680,7 @@ export function createSim({
     if (!sim.wells.length) return;
     const bend = (s) => s.vel.addScaledVector(pullOfWells(sim.wells, s.pos, _bend, true, sim.wellOf.get(s.source) ?? null), dt);
     sim.projectiles.forEachActive(bend);
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'flak' || o.kind === 'shell' || o.kind === 'glob') bend(o); });
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'flak' || o.kind === 'shell' || o.kind === 'glob' || o.kind === 'pod') bend(o); });
   }
 
   /** A player inside a danger zone is drained its damage a second (the highest zone's, times the damage scale), once a step. */
@@ -7463,7 +7505,10 @@ export function createSim({
           return;
         }
         b.hits.push(oneBody(ship).id);
+        const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
+        const was = yours ? layersOf(ship) : 0;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
+        if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
           _hitShips.fill(null, 0, n);
@@ -8193,6 +8238,7 @@ export function createSim({
       case 'flak': return launchFlak(shooter, st, kind);
       case 'mines': return dropMine(shooter, st, kind);
       case 'siegemortar': return lobShell(shooter, st, kind);
+      case 'sporepod': return launchPod(shooter, st, kind);
       case 'emp': pulse(shooter, st); return true;
       default: return false;
     }
@@ -8333,6 +8379,45 @@ export function createSim({
     return true;
   }
 
+  /**
+   * A spore pod: a sac from `shooter`'s nose at its speed (plus the shooter's own velocity), fused as a flak shell is, so
+   * it bursts beside the first foe it passes, or where it stops, or at its range (see goesOff), into a cloud (see
+   * sporeBurst). False when the ordnance pool has no room.
+   */
+  function launchPod(shooter, st, kind) {
+    const f = shooter.flight, owner = ownerOf(shooter);
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
+    _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
+    const pod = sim.ordnance.spawn({
+      kind: 'pod', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, linger: st.linger, life: st.range / st.speed,
+      owner, damageKind: kind, source: shooter.id, side: firesFor(shooter),
+    });
+    if (!pod) return false;
+    emit({ type: 'podFire', pos: _from.clone(), owner });
+    return true;
+  }
+
+  /**
+   * A spore pod bursts at `at` into its cloud: SPORE_PUFFS puffs of its `blast`, one on the point and one `blast` out
+   * along each of the six ways of its own flight's frame (as an ovarch's lob lays its acid), each living its `linger`
+   * and eating its `damage` a second (see stepSpores).
+   */
+  function sporeBurst(o, at) {
+    const center = at.clone(), f = o.vel.clone(), { blast: radius, damage, linger } = o;
+    if (f.lengthSq() < 1e-12) f.set(0, 0, -1);
+    f.normalize();
+    const r = new Vector3().crossVectors(f, UP);
+    if (r.lengthSq() < 1e-6) r.crossVectors(f, new Vector3(1, 0, 0));
+    r.normalize();
+    const u = new Vector3().crossVectors(r, f);
+    sim.ordnance.kill(o);
+    const lay = (pos) => Object.assign(sim.spores.lay(pos, radius, linger), { damage });
+    lay(center);
+    for (const way of [f, r, u]) for (const sign of [1, -1]) lay(way.clone().multiplyScalar(sign * radius).add(center));
+    emit({ type: 'spores', pos: center, radius: radius * 2 });
+  }
+
   /** A ringfort's core fires a flak shell from its aimed cannon's muzzle (see the ringfort in ai.js). */
   function fireCoreFlak(ship) {
     const ai = ship.ai;
@@ -8455,7 +8540,8 @@ export function createSim({
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a
    * leviathan's head and segments are one body, hurt by the hit that lands hardest on it (a segment's passes only
-   * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt.
+   * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt; `kind` may be a
+   * function of the ship hurt (a spore cloud's, see stepSpores).
    */
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
@@ -8463,7 +8549,7 @@ export function createSim({
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
-    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, kind, source);
+    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);
   }
 
   /**
@@ -8506,6 +8592,7 @@ export function createSim({
    */
   function goesOff(o, at) {
     if (o.kind === 'flak' || o.kind === 'shell') burst(o, at, o.kind);
+    else if (o.kind === 'pod') sporeBurst(o, at);
     else if (isLob(o)) splashAcid(o, at);
     else return false;
     return true;
@@ -8788,6 +8875,7 @@ export function createSim({
     stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
+    stepSpores(dt);
     stepZones(dt);
     for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);

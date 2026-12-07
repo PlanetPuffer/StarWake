@@ -6,7 +6,6 @@
 import { Vector3 } from 'three';
 import { ROLE_STATS } from './ai.js';
 import { createModule } from './modules.js';
-import { fireKind } from './sides.js';
 
 /** The slot an ability's state says it is in (a module's is its key's index). */
 const ABILITY_SLOT = 'ability';
@@ -216,14 +215,8 @@ export function regrowInto(d, amount) {
   return hull + flesh;
 }
 
-/** An acid spit's gout: its half-angle off your nose (radians), and the kind it deals, the Bloom's fire (sides.js fireKind). */
+/** An acid spit's gout: its half-angle off your nose (radians). It deals its item's kind, acid (the Bloom's fire). */
 export const SPIT_CONE = (25 * Math.PI) / 180;
-/**
- * Acid, as every Bloom ship's fire, carried here rather than as the item's `damageKind`: an item kind would make acid
- * one of the kinds your weapons deal (matchups.js WEAPON_KINDS, the Encounters' weakness lines) before the Bloom's gear
- * brings a weapon of it.
- */
-export const SPIT_KIND = fireKind('bloom', 'skimmer');
 
 const _gout = new Vector3();
 /**

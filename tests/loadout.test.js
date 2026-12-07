@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_LOADOUT, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { BASE_SHIP, SHIPS, armedLoadout, startingProgress } from '../src/sim/progress.js';
+import { statsFor } from '../src/sim/arsenal.js';
 
 // Everything but the secondaries, as a loadout with nothing else saved gets it.
 const REST = {
@@ -259,4 +260,15 @@ test("the loadout rows show each side gear item's numbers", async () => {
   assert.equal(rows.find((r) => r.id === 'refractor').stats[3][1], '50%');
   const driver = loadoutRows({ ...l, primary: { id: 'massdriver', level: 1 } }, TUNING_DEFAULTS, BASE_SHIP).find((r) => r.id === 'massdriver');
   assert.deepEqual(driver.stats.map(([label]) => label), ['Fire rate', 'Opening rate', 'Damage', 'Spin-up', 'Range']);
+  const bloom = loadoutRows({ ...l, primary: { id: 'acidsprayer', level: 1 }, secondaries: [{ id: 'sporepod', level: 1 }, null, null, null] }, TUNING_DEFAULTS, BASE_SHIP);
+  const shown = (id) => Object.fromEntries(bloom.find((r) => r.id === id).stats);
+  const sprayer = statsFor('acidsprayer', 1), pod = statsFor('sporepod', 1);
+  assert.deepEqual(shown('acidsprayer'), {
+    'Fire rate': `${sprayer.rate} /s`, 'Damage per droplet': String(sprayer.damage), Droplets: String(sprayer.pellets),
+    Burn: `${sprayer.burn} /s`, 'Burns for': `${sprayer.burnTime} s`, Range: String(sprayer.range),
+  });
+  assert.deepEqual(shown('sporepod'), {
+    'Damage a second inside': String(pod.damage), 'Cloud radius': String(pod.blast), Lingers: `${pod.linger} s`, Range: String(pod.range),
+    Charges: String(pod.charges), Recharge: `${pod.recharge} s`,
+  });
 });

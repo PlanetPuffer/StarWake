@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hangarSections, rankTrack, shopCategories, sideBadge, switchCards } from '../src/ui/hangar.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { SIDES } from '../src/sim/sides.js';
 
 const flying = (side, more = {}) => ({ ...startingProgress(1), credits: 3000, side, ...more });
 const ids = (cats) => cats.map((c) => c.id);
@@ -17,10 +18,10 @@ test('the categories in order: your side, ships, upgrades, weapons, shields and 
 });
 
 test("your side's category lists your side's gear and abilities and nothing of another side's", () => {
-  for (const side of ['compact', 'hegemony']) {
+  for (const side of ['compact', 'hegemony', 'bloom']) {
     const [mine] = shopCategories(flying(side));
     const all = hangarSections(flying(side));
-    const own = all.filter((s) => s.title.startsWith(side === 'compact' ? 'Meridian Compact ' : 'Corvane Hegemony '));
+    const own = all.filter((s) => s.title.startsWith(`${SIDES[side].name} `));
     assert.deepEqual(mine.sections.map((s) => s.cards.map((c) => c.key)), own.map((s) => s.cards.map((c) => c.key)));
     assert.deepEqual(mine.sections.map((s) => s.title), ['Gear', 'Abilities']);
     const keys = shopCategories(flying(side)).flatMap((c) => c.sections.flatMap((s) => s.cards.map((x) => x.key)));
@@ -30,11 +31,15 @@ test("your side's category lists your side's gear and abilities and nothing of a
   }
 });
 
-// The Bloom has abilities before its gear (the creature expansion, PR 4b and 4c; its gear is PR 5): its category holds its six alone.
-test("the Bloom's side category holds its abilities alone until its gear comes; an unaligned pilot has no Your side category", () => {
-  const [bloom] = shopCategories(flying('bloom'));
-  assert.deepEqual([bloom.id, bloom.title, bloom.sections.map((s) => s.title)], ['side', 'Bloom abilities', ['Abilities']], 'named for what it holds');
-  assert.deepEqual(bloom.sections[0].cards.map((c) => c.key), ['item:launchrider', 'item:wakewreck', 'item:callshoal', 'item:regrow', 'item:acidspit', 'item:shed']);
+// The Bloom had abilities before its gear (the creature expansion, PR 4b and 4c); with its gear (PR 5) its category is
+// named as the navies' are.
+test("the Bloom's side category is named for its gear, as the navies' are, and holds its gear and abilities; an unaligned pilot has no Your side category", () => {
+  const cats = Object.fromEntries(['compact', 'hegemony', 'bloom'].map((side) => [side, shopCategories(flying(side))[0]]));
+  assert.deepEqual(Object.values(cats).map((c) => c.title), ['Compact gear', 'Hegemony gear', 'Bloom gear']);
+  const bloom = cats.bloom;
+  assert.deepEqual([bloom.id, bloom.sections.map((s) => s.title)], ['side', ['Gear', 'Abilities']]);
+  assert.deepEqual(bloom.sections[0].cards.map((c) => c.key), ['item:acidsprayer', 'item:sporepod']);
+  assert.deepEqual(bloom.sections[1].cards.map((c) => c.key), ['item:launchrider', 'item:wakewreck', 'item:callshoal', 'item:regrow', 'item:acidspit', 'item:shed']);
   assert.deepEqual(ids(shopCategories(flying(null))), ['ships', 'upgrades', 'weapons', 'defence', 'consumables']);
 });
 

@@ -227,3 +227,15 @@ test('the other primaries have no ramp', async () => {
     assert.deepEqual({ ...primaryShot(g, TUNING_DEFAULTS) }, before, id);
   }
 });
+
+test("the acid sprayer's shot: its droplets, and the burn they leave through the same multipliers as their damage; no other gun burns", async () => {
+  const { statsFor } = await import('../src/sim/arsenal.js');
+  const st = statsFor('acidsprayer', 3), gun = shipStats({ ...startingProgress(0), side: 'bloom' });
+  const plain = primaryShot(createPrimary('acidsprayer', 3), TUNING_DEFAULTS);
+  assert.deepEqual([plain.kind, plain.damageKind, plain.pellets, plain.burn], ['spray', 'acid', st.pellets, st.burn]);
+  close(plain.life * plain.speed, st.range, 'its reach');
+  const boosted = primaryShot(createPrimary('acidsprayer', 3), TUNING_DEFAULTS, { rateMul: 1, damageMul: 1.5 }, { ...gun, damage: 2 });
+  close(boosted.burn, st.burn * 3, 'the burn as the damage: the boost and the gun');
+  close(boosted.damage, st.damage * 3, 'the damage');
+  for (const id of ['pulse', 'scatter', 'rail', 'beamcarbine', 'massdriver']) assert.equal(primaryShot(createPrimary(id, 3), TUNING_DEFAULTS).burn, 0, id);
+});

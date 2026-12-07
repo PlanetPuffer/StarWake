@@ -25,7 +25,7 @@ import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.
 import { createDamageLook } from './damagelook.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
-import { createCloudView } from './cloud.js';
+import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createZoneView, zoneGlow } from './zones.js';
 import { createDebrisView } from './debris.js';
 import { ROCK_LOOKS } from './asteroids.js';
@@ -272,6 +272,7 @@ export function createActors(sim, root) {
   const wreckage = createWreckage(group, effects);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   const cloud = createCloudView(group, sim.cloud.max);
+  const spores = createCloudView(group, sim.spores.max, SPORE_PUFF, 'sporeCloud'); // your spore pods' clouds
   const zones = createZoneView(group);
   const debris = createDebrisView(group, sim.debris.pieces.length, ROCK_LOOKS[sim.plan.material] ?? ROCK_LOOKS.rock);
   const drone = createDroneView(group);
@@ -446,7 +447,8 @@ export function createActors(sim, root) {
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
-      case 'flakFire': case 'mortarFire': effects.sparks(ev.pos, false); break;
+      case 'flakFire': case 'mortarFire': case 'podFire': effects.sparks(ev.pos, false); break;
+      case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
@@ -577,6 +579,7 @@ export function createActors(sim, root) {
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
+      spores.sync(sim.spores, time);
       zones.sync(sim.zones);
       debris.sync(sim.debris, time);
       domes?.update(dt, time);
@@ -599,6 +602,7 @@ export function createActors(sim, root) {
       domes?.dispose();
       ordnance.dispose();
       cloud.dispose();
+      spores.dispose();
       zones.dispose();
       debris.dispose();
       lines.dispose();

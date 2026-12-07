@@ -13,7 +13,7 @@ import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { PLAYABLE_SIDES, sideCopy } from '../sim/sides.js';
 
-const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
+const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive', acid: 'Acid' };
 
 /** The dock's tabs in order. Mid-run the shop is closed (buying happens between runs); the rest only show. */
 export function dockTabs({ midRun }) {
