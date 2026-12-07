@@ -64,10 +64,19 @@ export function createCloud(max = MAX_PUFFS) {
     touches(pos, radius) {
       return api.touching(pos, radius) !== null;
     },
-    /** The first puff a sphere at `pos` of `radius` reaches into, or null. */
-    touching(pos, radius) {
-      for (const p of puffs) if (p.active && p.pos.distanceTo(pos) < puffReach(p) + radius) return p;
-      return null;
+    /**
+     * The first puff a sphere at `pos` of `radius` reaches into, or null; given `score`, the one of those it reaches
+     * that scores highest, never one scoring 0 or less (a puff a dome stops, say).
+     */
+    touching(pos, radius, score = null) {
+      let best = null, top = 0;
+      for (const p of puffs) {
+        if (!p.active || p.pos.distanceTo(pos) >= puffReach(p) + radius) continue;
+        if (!score) return p;
+        const v = score(p);
+        if (v > top) { best = p; top = v; }
+      }
+      return best;
     },
     forEachActive(fn) {
       for (const p of puffs) if (p.active) fn(p);

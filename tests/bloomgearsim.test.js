@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { EVENT_TYPES } from '../src/sim/world.js';
+import { EVENT_TYPES, SPORE_PUFFS } from '../src/sim/world.js';
 import { multiplier } from '../src/sim/matchups.js';
 import { BLOOM_EDGE } from '../src/sim/sides.js';
 import { SPRAY_BURN_KIND } from '../src/sim/guns.js';
@@ -68,7 +68,8 @@ test("the acid sprayer eats shields: acid on a shield, your refit's edge on it",
   assert.ok(droplets > 0);
   assert.equal(e.dmg.hull, 1000, 'nothing reaches the hull through a shield');
   const eaten = 1000 - e.dmg.shield, each = st.damage * multiplier('acid', 'shield') * BLOOM_EDGE;
-  assert.ok(Math.abs(eaten - droplets * each) < 1e-6 + st.burn * 1.5 * each, `${eaten.toFixed(1)} eaten by ${droplets} droplets of ${each}`);
+  const burnt = eaten - droplets * each; // the rest is the burn's, untyped (×1 on a shield, your edge on it), for at most the time it ran
+  assert.ok(burnt > -1e-6 && burnt <= st.burn * BLOOM_EDGE * 0.6 + 1e-6, `${eaten.toFixed(1)} eaten by ${droplets} droplets of ${each}`);
 });
 
 test('a droplet that hurts a ship sets it burning, and it burns on for its time after the stream leaves it', () => {
@@ -89,6 +90,19 @@ test('a droplet that hurts a ship sets it burning, and it burns on for its time 
   assert.equal(e.burn, null, 'its time is up');
   assert.ok(before - e.dmg.hull <= st.burn * st.burnTime + 1e-6, 'no longer than its time');
   assert.ok(ofType(events, 'burning').some((x) => x.id === e.id), 'it fumes');
+});
+
+test('only your own droplets set a burn: one turned back at you (a mirror plate) does not', () => {
+  const sim = sprayer();
+  sim.invincible = false;
+  run(sim, 2 * DT, (i) => controls(sim, { fire: i === 0 })); // your gun has fired, so its shot carries its burn
+  assert.ok(sim.player.primary.shot.burn > 0);
+  const at = sim.player.flight.position, from = at.clone().add(new Vector3(0, 0, -60));
+  sim.projectiles.spawn({ pos: from, vel: at.clone().sub(from).normalize().multiplyScalar(600), damage: 5, owner: 'enemy', life: 0.3, radius: 0.6, kind: 'spray', damageKind: 'acid' });
+  const before = sim.player.dmg.hull + sim.player.dmg.shield;
+  run(sim, 0.2, () => controls(sim));
+  assert.ok(sim.player.dmg.hull + sim.player.dmg.shield < before, 'it hit you');
+  assert.ok(!sim.player.burn, 'and set nothing burning');
 });
 
 test("a sprayer's burn is your fire: a ship it burns to death is your kill", () => {
@@ -127,7 +141,7 @@ test('a spore pod flies from your nose and bursts into a cloud beside the first 
   const [burst] = ofType(events, 'spores');
   assert.ok(burst, 'it burst');
   assert.ok(burst.pos.distanceTo(e.flight.position) < st.fuse + e.radius * 2, `${burst.pos.distanceTo(e.flight.position).toFixed(1)} from it`);
-  assert.ok(sim.spores.activeCount > 0, 'its cloud hangs');
+  assert.equal(sim.spores.activeCount, SPORE_PUFFS, 'its cloud hangs, a puff on its burst and one out each way');
   assert.equal(sim.player.secondaries[0].charges, st.charges - 1, 'a charge spent');
 });
 
@@ -164,20 +178,48 @@ test('its cloud eats at every enemy inside for its linger: a shield as acid does
   assert.equal(sim.spores.activeCount, 0, 'gone');
 });
 
-test("its cloud never touches you or a ship on your side", () => {
+/** A spore puff of a level-1 pod's (its `damage` set, as sporeBurst lays it) at `pos`. */
+const puffAt = (sim, pos, st = statsFor('sporepod', 1)) => Object.assign(sim.spores.lay(pos, st.blast, st.linger), { damage: st.damage });
+/** What `e` has left, every layer. */
+const whole = (e) => e.dmg.hull + e.dmg.shield + e.dmg.flesh;
+
+test("its cloud never touches you, your wing or a ship on your side", () => {
   const sim = podded();
   sim.invincible = false;
-  const st = statsFor('sporepod', 1);
   const ally = sim.spawnEnemy('skimmer', new Vector3(), undefined, undefined, { side: 'bloom' }); // a skimmer: the Bloom's, so yours
-  const at = sim.player.flight.position.clone().add(new Vector3(0, 0, -60));
-  sim.spores.lay(sim.player.flight.position, st.blast, st.linger);
-  sim.spores.lay(at, st.blast, st.linger);
+  const [mate] = sim.callWing({ elite: false });
+  const foe = sitting(sim, 'dart', 300, 400);
+  puffAt(sim, sim.player.flight.position);
+  puffAt(sim, sim.player.flight.position.clone().add(new Vector3(0, 0, -60)));
   placeAhead(sim, ally, 60);
+  placeAhead(sim, mate, 30, 10);
+  puffAt(sim, foe.flight.position);
   ally.arrival = 0;
-  const hull = sim.player.dmg.hull, shield = sim.player.dmg.shield, allyHull = ally.dmg.hull + ally.dmg.flesh;
-  run(sim, 1, holding(sim, [ally]));
-  assert.deepEqual([sim.player.dmg.hull, sim.player.dmg.shield], [hull, shield], 'not you');
-  assert.equal(ally.dmg.hull + ally.dmg.flesh, allyHull, 'not a ship on your side');
+  mate.arrival = 0;
+  const you = whole(sim.player), allyHas = whole(ally), mateHas = whole(mate);
+  run(sim, 1, holding(sim, [ally, mate, foe]));
+  assert.ok(whole(foe) < 1000, 'a foe in it is eaten');
+  assert.equal(whole(sim.player), you, 'not you');
+  assert.equal(whole(mate), mateHas, 'not your wing');
+  assert.equal(whole(ally), allyHas, 'not a ship on your side');
+});
+
+test('its cloud eats a body once a step: a ship and its parts in it take what a lone ship takes', () => {
+  const sim = podded();
+  const st = statsFor('sporepod', 1);
+  const saw = sitting(sim, 'buzzsaw', 300), dart = sitting(sim, 'dart', 300, 400);
+  const parts = sim.enemies.filter((e) => e.mount?.host === saw);
+  assert.ok(parts.length > 0, 'it has parts');
+  for (const p of parts) p.arrival = 0;
+  const held = holding(sim, [saw, dart]);
+  run(sim, 2 * DT, held);
+  puffAt(sim, saw.flight.position);
+  puffAt(sim, dart.flight.position);
+  const s0 = whole(saw), d0 = whole(dart);
+  run(sim, 1, held);
+  const sawLost = s0 - whole(saw), dartLost = d0 - whole(dart);
+  assert.ok(dartLost > 0.9 * st.damage, `the dart: ${dartLost.toFixed(1)}`);
+  assert.ok(Math.abs(sawLost - dartLost) < 0.02 * dartLost, `the saw ${sawLost.toFixed(1)} against the dart ${dartLost.toFixed(1)}`);
 });
 
 test("its cloud does not reach through a standing dome", () => {
@@ -185,9 +227,21 @@ test("its cloud does not reach through a standing dome", () => {
   const st = statsFor('sporepod', 1);
   const e = sitting(sim, 'dart', 300);
   sim.domes.push({ up: true, center: e.flight.position.clone(), radius: 25 });
-  sim.spores.lay(e.flight.position.clone().add(new Vector3(0, 0, 40)), st.blast, st.linger);
+  puffAt(sim, e.flight.position.clone().add(new Vector3(0, 0, 40)), st);
   run(sim, 1, holding(sim, [e]));
   assert.equal(e.dmg.hull, 1000);
+});
+
+test('a puff a dome stops never shields a ship from another puff that reaches it', () => {
+  const sim = podded();
+  const st = statsFor('sporepod', 1);
+  const e = sitting(sim, 'dart', 300);
+  const behind = e.flight.position.clone().add(new Vector3(0, 0, 20));
+  sim.domes.push({ up: true, center: behind.clone(), radius: 12 }); // over the first puff alone
+  puffAt(sim, behind, st);
+  puffAt(sim, e.flight.position.clone().add(new Vector3(0, 0, -20)), st);
+  run(sim, 1, holding(sim, [e]));
+  assert.ok(1000 - e.dmg.hull > 0.9 * st.damage, `${(1000 - e.dmg.hull).toFixed(1)} eaten`);
 });
 
 test('the gear draws nothing: a run with it fired takes the same course from a seed', () => {

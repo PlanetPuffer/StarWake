@@ -391,8 +391,9 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * time, its damage per second `open` from cold, and whether it is `held` a ship or a wave; see armedCost), its
  * effective hull (hull plus shield; a Bloom pilot's flesh too) and `bare`, its hull alone, `against(kind)`, its effective hull against damage of `kind` (each layer over that
  * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), its
- * `side`, and what the gear adds that cost leaves out: `extra`, damage per second of another
- * kind (`{ kind, dps }`: the secondary's over the seeker's), `refract` with `shieldShare` (see armedCost), and
+ * `side`, and what the gear adds that cost leaves out: `burn`, its primary's burn (`{ kind, dps }`, the acid
+ * sprayer's), `extra`, its second item in place of the seeker (`{ kind, own, seeker }`: the item's kind and sustained
+ * damage per second, and the seeker's, which armedCost turns each into your gun's work), `refract` with `shieldShare` (see armedCost), and
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
@@ -418,7 +419,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, bare, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
     burn: { kind: SPRAY_BURN_KIND, dps: burn * (SPRAY_BURN_KIND ? ship.kinds[SPRAY_BURN_KIND] : 1) },
-    extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), dps: sustained(secondary) - sustained('seeker'), own: sustained(secondary), seeker: sustained('seeker') },
+    extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), own: sustained(secondary), seeker: sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     ability: ability && abilityOf(ability, level),
   };

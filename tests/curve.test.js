@@ -703,7 +703,7 @@ test("the model counts the acid sprayer's burn, untyped, beside its droplets, an
   const unburnt = { ...sprayer, burn: { kind: null, dps: 0 } };
   assert.ok(armedCost(12, sprayer).killTime < armedCost(12, unburnt).killTime, 'the burn shortens the fight');
   assert.equal(pod.extra.kind, SPORES);
-  assert.ok(pod.extra.own > 0 && pod.extra.dps !== 0);
+  assert.ok(pod.extra.own > pod.extra.seeker, 'more than the seeker it replaces, before the kinds');
   // a cloud's work: less than an untyped hit's (a shield goes at acid's 1.5), less than acid's (no armour resists it)
   const work = (kind) => wavesOf(12, kind).waves.reduce((n, w) => n + w.soak, 0);
   assert.ok(work(SPORES) < work(null) && work(SPORES) < work('acid'), `${work(SPORES)} against ${work(null)} and ${work('acid')}`);
@@ -721,7 +721,7 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
     assert.ok(ramped > armedCost(12, flat(p)).killTime && ramped < armedCost(12, flat(p, p.ramp.open)).killTime, 'between cold and full');
   }
   const plain = pilot(5);
-  assert.equal(plain.extra.dps, 0);
+  assert.equal(plain.extra.own, plain.extra.seeker);
   assert.equal(plain.refract, 0);
   assert.ok(Math.abs(armedCost(12, plain).attrition - at(12).maxed.attrition) < 1e-9, 'the curve\'s own pilot costs what cost says');
 });

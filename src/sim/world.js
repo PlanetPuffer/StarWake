@@ -6254,17 +6254,19 @@ export function createSim({
   /**
    * Your spore pods' clouds age, and each of your foes inside one (see foesOf: never you, your wing or a ship on your
    * side) takes that puff's `damage` a second, as your hit, acid while its shield holds and untyped once it is down (see
-   * matchups.js sporeKind; every hit holds its shield's regen), once a step however many puffs or clouds reach it; not
-   * through a standing dome.
+   * matchups.js sporeKind; every hit holds its shield's regen), once a step however many puffs or clouds reach it (the
+   * strongest no standing dome stops), and a body once however many of its parts are in it (see strike).
    */
   function stepSpores(dt) {
     sim.spores.step(dt);
     if (sim.spores.activeCount === 0) return;
+    const hits = [];
     for (const e of foesOf('player')) {
       if (!e.alive) continue;
-      const puff = sim.spores.touching(e.flight.position, e.radius);
-      if (puff && !domeStop(puff.pos, e.flight.position)) hurt(e, puff.damage * dt, null, null, 'player', sporeKind(e.dmg.shield > 0), player.id);
+      const puff = sim.spores.touching(e.flight.position, e.radius, (p) => (domeStop(p.pos, e.flight.position) ? 0 : p.damage));
+      if (puff) hits.push({ ship: e, amount: puff.damage * dt, at: null, from: null });
     }
+    strike(hits, 'player', (e) => sporeKind(e.dmg.shield > 0), player.id); // a leviathan and its segments in it: one body, eaten once
   }
 
   /** Each latched ship rides its spot on its host's hull (see latch.js). */
@@ -7503,9 +7505,10 @@ export function createSim({
           return;
         }
         b.hits.push(oneBody(ship).id);
-        const was = b.kind === 'spray' ? layersOf(ship) : 0;
+        const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
+        const was = yours ? layersOf(ship) : 0;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
-        if (b.kind === 'spray' && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
+        if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
           _hitShips.fill(null, 0, n);
@@ -8412,7 +8415,7 @@ export function createSim({
     const lay = (pos) => Object.assign(sim.spores.lay(pos, radius, linger), { damage });
     lay(center);
     for (const way of [f, r, u]) for (const sign of [1, -1]) lay(way.clone().multiplyScalar(sign * radius).add(center));
-    emit({ type: 'spores', pos: center, radius: radius * 2, linger });
+    emit({ type: 'spores', pos: center, radius: radius * 2 });
   }
 
   /** A ringfort's core fires a flak shell from its aimed cannon's muzzle (see the ringfort in ai.js). */
@@ -8537,7 +8540,8 @@ export function createSim({
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a
    * leviathan's head and segments are one body, hurt by the hit that lands hardest on it (a segment's passes only
-   * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt.
+   * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt; `kind` may be a
+   * function of the ship hurt (a spore cloud's, see stepSpores).
    */
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
@@ -8545,7 +8549,7 @@ export function createSim({
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
-    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, kind, source);
+    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);
   }
 
   /**

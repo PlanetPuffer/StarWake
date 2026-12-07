@@ -851,7 +851,9 @@ item draws: no new stream.
   stream stays on it, so it burns on after you sweep to the next (it fumes the spit's green droplets). The burn goes
   through the same multipliers as the droplets' damage (overdrive, your gun track: `guns.js primaryShot` `shot.burn`).
   - *(My call)* **One burn a ship, shared with Acid spit's:** a new burn takes the slot only when it has more to deal
-    than the old one has left (`world.js sear`): a spit's 3 s burn is never cut short by the spray's refresh.
+    (`dps` × its time) than the one burning has left (`world.js sear`), whatever their kinds: the spray's refresh
+    never cuts short a burn with more left to deal, but a spit's burn with less left (a level-1 spit's 45 against a
+    level-3 or better spray's) gives way to the spray's, untyped.
   - *(My call)* **The burn is untyped** (`guns.js SPRAY_BURN_KIND`, null): acid on the droplets, plain on the burn, so
     an armoured hull still burns in full. With the burn acid too the sprayer could not hold the Hegemony's sector-12
     ceiling (its armoured gunboats) at a worth near the navies' primaries; untyped, it does (below). Burns carry
@@ -861,7 +863,8 @@ item draws: no new stream.
   `blast` 40–50 (one on the point, one `blast` out each way along its flight's frame, as an ovarch's lob lays its
   acid), in `sim.spores`, the acid cloud's machinery (`cloud.js`; a puff now carries its own `life`, here `linger`
   5 s, and `touching` returns the puff). Every foe inside takes `damage` 45–80 a second as your hit, once a step
-  however many puffs reach it (`world.js stepSpores`); not through a standing dome. `charges` 2–3, `recharge` 8–5 s.
+  however many puffs reach it (the strongest no standing dome stops), and a body once however many of its parts are
+  in it (a leviathan's segments, a buzzsaw's blade: `world.js strike`, as a blast's hits are taken; `stepSpores`). `charges` 2–3, `recharge` 8–5 s.
   - **Never you or your own:** it reads `foesOf('player')` (never you, your wing, a ship on your side or one you
     passed by). Tested.
   - *(My call)* **Its kind: acid while a shield holds, untyped below** (`matchups.js sporeKind`; the item has no
@@ -900,7 +903,16 @@ item draws: no new stream.
     worth something; the navies' own rule unchanged. The sprayer ×1.008 (the beam carbine ×0.987, the mass driver
     ×1.006); the pod ×1.068 (the refractor ×1.004, the siege mortar ×1.020); both ×1.076 (×0.991, ×1.027). The pod
     and the pair sit at the top of the window (the Hegemony's and 4.6%, 4.8%): under the Hegemony's ceiling a Bloom
-    pilot gains most in the open and on the navies' shields.
+    pilot gains most in the open and on the navies' shields. Against the Compact's alone (the navies' own pairwise
+    rule) the pod is 6.3% over and the pair 8.5%: the "or" is 4b's reading, for the owner to confirm (see the backlog).
   - **Tuning:** first guesses (a 6–10 burn, a 30 a second cloud) were worth less than the pulse blasters (the
     sprayer ×0.85: its short droplets alone are under the pulse's damage) and broke the Hegemony ceiling (1.82×); an all-acid
     pod broke parity before it held the gunned floors. The numbers above are the builder's.
+- **The review's fixes** (a fresh review of the branch): the cloud hurt a multi-part ship once per part inside (a
+  buzzsaw with its blade in it lost 67.5 a second for a dart's 45), now a body once (`strike`, its kind per ship); a
+  puff a dome stopped hid any other puff reaching the same ship (`touching` named the first in slot order), now the
+  strongest unstopped one counts (`cloud.js touching`'s `score`); a droplet a mirror plate turned back on you set a
+  burn on you from your own gun's numbers, now only your droplets burn; the shield test's tolerance could not tell a
+  missing acid multiplier, now it bounds the burn's share; the cloud's "not you" test gained a wingman and puffs laid
+  with their damage. Dead code dropped (the Shop title's abilities fallback, the harness's unused `extra.dps`, the
+  spores event's `linger`).

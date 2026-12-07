@@ -1578,4 +1578,13 @@ it), and add new deferred findings here in the PR that defers them.
   held with the Bloom's gear, measure it as the gear bands are.
 - **The sprayer's burn after a kill, and on the other ships a sweep sets burning, is not counted** by the harness
   (only the one ship the stream is held on): in play a sweep across a pack is worth more than the model says.
+- **Parity's "or" (owner's call).** The Bloom's gear is held as its abilities were (4b): each piece within 5% of the
+  Compact's same piece or the Hegemony's. Against the Hegemony's the pod is 4.6% over and the pair 4.8%; against the
+  Compact's alone (the navies' pairwise rule) 6.3% and 8.5%. If the owner wants the stricter reading, the pod's `damage`
+  comes down (the pair then needs the sprayer's burn too) and the Hegemony ceiling has room for it.
+- **The gear bands are the territory loops only** (defence, attack, capital, rival, open, border), as for the navies'
+  gear: escort, defend and intercept sectors (and the raid, above) are measured with the stock fit.
+- **The harness adds the sprayer's burn and an Acid spit's burn in full**, where the sim keeps one burn a ship: a
+  sprayer-and-spit pilot is over-counted. No band fits both today.
+- **Deferred from the review (minor):** none beyond the three above.
 

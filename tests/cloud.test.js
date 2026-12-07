@@ -86,3 +86,13 @@ test('touching names the puff a sphere reaches into, or null', () => {
   assert.equal(cloud.touching(new Vector3(12, 0, 0), 3), p);
   assert.equal(cloud.touching(new Vector3(14, 0, 0), 3), null);
 });
+
+test('touching with a score names the touching puff that scores highest, never one scoring 0 or less', () => {
+  const cloud = createCloud(4);
+  const a = Object.assign(cloud.lay(new Vector3(), 10), { worth: 1 });
+  const b = Object.assign(cloud.lay(new Vector3(4, 0, 0), 10), { worth: 3 });
+  Object.assign(cloud.lay(new Vector3(100, 0, 0), 10), { worth: 9 }); // out of reach
+  assert.equal(cloud.touching(new Vector3(2, 0, 0), 1, (p) => p.worth), b);
+  assert.equal(cloud.touching(new Vector3(2, 0, 0), 1, (p) => (p === b ? 0 : p.worth)), a);
+  assert.equal(cloud.touching(new Vector3(2, 0, 0), 1, () => 0), null);
+});
