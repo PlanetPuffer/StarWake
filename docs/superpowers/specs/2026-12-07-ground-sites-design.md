@@ -91,6 +91,13 @@ A new player cannot tell which structure powers a shield. Make the link visible:
   generator to its dome.
 - The same linkage applies wherever a shield is powered by something else: a city's districts, the shield network
   layout, and any shield generator guarding a site.
+- **A shield can be knocked down for a while by heavy fire** *(Owner, 2026-12-07)*: enough damage dealt to the dome
+  fast (a burst over a short window, not total damage over time) breaks it; it stays down a short time, then comes
+  back online as long as its generator is still up, with a visible flicker as it charges so the player sees it
+  returning. Destroying the generator still drops it for good. It applies to the same domes as the linkage above, and
+  the first-hit HUD message teaches it too. The builder rules on the threshold and window (scaled by sector so it
+  stays a real effort: a few seconds of a maxed primary's focused fire), how long it stays down, how it comes back,
+  whether partial damage decays, and what the line and generator show while it is down (see Built: PR 2).
 
 ## Left to the builder
 
@@ -107,8 +114,8 @@ sector bands). Each PR re-measures; every band holds; never loosen one; stop and
 ## PR order
 
 1. **Readable targets** (§1): bigger targets with a fair hit area, rooftop targets in cities, beacons. Small.
-2. **Shields you can trace** (§4): power lines, matching colours, hit feedback, HUD and radar. Small to medium; can go
-   in parallel with 3.
+2. **Shields you can trace** (§4): power lines, matching colours, hit feedback, HUD and radar, and breakable shields.
+   Medium; can go in parallel with 3.
 3. **Layouts** (§2): the six layouts and the alien nests, by biome.
 4. **Moving targets** (§3): convoys, trains and the migrating brood.
 
@@ -119,7 +126,8 @@ Semver: minor each.
 - Targets 1.5–2× bigger with a hit area 1.15× their look.
 - Which biomes get which layouts.
 - Convoys from sector 5, about one surface in three; escaped vehicles pay nothing.
-- The "SHIELDED · DESTROY ITS GENERATOR" hint, once a run.
+- The "SHIELDED · DESTROY ITS GENERATOR / OR BREAK IT WITH HEAVY FIRE" hint, once a run.
+- Breakable shields: a burst of 300 × the hull scaling, leaking 85 a second, down 10 s (see Built: PR 2).
 
 ## Built: PR 1, readable targets (§1)
 
@@ -173,3 +181,104 @@ Branch `ground-targets`. What was built, and every ruling:
   Deferred to the backlog: effects sized by a required target's radius (its death blast, shield flash, burning puffs,
   breach ring, a hive's spore vent) sit about 28% out past its drawn hull; a target's wreck chunks fall through its
   stand to the street; a generator's guard, stepped out to 42, can stand within about 6 of a neighbouring dome's edge.
+
+## Built: PR 2, shields you can trace, and breakable shields (§4)
+
+Branch `ground-shields`. What was built, and every ruling:
+
+- **Which domes.** The only shields powered by something else today are a city's districts' domes: a site's generator
+  on open ground has its own shield and powers no dome. So the linkage and the breaking apply to the districts' domes;
+  PR 3's relays and shield network add more sources to the same lines (see "For PR 3" below).
+- **The dome's state** moved to `src/sim/domes.js` (pure; the world drives it): `createDome`, `strainDome`, `stepDome`,
+  `powerLost`, `chargeOf`. A dome is `{ center, radius, generator, from, up, strain, breakAt, leak, down, lost, fall }`.
+- **The power line** (`render/domes.js`). A conduit along the ground from the generator (`dome.from`) to a **socket**
+  on the dome's edge, toward the generator: a dark casing 5.6 wide with a glowing core, cyan pulses (FLOW_SPACING 24
+  apart at FLOW_SPEED 60) running toward the dome. *Ruling:* the generator stays at street level (PR 1's ruling), so
+  the line runs on the street; the generator's plaza and the dome's own clearings already keep every building off it
+  (checked over 320 lines, seeds 1–40, sectors 5 and 11, and pinned in `tests/domes.test.js`), so no new clearing was
+  needed. Every line is **one merged ribbon** (one draw call, built once), its pulses, flicker, back pulse and dark
+  front drawn in its shader from per-line uniforms written in place; the frame allocates nothing. It wears the
+  surface's radial fog as the ground does.
+- **Matching.** The dome, its line and its generator's core are one colour (`DOME_COLOR`, #5fd0ff); the generator's
+  coils a deeper shade (#2f86ad). The generator's core beats as each pulse leaves it (the shader's pulse, mirrored in
+  `flowPulse`), and the dome's socket brightens as each arrives.
+- **Hit feedback.** A hit on the generator flickers its line (fading over a third of a second) and shimmers its dome. A
+  hit of yours on the dome ripples it (as before) and sends a bright pulse back along the line at 170 a second; the
+  generator flashes as it arrives. *Ruling:* one pulse home at a time, so steady fire sends a train of them, each
+  reaching the generator, rather than restarting one that never arrives.
+- **The generator dies.** *Ruling:* the sim, not only the view, waits: the dome stands **LINE_DRAIN, 0.6 s** while the
+  line goes dark from the generator out to the dome, then falls (`domeDown`) and shrinks away as before. The HUD's
+  "SHIELD DOME DOWN" follows its generator's target-down message as it did.
+- **HUD.** The first time *your* fire (not a wingman's) meets a dome in a run, the message slot says
+  "SHIELDED · DESTROY ITS GENERATOR / OR BREAK IT WITH HEAVY FIRE" on two lines for 4 s, and that dome's generator's
+  marker (or its edge arrow off screen) blinks for 4 s (GENERATOR_BLINK). Breaking says "SHIELD DOME BROKEN · STRIKE
+  BEFORE IT RETURNS", the return "SHIELD DOME BACK UP". "Once a run" is from launch: a page reloaded mid-run may say
+  it once more.
+- **Radar.** A faint line in the dome's colour from each live generator to the centre of its dome, under the blips and
+  clipped at the rim; the generator's square is in the dome's colour.
+
+**Breakable shields** *(the owner's decision of 2026-12-07)*. The rulings:
+
+- **The threshold and window.** What of your side's fire stops at a standing dome (your bolts, ordnance and lance, the
+  wing's and your capital's turrets'; whatever calls `stopAtDome`) adds its **raw damage** to the dome's strain; the
+  strain **leaks away at DOME_LEAK, 85 a second**, and the dome breaks when it reaches **DOME_BREAK × the sector's hull
+  scaling** (300 × 1.48 = 444 at sector 5, 534 at sector 9, 642 at sector 15). So it takes a burst: fire well over 85
+  a second for a few seconds, a lance, or a missile volley. Fire under the leak never breaks it, however long it lasts.
+  *Rulings:* the threshold scales with the enemies' hull, as a generator's toughness does, but the leak does not, so a
+  maxed primary's time to break grows only as the hull does (a leak scaled with it too made sector 15 take 10 s);
+  raw damage, not the weapon matchups (a dome is an emitter's field, not a ship's shield layer), so every maxed primary
+  breaks it in about the same time (the matchups would leave kinetic guns at half rate, unable to beat the leak).
+- **Whether partial damage decays:** yes, at the leak, from the moment it lands (no delay before it starts).
+- **How long it stays down:** **DOME_DOWN, 10 s**; it comes back unstrained.
+- **How it comes back:** over its last **DOME_CHARGE, 2.5 s** it flickers on, more and more of the time as it fills
+  (`chargeShows`), at half to full brightness, then stands with a flash. *Ruling:* it never comes back onto the player
+  or a wingman under it (your fire from inside a dome stops at once, so it would shut you in, harmless and useless):
+  it waits, charged and flickering, until you are clear, then stands. An enemy flier under it then is pushed out, as
+  any flier meeting a dome is.
+- **The line and generator while it is down:** the line runs 2.2 times as fast and a little brighter, its energy
+  gathering at the socket as the charge fills (the socket brightening with it); the generator's core beats brighter
+  and faster with it. A dome broken when its generator dies drains its line and falls for good the same way.
+- **What the dome shows as it strains:** it brightens by up to 1.2 times its glow and its climbing bands quicken
+  toward the break; breaking, it flares and fades out in 0.5 s (`shatter`).
+- **Measured** with `tests/tools/domeclear.mjs` (a pilot with perfect aim, held still 140 outside the dome, the fliers
+  cleared away; medians over every district of seeds 1–3; seconds on the trigger, no flying between). `break` is
+  hammering the target through the dome until it breaks, `through` that and the target (closing in under the open
+  dome), `gen` the generator alone; `clear(gen)` the district by its generator (it, its line draining, the target),
+  `clear(break)` by breaking (break, the target, then the generator, still required):
+
+  | sector | loadout | break | through | gen | clear(gen) | clear(break) |
+  |---|---|---|---|---|---|---|
+  | 5 | pulse L1 | never | never | 7.7 | 11.1 | never |
+  | 5 | pulse L3 | 10.0 | 11.2 | 4.8 | 7.2 | 17.1 |
+  | 5 | pulse L5 | 4.5 | 5.3 | 3.3 | 5.3 | 8.7 |
+  | 5 | scatter L5 | 3.4 | 4.6 | 3.3 | 5.0 | 8.0 |
+  | 5 | rail L5 | 4.1 | 5.1 | 3.6 | 5.4 | 9.6 |
+  | 9 | pulse L1 | never | never | 9.2 | 13.0 | never |
+  | 9 | pulse L3 | 12.0 | 13.5 | 5.8 | 8.4 | 19.8 |
+  | 9 | pulse L5 | 5.3 | 6.3 | 4.0 | 6.2 | 10.5 |
+  | 9 | scatter L5 | 4.0 | 5.3 | 4.0 | 6.0 | 9.6 |
+  | 9 | rail L5 | 5.1 | 6.6 | 4.6 | 6.4 | 11.6 |
+  | 15 | pulse L1 | never | never | 11.0 | 15.9 | never |
+  | 15 | pulse L3 | 14.4 | 16.2 | 6.9 | 10.2 | 23.6 |
+  | 15 | pulse L5 | 6.3 | 7.4 | 4.8 | 7.3 | 12.6 |
+  | 15 | scatter L5 | 5.0 | 6.6 | 5.0 | 7.3 | 12.0 |
+  | 15 | rail L5 | 6.1 | 7.6 | 5.6 | 7.9 | 14.1 |
+
+  A maxed primary breaks a dome in 3.4–6.3 s, about 1.0–1.3 times what its generator takes; a level-3 one in 10–14 s;
+  a level-1 one never. Breaking never clears a district faster: its generator is still a required target, so the
+  generator stays the quick way through and breaking is the way in for a pilot who has not found it (or wants the
+  target first). The ship's own gun upgrades (up to +16% damage) shorten every column.
+- **The harness.** `tests/curvekit.js` has no surface model and the domes are not in it, so no band moved; every
+  `tests/curve*.js` file passes.
+- **Determinism.** The strain, the break and the return are stepped in the sim (`stepDomes`, after the shots), with
+  no randomness; the view's flicker is its own clock's.
+
+**For PR 3** (relays, the shield network): a dome has one source today (`generator`, standing at `from`). The lines
+and radar links are drawn per dome from its source; a dome with relays should carry a list of sources, each with its
+line, socket and radar link (the view's and radar's pools hold 16), dimming a step per lost source (`look.x` per line,
+the dome's `uGlow`) and falling with the last.
+
+Screenshots from the browser at sector 9 (city, four domes): `docs/mockups/ground-shields/` (`line`, the line and its
+pulses; `first-hit-strain`, the first-hit message over a dome near breaking and a pulse going home; `charging-back`, a
+broken dome flickering back, its charge at the socket; `line-dark`, a dead generator's dark line, the dome gone;
+`generator`, a generator in the dome's colour, its line leaving it).

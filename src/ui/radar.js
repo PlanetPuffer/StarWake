@@ -4,7 +4,8 @@
 // last paths, so the boss and the missiles homing on you sit on top of what they overlap and keep their element
 // (and the red blip its blink) as the blips after them come and go. Beside the disc, its legend: a row per side in the
 // sector (see sidemarks.js), its shape and short name in its mark's colour, rewritten only when the sides change.
-import { RADAR_BLIPS } from './radarmodel.js';
+// Under the blips, a pool of RADAR_LINKS faint lines (generator to dome, see radarLinks), clipped at the rim.
+import { RADAR_BLIPS, RADAR_LINKS } from './radarmodel.js';
 import { MARK_ORDER, legendRows } from './sidemarks.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -55,8 +56,9 @@ const node = (tag, attrs, parent) => {
 };
 
 /**
- * The radar, built at the start of `parent`: `update(blips, count, sides, yours)` draws the model's first `count`
- * blips, and the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`.
+ * The radar, built at the start of `parent`: `update(blips, count, sides, yours, links, linkCount)` draws the model's
+ * first `count` blips, the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`, and the first
+ * `linkCount` of `links` (radarLinks').
  */
 export function createRadar(parent) {
   const box = document.createElementNS(HTML_NS, 'div');
@@ -67,6 +69,9 @@ export function createRadar(parent) {
   node('circle', { class: 'radar-ring', r: RIM / 2 }, root);
   node('path', { class: 'radar-ring', d: `M0 ${-RIM}V${RIM}M${-RIM} 0H${RIM}` }, root);
   node('path', { class: 'radar-ship', d: 'M0 -8L6 6.5L0 3.5L-6 6.5Z' }, root);
+  node('circle', { r: RIM }, node('clipPath', { id: 'radar-rim' }, root));
+  const linkGroup = node('g', { 'clip-path': 'url(#radar-rim)' }, root);
+  const linkLines = Array.from({ length: RADAR_LINKS }, () => ({ line: node('line', { class: 'radar-link', style: 'display:none' }, linkGroup), shown: false }));
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
     path: node('path', { class: 'blip', style: 'display:none' }, root), key: -1, color: null, look: -1, shown: false,
   }));
@@ -92,8 +97,19 @@ export function createRadar(parent) {
   }
 
   return {
-    update(blips, count, sides, yours) {
+    update(blips, count, sides, yours, links = null, linkCount = 0) {
       if (sides !== shownSides || yours !== shownYours) drawLegend(sides, yours);
+      for (let i = 0; i < linkLines.length; i++) {
+        const k = linkLines[i];
+        if (i >= linkCount) {
+          if (k.shown) { k.line.style.display = 'none'; k.shown = false; }
+          continue;
+        }
+        if (!k.shown) { k.line.style.display = ''; k.shown = true; }
+        const l = links[i];
+        k.line.setAttribute('x1', (l.x1 * RIM).toFixed(1)); k.line.setAttribute('y1', (-l.y1 * RIM).toFixed(1));
+        k.line.setAttribute('x2', (l.x2 * RIM).toFixed(1)); k.line.setAttribute('y2', (-l.y2 * RIM).toFixed(1));
+      }
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i];
         const j = slots.length - 1 - i; // blip j always in the same slot, the first last, drawn on top

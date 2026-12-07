@@ -16,6 +16,8 @@ when the way of working changes (edit it in a PR like any other file).
   its numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).
 - `node tests/tools/capitalclear.mjs`: how near capital ships are placed and fly to the bodies (see that file).
+- `node tests/tools/domeclear.mjs ['<overrides>']`: breakable shield domes, the time to break one and to clear a
+  district with and without breaking it, by sector and loadout (see that file).
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
 
 ## Where the state lives (read these, not old chats)

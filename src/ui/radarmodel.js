@@ -2,11 +2,13 @@
 // plane, forward up and turning as you turn; each blip is a thing's offset taken into your ship's frame and laid
 // flat, the rim at RADAR_RANGE. A ship wears its side's mark (see sidemarks.js: your side the ally's dot), the boss,
 // its parts and ground targets their flame (`palette.glow`), a missile the missile flame, a drop its kind's pickup
-// colour, and a missile homing on you the HUD's danger red. Pure: the drawing is ui/radar.js.
+// colour, and a missile homing on you the HUD's danger red; a generator powering a shield dome wears the dome's colour,
+// and a faint line in it runs from each live one to its dome (see radarLinks). Pure: the drawing is ui/radar.js.
 import { Quaternion, Vector3 } from 'three';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
+import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding } from '../sim/boss.js';
 import { markOf } from './sidemarks.js';
 
@@ -14,6 +16,8 @@ import { markOf } from './sidemarks.js';
 export const RADAR_RANGE = 800;
 /** The most blips drawn: every ship and drop of a full fight, with room for missiles. */
 export const RADAR_BLIPS = 48;
+/** The most links drawn, generator to dome: a city's domes, with room for relays. */
+export const RADAR_LINKS = 16;
 const TICK_SLOPE = Math.tan((20 * Math.PI) / 180); // a blip more than 20° off your plane carries a height tick…
 const TICK_FLOOR = 25;                              // …once it is this far off it, so a thing beside you can't flicker
 
@@ -75,9 +79,9 @@ export function radarBlips(sim, me, incoming, out) {
   for (const e of sim.enemies) {
     if (!e.alive || riding(e) || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
-    const own = mark === null; // the boss's part or shard, or a ground target: in its flame
+    const own = mark === null; // the boss's part or shard, or a ground target: in its flame (a dome's generator in the dome's colour)
     const shape = own ? (e.grounded ? 'square' : 'dot') : mark.shape;
-    if (!add(e.flight.position, shape, own ? e.palette.glow : mark.color, false, e.hidden, !own && Boolean(e.kit))) return n;
+    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, !own && Boolean(e.kit))) return n;
   }
   for (const w of sim.wing) {
     if (!w.alive) continue;
@@ -91,6 +95,38 @@ export function radarBlips(sim, me, incoming, out) {
   sim.ordnance.forEachActive((o) => {
     if (o.kind === 'missile' && !isIncoming(incoming, o)) add(o.pos, 'missile', MISSILE_COLOR, false);
   });
+  return n;
+}
+
+/** Whether ship `e` is a generator powering one of `sim`'s domes. */
+function powers(sim, e) {
+  if (e.role !== 'generator' || !sim.domes) return false;
+  for (const d of sim.domes) if (d.generator === e.id) return true;
+  return false;
+}
+
+/** The links' list, filled in place each frame: each `{ x1, y1, x2, y2 }` on the disc as the blips' (rim at 1), unclamped. */
+export function createLinks() {
+  return Array.from({ length: RADAR_LINKS }, () => ({ x1: 0, y1: 0, x2: 0, y2: 0 }));
+}
+
+/**
+ * Fill `out` (createLinks') with a link from each live generator to the centre of the dome it powers, round `me` as
+ * radarBlips lays the blips, and return how many: none while the player is destroyed, none for a dome whose generator
+ * is gone. The drawing clips them at the rim.
+ */
+export function radarLinks(sim, me, out) {
+  if (!sim.player.alive || !sim.domes) return 0;
+  _inv.copy(me.quaternion).invert();
+  let n = 0;
+  for (const d of sim.domes) {
+    if (d.lost || !d.from || n >= out.length) continue;
+    const l = out[n++];
+    _rel.copy(d.from).sub(me.position).applyQuaternion(_inv);
+    l.x1 = _rel.x / RADAR_RANGE; l.y1 = -_rel.z / RADAR_RANGE;
+    _rel.copy(d.center).sub(me.position).applyQuaternion(_inv);
+    l.x2 = _rel.x / RADAR_RANGE; l.y2 = -_rel.z / RADAR_RANGE;
+  }
   return n;
 }
 

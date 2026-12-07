@@ -98,6 +98,7 @@ import {
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { HURT_SHARE, createRadio } from './radio.js';
+import { createDome, powerLost, stepDome, strainDome } from './domes.js';
 import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
@@ -112,7 +113,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'domeHit', 'domeDown',
+  'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
@@ -330,7 +331,7 @@ const PD_RANGE = 250;          // point defense brings down a shot of the player
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
-const PLAZA = 60;              // …and this far from a generator
+const PLAZA = 60;              // …and this far from a generator (which, with the dome's clearing, keeps them off its line too)
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
@@ -959,7 +960,7 @@ export function createSim({
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
-    domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }
+    domes: [],          // a city's one-way shield domes (see domes.js createDome): over its centre on the ground, powered by its generator (an id)
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
@@ -1618,7 +1619,8 @@ export function createSim({
   /**
    * A city's districts: each district's target on its stand (`sim.stands`, solid as a building) and its generator,
    * both required (returned), the optional guards under the dome and by the generator, and the dome itself
-   * (`sim.domes`), standing while its generator does. The buildings keep out of each dome and each generator's plaza.
+   * (`sim.domes`, see domes.js), standing while its generator does. The buildings keep out of each dome and each
+   * generator's plaza, and so off the line between them.
    */
   function placeDistricts(r) {
     const required = [];
@@ -1634,7 +1636,7 @@ export function createSim({
       required.push(generator);
       const g = d.generator.guard;
       if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
-      sim.domes.push({ center: new Vector3(d.x, d.pad.level, d.z), radius: d.dome, generator: generator.id, up: true });
+      sim.domes.push(createDome(new Vector3(d.x, d.pad.level, d.z), d.dome, generator.id, sim.difficulty.hull, generator.flight.position.clone()));
     }
     return required;
   }
@@ -3770,11 +3772,7 @@ export function createSim({
     spillHoard(ship); // whoever destroyed it, what it took comes back
 
     emit({ type: 'despawn', id: ship.id });
-    for (const dome of sim.domes) {
-      if (!dome.up || dome.generator !== ship.id) continue;
-      dome.up = false;
-      emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius });
-    }
+    for (const dome of sim.domes) if (dome.generator === ship.id) powerLost(dome); // its line goes dark, then it falls (see stepDomes)
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
@@ -7573,7 +7571,7 @@ export function createSim({
 
       sim.projectiles.kill(b);
       if (dome) {
-        stopAtDome(dome, b.prev, b.pos, stopT, _v);
+        stopAtDome(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
         return;
       }
       if (shot) {
@@ -8366,7 +8364,7 @@ export function createSim({
       if (h !== null) reach = Math.min(reach, h);
     }
     const stop = domeStop(_from, _to);
-    if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
+    if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
     else {
       _to.lerp(_from, 1 - reach);
       if (mine && reach === hullT) strikeFoeCore(hullCap, _to.clone(), damage); // its exposed core, if there
@@ -8671,11 +8669,31 @@ export function createSim({
     return stop;
   }
 
-  /** The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there. */
-  function stopAtDome(dome, a, b, t, out) {
+  /**
+   * The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
+   * What stopped there, `damage` of `owner`'s (yours, the wing's or your capital's), strains the dome: a burst breaks
+   * it (see domes.js).
+   */
+  function stopAtDome(dome, a, b, t, out, damage, owner) {
     out.copy(a).lerp(b, t).sub(dome.center).setLength(dome.radius + DOME_SKIN).add(dome.center);
-    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone() });
+    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, generator: dome.generator });
+    if (strainDome(dome, damage)) emit({ type: 'domeBreak', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, generator: dome.generator });
     return out;
+  }
+
+  /** Under `dome`: the player or a wingman, alive, near enough that a standing dome would push it out. */
+  function underDome(dome) {
+    if (player.alive && !player.landing && player.flight.position.distanceTo(dome.center) < dome.radius + player.radius * COLLIDE_SCALE) return true;
+    return sim.wing.some((w) => w.alive && w.flight.position.distanceTo(dome.center) < dome.radius + w.radius * COLLIDE_SCALE);
+  }
+
+  /** The domes over `dt`: their strain leaks, a broken one comes back once clear, a lost one falls (see domes.js). */
+  function stepDomes(dt) {
+    for (const dome of sim.domes) {
+      const was = dome.up, change = stepDome(dome, dt, !dome.up && !dome.lost && dome.down <= dt && underDome(dome));
+      if (change === 'back') emit({ type: 'domeBack', center: dome.center.clone(), radius: dome.radius, generator: dome.generator });
+      if (change === 'down') emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius, generator: dome.generator, broken: !was });
+    }
   }
 
   /**
@@ -8788,7 +8806,7 @@ export function createSim({
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
-        stopAtDome(stop.dome, o.prev, o.pos, td, _v); // it goes off at the dome
+        stopAtDome(stop.dome, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
         if (!goesOff(o, _v)) {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);
@@ -9004,6 +9022,7 @@ export function createSim({
     soakOrdnance();
     collideOrdnance();
     detonateRammers();
+    if (sim.domes.length) stepDomes(dt); // before the push off them: one back this step stands round no one of yours
     if (player.alive && !player.landing) collideTerrain(player, dt);
     stepContact();
     stepRam();

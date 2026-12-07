@@ -80,7 +80,7 @@ test("in a city the targets and generators stand twice their size; each district
 test("a district's stand is solid: a bolt at its side stops there, and the target on it still takes fire from above", () => {
   const sim = inRun('city', 8, 2);
   sim.invincible = true;
-  for (const dome of sim.domes) dome.up = false;
+  for (const dome of sim.domes) Object.assign(dome, { up: false, lost: true }); // fallen for good (its generator gone), not broken
   const stand = sim.stands[0], mid = new Vector3(stand.x, stand.y + stand.height / 2, stand.z);
   const from = mid.clone().add(new Vector3(stand.reach + 60, 0, 0));
   sim.projectiles.spawn({ pos: from, vel: mid.clone().sub(from).normalize().multiplyScalar(800), damage: 1, owner: 'player', life: 2, radius: 0.5 });

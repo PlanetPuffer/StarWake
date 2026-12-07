@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { RADAR_RANGE, RADAR_BLIPS, createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { RADAR_RANGE, RADAR_BLIPS, createBlips, createLinks, radarBlips, radarLinks } from '../src/ui/radarmodel.js';
+import { DOME_COLOR } from '../src/render/domes.js';
 import { MISSILE_FLAME } from '../src/render/ordnance.js';
 import { PICKUP_COLORS } from '../src/render/pickups.js';
 import { createSim } from '../src/sim/world.js';
@@ -254,4 +255,21 @@ test('a thrown decoy shows as a ring in the ally colour, after the ships, and dr
   near(out[1].y, -0.25);
   sim.decoy.flight.position.set(0, 0, RADAR_RANGE + 100);
   assert.equal(blips(sim).length, 1);
+});
+
+test("a dome's generator is a square in the dome's colour, with a faint link to its dome while it lives", () => {
+  const gen = ship(0, 0, -400, { id: 7, role: 'generator', grounded: true, palette: { glow: 0x123456 } });
+  const other = ship(100, 0, -100, { id: 8, role: 'generator', grounded: true, palette: { glow: 0x123456 } });
+  const sim = { ...field({ enemies: [gen, other] }), domes: [{ generator: 7, lost: false, from: new Vector3(0, 0, -400), center: new Vector3(0, 0, -800), radius: 200 }] };
+  const out = createBlips();
+  const n = radarBlips(sim, level, [], out);
+  assert.equal(n, 2);
+  assert.equal(out[0].color, DOME_COLOR);
+  assert.equal(out[1].color, 0x123456, 'a generator powering no dome wears its own flame');
+  const links = createLinks();
+  assert.equal(radarLinks(sim, level, links), 1);
+  near(links[0].x1, 0); near(links[0].y1, 0.5); near(links[0].x2, 0); near(links[0].y2, 1);
+  sim.domes[0].lost = true;
+  assert.equal(radarLinks(sim, level, links), 0, 'a dead generator still linked');
+  assert.equal(radarLinks(field(), level, links), 0, 'a field with no domes');
 });

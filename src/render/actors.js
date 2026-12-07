@@ -264,7 +264,7 @@ export function createActors(sim, root) {
   group.name = 'actors';
   root.add(group);
   const sites = sim.terrain ? createSites(sim, group) : null;
-  const domes = sim.domes.length ? createDomes(sim, group) : null;
+  const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
@@ -365,7 +365,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
-    const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: wearsBeacon(ship) }); // a kitted elite, ace or wingman; a required ground target
+    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: wearsBeacon(ship) }); // a kitted elite, ace or wingman; a required ground target
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh,
@@ -383,7 +383,7 @@ export function createActors(sim, root) {
     if (!entry) return;
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
-    entry.mesh = buildShipMesh(entry.ship.plan, entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: wearsBeacon(entry.ship) });
+    entry.mesh = buildShipMesh(entry.ship.plan, domes?.palette(entry.ship) ?? entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: wearsBeacon(entry.ship) });
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -432,6 +432,7 @@ export function createActors(sim, root) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
         } else effects.hullHit(ev.pos, ev.effect);
+        domes?.struck(ev); // one on a dome's generator flickers its line
         break;
       }
       case 'asteroidBreak':
@@ -490,6 +491,8 @@ export function createActors(sim, root) {
         break;
       }
       case 'domeHit': domes?.hit(ev); break;
+      case 'domeBreak': domes?.broke(ev); break;
+      case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
