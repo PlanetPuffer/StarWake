@@ -2569,6 +2569,7 @@ export function createSim({
     if (!q?.alive) return 'none';
     if (q.flight.position.distanceTo(ship.flight.position) > ROLE_STATS[ship.role].tractor.reach) return 'far';
     if (!armsStand(ship)) return 'arm';
+    if (!hostile(ship.side, q.side)) return 'lost'; // turned to its side since it aimed (a rider of yours took it): no foe of it now
     return heldNow(q) ? 'held' : holdBar(q);
   }
 
@@ -2607,7 +2608,7 @@ export function createSim({
       if (q.flight.boosting) ai.strain += dt;
       ai.hold -= dt;
       const why = e.stun > 0 ? 'stun' : !armsStand(e) ? 'arm' : !q.alive ? 'gone' : ai.strain >= tractor.strain ? 'strain'
-        : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : holdBar(q) ? 'lost' : ai.hold <= 0 ? 'time' : null;
+        : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : holdBar(q) || !hostile(e.side, q.side) ? 'lost' : ai.hold <= 0 ? 'time' : null; // turned to its side (your rider took it): it lets go
       if (why) tractorLetGo(e, why);
       else reelIn(q, e, forwardOf(e.flight.quaternion, _fwd), dt, tractor.reel);
     }
@@ -3240,6 +3241,7 @@ export function createSim({
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
+    enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
     enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
     if (stats.well) enemy.well = createWell(stats.well, shipPlan); // a gravity well it carries (see wells.js)
     if (stats.zone) enemy.zone = createZone(stats.zone, enemy); // a danger zone it carries (see zones.js)
@@ -4536,7 +4538,7 @@ export function createSim({
       const kit = e.kit;
       if (!e.alive || !kit || arriving(e)) continue;
       kit.cool = Math.max(0, kit.cool - dt);
-      const able = seen && !(e.stun > 0) && !(e.pilot?.breakT > 0); // a named pilot breaking off hurt holds their kit
+      const able = seen && !e.friendly && !(e.stun > 0) && !(e.pilot?.breakT > 0); // a named pilot breaking off hurt holds their kit; one on your side (your rider's) turns none of it on you
       stepKitModule(e, able ? player : null, dt);
       for (const s of kit.secondaries) {
         if (ACT_ITEMS[e.role]?.includes(s.id)) {
@@ -4553,7 +4555,7 @@ export function createSim({
         } else if (s.id === 'emp') {
           if (kit.empWind > 0 && !able) kit.empWind = 0; // stunned, or the player unseen: called off, its charge kept
           if (kit.empWind > 0) held = (kit.empWind -= dt) <= 0;
-          else if (free && s.charges > 0 && !(e.stun > 0) && missileOn(e, () => s.stats.radius) && !(player.alive && shipGap(player, e.flight.position, 0) <= s.stats.radius)) {
+          else if (free && s.charges > 0 && !(e.stun > 0) && !e.friendly && missileOn(e, () => s.stats.radius) && !(player.alive && shipGap(player, e.flight.position, 0) <= s.stats.radius)) {
             held = answered = true; // your missile inside its reach, and you outside it: a pulse at once wipes it
           } else {
             kit.empNear = able && shipGap(player, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
@@ -5379,7 +5381,7 @@ export function createSim({
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.pilot?.fly.spread ?? 1);
-    spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, rng, _n);
+    spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
     let fired;
     if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
@@ -7350,7 +7352,7 @@ export function createSim({
       if (r.role !== 'rammer' || !r.alive || arriving(r)) continue;
       const foes = foesOf('enemy', firesFor(r));
       const reaches = (s) => s?.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
-      if (!foes.some(reaches) && !reaches(sim.decoy)) continue;
+      if (!foes.some(reaches) && (r.friendly || !reaches(sim.decoy))) continue; // your decoy sets off only a rammer of your foes
       const center = r.flight.position.clone();
       destroy(r, null);
       const hits = [];

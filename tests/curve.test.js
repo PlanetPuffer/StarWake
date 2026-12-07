@@ -779,6 +779,8 @@ test("the model takes the Bloom's: a Rider silences a ship and turns its fire on
   const sh = abilityEffect(shoal, 'energy', kinds, field);
   assert.deepEqual([sh.taken, sh.gun, sh.strikeKind], [1, 1, 'acid']);
   assert.ok(Math.abs(sh.strike - shoal.duty * shoal.st.count * THREAT.skimmer * field.damage) < 1e-12, "each skimmer what one lands, grown as the field's");
+  for (const e of [r, w, sh]) assert.equal(e.ships, true, "other ships' fire: your edge never reaches it");
+  assert.equal(abilityEffect(abilityOf('arcburst', 5), 'energy', kinds, field).ships, false);
 });
 
 test('the model takes no ability as none, and beam surge as nothing on a kinetic gun', () => {

@@ -674,8 +674,10 @@ Shed), gear PR 5. Built on #155's pattern (the sides design's "Side abilities (�
   - **Each ends early once what it brought is gone** (the rider shot off or its ship dead, the woken ship killed, the
     whole shoal down), its cooldown starting, as a clamp's does when its ship is gone. A run carried into a planet's
     next leg brings nothing along: the ability runs out its time there with nothing out.
-  - Their looks and AI draw from a stream of their own (`fork('bloom abilities')`, through `addEnemy`'s new `draws`),
-    so a use shifts no other draw.
+  - Their looks, AI state, flight and shots draw from a stream of their own (`fork('bloom abilities')`, through
+    `addEnemy`'s new `draws`, kept on the ship: `ai.js drawsOf`, `fireEnemy`'s spread), so a Wake or a Shoal shifts
+    none of the sim's draws (tested). A Rider's ship is the field's own: it draws as it always did, but fighting other
+    ships than it would have, its draws fall otherwise from the ride on (as any change to a fight's course does).
 - **The rules, one line each:**
   - **Rider** (rank 1): your target within 400–600 (`reach`) that a rider could take (`riderRefusal`: never a boss, any
     part, a fenced ship, a ground target, a freighter, a station, or a ship a rider holds) is taken at once: a rider
@@ -700,7 +702,7 @@ Shed), gear PR 5. Built on #155's pattern (the sides design's "Side abilities (�
   free as a woken one does; a shoal and anything of yours leaving puff. Sounds reused: the wet hiss of a claim for
   the Rider, the woken wreck's burst for Wake, the drone's launch for the Shoal. HUD icons: an arrow leaping under a
   hook, a broken hull with an arrow rising, three small mantas. The dock's Loadout shows each one's numbers; the
-  Shop's Side category now opens for a Bloom pilot (its abilities; its gear is PR 5).
+  Shop's side category now opens for a Bloom pilot, named "Bloom abilities" until its gear comes (PR 5).
 - **The floor, and my ruling on a Bloom pilot's border** (for the owner, see the backlog). At PR 4a's numbers a Bloom
   pilot's navies' border sat at 0.901× gunned (floor 0.9×), so no ability could be worth more than 0.1% there: a
   Rider of a second every two minutes. What I measured:
@@ -721,10 +723,12 @@ Shed), gear PR 5. Built on #155's pattern (the sides design's "Side abilities (�
   - Not counted, as for the calls: what they draw off you (the field's quarry roles take them as rivals beside you)
     and how soon they die. A field ship's fire is about a hundred-and-fiftieth of a maxed Wayfarer's, so Wake and Shoal
     are worth little in the model; in the sim much of their worth is the fire they draw (see the backlog).
+  - What they fire is not yours: your refit's edge on shields is left out of its conversion (`ships`), as the sim
+    pays it only on your own hits.
   - **Every band holds with each fitted, in every territory a Bloom pilot meets** (sector 12, maxed attrition, kill
-    time, gunned): Rider: Compact space 1.279×, 1.170×, 0.951×; Hegemony space 1.451×, 1.418×, 1.079×; the border
+    time, gunned): Rider: Compact space 1.280×, 1.170×, 0.951×; Hegemony space 1.452×, 1.419×, 1.079×; the border
     1.265×, 1.755×, 0.940×; open space 1.407×, 1.297×, 1.046×. Wake: 1.315×/0.978×, 1.491×/1.109×, 1.289×/0.958×,
-    1.445×/1.075× (attrition/gunned). Shoal: 1.315×/0.978×, 1.493×/1.110×, 1.288×/0.958×, 1.447×/1.076×.
+    1.446×/1.075× (attrition/gunned). Shoal: 1.315×/0.978×, 1.493×/1.110×, 1.288×/0.958×, 1.447×/1.076×.
   - **The capital raid is not measured with an ability**, for any side, as before (the ability bands are per
     territory). By hand (the same model on `raidCost`'s fighters, a rough cut): a Bloom pilot's Meridian raid, 0.903×
     gunned with none, comes to 0.886× with the Rider and 0.901× with Wake or Shoal; the Compact's Bastion raid, 0.910×
@@ -735,3 +739,11 @@ Shed), gear PR 5. Built on #155's pattern (the sides design's "Side abilities (�
     The navies' rule between themselves is unchanged. Rung 1 Rider ×1.031 (arc burst ×1.013, tractor clamp ×1.032);
     rung 2 Wake ×1.003 (phase blink ×1.013, armour surge ×1.036); rung 3 Shoal ×1.002 (beam surge ×1.013, mortar
     strike ×1.041). Wake and Shoal pass by the Compact's (within 1.1%); the Rider sits with the Hegemony's clamp.
+- **The review's fixes** (a fresh review of the branch): a ship your rider holds turned its elite kit on you (an EMP
+  wound up and stripped your shield; seekers locked you): a ship on your side now uses none of it against you
+  (`stepEnemyKits`); a Tether you ride let you go only when its hold ran out: one turned to your side lets go, and
+  never grabs a ship of its own side (`stepTethers`, `tractorRefusal`); a Wake's or a Shoal's ships drew their flight
+  and shots from the sim's stream (now their own, above); your decoy drew your own ships (a ridden or raised raider,
+  and set off a ridden rammer): it fools only your foes now (`ai.js sideQuarry`, `detonateRammers`), as it should have
+  for a fleet battle's ships of your side too; the harness gave what your ships fire your refit's edge; the Bloom's
+  Shop category was called "Bloom gear" with no gear in it. The ride's "never fused" is now tested past `FUSE_TIME`.

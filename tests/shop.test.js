@@ -33,7 +33,7 @@ test("your side's category lists your side's gear and abilities and nothing of a
 // The Bloom has abilities before its gear (the creature expansion, PR 4b; its gear is PR 5): its category holds them alone.
 test("the Bloom's side category holds its abilities alone until its gear comes; an unaligned pilot has no Your side category", () => {
   const [bloom] = shopCategories(flying('bloom'));
-  assert.deepEqual([bloom.id, bloom.title, bloom.sections.map((s) => s.title)], ['side', 'Bloom gear', ['Abilities']]);
+  assert.deepEqual([bloom.id, bloom.title, bloom.sections.map((s) => s.title)], ['side', 'Bloom abilities', ['Abilities']], 'named for what it holds');
   assert.deepEqual(bloom.sections[0].cards.map((c) => c.key), ['item:launchrider', 'item:wakewreck', 'item:callshoal']);
   assert.deepEqual(ids(shopCategories(flying(null))), ['ships', 'upgrades', 'weapons', 'defence', 'consumables']);
 });

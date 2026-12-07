@@ -1462,4 +1462,10 @@ it), and add new deferred findings here in the PR that defers them.
   its time there with nothing out); the Rider's leap is instant (no flight to its ship); with nothing to hunt the
   shoal dives at you and breaks off as darts do (they never fire): check it does not read as an attack (see the
   verify checklist); a Wake keeps no record of ships that died before it was fitted mid-sector.
+- **Deferred from the review (minor):** your EMP erases the bolts your brought ships and your ridden ship have in its
+  radius (they fire as the enemies' fire; a fleet battle's ships of your side already do); the HUD's edge-arrow pool
+  is sized to the field, and what an ability brings stands outside its room, so with a full field and a shoal out a
+  late hostile may go without an arrow; shots your ridden ship fired while yours and still in flight once it is let go
+  pay no one; the harness adds an ability's strike to your damage on the boss too, though what the Bloom brings never
+  fights it (no band reads the boss's time); the parity rule passes any Bloom rung between ×1.0 and about ×1.06.
 

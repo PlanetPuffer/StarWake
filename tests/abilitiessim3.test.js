@@ -7,8 +7,8 @@ import { Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { EVENT_TYPES, POINTS, WING_SHARE } from '../src/sim/world.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { EVENT_TYPES, FUSE_TIME, POINTS, WING_SHARE } from '../src/sim/world.js';
+import { ROLE_STATS, quarry } from '../src/sim/ai.js';
 import { fusionStats } from '../src/sim/fusion.js';
 import { createSim } from '../src/sim/world.js';
 import { fillTerritory } from '../src/sim/territory.js';
@@ -213,8 +213,9 @@ test("a shoal's skimmers burst from your tail on your side and hunt the nearest 
   prey.dmg.hull = prey.dmg.hullMax = 1e6;
   run(sim, 2, () => controls(sim));
   assert.ok(shoal.every((s) => s.ai.quarry === prey), 'each hunts it');
-  run(sim, st.duration, () => controls(sim));
-  assert.ok(prey.dmg.hull < 1e6, 'their acid reached it');
+  const fought = run(sim, st.duration, () => controls(sim));
+  const ids = new Set(shoal.map((x) => x.id));
+  assert.ok(ofType(fought, 'shot').filter((x) => ids.has(x.id)).length >= st.count, 'they spit at it'); // whether a bolt lands is the draws' (a skimmer's aim is a dart's)
   assert.ok(shoal.every((s) => !s.alive), 'gone at its end');
   assert.ok(sim.player.ability.cooldown > 0);
 });
@@ -247,4 +248,97 @@ test('with nothing to hunt a shoal stays about you; a skimmer of it never fires 
   for (const s of live(sim, (e) => e.called === 'callshoal')) assert.ok(s.flight.position.distanceTo(sim.player.flight.position) < 500, 'about you');
   assert.equal(sim.player.dmg.hull + sim.player.dmg.shield, hull, 'untouched');
   assert.ok(ROLE_STATS.skimmer.creature);
+});
+
+// ---- The review's findings (PR 4b) ----
+
+test('a ship your rider holds turns none of its kit on you: an elite EMP neither winds up nor pulses', () => {
+  const sim = fitted('launchrider');
+  sim.invincible = false;
+  const e = placeAhead(sim, sim.spawnEnemy('dart', new Vector3()), 80);
+  sim.armKit(e, { primary: null, secondaries: ['emp'], level: 1 });
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  run(sim, 0.1, () => controls(sim));
+  run(sim, 3 * DT, press(sim, 1));
+  assert.equal(e.side, 'bloom');
+  const shield = sim.player.dmg.shield;
+  const events = run(sim, 4, () => {
+    placeAhead(sim, e, 60);
+    return controls(sim);
+  });
+  assert.deepEqual(events.filter((x) => ['empWind', 'emp', 'lockWarn'].includes(x.type)), []);
+  assert.equal(sim.player.dmg.shield, shield);
+});
+
+test('a Tether holding you lets go once your rider takes it', () => {
+  const sim = fitted('launchrider');
+  const e = placeAhead(sim, sim.spawnEnemy('tether', new Vector3()), 120);
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  run(sim, 0.1, () => controls(sim));
+  Object.assign(e.ai, { mode: 'hold', held: sim.player, hold: 30, strain: 0 });
+  run(sim, 0.1, () => controls(sim));
+  assert.equal(e.ai.held, sim.player);
+  run(sim, 3 * DT, press(sim, 1));
+  run(sim, 0.5, () => controls(sim));
+  assert.equal(e.side, 'bloom');
+  assert.notEqual(e.ai.held, sim.player, 'let go');
+});
+
+test("a Wake's or a Shoal's ships draw on their own stream: a use shifts none of the sim's draws", () => {
+  for (const id of ['callshoal', 'wakewreck']) {
+    const draws = [false, true].map((use) => {
+      const sim = fitted(id);
+      const prey = placeAhead(sim, sim.spawnEnemy('gunboat', new Vector3()), 400, 100);
+      prey.stun = 1e6;
+      prey.dmg.hull = prey.dmg.hullMax = 1e7;
+      if (id === 'wakewreck') kill(sim, landed(placeAhead(sim, sim.spawnEnemy('dart', new Vector3()), 200)));
+      run(sim, 0.2, () => controls(sim));
+      const events = run(sim, 6, (i) => controls(sim, { ability: use && i === 2 }));
+      assert.equal(ofType(events, 'ability').length > 0, use, `${id}: used`);
+      return sim.rng.next();
+    });
+    assert.equal(draws[0], draws[1], id);
+  }
+});
+
+test('a ride held past the creature rider\'s FUSE_TIME still never fuses its ship', () => {
+  const sim = fitted('launchrider');
+  const host = dartAhead(sim, 250);
+  run(sim, 0.1, () => controls(sim));
+  run(sim, 3 * DT, press(sim, 1));
+  sim.player.ability.active = FUSE_TIME + 2;
+  run(sim, FUSE_TIME + 1, () => controls(sim));
+  assert.equal(host.fusion, null);
+  assert.equal(host.taken?.from, 'rogue', 'still ridden, not fused');
+});
+
+test('your decoy fools only the enemies: a ship your rider holds keeps after its foe', () => {
+  const sim = fitted('launchrider');
+  sim.player.consumables = [{ id: 'decoy', count: 1 }];
+  const host = dartAhead(sim, 250);
+  host.stun = 0;
+  run(sim, 0.1, () => controls(sim));
+  run(sim, 3 * DT, press(sim));
+  const prey = landed(placeAhead(sim, sim.spawnEnemy('gunboat', new Vector3()), 500, 200));
+  prey.stun = 1000;
+  run(sim, DT, () => controls(sim, { useConsumable: true }));
+  assert.ok(sim.decoy?.alive, 'a decoy out');
+  host.flight.position.copy(sim.decoy.flight.position).add(new Vector3(30, 0, 0));
+  run(sim, 2, () => controls(sim));
+  assert.equal(host.ai.quarry, prey);
+  assert.notEqual(quarry(host, sim).position, sim.decoy.flight.position, 'not drawn to your decoy');
+});
+
+test('a rammer your rider holds is not set off by your decoy', () => {
+  const sim = fitted('launchrider');
+  sim.player.consumables = [{ id: 'decoy', count: 1 }];
+  const host = landed(placeAhead(sim, sim.spawnEnemy('rammer', new Vector3()), 250));
+  host.stun = 1000;
+  run(sim, 0.1, () => controls(sim));
+  run(sim, 3 * DT, press(sim));
+  assert.equal(host.side, 'bloom');
+  run(sim, DT, () => controls(sim, { useConsumable: true }));
+  host.flight.position.copy(sim.decoy.flight.position);
+  run(sim, 3 * DT, () => controls(sim));
+  assert.ok(host.alive, 'not set off');
 });

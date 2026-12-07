@@ -328,6 +328,8 @@ export const RAM_FINDS = 1;
 export const TALON_LANDS = 0.35;
 export const SIEGE_EXPOSED = 1.6;
 export const RIDDEN_FIRE = 1;
+/** The abilities whose strike is other ships' fire (the calls' fighters, what the Bloom's bring), not yours: no edge of yours on it. */
+const SHIPS_STRIKE = new Set(['needles', 'talons', 'launchrider', 'wakewreck', 'callshoal']);
 export const WOKEN_FIRE = 1;
 
 /** A ramp filling linearly over `fill` seconds, then held: its average over `over` seconds of fire from cold. */
@@ -383,10 +385,10 @@ export function abilityOf(id, level) {
  * a field of `size` ships on average dealing it `dealt` a second, the share `shots` of that as bolts and `ordnance` as
  * missiles and mines, at the sector's damage multiplier `damage`: `gun` (its damage per second times this), `taken`
  * (what the field deals it times this) and `strike` (damage per second of `strikeKind`: the ability's own, or what
- * its ships fire; null, untyped).
+ * its ships fire; null, untyped), `ships` whether that is other ships' fire (no edge of yours on it).
  */
 export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage }) {
-  const out = { gun: 1, taken: 1, strike: 0, strikeKind: a ? kindOf(a.id) : null };
+  const out = { gun: 1, taken: 1, strike: 0, strikeKind: a ? kindOf(a.id) : null, ships: SHIPS_STRIKE.has(a?.id) };
   if (!a) return out;
   const { st, duty, cycle } = a, wing = wingGrowth(damage);
   if (a.id === 'armoursurge') out.taken = 1 - st.cut * duty;
@@ -440,8 +442,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
     slots += w.slots;
     field += w.soak * Math.min(w.slots, waves.field);
   }
-  const work = (kind) => wavesOf(s, kind, held, lift, regulars, mates, you).waves.reduce((n, w) => n + w.soak, 0);
-  const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
+  const work = (kind, edge) => wavesOf(s, kind, held, lift, regulars, mates, you, edge).waves.reduce((n, w) => n + w.soak, 0);
+  const inKind = (kind, dps, edge = undefined) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind, edge))); // `edge` 1: fire not yours, which your refit's edge never reaches
   let gun = player.dps;
   if (player.ramp) {
     const { fill, open, held } = player.ramp;
@@ -455,7 +457,7 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   const ab = abilityEffect(player.ability, player.kind, player.kinds, {
     size, dealt: perSlot * size, shots: waves.boltPerSlot / waves.perSlot, ordnance: waves.ordnancePerSlot / waves.perSlot, damage,
   });
-  const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike);
+  const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
   const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
@@ -467,7 +469,7 @@ const memo = new Map();
  * flight and wing.
  */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = [], you = null) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates} ${you}`, () => sectorWaves(s, { kind, held, lift, regulars, mates, you }));
+export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = [], you = null, edge = edgeOf(you)) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates} ${you} ${edge}`, () => sectorWaves(s, { kind, held, lift, regulars, mates, you, edge }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks

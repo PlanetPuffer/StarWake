@@ -205,7 +205,7 @@ export function shopCategories(progress, viewed = progress.ship) {
   const titled = (title, s) => ({ ...s, title });
   const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
   const cats = [
-    { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own },
+    { id: 'side', title: side ? `${SIDES[side].short} ${own.some((s) => s.title === 'Gear') ? 'gear' : 'abilities'}` : '', group: 'Your side', sections: own }, // the Bloom's abilities before its gear
     { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },
     { id: 'upgrades', title: 'Upgrades', group: 'Your ship', sections: [by[`Upgrades · ${whose}`], by[`Slots · ${whose}`]] },
     { id: 'weapons', title: 'Weapons', group: 'Arsenal', sections: [by.Primaries, by.Secondaries] },
