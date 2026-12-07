@@ -831,8 +831,8 @@ export function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
   const habit = ship.pilot?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
-  if (habit === 'grudge') {
-    const g = grudgeOf(ship, sim);
+  if (habit === 'grudge' || habit === 'guardian') {
+    const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
     if (g) return g;
   }
   if (habit === 'hunter' && seen) return p;
@@ -852,12 +852,23 @@ export function pickQuarry(ship, sim) {
   return best;
 }
 
+/** Who named pilot `ship` (a grudge-holder) last took a hit from (`pilot.hurtBy`, a ship's id: see the world's hurt; see foeOf). */
+const grudgeOf = (ship, sim) => foeOf(ship, sim, ship.pilot.hurtBy);
+
 /**
- * Who named pilot `ship` (a grudge-holder) last took a hit from (`pilot.hurtBy`, a ship's id: see the world's hurt),
- * while they live, show and fly for a side hostile to theirs: you, a wingman, a freighter or a rival. Else null.
+ * Whom guardian `ship` (a named rival, see pilots.js HABITS) comes for: the ship that last hurt one of their side
+ * other than them within GUARD_TIME (the world's `hurtSide`, see foeOf). Else null.
  */
-function grudgeOf(ship, sim) {
-  const id = ship.pilot.hurtBy;
+function guardOf(ship, sim) {
+  const h = sim.hurtSide[ship.side];
+  return h && h.of !== ship.id && sim.time - h.at <= GUARD_TIME ? foeOf(ship, sim, h.by) : null;
+}
+
+/**
+ * The ship of id `id` while it lives, shows and flies for a side hostile to `ship`'s: you, a wingman, a freighter or a
+ * rival. Else null (and for no id, -1).
+ */
+function foeOf(ship, sim, id) {
   if (id < 0) return null;
   const p = sim.player;
   if (p.id === id) return p.alive && !p.unseen && hostile(ship.side, p.side) ? p : null;
@@ -1210,12 +1221,15 @@ function loseTractor(ai) {
   ai.timer = 1;
 }
 
+/** Whose path minelayer `ship` lays across: a guardian's charge (see guardOf) while it has one, else yours (target). */
+export const layLine = (ship, sim) => (ship.pilot?.habit === 'guardian' ? guardOf(ship, sim)?.flight : null) ?? target(sim);
+
 /**
- * A minelayer runs up to one side of the player's path a little ahead of them, then crosses it to the other
- * side, laying a mine every MINE_GAP (`act`: `mine`), and runs up again from there.
+ * A minelayer runs up to one side of the player's path (see layLine) a little ahead of them, then crosses it to the
+ * other side, laying a mine every MINE_GAP (`act`: `mine`), and runs up again from there.
  */
 function minelayer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = layLine(ship, sim);
   const params = ROLE_STATS.minelayer.flight;
   playerFrame(t, ai.axis);
   ai.timer -= dt;
@@ -1277,11 +1291,16 @@ function frigate(ship, sim, dt) {
 const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.side === ship.side && !ROLE_STATS[e.role].ward;
 
 /**
- * A warder (a shield drone, an Aegis) shelters the ally with the most others within its ward's radius (the nearest,
- * among equals), sitting `gap` beyond it on the far side from the player; alone, it keeps `alone` from the player.
+ * The ally warder `ship` shelters, within ALLY_RANGE: the one with the most others within its ward's radius (the
+ * nearest, among equals); a guardian's (a named pilot's habit) the wingmate last hurt within GUARD_TIME while it may
+ * (see the world's `hurtSide`). Null with none.
  */
-function shelter(ship, sim, gap, alone) {
-  const f = ship.flight, t = target(sim), { flight, ward } = ROLE_STATS[ship.role];
+export function shelterOf(ship, sim) {
+  const f = ship.flight, { ward } = ROLE_STATS[ship.role], h = ship.pilot?.habit === 'guardian' ? sim.hurtSide[ship.side] : null;
+  if (h && sim.time - h.at <= GUARD_TIME) {
+    const hurt = sim.enemies.find((e) => e.id === h.of);
+    if (hurt && shelters(hurt, ship) && hurt.flight.position.distanceTo(f.position) <= ALLY_RANGE) return hurt;
+  }
   let best = null, most = -1, nearest = Infinity;
   for (const e of sim.enemies) {
     if (!shelters(e, ship)) continue;
@@ -1291,6 +1310,16 @@ function shelter(ship, sim, gap, alone) {
     for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= ward.radius) n++;
     if (n > most || (n === most && d < nearest)) { best = e; most = n; nearest = d; }
   }
+  return best;
+}
+
+/**
+ * A warder (a shield drone, an Aegis) shelters its ally (see shelterOf), sitting `gap` beyond it on the far side from
+ * the player; alone, it keeps `alone` from the player.
+ */
+function shelter(ship, sim, gap, alone) {
+  const f = ship.flight, t = target(sim), { flight } = ROLE_STATS[ship.role];
+  const best = shelterOf(ship, sim);
   if (best) {
     _b.copy(best.flight.position).sub(t.position);
     _way.copy(best.flight.position).addScaledVector(_b.normalize(), gap);
@@ -2748,6 +2777,8 @@ const PLAIN_FLY = Object.freeze(pilotFlying({ accuracy: 1, aggression: 1, nerve:
 const flyOf = (ship) => ship.pilot?.fly ?? PLAIN_FLY;
 /** A named pilot hurt past their nerve breaks off for this long, once a sector… */
 export const PILOT_BREAK = 4;
+/** …and a guardian answers a ship of their side hurt this lately (a rival's wingmate, a squadron mate's lead: see wing.js)… */
+export const GUARD_TIME = 4;
 /** …a jinker weaves this hard (of a full turn input) at this rate while you sit on their tail, within JINK_RANGE… */
 export const JINK = 0.6, JINK_RATE = 3, JINK_RANGE = 350, JINK_CONE = Math.cos((40 * Math.PI) / 180); // a squadron mate's too (see wing.js)
 /** …and a wingmate pulls toward the nearest ship of their side beyond MATE_GAP (within ALLY_RANGE) at this weight. */

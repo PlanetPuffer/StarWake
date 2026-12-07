@@ -965,6 +965,8 @@ export function createSim({
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
     acePaid: 0,         // of those, the ace's
     pilotLog: {},       // { [id]: { downed: null | { how, by }, killedYou, kills } }: each named pilot met here (see seatPilot), `kills` of your wing
+    hurtYou: { by: -1, at: -Infinity }, // the ship that last shot you and when (a guardian mate's charge, see wing.js), shield or not
+    hurtSide: {},       // { [side]: { by, of, at } }: the ship that last hurt one of a side's (`of`), and when (a guardian rival's, see ai.js)
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
     /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     get aceDue() {
@@ -3932,6 +3934,10 @@ export function createSim({
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
+    if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
+      sim.hurtYou.by = source;
+      sim.hurtYou.at = sim.time;
+    }
     if (ship === player && unhit()) return;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
@@ -3990,6 +3996,12 @@ export function createSim({
       ship.attackedAt = sim.time;
     }
     if (ship.pilot && source >= 0 && source !== sim.home?.cap.id) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
+    if (ship !== player && source >= 0 && source !== ship.id) { // a guardian rival's charge (see ai.js guardOf)
+      const h = (sim.hurtSide[ship.side] ??= { by: -1, of: -1, at: -Infinity });
+      h.by = source;
+      h.of = ship.id;
+      h.at = sim.time;
+    }
     REVEALS[ship.role]?.(ship, by);
     if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
@@ -4494,16 +4506,12 @@ export function createSim({
     blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * kitDamage(e), owner, kindOf('nova'), e.id, firesFor(e));
   }
 
-  /**
-   * May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares
-   * it, but for an opener's first (a named pilot's habit), which waits on no one.
-   */
-  const kitFree = (e) => e.kit.cool <= 0 && (!e.kit.shared || sim.kitGap <= 0 || (e.pilot?.habit === 'opener' && !e.pilot.opened));
+  /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares it. */
+  const kitFree = (e) => e.kit.cool <= 0 && (!e.kit.shared || sim.kitGap <= 0);
 
   /** `e` fired a kit secondary: it waits KIT_GAP, and so (if it shares their gap) do the other enemy elites. */
   function kitFired(e, wait = KIT_GAP) {
     e.kit.cool = wait;
-    if (e.pilot) e.pilot.opened = true;
     if (e.kit.shared) sim.kitGap = wait;
   }
 
@@ -4625,13 +4633,13 @@ export function createSim({
   /**
    * Enemy `e` is named pilot `pilot` (seating.js's seat, campaign.js castFor's record): an elite at their tier's
    * toughness (pilots.js PILOT_HULL), flying by their traits (pilots.js pilotFlying) and habit, logged as met (`sim.pilotLog`).
-   * `broke`: they have broken off hurt, `breakT` how long they still fly away (see ai.js pilotControls); `opened`:
-   * their opening secondary is fired (an opener's, see kitFree); `hurtBy`: the id of the ship that hurt them last.
+   * `broke`: they have broken off hurt, `breakT` how long they still fly away (see ai.js pilotControls); `hurtBy`: the
+   * id of the ship that hurt them last.
    */
   function seatPilot(e, pilot) {
     e.elite = true;
     toughen(e, PILOT_HULL[pilot.tier]);
-    e.pilot = { ...pilot, fly: pilotFlying(pilot.traits), broke: false, breakT: 0, opened: false, hurtBy: -1 };
+    e.pilot = { ...pilot, fly: pilotFlying(pilot.traits), broke: false, breakT: 0, hurtBy: -1 };
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };
     pilotShips.set(e.id, e.pilot);
   }
@@ -4644,7 +4652,7 @@ export function createSim({
   function seatMate(w, mate) {
     w.mate = mate;
     const was = mateFlying.get(mate.id); // relaunched from your capital's bay: the same sector, so the same pilot's state
-    w.pilot = was ?? { ...mate, fly: pilotFlying(mate.traits), broke: false, breakT: 0, opened: false, hurtBy: -1 };
+    w.pilot = was ?? { ...mate, fly: pilotFlying(mate.traits), broke: false, breakT: 0, hurtBy: -1 };
     mateFlying.set(mate.id, w.pilot);
     sim.pilotLog[mate.id] ??= { downed: null, killedYou: false, kills: 0 };
     mateShips.set(w.id, w);

@@ -9,6 +9,7 @@ import {
 import { KITS } from '../src/sim/kits.js';
 import { ACE_NAMES } from '../src/sim/world.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
+import { mergeWar, newWar } from '../src/sim/campaign.js';
 
 const roster = (side = 'compact', seed = 11) => newRoster(seed, side, { made: 0, taken: [] }).pilots;
 
@@ -99,6 +100,32 @@ test('every habit has words and names the roles that can fly it', () => {
     assert.ok(h.roles.length > 0 && h.roles.every((r) => Object.hasOwn(KITS, r)), id);
   }
   for (const role of Object.keys(KITS)) assert.ok(habitsFor(role).length >= 3, role);
+});
+
+test("the guardian takes the opener's place and roles: a seed draws the same pilots, and a saved opener is a guardian", () => {
+  assert.equal(Object.hasOwn(HABITS, 'opener'), false, 'the opener is gone');
+  assert.equal(Object.keys(HABITS)[0], 'guardian', 'in its place');
+  assert.deepEqual(HABITS.guardian.roles, ['dart', 'strafer', 'gunboat', 'minelayer', 'rammer', 'shielder'], 'with its roles');
+  // Drawn on main before the guardian, with the opener's name: the same pilots, the same roles and habits.
+  const before = {
+    compact: [['SPARROW', 'dart', 'stubborn'], ['FATHOM', 'strafer', 'stubborn'], ['PLUMB', 'rammer', 'jinker'], ['YARROW', 'minelayer', 'wingmate'], ['TERCEL', 'strafer', 'wingmate'], ['HERON', 'dart', 'opener'], ['HALCYON', 'minelayer', 'opener'], ['MIRROR', 'minelayer', 'jinker']],
+    hegemony: [['OXIDE', 'frigate', 'wingmate'], ['UNDERTOW', 'dart', 'stubborn'], ['SLAG', 'minelayer', 'opener'], ['HAMMER', 'dart', 'jinker'], ['GRAPNEL', 'shielder', 'wingmate'], ['IRONSIDE', 'dart', 'wingmate'], ['CAST', 'sniper', 'jinker'], ['BELLOWS', 'gunboat', 'wingmate']],
+  };
+  const c = newWar(11).campaign;
+  for (const side of ['compact', 'hegemony']) {
+    const now = before[side].map(([cs, role, habit]) => [cs, role, habit === 'opener' ? 'guardian' : habit]);
+    assert.deepEqual(c.rosters[side].map((p) => [p.callsign, p.role, p.habit]), now, side);
+  }
+  for (const role of HABITS.guardian.roles) {
+    const p = { ...roster()[0], role, habit: 'opener' };
+    assert.equal(mergePilot(p, 'compact').habit, 'guardian', role);
+  }
+  const saved = structuredClone(newWar(11));
+  const heron = saved.campaign.rosters.compact.find((p) => p.callsign === 'HERON');
+  heron.habit = 'opener';
+  const merged = mergeWar(saved, 1).campaign.rosters.compact.find((p) => p.callsign === 'HERON');
+  assert.equal(merged.habit, 'guardian', 'a saved war migrates');
+  assert.equal(merged.id, heron.id, 'the same pilot');
 });
 
 test('a pilot flies its traits: at 1 as an elite does today, softer below it, every number in its range', () => {

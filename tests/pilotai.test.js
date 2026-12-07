@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { PILOT_BREAK, aiControls } from '../src/sim/ai.js';
+import { GUARD_TIME, PILOT_BREAK, aiControls, layLine, shelterOf } from '../src/sim/ai.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { DT, arena, controls, placeAhead } from './simkit.js';
 
@@ -13,7 +13,7 @@ const SHARP = Object.freeze({ accuracy: 1, aggression: 1, nerve: 1, reflexes: 1 
 /** Make enemy `e` named pilot of `traits` and `habit`, as the world's seatPilot does. */
 function seat(e, traits = SHARP, habit = 'stubborn') {
   e.elite = true;
-  e.pilot = { id: 'ptest', role: e.role, habit, tier: 'regular', traits, fly: pilotFlying(traits), broke: false, opened: false, breakT: 0, hurtBy: -1 };
+  e.pilot = { id: 'ptest', role: e.role, habit, tier: 'regular', traits, fly: pilotFlying(traits), broke: false, breakT: 0, hurtBy: -1 };
   return e;
 }
 
@@ -53,7 +53,7 @@ test('aggression: a timid dart breaks off its pass further out than an elite', (
 });
 
 test('nerve: hurt below their break point, a pilot breaks off once, holds fire and flies away for PILOT_BREAK', () => {
-  const { sim, e } = one('dart', 120, (x) => seat(x, { ...SHARP, nerve: 0 }, 'opener'));
+  const { sim, e } = one('dart', 120, (x) => seat(x, { ...SHARP, nerve: 0 }, 'guardian'));
   e.dmg.hull = e.dmg.hullMax * 0.4; // below half: nerve 0 breaks at 0.5
   const c = aiControls(e, sim, DT);
   assert.equal(c.fire, false);
@@ -72,7 +72,7 @@ test('nerve: hurt below their break point, a pilot breaks off once, holds fire a
 });
 
 test('a stubborn pilot never breaks off, nor does one whose nerve holds', () => {
-  for (const [traits, habit] of [[{ ...SHARP, nerve: 0 }, 'stubborn'], [{ ...SHARP, nerve: 0.9 }, 'opener']]) {
+  for (const [traits, habit] of [[{ ...SHARP, nerve: 0 }, 'stubborn'], [{ ...SHARP, nerve: 0.9 }, 'guardian']]) {
     const { sim, e } = one('dart', 120, (x) => seat(x, traits, habit));
     e.dmg.hull = e.dmg.hullMax * 0.2;
     aiControls(e, sim, DT);
@@ -109,4 +109,52 @@ test('a grudge-holder hunts whoever hurt them last; a hunter comes for you over 
   grudge.pilot.hurtBy = sim.player.id;
   aiControls(grudge, sim, DT);
   assert.equal(grudge.ai.quarry, sim.player);
+});
+
+test("a guardian rival comes to a wingmate's aid: goes for whoever last hurt one of their side, not long ago, and not them", () => {
+  const sim = arena();
+  const p = sim.player.flight.position;
+  const at = p.clone().add(new Vector3(400, 0, -400)); // you at about 566: weighed at QUARRY_YOU, nearer than the rival
+  const rival = sim.spawnEnemy('dart', at.clone().add(new Vector3(0, 0, 420)), undefined, undefined, { side: 'rogue' });
+  const mate = sim.spawnEnemy('dart', at.clone().add(new Vector3(0, 200, 0)), undefined, undefined, { side: 'hegemony' });
+  for (const e of [rival, mate]) e.arrival = 0;
+  const quarryOf = (habit, hurt) => {
+    const e = seat(sim.spawnEnemy('dart', at.clone(), undefined, undefined, { side: 'hegemony' }), SHARP, habit);
+    e.flight.position.copy(at);
+    e.arrival = 0;
+    sim.hurtSide.hegemony = { by: rival.id, of: mate.id, at: sim.time, ...hurt(e) };
+    aiControls(e, sim, DT);
+    e.alive = false;
+    return e.ai.quarry;
+  };
+  assert.equal(quarryOf('stubborn', () => ({})), sim.player, 'the set-up: a plain pilot takes you');
+  assert.equal(quarryOf('guardian', () => ({})), rival);
+  assert.equal(quarryOf('guardian', () => ({ at: sim.time - GUARD_TIME - 0.1 })), sim.player, 'long ago');
+  assert.equal(quarryOf('guardian', (e) => ({ of: e.id })), sim.player, 'it hurt them, not a wingmate: a grudge, not a guard');
+});
+
+test('a guardian shield drone shelters the wingmate last hurt; a guardian minelayer lays across their attacker', () => {
+  const sim = arena();
+  const p = sim.player.flight.position;
+  const ally = (x, z) => {
+    const e = sim.spawnEnemy('dart', p.clone().add(new Vector3(x, 0, z)), undefined, undefined, { side: 'hegemony' });
+    e.arrival = 0;
+    return e;
+  };
+  const crowd = [ally(-150, -300), ally(-160, -300), ally(-150, -310)], lone = ally(200, -300);
+  const drone = seat(sim.spawnEnemy('shielder', p.clone().add(new Vector3(0, 0, -300)), undefined, undefined, { side: 'hegemony' }));
+  drone.arrival = 0;
+  sim.hurtSide.hegemony = { by: sim.player.id, of: lone.id, at: sim.time };
+  assert.ok(crowd.includes(shelterOf(drone, sim)), 'the set-up: a plain drone shelters the crowd');
+  drone.pilot.habit = 'guardian';
+  assert.equal(shelterOf(drone, sim), lone);
+  sim.hurtSide.hegemony.at = sim.time - GUARD_TIME - 0.1;
+  assert.ok(crowd.includes(shelterOf(drone, sim)), 'long ago');
+  const rival = sim.spawnEnemy('dart', p.clone().add(new Vector3(500, 0, 0)), undefined, undefined, { side: 'rogue' });
+  rival.arrival = 0;
+  sim.hurtSide.hegemony = { by: rival.id, of: lone.id, at: sim.time };
+  const layer = seat(sim.spawnEnemy('minelayer', p.clone().add(new Vector3(0, 0, -200)), undefined, undefined, { side: 'hegemony' }));
+  assert.equal(layLine(layer, sim), sim.player.flight, 'the set-up: across your path');
+  layer.pilot.habit = 'guardian';
+  assert.equal(layLine(layer, sim), rival.flight);
 });
