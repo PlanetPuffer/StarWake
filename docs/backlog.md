@@ -1472,7 +1472,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Squad voices (your mates' callouts, the guardian habit)
 
 - **Owner's call: an all-guardian veteran squadron lands about 5% less** than the same pilots with no wing habit
-  (−5.4% ± 2.3%, 20 seeds; a guardian keeps near you, off the thick of the fight). The harness has no habits, so the
+  (−5.8% ± 2.3%, 20 seeds; a guardian keeps near you, off the thick of the fight). The harness has no habits, so the
   bands never see it; with every veteran mate's fire 5.4% down, the Compact's sector 12 kill time with the beam carbine
   as a Sergeant, two places, a veteran and a rookie, would be 2.001 against the band of 2.0 (it sits at 1.999 today).
   The fresh rosters' mix (one mate in ten a guardian) is unchanged within its error, so `MATE_FIRE` stands. If the

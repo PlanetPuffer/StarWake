@@ -133,12 +133,13 @@ One PR (`squad-voices`). Rulings are the builder's unless marked as the owner's.
   wave phase of 90 s, the pilot invincible and holding still), 20 seeds, the damage the enemies take a second, paired
   seed by seed:
   - **as the fresh rosters draw them** (each mate their own habit, the guardians as the opener before: the mix
-    `MATE_FIRE` was measured on): rookie +3.0% ± 1.2%, regular +0.2% ± 1.5%, veteran +1.0% ± 1.5% (one standard
-    error). `MATE_FIRE` stands: only a guardian changed, and about one mate in ten is one.
+    `MATE_FIRE` was measured on): rookie +3.2% ± 1.2%, regular +0.8% ± 1.4%, veteran +1.3% ± 1.4% (one standard
+    error; after the review's fixes, which keep a guardian to its roam: before them +3.0%, +0.2%, +1.0%). `MATE_FIRE` stands: only a guardian changed, and about one mate in ten is one.
   - the bands (tests/curvesquad-*.test.js and warsquad.test.js), run once with a rookie mate's fire 3% up (0.948):
-    every one holds, the closest unchanged (the Compact's gunned 0.904 against 0.9). Run as committed, untouched.
-  - **a squadron all of guardians**: rookie +1.8%, regular +3.0% ± 2.2%, veteran −5.4% ± 2.3% (a guardian keeps near
+    every one holds, the closest unchanged (the Compact's gunned 0.904 against 0.9); again after the review's fixes
+    with every tier at its measured mix (0.95, 1.059, 1.378): all 307 hold. Run as committed, untouched.
+  - **a squadron all of guardians**: rookie +0.9% ± 2.2%, regular +3.1% ± 2.2%, veteran −5.8% ± 2.3% (before the review's fixes +1.8%, +3.0%, −5.4%; a guardian keeps near
     you, off the fight's thick). The model has no habits, as before (a wingmate's narrower roam is no more in it):
-    an all-wingmate veteran squadron, measured the same way, lands 20.2% ± 2.4% less. With every veteran mate's fire 5.4% down, one squadron band would cross: the Compact's sector 12
+    an all-wingmate veteran squadron, measured the same way, lands 20.2% ± 2.4% less. With every veteran mate's fire 5.4% down (1.287), one squadron band would cross: the Compact's sector 12
     kill time with the beam carbine as a Sergeant, two places, a veteran and a rookie (2.001 against 2.0; it already
     sat at 1.999). Recorded for the owner (docs/backlog.md); no band was loosened and no number changed.
