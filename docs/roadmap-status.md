@@ -7,14 +7,11 @@ follows in `docs/build-rules.md`.
 
 ## How the work is run
 
-- One PR per build, each in its own git worktree and a fresh context, on Opus 5.5 at medium effort; the coordinating
-  session designs with the owner, dispatches builds, verifies and merges, and refreshes the owner's bench build.
-- A build reads `docs/build-rules.md` first. It plans, builds test-first, gets a fresh independent review, rebases and
-  merges its own PR, then stops any server it started.
-- About six to eight builds at once is the useful limit: past that they spend their time rebasing each other, because
-  most touch `src/sim/run.js`, `world.js`, `ai.js` and the difficulty harness (`tests/curvekit.js`).
-- The owner's bench build is served on port 5182 (and their own dev server on 5173); builds never touch those.
-- No build may loosen a difficulty band the owner set. When one cannot hold, the build stops and reports.
+See `CLAUDE.md` (the coordinating session's rules, loaded in every session) and `docs/build-rules.md` (a build's
+rules, with the small and full tiers). In short: one build agent per PR in its own worktree, three to five at once;
+a build opens its PR and never merges; the owner approves each merge and the coordinating session merges it. The
+owner's dev server is on 5173 and their bench builds on 5182 and 5183; builds never touch those. No build may
+loosen a difficulty band the owner set.
 
 ## Projects and their PRs
 
@@ -138,11 +135,24 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 ## Next
 
-- The Bloom's gear (building).
-- Squadron upgrades (building: this PR).
-- The Brood and the spore call.
-- The Hive-ark (capital ships PR 5).
-- The Bloom pilot's planet descent.
+The owner's approved queue, in order (2026-12-07). Builds start from the top as slots free up; record a new decision
+here in the same PR that changes the queue.
+
+1. **Building now** (each has a PR or a worktree; check `gh pr list` and `git worktree list`): the Bloom's gear
+   (creature expansion PR 5); the black square on missile hits; capital ships clearing planets and ships steering
+   clear of a star's heat; HUD names (a named ship shows its name, not its kit; the left column's mates tidier; named
+   enemies listed on the right with kit and health) also fixing the backlog's wrong line that mates do not fly in
+   fleet battles; ground sites PR 1, readable targets.
+2. Ground sites PR 2, traceable shields (`2026-12-07-ground-sites-design.md`).
+3. Ground sites PR 3, the six layouts.
+4. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
+5. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
+   sectors, not runs; tune against all six Bloom abilities.
+6. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+7. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
+8. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
+   is merged as #210).
+9. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 
