@@ -1,7 +1,7 @@
 // Browser storage (localStorage) that never throws: private windows and sandboxed frames can
 // refuse it, and the game must still run (it just won't remember settings).
 
-function defaultBacking() {
+export function defaultBacking() {
   try {
     return globalThis.localStorage;
   } catch {
@@ -9,7 +9,8 @@ function defaultBacking() {
   }
 }
 
-export function createStorage(namespace, backing = defaultBacking()) {
+/** `onChange()` runs after a value is written that differs from what was stored (the save slots use it to know the game changed). */
+export function createStorage(namespace, backing = defaultBacking(), { onChange } = {}) {
   const key = (k) => `${namespace}:${k}`;
   return {
     get(k, fallback) {
@@ -22,7 +23,10 @@ export function createStorage(namespace, backing = defaultBacking()) {
     },
     set(k, value) {
       try {
-        backing?.setItem(key(k), JSON.stringify(value));
+        const text = JSON.stringify(value);
+        if (onChange && backing?.getItem(key(k)) === text) return;
+        backing?.setItem(key(k), text);
+        onChange?.();
       } catch {
         // Storage refused: keep running without persistence.
       }

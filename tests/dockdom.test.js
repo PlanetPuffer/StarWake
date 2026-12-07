@@ -595,3 +595,70 @@ test("flying for the Bloom, the ability slot lists its owned abilities and links
   side.querySelector('.loadout-shop').click();
   assert.equal(bloom.querySelector('.shop-cat[aria-pressed="true"]').dataset.cat, 'side');
 });
+
+// The Saves dialog (save slots kept by serve.mjs; see main.js `saves`).
+function openSaves({ saves, midRun = false } = {}) {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, saves });
+  const progress = { ...startingProgress(1), side: 'compact' };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab: 'shop' });
+  return root;
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const slot = (id, name) => ({ id, name, savedAt: 1700000000000, credits: 5, best: 9, side: 'compact', ships: 1 });
+
+test('the Saves button exists only with a save server, and only between runs', () => {
+  assert.equal(openSaves().querySelector('.dock-saves'), null, 'no server (the published build)');
+  const saves = { list: async () => ({ ok: true, saves: [] }) };
+  assert.ok(openSaves({ saves }).querySelector('.dock-saves'));
+  assert.equal(openSaves({ saves, midRun: true }).querySelector('.dock-saves'), null, 'mid-run');
+});
+
+test('Load and Overwrite ask first, and No changes nothing; Yes runs the action', async () => {
+  const calls = [];
+  const saves = {
+    list: async () => ({ ok: true, saves: [slot('a', 'Alpha'), { id: 'bad', unreadable: true, message: 'broken' }, slot('autosave', 'Autosave')] }),
+    load: async (id) => { calls.push(['load', id]); return { ok: true }; },
+    overwrite: async (id, name) => { calls.push(['over', id, name]); return { ok: true }; },
+    create: async (name) => { calls.push(['new', name]); return { ok: true }; },
+  };
+  const root = openSaves({ saves });
+  root.querySelector('.dock-saves').click();
+  await tick();
+  assert.ok(!root.querySelector('.saves-dialog').hidden);
+  const rows = root.querySelectorAll('.saves-row');
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].querySelectorAll('button').length, 0, 'an unreadable file has nothing to press');
+  assert.equal(rows[2].querySelector('.saves-over'), null, 'the Autosave is loaded, not overwritten by hand');
+  root.querySelector('.saves-load').click();
+  assert.deepEqual(calls, [], 'asked first');
+  assert.match(root.querySelector('.saves-dialog').querySelector('.dock-confirm').textContent, /Replace your current game/);
+  root.querySelector('.saves-no').click();
+  assert.equal(root.querySelector('.saves-dialog').querySelector('.dock-confirm'), null);
+  assert.deepEqual(calls, []);
+  root.querySelector('.saves-over').click();
+  assert.match(root.querySelector('.saves-dialog').querySelector('.dock-confirm').textContent, /over/);
+  root.querySelector('.saves-yes').click();
+  await tick();
+  assert.deepEqual(calls, [['over', 'a', 'Alpha']]);
+  assert.match(root.querySelector('.saves-note').textContent, /Saved over/);
+  root.querySelector('.saves-load').click();
+  root.querySelector('.saves-yes').click();
+  await tick();
+  assert.deepEqual(calls.at(-1), ['load', 'a']);
+});
+
+test('a refused save says why in the dialog and Esc closes only the dialog', async () => {
+  const saves = { list: async () => ({ ok: true, saves: [] }), create: async () => ({ ok: false, message: 'A save with that name already exists.' }) };
+  const root = openSaves({ saves });
+  root.querySelector('.dock-saves').click();
+  await tick();
+  root.querySelector('.saves-create').click();
+  await tick();
+  assert.match(root.querySelector('.saves-note').textContent, /already exists/);
+  let stopped = false;
+  root.dispatch('keydown', { key: 'Escape', stopPropagation: () => { stopped = true; } });
+  assert.ok(root.querySelector('.saves-dialog').hidden);
+  assert.ok(stopped);
+  assert.ok(!root.hidden, 'the dock stays');
+});

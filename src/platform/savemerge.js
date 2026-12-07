@@ -1,0 +1,27 @@
+// What a loaded save becomes: every part runs through the game's own merge functions, so a bad, partial or older
+// file can never put the game in a state it could not have saved itself.
+import { mergeProgress, mergeLoadouts } from '../sim/progress.js';
+import { mergeTuning } from '../sim/tuning.js';
+import { mergeBindings } from '../input/bindings.js';
+import { mergeSummary } from '../sim/run.js';
+
+/**
+ * A checked save (see savefmt.js) with its values repaired: `{ keys }` holding progress, loadouts, tuning, bindings,
+ * quality, muted and lastRun, each as the game would have saved it. Unknown keys are dropped. `shipSeed` is used only
+ * when the file carries no valid ship seed (see mergeProgress).
+ */
+export function sanitizeSave(save, shipSeed) {
+  const src = save.keys;
+  const progress = mergeProgress(src.progress, shipSeed);
+  return {
+    keys: {
+      progress,
+      loadouts: mergeLoadouts(src.loadouts, src.loadout, progress),
+      tuning: mergeTuning(src.tuning),
+      bindings: mergeBindings(src.bindings),
+      quality: src.quality === 'low' ? 'low' : 'high',
+      muted: src.muted !== false, // as startsMuted: muted unless saved on
+      lastRun: mergeSummary(src.lastRun),
+    },
+  };
+}
