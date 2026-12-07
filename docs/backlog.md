@@ -1544,3 +1544,12 @@ it), and add new deferred findings here in the PR that defers them.
   the push or the prices change, that test is the one to watch.
 - **Not this PR's (seen in the review): the Squadron page's note says your mates fly in fleet battles.** A fleet
   battle's mix brings no wing (`BATTLE_MIX.wing` 0), so none do; the note is the picker's from PR 3.
+
+## Bloom descent, PR 1 (the alien world's look fix)
+
+- **Owner's call: the alien planet seen from space** (`render/bodies.js`, uType 7) keeps its veins (glow 0.55, a
+  dense `fbm` isoline). Left alone as outside the brief (the surface); if it reads too bright next to the new faint
+  ground veins, the same treatment (narrower, dimmer) fits there.
+- **Owner's call: the spores** (`render/weather.js` alien: additive aqua specks, opacity 0.85) are unchanged. At
+  speed they streak pale across the dusky sky; if they compete with the faint veins, dim them.
+- **Deferred from the review (nit):** the violet sky's zenith `0x221a46` sits at hue 251°, the blue edge of violet.

@@ -243,12 +243,16 @@ test("an alien world's veins are faint lines through its ground, not a glowing m
   assert.equal(alien.uCrustGaps.value, GROUND_DETAIL.alien.crust.gaps);
 });
 
-test("the veins' gaps are worked out only on ground that has them, as the JS mirror above has them", () => {
+test("the veins' gaps are worked out only on ground that has them; the shader's vein term is the JS mirror's above", () => {
   const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'lava')));
   const shader = lambertShader();
   material.onBeforeCompile(shader);
   assert.match(shader.fragmentShader, /uniform float uCrustGaps;/);
   const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
+  // The mirror's noise and band, so a change to either in the shader cannot leave the measures above on stale JS.
+  assert.ok(shader.fragmentShader.includes('p = fract(p * 0.3183099 + 0.1);\n  p *= 17.0;\n  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));'), "dhash is not the mirror's");
+  assert.ok(shader.fragmentShader.includes('f = f * f * (3.0 - 2.0 * f);'), "dnoise is not the mirror's");
+  assert.ok(body.includes('float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;'), "the veins' band is not the mirror's");
   const gaps = body.indexOf('smoothstep(uCrustGaps - 0.1, uCrustGaps + 0.1, dnoise(p / (uCrust.x * 5.0) + 7.3))');
   assert.ok(gaps > 0, "the gaps' fade is not the one measured above");
   const gate = body.lastIndexOf('if (uCrustGaps > 0.0)', gaps);

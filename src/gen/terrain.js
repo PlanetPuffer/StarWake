@@ -60,7 +60,7 @@ const BIOME = {
     mean: 64, low: 8, high: 177,
     ground: [[0x4a2a5e, 0x2e5a3a, 0x281a34], [0x3a2450, 0x355e2c, 0x1e1428], [0x52305a, 0x24503e, 0x2a1830]],
     // Dusk skies of the Bloom's own colours: violet over violet, deep green over green, deep green over violet.
-    skies: [[0x221a46, 0x7e5a9a], [0x14302a, 0x4e8a6c], [0x183428, 0x7e5c9c]],
+    skies: [[0x221a46, 0x7e5a9a], [0x183622, 0x4e8a6c], [0x183428, 0x7e5c9c]],
     liquid: null,
   },
 };
