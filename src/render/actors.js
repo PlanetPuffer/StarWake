@@ -465,6 +465,10 @@ export function createActors(sim, root) {
       case 'ram': effects.sparks(ev.pos, false, 'strong'); effects.debris(ev.pos, 6); break; // your ram prow strikes
       case 'screenShot': ordnance.beam(ev.from, ev.to, 'wing'); break; // a Needle shoots one down, in the ally colour
       case 'siegeLock': ordnance.shockwave(ev.pos, 20); break; // locked down
+      case 'riderLaunch': ordnance.beam(ev.from, ev.to, 'wing'); effects.debris(ev.to, 3); break; // your rider leaps onto its ship, in the ally colour
+      case 'wreckRaised': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
+      case 'shoalCall': effects.debris(ev.pos, 5); break; // your Shoal bursts from your hull
+      case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
         const entry = ships.get(ev.id);

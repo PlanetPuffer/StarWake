@@ -440,6 +440,9 @@ function route(ev) {
       else if (ev.id === 'needles' || ev.id === 'talons') audio.lockTone(); // the call goes out; their warp-in is heard as any ally's
       else if (ev.id === 'ramprow') audio.boost(true);
       else if (ev.id === 'siegelock') audio.mineArm();
+      else if (ev.id === 'launchrider') audio.breach(); // a wet leap
+      else if (ev.id === 'wakewreck') audio.explosion(0.6); // the wreck tears free of its growth, as a woken one does
+      else if (ev.id === 'callshoal') audio.droneLaunch(); // the shoal bursts out
       break;
     case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
     case 'module':

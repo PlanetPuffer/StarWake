@@ -307,6 +307,16 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  *   landing TALON_LANDS of the time, as damage of their kind.
  * - Siege lock: while it runs, the primary's damage per second times its `rateMul` and `damageMul`, and the field's
  *   on you times SIEGE_EXPOSED: a ship stopped dead is easier to hit than LANDS has it.
+ * The Bloom's (the creature expansion, §5; PR 4b), each a ship or ships of the Bloom's that fight for you while it runs:
+ * - Rider: one ship of the field (its average size, as the clamp's) is taken for the ride: silenced on you, and its
+ *   fire turned on the field, RIDDEN_FIRE of what one slot of the field lands on you a second, untyped (its own kind,
+ *   as mixed as the field's).
+ * - Wake: a woken ship fights for you for its run: WOKEN_FIRE of one slot's fire, untyped. A use always finds a wreck
+ *   (a fight leaves them every few seconds).
+ * - Shoal: its `count` skimmers for its run, each landing what a skimmer lands on a moving ship (THREAT.skimmer) at
+ *   the sector's damage multiplier (theirs grows as every enemy's does), acid.
+ * As for the calls, what they draw off you (the field's quarry roles take them as rivals beside you) is not counted,
+ * nor how soon the field kills them: their guns are their whole worth here.
  */
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
@@ -317,6 +327,8 @@ export const FRONT_SHARE = 0.5;
 export const RAM_FINDS = 1;
 export const TALON_LANDS = 0.35;
 export const SIEGE_EXPOSED = 1.6;
+export const RIDDEN_FIRE = 1;
+export const WOKEN_FIRE = 1;
 
 /** A ramp filling linearly over `fill` seconds, then held: its average over `over` seconds of fire from cold. */
 export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
@@ -328,8 +340,8 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * damage kind and damage per second through its gun and its side's lean (a ramped one's full, with `ramp`: its `fill`
  * time, its damage per second `open` from cold, and whether it is `held` a ship or a wave; see armedCost), its
  * effective hull (hull plus shield), `against(kind)`, its effective hull against damage of `kind` (each layer over that
- * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), and
- * what the gear adds that cost leaves out: `extra`, damage per second of another
+ * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), its
+ * `side`, and what the gear adds that cost leaves out: `extra`, damage per second of another
  * kind (`{ kind, dps }`: the secondary's over the seeker's), `refract` with `shieldShare` (see armedCost), and
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
@@ -352,7 +364,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     return ((st.damage * CATCHES[id]) / st.recharge) * ship.kinds[kindOf(id)];
   };
   return {
-    kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, against,
+    side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
     extra: { kind: kindOf(secondary), dps: sustained(secondary) - sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
@@ -361,7 +373,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
 }
 
 /** Ability `id` at `level` (see pilot's `ability`). */
-function abilityOf(id, level) {
+export function abilityOf(id, level) {
   const st = statsFor(id, level), cycle = st.duration + st.cooldown;
   return { id, st, cycle, duty: st.duration / cycle };
 }
@@ -370,10 +382,11 @@ function abilityOf(id, level) {
  * What ability `a` (see pilot) changes in a sector, on a pilot with primary damage `kind` and damage kinds `kinds`, in
  * a field of `size` ships on average dealing it `dealt` a second, the share `shots` of that as bolts and `ordnance` as
  * missiles and mines, at the sector's damage multiplier `damage`: `gun` (its damage per second times this), `taken`
- * (what the field deals it times this) and `strike` (damage per second of the ability's own kind).
+ * (what the field deals it times this) and `strike` (damage per second of `strikeKind`: the ability's own, or what
+ * its ships fire; null, untyped).
  */
-function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage }) {
-  const out = { gun: 1, taken: 1, strike: 0 };
+export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage }) {
+  const out = { gun: 1, taken: 1, strike: 0, strikeKind: a ? kindOf(a.id) : null };
   if (!a) return out;
   const { st, duty, cycle } = a, wing = wingGrowth(damage);
   if (a.id === 'armoursurge') out.taken = 1 - st.cut * duty;
@@ -391,6 +404,14 @@ function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage })
     out.strike = (RAM_FINDS * st.damage * kinds[kindOf(a.id)]) / cycle;
     out.taken = 1 - (RAM_FINDS * st.hold) / (cycle * size);
   } else if (a.id === 'talons') out.strike = duty * FIGHTERS * st.rate * st.damage * wing * TALON_LANDS;
+  else if (a.id === 'launchrider') {
+    out.taken = 1 - duty / size;
+    out.strike = duty * RIDDEN_FIRE * (dealt / size);
+  } else if (a.id === 'wakewreck') out.strike = duty * WOKEN_FIRE * (dealt / size);
+  else if (a.id === 'callshoal') {
+    out.strike = duty * st.count * THREAT.skimmer * damage;
+    out.strikeKind = fireKind('bloom', 'skimmer');
+  }
   else if (a.id === 'siegelock') {
     out.gun = 1 + duty * (st.rateMul * st.damageMul - 1);
     out.taken = 1 + duty * (SIEGE_EXPOSED - 1);
@@ -410,7 +431,8 @@ function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage })
  * `lift` (your rank's), your squadron's `mates` (the tiers they fly at) in its first places.
  */
 export function armedCost(s, player, held = null, lift = 0, regulars = false, mates = []) {
-  const waves = wavesOf(s, player.kind, held, lift, regulars, mates);
+  const you = player.side ?? null; // its own waves (a Bloom pilot's bring no creatures) and its edge, as its bands plan them
+  const waves = wavesOf(s, player.kind, held, lift, regulars, mates, you);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -418,7 +440,7 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
     slots += w.slots;
     field += w.soak * Math.min(w.slots, waves.field);
   }
-  const work = (kind) => wavesOf(s, kind, held, lift, regulars, mates).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, held, lift, regulars, mates, you).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -433,7 +455,7 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   const ab = abilityEffect(player.ability, player.kind, player.kinds, {
     size, dealt: perSlot * size, shots: waves.boltPerSlot / waves.perSlot, ordnance: waves.ordnancePerSlot / waves.perSlot, damage,
   });
-  const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(kindOf(player.ability?.id ?? ''), ab.strike);
+  const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike);
   const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
@@ -445,7 +467,7 @@ const memo = new Map();
  * flight and wing.
  */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = []) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates}`, () => sectorWaves(s, { kind, held, lift, regulars, mates }));
+export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = [], you = null) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates} ${you}`, () => sectorWaves(s, { kind, held, lift, regulars, mates, you }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks

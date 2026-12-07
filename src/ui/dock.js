@@ -578,7 +578,6 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
   function drawShopLink(parent, group) {
     if (midRun) return; // the Shop is closed mid-run
-    if (!shopCategories(progress, viewed).some((c) => c.id === SHOP_FOR[group])) return; // a side with no gear yet has no category for its ability
     button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
   }
 

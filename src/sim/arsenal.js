@@ -265,6 +265,29 @@ export const ITEMS = {
     l1: { duration: 5, cooldown: 34, rateMul: 1.25, damageMul: 1.2 },
     l5: { duration: 6, cooldown: 30, rateMul: 1.4, damageMul: 1.3 },
   },
+  // The Bloom's ladder (the creature expansion, §5): taking things and its own body. None carries a damage kind: what
+  // each brings fires its own (a ridden ship its side's, a woken wreck its host's, a skimmer acid).
+  launchrider: {
+    kind: 'ability', side: 'bloom', rank: 1, name: 'Rider',
+    blurb: 'A rider leaps from your flesh onto the ship you target and takes it: it fights for you for a while, then the rider lets go and it is theirs again. Shoot the rider off and it is freed at once. Not a boss, its parts, a structure or a ship already ridden.',
+    base: {},
+    l1: { duration: 6, cooldown: 40, reach: 400 },
+    l5: { duration: 9, cooldown: 34, reach: 600 },
+  },
+  wakewreck: {
+    kind: 'ability', side: 'bloom', rank: 1, name: 'Wake',
+    blurb: 'The nearest fresh wreck rises, overgrown, and fights for you for a while before it falls apart: a fighting ship that died near you in the last moments.',
+    base: { recent: 20 },
+    l1: { duration: 10, cooldown: 45, reach: 500, hull: 0.5 },
+    l5: { duration: 14, cooldown: 38, reach: 700, hull: 0.7 },
+  },
+  callshoal: {
+    kind: 'ability', side: 'bloom', rank: 2, name: 'Shoal',
+    blurb: 'A shoal of skimmers bursts from your hull and hunts beside you for a while, spitting acid at the nearest enemy, then scatters.',
+    base: {},
+    l1: { count: 3, duration: 10, cooldown: 70 },
+    l5: { count: 4, duration: 14, cooldown: 60 },
+  },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
     blurb: 'Restores 40% of your maximum hull at once.',

@@ -348,3 +348,31 @@ test('a scavenger fattens with its hoard, up to its hold, and its maw burns hott
   assert.ok(Math.abs(actors.meshOf(e).scale.x - hoardSwell(e)) < 1e-9, 'drawn at its swell');
   actors.dispose();
 });
+
+// The Bloom's abilities (the creature expansion, PR 4b): a shoal's skimmers drawn as they burst out, its call and their
+// going drawn as effects, and their meshes gone when it ends.
+test("a shoal's skimmers are drawn as they come and gone when it ends; its call and their going are drawn", async () => {
+  const { shipStats, startingProgress } = await import('../src/sim/progress.js');
+  const { statsFor } = await import('../src/sim/arsenal.js');
+  const sim = arena({ abilities: { bloom: { id: 'callshoal', level: 1 } } }, {}, 5, { ship: shipStats({ ...startingProgress(0), side: 'bloom' }) });
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  for (let i = 0; i < 4; i++) {
+    actors.beforeStep();
+    sim.step(DT, controls(sim, { ability: i === 2 }));
+  }
+  const events = frame(actors, 4 * DT);
+  assert.ok(events.some((e) => e.type === 'shoalCall'));
+  const shoal = sim.enemies.filter((e) => e.alive && e.called === 'callshoal');
+  const meshes = shoal.map((s) => actors.meshOf(s));
+  assert.ok(meshes.length > 0 && meshes.every((m) => m && under(root, m)), 'each skimmer drawn');
+  const steps = Math.ceil(statsFor('callshoal', 1).duration / DT) + 2;
+  const later = [];
+  for (let i = 0; i < steps; i++) {
+    step(sim, actors);
+    later.push(...frame(actors, (5 + i) * DT));
+  }
+  assert.equal(later.filter((e) => e.type === 'calledGone').length, shoal.length);
+  assert.ok(meshes.every((m) => !under(root, m)), 'each gone');
+  actors.dispose();
+});

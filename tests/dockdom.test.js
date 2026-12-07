@@ -574,11 +574,20 @@ test('a Loadout choice is a button with a short name and its numbers as its desc
   assert.match(pulse.querySelector('.choice-fitted').textContent, /^Fitted · Level 2$/);
 });
 
-test("flying for a side with no gear yet, an ability slot offers no Shop link (there is no category to open)", () => {
-  const root = new FakeElement('aside');
-  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-  const progress = { ...startingProgress(1), side: 'bloom' };
-  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'loadout' });
-  root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'ability').click();
-  assert.equal(root.querySelector('.loadout-side').querySelector('.loadout-shop'), null);
+// The Bloom's abilities (the creature expansion, PR 4b) give it a Side category before its gear does: its ability slot
+// lists the Bloom's owned abilities and links there.
+test("flying for the Bloom, the ability slot lists its owned abilities and links to the Shop's Side category", () => {
+  const open = (side, items = {}) => {
+    const root = new FakeElement('aside');
+    const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+    const progress = { ...startingProgress(1), side, items: { ...startingProgress(1).items, ...items } };
+    dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'loadout' });
+    root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'ability').click();
+    return root;
+  };
+  const bloom = open('bloom', { launchrider: 1, callshoal: 2, arcburst: 1 });
+  const side = bloom.querySelector('.loadout-side');
+  assert.deepEqual(side.querySelectorAll('.choice').map((c) => c.dataset.id).filter(Boolean), ['launchrider', 'callshoal'], "the Bloom's own, owned");
+  side.querySelector('.loadout-shop').click();
+  assert.equal(bloom.querySelector('.shop-cat[aria-pressed="true"]').dataset.cat, 'side');
 });

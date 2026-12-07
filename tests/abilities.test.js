@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ABILITY_IDS, ITEMS, SIDE_GEAR, abilitiesOf, statsFor } from '../src/sim/arsenal.js';
 import { PRICES, armedLoadout, buy, chooseSide, mergeLoadouts, mergeProgress, ownedIds, priceOf, startingProgress } from '../src/sim/progress.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
-import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { PLAYABLE_SIDES, STANDING_RANKS } from '../src/sim/sides.js';
 import { createModule, stepModule } from '../src/sim/modules.js';
 
 /** A rich pilot flying for `side` at standing `rank`, owning `items` at level 1. */
@@ -19,12 +19,16 @@ function pilot(side, rank, items = []) {
   return p;
 }
 
-test('each playable side\'s ladder: six abilities, two at rank 1 and one more at each rank after', () => {
+// The Bloom's ladder is built three rungs at a time (the creature expansion, PR 4b and 4c): its first three so far.
+test('each playable side\'s ladder: six abilities, two at rank 1 and one more at each rank after (the Bloom its first three so far)', () => {
   assert.deepEqual(abilitiesOf('compact'), ['arcburst', 'phaseblink', 'beamsurge', 'aegisbubble', 'needles', 'barrier']);
   assert.deepEqual(abilitiesOf('hegemony'), ['tractorclamp', 'armoursurge', 'mortarstrike', 'ramprow', 'talons', 'siegelock']);
-  assert.deepEqual([...ABILITY_IDS].sort(), [...abilitiesOf('compact'), ...abilitiesOf('hegemony')].sort());
-  for (const side of SIDE_IDS) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2, 3, 4, 5]);
-  for (const side of SIDE_IDS) assert.deepEqual(abilitiesOf(side).map((id) => PRICES.unlock[id]), [500, 500, 700, 900, 1100, 1300], 'the ladder dearer a rung');
+  assert.deepEqual(abilitiesOf('bloom'), ['launchrider', 'wakewreck', 'callshoal']);
+  assert.deepEqual([...ABILITY_IDS].sort(), PLAYABLE_SIDES.flatMap((side) => abilitiesOf(side)).sort());
+  for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2, 3, 4, 5].slice(0, abilitiesOf(side).length));
+  for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => PRICES.unlock[id]), [500, 500, 700, 900, 1100, 1300].slice(0, abilitiesOf(side).length), 'the ladder dearer a rung');
+  assert.deepEqual(abilitiesOf('bloom').map((id) => ITEMS[id].name), ['Rider', 'Wake', 'Shoal'], "the spec's names");
+  for (const id of abilitiesOf('bloom')) assert.equal(ITEMS[id].damageKind, undefined, `${id}: what it brings fires its own kind`);
   for (const id of ABILITY_IDS) {
     assert.equal(ITEMS[id].kind, 'ability');
     assert.ok(PRICES.unlock[id] > 0, id);
@@ -35,8 +39,8 @@ test('each playable side\'s ladder: six abilities, two at rank 1 and one more at
 });
 
 test('an ability is sold only while you fly for its side, from its rank, and its levels on the same terms', () => {
-  for (const side of SIDE_IDS) {
-    const other = SIDE_IDS.find((s) => s !== side);
+  for (const side of PLAYABLE_SIDES) {
+    const other = PLAYABLE_SIDES.find((s) => s !== side);
     for (const id of abilitiesOf(side)) {
       const { rank } = ITEMS[id];
       assert.equal(buy(pilot(null, 0), { kind: 'unlock', id }).reason, 'side', `${id} with no side`);
@@ -80,6 +84,7 @@ test('the picker lists the flown side\'s owned abilities only', () => {
   const p = pilot('compact', 5, ABILITY_IDS);
   assert.deepEqual(ownedIds(p, 'ability'), abilitiesOf('compact'));
   assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'ability'), abilitiesOf('hegemony'));
+  assert.deepEqual(ownedIds(chooseSide(p, 'bloom'), 'ability'), abilitiesOf('bloom'));
   assert.deepEqual(ownedIds({ ...p, side: null }, 'ability'), []);
 });
 

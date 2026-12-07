@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { CREATURE_ROLES, planWaves } from '../src/sim/run.js';
+import { BLOOM_BORDER_WEIGHT, CREATURE_ROLES, WAVE_WEIGHT, planWaves, waveSize } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { drawMix } from '../src/sim/sectormix.js';
 import { createSim } from '../src/sim/world.js';
@@ -28,6 +28,29 @@ test("a Bloom pilot's waves bring no creatures: the field's creatures are its ow
     }
   }
   assert.ok(dropped > 0, 'the fields had creatures to leave out');
+});
+
+// PR 4b: a Bloom pilot's navies' border, the easiest kind it meets (its gunned floor 0.901× at PR 4a's numbers), a
+// little fuller, so the Bloom's abilities have room under the floor (see the spec's "Built: PR 4b").
+test("a Bloom pilot's navies' border is BLOOM_BORDER_WEIGHT fuller, its raiders filling the room; its other sectors as they were", () => {
+  assert.ok(BLOOM_BORDER_WEIGHT > 1 && BLOOM_BORDER_WEIGHT < 1.1);
+  const ships = (waves) => waves.map((groups) => groups.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0)); // each wave's weight
+  const border = fillTerritory('border', 'bloom', 'compact');
+  for (const s of [7, 9, 12, 15]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const waves = planWaves(createRng(seed).fork('waves'), s, 'nebula', { territory: border, sideRng: createRng(seed).fork('wave sides'), you: 'bloom' });
+      assert.deepEqual(ships(waves), waves.map((_, w) => Math.round(BLOOM_BORDER_WEIGHT * waveSize(s, w))), `sector ${s} seed ${seed}`);
+      assert.ok(!waves.flat().some((g) => CREATURE_ROLES.has(g.role)));
+    }
+  }
+  for (const slot of ['rival1', 'rival2', 'open']) {
+    const held = fillTerritory(slot, 'bloom', 'compact');
+    const yours = planWaves(createRng(3).fork('waves'), 12, 'nebula', { territory: held, sideRng: createRng(3).fork('wave sides'), you: 'bloom' });
+    const theirs = planWaves(createRng(3).fork('waves'), 12, 'nebula', { territory: held, sideRng: createRng(3).fork('wave sides') });
+    assert.deepEqual(yours, theirs.map((groups) => groups.filter((g) => !CREATURE_ROLES.has(g.role))), `${slot}: only the creatures left out`);
+  }
+  const theirs = planWaves(createRng(3).fork('waves'), 12, 'nebula', { territory: border, sideRng: createRng(3).fork('wave sides') });
+  assert.deepEqual(ships(theirs), theirs.map((_, w) => waveSize(12, w)), "an unaligned pilot's border as it was");
 });
 
 test('a Bloom pilot meets the navies\' space, their border and open space; never a squadron, objective or fleet battle; never Bloom space', () => {

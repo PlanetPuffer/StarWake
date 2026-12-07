@@ -61,6 +61,9 @@ const SHOWN = {
   ramprow: [...TIMED, ['damage', 'Ram damage', round2], ['hold', 'Hold', seconds]],
   talons: [...TIMED, ['damage', 'Damage', round2], ['rate', 'Fire rate', perSecond]],
   siegelock: [...TIMED, ['rateMul', 'Fire rate', times], ['damageMul', 'Damage', times]],
+  launchrider: [['duration', 'Rides', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Reach', round2]],
+  wakewreck: [['duration', 'Fights', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Reach', round2], ['hull', 'Rises at', percent], ['recent', 'Wrecks within', seconds]],
+  callshoal: [['count', 'Skimmers', round2], ...TIMED],
 };
 
 /**

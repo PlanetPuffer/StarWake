@@ -63,8 +63,8 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
-  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, freshMove, holdRefusal, movingOf, phased, reelIn, running,
-  shellLeaves, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing,
+  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, freshMove, holdRefusal, movingOf, phased, reelIn, riderRefusal, running,
+  shellLeaves, shoalSpots, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing, wreckFor,
 } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
@@ -114,6 +114,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
+  'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'pilotArrive', 'pilotDown',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
@@ -723,12 +724,12 @@ export function createSim({
    * enemy role has AI state: the player and a wingman (see wing.js) have none. Every ship is built on a side: `side`
    * (see sides.js), `class` (what it is under its shield, see matchups.js; null: untyped) and `fenced`.
    */
-  function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion, { side, class: under, fenced = false }) {
+  function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion, { side, class: under, fenced = false, draws = rng }) {
     return {
       id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
       dmg,
-      ai: ROLE_STATS[role] ? createAiState(role, rng) : null,
+      ai: ROLE_STATS[role] ? createAiState(role, draws) : null, // its AI's draws: the sim's stream, unless given its own
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       pivots: createPivots(shipPlan), // its gun mounts' turns and last shots (see pivots.js)
       stun: 0, // seconds an EMP leaves the ship drifting
@@ -819,6 +820,9 @@ export function createSim({
   const misfireRng = createRng(seed).fork('misfire'); // a rider jamming your shots, so it shifts no other draw
   const riderSpotRng = createRng(seed).fork('rider spot'); // where a rider takes hold (a leech's spot is the world rng's, as before)
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
+  const allyRng = createRng(seed).fork('bloom abilities'); // what a Bloom ability brings: its looks, AI and a rider's spot, so it shifts no other draw
+  const allies = new Set(); // the ids of the ships a Bloom ability brought to fight for you (see bring), and of a ship your rider holds
+  const fallen = []; // with Wake fitted, the ships that died lately that it might raise: { ship, as, hulk, pos, quaternion, t } (see noteFallen)
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
   // The field a wave's creatures come from: none for a pilot of the Bloom, whose creatures they are (see run.js planWaves).
@@ -2201,7 +2205,8 @@ export function createSim({
 
   /**
    * A running ability's effect is over (its time is up, or it was ended): a clamp lets go, an aegis bubble's ships lose
-   * what is left of it, a call's fighters warp out, and a siege lock lets the ship move.
+   * what is left of it, a call's fighters warp out, a siege lock lets the ship move, and what a Bloom ability brought
+   * goes (see dismiss).
    */
   function letGo(a) {
     a.held = null;
@@ -2210,15 +2215,23 @@ export function createSim({
     a.struck = null;
     a.anchor = null;
     for (const w of sim.wing) if (w.alive && w.called === a.id) warpOut(w);
+    for (const s of a.brought ?? []) if (s.alive) dismiss(s);
+    a.brought = null;
     emit({ type: 'ability', id: a.id, on: false });
   }
 
   /**
    * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
-   * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING).
+   * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING); a Rider
+   * with nothing a rider could take (see riderRefusal); a Wake with no fresh wreck in reach (`'none'`, see wreckFor);
+   * a Shoal with no fight left (`'phase'`).
    */
   function abilityRefusal(a, t) {
-    if (a.id === 'tractorclamp') return clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
+    const far = t ? t.flight.position.distanceTo(player.flight.position) : Infinity;
+    if (a.id === 'tractorclamp') return clampRefusal(a, t, far, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
+    if (a.id === 'launchrider') return riderRefusal(a, t, far, t !== null && !rideable(t, sim, null));
+    if (a.id === 'wakewreck') return wreckNear(a) ? null : 'none';
+    if (a.id === 'callshoal') return CALM.has(sim.phase) ? 'phase' : null;
     if (!CALLS[a.id]) return null;
     return CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'wing' : null;
   }
@@ -2258,10 +2271,111 @@ export function createSim({
       else if (a.id === 'aegisbubble') raiseBubble(a);
       else if (CALLS[a.id]) callFighters(a);
       else if (a.id === 'siegelock') lockDown(a, controls);
+      else if (a.id === 'launchrider') seatRider(a, t);
+      else if (a.id === 'wakewreck') raiseWreck(a, wreckNear(a));
+      else if (a.id === 'callshoal') callShoal(a);
     }
     if (r === 'end') letGo(a);
     else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
+    else if (was && a.active > 0 && a.brought && !a.brought.some((s) => s.alive)) endAbility(); // all it brought is down (a rider shot off, its ship freed)
     if (a.strike) stepStrike(a, dt);
+  }
+
+  // The Bloom's abilities (the creature expansion, §5; PR 4b). Each brings ships of the Bloom's into the enemies,
+  // friendly to you (see makeShip): they take the nearest hostile ship as their quarry (with none, they keep about you:
+  // ai.js goesFor), your fire passes them, they take no room in the field (see freeEnemies) and hold no wave open, and
+  // their kills are the wing's (see hurt). Each is marked `called` with the ability's id, and goes when it ends.
+
+  /** Ship `s`, brought by ability `a`: marked `called`, an ally (see hurt), among what `a` brought. */
+  function bring(a, s) {
+    s.called = a.id;
+    allies.add(s.id);
+    (a.brought ??= []).push(s);
+    return s;
+  }
+
+  /**
+   * What a Bloom ability brought goes: a rider lets go of its ship (freed, its own side's again) and is gone, a woken
+   * wreck falls apart (it dies again, unscored: see destroy), a skimmer scatters.
+   */
+  function dismiss(s) {
+    allies.delete(s.id);
+    if (s.called === 'wakewreck') {
+      destroy(s, null);
+      return;
+    }
+    if (s.latch) {
+      release(s);
+      s.latch = null;
+    }
+    s.alive = false;
+    emit({ type: 'calledGone', id: s.id, pos: s.flight.position.clone() });
+    emit({ type: 'despawn', id: s.id });
+  }
+
+  /**
+   * A Rider: a rider of the Bloom's leaps from you onto `host` and takes it at once (no limp: yours is turned as it
+   * lands, see turn), holding it while the ability runs; it never fuses it (see ride). Shot off, its ship is freed.
+   */
+  function seatRider(a, host) {
+    const from = player.flight.position.clone();
+    const r = bring(a, addEnemy('rider', host.flight.position.clone(), host.flight.quaternion.clone(), allyRng.int(0, 0xffffffff), { draws: allyRng }));
+    attach(r, host, allyRng);
+    pinLatched(r);
+    r.ai.riding = 0;
+    host.taken = { rider: r, from: host.side, turned: false };
+    allies.add(host.id);
+    turn(host);
+    emit({ type: 'riderLaunch', id: r.id, host: host.id, from, to: host.flight.position.clone() });
+  }
+
+  /** The wreck a Wake would raise now (see abilities.js wreckFor), or null; the stale ones are forgotten. */
+  function wreckNear(a) {
+    const { recent } = a.stats;
+    for (let i = fallen.length - 1; i >= 0; i--) if (sim.time - fallen[i].t > recent + 1e-9) fallen.splice(i, 1);
+    return wreckFor(fallen, player.flight.position, sim.time, a.stats);
+  }
+
+  /**
+   * Dead `ship` (its wreck `wreck`) is kept for a Wake to raise, while one is fitted: what it would rise as (wake.js
+   * wakeAs: never a creature, a boss or part, a fenced or ground ship, or one that woke already), where it died, its
+   * largest hulk and when.
+   */
+  function noteFallen(ship, wreck) {
+    if (player.ability?.id !== 'wakewreck') return;
+    const as = wakeAs(ship);
+    if (!as) return;
+    const hulks = (wreck?.cells ?? []).map((c) => c.hulk).filter(Boolean);
+    const hulk = hulks.length ? hulks.reduce((x, y) => (y.radius > x.radius ? y : x)) : null;
+    fallen.push({ ship, as, hulk, pos: ship.flight.position.clone(), quaternion: ship.flight.quaternion.clone(), t: sim.time });
+  }
+
+  /**
+   * A Wake raises fallen `f`: it rises at once where it died, a fusion of its host on your side in its own hull
+   * overgrown again (its paint too, but a wingman's), at the ability's `hull` share of its fused toughness, `woken` (it
+   * never rises again), its hulk gone with it. No pilot, kit or elite comes back.
+   */
+  function raiseWreck(a, f) {
+    fallen.splice(fallen.indexOf(f), 1);
+    if (f.hulk?.alive) removeHulk(f.hulk);
+    const dead = f.ship;
+    const e = bring(a, addEnemy(f.as.role, f.pos.clone(), f.quaternion.clone(), dead.look ?? dead.id, {
+      host: f.as.host, body: withoutBounty(dead.plan), paint: dead.wing ? null : dead.palette, draws: allyRng,
+    }));
+    for (const k of ['hull', 'hullMax', 'flesh', 'fleshMax', 'fleshRate']) e.dmg[k] *= a.stats.hull;
+    Object.assign(e, { woken: true, elite: false });
+    emit({ type: 'wreckRaised', id: e.id, of: dead.id, pos: f.pos.clone() });
+  }
+
+  /** A Shoal: its `count` skimmers burst from your tail (see abilities.js shoalSpots), moving as you are. */
+  function callShoal(a) {
+    const f = player.flight, fwd = forwardOf(f.quaternion, new Vector3()), right = rightOf(f.quaternion, new Vector3()), up = upOf(f.quaternion, new Vector3());
+    for (const [x, y, back] of shoalSpots(a.stats.count)) {
+      const pos = f.position.clone().addScaledVector(fwd, -(player.radius + back)).addScaledVector(right, x).addScaledVector(up, y);
+      const e = bring(a, addEnemy('skimmer', pos, f.quaternion.clone(), allyRng.int(0, 0xffffffff), { draws: allyRng }));
+      e.flight.velocity.copy(f.velocity);
+    }
+    emit({ type: 'shoalCall', pos: f.position.clone().addScaledVector(fwd, -player.radius), ids: a.brought.map((s) => s.id) });
   }
 
   /**
@@ -3103,7 +3217,7 @@ export function createSim({
    * overgrown, flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
    * (`body`, overgrown again) and paint (`paint`; null: its host's build's, from its look).
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null } = {}) {
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng } = {}) {
     const side = isCreature(role) || host ? 'bloom' : ownSide(role) ?? given ?? raiders;
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const stats = { ...ROLE_STATS[role], ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, ROLE_STATS[role])) };
@@ -3121,7 +3235,7 @@ export function createSim({
     const dmg = createDamageable({
       hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate, flesh: (stats.flesh ?? 0) * tough, fleshRate: (stats.fleshRate ?? 0) * tough,
     });
-    const enemy = makeShip(role, shipPlan, palette, stats.flight, dmg, pos, heading, { side, class: stats.class, fenced });
+    const enemy = makeShip(role, shipPlan, palette, stats.flight, dmg, pos, heading, { side, class: stats.class, fenced, draws });
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
@@ -3353,7 +3467,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true) continue;
+      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called) continue; // what a Bloom ability brought is yours, not the field's
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -3451,7 +3565,7 @@ export function createSim({
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
     const wreck = bodily(ship) ? breakUp(ship) : null; // a boss split into shards has no body to break up
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck });
-    noteClaim(ship, wreck);
+    if (!noteClaim(ship, wreck)) noteFallen(ship, wreck);
     if (ship.role === 'husk') {
       stopClaim(ship, by);
       return;
@@ -3593,15 +3707,16 @@ export function createSim({
   const claims = []; // the claims noted this step, begun at the next stepClaims: { ship, as, hulk, pos, quaternion, wave }
   let razing = false, forced = false;
 
-  /** Dead `ship` (its wreck `wreck`, see breakUp) is noted for the Bloom to claim, if it may wake here and now. */
+  /** Dead `ship` (its wreck `wreck`, see breakUp) is noted for the Bloom to claim, if it may wake here and now: whether it was. */
   function noteClaim(ship, wreck) {
-    if (razing || terrain || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return;
+    if (razing || terrain || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return false;
     const as = wakeAs(ship);
-    if (!as) return;
+    if (!as) return false;
     const hulks = (wreck?.cells ?? []).map((c) => c.hulk).filter(Boolean);
     const hulk = hulks.length ? hulks.reduce((a, b) => (b.radius > a.radius ? b : a)) : null;
     sim.wakes++;
     claims.push({ ship, as, hulk, pos: ship.flight.position.clone(), quaternion: ship.flight.quaternion.clone(), wave: sim.phase === 'wave' ? sim.waveIndex : null });
+    return true;
   }
 
   /**
@@ -3833,6 +3948,7 @@ export function createSim({
     }
     const fleetShot = by === null && battle?.ships.get(source)?.friendly === true;
     if (fleetShot) by = 'wing'; // your fleet's damage is your side's, its kills paid in full (see scoreWingKill)
+    else if (by === null && source >= 0 && allies.has(source)) by = 'wing'; // what a Bloom ability brought fights for you: its kills are the wing's, as a call's are
     if (ship.mount?.host.capital && shielded(ship)) { // its ring's emitters keep it from harm
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: true, effect: 'weak' });
       return;
@@ -5969,6 +6085,10 @@ export function createSim({
    */
   function shed(e) {
     const you = e.latch.host === player;
+    if (e.called) { // yours (a Rider's): its ship freed, it goes (see dismiss)
+      dismiss(e);
+      return;
+    }
     if (e.role === 'rider') release(e);
     detach(e, LATCH_GAP + 1, SHED_SPEED);
     e.ai.cooldown = RELATCH;
@@ -6013,7 +6133,7 @@ export function createSim({
    * Bloom's for good (see fuseHost). On you it does nothing here: your aim and guns are its (see riderOnYou).
    */
   function ride(e, host, dt) {
-    if (host === player) return;
+    if (host === player || e.called) return; // yours (a Rider's) took its ship at once and never fuses it
     e.ai.riding += dt;
     if (!host.taken.turned && e.ai.riding >= LIMP_TIME - 1e-9) turn(host);
     if (e.ai.riding >= FUSE_TIME - 1e-9) fuseHost(e, host);
@@ -6053,6 +6173,7 @@ export function createSim({
     if (host.taken?.rider !== e) return;
     const { from, turned } = host.taken;
     host.taken = null;
+    allies.delete(host.id);
     if (!host.alive) return;
     if (!turned) host.stun = Math.max(0, host.stun - (LIMP_TIME - e.ai.riding));
     host.side = from;
@@ -7399,7 +7520,7 @@ export function createSim({
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
     // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
-    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.side, ship.side)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear
+    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.taken?.from ?? e.side, ship.side)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear; one your rider holds is still its own side's
     if (queue.length === 0 && !open) clearWave();
   }
 

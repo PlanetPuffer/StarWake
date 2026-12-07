@@ -170,6 +170,7 @@ export const PRICES = {
     aegisbubble: 900, ramprow: 900,
     needles: 1100, talons: 1100,
     barrier: 1300, siegelock: 1300,
+    launchrider: 500, wakewreck: 500, callshoal: 700, // the Bloom's first three (the creature expansion, PR 4b)
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
   ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600 },

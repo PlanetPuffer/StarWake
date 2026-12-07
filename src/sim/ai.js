@@ -891,12 +891,13 @@ function stepQuarry(ship, sim, dt) {
 /**
  * What `ship` flies at: the decoy, a wingman, the freighter or a rival while one is its side quarry (see sideQuarry), else what
  * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest. One that may
- * not come for you (see comesForYou) rests at the start point instead, as every enemy does once you are dead.
+ * not come for you (see comesForYou) rests at the start point instead, as every enemy does once you are dead, but one
+ * a Bloom ability brought for you (`called`, see the world's bring), which keeps about you while you live.
  */
 export const quarry = (ship, sim) => goesFor(ship, sim) ?? { position: sim.startPoint, velocity: sim.zero };
 
 /** What `ship` goes for (see quarry), or null when it may go for nothing: one of your side's with no side quarry. */
-const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : null);
+const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
 
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a

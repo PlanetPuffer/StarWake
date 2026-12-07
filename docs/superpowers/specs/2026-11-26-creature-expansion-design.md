@@ -645,3 +645,93 @@ raids only, and the rank ladder is shared.
   across a planet's legs and is fused before what it carried is restored (it lost about a third a leg); a fenced ship
   (a boss's brood, a hive's spores) wears its own side's mark, never the ally's; a hit on your flesh ends a flawless
   sector; a hit's strong or weak flash reads its matchup without the edge.
+
+## Built: PR 4b (§5 the Bloom's first three abilities: Rider, Wake, Shoal)
+
+The owner's split (2026-12-06): 4b the first three rungs of the Bloom's ladder, 4c the last three (Regrow, Acid spit,
+Shed), gear PR 5. Built on #155's pattern (the sides design's "Side abilities (§5)"): an item of kind `ability` in
+`arsenal.js` (side `bloom`, a rank, `l1`/`l5`), its price, its shown numbers, its HUD icon and refusals, its rules in
+`abilities.js`, the world applying them from `world.js stepAbility`, a look, a sound, a harness model and tests
+(`tests/bloomabilities.test.js`, `tests/abilitiessim3.test.js`). Numbers level 1 to level 5.
+
+- **The ladder so far:** Rider and Wake at rank 1 (500 credits each), Shoal at rank 2 (700), as the navies' first
+  three. The ids are `launchrider`, `wakewreck` and `callshoal` (the role names `rider` and `skimmer` and the module
+  `wake.js` are taken). *(My call)* **No item carries a damage kind:** what each brings fires its own (a ridden ship
+  its side's, a woken wreck its host's, a skimmer acid); an item kind of acid would also make acid one of "the kinds
+  your weapons deal" (`matchups.js WEAPON_KINDS`, the Encounters' weakness lines) ahead of the Bloom's gear.
+- **What they bring** *(my call, the frame for all three)*: ships of the Bloom's among the enemies (`sim.enemies`),
+  friendly to a Bloom pilot as any NPC of your side is (`makeShip friendly`), so the sides machinery does the rest:
+  each takes the nearest hostile ship as its quarry (never a boss: a fenced ship is no one's quarry), your fire and
+  your wing's pass it, the navies' fire hurts it, it wears the ally mark. Each is marked `called` (the ability's id).
+  - They take **no room in the field** (`freeEnemies`): the waves come as they would.
+  - They hold **no wave open** (their `wave` is null). A ship your rider holds still does (`direct` reads `taken.from`):
+    it is its own side's again once let go.
+  - **Their kills are the wing's** (`WING_SHARE`, no combo), as the calls' fighters' are: a shot carries its
+    `source`, and `hurt` reads an id among `allies` (what an ability brought, and a ship your rider holds) as the
+    wing's, as it reads a fleet battle's ships of your side. They pay drops and a rogue's bounty as the wing's kills do.
+  - **With no quarry they keep about you** (`ai.js goesFor`: your flight, not the start point where a friendly NPC
+    with nothing to do rests). They never fire at you (`visible` needs a quarry or a ship that may come for you).
+  - **Each ends early once what it brought is gone** (the rider shot off or its ship dead, the woken ship killed, the
+    whole shoal down), its cooldown starting, as a clamp's does when its ship is gone. A run carried into a planet's
+    next leg brings nothing along: the ability runs out its time there with nothing out.
+  - Their looks and AI draw from a stream of their own (`fork('bloom abilities')`, through `addEnemy`'s new `draws`),
+    so a use shifts no other draw.
+- **The rules, one line each:**
+  - **Rider** (rank 1): your target within 400–600 (`reach`) that a rider could take (`riderRefusal`: never a boss, any
+    part, a fenced ship, a ground target, a freighter, a station, or a ship a rider holds) is taken at once: a rider
+    of the Bloom's leaps from you and latches on (`riderLaunch`, a beam in the ally colour), and the ship is turned
+    as it lands (*my call:* no limp, it is yours from the start) for 6–9 s (`duration`); then the rider lets go and
+    is gone (`calledGone`), the ship its own side's again. Never fused (`ride` skips a called rider). Shot off (any
+    fire of the ship's old side may), its ship is freed at once and the ability ends. It breaks a cloak (`ATTACKS`).
+    Cooldown 40–34 s. Refusals: NO TARGET TO RIDE, OUT OF RIDER REACH, NO RIDER CAN TAKE IT.
+  - **Wake** (rank 1): *(my call: what counts as a wreck)* while it is fitted the world keeps the ships that died in
+    the last 20 s (`recent`, `fallen`): those that could wake at all (`wake.js wakeAs`: no creature, boss or part,
+    fenced or ground ship, freighter, or one that woke already) and of a role that fights whatever it takes
+    (`RAISES`: dart, strafer, gunboat; a sniper or minelayer is built round you, a frigate's missiles and a rammer's
+    charge would turn on you or your decoy with no quarry). The nearest within 500–700 (`reach`) rises at once where it
+    died (`wreckRaised`, a burst as a woken wreck's), a fusion of its host on your side in its own hull overgrown
+    again, at 0.5–0.7 (`hull`) of its fused toughness, `woken` (never again), its hulk gone with it, for 10–14 s; then
+    it falls apart (it dies again: a wreck's breakup, unscored, nothing dropped). A wreck the Bloom's own claim takes
+    (`noteClaim`, where the Bloom holds space) is not kept for it. Cooldown 45–38 s. Refusal: NO FRESH WRECK NEAR.
+  - **Shoal** (rank 2): 3–4 skimmers (`count`) burst from your tail (`shoalCall`, in a row across it: `shoalSpots`, no
+    draws), moving as you are, and hunt for 10–14 s, spitting acid; then they scatter (`calledGone`). Refused with
+    no fight (the calm phases, as the calls: NOTHING TO HUNT NOW). Cooldown 70–60 s.
+- **The look and the sound.** The leap is a beam in the ally colour with a puff on the ship; a wreck raised tears
+  free as a woken one does; a shoal and anything of yours leaving puff. Sounds reused: the wet hiss of a claim for
+  the Rider, the woken wreck's burst for Wake, the drone's launch for the Shoal. HUD icons: an arrow leaping under a
+  hook, a broken hull with an arrow rising, three small mantas. The dock's Loadout shows each one's numbers; the
+  Shop's Side category now opens for a Bloom pilot (its abilities; its gear is PR 5).
+- **The floor, and my ruling on a Bloom pilot's border** (for the owner, see the backlog). At PR 4a's numbers a Bloom
+  pilot's navies' border sat at 0.901× gunned (floor 0.9×), so no ability could be worth more than 0.1% there: a
+  Rider of a second every two minutes. What I measured:
+  - The refit's edge and flesh move three ends together: a lower edge lifts the border's floor (+0.9% per 0.04) but
+    breaks the Hegemony-space ceiling (1.496× → 1.503× at 1.04); more flesh to pay for it pulls the capital raid's floor
+    (0.903×) under. No refit tuning opens room.
+  - *(My call)* **A Bloom pilot's navies' border is fuller:** `run.js BLOOM_BORDER_WEIGHT` 1.05, its waves about one
+    ship larger (the weight is rounded per wave: 1.03 changes nothing). It was the easiest kind a Bloom pilot meets
+    (1.213× maxed against 1.318–1.496× elsewhere); now 1.291× maxed, 0.959× gunned, kill time 1.757× (band 2), the step
+    into it 6.7% at most (band 8%). Every other band unchanged; no band loosened. If the owner prefers PR 4a's border,
+    the three abilities must each be worth under 0.1% in the model (the Rider about a second's ride every two minutes).
+- **The harness** (`tests/curvekit.js`): `pilot()` records its `side`, and `armedCost` plans the pilot's own waves
+  (`you`: a Bloom pilot's bring no creatures and carry its edge), as its bands always did (the navies' numbers are
+  unchanged by it). The model, each at its cycle's average used when ready:
+  - Rider: one ship of the field's average size silenced for the ride (as the clamp's), and its fire on the field,
+    `RIDDEN_FIRE` (1) of one slot's landed fire, untyped. Wake: a woken ship's fire, `WOKEN_FIRE` (1) of one slot's,
+    untyped. Shoal: its skimmers, each `THREAT.skimmer` at the sector's damage multiplier, acid.
+  - Not counted, as for the calls: what they draw off you (the field's quarry roles take them as rivals beside you)
+    and how soon they die. A field ship's fire is about a hundred-and-fiftieth of a maxed Wayfarer's, so Wake and Shoal
+    are worth little in the model; in the sim much of their worth is the fire they draw (see the backlog).
+  - **Every band holds with each fitted, in every territory a Bloom pilot meets** (sector 12, maxed attrition, kill
+    time, gunned): Rider: Compact space 1.279×, 1.170×, 0.951×; Hegemony space 1.451×, 1.418×, 1.079×; the border
+    1.265×, 1.755×, 0.940×; open space 1.407×, 1.297×, 1.046×. Wake: 1.315×/0.978×, 1.491×/1.109×, 1.289×/0.958×,
+    1.445×/1.075× (attrition/gunned). Shoal: 1.315×/0.978×, 1.493×/1.110×, 1.288×/0.958×, 1.447×/1.076×.
+  - **The capital raid is not measured with an ability**, for any side, as before (the ability bands are per
+    territory). By hand (the same model on `raidCost`'s fighters, a rough cut): a Bloom pilot's Meridian raid, 0.903×
+    gunned with none, comes to 0.886× with the Rider and 0.901× with Wake or Shoal; the Compact's Bastion raid, 0.910×
+    with none, to 0.899× with beam surge or barrier and 0.902–0.906× with the rest. So the raid would bind the Rider,
+    and already binds two of the Compact's: for the owner (see the backlog).
+  - **Parity** *(my rule, as the owner asked)*: each Bloom rung within 5% of the Compact's or the Hegemony's same rung
+    (a ratio of gains, against the rogue reference: a maxed Wayfarer in sector 12 at level 5), and worth something.
+    The navies' rule between themselves is unchanged. Rung 1 Rider ×1.031 (arc burst ×1.013, tractor clamp ×1.032);
+    rung 2 Wake ×1.003 (phase blink ×1.013, armour surge ×1.036); rung 3 Shoal ×1.002 (beam surge ×1.013, mortar
+    strike ×1.041). Wake and Shoal pass by the Compact's (within 1.1%); the Rider sits with the Hegemony's clamp.
