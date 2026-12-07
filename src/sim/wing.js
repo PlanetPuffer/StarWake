@@ -340,14 +340,17 @@ function guardThink(w, sim) {
   m.linger = Infinity;
 }
 
+/** Squadron mate `w` is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one. */
+export const nerveGone = (w) => !w.pilot.broke && w.pilot.habit !== 'stubborn' && w.dmg.hull < w.pilot.fly.breakAt * w.dmg.hullMax;
+
 /**
  * Squadron mate `w` (one with a `pilot`, see squadron.js) is breaking off hurt: below their nerve's `breakAt` of their
  * hull, once a sector (never a stubborn one), they fly back to your wing for PILOT_BREAK holding fire, as a rival
  * breaks off (see ai.js pilotControls). Runs their time down by `dt`.
  */
 function breaking(w, dt) {
-  const p = w.pilot, d = w.dmg;
-  if (!p.broke && p.habit !== 'stubborn' && d.hull < p.fly.breakAt * d.hullMax) {
+  const p = w.pilot;
+  if (nerveGone(w)) {
     p.broke = true;
     p.breakT = PILOT_BREAK;
   }

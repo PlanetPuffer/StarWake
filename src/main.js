@@ -445,6 +445,7 @@ function route(ev) {
       else if (ev.id === 'callshoal') audio.droneLaunch(); // the shoal bursts out
       break;
     case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
+    case 'callout': hud.callout(ev); break; // a squadron mate on the radio: the comms feed, never the message slot
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
