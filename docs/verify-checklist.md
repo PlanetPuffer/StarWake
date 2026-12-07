@@ -391,8 +391,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] The comms feed with the roster cards at 800×450: feed, cards, radar and gauges still clear of the status.
   - [ ] Do the chips' short names (PLS, SCAT, SEEK, BULW...) and the module icons read without a tooltip (the HUD
         takes no pointer, so none shows)? With a screen reader, a card reads its name and kit in words.
-  - [ ] A short window (about 800×450) with an elite wave and a ship carrying several secondaries and modules: two
-        enemy cards, clear of the bay.
+  - [ ] A short window (about 800×450) with a ship carrying several secondaries and modules (seen with one secondary
+        and three consumables: two enemy cards, clear of the bay; docs/mockups/hud-names/after-elites-800x450.jpg).
   - [ ] A capital raid in a window under about 760 px wide with a named pilot out: the right roster clear of the
         raid's readout at the top left.
 

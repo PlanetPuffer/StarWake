@@ -76,7 +76,7 @@ One PR (`hud-names`), presentation only: src/ui/hud.js and the HUD's CSS in src/
   dimming and declutter, the bracket's line, the roster rows and a card's DOM, the right roster's choice, order, cap and
   target, the CSS). Updated: tests/allyelites.test.js and tests/squadmates.test.js (no kit line over a wingman, the
   card's tag and chips), tests/wing.test.js and tests/distress.test.js (the rows' new fields).
-- **Seen in a browser** at 800×600, 800×520 and 560×500 on the builder's own build (port 5199): an elite beacon wing,
+- **Seen in a browser** at 800×600, 800×520, 560×500 and (after the review) 800×450 on the builder's own build (port 5199): an elite beacon wing,
   an elite wave (darts and strafers of the Rogues and the Hegemony), a bounty's ace, a carrier boss with elites out,
   Shift+X and Shift+Z. Before and after screenshots are in docs/mockups/hud-names/. Not seen: a named pilot, mates
   flying close enough for declutter to act, the comms feed beside the cards (see docs/verify-checklist.md, The HUD).
