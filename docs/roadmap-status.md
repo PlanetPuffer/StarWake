@@ -158,7 +158,7 @@ here in the same PR that changes the queue.
    wave and the card's marker; PR 2 the planet flow variants. (Bosses arriving off the cursor and quieter side jets
    are separate, in flight.)
 3. Ground sites PR 2, traceable shields and breakable shields (the owner's 2026-12-07 decision, in the spec's §4)
-   (`2026-12-07-ground-sites-design.md`), built in PR #TBD.
+   (`2026-12-07-ground-sites-design.md`), built in PR #223.
 4. Ground sites PR 3, the six layouts.
 5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
 6. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
