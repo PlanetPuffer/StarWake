@@ -67,3 +67,22 @@ test("each puff keeps the size it was laid at: a traced wake's WAKE_PUFF, an ova
   assert.equal(cloud.touches(new Vector3(500 + LOB_PUFF / 2 + 1.1, 0, 0), 1), false, 'a lob puff reaches only its own');
   assert.equal(cloud.touches(new Vector3(CLOUD_STEP + WAKE_PUFF / 2 + 0.9, 0, 0), 1), true, 'a wake puff its own');
 });
+
+test('a puff laid with a life of its own (a spore pod\'s) shrinks over that, and is gone after it', () => {
+  const cloud = createCloud(4);
+  const p = cloud.lay(new Vector3(), 20, 8), q = cloud.lay(new Vector3(100, 0, 0), WAKE_PUFF);
+  assert.deepEqual([p.life, q.life], [8, CLOUD_LIFE]);
+  cloud.step(4);
+  assert.ok(Math.abs(puffReach(p) - 10) < 1e-9, 'half its life: half its reach');
+  cloud.step(CLOUD_LIFE - 4);
+  assert.deepEqual([p.active, q.active], [true, false]);
+  cloud.step(8 - CLOUD_LIFE);
+  assert.equal(cloud.activeCount, 0);
+});
+
+test('touching names the puff a sphere reaches into, or null', () => {
+  const cloud = createCloud(4);
+  const p = cloud.lay(new Vector3(), 10);
+  assert.equal(cloud.touching(new Vector3(12, 0, 0), 3), p);
+  assert.equal(cloud.touching(new Vector3(14, 0, 0), 3), null);
+});

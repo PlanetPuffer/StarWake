@@ -23,7 +23,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
-import { FIGHTERS, SPIT_KIND } from '../src/sim/abilities.js';
+import { FIGHTERS } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
@@ -336,7 +336,7 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  *   you (at most what lands in a cycle), as the aegis bubble's soak is taken: the hull it knits is taken as raw damage
  *   that never landed, whatever kind it came as.
  * - Acid spit: its gout's `damage` and its burn (`burn` over `burnTime`) on SPIT_CATCHES ships a cycle, as damage of
- *   SPIT_KIND, your own hit (your edge on it): it reaches what is close ahead, a cone where the arc burst is a ring.
+ *   its kind (acid), your own hit (your edge on it): it reaches what is close ahead, a cone where the arc burst is a ring.
  * - Shed: while its husk is out (its `duration`), the field's quarry roles' fire on you (the waves' `quarryPerSlot`,
  *   what a decoy draws: ai.js sideQuarry) falls by HUSK_DRAWS (those within its reach). What it sheds and the drains
  *   it keeps off are not modelled: nothing latches onto a Bloom pilot today, and the curve has no drains.
@@ -446,8 +446,7 @@ export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, qu
     out.strikeKind = fireKind('bloom', 'skimmer');
   } else if (a.id === 'regrow') out.taken = 1 - Math.min(st.heal * bare, dealt * cycle) / (dealt * cycle);
   else if (a.id === 'acidspit') {
-    out.strike = ((st.damage + st.burn * st.burnTime) * SPIT_CATCHES * kinds[SPIT_KIND]) / cycle;
-    out.strikeKind = SPIT_KIND;
+    out.strike = ((st.damage + st.burn * st.burnTime) * SPIT_CATCHES * kinds[kindOf(a.id)]) / cycle;
   } else if (a.id === 'shed') out.taken = 1 - duty * HUSK_DRAWS * quarry;
   else if (a.id === 'siegelock') {
     out.gun = 1 + duty * (st.rateMul * st.damageMul - 1);

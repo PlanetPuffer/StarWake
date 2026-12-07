@@ -14,7 +14,7 @@ const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots 
 
 test('the hangar lists ships, tracks, items and slots with their prices', () => {
   const sections = hangarSections({ ...startingProgress(1), credits: 500 });
-  assert.deepEqual(sections.map((s) => s.title), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities', 'The Bloom abilities', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
+  assert.deepEqual(sections.map((s) => s.title), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities', 'The Bloom gear', 'The Bloom abilities', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
 
   const wayfarer = card(sections, 'Ships', 'Wayfarer');
   assert.deepEqual([wayfarer.label, wayfarer.chosen, wayfarer.owned, wayfarer.action, wayfarer.purchase], ['Flying', true, true, null, null]);
@@ -198,7 +198,7 @@ test('the Side section comes first: a card per playable side (the Bloom too) wit
   assert.equal(hegemony.standing, 'Recruit · 0 standing · Corporal at 10');
   const none = hangarSections(startingProgress(1))[0].cards;
   assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for', 'Fly for'], 'no side yet: all three on offer');
-  assert.ok(!hangarSections(startingProgress(1)).some((s) => s.title === 'The Bloom gear'), 'no Bloom gear yet (PR 5): no empty section');
+  assert.deepEqual(hangarSections(startingProgress(1)).find((s) => s.title === 'The Bloom gear')?.cards.map((c) => c.key.split(':').at(-1)), ['acidsprayer', 'sporepod'], 'its gear (PR 5) before its abilities, as the navies\'');
   assert.deepEqual(hangarSections(startingProgress(1)).find((s) => s.title === 'The Bloom abilities')?.cards.map((c) => c.key.split(':').at(-1)), ['launchrider', 'wakewreck', 'callshoal', 'regrow', 'acidspit', 'shed']);
 });
 
@@ -207,6 +207,7 @@ test("each side's gear shows under its side with its rank, sold only while you f
   const gear = (progress, side) => hangarSections(progress).find((s) => s.title === `${side} gear`).cards;
   assert.deepEqual(gear(p, 'Meridian Compact').map((c) => c.name), ['Beam carbine', 'Refractor shield']);
   assert.deepEqual(gear(p, 'Corvane Hegemony').map((c) => c.name), ['Mass driver', 'Siege mortar']);
+  assert.deepEqual(gear(p, 'The Bloom').map((c) => c.name), ['Acid sprayer', 'Spore pod']);
   const [carbine, refractor] = gear(p, 'Meridian Compact');
   assert.equal(carbine.effect, 'Primary · from rank 2 with the Compact');
   assert.equal(refractor.effect, 'Shield · from rank 4 with the Compact');

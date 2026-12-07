@@ -17,6 +17,7 @@ test('every weapon names its kind, and nothing else does', () => {
     pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy', arcburst: 'energy', needles: 'energy',
     scatter: 'kinetic', rail: 'kinetic', penetrator: 'kinetic', massdriver: 'kinetic', ramprow: 'kinetic', talons: 'kinetic',
     seeker: 'explosive', swarm: 'explosive', flak: 'explosive', mines: 'explosive', siegemortar: 'explosive', mortarstrike: 'explosive',
+    acidsprayer: 'acid', sporepod: 'acid', acidspit: 'acid', // the Bloom's (the creature expansion, PR 5)
   };
   for (const id of Object.keys(ITEMS)) assert.equal(kindOf(id), want[id] ?? null, id);
   for (const k of Object.values(want)) assert.ok(KINDS.includes(k));

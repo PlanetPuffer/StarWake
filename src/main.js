@@ -223,6 +223,7 @@ function route(ev) {
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();
       else if (ev.weapon === 'beamcarbine') audio.blaster(0.5);
+      else if (ev.weapon === 'acidsprayer') audio.spray();
       else audio.blaster();
       break;
     case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
@@ -396,7 +397,8 @@ function route(ev) {
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'flakFire': case 'mortarFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'spores': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
     case 'barrierStop': audio.hit(true, 0.6); break;
     case 'refract': audio.hit(true, 1, 'strong'); break;

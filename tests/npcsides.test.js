@@ -53,9 +53,9 @@ test("acid joins the kinds: strong on shields, even on light ships and structure
   assert.deepEqual(['shield', 'light', 'armoured', 'creature', 'structure'].map((l) => multiplier('acid', l)), [1.5, 1, 0.75, 0.75, 1]);
 });
 
-test('the kinds a weapon deals: acid not until some weapon deals it', () => {
+test("the kinds a weapon deals: acid since the Bloom's gear deals it, every kind now", () => {
   assert.deepEqual(WEAPON_KINDS, KINDS.filter((k) => Object.values(ITEMS).some((i) => i.damageKind === k)));
-  assert.ok(!WEAPON_KINDS.includes('acid'));
+  assert.deepEqual(WEAPON_KINDS, KINDS);
   assert.deepEqual(layerHits('shield').map((h) => h.kind), WEAPON_KINDS);
 });
 

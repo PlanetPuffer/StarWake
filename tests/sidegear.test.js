@@ -6,7 +6,7 @@ import { ITEMS, SIDE_GEAR, gearOf } from '../src/sim/arsenal.js';
 import { ALLY_KIT, planKit } from '../src/sim/kits.js';
 import { createRng } from '../src/core/rng.js';
 import { PRICES, armedLoadout, buy, chooseSide, mergeProgress, ownedIds, priceOf, startingProgress } from '../src/sim/progress.js';
-import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { PLAYABLE_SIDES, STANDING_RANKS } from '../src/sim/sides.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 
 /** A rich pilot flying for `side` at standing `rank`, owning `items` at level 1. */
@@ -22,8 +22,9 @@ function pilot(side, rank, items = []) {
 test('each playable side has two items, the first at rank 2 and the second at rank 4', () => {
   assert.deepEqual(gearOf('compact'), ['beamcarbine', 'refractor']);
   assert.deepEqual(gearOf('hegemony'), ['massdriver', 'siegemortar']);
-  assert.deepEqual([...SIDE_GEAR].sort(), ['beamcarbine', 'massdriver', 'refractor', 'siegemortar']);
-  for (const side of SIDE_IDS) assert.deepEqual(gearOf(side).map((id) => ITEMS[id].rank), [2, 4]);
+  assert.deepEqual(gearOf('bloom'), ['acidsprayer', 'sporepod']);
+  assert.deepEqual([...SIDE_GEAR].sort(), ['acidsprayer', 'beamcarbine', 'massdriver', 'refractor', 'siegemortar', 'sporepod']);
+  for (const side of PLAYABLE_SIDES) assert.deepEqual(gearOf(side).map((id) => ITEMS[id].rank), [2, 4]);
   assert.equal(ITEMS.beamcarbine.kind, 'primary');
   assert.equal(ITEMS.beamcarbine.damageKind, 'energy');
   assert.equal(ITEMS.massdriver.kind, 'primary');
@@ -31,16 +32,22 @@ test('each playable side has two items, the first at rank 2 and the second at ra
   assert.equal(ITEMS.siegemortar.kind, 'secondary');
   assert.equal(ITEMS.siegemortar.damageKind, 'explosive');
   assert.equal(ITEMS.refractor.kind, 'shield');
+  assert.equal(ITEMS.acidsprayer.kind, 'primary');
+  assert.equal(ITEMS.acidsprayer.damageKind, 'acid');
+  assert.equal(ITEMS.sporepod.kind, 'secondary');
+  assert.equal(ITEMS.sporepod.use, 'click');
+  assert.equal(ITEMS.sporepod.damageKind, 'acid');
   for (const id of SIDE_GEAR) assert.ok(PRICES.unlock[id] > 0, id);
+  assert.equal(PRICES.unlock.acidsprayer, PRICES.unlock.beamcarbine, "the Bloom's primary at the navies' rank-2 price");
+  assert.equal(PRICES.unlock.sporepod, PRICES.unlock.siegemortar, "the Bloom's second item at the navies' rank-4 price");
 });
 
 test('side gear is sold only while you fly for its side, from its rank', () => {
-  for (const side of SIDE_IDS) {
-    const other = SIDE_IDS.find((s) => s !== side);
+  for (const side of PLAYABLE_SIDES) {
     for (const id of gearOf(side)) {
       const { rank } = ITEMS[id];
       assert.equal(buy(pilot(null, 0), { kind: 'unlock', id }).reason, 'side', `${id} with no side`);
-      assert.equal(buy(pilot(other, 5), { kind: 'unlock', id }).reason, 'side', `${id} for the ${other}`);
+      for (const other of PLAYABLE_SIDES.filter((s) => s !== side)) assert.equal(buy(pilot(other, 5), { kind: 'unlock', id }).reason, 'side', `${id} for the ${other}`);
       assert.equal(buy(pilot(side, rank - 1), { kind: 'unlock', id }).reason, 'rank', `${id} below rank ${rank}`);
       assert.equal(priceOf(pilot(side, rank), { kind: 'unlock', id }), PRICES.unlock[id], `${id} at rank ${rank}`);
       const r = buy(pilot(side, rank), { kind: 'unlock', id });
@@ -79,11 +86,25 @@ test('a loadout naming one side\'s gear arms it for that side, the default for t
   assert.deepEqual(armed.primary, { id: 'beamcarbine', level: 3 }, 'switching back restores it without re-fitting');
 });
 
+test("the Bloom's gear is armed flying for the Bloom, and the default for a navy", () => {
+  const saved = { ...DEFAULT_LOADOUT, primary: { id: 'acidsprayer', level: 1 }, secondaries: [{ id: 'sporepod', level: 1 }, null, null, null] };
+  const bloom = pilot('bloom', 5, ['acidsprayer', 'sporepod']);
+  bloom.items.sporepod = 4;
+  let armed = armedLoadout(bloom, saved);
+  assert.deepEqual(armed.primary, { id: 'acidsprayer', level: 1 });
+  assert.deepEqual(armed.secondaries[0], { id: 'sporepod', level: 4 });
+  armed = armedLoadout(chooseSide(bloom, 'compact'), saved);
+  assert.equal(armed.primary.id, 'pulse');
+  assert.equal(armed.secondaries[0].id, 'seeker');
+});
+
 test('the picker lists only the flown side\'s gear', () => {
   const p = pilot('compact', 5, SIDE_GEAR);
   assert.deepEqual(ownedIds(p, 'primary'), ['pulse', 'beamcarbine']);
   assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'primary'), ['pulse', 'massdriver']);
   assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'secondary'), ['seeker', 'siegemortar']);
+  assert.deepEqual(ownedIds(chooseSide(p, 'bloom'), 'primary'), ['pulse', 'acidsprayer']);
+  assert.deepEqual(ownedIds(chooseSide(p, 'bloom'), 'secondary'), ['seeker', 'sporepod']);
   assert.deepEqual(ownedIds({ ...p, side: null }, 'shield'), ['standard']);
 });
 

@@ -1,9 +1,14 @@
 // Primary weapons: what the equipped primary fires this step, the two side gear guns' ramps (see stepPrimary), and the
-// scatter gun's pellet pattern. Pure; the world spawns the shots.
+// scatter gun's (and the acid sprayer's) pellet pattern. Pure; the world spawns the shots.
 import { ITEMS, statsFor } from './arsenal.js';
 import { kindOf } from './matchups.js';
 
-const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', beamcarbine: 'beamlet', massdriver: 'driver' };
+const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
+/**
+ * The kind of the burn an acid sprayer's droplet leaves on what it hurts (its `burn` a second for its `burnTime`, see
+ * the world's sprayBurn): untyped, the acid eating in whatever the hull is, where the droplets themselves are acid.
+ */
+export const SPRAY_BURN_KIND = null;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spacing
 const DEG = Math.PI / 180;
 

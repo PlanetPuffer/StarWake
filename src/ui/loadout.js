@@ -25,6 +25,10 @@ const SHOWN = {
   rail: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['pierce', 'Pierces', round2]],
   beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['fullDamage', 'Focused', round2], ['focusTime', 'Focus time', seconds], ['range', 'Range', round2]],
   massdriver: [['rate', 'Fire rate', perSecond], ['openRate', 'Opening rate', perSecond], ['damage', 'Damage', round2], ['spinUp', 'Spin-up', seconds], ['range', 'Range', round2]],
+  acidsprayer: [
+    ['rate', 'Fire rate', perSecond], ['damage', 'Damage per droplet', round2], ['pellets', 'Droplets', round2],
+    ['burn', 'Burn', perSecond], ['burnTime', 'Burns for', seconds], ['range', 'Range', round2],
+  ],
   seeker: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ...CHARGES],
   penetrator: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ['breachFactor', 'Breach', times], ['breachTime', 'Breach time (big)', seconds], ...CHARGES],
   swarm: [['damage', 'Damage per missile', round2], ['targets', 'Targets', round2], ['perTarget', 'Missiles per target', round2], ...CHARGES],
@@ -36,6 +40,7 @@ const SHOWN = {
   mines: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ['maxLive', 'Mines out at once', round2], ...CHARGES],
   emp: [['radius', 'Radius', round2], ['stun', 'Stun', seconds], ...CHARGES],
   siegemortar: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ['range', 'Range', round2], ...CHARGES],
+  sporepod: [['damage', 'Damage a second inside', round2], ['blast', 'Cloud radius', round2], ['linger', 'Lingers', seconds], ['range', 'Range', round2], ...CHARGES],
   standard: SHIELD,
   rapid: SHIELD,
   bulwark: SHIELD,

@@ -162,8 +162,8 @@ export const PRICES = {
     penetrator: 550,
     // Side gear (arsenal.js `side`): the rank-2 primaries a little above the rail driver, the dearest primary; the
     // rank-4 items above the nova and the Lance, as a career that has reached rank 4 earns more a run.
-    beamcarbine: 800, massdriver: 800,
-    refractor: 1000, siegemortar: 1000,
+    beamcarbine: 800, massdriver: 800, acidsprayer: 800,
+    refractor: 1000, siegemortar: 1000, sporepod: 1000,
     // Side abilities (arsenal.js kind 'ability'): a rank-1 rung at a module's price, a rank-2 one above the drone,
     // the dearest module, and 200 more a rank after.
     arcburst: 500, phaseblink: 500, tractorclamp: 500, armoursurge: 500,

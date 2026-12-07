@@ -1,0 +1,192 @@
+// The Bloom's gear in the sim (the creature expansion, §5; PR 5): the acid sprayer and the spore pod, each in a quiet
+// arena flying for the Bloom. Their sale and arming are in sidegear.test.js, their model in curvekit.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { statsFor } from '../src/sim/arsenal.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { EVENT_TYPES } from '../src/sim/world.js';
+import { multiplier } from '../src/sim/matchups.js';
+import { BLOOM_EDGE } from '../src/sim/sides.js';
+import { SPRAY_BURN_KIND } from '../src/sim/guns.js';
+import { DT, arena, controls, placeAhead, run } from './simkit.js';
+
+const BLOOM = () => shipStats({ ...startingProgress(0), side: 'bloom' });
+/** A quiet arena flying for the Bloom with `loadout`, its raiders the rogues. */
+const bloomArena = (loadout = {}) => arena(loadout, {}, 5, { ship: BLOOM() });
+const sprayer = (level = 1, loadout = {}) => bloomArena({ primary: { id: 'acidsprayer', level }, ...loadout });
+const podded = (level = 1) => bloomArena({ secondaries: [{ id: 'sporepod', level }, null, null, null] });
+const ofType = (events, type) => events.filter((e) => e.type === type);
+
+/** A rogue `role` at rest `ahead` of you (and `side` to your right), stunned, with `hull` and `shield`, its shield never back. */
+function sitting(sim, role, ahead, side = 0, { hull = 1000, shield = 0 } = {}) {
+  const e = placeAhead(sim, sim.spawnEnemy(role, new Vector3()), ahead, side);
+  e.dmg.hull = e.dmg.hullMax = hull;
+  e.dmg.shield = e.dmg.shieldMax = shield;
+  e.dmg.regenTimer = Infinity;
+  e.stun = 1000;
+  e.arrival = 0;
+  return e;
+}
+/** Keep `ships` where they are, at rest, each step (a stunned ship still drifts). */
+const holding = (sim, ships, extra = {}) => {
+  const at = ships.map((e) => e.flight.position.clone());
+  return () => {
+    ships.forEach((e, k) => { e.flight.position.copy(at[k]); e.flight.velocity.set(0, 0, 0); });
+    return controls(sim, extra);
+  };
+};
+
+test("the gear's new events are registered", () => {
+  for (const type of ['podFire', 'spores']) assert.ok(EVENT_TYPES.includes(type), type);
+});
+
+// ---- The acid sprayer ----
+
+test('the acid sprayer fires a stream of acid droplets, its pellets a pull, out to its short reach', () => {
+  const sim = sprayer();
+  const st = statsFor('acidsprayer', 1);
+  sim.step(DT, controls(sim, { fire: true }));
+  const shots = [];
+  sim.projectiles.forEachActive((b) => shots.push([b.kind, b.damageKind, b.owner]));
+  assert.deepEqual(shots, Array.from({ length: st.pellets }, () => ['spray', 'acid', 'player']));
+  const near = sitting(sim, 'dart', st.range * 0.6);
+  run(sim, 1, () => controls(sim, { fire: true }));
+  assert.ok(near.dmg.hull < 1000, 'within its reach');
+  const far = sprayer(), out = sitting(far, 'dart', st.range + 120);
+  run(far, 1.5, () => controls(far, { fire: true }));
+  assert.equal(out.dmg.hull, 1000, 'beyond its reach');
+});
+
+test("the acid sprayer eats shields: acid on a shield, your refit's edge on it", () => {
+  const sim = sprayer();
+  const st = statsFor('acidsprayer', 1);
+  const e = sitting(sim, 'dart', 150, 0, { shield: 1000 });
+  sim.ship.shieldEdge = BLOOM_EDGE;
+  const events = run(sim, 0.6, holding(sim, [e], { fire: true }));
+  const droplets = ofType(events, 'hit').filter((h) => h.targetId === e.id).length;
+  assert.ok(droplets > 0);
+  assert.equal(e.dmg.hull, 1000, 'nothing reaches the hull through a shield');
+  const eaten = 1000 - e.dmg.shield, each = st.damage * multiplier('acid', 'shield') * BLOOM_EDGE;
+  assert.ok(Math.abs(eaten - droplets * each) < 1e-6 + st.burn * 1.5 * each, `${eaten.toFixed(1)} eaten by ${droplets} droplets of ${each}`);
+});
+
+test('a droplet that hurts a ship sets it burning, and it burns on for its time after the stream leaves it', () => {
+  const sim = sprayer();
+  const st = statsFor('acidsprayer', 1);
+  const e = sitting(sim, 'dart', 150);
+  let events = [];
+  for (let i = 0; i < 60 && !e.burn; i++) events.push(...run(sim, DT, holding(sim, [e], { fire: true })));
+  assert.ok(e.burn, 'burning');
+  assert.deepEqual([e.burn.dps, e.burn.kind], [st.burn, SPRAY_BURN_KIND]);
+  run(sim, 0.5, holding(sim, [e], { fire: true }));
+  assert.ok(e.burn.left > st.burnTime - 0.2, 'kept burning while the stream is on it');
+  const hull = e.dmg.hull;
+  events = run(sim, 0.3, holding(sim, [e])); // droplets still in flight land
+  const before = e.dmg.hull;
+  events.push(...run(sim, st.burnTime, holding(sim, [e])));
+  assert.ok(hull - e.dmg.hull > 0, 'it burned on');
+  assert.equal(e.burn, null, 'its time is up');
+  assert.ok(before - e.dmg.hull <= st.burn * st.burnTime + 1e-6, 'no longer than its time');
+  assert.ok(ofType(events, 'burning').some((x) => x.id === e.id), 'it fumes');
+});
+
+test("a sprayer's burn is your fire: a ship it burns to death is your kill", () => {
+  const sim = sprayer();
+  const st = statsFor('acidsprayer', 1);
+  const e = sitting(sim, 'dart', 150, 0, { hull: 1000 });
+  for (let i = 0; i < 60 && !e.burn; i++) run(sim, DT, holding(sim, [e], { fire: true }));
+  assert.ok(e.burn);
+  e.dmg.hull = st.burn * 0.5; // the burn alone finishes it
+  const events = run(sim, st.burnTime, holding(sim, [e]));
+  assert.equal(e.alive, false);
+  assert.ok(ofType(events, 'kill').length === 1, 'scored as yours');
+});
+
+test('one burn a ship: a stronger burn is never cut short by a weaker one, and takes its place', () => {
+  const st = statsFor('acidsprayer', 1), spit = statsFor('acidspit', 1);
+  const sim = sprayer(1, { abilities: { bloom: { id: 'acidspit', level: 1 } } });
+  const e = sitting(sim, 'dart', 120, 0, { hull: 5000 });
+  run(sim, 3 * DT, (i) => controls(sim, { ability: i === 1 })); // the spit's gout and its burn
+  assert.deepEqual([e.burn?.dps, e.burn?.kind], [spit.burn, 'acid'], "the spit's");
+  run(sim, 0.5, holding(sim, [e], { fire: true }));
+  assert.equal(e.burn.dps, spit.burn, "the spray's burn, with less left to deal, waits");
+  run(sim, spit.burnTime, holding(sim, [e], { fire: true }));
+  assert.equal(e.burn.dps, st.burn, "once the spit's has less left than a fresh one, the spray's takes over");
+});
+
+// ---- The spore pod ----
+
+test('a spore pod flies from your nose and bursts into a cloud beside the first enemy it passes', () => {
+  const sim = podded();
+  const st = statsFor('sporepod', 1);
+  const e = sitting(sim, 'dart', 300);
+  const events = run(sim, 3, (i) => holding(sim, [e], { secondary: i === 2 })());
+  assert.equal(ofType(events, 'podFire').length, 1);
+  const [burst] = ofType(events, 'spores');
+  assert.ok(burst, 'it burst');
+  assert.ok(burst.pos.distanceTo(e.flight.position) < st.fuse + e.radius * 2, `${burst.pos.distanceTo(e.flight.position).toFixed(1)} from it`);
+  assert.ok(sim.spores.activeCount > 0, 'its cloud hangs');
+  assert.equal(sim.player.secondaries[0].charges, st.charges - 1, 'a charge spent');
+});
+
+test('with nothing in its way a spore pod bursts at the end of its flight: its range, carried on by your own speed', () => {
+  const sim = podded();
+  const st = statsFor('sporepod', 1);
+  const events = run(sim, st.range / st.speed + 1, (i) => controls(sim, { secondary: i === 2 }));
+  const [fired] = ofType(events, 'podFire'), [burst] = ofType(events, 'spores');
+  const carried = sim.player.flight.velocity.length() * (st.range / st.speed); // you fly on at your cruise
+  assert.ok(burst && Math.abs(burst.pos.distanceTo(fired.pos) - (st.range + carried)) < 20, `burst ${burst?.pos.distanceTo(fired.pos).toFixed(0)} out`);
+});
+
+test('its cloud eats at every enemy inside for its linger, shields first and harder, as your acid; then it is gone', () => {
+  const sim = podded();
+  const st = statsFor('sporepod', 1);
+  sim.ship.shieldEdge = BLOOM_EDGE;
+  const shielded = sitting(sim, 'dart', 300, 0, { shield: 1000 }), bare = sitting(sim, 'strafer', 300, 12);
+  const outside = sitting(sim, 'dart', 300, 400);
+  run(sim, st.linger + 3, (i) => holding(sim, [shielded, bare, outside], { secondary: i === 2 })());
+  assert.equal(shielded.dmg.hull, 1000, 'its shield takes it');
+  assert.ok(1000 - shielded.dmg.shield > (1000 - bare.dmg.hull) * multiplier('acid', 'shield'), 'a shield is eaten harder than a hull, and your edge on it');
+  assert.ok(1000 - bare.dmg.hull > st.damage, 'it hung and ate for more than a second');
+  assert.ok(1000 - bare.dmg.hull <= st.damage * st.linger * multiplier('acid', bare.class) + 1e-6, 'no more than its linger');
+  assert.equal(outside.dmg.hull, 1000, 'nothing outside it');
+  assert.equal(sim.spores.activeCount, 0, 'gone');
+});
+
+test("its cloud never touches you or a ship on your side", () => {
+  const sim = podded();
+  sim.invincible = false;
+  const st = statsFor('sporepod', 1);
+  const ally = sim.spawnEnemy('skimmer', new Vector3(), undefined, undefined, { side: 'bloom' }); // a skimmer: the Bloom's, so yours
+  const at = sim.player.flight.position.clone().add(new Vector3(0, 0, -60));
+  sim.spores.lay(sim.player.flight.position, st.blast, st.linger);
+  sim.spores.lay(at, st.blast, st.linger);
+  placeAhead(sim, ally, 60);
+  ally.arrival = 0;
+  const hull = sim.player.dmg.hull, shield = sim.player.dmg.shield, allyHull = ally.dmg.hull + ally.dmg.flesh;
+  run(sim, 1, holding(sim, [ally]));
+  assert.deepEqual([sim.player.dmg.hull, sim.player.dmg.shield], [hull, shield], 'not you');
+  assert.equal(ally.dmg.hull + ally.dmg.flesh, allyHull, 'not a ship on your side');
+});
+
+test("its cloud does not reach through a standing dome", () => {
+  const sim = podded();
+  const st = statsFor('sporepod', 1);
+  const e = sitting(sim, 'dart', 300);
+  sim.domes.push({ up: true, center: e.flight.position.clone(), radius: 25 });
+  sim.spores.lay(e.flight.position.clone().add(new Vector3(0, 0, 40)), st.blast, st.linger);
+  run(sim, 1, holding(sim, [e]));
+  assert.equal(e.dmg.hull, 1000);
+});
+
+test('the gear draws nothing: a run with it fired takes the same course from a seed', () => {
+  const trace = () => {
+    const sim = bloomArena({ primary: { id: 'acidsprayer', level: 3 }, secondaries: [{ id: 'sporepod', level: 3 }, null, null, null] });
+    sitting(sim, 'dart', 200);
+    sitting(sim, 'strafer', 280, 30);
+    run(sim, 4, (i) => controls(sim, { fire: true, secondary: i % 90 === 5 }));
+    return sim.enemies.map((e) => [e.dmg.hull.toFixed(6), e.dmg.shield.toFixed(6)]).join();
+  };
+  assert.equal(trace(), trace());
+});

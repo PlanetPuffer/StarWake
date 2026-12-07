@@ -214,7 +214,8 @@ test("weaknesses are the matchup table's", () => {
       }
     }
   }
-  assert.deepEqual(layerHits('shield').map((h) => [h.kind, h.multiplier, h.effect]), [['energy', 1.5, 'strong'], ['kinetic', 0.75, 'weak'], ['explosive', 1, null]]);
+  assert.deepEqual(layerHits('shield').map((h) => [h.kind, h.multiplier, h.effect]), [['energy', 1.5, 'strong'], ['kinetic', 0.75, 'weak'], ['explosive', 1, null], ['acid', 1.5, 'strong']]);
+  assert.deepEqual(layerHits('armoured').find((h) => h.kind === 'acid'), { kind: 'acid', multiplier: 0.75, effect: 'weak' }, "acid's row is the creatures' own fire's");
 });
 
 test('a shielded enemy lists its shield first, then its class', () => {

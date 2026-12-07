@@ -7,7 +7,7 @@ const METHODS = [
   'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'flak', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'heatRoar', 'pickup',
-  'setMusic', 'setIntensity', 'flares', 'breach',
+  'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores',
 ];
 
 function exercise(audio) {
@@ -220,6 +220,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     strongHullHit: () => audio.hit(false, 1, 'strong'), weakHullHit: () => audio.hit(false, 1, 'weak'),
     warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(1), lockWarn: () => audio.lockWarn(0),
+    spray: () => audio.spray(), spores: () => audio.spores(1),
   };
   const prints = {};
   for (const [name, play] of Object.entries(sounds)) {

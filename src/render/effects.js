@@ -30,6 +30,7 @@ const WING_BOLT = new THREE.Color(ALLY_COLOR).multiplyScalar(3); // a wingman's,
 const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
 const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // the beam carbine's: the Compact's azure, hot
 const DRIVER = new THREE.Color(0xffb060).multiplyScalar(3);     // the mass driver's: the Hegemony's amber
+const SPRAY = new THREE.Color(0x9cff5a).multiplyScalar(2.6);    // the acid sprayer's: the Bloom's acid green
 const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
@@ -37,6 +38,7 @@ const SHAPES = {
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
   beamlet: [1.3, 1.3, 70],  // the beam carbine's: a thin line, as long as a step of its flight, so the shots read as one beam
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
+  spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
 };
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -57,10 +59,11 @@ const LOOKS = {
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
+  spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.spray, SPRAY), wing: look(SHAPES.spray, SPRAY) },
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet or driver) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver or spray) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
@@ -70,7 +73,7 @@ export function boltShape(kind, owner) {
 
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
-  beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070),
+  beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
