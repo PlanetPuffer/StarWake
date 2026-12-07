@@ -1,0 +1,104 @@
+# The Hive-ark: the Bloom's capital ship (capital ships PR 5)
+
+Designed 2026-12-07 with the owner. Fills in the two lines `2026-11-26-capital-ships-design.md` §1 gave it ("a
+derelict capital swallowed in flesh, spawning sacs along its sides"; "spawning sacs that grow back unless the root
+beneath each is burned out") on the systems that spec's PRs 1–4 built (the solid hull, parts, the raid sector, your
+side's capital, landing aboard). Needs `2026-12-07-bloom-incursion-design.md` (where navy pilots meet it). **Approved
+by the owner on 2026-12-07** ("Yes, as proposed"; "I like all of them, spec it out").
+
+Choices are marked *(Owner)* when the owner made them and *(My call)* when the designer did and the owner approved
+them in outline. Numbers are the builder's unless given.
+
+## Intent
+
+The Compact has the Meridian, the Hegemony the Bastion; the Bloom has none (`main.js`: "the Bloom has no capital ship
+yet"). So a navy pilot never raids the Bloom's big ship, and a Bloom pilot has no capital to fight beside or land in.
+The Hive-ark is both: a raid for navy pilots in the Bloom's space, and the Bloom pilot's own capital.
+
+## The design
+
+### 1. The look
+
+- *(My call)* **An old human capital, two-thirds buried in flesh.** About 900 long and 400 across at its widest, as
+  the other two. Its plan: the old hull's spine and plating (neither navy's, an older era's: a long blunt hull with a
+  bridge tower) with flesh grown over it in ribbed, lumpy masses, in the Bloom's violet and deep green with aqua veins
+  that pulse slowly (`palettes.js` Bloom colours; the veins dimmer than the alien world's today, see the descent
+  spec's look fix).
+- Showing through the flesh: the bridge tower, broken plating, a snapped antenna mast.
+- **Rows of sacs along both flanks**, glowing; **tendrils** trailing aft and swaying; **a maw at the bow** in place of
+  hangar doors; **propulsion bladders** at the stern that swell and squeeze as it moves.
+- Its own look draws on its own stream; it meets the perf budget the Meridian set (capital ships PR 1).
+
+### 2. What it does (its parts, on the capital systems)
+
+| The navies' part | The Hive-ark's |
+|---|---|
+| Turrets (`pdturret`, `terracegun`) | **Spitters**: rooted acid guns along the hull, aimed as turrets are, firing the Bloom's acid |
+| Hangar bays (`bay`) | **Sacs**: each bursts out a clump of skimmers (the Bloom's clumped arrival, `CLUMP_ODDS`) as a bay launches a group |
+| Engines (`engine`) | **Bladders**: burst them and it stops moving and turning |
+| The side's one thing (emitters, bay doors) | **Roots**: the sacs grow back (below) |
+| — | **The maw**: where its own damaged skimmers fly in to mend, as fighters return to a bay; a Bloom pilot lands here |
+
+- **The sacs grow back** *(Owner)*: a sac destroyed bursts and **exposes its root**, a glowing knot in the hull. Burn
+  the root out within **about 8 s** *(My call)* and that sac is gone for good. Miss the window and the sac **regrows
+  after about 20 s** *(My call)* at a part of its toughness, launching again. A root is its own part, hit only while
+  exposed.
+- **Crippled** *(My call)*: every sac gone for good (its root burned) and most of its spitters down, as the crippled
+  rule of the other two counts bays and turrets. Then it drifts, its veins dimming. Never destroyed, as the others.
+- Riders never take it; nothing counts it as a quarry (as the others).
+
+### 3. For a navy pilot: the raid, in Bloom space
+
+- *(My call)* A **capital raid in an incursion**: the raid card's rules (`capitalraid.js`: from sector 8, its odds, at
+  most two a run) with the Hive-ark as the capital where the incursion holds it. Its waves are its sacs' clumps, a
+  thin escort of skimmers and fusions arrives with it, and crippling it clears the sector. Its card warns twice:
+  incursion and raid.
+- Its raid sits under the incursion's own ceiling (1.8×), not the 1.5× of a navy raid, since you chose the incursion.
+- Pay: the raid rule (the top of the sector's boss pay) times the incursion's ×1.5. It counts as a boss downed for
+  mastery and standing and has an entry on the Bloom's Encounters page.
+- Unaligned pilots meet it too, wherever they meet incursions.
+
+### 4. For a Bloom pilot: your capital, at home
+
+- **A home sector** *(My call)*: a Bloom pilot's route gains the Bloom's own space under attack, **a navy (drawn per
+  card) invading it**, as a navy pilot's squadron defence is their space attacked. Your brood flies there as it does
+  everywhere. The descent spec puts the planet fight in these sectors.
+- **The Hive-ark is there at odds** *(My call: the navies' 0.6 in a defence, `yourcapital.js`)*: its spitters cover
+  the space round it, its sacs launch skimmers on your side, your damaged skimmers mend in its maw, and the invading
+  navy tries to cripple it. If it is crippled the sector goes on, as your capital falling does in a squadron sector.
+- **Landing in the maw** *(Owner: as the navies land aboard theirs)*: fly into the maw to repair, rearm, refit and
+  change ship, the landing system's PRs 1–2 unchanged, its bay the maw. Shift+H warps it in, as for the others.
+- Sizing as your capital's in squadron sectors (`MATE_CAPITAL_ROOM` and its kin), re-measured for a Bloom pilot with
+  a brood: it helps, never carries.
+
+### 5. Sound
+
+Wet and huge *(My call)*: a low organic groan as it arrives, sacs bursting with a tearing pop, the roots' burn a hiss,
+spitters the creatures' acid sound scaled up.
+
+## Left to the builder
+
+Every number not given: its plan and solids, spitters' count and reach, sac count, root window and regrow time, the
+crippled share, its escort, its odds in home sectors, the home sector's share of a Bloom pilot's map, the maw's
+solids for landing, the invading navy's waves.
+
+## The harness
+
+A model for the Hive-ark as for the other capitals (`raidCost`, the root window as part of how long its sacs live),
+its raid inside the incursion ceiling for every navy pilot, and the home sector inside the main bands for a Bloom
+pilot with each brood size and each ability. Never loosen a band; stop and report if one cannot hold.
+
+## PR order
+
+1. **The ship and the raid**: the plan and look, the solids, spitters, sacs, roots, bladders, the maw (its own
+   skimmers mending), crippling, the raid in incursions, pay, Encounters, the harness. After the incursions PR.
+2. **Your capital at home**: the Bloom pilot's home sector, the Hive-ark there, landing in the maw. After the Brood
+   and PR 1; ships with or before the Bloom descent.
+
+Semver: minor each.
+
+## Calls for the owner to check
+
+- The roots' 8 s window and the sacs' 20 s regrow.
+- The raid under the incursion's 1.8× ceiling.
+- A Bloom pilot's new home sector (a navy invading the Bloom's space).

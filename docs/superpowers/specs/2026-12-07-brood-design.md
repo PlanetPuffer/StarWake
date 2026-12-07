@@ -1,0 +1,138 @@
+# The Brood: the Bloom's own squadron, and the spore call
+
+Designed 2026-12-07 with the owner. Builds on `2026-11-26-creature-expansion-design.md` (§5 the Bloom playable, and
+its "Built: PR 4a/4b/4c" sections), `2026-11-26-war-campaign-design.md` (§3 your squadron, "PR 3: your squadron"),
+`2026-12-07-squad-voices-design.md` (the comms feed) and `2026-12-07-squadron-upgrades-design.md` (the War tab's
+Squadron page). **Approved by the owner on 2026-12-07** ("I like all of them, spec it out"), with the calls below.
+
+Each choice is marked *(Owner)* when the owner made it and *(My call)* when the designer did and the owner approved
+it in outline. Numbers are the builder's unless given.
+
+## Intent
+
+The owner's words, on what the Bloom lacks: a Bloom pilot "has no squadron at all", so they miss the named pilots
+growing and dying. The Bloom should not copy the navies' version. *(Owner)* A **Brood**: a few named creatures that
+fly with you, grow by feeding, and when they fall **"come back in a few sectors. Runs is too long."** *(Owner)* Tune
+it with the Bloom's six abilities, since Rider, Wake and Shoal already bring allies. *(Owner)* And a Bloom pilot's
+wing beacon (a navy's tech, today worn as overgrown navy ships) becomes a **spore call** that brings creatures.
+
+The navies grieve their dead; the Bloom regrows. That is the theme.
+
+## The design
+
+### 1. Who is in it
+
+- **Members are creatures, each named** *(My call)*: a name from a small Bloom-flavoured pool (one or two syllables,
+  wet and sharp: Thresh, Sisk, Vael, Mott, Quill...), drawn from the member's seed, and a **temperament** that stands
+  for a navy pilot's habit (§4 below).
+- **Kinds** *(My call)*, from the existing creatures, each flown friendly on its own AI as 4b's called ships are
+  (`makeShip friendly`, the hostile nearest as quarry, never a boss's fenced ship):
+  - **skimmer** (the Bloom's fighter: fast, acid darts) — the first you get;
+  - **veilwing** (veiled, rakes a target's hull and shoves it);
+  - **needlefin** (a nipping run through its prey);
+  - later kinds, gated by rank: **mimic** (lies in ambush as a boulder on a surface, a rock in space) and **jelly**
+    (slow; its sting eats shields). The builder may hold either back if its AI cannot fly well on your side.
+- **How many** *(My call, owner-approved "up to 3 at first")*: the brood holds **3** at first, a 4th from rank 3, a
+  5th from rank 9. **How many fly with you** follows the navies' squadron slots exactly (ranks.js `squadSlots`: 2,
+  3 from rank 3, 4 from rank 9), so the squadron's sizing machinery carries over. You pick who flies, as the
+  squadron is picked; the rest wait in the brood.
+
+### 2. Getting them
+
+- **Your first** *(My call)*: a skimmer hatchling joins the first time you fly for the Bloom, free.
+- **Seeds in the Shop** *(My call)*: the Bloom's side category (the Shop's "Your side") sells a seed per kind,
+  rank-gated like the gear (skimmer rank 1, veilwing rank 2, needlefin rank 3, mimic rank 5, jelly rank 7: the
+  builder's). A seed hatches between runs into a named hatchling of that kind. Refused when the brood is full.
+- **Seed drops** *(My call)*: rarely, a wreck you kill leaves a seed pod among its drops (the drops system's own
+  odds, small: about one a run at most). Picked up, it hatches at the run's end; if the brood is full it pays its
+  credit value instead.
+
+### 3. Growing: feeding
+
+- **Stages** stand for the navies' tiers *(My call)*: **hatchling** (rookie), **grown** (regular), **elder**
+  (veteran). Each is tougher and hits harder; the look grows with it (bigger, brighter veins, an elder's crest).
+- **Food is experience** *(My call)*: a kill by the creature feeds it; a wreck that dies within its reach while it
+  hunts feeds it a little (it eats); a sector flown alive feeds it a little. Thresholds as the pilots' `TIER_XP`
+  (4 to grow, 12 to an elder), so the harness's tier fire model applies first and is re-measured for creatures.
+- Its record is kept as a pilot's is (kills, sectors flown, times fallen), for its dossier.
+
+### 4. On your wing
+
+- They fly as squadron mates do, on the wing system (`wing.js`), with no orders. *(Owner: no wingman orders.)*
+- **Temperaments** *(My call)*, each the creature's take on a navy habit, so the existing wing code carries them:
+  **ravenous** (hunter: your target first), **territorial** (guardian: whatever is shooting at you), **skittish**
+  (jinker), **relentless** (stubborn: never breaks off), **clinging** (wingmate: stays close), **spiteful** (grudge).
+- **Where they fly** *(My call)*: in **every sector a Bloom pilot flies**, down to a planet's surface and back (as a
+  mate does through `foldLeg`), because a Bloom pilot flies solo raids only. The waves are sized up to answer them as
+  the navies' squadron sectors are (sectormix.js `MATE_ROOM`, `VETERAN_WAVE` and their kin, re-measured for creatures):
+  the brood helps, never carries.
+- **Fused?** Never: they are the Bloom's own. A rider never takes one.
+- **Radio** *(My call)*: they do not speak, but the comms feed shows what they do, in their manner: "Thresh shrieks:
+  hurt", "Sisk feeds", "Vael is down. It will regrow." Same rate limits and stream as the squad's voices.
+
+### 5. Falling, and regrowing
+
+- **A member shot down leaves a seed** *(Owner: they come back in a few sectors)*. It sits out the rest of that run's
+  sectors until **3 sectors have passed** *(My call)*, counted across runs (a run ending carries the count), then
+  regrows.
+- **It regrows a hatchling** *(My call)*: same name, kind and temperament, its stage and food reset. So losing an elder
+  still costs you, and a hatchling lost costs only time. It is never gone for good.
+- The dock shows a regrowing member with its sectors left ("REGROWING · 2 SECTORS").
+
+### 6. The Brood page
+
+- **Where** *(My call)*: the War tab's Squadron page (squadron upgrades PR) shows the Brood for a Bloom pilot, in the
+  same layout: a row a member (name, kind, stage, temperament, "Fly with you" toggle, regrowing state), a dossier with
+  its record and what feeds it, and the slots line. The War tab's Front page keeps saying the Bloom is not at war.
+- **Upgrades** *(My call)*: the Squadron page's upgrade tracks apply to brood members as they fit (armour as "hide",
+  training as "feeding", engines, and the rest the squadron upgrades build settles), at the same prices. **A regrown
+  member keeps what you bought;** its loss is its stage. Built after the squadron upgrades merge (PR 3 below).
+
+### 7. Tuned with the abilities
+
+- *(Owner)* Rider, Wake and Shoal bring allies for seconds; the brood is your steady company. The parity rule stands
+  (each Bloom rung within 5% of the Compact's or the Hegemony's same rung) **measured with a full brood flying**. If
+  the bands or parity cannot hold with both, **the abilities' numbers come down** (duration, count, cooldown), not
+  the brood's, and the builder records each change.
+- What the abilities bring and the brood share the field's free room the same way (neither holds a wave open).
+
+### 8. The spore call
+
+- *(Owner)* For a Bloom pilot the Shop's consumables sell a **spore call** in place of the **wing beacon**
+  (`arsenal.js beacon`): thrown, it bursts and calls **two wild creatures** (skimmers, veilwings or needlefins, drawn
+  on their own stream) that fight beside you for **40 s** *(My call: the beacon's numbers)* or until killed, then
+  scatter. They are not brood members: unnamed, they never feed, and they leave nothing behind.
+- Same price, slot and refusals as the beacon; the harness counts it as it counts the beacon. A navy pilot's Shop is
+  unchanged. A wing beacon already held by a pilot who switches to the Bloom becomes a spore call.
+
+## Left to the builder
+
+Every number not given; names pool; each kind's toughness and fire by stage; seed prices and drop odds; feeding
+amounts; the regrow look; the brood's look by stage (on each creature's existing model); how the brood fills a
+surface's fliers' places; save migration.
+
+## The harness
+
+- The brood is modelled as the squadron is (`MATE_FIRE`, `MATE_PRESENCE` per stage), measured in the sim per kind,
+  since a veilwing's rake and a skimmer's acid land differently from a navy mate's guns.
+- Every band holds for a Bloom pilot with a brood of each size and every mix of stages and kinds the slots allow, in
+  every kind of sector a Bloom pilot meets, with each of the six abilities fitted. Use an exhaustive check over the
+  mixes, as the squadron upgrades build learned to (its breaches hid in mixed squads the band tests did not list), and
+  add the worst mixes as permanent band tests. Never loosen a band; if one cannot hold, stop and report.
+
+## PR order
+
+1. **The Brood**: members, kinds (skimmer, veilwing, needlefin), stages, feeding, flying in every sector, falling and
+   regrowing, the Brood page (picker and dossier, no upgrades), the radio lines, the harness, the abilities re-tuned
+   if they must be. Needs: the squadron upgrades PR (the Squadron page) merged first.
+2. **The spore call** (small; could ride with PR 1 if the builder prefers).
+3. **Seeds and drops, mimic and jelly, brood upgrades** (after PR 1, reusing the squadron upgrades' tracks).
+
+Semver: minor each.
+
+## Calls for the owner to check
+
+- The regrow time: 3 sectors.
+- A regrown member restarts as a hatchling but keeps bought upgrades.
+- The brood flies in every Bloom sector (the waves grow to answer it).
+- The abilities, not the brood, come down if the two together break a band.
