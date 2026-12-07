@@ -104,7 +104,19 @@ One PR (branch `squad-upgrades`). My rulings, as the builder, are marked as such
     veteran's fire (1.21 to 1.22 against 1.36) with none of a veteran's weight, and the waves are planned in whole
     ships, so a part of a veteran moved nothing;
   - a whole veteran's weight from level 4 holds every band. No room (`MATE_ROOM`) was changed and no band loosened.
-- **Every band holds** (squadron sectors; the escorts, intercepts and defends hold too). The closest, plain squads
+- **Stopped: the bands do not hold for every squad you can field (the review's finding, confirmed).** The bands
+  below hold for the squads `tests/squadbands.js` lists (one kind at a time, and one mixed order). An exhaustive check
+  (scratch: every multiset of rookie, rookie at kit 2, 3 and 4, rookie fully kitted, regular, regular at kit 4,
+  regular fully kitted and veteran, up to the places, both sides, with and without your capital, the objectives too:
+  46,698 cases) fails 37, all without your capital: a Compact pilot's sector 12 kill time over 2.0 (2.005 at worst,
+  a rookie beside a regular at kit 4 in two places) and a Hegemony pilot's sector 12 attrition over 1.5 (1.507, a
+  rookie and two mates at kit 4 in three places); and a rookie at kit 3 beside a veteran takes a gunned Compact pilot
+  to 0.8993. The cause: a raised kit lands fire between the plain tiers' (a regular 1.05, a veteran 1.36), and the
+  waves are sized in whole veterans, so a raised kit weighed as a veteran is short of its fire, and one weighed as
+  nothing has too much. Weighing fully kitted mates only (kit 5) still fails two Compact cases (kill time 2.0006,
+  a rookie beside a fully kitted mate); a fractional weight runs the planner's caches out of memory. What holds every
+  band: armour (no fire), and a rookie's kit at 2 (1.02, under a regular's). Not merged; the owner's call.
+- **The bands for the listed squads** (squadron sectors; the escorts, intercepts and defends hold too). The closest, plain squads
   against upgraded and part-kitted ones:
   - the Compact: kill time 1.999 plain, 1.984 upgraded, 1.993 part-kitted (two mates at kit 4, two places, the beam
     carbine as a Sergeant; band 2.0); gunned 0.904 plain, 0.916 upgraded, 0.903 part-kitted (two rookies at kit 3,
