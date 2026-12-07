@@ -178,6 +178,20 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A defend: your first two mates launch as its wing and guard the station.
   - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
         what the survival roll made of it.
+- **Squad voices (your mates' callouts, the guardian habit).** Nothing of it was looked at in a browser.
+  - [ ] A squadron sector (Y to cycle to one, or a squadron card) with two or more mates picked: a mate's "Kite: on
+        your wing" in the comms feed atop the left column, over the roster, the name in the ally blue. Fly the sector:
+        kills ("splash one"), a save when a mate kills what was shooting you ("got the one on your six"), a mate hit
+        hard, one breaking off and back about four seconds later, a mate down said by another ("Lark: Moth is
+        down!"), and "that's the last of them" as the sector clears. Is the feed readable without stealing the eye,
+        does it ever feel like spam, and does any line read wrongly for its moment?
+  - [ ] The feed never hides a gameplay message (the centre message slot) and fades out line by line; at about
+        800×600 and 800×450 the left column (feed, roster, radar, gauges) stays clear of the status at the top left
+        (on a short window the feed shows two lines).
+  - [ ] A guardian mate (a War tab dossier's "On your wing: Goes after whoever is shooting at you"): do they visibly
+        peel off to whatever is shooting you, and call it ("on the one shooting at you")?
+  - [ ] A guardian rival (a dossier's "Goes for whoever is hurting a wingmate"): shoot one of their wingmates and
+        they come for you.
 - **Switching sides in a campaign (war PR 5).** Nothing of it was looked at in a browser.
   - [ ] The Shop's Side section, flying for a side at war: the other side's card has the line "Switching keeps the
         war: you fight it from the …'s end, where the line stands at …", naming your pilots who know you ("KITE and ORCA know you: they will come for you"); it reads
@@ -214,6 +228,20 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         (do they swarm you in a way that reads as an attack?), scattering at the end. Their kills' +points.
   - [ ] A Bloom pilot's navies' border (Y to the border, from sector 7): about one more ship a wave; does it still feel
         fair?
+- **The Bloom's last three abilities (creature expansion PR 4c).** Nothing of it was looked at in a browser. Fly for
+  the Bloom, Shift+C for credits, earn ranks 3 to 5, buy Regrow, Acid spit and Shed in the Shop's side category (it
+  should list all six, still named "Bloom abilities"), and fit one in the Loadout's ability slot (key X).
+  - [ ] The three HUD icons (a cross knitting in a ring, droplets fanning from a mouth, a hollow shell behind a
+        chevron): readable at the ability row's size? The Loadout's numbers for each (Hull regrown, Burn, Husk lasts).
+  - [ ] Regrow (take some hits, X): the green ring and fling of droplets, the hull bar filling, "REGROW"; X again at full:
+        "NOTHING TO REGROW". Does a quarter of the hull every minute feel worth the slot?
+  - [ ] Acid spit (Shift+1 for a dart pack, face it close, X): the green gout out to its reach, the darts struck and
+        fuming for 3 s after (green droplets every 0.4 s), the kills yours. Does its reach (200 to 260) read from the
+        gout? Is the cone forgiving enough to hit with?
+  - [ ] Shed (Shift+1, let them come, X): the husk tumbling behind you (a violet lattice over a green glow), the darts
+        turning on it for 2.5 to 3 s, then fading. In a leviathan's acid cloud (Shift+−): no damage while it runs.
+        Many darts burning at once (a gout through a pack): does the fuming hold the frame rate?
+        (Nothing latches onto a Bloom pilot today, so its shedding of leeches and riders cannot be seen on one.)
 
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
       the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.

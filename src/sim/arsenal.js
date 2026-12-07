@@ -288,6 +288,29 @@ export const ITEMS = {
     l1: { count: 3, duration: 10, cooldown: 70 },
     l5: { count: 4, duration: 14, cooldown: 60 },
   },
+  // The Bloom's last three (PR 4c): its own body. The spit deals acid, the Bloom's fire, as abilities.js SPIT_KIND, not
+  // as an item kind: acid is not one of the kinds your weapons deal until the Bloom's gear brings one.
+  regrow: {
+    kind: 'ability', side: 'bloom', rank: 3, name: 'Regrow',
+    blurb: 'Your flesh knits over your wounds at once: a share of your hull grows back, the hull beneath first, then the flesh over it. Not the shield.',
+    base: { duration: 0 },
+    l1: { heal: 0.2, cooldown: 70 },
+    l5: { heal: 0.25, cooldown: 60 },
+  },
+  acidspit: {
+    kind: 'ability', side: 'bloom', rank: 4, name: 'Acid spit',
+    blurb: 'A gout of acid from your nose: every enemy close ahead of you is struck, its shield eaten away, and its hull burns for a few seconds after.',
+    base: { duration: 0, burnTime: 3 },
+    l1: { reach: 200, damage: 70, burn: 15, cooldown: 24 },
+    l5: { reach: 260, damage: 110, burn: 25, cooldown: 20 },
+  },
+  shed: {
+    kind: 'ability', side: 'bloom', rank: 5, name: 'Shed',
+    blurb: 'Throw off your skin: every leech and rider on you goes with it, nothing that eats at you over time lands for a few seconds, and the husk you leave draws the enemy near it as a decoy does.',
+    base: { pull: 250 },
+    l1: { duration: 2.5, cooldown: 60, reach: 600 },
+    l5: { duration: 3, cooldown: 55, reach: 800 },
+  },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
     blurb: 'Restores 40% of your maximum hull at once.',

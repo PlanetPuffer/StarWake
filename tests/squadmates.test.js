@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { EVENT_TYPES, FUSE_TIME, LIMP_TIME, createSim } from '../src/sim/world.js';
-import { ATTACKER_TIME, ELITE_WING_SHIELD, MATE_ROAM, NUDGE, WING_HULL, think, wingControls, wingGrowth } from '../src/sim/wing.js';
+import { ATTACKER_TIME, ELITE_WING_SHIELD, GUARD_REACH, MATE_ROAM, NUDGE, WING_HULL, think, wingControls, wingGrowth } from '../src/sim/wing.js';
+import { GUARD_TIME } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { statsFor } from '../src/sim/arsenal.js';
@@ -275,6 +276,16 @@ test("a mate the Bloom takes for good is lost: downed (burned) for the bank's su
   assert.equal(fused.name, `${w.mate.given} ${w.mate.family}`);
   assert.deepEqual(sim.pilotLog[w.mate.id].downed, { how: 'burned', by: 'other' });
   assert.equal(w.pilot, null, 'they fly as their pilot no more');
+  // a fusion shot at, and flying on, says nothing (squad voices)
+  sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, w.radius + 3, 0)), vel: new Vector3(0, -600, 0), damage: 50, owner: 'player', life: 0.1, radius: 0.6 });
+  const spot = w.flight.position.clone();
+  const after = run(sim, 0.5, () => {
+    w.flight.position.copy(spot);
+    w.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  });
+  assert.ok(typed(after, 'hit').some((h) => h.targetId === w.id), 'the fusion was hit');
+  assert.deepEqual(typed(after, 'callout'), [], 'no word from a fusion');
 
   const { sim: other } = sector(attack(1), matesOf(1));
   const { w: freed, rider } = ridden(other, LIMP_TIME + 0.5);
@@ -309,25 +320,61 @@ const thinkNow = (sim, w) => {
 };
 
 test("a mate flies their habit on the wing: a grudge outlasts the wing's memory, a hunter goes for your target, a wingmate keeps close", () => {
-  for (const [habit, doing] of [['grudge', 'attacker'], ['opener', 'hunt']]) {
+  for (const [habit, doing] of [['grudge', 'attacker'], ['stubborn', 'hunt']]) {
     const { sim, w } = habitual(habit);
     const e = foeAt(sim, w.flight.position, new Vector3(1, 0, 0), 300);
     Object.assign(w, { attacker: e.id, attackedAt: sim.time - 2 * ATTACKER_TIME });
     assert.equal(thinkNow(sim, w).doing, doing, habit);
   }
-  for (const [habit, picks] of [['hunter', 'target'], ['opener', 'near']]) {
+  for (const [habit, picks] of [['hunter', 'target'], ['stubborn', 'near']]) {
     const { sim, w } = habitual(habit);
     const p = w.flight.position, near = foeAt(sim, p, new Vector3(1, 0, 0), 100), target = foeAt(sim, p, new Vector3(-1, 0, 0), 100 / (NUDGE * 0.8));
     sim.player.target = target;
     assert.equal(thinkNow(sim, w).foe, picks === 'target' ? target : near, habit);
   }
-  for (const [habit, hunts] of [['wingmate', false], ['opener', true]]) {
+  for (const [habit, hunts] of [['wingmate', false], ['stubborn', true]]) {
     const { sim, w } = habitual(habit);
     const you = sim.player.flight.position, out = (w.temper.roam * (MATE_ROAM + 1)) / 2;
     w.flight.position.copy(you);
     const e = foeAt(sim, you, new Vector3(0, 1, 0), out);
     assert.equal(thinkNow(sim, w).foe, hunts ? e : null, habit);
   }
+});
+
+test("a guardian mate goes after whoever is shooting at you (within its roam of you), over their own attacker and a nearer enemy; with no one, the one closing on you", () => {
+  const scene = (habit) => {
+    const { sim, w } = habitual(habit);
+    const you = sim.player.flight.position;
+    w.flight.position.copy(you).add(new Vector3(0, 0, 200));
+    const near = foeAt(sim, w.flight.position, new Vector3(1, 0, 0), 60);
+    const theirs = foeAt(sim, w.flight.position, new Vector3(-1, 0, 0), 90);
+    const shooter = foeAt(sim, you, new Vector3(0, 1, 0), 250);
+    for (const e of [near, theirs, shooter]) e.flight.velocity.set(0, 0, 0); // none flies at you
+    Object.assign(w, { attacker: theirs.id, attackedAt: sim.time });
+    sim.hurtYou.by = shooter.id;
+    sim.hurtYou.at = sim.time - 1;
+    return { sim, w, you, near, theirs, shooter };
+  };
+  const plain = scene('stubborn');
+  assert.equal(thinkNow(plain.sim, plain.w).foe, plain.theirs, 'the set-up: a plain mate turns on their own attacker');
+  const g = scene('guardian');
+  assert.equal(thinkNow(g.sim, g.w).foe, g.shooter);
+  assert.equal(g.w.mind.doing, 'guard');
+  g.sim.hurtYou.at = g.sim.time - GUARD_TIME - 0.1;
+  assert.equal(thinkNow(g.sim, g.w).foe, g.theirs, 'a shot long ago is forgotten');
+  const far = scene('guardian'); // one shooting from past the mate's roam of you is out of its reach, as for a hunt
+  far.shooter.flight.position.copy(far.you).add(new Vector3(0, far.w.temper.roam + 50, 0));
+  assert.equal(thinkNow(far.sim, far.w).foe, far.theirs, 'out of its roam');
+  // No one has shot you, and no one shot the mate: the enemy closing on you, nearest you, over one nearer the mate.
+  const c = scene('guardian');
+  c.sim.hurtYou.by = -1;
+  c.w.attackedAt = -Infinity;
+  assert.equal(thinkNow(c.sim, c.w).foe, c.near, 'the set-up: nothing closes on you, so the nearest');
+  const closer = foeAt(c.sim, c.you, new Vector3(1, 0, 0), GUARD_REACH - 20);
+  closer.flight.velocity.set(-60, 0, 0); // coming at you
+  assert.equal(thinkNow(c.sim, c.w).foe, closer);
+  closer.flight.velocity.set(60, 0, 0); // going away
+  assert.equal(thinkNow(c.sim, c.w).foe, c.near);
 });
 
 test('a jinker mate weaves with an enemy on their tail; a mate of slow reflexes reconsiders less often', () => {
@@ -339,7 +386,7 @@ test('a jinker mate weaves with an enemy on their tail; a mate of slow reflexes 
     return wingControls(w, sim, DT).yaw;
   };
   assert.notEqual(yawOf('jinker'), yawOf('stubborn'));
-  const { sim, w } = habitual('opener', { reflexes: 0 });
+  const { sim, w } = habitual('stubborn', { reflexes: 0 });
   thinkNow(sim, w);
   assert.equal(w.mind.think, w.temper.repick * 2);
 });

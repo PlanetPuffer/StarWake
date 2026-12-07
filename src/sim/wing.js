@@ -6,7 +6,7 @@
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
-import { JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, avoidance, leadTarget, pickQuarry, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
+import { GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, avoidance, leadTarget, pickQuarry, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -31,6 +31,7 @@ export const CROWD = 1.25;            // an enemy another wingman is on counts a
 const RESCUE = 0.8;            // an enemy on a freighter (a distress call's, a convoy's) counts as this much as far
 export const LEASH = 300;             // past its roam plus this from you, a wingman drops its fight and comes back
 export const MATE_ROAM = 0.5;         // a wingmate squadron mate (see squadron.js) hunts within this share of its roam
+export const GUARD_REACH = 400;       // a guardian mate, with no one shooting at you, takes an enemy closing on you this near you
 export const SWITCH = 0.7;            // a hunting wingman changes enemy only for one this much nearer (its weighted distance)
 /** Temperament ranges: roam (how far from you it hunts), re-pick (how soon it reconsiders), linger (on a spot). */
 export const TEMPER = Object.freeze({ roam: [500, 1000], repick: [0.4, 1], linger: [3, 8] });
@@ -207,6 +208,27 @@ function attackerOf(w, sim) {
   return e && fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
 }
 
+/**
+ * The enemy guardian mate `w` (squadron.js) guards you from, while it may go for it (see huntable): the one that shot
+ * you within GUARD_TIME (the world's `hurtYou`) while within its roam of you, else the one nearest you within
+ * GUARD_REACH closing on you; else null.
+ */
+function guardOf(w, sim) {
+  const you = sim.player.flight.position, h = sim.hurtYou;
+  if (sim.time - h.at <= GUARD_TIME) {
+    const e = sim.enemies.find((x) => x.id === h.by);
+    if (e && huntable(w, e, sim) && e.flight.position.distanceTo(you) <= w.temper.roam) return e; // within its roam, as a hunt is
+  }
+  let best = null, bestD = GUARD_REACH;
+  for (const e of sim.enemies) {
+    if (!huntable(w, e, sim)) continue;
+    _b.copy(you).sub(e.flight.position);
+    const d = _b.length();
+    if (d < bestD && e.flight.velocity.dot(_b) > 0) [best, bestD] = [e, d]; // it flies at you
+  }
+  return best;
+}
+
 /** The enemy a hunting `w` goes for: the one weighed nearest, keeping its current one unless another is SWITCH × nearer. */
 function hunt(w, sim) {
   let best = null, bestD = Infinity;
@@ -234,8 +256,8 @@ function pickSpot(w, rng) {
 }
 
 /**
- * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first, then hunting,
- * then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort or a defend it guards the
+ * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian mate
+ * whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort or a defend it guards the
  * convoy or the station instead (see guardThink). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
@@ -265,11 +287,12 @@ export function think(w, sim, rng, dt) {
   if (m.think > 0) return;
   m.think = w.temper.repick * (w.pilot?.fly.repick ?? 1);
   const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
-  const attacker = leashed ? null : attackerOf(w, sim);
-  const foe = attacker ?? (leashed ? null : hunt(w, sim));
+  const guard = leashed || w.pilot?.habit !== 'guardian' ? null : guardOf(w, sim);
+  const attacker = leashed || guard ? null : attackerOf(w, sim);
+  const foe = guard ?? attacker ?? (leashed ? null : hunt(w, sim));
   if (foe) {
     if (foe !== m.foe) m.pass = 0;
-    m.doing = attacker ? 'attacker' : 'hunt';
+    m.doing = guard ? 'guard' : attacker ? 'attacker' : 'hunt';
     m.foe = foe;
     return;
   }
@@ -318,14 +341,17 @@ function guardThink(w, sim) {
   m.linger = Infinity;
 }
 
+/** Squadron mate `w` is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one. */
+export const nerveGone = (w) => !w.pilot.broke && w.pilot.habit !== 'stubborn' && w.dmg.hull < w.pilot.fly.breakAt * w.dmg.hullMax;
+
 /**
  * Squadron mate `w` (one with a `pilot`, see squadron.js) is breaking off hurt: below their nerve's `breakAt` of their
  * hull, once a sector (never a stubborn one), they fly back to your wing for PILOT_BREAK holding fire, as a rival
  * breaks off (see ai.js pilotControls). Runs their time down by `dt`.
  */
 function breaking(w, dt) {
-  const p = w.pilot, d = w.dmg;
-  if (!p.broke && p.habit !== 'stubborn' && d.hull < p.fly.breakAt * d.hullMax) {
+  const p = w.pilot;
+  if (nerveGone(w)) {
     p.broke = true;
     p.breakT = PILOT_BREAK;
   }

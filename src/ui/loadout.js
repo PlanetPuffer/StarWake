@@ -64,6 +64,9 @@ const SHOWN = {
   launchrider: [['duration', 'Rides', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Reach', round2]],
   wakewreck: [['duration', 'Fights', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Reach', round2], ['hull', 'Rises at', percent], ['recent', 'Wrecks within', seconds]],
   callshoal: [['count', 'Skimmers', round2], ...TIMED],
+  regrow: [['heal', 'Hull regrown', percent], ['cooldown', 'Cooldown', seconds]],
+  acidspit: [['damage', 'Damage', round2], ['burn', 'Burn', perSecond], ['burnTime', 'Burns for', seconds], ['reach', 'Reach', round2], ['cooldown', 'Cooldown', seconds]],
+  shed: [['duration', 'Husk lasts', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Husk draws within', round2], ['pull', 'Missiles turned within', round2]],
 };
 
 /**

@@ -11,7 +11,7 @@ import { wingOf } from './sectormix.js';
 
 /** Each habit (pilots.js HABITS) as a mate flies it on your wing (see wing.js), in words for their dossier. */
 export const MATE_HABITS = Object.freeze({
-  opener: 'Opens with their secondary',
+  guardian: 'Goes after whoever is shooting at you, above anyone else',
   grudge: 'Goes after whoever hurt them, however long ago',
   hunter: 'Goes for your target above anyone else',
   jinker: 'Jinks hard with an enemy on their tail',
