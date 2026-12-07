@@ -52,3 +52,28 @@ as they are.
 ## Not changed
 
 The War tab; what anything costs, unlocks or does; the bay's panel aboard your capital.
+
+## Built
+
+All three in one PR (they share the dock's drawing and styles), each its own commit.
+
+- **The side moved to the foot, not the head (my ruling).** The game's sound button floats at the window's top right,
+  over the dock's head, and covered Switch side there. In the foot it takes the place of the Rank readout, which said
+  the same title: swatches, side, title, standing toward the next rank, and Switch side between runs. The dialog closes
+  on Esc without closing the dock.
+- **Shop:** `hangar.js shopCategories`, `sideBadge`, `rankTrack`, `switchCards` over the existing card builders
+  (`hangarSections` kept: it is what each category draws from). Your side's category is absent unaligned and for a side
+  with no gear yet (the Bloom, until its gear PR). Rows: the chooser (name and the card's effect or blurb), the level as
+  pips only for an owned item (a locked one's button says why), the buy button. The pane tells the row chosen; the ship
+  sheet and mastery show only on Ships and Upgrades. Choosing a ship row views it, as its name did.
+- **The rank track (my ruling):** the side cards' ladder showed every rank's perks; the track keeps that, a dot a
+  button whose rank (perks, a waiting one said to be coming, unlocks) the pane tells.
+- **Loadout:** two columns; the side column is sticky. Each choice shows its numbers from `loadout.js row` (now
+  exported). No better or worse colouring: for many numbers lower is better (cooldowns, lock times), and a colour that
+  guessed wrong would mislead. "Get more in the Shop" opens the Shop on the category for the slot (between runs only).
+- **Encounters:** `dockmodel.js encounterRail`; the page buttons keep their class, data and focus behaviour.
+- **Narrow window (820 and under):** the rails become horizontal strips; the Shop's pane keeps the ship alone and the
+  detail hides (the rows carry their buttons); the Loadout's columns stack.
+- **Removed:** the side cards' ladder in the Shop, `dockmodel.js titleLine`, the ship name's own view button, the old
+  page bar's styles.
+
