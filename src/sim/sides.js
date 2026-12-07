@@ -9,7 +9,8 @@
 // In the sim (§2) every ship carries a side. Every side is hostile to every other and never to itself (`hostile`);
 // each side's fire deals its kind of damage (`fireKind`), and each leans the toughness of the roles it builds
 // (`leanRole`), keeping their total the same. Your ship, your wingmen and a distress call's freighter are on your
-// side, with your side's class under the shield (`classFor`).
+// side, with your side's class under the shield (`classFor`); your wingmen carry your refit's hull and shield too
+// (`wingRefit`).
 
 /**
  * The two navies at war, in the order they are offered: the sides whose war, named pilots, squadrons, capital ships,
@@ -72,6 +73,24 @@ export const SIDES = Object.freeze({
     refit: [['shield', 'mul', 0.9], ['flesh', 'set', BLOOM_FLESH], ['shieldEdge', 'mul', BLOOM_EDGE]],
   },
 });
+
+/**
+ * What `side`'s refit makes of a wingman of that side (the wing fixes, 2026-12-07): the hull and shield edits of its
+ * refit (`{ hull, shield }`, multipliers on the wing system's stats, as your ship's are on its own; 1 unaligned). Its
+ * other edits are your ship's alone: a wingman flies its ship's stock flight numbers and the wing's guns. The Bloom's
+ * wing is fused (world.js addWingman, fusion.js fuse: flesh over its hull, no shield), which is its refit on a
+ * wingman, so it takes none (no second flesh on the fusion's, no cut to a shield the fusion has not got).
+ */
+export function wingRefit(side) {
+  const out = { hull: 1, shield: 1 };
+  if (side === 'bloom' || !SIDES[side]) return out;
+  for (const [path, op, value] of SIDES[side].refit) {
+    if (!(path in out)) continue;
+    if (op !== 'mul') throw new Error(`a wingman takes a refit's ${path} as a multiplier, not ${op}`);
+    out[path] *= value;
+  }
+  return out;
+}
 
 /** The sides you never fly for, in the playable sides' words (`name`, `short`, `blurb`, `fights`, `counter`). */
 export const NPC_SIDES = Object.freeze({

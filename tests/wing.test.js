@@ -12,8 +12,6 @@ import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
 import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf } from './simkit.js';
 import { solidContact } from '../src/sim/boss.js';
-import { forwardOf } from '../src/sim/flight.js';
-import { LOW_CLEARANCE } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -46,10 +44,13 @@ test('with no wing, a surface\'s fliers pull up exactly as before', () => {
   // Re-pinned when the ground guns came to turn and fire only on their aim, so their spread draws fell elsewhere; and
   // when overlays came: this surface's crater field moves its first site's hive and guns, whose draws come before
   // the waves' on the sim's stream, so two of the fliers drawn are frigates. Re-pinned when a sector no one holds came
-  // to be the rogues' (territory, §3): the frigates, in the rogues' hulls, fly a little differently.
+  // to be the rogues' (territory, §3): the frigates, in the rogues' hulls, fly a little differently. Re-pinned when the
+  // pull-up came to keep a way out (the wing fixes, ai.js mustEscape): the second frigate, diving at you near the end,
+  // starts climbing out at 19.4 s, so it is a little higher at 20 s (run on, it bottoms out 31.7 over the ground at
+  // 23.8 s, where before it came to 28 at 20.7 s); the rest never come near enough the ground for it to act.
   assert.deepEqual(flying(sim), [
     ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['frigate', 334.47, 468.542, -629.094],
-    ['spore', 10.466, 285.257, -753.447], ['frigate', -17.065, 107.126, -476.413], ['spore', 99.109, 172.193, -660.693],
+    ['spore', 10.466, 285.257, -753.447], ['frigate', -17.181, 111.859, -476.29], ['spore', 99.109, 172.193, -660.693],
   ]);
 });
 
@@ -580,31 +581,7 @@ test('a wingman diving on an enemy low over a surface clears the ground, and lea
   for (const w of wing) assert.equal(w.dmg.hull, w.dmg.hullMax, `${w.callsign} hit the ground`);
 });
 
-test('a wingman flying your wing low over a surface keeps its clearance', () => {
-  // Seed 7 puts a spot in a slope beside you: it is lifted out (see spotPoint). The pull-up still misses steep rocky
-  // spires on other seeds, whatever the ship (docs/backlog.md, Ships, part 2): these are seeds it clears.
-  for (const seed of [6, 7, 10, 11]) {
-    const sim = createSim({ seed, surface: { biome: 'rocky' } });
-    sim.invincible = true;
-    const t = sim.terrain;
-    landed(sim.callWing());
-    let gap = Infinity;
-    const fwd = new Vector3(), ahead = new Vector3();
-    run(sim, 25, () => { // you hug the ground, 25 over it
-      const f = sim.player.flight;
-      forwardOf(f.quaternion, fwd).setY(0).normalize();
-      ahead.copy(f.position).addScaledVector(fwd, 120);
-      ahead.y = t.surfaceAt(ahead.x, ahead.z) + 25;
-      for (const w of sim.wing) {
-        if (w.mind.doing !== 'escort') continue;
-        const p = w.flight.position;
-        gap = Math.min(gap, p.y - t.surfaceAt(p.x, p.z) - w.radius);
-      }
-      return controls(sim, { aimDir: ahead.sub(f.position).normalize(), aimUp: new Vector3(0, 1, 0), throttle: 0.6 });
-    });
-    assert.ok(gap > LOW_CLEARANCE * 0.9, `seed ${seed}: it came within ${gap.toFixed(1)} of the ground`);
-  }
-});
+// A wingman flying your wing low over a surface keeps its clearance: tests/wingground.test.js, every ship, seeds 1 to 20.
 
 // ---- What the enemies attack ----
 

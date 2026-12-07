@@ -561,7 +561,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
 - **Front line.** The wing is drawn per card, 2–4 (`FRONT_WING`), and named on it; it arrives as the patrol did, on
   the first leg, through `wingArrival`, so it rolls for elites as a beacon's does (half as many, armed). Its wingmen
   are your wing as it stands *(ruling)*: your side's worn paint with azure lights and rim, your class under the shield, but
-  not your refit's hull and shield edits (the wing system's stats, unchanged). The attacker is drawn from your playable rivals
+  not your refit's hull and shield edits (the wing system's stats, unchanged; superseded by the wing fixes, 2026-12-07:
+  a wingman of your side now carries them, see the allies design). The attacker is drawn from your playable rivals
   (one today) and is the holder: the sector's boss, objectives and fenced ships fly for it. *(Ruling)* Waves are
   `1 + FRONT_BASE + FRONT_STEP × wing` times a solo sector's (`FRONT_BASE` = 0.06, `FRONT_STEP` = 0.03), and the
   field holds `FRONT_FIELD_BASE` = 1 more enemy over `MAX_ENEMIES` (8) and `FRONT_FIELD` = 1 more per wingman, so a
