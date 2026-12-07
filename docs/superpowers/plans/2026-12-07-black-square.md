@@ -36,7 +36,8 @@ own port, the frame read back from the composer's half-float buffer and from the
 - On this GPU `pow(x, 2.5)` of a negative `x` is NaN (`pow(x, 3.0)` and `pow(x, 2.0)` happen to come out finite).
 - The shield bubble's `abs(dot(normalize(vNormal), normalize(vView)))` does pass 1 in real renders of the bubble's own
   shaders: in 5 of 15,942 random views (512×384, one sample a pixel), one pixel each, where the bubble faces the camera
-  square on. At the game's 2048×1536 with 4× multisampling a view samples 64 times as densely. A GPU whose `normalize`
+  square on. The game's 2048×1536 shades about 16 times as many pixels a view (4× multisampling still shades once a
+  pixel), so about 16 times the chances. A GPU whose `normalize`
   overshoots further (Direct3D's approximate reciprocal square root, for one) passes 1 far more often: with the error
   exaggerated to 1e-5 the original shader made NaN in 20 of 100 views, the fixed one in none.
 - Not caught in play on this machine: about 12 missile hits on a shielded player (6 on the shield), and 300 to 1,400
@@ -70,3 +71,13 @@ own port, the frame read back from the composer's half-float buffer and from the
   growth's exact centre point.
 - Particle sizes near the camera are left alone: a big dark smoke puff in your face is a soft disc, not a square, and
   the GPU clamps its size (511 px here).
+- **Review (fresh opus subagent), what was fixed:** the branch conflicted with main's #210 (`BLOOM_THRESHOLD`): rebased,
+  `createBloom` uses it and the test compares against it. The scan's name lookup could pass a name declared twice, a
+  parameter or a reassigned one: a name now passes only when declared once in its file and assigned only there. A
+  clamp's bounds must both be literals, low at least 0 and no higher than high (`null >= 0` was true in JS). The scan
+  skips comments and walks subfolders. Each was seen failing in the scan's own-rules test first. The 64× density claim
+  became 16×; the checklist's frigates come from sector 3, not 5.
+- **Review, dismissed:** four `smoothstep` calls with their larger edge first (bodies.js, weather.js, camera.js) are
+  undefined by the letter of GLSL ES 3.00 but work as a reversed step everywhere and never have equal edges, so they
+  make no NaN; pre-existing and out of this fix's scope (backlog). A broad region of huge finite values could overflow
+  the half-float buffer to infinity after the bloom's composite; no shader comes within three orders of magnitude.

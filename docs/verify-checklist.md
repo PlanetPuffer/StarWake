@@ -386,7 +386,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Look and rendering
 
-- [ ] No black square when an enemy missile lands (the owner's report, 2026-12-07): from sector 5, or Shift+6 a few
+- [ ] No black square when an enemy missile lands (the owner's report, 2026-12-07): from sector 3, or Shift+6 a few
       times for missile frigates, let their missiles land on your shield and on your hull; no black square, the shield
       bubble flashes blue as before. Also glance at a planet's rim, a city's shield domes (L until a city biome), a danger
       zone's shell and the sea (L until a sea biome): their edge glow looks as before. Not reproducible on the M2 Pro it was built on, so a missing square there
