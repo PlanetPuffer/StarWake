@@ -142,7 +142,7 @@ here in the same PR that changes the queue.
    (creature expansion PR 5); the black square on missile hits; capital ships clearing planets and ships steering
    clear of a star's heat; HUD names (a named ship shows its name, not its kit; the left column's mates tidier; named
    enemies listed on the right with kit and health) also fixing the backlog's wrong line that mates do not fly in
-   fleet battles, built in PR #220; ground sites PR 1, readable targets.
+   fleet battles, built in PR #220; ground sites PR 1, readable targets, built in PR #221.
 2. **Boss odds** (`2026-12-07-boss-odds-design.md`; the owner's decisions of 2026-12-07): a boss in about half of
    ordinary sectors (`BOSS_ODDS = 0.5`, "for now"), the rest ending on a bigger final wave led by an elite, sized so
    every band holds; route cards say which sectors have a boss, and a boss sector keeps paying more. Planet sectors

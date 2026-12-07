@@ -1619,3 +1619,17 @@ it), and add new deferred findings here in the PR that defers them.
 - **The right roster's work each frame:** `foeRows` filters and sorts the enemies and builds chips and words for up to
   four cards every frame, as `rosterRows` already did for the wing. Cheap at these counts; a cache keyed on the
   enemies' ids would remove it if the frame probe ever shows it.
+
+## Ground sites PR 1 (readable targets), from its review
+
+- **Effects sized by the hit radius.** A required ground target's `radius` is 1.15/0.9 of its drawn one (its hit
+  area), so what is sized or placed by `radius` sits about 28% past its drawn hull: its death blast and shockwave
+  (`explode` size), its shield flash bubble, `burning` puffs, the acid spit's hit point, a hive's or egg sac's spore
+  vent (`ventOf`), a spitter's glob launch point, its breach-mark ring. Cosmetic; sizing them by `plan.radius` would
+  fix it.
+- **Wreck chunks through a stand.** A target shot off a district's stand drops its chunks to `terrain.surfaceAt`, so
+  they fall through the stand to the street (render/actors.js wreckage). Landing them on the stand's top needs the
+  wreckage to know the stands.
+- **A generator's guard near another dome.** The guard steps 42 out from its generator, away from its own dome, but
+  only the generator is kept clear of the other domes: over 1200 plans the nearest guard centre came within 6.1 of a
+  neighbouring dome's edge (12.2 on main). Cosmetic; checking the guard's spot against the domes would fix it.

@@ -21,7 +21,8 @@ import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from '
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, livingGround, planSites, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, livingGround, planSites, structureSpheres } from '../gen/sites.js';
+import { spheresOf } from '../gen/formations.js';
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
@@ -463,6 +464,9 @@ const LAVA_DPS = 60;           // touching lava burns this per second on top
 const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
 const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
 const GROUND_SINK = 0.4;       // a ground target's base sits this far into the ground, so a slope shows no gap under it
+/** A surface's required ground target is hit out to this share of its drawn radius, a little past its look (see spawnGround). */
+export const TARGET_HIT = 1.15;
+const STAND_SINK = 1;          // a district's stand's foot sits this far under the levelled ground, as a building's does
 const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
 const TARGET_CLEAR = 500;      // …at least this far from the start…
 const TARGET_SPREAD = 350;     // …and from each other…
@@ -755,6 +759,7 @@ export function createSim({
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
+      required: false, // a surface's required target as its plan stands it: grown, hit past its look, a beacon on it (see spawnGround)
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
       well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
       zone: null, // a danger zone it carries (see zones.js), likewise
@@ -953,6 +958,7 @@ export function createSim({
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
@@ -1177,20 +1183,27 @@ export function createSim({
     },
     /**
      * A ground target of `role` standing on the surface at (x, z), its up along the ground's normal and its heading
-     * from its look, held there; with `objective` (the default) the surface's objective counts it. Ground targets do
-     * not count toward MAX_ENEMIES. Null off a surface.
+     * from its look, held there; with `objective` (the default) the surface's objective counts it. `required`, as a
+     * surface's plan stands its required targets, it stands TARGET_GROW its role's size (a city's share in a city) and
+     * is hit out to TARGET_HIT of what is drawn (its radius, which every hit test reads, past its plan's). On a `floor`
+     * (a district's stand's top) it stands upright at that height. Ground targets do not count toward MAX_ENEMIES.
+     * Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, floor = null } = {}) {
       if (!terrain) return null;
-      const up = terrain.normalAt(x, z, new Vector3());
+      const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
         .multiply(new Quaternion().setFromUnitVectors(UP, up));
-      const e = addEnemy(role, new Vector3(x, terrain.surfaceAt(x, z), z), heading, look, { fenced: true }); // a ground site fights only you
+      const grow = required ? TARGET_GROW[terrain.plan.biome === 'city' ? 'city' : 'ground'] : 1;
+      const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
+      const e = addEnemy(role, at, heading, look, { fenced: true, grow }); // a ground site fights only you
+      if (required) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
       e.flight.throttle = 0;
       e.grounded = true;
       e.objective = objective;
+      e.required = required;
       e.up = up;
       return e;
     },
@@ -1583,7 +1596,7 @@ export function createSim({
    */
   function placeGround(r) {
     for (const site of sites) sim.clearings.push({ x: site.x, z: site.z, r: PAD_RADIUS + PAD_RIM });
-    const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff))));
+    const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff), { required: true })));
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
     targets.push(...placeDistricts(r));
     placeStructures();
@@ -1603,17 +1616,21 @@ export function createSim({
   }
 
   /**
-   * A city's districts: each district's target and its generator, both required (returned), the optional guards
-   * under the dome and by the generator, and the dome itself (`sim.domes`), standing while its generator does. The
-   * buildings keep out of each dome and each generator's plaza.
+   * A city's districts: each district's target on its stand (`sim.stands`, solid as a building) and its generator,
+   * both required (returned), the optional guards under the dome and by the generator, and the dome itself
+   * (`sim.domes`), standing while its generator does. The buildings keep out of each dome and each generator's plaza.
    */
   function placeDistricts(r) {
     const required = [];
     for (const d of districts) {
       sim.clearings.push({ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA });
-      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff)));
+      const stand = { ...d.stand, y: terrain.surfaceAt(d.stand.x, d.stand.z) - STAND_SINK };
+      stand.spheres = spheresOf(stand);
+      sim.stands.push(stand);
+      for (const sp of stand.spheres) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
+      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.top }));
       for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
-      const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff));
+      const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff), { required: true });
       required.push(generator);
       const g = d.generator.guard;
       if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
@@ -3342,7 +3359,7 @@ export function createSim({
    * overgrown, flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
    * (`body`, overgrown again) and paint (`paint`; null: its host's build's, from its look).
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng } = {}) {
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1 } = {}) {
     const side = isCreature(role) || host ? 'bloom' : ownSide(role) ?? given ?? raiders;
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const stats = { ...ROLE_STATS[role], ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, ROLE_STATS[role])) };
@@ -3353,7 +3370,7 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role));
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role, null, null, grow));
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
     const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, factionOf(role, isCreature(role)), role));
     if (stats.disguised) palette.rock = plan.material;

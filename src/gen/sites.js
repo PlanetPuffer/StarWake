@@ -9,8 +9,8 @@ import { CHAIN_COVER, chainSteps } from './geom.js';
 
 export const PAD_RADIUS = 100; // a site's pad is level out to here…
 export const PAD_RIM = 45;     // …and blends back to the ground over this past it
-const FIELD = 1400;            // sites stand within this of the centre, with every target this far from the start…
-const SITE_START_CLEAR = 500;
+const FIELD = 1400;            // sites stand within this of the centre, each centre this far from the start (every
+const SITE_START_CLEAR = 540;  // target at least 488, this less TARGET_REACH: it held when the targets spread wider)…
 // …and SPREAD from each other, on dry ground whose height varies at most RELIEF under the pad: the gentlest and most
 // spread first, the next tier only where the ground has too few spots for the last (an ocean's hilly islands), and
 // last, SHALLOWS, a pad built out from a shore over the shallows, raised to DRY over the liquid…
@@ -20,8 +20,14 @@ const TIERS = [
 ];
 const DRY = 3;                 // …with the pad at least this over any liquid
 const GRID = 50;               // candidate sites are drawn from a grid this fine, each moved within its cell
+/**
+ * A surface's required targets stand this many times their role's size (see sim/world.js spawnGround), so they read
+ * at a distance and from attack height: on open ground, and most of all in a city, where they stand among buildings.
+ * Its optional guards, pieces and cover stand as they are.
+ */
+export const TARGET_GROW = Object.freeze({ ground: 1.6, city: 2 });
 const PER_SITE = 3;            // a site holds at most this many targets…
-const TARGET_GAP = 40;         // …which stand this far apart, side by side across its approach (two hives clear),
+export const TARGET_GAP = 52;  // …which stand this far apart, side by side across its approach (two grown hives clear),
 const TARGET_REACH = ((PER_SITE - 1) / 2) * TARGET_GAP; // the outermost this far from the site's centre,
 const TARGET_OPEN = 40;        // and nothing else stands within this of any of them
 const RING_IN = 65;            // a piece stands with its edge between this far from the centre…
@@ -123,7 +129,7 @@ function findSpots(terrain, r, count, start) {
     const j = r.int(0, i);
     [cells[i], cells[j]] = [cells[j], cells[i]];
   }
-  const clear = SITE_START_CLEAR + TARGET_REACH; // so every target clears the start
+  const clear = SITE_START_CLEAR;
   const open = cells.filter(([x, z]) => Math.hypot(x, z) <= FIELD && Math.hypot(x - start.x, z - start.z) >= clear);
   // Each cell's ground, sampled once for every tier: coarsely, and finely where the coarse samples pass. The coarse
   // ones are among the fine, so a cell they turn down the fine would too.

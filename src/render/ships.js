@@ -37,6 +37,22 @@ const RIM_PULSE = 0.8;             // the rim pulses up to this much over its ow
 const RIM_RATE = 0.6;              // …this many times a second
 const FLICKER_RATE = 7;            // a flickering rim drops out this many times a second…
 const FLICKER_LOW = 0.2;           // …to this share of its own
+// A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
+// slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).
+export const BEACON_COLOR = 0xff5547;
+const BEACON_EVERY = 1.8;          // one slow pulse this often (s)…
+const BEACON_LOW = 0.35;           // …from this share of its brightness to all of it
+const BEACON_SIZE = 2.2;           // its glow across, as a share of the target's radius…
+const BEACON_LIFT = 0.15;          // …standing this share of it over the target's top
+const BEACON_GLOW = 1.3;           // its colour's HDR lift: enough to catch the bloom, not so much its core burns white
+
+/** Whether `ship` wears a beacon: a surface's required ground target as its plan stands it (see sim/world.js spawnGround). */
+export const wearsBeacon = (ship) => ship.required === true;
+
+/** A beacon's brightness at `time` (s): a slow, smooth pulse from BEACON_LOW to 1 every BEACON_EVERY. */
+export function beaconPulse(time) {
+  return BEACON_LOW + (1 - BEACON_LOW) * (0.5 - 0.5 * Math.cos((time / BEACON_EVERY) * Math.PI * 2));
+}
 
 /**
  * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
@@ -312,9 +328,10 @@ export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0
 
 /**
  * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
- * `userData.setElite`.
+ * `userData.setElite`, and a `beacon` (a surface's required ground target) its beacon over its top, driven by
+ * `userData.setBeacon`.
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff } = {}) {
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = false } = {}) {
   const group = new THREE.Group();
   const materials = materialsFor(palette);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
@@ -396,6 +413,17 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
     group.add(sprite);
     return sprite;
   }) : [];
+  let beacon = null;
+  if (lit) {
+    beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: new THREE.Color(BEACON_COLOR).multiplyScalar(BEACON_GLOW),
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // seen through the haze, far off
+    }));
+    beacon.name = 'beacon';
+    beacon.position.set(0, new THREE.Box3().setFromObject(group).max.y + plan.radius * BEACON_LIFT, 0); // over its drawn top
+    beacon.scale.setScalar(plan.radius * BEACON_SIZE);
+    group.add(beacon);
+  }
   const rims = Object.values(materials).filter((m) => m.userData.rimBase);
 
   const engineSize = plan.radius * 0.38;
@@ -463,6 +491,13 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
         : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
       for (const m of rims) m.userData.rim.value.copy(m.userData.rimBase).multiplyScalar(k);
     },
+    /** A required ground target's beacon at `time` (s): its slow pulse (see beaconPulse), brightness and size. */
+    setBeacon(time) {
+      if (!beacon) return;
+      const k = beaconPulse(time);
+      beacon.material.opacity = k;
+      beacon.scale.setScalar(plan.radius * BEACON_SIZE * (0.85 + 0.15 * k));
+    },
     /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
     setCloak(opacity) {
       const see = opacity < 1;
@@ -486,6 +521,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
         flame.material.dispose();
       }
       for (const s of strobes) s.material.dispose();
+      beacon?.material.dispose();
     },
   };
   group.userData.setEngines(0.5, 0);

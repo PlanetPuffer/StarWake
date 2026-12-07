@@ -60,3 +60,36 @@ test('the same seed gives the same districts; another seed differs', () => {
   assert.deepEqual(plan(5, 8), plan(5, 8));
   assert.notDeepEqual(plan(5, 8), plan(6, 8));
 });
+
+test("each district's target stands on a roof, a raised plaza or a tower top inside its dome and its pad, its guards clear of it", () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    for (const d of plan(seed, 11)) {
+      const s = d.stand, where = `seed ${seed}: a ${s.kind}`;
+      kinds.add(s.kind);
+      assert.ok(['roof', 'plaza', 'tower'].includes(s.kind), where);
+      assert.equal(s.shape, s.kind === 'tower' ? 'tower' : 'block', where);
+      assert.ok(flat(s, d) === 0 && flat(d.target, s) === 0, `${where} off its district's centre`);
+      assert.ok(s.reach > 0 && s.reach + 10 <= d.pad.radius, `${where} past its pad`);
+      assert.ok(s.height >= 28 && s.height <= 95, `${where} ${s.height.toFixed(0)} high`);
+      assert.ok(s.height + 40 < d.dome, `${where} through its dome`);
+      assert.equal(s.top, s.shape === 'tower' ? s.height - 2.5 : s.height, `${where}: its target's seat`);
+      if (s.shape === 'tower') {
+        assert.ok(s.tiers.every(([r, th]) => th >= r), `${where}: a tier shorter than it is wide`);
+        assert.ok(s.tiers.at(-1)[0] >= 20, `${where}: its top too small to stand a target on`);
+        assert.ok(Math.abs(s.tiers.reduce((h, [, th]) => h + th, 0) - s.height) < 1e-9, where);
+      } else assert.ok(s.depth >= 40 && s.size >= s.depth / 2 && s.height >= s.depth / 2, `${where}: its roof too small, or its spheres past its top`);
+      for (const g of d.guards) assert.ok(flat(g, s) >= s.reach + 14, `${where}: a guard in it`);
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['plaza', 'roof', 'tower']);
+});
+
+test('the stands leave the districts where they stood: their domes, targets and generators as before them', () => {
+  // Pinned from main before the stands (the ground sites design, §1): [x, z, dome, target, generator x, z].
+  const at = plan(5, 11).map((d) => [Math.round(d.x), Math.round(d.z), Math.round(d.dome), d.target.role, Math.round(d.generator.x), Math.round(d.generator.z)]);
+  assert.deepEqual(at, [
+    [-693, -1001, 168, 'beamtower', -946, -982], [432, 621, 163, 'battery', 669, 562], [825, 170, 237, 'flak', 1098, 68],
+    [661, 1450, 241, 'battery', 955, 1452], [-1125, 1049, 212, 'battery', -1420, 1070],
+  ]);
+});

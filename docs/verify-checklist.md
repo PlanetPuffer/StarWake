@@ -434,6 +434,18 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       zone's shell and the sea (L until a sea biome): their edge glow looks as before. Not reproducible on the M2 Pro it was built on, so a missing square there
       proves less than one on the machine that showed it.
 
+## Ground sites PR 1 (readable targets)
+
+- [ ] Start a run, `I`, `N` to sector 5, `L` to a surface and `L` again to cycle: on open ground a site's required
+  targets stand about 1.6× their old size with a slow red beacon on top; its optional flak and other guards, the
+  tanks, silos and walls have none. Fly at it from about 100 up: the targets read from a distance, and a shot that
+  looks on one lands.
+- [ ] Cycle to a city (sector 5 or later): each dome's target stands on a roof, a raised plaza or a tower top, with
+  its beacon; the dome still covers it; the generator outside is twice its old size with a beacon. Flying into a
+  stand once its dome is down crashes into it as into any building.
+- [ ] The beacons look like a soft glow, not a hard dot, and stay red over the bright desert and the white ice (the
+  dish generator's sits over its own purple core and reads fainter there).
+
 ## Decisions recorded 2026-11-27 (no check needed)
 
 - Key labels stay as a US keyboard layout.
