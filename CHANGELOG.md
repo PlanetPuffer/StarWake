@@ -8,6 +8,12 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The alien world looks like itself.** Its veins are thin, faint aqua
+  lines running in stretches through the ground, breathing slowly as
+  before, instead of a bright white-aqua mesh over every face: the violet
+  flesh and deep green growth now read first. Its sky and haze are a dusky
+  violet or deep green rather than grey, and the haze is thinner, so its
+  stalk groves and far ridges show at distance. No other ground changes.
 - **Your wingmen wear your side's refit.** Flying for the Compact your
   wingmen (the beacon's, a front line's, your squadron and your capital's
   allies) carry its +15% shield and −10% hull, for the Hegemony its +10%

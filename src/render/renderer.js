@@ -9,6 +9,9 @@ import { createGpuTimer } from './gputimer.js';
 /** The view's near plane: with a 24-bit depth buffer, it sets how far apart two surfaces must be to tell which is in front (see capital.js LAYER). */
 export const VIEW_NEAR = 0.5;
 
+/** The bloom's luminance threshold: light above it glows over its surroundings (see UnrealBloomPass). */
+export const BLOOM_THRESHOLD = 0.72;
+
 export function computePixelRatio(dpr, quality) {
   return quality === 'low' ? 1 : Math.min(dpr, 2);
 }
@@ -27,7 +30,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   // The canvas's own antialiasing does not reach the composer's offscreen buffers, so they multisample themselves.
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.72);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, BLOOM_THRESHOLD);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 

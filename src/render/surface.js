@@ -22,6 +22,12 @@ const CLOUD_SPREAD = SURFACE.half * 1.2; // clouds fill a square this far out ea
 const WIND_SPEED = 6;
 const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
 
+// Per biome where it differs from SURFACE.fog, where the fog starts: the alien world's thinner haze lets its stalk
+// groves show at distance. It closes where every biome's does, where the chunks end (VIEW).
+const FOG_NEAR = { alien: 800 };
+/** The surface fog's [near, far] for `biome`. */
+export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], SURFACE.fog[1]];
+
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
 const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30], alien: [-34, 66] };
 const LAVA = 0xff5a1a;
@@ -142,7 +148,7 @@ export function createSurfaceWorld(sim, root, scene) {
   const sunColor = new THREE.Color(sim.plan.star.color).lerp(new THREE.Color(0xffffff), 0.5); // the air pales the star's colour
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - plan.sunElevation, plan.sunAzimuth);
 
-  scene.fog = new THREE.Fog(horizon, SURFACE.fog[0], SURFACE.fog[1]);
+  scene.fog = new THREE.Fog(horizon, ...surfaceFog(plan.biome));
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(SKY_RADIUS, 32, 16),

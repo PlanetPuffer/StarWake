@@ -33,6 +33,34 @@ The fix *(My call)*:
 - The builder checks it in a browser before and after, with screenshots in the PR, at default quality and on the
   Hive-ark's colours so the two match.
 
+### Built: the look fix (PR 1)
+
+Built 2026-12-07 on `alien-look`. Seen in the browser before and after (debug key L, High quality, seed 2231911459
+for the same ground both times, and seeds 1000 and 1002 for the other two skies): `docs/mockups/alien-look/`.
+
+- **The veins** (`render/grounddetail.js`, the alien entry's `crust`): scale 34 → 56, width 0.035 → 0.015, glow 1.3 →
+  0.35, the breath's `pulse 0.35` kept, colour kept. Measured by a JS mirror of the shader's vein term over rolling
+  ground (`tests/grounddetail.test.js`): they cover about 1.9% of the ground near the camera (was 7.5%), add about 7%
+  of the light they did, and the light a vein's heart adds at the breath's peak is 0.39 luminance (was 1.44): with the dark ground under it
+  (darkened further under a vein) well under the bloom's threshold (0.72, now `renderer.js BLOOM_THRESHOLD`; the test
+  holds the vein's own light under 0.6 of it), so a vein glows but never blooms white.
+- **Sparser** *(ruling)*: a new optional crust part, `gaps` (0.5 for the alien world): over the low stretches of a
+  broad noise five vein scales across the veins thin out to nothing, so they run in stretches. It is gated by its
+  uniform as the breath is: lava's cracks run no new noise, and lava's crust entry and uniforms are pinned by a test.
+  Its cost was measured in the browser by toggling it on the live alien surface: no difference within noise
+  (about 8.6 ms a frame either way, sim step included, at 2048×1536).
+- **The sky and fog** (`gen/terrain.js` alien skies, `render/surface.js surfaceFog`) *(ruling on the colours)*: the
+  three skies are now violet over violet (`0x221a46` / `0x7e5a9a`), deep green over green (`0x183622` / `0x4e8a6c`) and
+  deep green over violet (`0x183428` / `0x7e5c9c`): each horizon, the fog's colour, at HSL saturation 0.26 to 0.28 (was
+  0.09 to 0.14). Still three, so the seed's draw is unchanged. The fog starts at 800 on the alien world (450
+  elsewhere) and closes at 1600 as everywhere, where the chunks stream to: at 1000 off a grove is 16% fogged (three's fog is a
+  smoothstep from start to end; was 47%). The fog thickens over 800 units rather than 1150, so its far edge is a
+  little firmer (on the verify checklist). The zenith colour also tints the hemisphere light (`surface.js`), so the
+  ground, props and ruins are lit a touch violet or green from above rather than blue.
+- Not changed *(ruling)*: the planet seen from space (`render/bodies.js`), the spores, and the ruins' overgrowth; the
+  brief was the surface's veins and sky. The spec's "on the Hive-ark's colours so the two match" cannot be checked
+  yet: the Hive-ark is not built, so its PR should match these veins (glow 0.35, the same aqua).
+
 ## 2. A Bloom pilot's descent
 
 ### Where
