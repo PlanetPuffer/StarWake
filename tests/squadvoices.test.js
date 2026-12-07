@@ -27,9 +27,9 @@ function matesOf(n, { habit, traits } = {}) {
   return squadronFor(c, 'compact', rankPerks(9)).map((m) => ({ ...m, habit: habit ?? m.habit, traits: { ...m.traits, ...traits } }));
 }
 
-/** A Compact squadron attack of `places` flown with `mates`, invincible, the wing landed and the enemies cleared. */
-function sector(places, mates, seed = 7) {
-  const run0 = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 5, planet: false, twist: null, ...attack(places) };
+/** A Compact squadron attack of `places` flown with `mates` (or the sector `held`), invincible, the wing landed. */
+function sector(places, mates, seed = 7, held = attack(places)) {
+  const run0 = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 5, planet: false, twist: null, ...held };
   const sim = createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) });
   sim.invincible = true;
   landed(sim.wing);
@@ -101,6 +101,15 @@ test('a mate hit hard says so; one of little nerve breaks off instead, says so, 
   const shaky = hit(0);
   assert.deepEqual(shaky.said, ['break'], 'under their break point too: breaking off says it');
   assert.deepEqual(callouts(step(shaky.sim, PILOT_BREAK + 0.5)).map((c) => c.what), ['back']);
+  // On a convoy a mate guards it and never breaks off (wing.js guardThink): hit hard is what they say.
+  const escort = sector(2, matesOf(1, { traits: { nerve: 0 } }), 7, { territory: HEGEMONY_SPACE, mix: Object.freeze({ kind: 'escort', wing: 2 }) });
+  step(escort);
+  const [w] = escort.wing;
+  fresh(escort);
+  w.dmg.hull = w.dmg.hullMax * 0.52;
+  w.flight.position.y += 300; // clear of the convoy, so the shot finds them
+  shoot(escort, w, w.dmg.hullMax * 0.04, 'enemy');
+  assert.deepEqual(callouts(step(escort)).map((c) => c.what), ['hurt']);
 });
 
 test('a mate down is said by another; a grudge-holder hit says so; a guardian turning on the one shooting at you says so', () => {

@@ -93,7 +93,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, dockControls, foeOf, huntable, nerveGone, planWing, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, dockControls, foeOf, homeOf, huntable, nerveGone, planWing, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { HURT_SHARE, createRadio } from './radio.js';
@@ -3597,9 +3597,10 @@ export function createSim({
       return;
     }
     if (ship.wing) {
-      if (!ship.fusion) emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...mateDown(ship) }); // a taken one too: lost, and it pays nothing
-      if (ship.mate) callout('down', sim.radio.pick(voices()), { who: ship.callsign }); // said by another
-      else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
+      if (!ship.fusion) {
+        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...mateDown(ship) }); // a taken one too: lost, and it pays nothing
+        if (ship.mate) callout('down', sim.radio.pick(voices()), { who: ship.callsign }); // said by another
+      } else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
         sim.kills++;
         scoreKill(ship);
       } else if (by === 'wing') scoreWingKill(ship);
@@ -4683,12 +4684,13 @@ export function createSim({
 
   /**
    * Squadron mate `w` took a hit from `source` that left their hull at what it is from `hullWas`: under HURT_SHARE of it
-   * they say they are hit hard, unless it broke their nerve (breaking off says it: see mateMoves); a grudge-holder hit
-   * by an enemy that is not their grudge already says they have a new one.
+   * they say they are hit hard, unless it broke their nerve (breaking off says it: see mateMoves; never on a convoy or a
+   * station, which they guard to the end: see wing.js think); a grudge-holder hit by an enemy that is not their grudge
+   * already says they have a new one.
    */
   function mateHit(w, hullWas, source) {
-    const d = w.dmg, under = HURT_SHARE * d.hullMax;
-    if (hullWas >= under && d.hull < under && !nerveGone(w)) callout('hurt', w);
+    const d = w.dmg, under = HURT_SHARE * d.hullMax, breaks = nerveGone(w) && homeOf(sim) === player;
+    if (hullWas >= under && d.hull < under && !breaks) callout('hurt', w);
     if (w.pilot.habit === 'grudge' && source >= 0 && source !== w.attacker && sim.enemies.some((e) => e.id === source)) callout('grudge', w);
   }
 

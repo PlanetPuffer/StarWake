@@ -44,4 +44,81 @@ new habit, "guardian", goes after whoever is shooting at you.
 
 ## Built
 
-(Filled in as built.)
+One PR (`squad-voices`). Rulings are the builder's unless marked as the owner's.
+
+### The guardian (`src/sim/pilots.js`, `squadron.js`, `wing.js`, `ai.js`, the world)
+
+- `HABITS.guardian` takes the opener's place (first) and its roles (dart, strafer, gunboat, minelayer, rammer,
+  shielder), so a seed draws the very same roster, the old openers now guardians (pinned in tests/pilots.test.js with
+  campaign seed 11's rosters as `main` drew them). Words: "Goes for whoever is hurting a wingmate"; on your wing
+  (`MATE_HABITS`): "Goes after whoever is shooting at you, above anyone else".
+- **Migration:** `mergePilot` reads a saved `opener` as `guardian` (so `mergeWar` and `mergeRoster` do), the pilot
+  otherwise untouched. A run is never saved mid-flight, so no in-flight mate carries the old name.
+- **The world remembers who is shooting:** `sim.hurtYou` (`{ by, at }`: the ship that last shot you, set for every
+  enemy shot that reaches you, through a shield, an invincible pilot's or a blink's too: it is who is shooting at you,
+  not what it took) and `sim.hurtSide[side]` (`{ by, of, at }`: the ship that last hurt one of a side's ships, and
+  which). Neither draws anything.
+- **On your wing** (`wing.js think`, `guardOf`): every re-pick a guardian mate's foe is the enemy that shot you within
+  `GUARD_TIME` (4 s), else the enemy nearest you within `GUARD_REACH` (400) flying at you (its velocity toward you),
+  above their own attacker and their hunt (`mind.doing` `'guard'`). It respects the wing's rules: never a ship it may
+  not take (`huntable`: an ace or a courier only as your target or its own attacker), and the leash still brings it
+  home. Tried and dropped: keeping the one it guards you from while it stays near you (a sticky guardian) cost an
+  all-guardian veteran squadron 8% of its fire against 5% for the plain rule. In an escort or a defend a mate guards
+  the charge as before (wing.js `guardThink`): there the guardian is any mate.
+- **A guardian rival** (`ai.js`): comes to a wingmate's aid. The roles that take a quarry go for whoever last hurt a
+  ship of their side other than them within `GUARD_TIME` (`pickQuarry`, as the grudge does, before anything else); a
+  guardian shield drone shelters that wingmate (`shelterOf`) over the crowd it would pick; a guardian minelayer lays
+  its line across that attacker's path (`layLine`), else yours. One hurt themselves is the grudge's business, not the
+  guardian's.
+- **The opener's free first secondary is gone** (the world's `kitFree`, and the pilot's `opened`): a guardian rival
+  waits on the elites' shared gap as any pilot does.
+
+### Callouts (`src/sim/radio.js`, the world's `callout`, the HUD's comms feed)
+
+- **The radio** (`createRadio`, pure, on `createRng(seed).fork('radio')`, drawn only when a line is about to be
+  spoken): `say({ what, by, who, foe }, time)` gives `{ what, id, name, text }` or null. `name` is the speaker's
+  callsign as a name (KITE → Kite).
+- **The moments** (`CALLS`, priority 1 to 3): `arrive` (a mate warps in or launches from your capital), `relaunch`
+  (out of the bay again), `kill` (at odds 0.4: most kills go unsaid), `save` (2: a kill of the enemy that shot you
+  within `GUARD_TIME`), `rival` (2: a kill of a named rival pilot, by name), `guard` (a guardian turning on the one
+  shooting at you), `grudge` (a grudge-holder hit by an enemy that is not already their grudge), `hurt` (a hit taking
+  their hull under `HURT_SHARE`, half; not when that hit breaks their nerve: the break says it), `break` (2: breaking
+  off on their nerve), `back` (coming back), `down` (3: a mate shot down, said by another live mate, drawn), `clear`
+  (2: the sector's last enemy down, by a live mate, drawn; not an objective's end, which may leave enemies flying).
+- **The pools** (`LINES`): two to four short lines (40 characters at most) per moment and pool: `base`, a habit's
+  own where it has one, `bold` (aggression 0.65 or more) and `shaky` (nerve 0.35 or less, shaky first). A mate speaks
+  their habit's pool where it has one, else their temper's, else the base, and never the same line twice running.
+  The owner's three lines are there word for word.
+- **The gaps:** `RADIO_GAP` 3.5 s between any two lines, `PILOT_GAP` 10 s between one pilot's; a weightier line
+  (higher priority than the last, and than the pilot's last) cuts in after `CUT_GAP` 1 s; coming back answers
+  breaking off, so the pilot's gap does not hold it; a downing is always heard. A line that cannot be said now is
+  dropped, never queued: a stale callout is worse than none. In a 150 s squadron sector of four mates, about one line
+  every ten seconds.
+- **Who speaks:** named squadron mates only, alive and flying for you (none turned by a rider; a mate with a rider on
+  them never speaks for the wing). **Anonymous wingmen say nothing** (the HUD's message already says one is down).
+- **Pure presentation:** the world tells the radio what happened (seatMate, hurt, the wing's step after `think`,
+  destroy, payClear) and emits its line; nothing in the fight reads it. Tested: a sector flown with the radio and with
+  it silenced ends identically, and the same seed says the same lines.
+- **The HUD's comms feed** (`hud.callout`, `hearCallout`, `ageComms`): its own element atop the left column, over the
+  roster (CSS `order: -2`), `COMMS_LINES` 3 lines at most, newest last, each `COMMS_TIME` 6 s, fading over its last
+  `COMMS_FADE` 1 s; "Kite: got the one on your six", the name in the ally blue, the line in mono 11 px; the column's
+  width (`min(300px, 40vw)`, so 300 px at 800 wide), wrapping; on a window under 560 tall, two lines. Shown only in
+  flight. `main.js` routes `callout` to it and never to the message slot. `aria-live="polite"`.
+- **No radio blip** (the owner's option, declined): every short tone the game has already means something in a fight
+  (a lock, a paint, a missile warning); a new sound is left for later (backlog).
+
+### The squadron's sizing
+
+- Measured in the sim as `MATE_FIRE` was (a squadron attack of three, both playable sides, sectors 4, 8 and 12, the
+  wave phase of 90 s, the pilot invincible and holding still), 20 seeds, the damage the enemies take a second, paired
+  seed by seed:
+  - **as the fresh rosters draw them** (each mate their own habit, the guardians as the opener before: the mix
+    `MATE_FIRE` was measured on): rookie +3.0% ± 1.2%, regular +0.2% ± 1.5%, veteran +1.0% ± 1.5% (one standard
+    error). `MATE_FIRE` stands: only a guardian changed, and about one mate in ten is one.
+  - the bands (tests/curvesquad-*.test.js and warsquad.test.js), run once with a rookie mate's fire 3% up (0.948):
+    every one holds, the closest unchanged (the Compact's gunned 0.904 against 0.9). Run as committed, untouched.
+  - **a squadron all of guardians**: rookie +1.8%, regular +3.0% ± 2.2%, veteran −5.4% ± 2.3% (a guardian keeps near
+    you, off the fight's thick). The model has no habits, as before (a wingmate's narrower roam is no more in it):
+    an all-wingmate veteran squadron, measured the same way, lands 20.2% ± 2.4% less. With every veteran mate's fire 5.4% down, one squadron band would cross: the Compact's sector 12
+    kill time with the beam carbine as a Sergeant, two places, a veteran and a rookie (2.001 against 2.0; it already
+    sat at 1.999). Recorded for the owner (docs/backlog.md); no band was loosened and no number changed.

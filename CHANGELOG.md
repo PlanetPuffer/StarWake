@@ -25,6 +25,27 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Your squadron talks.** Your named squadron mates call out on the radio
+  as they fly: as they launch ("Kite: on your wing"), on a kill ("Wren: got
+  the one on your six" when it was the one shooting at you, a rival pilot by
+  name), hit hard, breaking off with their nerve gone ("Vex: breaking off,
+  hull's gone") and coming back, taking a grudge, turning on whoever is
+  shooting at you, when another of them is shot down ("Lark: Moth is
+  down!") and when the sector's last enemy falls. Each speaks their own way:
+  their habit's lines, or a bold or a shaky pilot's. The lines show in a
+  small comms feed of their own atop the left column, over the roster
+  (three at most, each fading after a few seconds), so they never hide the
+  game's own messages; the radio keeps a gap between lines and a longer one
+  for each pilot, and a downing always gets through. Anonymous wingmen keep
+  quiet.
+- **The guardian habit**, in place of the opener (which changed nothing on
+  your wing). On your wing a guardian goes after whoever is shooting at you,
+  else the enemy closing on you, before anything else, and says so. A
+  guardian rival comes to a wingmate's aid: they go for whoever last hurt a
+  ship of their side, a guardian shield drone shelters the wingmate under
+  fire, and a guardian minelayer lays its mines across that attacker's path.
+  Pilots who were openers in a saved war are guardians now; nothing else of
+  them changes.
 - **The Bloom's first abilities.** Flying for the Bloom, the Shop's side
   category sells its first three abilities, on key X like the navies':
   **Rider** (rank 1) throws a rider from your flesh onto the ship you

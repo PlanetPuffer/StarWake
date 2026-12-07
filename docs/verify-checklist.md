@@ -172,6 +172,20 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A defend: your first two mates launch as its wing and guard the station.
   - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
         what the survival roll made of it.
+- **Squad voices (your mates' callouts, the guardian habit).** Nothing of it was looked at in a browser.
+  - [ ] A squadron sector (Y to cycle to one, or a squadron card) with two or more mates picked: a mate's "Kite: on
+        your wing" in the comms feed atop the left column, over the roster, the name in the ally blue. Fly the sector:
+        kills ("splash one"), a save when a mate kills what was shooting you ("got the one on your six"), a mate hit
+        hard, one breaking off and back about four seconds later, a mate down said by another ("Lark: Moth is
+        down!"), and "that's the last of them" as the sector clears. Is the feed readable without stealing the eye,
+        does it ever feel like spam, and does any line read wrongly for its moment?
+  - [ ] The feed never hides a gameplay message (the centre message slot) and fades out line by line; at about
+        800×600 and 800×450 the left column (feed, roster, radar, gauges) stays clear of the status at the top left
+        (on a short window the feed shows two lines).
+  - [ ] A guardian mate (a War tab dossier's "On your wing: Goes after whoever is shooting at you"): do they visibly
+        peel off to whatever is shooting you, and call it ("on the one shooting at you")?
+  - [ ] A guardian rival (a dossier's "Goes for whoever is hurting a wingmate"): shoot one of their wingmates and
+        they come for you.
 - **Switching sides in a campaign (war PR 5).** Nothing of it was looked at in a browser.
   - [ ] The Shop's Side section, flying for a side at war: the other side's card has the line "Switching keeps the
         war: you fight it from the …'s end, where the line stands at …", naming your pilots who know you ("KITE and ORCA know you: they will come for you"); it reads

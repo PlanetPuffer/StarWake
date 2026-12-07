@@ -1265,9 +1265,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Nothing of it was looked at in a browser.** The verify checklist's "Your squadron" items are the owner's to try:
   the picker, the marking's look, a mate's name over the kit line, and whether mates feel like themselves.
-- **The opener habit changes nothing on the wing.** A wingman's kit never waits on the elites' shared gap, so every
-  mate already opens with their secondary. If the owner wants it to show, it could fire its first secondary from
-  further out, or as it warps in.
+- ~~**The opener habit changes nothing on the wing.**~~ Done in squad voices: the guardian replaced it (see that
+  PR's section).
 - **The sizing's levers are two** (`MATE_ROOM` and `VETERAN_WAVE`), because neither alone held every band: one more
   enemy a mate broke the Hegemony's attrition ceiling at four mates, one for every two alone left a Compact squadron
   of three veterans too easy for a stock ship. If mates' fire is re-tuned (their traits, `MATE_LEVEL`), re-measure
@@ -1469,3 +1468,18 @@ it), and add new deferred findings here in the PR that defers them.
   pay no one; the harness adds an ability's strike to your damage on the boss too, though what the Bloom brings never
   fights it (no band reads the boss's time); the parity rule passes any Bloom rung between ×1.0 and about ×1.06.
 
+
+## Squad voices (your mates' callouts, the guardian habit)
+
+- **Owner's call: an all-guardian veteran squadron lands about 5% less** than the same pilots with no wing habit
+  (−5.4% ± 2.3%, 20 seeds; a guardian keeps near you, off the thick of the fight). The harness has no habits, so the
+  bands never see it; with every veteran mate's fire 5.4% down, the Compact's sector 12 kill time with the beam carbine
+  as a Sergeant, two places, a veteran and a rookie, would be 2.001 against the band of 2.0 (it sits at 1.999 today).
+  The fresh rosters' mix (one mate in ten a guardian) is unchanged within its error, so `MATE_FIRE` stands. If the
+  owner wants the model to know habits, measure each habit's landed fire and size a squadron by its picks.
+- **No radio blip.** A callout is silent: every short tone the game has means something in a fight. A soft new sound
+  (a squelch) would make the radio easier to notice; the owner's call.
+- **Rival aces say nothing.** A named rival's taunt as they warp in, or a line when you down one, would be the same
+  radio on the other side.
+- **A guardian rival's charge is the side's last hurt ship**, one record a side: two guardians of a side answer the
+  same attacker, and a hit on a guardian themselves leaves them to their plain pick (it is the grudge's habit).
