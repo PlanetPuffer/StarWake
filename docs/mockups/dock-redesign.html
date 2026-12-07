@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dock redesign</title>
+<style>
+:root { --bg:#070b12; --panel:#0e1520; --panel2:#121c2a; --line:#24344a; --line2:#33475f; --text:#d8e2ee; --dim:#7f90a6; --mute:#56677c;
+  --shop:#f2b54a; --shop-w:rgba(242,181,74,.10); --load:#9fe2ff; --load-w:rgba(159,226,255,.09); --enc:#b49cff; --enc-w:rgba(180,156,255,.10);
+  --good:#7fd97f; --bad:#ff7a6a; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 var(--mono); }
+.wrap { max-width:1280px; margin:0 auto; padding:16px; }
+.note { color:var(--dim); margin:0 0 12px; font-size:12px; }
+.dock { --acc:var(--shop); --wash:var(--shop-w); border:1px solid var(--line); background:var(--panel); height:760px; display:grid; grid-template-rows:auto 1fr auto; }
+.dock[data-tab=loadout] { --acc:var(--load); --wash:var(--load-w); } .dock[data-tab=encounters] { --acc:var(--enc); --wash:var(--enc-w); }
+.head { display:flex; align-items:center; gap:24px; padding:0 16px; border-bottom:1px solid var(--line); height:46px; }
+.head h1 { font-size:13px; letter-spacing:.2em; margin:0; font-weight:500; }
+.tabs { display:flex; height:100%; } .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--dim); font:inherit; letter-spacing:.14em; padding:0 16px; cursor:pointer; }
+.tabs button[aria-selected=true] { color:var(--acc); border-color:var(--acc); background:var(--wash); }
+.sidebadge { margin-left:auto; display:flex; align-items:center; gap:10px; }
+.chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line2); padding:3px 8px; font-size:11px; letter-spacing:.08em; color:var(--dim); }
+.chip b { color:var(--text); font-weight:500; } .sw { width:10px; height:10px; display:inline-block; }
+.btn { background:none; border:1px solid var(--line2); color:var(--text); font:inherit; font-size:11px; letter-spacing:.12em; padding:5px 10px; cursor:pointer; }
+.btn.acc { border-color:var(--acc); color:var(--acc); } .btn.solid { background:var(--acc); color:#10151d; border-color:var(--acc); }
+.body { display:grid; grid-template-columns:190px minmax(0,1fr) 340px; min-height:0; }
+.dock[data-tab=loadout] .body { grid-template-columns:minmax(0,1fr) 360px; }
+.rail { border-right:1px solid var(--line); padding:12px 0; overflow:auto; }
+.rail h4 { margin:12px 16px 6px; font-size:10px; letter-spacing:.18em; color:var(--mute); font-weight:500; }
+.rail button { display:flex; width:100%; justify-content:space-between; background:none; border:0; border-left:2px solid transparent; color:var(--dim); font:inherit; text-align:left; padding:6px 14px; cursor:pointer; }
+.rail button[aria-current=true] { color:var(--acc); border-left-color:var(--acc); background:var(--wash); }
+.rail .n { color:var(--mute); font-size:11px; } .rail .new { color:var(--acc); }
+.main { padding:14px 16px; overflow:auto; min-height:0; }
+.main h3 { font-size:11px; letter-spacing:.16em; color:var(--acc); margin:0 0 10px; font-weight:500; }
+.rows { border:1px solid var(--line); } .row { display:grid; grid-template-columns:26px minmax(0,1fr) auto auto; gap:10px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
+.row:last-child { border-bottom:0; } .row:hover { background:rgba(255,255,255,.025); } .row.sel { background:var(--wash); box-shadow:inset 2px 0 var(--acc); }
+.glyph { width:22px; height:22px; border:1px solid var(--line2); display:grid; place-items:center; font-size:10px; color:var(--dim); }
+.nm { min-width:0; } .nm b { font-weight:500; } .nm small { display:block; color:var(--mute); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pips { display:flex; gap:3px; } .pips i { width:7px; height:7px; border:1px solid var(--line2); } .pips i.on { background:var(--acc); border-color:var(--acc); }
+.state { font-size:11px; color:var(--mute); min-width:88px; text-align:right; } .state.can { color:var(--acc); }
+.ladder { border:1px solid var(--line); padding:12px; margin-bottom:14px; background:var(--panel2); }
+.track { display:flex; align-items:center; gap:0; margin:10px 0 6px; } .track .st { flex:1; height:2px; background:var(--line2); } .track .st.on { background:var(--acc); }
+.track .dot { width:10px; height:10px; border:1px solid var(--line2); border-radius:50%; background:var(--panel); } .track .dot.on { background:var(--acc); border-color:var(--acc); }
+.ladder .lbl { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); }
+.detail { border-left:1px solid var(--line); padding:14px 16px; display:flex; flex-direction:column; gap:12px; overflow:auto; min-height:0; }
+.detail h2 { font-size:15px; margin:0; font-weight:500; letter-spacing:.06em; } .detail p { margin:0; color:var(--dim); }
+.ship { height:120px; border:1px solid var(--line); display:grid; place-items:center; color:var(--mute); font-size:11px; letter-spacing:.14em; background:repeating-linear-gradient(0deg,transparent 0 19px,rgba(159,226,255,.05) 19px 20px),repeating-linear-gradient(90deg,transparent 0 19px,rgba(159,226,255,.05) 19px 20px); }
+.stat { display:grid; grid-template-columns:90px 1fr auto; gap:8px; align-items:center; font-size:11px; color:var(--dim); }
+.bar { height:5px; background:var(--line); position:relative; } .bar span { position:absolute; inset:0 auto 0 0; background:var(--acc); } .bar em { position:absolute; inset:0 auto 0 0; background:rgba(127,217,127,.55); }
+.up { color:var(--good); } .down { color:var(--bad); }
+.tags { display:flex; gap:6px; flex-wrap:wrap; } .tag { font-size:10px; letter-spacing:.08em; padding:2px 6px; border:1px solid var(--line2); color:var(--dim); } .tag.good { color:var(--good); border-color:rgba(127,217,127,.4); } .tag.bad { color:var(--bad); border-color:rgba(255,122,106,.4); }
+.foot { display:flex; align-items:center; gap:24px; border-top:1px solid var(--line); padding:10px 16px; }
+.foot .k { font-size:10px; color:var(--mute); letter-spacing:.14em; display:block; } .foot .v { font-size:14px; }
+.foot .launch { margin-left:auto; padding:10px 44px; font-size:13px; }
+.bp { border:1px solid var(--line); height:100%; min-height:420px; position:relative; background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(159,226,255,.05) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,rgba(159,226,255,.05) 23px 24px); }
+.craft { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); width:170px; height:150px; }
+.pin { position:absolute; border:1px solid var(--line2); background:rgba(14,21,32,.92); padding:5px 9px; font-size:11px; cursor:pointer; min-width:140px; }
+.pin small { display:block; color:var(--mute); font-size:10px; letter-spacing:.08em; } .pin.sel { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); } .pin.empty b { color:var(--mute); }
+.pin .dot { position:absolute; width:6px; height:6px; background:var(--acc); border-radius:50%; }
+.statsrow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px 18px; border:1px solid var(--line); padding:8px 12px; margin-bottom:10px; }
+.opts { display:flex; flex-direction:column; gap:6px; } .opt { border:1px solid var(--line); padding:8px 10px; cursor:pointer; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; }
+.opt:hover { border-color:var(--line2); } .opt.on { border-color:var(--acc); background:var(--wash); } .opt .d { grid-column:1/-1; font-size:11px; color:var(--dim); }
+.cons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:10px; } .cons div { border:1px dashed var(--line2); padding:7px 10px; color:var(--mute); font-size:11px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:8px; } .tile { border:1px solid var(--line); height:92px; padding:8px; display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer; }
+.tile.seen { border-color:var(--line2); background:var(--panel2); } .tile.sel { border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc); } .tile small { color:var(--mute); font-size:10px; } .tile.unk { color:var(--mute); border-style:dashed; justify-content:center; text-align:center; }
+.modalbg { position:absolute; inset:0; background:rgba(4,7,12,.72); display:none; align-items:center; justify-content:center; } .modalbg.show { display:flex; }
+.modal { width:760px; border:1px solid var(--line2); background:var(--panel); padding:16px; } .sides { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; }
+.sidecard { border:1px solid var(--line); padding:12px; } .sidecard.cur { border-color:var(--shop); } .sidecard p { color:var(--dim); font-size:11px; margin:6px 0; }
+.stage { position:relative; }
+.legend { display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; font-size:11px; color:var(--dim); } .legend b { color:var(--text); font-weight:500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="note">Mock-up of the dock redesign. Click the tabs, the rail, rows, blueprint pins and tiles. The numbers are placeholders; the colours and type follow the game's.</p>
+<div class="stage">
+<div class="dock" id="dock" data-tab="shop">
+  <div class="head">
+    <h1>DOCK</h1>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="shop" aria-selected="true">SHOP</button>
+      <button role="tab" data-t="loadout" aria-selected="false">LOADOUT</button>
+      <button role="tab" data-t="encounters" aria-selected="false">ENCOUNTERS</button>
+      <button role="tab" data-t="war" aria-selected="false">WAR</button>
+    </div>
+    <div class="sidebadge">
+      <span class="chip"><span class="sw" style="background:#dcd6c6"></span><span class="sw" style="background:#2f7fd0"></span><b>MERIDIAN COMPACT</b> · Recruit · 4/10 to Corporal</span>
+      <button class="btn" id="switch">SWITCH SIDE</button>
+    </div>
+  </div>
+
+  <div class="body" id="body"></div>
+
+  <div class="foot">
+    <div><span class="k">CREDITS</span><span class="v">4,000</span></div>
+    <div><span class="k">BEST</span><span class="v">0</span></div>
+    <div><span class="k">RANK</span><span class="v">Recruit of the Compact</span></div>
+    <button class="btn solid launch">LAUNCH</button>
+  </div>
+</div>
+<div class="modalbg" id="modal"><div class="modal">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b style="letter-spacing:.14em">SWITCH SIDE</b><button class="btn" id="close">CLOSE</button></div>
+  <p class="note" style="margin:6px 0 0">Free between runs. Everything you own is shared; each side keeps its own standing and ladder.</p>
+  <div class="sides">
+    <div class="sidecard cur"><b>MERIDIAN COMPACT</b><p>+15% shield, −10% hull; energy +5%.</p><span class="tag">FLYING FOR</span></div>
+    <div class="sidecard"><b>CORVANE HEGEMONY</b><p>+10% hull, −5% speed; kinetic, explosive +5%.</p><p>Switching keeps the war: you take it up from the Hegemony's end.</p><button class="btn acc">FLY FOR</button></div>
+    <div class="sidecard"><b>THE BLOOM</b><p>−10% shield; +40% hull as healing flesh; +8% on shields.</p><p>The war waits while you fly for it.</p><button class="btn acc">FLY FOR</button></div>
+  </div>
+</div></div>
+</div>
+<div class="legend"><span><b>Shop:</b> one category at a time, only your side's gear; a row list with a detail panel.</span><span><b>Loadout:</b> the blueprint, with the slot's choices beside it, compared.</span><span><b>Encounters:</b> grouped by who you fight.</span></div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const dock = $('#dock'), body = $('#body');
+const SHOP = {
+  side: { title: 'YOUR SIDE · MERIDIAN COMPACT', rows: [
+    ['BC', 'Beam carbine', 'Primary · strikes the instant it fires', 0, 'Rank 2 · 800'],
+    ['RS', 'Refractor shield', 'Shield · turns enemy bolts back', 0, 'Rank 4 · 1,000'],
+    ['AB', 'Arc burst', 'Ability · a ring of arcs around you', 0, 'Unlock · 500', true],
+    ['PB', 'Phase blink', 'Ability · jump straight ahead', 0, 'Unlock · 500', true],
+    ['BS', 'Beam surge', 'Ability · your shots pierce for a moment', 0, 'Rank 2 · 700'],
+  ] },
+  ships: { title: 'SHIPS', rows: [['WF', 'Wayfarer', 'All-rounder · flying', 1, 'Flying'], ['IN', 'Interceptor', 'Fast, light, 1 module', 0, 'Buy · 1,200', true], ['GS', 'Gunship', 'Heavy, 3 secondaries', 0, 'Buy · 1,800']] },
+  upgrades: { title: 'UPGRADES · WAYFARER', rows: [['HL', 'Hull', 'Hull 100% → 108%', 1, 'Level up · 120', true], ['EN', 'Engines', 'Speed 100% → 106%', 1, 'Level up · 120', true], ['TR', 'Tractor', 'Signature · drops pull in from further', 1, 'Level up · 150', true]] },
+  weapons: { title: 'WEAPONS', rows: [['PB', 'Pulse blasters', 'Primary · steady bolts from both wings', 1, 'Level up · 120', true], ['SG', 'Scatter gun', 'Primary · eight pellets, short reach', 0, 'Unlock · 500', true], ['RD', 'Rail driver', 'Primary · slow, pierces a line', 0, 'Unlock · 700', true], ['SM', 'Seeker missile', 'Secondary · lock on, release', 1, 'Level up · 120', true], ['LN', 'Lance', 'Secondary · charge, then pierce', 0, 'Unlock · 600', true]] },
+  defence: { title: 'SHIELDS AND MODULES', rows: [['SS', 'Standard shield', 'Shield · fitted', 1, 'Level up · 120', true], ['NS', 'Nova shield', 'Shield · bursts when it breaks', 0, 'Unlock · 600', true], ['CL', 'Cloak', 'Module · key Q', 1, 'Level up · 150', true], ['RP', 'Repair', 'Module · mend the hull', 0, 'Unlock · 500', true]] },
+  consumables: { title: 'CONSUMABLES', rows: [['RK', 'Repair kit', 'Carry 0 · stock 0', 0, 'Buy · 190', true], ['OC', 'Overcharge cell', 'Carry 0 · stock 0', 0, 'Buy · 190', true], ['WB', 'Wing beacon', 'Carry 0 · stock 0', 0, 'Buy · 315', true]] },
+};
+const RAIL = [['YOUR SIDE', [['side', 'Compact gear', 5]]], ['YOUR SHIP', [['ships', 'Ships', 3], ['upgrades', 'Upgrades', 3]]], ['ARSENAL', [['weapons', 'Weapons', 5], ['defence', 'Shields, modules', 4], ['consumables', 'Consumables', 3]]]];
+let cat = 'side', sel = 2, tab = 'shop', slot = 'primary', enc = 'heg', tile = 0;
+const pips = (n) => `<span class="pips">${[1,2,3,4,5].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+function shop() {
+  const c = SHOP[cat], r = c.rows[sel] ?? c.rows[0];
+  body.innerHTML = `<nav class="rail">${RAIL.map(([h, items]) => `<h4>${h}</h4>${items.map(([k, n, x]) => `<button data-c="${k}" aria-current="${k === cat}">${n}<span class="n">${x}</span></button>`).join('')}`).join('')}</nav>
+  <section class="main">${cat === 'side' ? `<div class="ladder"><div class="lbl"><span>RECRUIT · 4 standing</span><span>next: CORPORAL at 10 · unlocks Arc burst, Phase blink</span></div>
+    <div class="track">${Array.from({ length: 10 }, (_, i) => `<span class="dot ${i === 0 ? 'on' : ''}"></span>${i < 9 ? `<span class="st ${i === 0 ? 'on' : ''}"></span>` : ''}`).join('')}</div>
+    <div class="lbl"><span>Corporal 10</span><span>Sergeant 30</span><span>Lieutenant 60</span><span>Captain 100</span><span>… Grand Marshal 400</span></div></div>` : ''}
+    <h3>${c.title}</h3><div class="rows">${c.rows.map(([g, n, s, lv, st, can], i) => `<div class="row ${i === sel ? 'sel' : ''}" data-r="${i}"><span class="glyph">${g}</span><span class="nm"><b>${n}</b><small>${s}</small></span>${lv ? pips(lv) : '<span></span>'}<span class="state ${can ? 'can' : ''}">${st}</span></div>`).join('')}</div></section>
+  <aside class="detail"><div class="ship">YOUR WAYFARER · WITH IT FITTED</div><h2>${r[1].toUpperCase()}</h2><p>${r[2]}.</p>
+    <div class="tags"><span class="tag good">STRONG · SHIELDS, LIGHT</span><span class="tag bad">WEAK · ARMOUR</span></div>
+    <div class="stat">Damage<div class="bar"><em style="width:62%"></em><span style="width:50%"></span></div><span class="up">+12%</span></div>
+    <div class="stat">Cooldown<div class="bar"><span style="width:70%"></span></div><span class="up">32 → 28 s</span></div>
+    <div class="stat">Reach<div class="bar"><span style="width:55%"></span></div><span>180</span></div>
+    <button class="btn solid" style="margin-top:auto">${r[4].toUpperCase()}</button></aside>`;
+}
+const SLOTS = { primary: ['Primary · left mouse', 'PULSE BLASTERS', [['Pulse blasters', 'Level 2 · steady bolts', '', true], ['Scatter gun', 'Level 1 · eight pellets', 'Damage +40% near · range −45%'], ['Rail driver', 'Level 1 · pierces a line', 'Fire rate −70% · damage +260%']]],
+  slot1: ['Slot 1 · key 1', 'SEEKER MISSILE', [['Seeker missile', 'Level 1', '', true], ['Lance', 'Level 1 · charge and pierce', 'Damage +80% · needs a charge']]],
+  shield: ['Shield', 'STANDARD SHIELD', [['Standard shield', 'Level 1', '', true], ['Nova shield', 'Level 1', 'Capacity −10% · a blast when it breaks']]],
+  module: ['Module 1 · key Q', 'CLOAK', [['Cloak', 'Level 1', '', true], ['(empty)', 'Free the slot', '']]],
+  ability: ['Side ability · key X', 'EMPTY', [['Arc burst', 'Not owned · Shop: Compact gear', 'Unlock at Corporal'], ['Phase blink', 'Not owned · Shop: Compact gear', 'Unlock at Corporal']]] };
+function loadout() {
+  const [lab, , opts] = SLOTS[slot];
+  const pin = (k, x, y, side) => { const [l, v] = SLOTS[k]; return `<div class="pin ${k === slot ? 'sel' : ''} ${v === 'EMPTY' ? 'empty' : ''}" data-s="${k}" style="${side}:${x}px;top:${y}px"><small>${l}</small><b>${v}</b></div>`; };
+  body.innerHTML = `<section class="main" style="display:flex;flex-direction:column">
+    <div class="statsrow">${[['Hull', '90%'], ['Shield', '115%'], ['Speed', '100%'], ['Turn', '100%'], ['Boost', '100%'], ['Fire rate', '100%', slot === 'primary' ? '−70%' : ''], ['Range', '100%'], ['Damage', '100%', slot === 'primary' ? '+260%' : '']].map(([n, v, d]) => `<div class="stat" style="grid-template-columns:70px 1fr auto">${n}<div class="bar"><span style="width:${parseInt(v) * 0.6}%"></span></div><span>${v} ${d ? `<span class="${d[0] === '+' ? 'up' : 'down'}">${d}</span>` : ''}</span></div>`).join('')}</div>
+    <div class="bp" style="flex:1"><svg class="craft" viewBox="0 0 170 150" fill="none" stroke="#9fe2ff" stroke-opacity=".7"><path d="M85 5 L95 60 L160 95 L160 105 L95 95 L92 135 L78 135 L75 95 L10 105 L10 95 L75 60 Z"/><path d="M85 20 L85 125" stroke-opacity=".3"/></svg>
+      ${pin('primary', 24, 40, 'right')}${pin('slot1', 24, 92, 'right')}${pin('shield', 24, 144, 'right')}${pin('module', 24, 92, 'left')}${pin('ability', 24, 144, 'left')}</div>
+    <div class="cons"><div>F · REPAIR KIT ×0</div><div>EMPTY</div><div>EMPTY</div></div></section>
+  <aside class="detail"><h2>${lab.toUpperCase()}</h2><p>Click a choice to fit it. The bars on the left show what it changes.</p>
+    <div class="opts">${opts.map(([n, s, d, on], i) => `<div class="opt ${on ? 'on' : ''}"><b>${n}</b><span class="tag">${on ? 'FITTED' : 'FIT'}</span><span class="d">${s}${d ? ` · <span class="${/−|needs/.test(d) && !/\+/.test(d) ? 'down' : 'up'}">${d}</span>` : ''}</span></div>`).join('')}</div>
+    <button class="btn acc" style="margin-top:auto">GET MORE IN THE SHOP →</button></aside>`;
+}
+const ENC = [['YOU FIGHT', [['heg', 'Hegemony', '3/13'], ['rog', 'Rogues', '5/13'], ['blo', 'Bloom', '1/9']]], ['PILOTS', [['hp', 'Hegemony pilots', '0/8']]], ['BIG GAME', [['bos', 'Bosses', '1/8'], ['cap', 'Capital ships', '0/2'], ['sat', 'Satellites', '0/3'], ['gro', 'Ground', '2/14']]], ['YOUR SIDE', [['com', 'Compact', 'allies']]]];
+function encounters() {
+  const names = ['Dart', 'Strafer', 'Gunboat', '???', '???', '???', '???', '???', '???', '???', '???', '???', '???'];
+  body.innerHTML = `<nav class="rail">${ENC.map(([h, items]) => `<h4>${h}</h4>${items.map(([k, n, x]) => `<button data-e="${k}" aria-current="${k === enc}">${n}<span class="n">${x}</span></button>`).join('')}`).join('')}</nav>
+  <section class="main"><h3>HEGEMONY · 3 OF 13 MET</h3><p class="note">Graphite hulls, bronze trim. Armoured: kinetic and explosive fire, beaten by shields and energy.</p>
+    <div class="grid">${names.map((n, i) => `<div class="tile ${n === '???' ? 'unk' : 'seen'} ${i === tile ? 'sel' : ''}" data-i="${i}">${n === '???' ? '???' : `<b>${n.toUpperCase()}</b><small>Destroyed ×${7 - i * 2}</small>`}</div>`).join('')}</div></section>
+  <aside class="detail"><div class="ship" style="height:180px">THE SHOW · ITS PACK FLYING</div><h2>${names[tile] === '???' ? 'NOT MET YET' : names[tile].toUpperCase()}</h2><p>Flies in packs of three, makes firing passes and breaks off across your nose.</p><div class="tags"><span class="tag good">WEAK · ENERGY</span><span class="tag bad">STRONG · VS KINETIC</span></div></aside>`;
+}
+function war() { body.innerHTML = `<section class="main" style="grid-column:1/-1"><h3>WAR</h3><p class="note">Unchanged in this redesign.</p></section>`; }
+function render() { dock.dataset.tab = tab; document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === tab)); ({ shop, loadout, encounters, war })[tab](); }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-t],[data-c],[data-r],[data-s],[data-e],[data-i],#switch,#close');
+  if (!t) return;
+  if (t.dataset.t) tab = t.dataset.t; else if (t.dataset.c) { cat = t.dataset.c; sel = 0; } else if (t.dataset.r) sel = +t.dataset.r;
+  else if (t.dataset.s) slot = t.dataset.s; else if (t.dataset.e) enc = t.dataset.e; else if (t.dataset.i) tile = +t.dataset.i;
+  else if (t.id === 'switch') return $('#modal').classList.add('show'); else if (t.id === 'close') return $('#modal').classList.remove('show');
+  render();
+});
+render();
+</script>
+</body>
+</html>

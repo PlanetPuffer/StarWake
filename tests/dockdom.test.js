@@ -250,20 +250,22 @@ test("a sheet bar shows a cut only where a perk takes the number below the ship'
   assert.deepEqual(cuts({ wayfarer: { points: 10, perks: ['b'] } }), ['Hull'], 'Trim takes 10% off the hull');
 });
 
-test("the Shop's side card switches sides: it asks main.js, which saves and refreshes", () => {
+test("the Switch side dialog's card switches sides: it asks main.js, which saves and refreshes", () => {
   const root = new FakeElement('aside');
   const chosen = [];
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: (id) => chosen.push(id), onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
   const progress = { ...startingProgress(1), side: 'compact' };
   dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop' });
-  const buy = (key) => root.querySelectorAll('.hcard-buy').find((b) => b.dataset.key === key);
+  assert.equal(root.querySelector('.side-dialog').hidden, true, 'closed until asked for');
+  root.querySelector('.dock-switch').click();
+  assert.equal(root.querySelector('.side-dialog').hidden, false);
+  const buy = (key) => root.querySelector('.side-dialog').querySelectorAll('.hcard-buy').find((b) => b.dataset.key === key);
   assert.equal(buy('side:compact').disabled, true, 'the side you fly for');
   assert.equal(buy('side:hegemony').textContent, 'Fly for');
+  const card = buy('side:compact').parentElement, other = buy('side:hegemony').parentElement;
   buy('side:hegemony').click();
   assert.deepEqual(chosen, ['hegemony']);
-  const card = buy('side:compact').parentElement.parentElement;
   assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Recruit · 0 standing · Corporal at 10'), 'the standing shows on its card');
-  const other = buy('side:hegemony').parentElement.parentElement;
   assert.match(other.querySelector('.card-war').textContent, /^Switching keeps the war: you fight it from the Hegemony's end, where the line stands at the middle\.$/, 'the switch says what it does to the war');
   assert.equal(card.querySelector('.card-war'), null, 'the side you fly for says nothing of it');
 });
@@ -364,12 +366,90 @@ test("the War tab's line slides from where it stood once an opening: a redraw ke
   assert.ok(root.querySelector('.front-line').classList.contains('moved'), 'a new opening shows it again');
 });
 
-test('the Shop has no War card any more: the war lives in its own tab', () => {
+test('the Shop has no War card and no side cards: the war lives in its own tab, the sides in the head', () => {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
   const progress = { ...startingProgress(1), side: 'compact' };
   dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop' });
   const titles = root.querySelectorAll('.dock-section').map((s) => s.children[0].textContent);
-  assert.ok(titles.includes('Side') && !titles.includes('War'), JSON.stringify(titles));
+  assert.ok(!titles.includes('Side') && !titles.includes('War'), JSON.stringify(titles));
   assert.equal(root.querySelector('.war-map'), null);
 });
+
+// ---- The Shop by category (the dock redesign) ----
+
+/** A dock open on the Shop flying for `side` with `credits`, and its parts. */
+function openShop({ side = 'compact', credits = 3000, midRun = false, onBuy = noop } = {}) {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), side, credits };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab: midRun ? 'loadout' : 'shop' });
+  const cat = (id) => root.querySelectorAll('.shop-cat').find((b) => b.dataset.cat === id);
+  const rows = () => root.querySelectorAll('.shop-row');
+  const row = (key) => rows().find((r) => r.querySelector('.shop-pick').dataset.key === key);
+  return { root, dock, cat, rows, row, detail: root.querySelector('.shop-detail') };
+}
+
+test('the Shop opens on your side\'s category: a rail of categories, one pressed, and only that one\'s rows', () => {
+  const { root, cat, rows } = openShop();
+  assert.deepEqual(root.querySelectorAll('.shop-cat').map((b) => b.dataset.cat), ['side', 'ships', 'upgrades', 'weapons', 'defence', 'consumables']);
+  assert.equal(cat('side').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(root.querySelectorAll('.shop-group').map((h) => h.textContent), ['Your side', 'Your ship', 'Arsenal']);
+  assert.ok(rows().length > 0 && rows().every((r) => r.querySelector('.shop-pick').dataset.key.startsWith('item:')), 'only gear and abilities');
+  assert.ok(root.querySelector('.rank-track'), 'the rank track over them');
+  cat('weapons').click();
+  assert.equal(cat('weapons').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(root.querySelector('.shop-list').querySelectorAll('.dock-section').map((sec) => sec.children[0].textContent), ['Primaries', 'Secondaries']);
+  assert.equal(root.querySelector('.rank-track'), null);
+});
+
+test("flying for the Compact the Shop lists none of the Hegemony's gear or abilities, in any category", () => {
+  const { root, cat } = openShop();
+  const seen = [];
+  for (const b of root.querySelectorAll('.shop-cat')) {
+    cat(b.dataset.cat).click();
+    seen.push(...root.querySelectorAll('.shop-pick').map((p) => p.dataset.key));
+  }
+  for (const k of ['item:massdriver', 'item:siegemortar', 'item:tractorclamp', 'item:armoursurge']) assert.ok(!seen.includes(k), k);
+  for (const k of ['item:beamcarbine', 'item:arcburst']) assert.ok(seen.includes(k), k);
+});
+
+test('choosing a row tells it in the pane with the button that buys it; that button buys it', () => {
+  const bought = [];
+  const { cat, row, detail } = openShop({ onBuy: (p) => bought.push(p) });
+  cat('weapons').click();
+  assert.equal(detail.querySelector('.shop-detail-name').textContent, 'Pulse blasters', "the category's first row, told by default");
+  row('item:scatter').querySelector('.shop-pick').click();
+  assert.equal(row('item:scatter').querySelector('.shop-pick').getAttribute('aria-pressed'), 'true');
+  assert.equal(detail.querySelector('.shop-detail-name').textContent, 'Scatter gun');
+  assert.match(detail.querySelector('.card-matchup').textContent, /Strong vs/);
+  detail.querySelector('.shop-detail-buy').click();
+  assert.deepEqual(bought, [{ kind: 'unlock', id: 'scatter' }]);
+});
+
+test("the pane's ship sheet shows on Ships and Upgrades, where it is what is sold, and nowhere else", () => {
+  const { root, cat } = openShop();
+  const sheet = () => root.querySelector('.dock-sheet');
+  assert.equal(sheet().hidden, true, 'on your side');
+  cat('upgrades').click();
+  assert.equal(sheet().hidden, false);
+  cat('ships').click();
+  assert.equal(sheet().hidden, false);
+  cat('consumables').click();
+  assert.equal(sheet().hidden, true);
+});
+
+test('the head shows your side and your standing; Switch side between runs only; Esc closes the dialog and leaves the dock open', () => {
+  const { root } = openShop();
+  assert.equal(root.querySelector('.dock-side-name').textContent, 'Meridian Compact');
+  assert.equal(root.querySelector('.dock-side-rank').textContent, 'Recruit · 0 standing · Corporal at 10');
+  assert.equal(root.querySelectorAll('.dock-swatch').length, 3);
+  root.querySelector('.dock-switch').click();
+  let stopped = false;
+  root.querySelector('.side-dialog-close').dispatch('keydown', { key: 'Escape', stopPropagation: () => { stopped = true; } });
+  assert.equal(root.querySelector('.side-dialog').hidden, true);
+  assert.ok(stopped, 'the key goes no further, so the dock stays open');
+  assert.equal(openShop({ midRun: true }).root.querySelector('.dock-switch'), null, 'mid-run: no switch');
+  assert.equal(openShop({ side: null }).root.querySelector('.dock-switch').textContent, 'Choose a side');
+});
+
