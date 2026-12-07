@@ -574,6 +574,8 @@ const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
 const LOOKAHEAD = 2;
 const AVOID_MARGIN = 14;
 const AVOID_STRENGTH = 4;
+const HEAT_MARGIN = 60; // a body that hurts beyond its surface (a star's heat) is steered off this much farther out…
+const BODY_DEPTH = 60;  // …and a path into a body's harm pushes fully once it would go this deep (see bodyPush)
 
 const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 const _inv = new Quaternion();
@@ -709,7 +711,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   _near.length = 0;
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
   for (const o of _near) push(ship, o, out);
-  for (const o of sim.bodies) push(ship, o, out);
+  for (const o of sim.bodies) bodyPush(ship, o, out);
   for (const o of also) push(ship, o, out);
   for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
@@ -729,6 +731,31 @@ function push(ship, o, out) {
   if (d < 1e-6) upOf(ship.flight.quaternion, _b);
   else _b.divideScalar(d);
   out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
+}
+
+/**
+ * The push off big body `o` on `ship`'s path, added to `out` (see avoidance): off where it hurts (its `harm`: a
+ * planet's surface, a star's heat, the heat HEAT_MARGIN farther out), not its size, so a pilot turns off a star rather
+ * than into its heat. Once the path over LOOKAHEAD enters that sphere (grown by the ship's radius and AVOID_MARGIN), it
+ * pushes away from the body at the path's nearest point to it, harder the sooner it enters (inside already, hardest)
+ * and the deeper the path would go, full at BODY_DEPTH: a body is hundreds across, so a share of its size would barely
+ * push at its rim.
+ */
+function bodyPush(ship, o, out) {
+  const pos = ship.flight.position, vel = ship.flight.velocity;
+  const clearance = o.harm + (o.harm > o.radius ? HEAT_MARGIN : 0) + ship.radius + AVOID_MARGIN;
+  _b.copy(o.pos).sub(pos);
+  const speed2 = vel.lengthSq(), along = _b.dot(vel) / speed2; // seconds to the path's nearest point to its centre
+  const t = Math.max(0, Math.min(LOOKAHEAD, along));
+  _a.copy(vel).multiplyScalar(t).add(pos).sub(o.pos); // from its centre to that point
+  const d = _a.length();
+  if (d >= clearance) return;
+  const outside = _b.lengthSq() - clearance * clearance; // > 0: the ship is still outside the sphere
+  const enter = outside > 0 ? along - Math.sqrt(Math.max(0, along * along - outside / speed2)) : 0; // seconds until it enters
+  if (enter > LOOKAHEAD) return;
+  if (d < 1e-6) upOf(ship.flight.quaternion, _a);
+  else _a.divideScalar(d);
+  out.addScaledVector(_a, (1.2 - enter / LOOKAHEAD) * Math.min(1, (clearance - d) / BODY_DEPTH) * AVOID_STRENGTH);
 }
 
 const NO_OBSTACLES = Object.freeze([]);

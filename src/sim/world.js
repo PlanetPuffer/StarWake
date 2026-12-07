@@ -293,6 +293,7 @@ export const RAMMER_BLAST_DAMAGE = 40;
 const BODY_CONTACT_DPS = 30;
 const STAR_HEAT_DPS = 8;
 const BOUNDARY_TURN_RATE = 2.5;
+const HOME_CLEAR = 120; // past the edge, the way home passes at least this far outside a body's harm (see homeward)
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
 const FIRST_CONTACT_RANGE = 350; // a fight's first group spawns this far ahead of the player…
 const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying across their path
@@ -510,6 +511,7 @@ const _near = [];
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
+const _homeTo = new Vector3(); // homeward's: toward a body, and the point the way home looks at
 const _heading = new Vector3(); // the way a capital turns to fight (see capitalfight.js fightHeading)
 const _entry = { t: 0, cap: null }; // capitalEntry's answer
 const _homeUp = new Vector3();
@@ -709,9 +711,11 @@ export function createSim({
   rebuildObstacleGrid();
   let gridMoved = false; // something in the grid moved this step: it is rebuilt once, before the shots move (see step)
 
+  // Each body's `harm`: how far from its centre it hurts a ship, a planet at its surface, a star through its heat. The
+  // pilots steer off it (see ai.js avoidance) and a capital keeps its hull clear of it (see capital.js).
   const bodies = terrain || bare ? [] : [
-    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
-    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius },
+    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius })),
+    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE },
   ];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
@@ -6880,11 +6884,33 @@ export function createSim({
     return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || (ceiling && p.y > terrain.ceiling - margin);
   }
 
+  /**
+   * The way home from `pos` past the arena's edge, into `out` (a unit vector): at the start point, unless a body's harm
+   * (a star's heat reaches past the edge) lies across that line, nearer it than HOME_CLEAR, when the way is turned off
+   * the body to pass round it, and out from it too once that near.
+   */
+  function homeward(pos, out) {
+    out.copy(startPoint).sub(pos);
+    const dist = out.length();
+    out.divideScalar(dist);
+    for (const b of bodies) {
+      const keep = b.harm + HOME_CLEAR, to = _homeTo.copy(b.pos).sub(pos);
+      const along = to.dot(out), gap = to.length();
+      if (along <= 0 || along >= dist || gap * gap - along * along >= keep * keep) continue; // behind, past home, or clear
+      to.divideScalar(gap);
+      out.addScaledVector(to, -out.dot(to)); // round it: the way home less its part toward the body
+      if (out.lengthSq() < 1e-6) out.set(0, 1, 0).addScaledVector(to, -to.y); // straight behind it: over the top
+      out.normalize();
+      if (gap < keep) out.addScaledVector(to, -Math.min(1, (keep - gap) / HOME_CLEAR)).normalize();
+    }
+    return out;
+  }
+
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface'); // a surface leg is left by its ceiling
     // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
-    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, startPoint, _q), BOUNDARY_TURN_RATE * dt);
+    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
@@ -7185,7 +7211,7 @@ export function createSim({
       const dmg = (impact > CRASH_SPEED ? crashHurt(impact) * rammed(ship) : 0) + BODY_CONTACT_DPS * dt;
       hurt(ship, dmg, null, _w.copy(_n).negate(), null);
     }
-    if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
+    if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.harm) {
       hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), null);
     }
   }
@@ -8847,7 +8873,7 @@ export function createSim({
       const f = player.flight;
       const rider = riderOnYou();
       if (rider) controls = drifted(controls, rider); // a rider on you pulls your aim off (and your guns' with it)
-      const aimDir = player.outside ? _home.copy(startPoint).sub(f.position).normalize() : controls.aimDir;
+      const aimDir = player.outside ? homeward(f.position, _home) : controls.aimDir;
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
       const fly = terrain ? stepAtmosphere : stepFlight;
