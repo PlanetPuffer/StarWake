@@ -108,6 +108,17 @@ test("the Bloom's refusals say why in their own words", () => {
   assert.equal(abilityText({ type: 'abilityRefused', id: 'wakewreck', reason: 'none' }), 'NO FRESH WRECK NEAR');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'callshoal', reason: 'phase' }), 'NOTHING TO HUNT NOW');
   assert.equal(abilityText({ type: 'ability', id: 'callshoal', on: true }), 'SHOAL');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'regrow', reason: 'whole' }), 'NOTHING TO REGROW');
+  for (const [id, name] of [['regrow', 'REGROW'], ['acidspit', 'ACID SPIT'], ['shed', 'SHED']]) assert.equal(abilityText({ type: 'ability', id, on: true }), name);
+});
+
+test("the dock's Loadout shows each of the Bloom's six with its own numbers", () => {
+  const ship = shipStats(pilot('bloom', 5));
+  const shown = (id) => loadoutRows(mergeLoadout({ abilities: { bloom: { id, level: 1 } } }), TUNING_DEFAULTS, ship).at(-1).stats.map(([label]) => label);
+  assert.deepEqual(abilitiesOf('bloom').map((id) => loadoutRows(mergeLoadout({ abilities: { bloom: { id, level: 1 } } }), TUNING_DEFAULTS, ship).at(-1).id), abilitiesOf('bloom'));
+  assert.deepEqual(shown('regrow'), ['Hull regrown', 'Cooldown']);
+  assert.deepEqual(shown('acidspit'), ['Damage', 'Burn', 'Burns for', 'Reach', 'Cooldown']);
+  assert.deepEqual(shown('shed'), ['Husk lasts', 'Cooldown', 'Husk draws within', 'Missiles turned within']);
 });
 
 test('every ability names its rule in its blurb', () => {

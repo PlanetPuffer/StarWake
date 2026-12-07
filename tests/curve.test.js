@@ -12,7 +12,7 @@ import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } fr
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
+import { BANDS, GUNNED, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -781,6 +781,24 @@ test("the model takes the Bloom's: a Rider silences a ship and turns its fire on
   assert.ok(Math.abs(sh.strike - shoal.duty * shoal.st.count * THREAT.skimmer * field.damage) < 1e-12, "each skimmer what one lands, grown as the field's");
   for (const e of [r, w, sh]) assert.equal(e.ships, true, "other ships' fire: your edge never reaches it");
   assert.equal(abilityEffect(abilityOf('arcburst', 5), 'energy', kinds, field).ships, false);
+});
+
+test("the model takes the Bloom's last three: Regrow its share of your hull off what lands, an acid spit's gout and burn as your acid, a Shed's husk drawing the quarry roles' fire", () => {
+  const field = { size: 8, dealt: 12, shots: 0.5, ordnance: 0.1, quarry: 0.7, damage: 1.3 }, p = pilot(5, 1, 'bloom'), kinds = p.kinds;
+  const regrow = abilityOf('regrow', 5), spit = abilityOf('acidspit', 5), shed = abilityOf('shed', 5);
+  assert.ok(p.bare > 0 && p.bare < p.hull, "the pilot's bare hull, under its flesh and shield");
+  const r = abilityEffect(regrow, 'energy', kinds, { ...field, bare: p.bare });
+  assert.ok(Math.abs(r.taken - (1 - (regrow.st.heal * p.bare) / (field.dealt * regrow.cycle))) < 1e-12, 'its heal a cycle off what the field deals');
+  assert.deepEqual([r.strike, r.gun, regrow.duty], [0, 1, 0], 'instant: no strike, no gun');
+  assert.equal(abilityEffect(regrow, 'energy', kinds, { ...field, dealt: 1e-6, bare: p.bare }).taken, 0, 'never more than lands');
+  const sp = abilityEffect(spit, 'energy', kinds, field);
+  assert.ok(Math.abs(sp.strike - ((spit.st.damage + spit.st.burn * spit.st.burnTime) * SPIT_CATCHES * kinds.acid) / spit.cycle) < 1e-12);
+  assert.deepEqual([sp.strikeKind, sp.ships, sp.taken], ['acid', false, 1], 'your own acid: your edge on it');
+  const sh = abilityEffect(shed, 'energy', kinds, field);
+  assert.ok(Math.abs(sh.taken - (1 - shed.duty * HUSK_DRAWS * field.quarry)) < 1e-12, "the quarry roles' fire drawn off you while the husk is out");
+  const w = sectorWaves(12);
+  assert.ok(w.quarryPerSlot > 0 && w.quarryPerSlot < w.perSlot, "the quarry roles' share of the field's fire");
+  assert.ok(groupCost({ role: 'dart', count: 2 }).quarry > 0 && groupCost({ role: 'sniper', count: 1 }).quarry === 0);
 });
 
 test('the model takes no ability as none, and beam surge as nothing on a kinetic gun', () => {

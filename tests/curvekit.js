@@ -23,7 +23,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
-import { FIGHTERS } from '../src/sim/abilities.js';
+import { FIGHTERS, SPIT_KIND } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
@@ -317,6 +317,15 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  *   the sector's damage multiplier (theirs grows as every enemy's does), acid.
  * As for the calls, what they draw off you (the field's quarry roles take them as rivals beside you) is not counted,
  * nor how soon the field kills them: their guns are their whole worth here.
+ * The Bloom's last three (PR 4c), its own body:
+ * - Regrow: its `heal` share of your bare hull (`bare`, under the flesh and shield) a cycle off what the field deals
+ *   you (at most what lands in a cycle), as the aegis bubble's soak is taken: the hull it knits is taken as raw damage
+ *   that never landed, whatever kind it came as.
+ * - Acid spit: its gout's `damage` and its burn (`burn` over `burnTime`) on SPIT_CATCHES ships a cycle, as damage of
+ *   SPIT_KIND, your own hit (your edge on it): it reaches what is close ahead, as the arc burst what is close about.
+ * - Shed: while its husk is out (its `duration`), the field's quarry roles' fire on you (the waves' `quarryPerSlot`,
+ *   what a decoy draws: ai.js sideQuarry) falls by HUSK_DRAWS (those within its reach). What it sheds and the drains
+ *   it keeps off are not modelled: nothing latches onto a Bloom pilot today, and the curve has no drains.
  */
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
@@ -331,6 +340,10 @@ export const RIDDEN_FIRE = 1;
 /** The abilities whose strike is other ships' fire (the calls' fighters, what the Bloom's bring), not yours: no edge of yours on it. */
 const SHIPS_STRIKE = new Set(['needles', 'talons', 'launchrider', 'wakewreck', 'callshoal']);
 export const WOKEN_FIRE = 1;
+/** The ships an acid spit's gout catches a use, on average: as the arc burst's ring, it reaches only what is close. */
+export const SPIT_CATCHES = 0.75;
+/** Of the field's quarry roles, the share a Shed's husk draws while it is out: those within its reach (600–800). */
+export const HUSK_DRAWS = 0.75;
 
 /** A ramp filling linearly over `fill` seconds, then held: its average over `over` seconds of fire from cold. */
 export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
@@ -341,7 +354,7 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
  * damage kind and damage per second through its gun and its side's lean (a ramped one's full, with `ramp`: its `fill`
  * time, its damage per second `open` from cold, and whether it is `held` a ship or a wave; see armedCost), its
- * effective hull (hull plus shield), `against(kind)`, its effective hull against damage of `kind` (each layer over that
+ * effective hull (hull plus shield; a Bloom pilot's flesh too) and `bare`, its hull alone, `against(kind)`, its effective hull against damage of `kind` (each layer over that
  * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), its
  * `side`, and what the gear adds that cost leaves out: `extra`, damage per second of another
  * kind (`{ kind, dps }`: the secondary's over the seeker's), `refract` with `shieldShare` (see armedCost), and
@@ -366,7 +379,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     return ((st.damage * CATCHES[id]) / st.recharge) * ship.kinds[kindOf(id)];
   };
   return {
-    side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, against,
+    side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, bare, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
     extra: { kind: kindOf(secondary), dps: sustained(secondary) - sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
@@ -382,12 +395,12 @@ export function abilityOf(id, level) {
 
 /**
  * What ability `a` (see pilot) changes in a sector, on a pilot with primary damage `kind` and damage kinds `kinds`, in
- * a field of `size` ships on average dealing it `dealt` a second, the share `shots` of that as bolts and `ordnance` as
- * missiles and mines, at the sector's damage multiplier `damage`: `gun` (its damage per second times this), `taken`
+ * a field of `size` ships on average dealing it `dealt` a second, the share `shots` of that as bolts, `ordnance` as
+ * missiles and mines and `quarry` from the quarry roles, at the sector's damage multiplier `damage`, its bare hull `bare`: `gun` (its damage per second times this), `taken`
  * (what the field deals it times this) and `strike` (damage per second of `strikeKind`: the ability's own, or what
  * its ships fire; null, untyped), `ships` whether that is other ships' fire (no edge of yours on it).
  */
-export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage }) {
+export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, quarry = 0, damage, bare = 0 }) {
   const out = { gun: 1, taken: 1, strike: 0, strikeKind: a ? kindOf(a.id) : null, ships: SHIPS_STRIKE.has(a?.id) };
   if (!a) return out;
   const { st, duty, cycle } = a, wing = wingGrowth(damage);
@@ -413,7 +426,11 @@ export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, da
   else if (a.id === 'callshoal') {
     out.strike = duty * st.count * THREAT.skimmer * damage;
     out.strikeKind = fireKind('bloom', 'skimmer');
-  }
+  } else if (a.id === 'regrow') out.taken = 1 - Math.min(st.heal * bare, dealt * cycle) / (dealt * cycle);
+  else if (a.id === 'acidspit') {
+    out.strike = ((st.damage + st.burn * st.burnTime) * SPIT_CATCHES * kinds[SPIT_KIND]) / cycle;
+    out.strikeKind = SPIT_KIND;
+  } else if (a.id === 'shed') out.taken = 1 - duty * HUSK_DRAWS * quarry;
   else if (a.id === 'siegelock') {
     out.gun = 1 + duty * (st.rateMul * st.damageMul - 1);
     out.taken = 1 + duty * (SIEGE_EXPOSED - 1);
@@ -455,7 +472,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
     : 0;
   const size = field / soak, perSlot = waves.perSlot * damage;
   const ab = abilityEffect(player.ability, player.kind, player.kinds, {
-    size, dealt: perSlot * size, shots: waves.boltPerSlot / waves.perSlot, ordnance: waves.ordnancePerSlot / waves.perSlot, damage,
+    size, dealt: perSlot * size, shots: waves.boltPerSlot / waves.perSlot, ordnance: waves.ordnancePerSlot / waves.perSlot,
+    quarry: waves.quarryPerSlot / waves.perSlot, damage, bare: player.bare,
   });
   const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
   const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
@@ -539,13 +557,14 @@ const edgeOf = (you) => (you === 'bloom' ? BLOOM_EDGE : 1);
  * or `raiders`: `soak` (at hull multiplier 1), `threat` (damage per second before the damage multiplier, on you: a
  * quarry role's share of it, and a hunting creature's, with `rivals` hostile ships beside it, see onYou), `byKind`
  * (that threat by the kind it deals, `none` for untyped), `bolts` (the part of it fired as bolts, which a refractor
- * turns back), `ordnance` (the part of it fired as missiles and mines) and `slots` (its room on the field, its brood's
+ * turns back), `ordnance` (the part of it fired as missiles and mines), `quarry` (the part of it from the quarry
+ * roles, which a decoy or a Shed's husk draws: see ai.js sideQuarry) and `slots` (its room on the field, its brood's
  * too), in environment `env` (a Reaver's plates, see platesIn); and `ridden`, the share of the time a rider of it
  * rides you (RIDER_ON, at its share on you). A `fenced` group (an intercept's courier, see interceptWaves) keeps its
  * role's own toughness, unleaned, and its fire is untyped, as the world's makeShip has it.
  */
 export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0, env = null, you = null, edge = 1 } = {}) {
-  let work = 0, threat = 0, bolts = 0, ordnance = 0, ridden = 0;
+  let work = 0, threat = 0, bolts = 0, ordnance = 0, quarry = 0, ridden = 0;
   const byKind = {};
   for (const [role, n, rank] of shipsOf(g)) {
     const side = g.fenced ? null : sideOf(role, g, raiders);
@@ -557,8 +576,9 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
+    if (QUARRY_ROLES.includes(role)) quarry += dps;
   }
-  return { soak: work, threat, byKind, bolts, ordnance, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
+  return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
 /**
@@ -590,7 +610,8 @@ function rivalsOf(groups, raiders, wing, field) {
  * `waves`, `elites`, `wave sides` and `rogue raid` forks), `held` as `{ territory, mix }` (null: the curve's own, every raider
  * a rogue and no raids): `waves`, each `{ soak, slots }` against `kind` (soak at hull multiplier 1), `perSlot`, the
  * average threat of one field slot before the damage multiplier, `perSlotBy`, that by the kind it deals (`none` for
- * untyped), `boltPerSlot`, its bolts', `ordnancePerSlot`, its missiles' and mines', `wingDps`, a squadron's
+ * untyped), `boltPerSlot`, its bolts', `ordnancePerSlot`, its missiles' and mines', `quarryPerSlot`, its quarry
+ * roles' (what a decoy draws), `wingDps`, a squadron's
  * wing's damage per second before its growth (its wingmen at WING_FIRE, their energy bolts in the player's kind by the
  * work each kind has in these waves; HOME_WING of that launched from your capital), and `coverDps`, your capital's
  * turrets', before the same growth (COVER_LANDED bolts a second, in your side's kind by the work it has; none without
@@ -632,7 +653,7 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   const raiders = raiderSide(territory), squad = squadronWing(s, wingmen, lift, regulars && home !== null, mates), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
   const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
-  const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
+  const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, quarry, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
   const lost = waves.reduce((n, w, i) => n + w.soak * RIDER_GUN * Math.min(1, ridden[i]), 0);
   const energy = wing > 0 ? soaksOf(plans, 'energy', raiders, wakes, you, 1).worked : 0, covered = coverKind ? soaksOf(plans, coverKind, raiders, wakes, you, 1).worked : 0; // the wing's and the cover's fire has no edge
   let claims = 0, risen = 0;
@@ -648,7 +669,7 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) * (home ? HOME_WING[home] : 1) : 0;
   const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered) : 0;
   return {
-    waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, coverDps, sparesBoss: home !== null, field,
+    waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps, coverDps, sparesBoss: home !== null, field,
     plans: plans.length, gunLoss: lost / soaked, claims: claims / plans.length, risen: risen / plans.length,
   };
 }
@@ -748,7 +769,7 @@ const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(pla
  */
 const threatsOf = (plans, raiders, wakes, beside, field, you = null) => sumOf(plans, `threat ${raiders} ${wakes} ${beside} ${field} ${you}`, () => {
   const by = {}, ridden = [];
-  let threat = 0, bolts = 0, ordnance = 0, slots = 0;
+  let threat = 0, bolts = 0, ordnance = 0, quarry = 0, slots = 0;
   for (const { env, waves: plan } of wokenOf(plans, raiders, wakes)) {
     for (const { groups } of plan) {
       const rivalsFor = rivalsOf(groups, raiders, beside, field);
@@ -759,13 +780,14 @@ const threatsOf = (plans, raiders, wakes, beside, field, you = null) => sumOf(pl
         threat += c.threat;
         bolts += c.bolts;
         ordnance += c.ordnance;
+        quarry += c.quarry;
         for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
         slots += c.slots;
       }
       ridden.push(rides);
     }
   }
-  return { by, threat, bolts, ordnance, slots, ridden };
+  return { by, threat, bolts, ordnance, quarry, slots, ridden };
 });
 
 // An escort (the objective sectors design, "Escort"; see escort.js): no waves and no boss, but the holder's attacks on

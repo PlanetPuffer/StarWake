@@ -6,12 +6,13 @@
 import { Vector3 } from 'three';
 import { ROLE_STATS } from './ai.js';
 import { createModule } from './modules.js';
+import { fireKind } from './sides.js';
 
 /** The slot an ability's state says it is in (a module's is its key's index). */
 const ABILITY_SLOT = 'ability';
 
-/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam, a rider's leap): each breaks a cloak as it starts, as firing does. */
-export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp', 'launchrider']);
+/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam, a rider's leap, a gout of acid): each breaks a cloak as it starts, as firing does. */
+export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp', 'launchrider', 'acidspit']);
 
 /**
  * Ability `id` at `level`, ready: a module's state (see modules.js createModule), and what its effect holds while it
@@ -194,3 +195,50 @@ export const SHOAL_BACK = 10;
  * row across it, SHOAL_GAP apart and centred, every other one a little higher, SHOAL_BACK behind. No draws.
  */
 export const shoalSpots = (n) => Array.from({ length: n }, (_, k) => [(k - (n - 1) / 2) * SHOAL_GAP, (k % 2) * 3, SHOAL_BACK]);
+
+// The Bloom's last three (PR 4c): its own body.
+
+/**
+ * Why Regrow can't start on damageable `d` (null when it can): `'whole'` with its hull and flesh both whole (the
+ * shield is not its to knit).
+ */
+export const regrowRefusal = (d) => (d.hull >= d.hullMax && d.flesh >= d.fleshMax ? 'whole' : null);
+
+/**
+ * Regrow knits `amount` into damageable `d`: its hull first (the layer nothing else of the Bloom's grows back), then
+ * its flesh with what is left, never past either's maximum; the shield is left as it is. Returns what it grew.
+ */
+export function regrowInto(d, amount) {
+  const hull = Math.min(amount, d.hullMax - d.hull);
+  d.hull += hull;
+  const flesh = Math.min(amount - hull, d.fleshMax - d.flesh);
+  d.flesh += flesh;
+  return hull + flesh;
+}
+
+/** An acid spit's gout: its half-angle off your nose (radians), and the kind it deals, the Bloom's fire (sides.js fireKind). */
+export const SPIT_CONE = (25 * Math.PI) / 180;
+/**
+ * Acid, as every Bloom ship's fire, carried here rather than as the item's `damageKind`: an item kind would make acid
+ * one of the kinds your weapons deal (matchups.js WEAPON_KINDS, the Encounters' weakness lines) before the Bloom's gear
+ * brings a weapon of it.
+ */
+export const SPIT_KIND = fireKind('bloom', 'skimmer');
+
+const _gout = new Vector3();
+/**
+ * Whether a gout from `at` along `fwd` (a unit vector) reaches `ship`: its hull within `reach` of `at`, not behind it,
+ * and within SPIT_CONE of the line, widened by its radius.
+ */
+export function inGout(ship, at, fwd, reach) {
+  const v = _gout.copy(ship.flight.position).sub(at), r = ship.radius;
+  const far = v.length();
+  if (far - r > reach) return false;
+  const along = v.dot(fwd);
+  if (along < -r) return false;
+  const across = Math.sqrt(Math.max(0, far * far - along * along));
+  return across <= Math.max(0, along) * Math.tan(SPIT_CONE) + r;
+}
+
+/** Whether a shed's fresh skin keeps every drain off you now: while a Shed (`a`) runs. */
+export const drainProof = (a) => running(a, 'shed');

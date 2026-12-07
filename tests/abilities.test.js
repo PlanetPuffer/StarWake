@@ -19,16 +19,16 @@ function pilot(side, rank, items = []) {
   return p;
 }
 
-// The Bloom's ladder is built three rungs at a time (the creature expansion, PR 4b and 4c): its first three so far.
-test('each playable side\'s ladder: six abilities, two at rank 1 and one more at each rank after (the Bloom its first three so far)', () => {
+// The Bloom's ladder was built three rungs at a time (the creature expansion, PR 4b and 4c).
+test('each playable side\'s ladder: six abilities, two at rank 1 and one more at each rank after', () => {
   assert.deepEqual(abilitiesOf('compact'), ['arcburst', 'phaseblink', 'beamsurge', 'aegisbubble', 'needles', 'barrier']);
   assert.deepEqual(abilitiesOf('hegemony'), ['tractorclamp', 'armoursurge', 'mortarstrike', 'ramprow', 'talons', 'siegelock']);
-  assert.deepEqual(abilitiesOf('bloom'), ['launchrider', 'wakewreck', 'callshoal']);
+  assert.deepEqual(abilitiesOf('bloom'), ['launchrider', 'wakewreck', 'callshoal', 'regrow', 'acidspit', 'shed']);
   assert.deepEqual([...ABILITY_IDS].sort(), PLAYABLE_SIDES.flatMap((side) => abilitiesOf(side)).sort());
-  for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2, 3, 4, 5].slice(0, abilitiesOf(side).length));
-  for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => PRICES.unlock[id]), [500, 500, 700, 900, 1100, 1300].slice(0, abilitiesOf(side).length), 'the ladder dearer a rung');
-  assert.deepEqual(abilitiesOf('bloom').map((id) => ITEMS[id].name), ['Rider', 'Wake', 'Shoal'], "the spec's names");
-  for (const id of abilitiesOf('bloom')) assert.equal(ITEMS[id].damageKind, undefined, `${id}: what it brings fires its own kind`);
+  for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2, 3, 4, 5]);
+  for (const side of PLAYABLE_SIDES) assert.deepEqual(abilitiesOf(side).map((id) => PRICES.unlock[id]), [500, 500, 700, 900, 1100, 1300], 'the ladder dearer a rung');
+  assert.deepEqual(abilitiesOf('bloom').map((id) => ITEMS[id].name), ['Rider', 'Wake', 'Shoal', 'Regrow', 'Acid spit', 'Shed'], "the spec's names");
+  for (const id of abilitiesOf('bloom')) assert.equal(ITEMS[id].damageKind, undefined, `${id}: no item kind (acid is not yet one your weapons deal: see abilities.js SPIT_KIND)`);
   for (const id of ABILITY_IDS) {
     assert.equal(ITEMS[id].kind, 'ability');
     assert.ok(PRICES.unlock[id] > 0, id);
