@@ -1595,3 +1595,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The Saves dialog's status line is rebuilt on every redraw, so a screen reader may not announce it. Keep one live-region node across redraws.
 - `writeAtomic` does not fsync before the rename.
 - A loaded save restores `lastRun`, so the page may open on that run's summary screen before the dock.
+
+## Avoid the bodies (capitals clear of planets, pilots clear of a star's heat)
+
+- **Surface hazards not measured.** Lava (and a surface's storms) hurt ships over a surface; this fix covers the big
+  bodies in space only. Whether NPCs fly into lava as they flew into a star's heat was not measured.
+- **A capital turned well off your heading.** Placement keeps a capital as near its old broadside as is clear: its nose
+  flipped first, then its frame turned by up to 180 degrees. Near a planet a raid's capital may arrive to your side or
+  behind you rather than ahead; if the owner wants it always in view, a nearer distance could be tried before a turn.
+- **A hand-placed capital.** `warpCapital` still places exactly where told (the tests, and callers that chose a clear
+  spot); a capital placed inside a body by hand stays there (it may only move farther out).

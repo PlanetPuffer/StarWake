@@ -19,7 +19,9 @@ Measured on `main` first (scratch scripts, kept out of the repo):
    star's heat (`STAR_HEAT_RANGE`). One number for both fixes.
 2. Pilots (test first: a ship heading into the heat turns off before it, and the corona measure falls by far, with no
    NPC dying in the heat): `avoidance` pushes off a body by its `harm` (plus a margin for a hot one) instead of its
-   radius. Every NPC that steers through `avoidance` (enemies, bosses, wing, mates, allies, freighters) gains it. Other
+   radius. Every NPC that steers through `avoidance` (enemies, bosses, wing, mates, allies, freighters) gains it. Found
+   while measuring: a ship past the arena's edge is turned straight home over its steering, through a star that
+   straddles the edge; the turn home (and the player's autopilot) goes round a body's harm (test first). Other
    zones that hurt (a boss's event horizon, a leviathan's acid cloud) hurt only the player, so are no pilot's
    concern: left alone, ruled in the Built section.
 3. Capitals, placement (test first: across seeds and environments no raid, battle, squadron or debug capital is placed
@@ -33,5 +35,5 @@ Measured on `main` first (scratch scripts, kept out of the repo):
    crippled roll) that brings it nearer once inside `CAPITAL_KEEP`. Sections (capitalbreak.js) stop drifting likewise.
 5. The harness: tests/curve*.test.js and the squad bands re-run; no band loosened. Pinned paths that move are
    justified in the Built section.
-6. Full suite, a fresh review, CHANGELOG, Built sections (capital ships spec; the physics spec for the heat), verify
-   checklist, backlog, PR (not merged).
+6. Full suite, a fresh review, CHANGELOG, Built sections (the capital ships spec; the sector variety spec for the
+   heat), verify checklist, backlog, PR (not merged).
