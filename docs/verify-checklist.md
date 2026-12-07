@@ -494,3 +494,9 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
 - [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
 
+=======
+## Boss arrival spot
+
+- [ ] A boss reached in a run (the sector's boss timer; the Shift+9 etc. debug keys still place one 350 dead ahead on purpose) arrives in view but off your cursor, to a different side each
+      time, never dead ahead; the warning, the warp-in flash and the arrival message are as before.
+>>>>>>> 283abb8 (A boss arrives in view but off the cursor)

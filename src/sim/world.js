@@ -377,7 +377,12 @@ const UNTYPED = Object.freeze({ shield: 1, flesh: 1, hull: 1 }); // the layers' 
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
 const BOSS_BODY = 120;         // …and this far beyond a body's heat
-const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
+const BOSS_OFF_MIN = 20;       // …20 to 28 degrees off the nose (the view's half-height is 35: clear of the edge by the boss's size)
+const BOSS_OFF_MAX = 28;
+const BOSS_NEAR = 500;         // …500 to 750 away, around BOSS_AHEAD
+const BOSS_FAR = 750;
+const BOSS_TRIES = 24;         // spots tried in the cone, then random directions, when one has no room
+const _bossUp = new Vector3();
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const LANCE_STAGGER = 2;       // a shattered boss's shards first charge their lances this far apart from the break, the first this long after it
@@ -1038,7 +1043,7 @@ export function createSim({
       return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host });
     },
     /**
-     * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
+     * A boss of `role` (the carrier by default) arrives at `position` (or about BOSS_AHEAD from the player, off the nose but in view, inside the
      * arena and clear of the big bodies) with its parts pinned on, in its livery, jumping in from hyperspace (see
      * warpIn). Null if a boss already flies, if the sim is on a surface, or if there is no room. `look` builds it,
      * hull and parts; without one, spawnEnemy draws it from the sim's stream.
@@ -3679,11 +3684,26 @@ export function createSim({
   /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY. */
   const bossRoom = (p) => p.length() < plan.arena - BOSS_EDGE && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + BOSS_BODY);
 
-  /** BOSS_AHEAD ahead of the player if there is room, else in a random direction that has it, else toward the centre. */
+  /**
+   * A boss arrives in view but off the nose: BOSS_OFF_MIN to BOSS_OFF_MAX degrees from where the player looks, toward
+   * a random side, BOSS_NEAR to BOSS_FAR away; if that spot has no room, others in the same cone, then a random
+   * direction that has it, else toward the centre.
+   */
   function findBossSpot() {
     const f = player.flight;
-    const p = forwardOf(f.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD).add(f.position);
-    if (bossRoom(p)) return p;
+    const p = new Vector3();
+    forwardOf(f.quaternion, _fwd);
+    rightOf(f.quaternion, _right);
+    upOf(f.quaternion, _bossUp);
+    for (let i = 0; i < BOSS_TRIES; i++) {
+      const off = (rng.range(BOSS_OFF_MIN, BOSS_OFF_MAX) * Math.PI) / 180, side = rng.range(0, Math.PI * 2);
+      const dist = rng.range(BOSS_NEAR, BOSS_FAR);
+      p.copy(_fwd).multiplyScalar(Math.cos(off))
+        .addScaledVector(_right, Math.sin(off) * Math.cos(side))
+        .addScaledVector(_bossUp, Math.sin(off) * Math.sin(side))
+        .multiplyScalar(dist).add(f.position);
+      if (bossRoom(p)) return p;
+    }
     for (let i = 0; i < BOSS_TRIES; i++) {
       randomUnit(rng, p).multiplyScalar(BOSS_AHEAD).add(f.position);
       if (bossRoom(p)) return p;
