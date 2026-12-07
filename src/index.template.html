@@ -61,18 +61,19 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .planet-mark circle { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .planet-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 .hud-svg .planet-mark.shut, .hud-svg .arrow-target.shut { opacity: 0.5; }
-/* A wingman: an open azure chevron with its callsign in view, an azure edge arrow out of it. */
+/* A wingman: an open azure chevron with its callsign in view, an azure edge arrow out of it. The names over ships are
+   bold and outlined (the dark stroke painted under the fill), so they read against a bright cloud or a capital's lights. */
 .hud-svg .arrow-ally { fill: var(--ally); opacity: 0.9; }
 .hud-svg .wing-mark polyline { fill: none; stroke: var(--ally); stroke-width: 1.5; }
-.hud-svg .wing-mark text { fill: var(--ally); font: 600 10px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
+.hud-svg .wing-mark text { fill: var(--ally); font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 /* A distress call's freighter: an open azure box with its hull bar under it in view, an azure edge arrow out of it. */
 .hud-svg .freighter-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
 .hud-svg .freighter-track { fill: rgba(61, 139, 255, 0.18); }
 .hud-svg .freighter-hull { fill: var(--ally); }
 .hud-svg .wing-mark.taken polyline { stroke: #00d0b0; } /* a rider holds it: the Bloom's mark colour (SIDE_MARKS.bloom) */
 .hud-svg .wing-mark.taken text { fill: #00d0b0; }
-.hud-svg .wing-mark .wing-kit { font-size: 9px; letter-spacing: 0.12em; opacity: 0.85; } /* an elite's kit, close by */
-/* A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it. */
+/* A bounty's ace: a doubled red diamond with its rank and name in view, a red edge arrow out of it. An ace's and a named
+   pilot's name are in their side's mark (see sidemarks.js; red where it has none), as their roster card is. */
 .hud-svg .arrow-ace { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; }
 .hud-svg .ace-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; }
 .hud-svg .dock-mark polyline { fill: none; stroke: var(--hull); stroke-width: 1.5; }
@@ -83,10 +84,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .bomber-mark.ours text { fill: var(--ally); }
 .hud-svg .wake-mark circle { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .hud-svg .wake-mark text { fill: var(--danger); font: 600 9px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
-.hud-svg .ace-mark text { fill: var(--danger); font: 600 11px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
+.hud-svg .ace-mark text { color: var(--danger); fill: currentColor; font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 .hud-svg .pilot-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.hud-svg .pilot-mark text { fill: var(--danger); font: 600 11px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
-.hud-svg .kit-line { fill: var(--ink); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-anchor: middle; opacity: 0.85; }
+.hud-svg .pilot-mark text { color: var(--danger); fill: currentColor; font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
+/* Under the target's bracket: an anonymous elite's rank and role, and what wards it, in the target's side mark. */
+.hud-svg .target-line { color: var(--ink); fill: currentColor; font: 700 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 .hud-svg .lock-chevron, .hud-svg .arrow-lock { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .missile-mark { fill: none; stroke: var(--danger); stroke-width: 2; filter: drop-shadow(0 0 3px var(--danger)); vector-effect: non-scaling-stroke; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .arrow-missile { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
@@ -105,7 +107,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js); messages show aboard too. */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .comms, body:not([data-mode="playing"]):not([data-mode="aboard"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .comms, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -136,17 +138,39 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .flash-top { top: 0; background: linear-gradient(to bottom, rgba(255, 85, 71, 0.45), transparent); }
 .flash-bottom { bottom: 0; background: linear-gradient(to top, rgba(255, 85, 71, 0.45), transparent); }
 
-/* The roster, left edge while a wing is out, atop the left column (over the radar and the gauges): a callsign, a hull
-   bar under a thin shield line, a beacon's seconds left; an elite's kit on a line under it. */
-.roster { order: -1; display: grid; gap: 6px; width: min(200px, 30vw); margin-bottom: 6px; }
-.roster-line { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 8px; }
-.roster-name { font: 600 10px var(--font-mono); letter-spacing: 0.16em; color: var(--ally); }
-.roster-line.taken .roster-name { color: #00d0b0; } /* taken by a rider, or lost to the Bloom */
-.roster-track { position: relative; height: 6px; background: rgba(61, 139, 255, 0.14); }
-.roster-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--ally); transform-origin: left; transition: transform 0.15s linear; }
+/* The roster, left edge while a wing is out, atop the left column (over the radar and the gauges): a card a ship, in
+   its side's mark (--mark; yours the ally azure). Its callsign, a hull bar under a thin shield line and a beacon's
+   seconds left on one line; under them an elite's tag (a mate's tier) and its kit as chips: a gun's, a secondary's and a
+   shield's short name, a module's icon (a flares module's throws as dots). A plain ship's card is its one line. */
+.roster { order: -1; display: grid; gap: 4px; width: min(230px, 40vw); margin-bottom: 6px; }
+.roster-card { --mark: var(--ally); display: grid; grid-template-columns: minmax(0, 72px) minmax(0, 1fr) 30px; align-items: center; gap: 3px 6px; padding: 3px 6px; border-left: 2px solid var(--mark); background: rgba(4, 12, 24, 0.68); }
+.roster-card.taken { --mark: #00d0b0; } /* taken by a rider, or lost to the Bloom: the Bloom's mark colour */
+.roster-card.targeted { box-shadow: inset 0 0 0 1px var(--mark); } /* your target, on the enemy's roster */
+.roster-name { grid-column: 1; font: 700 11px var(--font-mono); letter-spacing: 0.1em; color: var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster-track { grid-column: 2; position: relative; height: 6px; background: rgba(159, 226, 255, 0.1); }
+.roster-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--mark); transform-origin: left; transition: transform 0.15s linear; }
 .roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
-.roster-left { font: 500 10px var(--font-mono); text-align: right; color: var(--hud-dim); }
-.roster-kit { margin-top: -3px; font: 500 9px/1.3 var(--font-mono); letter-spacing: 0.1em; color: var(--ally); opacity: 0.8; }
+.roster-left { grid-column: 3; font: 500 10px var(--font-mono); text-align: right; color: var(--hud-dim); }
+.roster-tag { grid-column: 1; grid-row: 2; justify-self: start; padding: 0 3px; font: 700 8px/12px var(--font-mono); letter-spacing: 0.1em; color: var(--void); background: var(--mark); }
+.roster-kit { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 3px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; height: 12px; padding: 0 3px; border: 1px solid rgba(159, 226, 255, 0.3); font: 600 8px/1 var(--font-mono); letter-spacing: 0.06em; color: var(--ink); }
+.chip[data-kind="module"] { border-radius: 6px; }
+.chip[data-kind="shield"] { color: var(--shield); border-color: rgba(95, 178, 255, 0.55); }
+.chip-icon { width: 9px; height: 9px; fill: var(--ink); fill-rule: evenodd; }
+.chip-pips { font-size: 6px; letter-spacing: 0; color: var(--hull); }
+/* The enemy's roster, right edge under the score and over the bay, mirrored: a card for each of its elites and named
+   pilots in the sector (four at most, three or two in a short window: see foeCap), in its side's mark. The game's
+   message, centred at 24vh, may cross it a moment: it is drawn over the cards (its z-index). Low enough to clear the longest
+   status lines at the left (a capital raid's readout) in a narrow window. */
+.foes { position: absolute; right: 28px; top: 150px; margin: 0; width: min(230px, 34vw); }
+.foes .roster-card { grid-template-columns: minmax(0, 1fr) minmax(0, 76px); border-left: 0; border-right: 2px solid var(--mark); }
+.foes .roster-name { grid-column: 2; text-align: right; }
+.foes .roster-track { grid-column: 1; grid-row: 1; }
+.foes .roster-hull, .foes .roster-shield { transform-origin: right; }
+.foes .roster-left { display: none; }
+.foes .roster-tag { grid-column: 2; justify-self: end; }
+.foes .roster-kit { grid-column: 1; justify-content: flex-end; }
+@media (max-height: 560px) { .foes { top: 140px; } } /* fewer cards there: foeRows' cap is foeCap's */
 
 /* Your mates' callouts (squad voices), atop the left column over the roster: a name in the ally colour, the line in
    the HUD's; three at most, newest last, each fading out. Its own feed: the message slot stays the game's. */
@@ -304,7 +328,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
 /* Centre message */
-.message { position: absolute; left: 0; right: 0; top: 24vh; text-align: center; white-space: pre-line; line-height: 1.6; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
+.message { position: absolute; z-index: 1; left: 0; right: 0; top: 24vh; text-align: center; white-space: pre-line; line-height: 1.6; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
 .message.show { opacity: 1; }
 
 /* Launch / pause screen */

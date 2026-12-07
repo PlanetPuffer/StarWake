@@ -13,7 +13,8 @@
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
-// the left edge.
+// the left edge: a card a ship, its kit as chips. The enemy's elites and named pilots get a roster of their own at the
+// right edge, in their side's mark. Over a ship goes its name alone, outlined, dimmed far and decluttered.
 // A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js), with a
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
@@ -256,6 +257,33 @@ export const MODULE_ICONS = {
   shed: 'M9 3 L15 8 L9 13 L10.5 8 Z M1 3 Q6 3 6 8 Q6 13 1 13 V11.4 Q4.4 11.4 4.4 8 Q4.4 4.6 1 4.6 Z',
 };
 
+/**
+ * A kit item's short name on a roster card's chip, at most four letters: each gun, secondary and shield (a module
+ * shows its icon, MODULE_ICONS, instead). Its full name is the chip's title.
+ */
+export const KIT_ABBR = Object.freeze({
+  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
+  seeker: 'SEEK', penetrator: 'PEN', swarm: 'SWRM', lance: 'LNCE', flak: 'FLAK', mines: 'MINE', emp: 'EMP', siegemortar: 'MORT',
+  standard: 'STD', rapid: 'RPD', bulwark: 'BULW', nova: 'NOVA', refractor: 'REFR',
+});
+
+/**
+ * Ship `ship`'s kit as a roster card's chips, in kitLine's order (its gun, secondary, module and shield): each its
+ * `id`, `kind`, `name` (in full, for its title), `abbr` (KIT_ABBR; null for a module) or `icon` (a module's path in
+ * MODULE_ICONS; null otherwise), and `pips` (a flares module's throws left; 0 otherwise). None without a kit.
+ */
+export function kitChips(ship) {
+  const kit = ship?.kit;
+  if (!kit) return [];
+  const chip = (id, kind, pips = 0) => ({
+    id, kind, name: ITEMS[id].name.toUpperCase(), abbr: kind === 'module' ? null : KIT_ABBR[id], icon: kind === 'module' ? MODULE_ICONS[id] : null, pips,
+  });
+  return [
+    kit.primary && chip(kit.primary.id, 'primary'), ...kit.secondaries.map((s) => chip(s.id, 'secondary')),
+    kit.module && chip(kit.module.id, 'module', kit.module.throws), kit.shield && chip(kit.shield, 'shield'),
+  ].filter(Boolean);
+}
+
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
 export function consumableRows(player) {
   return player.consumables.map((c, i) => ({
@@ -318,8 +346,38 @@ export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUS
 
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
-/** An elite wingman this close to you names its kit under its chevron (its roster line always does). */
-export const ALLY_KIT_RANGE = 400;
+/**
+ * A name over a ship (a wingman's callsign, an ace's or a named pilot's) is at full strength out to LABEL_NEAR from you,
+ * dimming from there to LABEL_FAR_ALPHA at LABEL_FAR and beyond: far ones recede, never vanish.
+ */
+export const LABEL_NEAR = 500;
+export const LABEL_FAR = 2000;
+export const LABEL_FAR_ALPHA = 0.45;
+
+/** How strong a name over a ship `distance` from you is drawn, 1 near to LABEL_FAR_ALPHA far (see LABEL_NEAR). */
+export function labelAlpha(distance) {
+  const t = (distance - LABEL_NEAR) / (LABEL_FAR - LABEL_NEAR);
+  return t <= 0 ? 1 : t >= 1 ? LABEL_FAR_ALPHA : 1 - t * (1 - LABEL_FAR_ALPHA);
+}
+
+/** A label's width a character and its height, in pixels: the names' bold 12 px mono with its letter spacing. */
+const LABEL_CHAR = 8.6, LABEL_HEIGHT = 14;
+
+/** The screen box of a name `text` centred at `x` over baseline `y`, for declutter. */
+export const labelBox = (text, x, y) => ({ x, y, w: text.length * LABEL_CHAR + 4, h: LABEL_HEIGHT });
+
+/**
+ * Which of the names in `boxes` (labelBox's, in priority order: the nearest ship first) are drawn: each one whose box
+ * overlaps none already drawn. The rest hide their name (their mark stays), so names never pile up.
+ */
+export function declutter(boxes) {
+  const shown = [];
+  return boxes.map((b) => {
+    const clear = shown.every((o) => Math.abs(o.x - b.x) * 2 >= o.w + b.w || Math.abs(o.y - b.y) * 2 >= o.h + b.h);
+    if (clear) shown.push(b);
+    return clear;
+  });
+}
 
 /** The roster's name for a distress call's freighter; a convoy's are numbered after it (FREIGHTER 1 to 3). */
 export const FREIGHTER_NAME = 'FREIGHTER';
@@ -331,15 +389,17 @@ export const STATION_NAME = 'STATION';
  * call's FREIGHTER_NAME, a convoy's numbered by its lane), hull and shield (shares of their maximums), what it has left
  * as the roster shows it (a beacon wingman's seconds, or a distress call's freighter's seconds to its jump, rounded up,
  * as '13 S'; a convoy freighter's share of its route flown, as '45%'; null for a wingman the beacon did not bring), an
- * elite's kit line (see kitLine; '' for a plain wingman and a freighter) and a squadron mate's `name` (null for anyone
- * else); last a defend's standing station, STATION_NAME, with the seconds left on its timer (rounded up, as '84 S';
+ * elite's kit as chips (see kitChips) and in words for its card's title (kitLine; '' and none for a plain wingman and a
+ * freighter), its `tag` (a squadron mate's tier, an anonymous elite's ELITE; null for anyone else) and a squadron
+ * mate's `name` (null for anyone else); last a defend's standing station, STATION_NAME, with the seconds left on its timer (rounded up, as '84 S';
  * none once it is decided).
  */
 export function rosterRows(sim) {
   const left = sim.beacon ? `${Math.ceil(sim.beacon.left)} S` : null;
   const row = (s, callsign, says) => ({
     id: s.id, callsign, hull: hullShare(s.dmg), shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: says, // hull: a fused wingman's flesh with it
-    kit: kitLine(s), taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
+    kit: kitLine(s), chips: kitChips(s), tag: s.mate ? s.mate.tier.toUpperCase() : s.kit ? 'ELITE' : null, // the mate's record: a fused mate has no pilot
+    taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
   for (const f of sim.freighters) {
@@ -420,16 +480,19 @@ export function freighterBox(half) {
 const mateName = (s) => (s.mate ? fullName(s.mate).toUpperCase() : null);
 
 /**
- * What wingman `w`'s chevron says `distance` from you: its callsign, whether it is an elite (its chevron doubled), and
- * within ALLY_KIT_RANGE a squadron mate's name and an elite's kit line ('' farther, and for a plain wingman).
+ * What wingman `w`'s chevron says `distance` from you: its callsign alone (its kit and a mate's name are the roster's),
+ * whether it is an elite (its chevron doubled), taken or lost, and how strongly its name is drawn (labelAlpha).
  */
 export const wingLabel = (w, distance) => ({
-  callsign: w.callsign, elite: Boolean(w.kit), kit: distance <= ALLY_KIT_RANGE ? [mateName(w), kitLine(w)].filter(Boolean).join(' · ') : '',
-  taken: Boolean(w.taken), lost: Boolean(w.fusion),
+  callsign: w.callsign, elite: Boolean(w.kit), taken: Boolean(w.taken), lost: Boolean(w.fusion), alpha: labelAlpha(distance),
 });
 
-/** What the roster is built from; it is rebuilt only when this changes (its bars and seconds are drawn every frame). */
-export const rosterLayout = (rows) => rows.map((r) => r.id).join('|');
+/**
+ * What a roster is built from: each card's ship and everything its card shows but does not redraw (its name, tag, kit
+ * and side mark). A roster is rebuilt only when this changes (its bars and seconds are drawn every frame): a new
+ * sector's ships take the old ids again, and a ship can change sides.
+ */
+export const rosterLayout = (rows) => rows.map((r) => [r.id, r.callsign ?? '', r.name ?? '', r.tag ?? '', r.chips.map((c) => c.id).join(','), r.mark?.css ?? ''].join(':')).join('|');
 
 /**
  * What a rider's event says (see the world's latchOn, release and fuseHost): on you, to boost; on a wingman, that it is
@@ -536,6 +599,35 @@ const svg = (tag, attrs, parent) => {
   parent.appendChild(e);
   return e;
 };
+
+/**
+ * A roster card for row `row` (rosterRows' or foeRows') in `parent`: its name and the seconds left beside its hull bar
+ * (a thin shield line over it) on one line; under them its tag and its kit as chips (a short name, or a module's icon
+ * with a flares module's throws), each chip titled in full. The card's title and aria-label say it all in words. A plain
+ * ship's card is its one line. Returns the parts drawn each frame.
+ */
+export function rosterCard(parent, row) {
+  const card = el('div', 'roster-card', parent);
+  const said = [row.callsign ?? row.name, row.callsign && row.name, row.kit || row.tag].filter(Boolean).join(' · ');
+  card.setAttribute('title', said);
+  card.setAttribute('role', 'group');
+  card.setAttribute('aria-label', said);
+  el('span', 'roster-name', card, row.callsign ?? row.name);
+  const track = el('span', 'roster-track', card);
+  const ui = { line: card, shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', card), pips: null };
+  if (row.tag) el('span', 'roster-tag', card, row.tag);
+  if (row.chips.length > 0) {
+    const kit = el('span', 'roster-kit', card);
+    for (const c of row.chips) {
+      const chip = el('span', 'chip', kit, c.abbr ?? '');
+      chip.setAttribute('title', c.name);
+      chip.setAttribute('data-kind', c.kind);
+      if (c.icon) svg('path', { d: c.icon }, svg('svg', { class: 'chip-icon', viewBox: '0 0 16 16' }, chip));
+      if (c.id === 'flares') ui.pips = el('span', 'chip-pips', chip, '●'.repeat(c.pips));
+    }
+  }
+  return ui;
+}
 
 /** A gauge's number: a part left rounds up, so a sliver of hull still shows, but floating-point noise over a whole one does not. */
 export const gaugeText = (v) => String(Math.ceil(v - 1e-9));
@@ -727,9 +819,9 @@ export function enemyLock(sim) {
 }
 
 /**
- * The line under a kitted target's bracket: its rank (ELITE, or ACE; a named pilot's tier and callsign) and its kit by
- * name, the primary first, then its secondary and its module (flares with a pip for each throw left) and an ace's
- * shield. '' for a ship without a kit.
+ * A kitted ship's rank and kit in words, for its roster card's title and aria-label: its rank (ELITE, or ACE; a named
+ * pilot's tier and callsign) and its kit by name, the primary first, then its secondary and its module (flares with a
+ * pip for each throw left) and an ace's shield. '' for a ship without a kit.
  */
 export function kitLine(ship) {
   const kit = ship?.kit;
@@ -738,8 +830,21 @@ export function kitLine(ship) {
   const module = kit.module && (kit.module.throws > 0 ? `${name(kit.module.id)} ${'●'.repeat(kit.module.throws)}` : name(kit.module.id));
   const items = [kit.primary && name(kit.primary.id), ...kit.secondaries.map((s) => name(s.id)), module, kit.shield && name(kit.shield)];
   // A named pilot's tier and callsign; a squadron mate's tier alone, their callsign and name already beside it.
-  const rank = ship.mate ? ship.pilot.tier.toUpperCase() : ship.pilot ? `${ship.pilot.tier.toUpperCase()} ${ship.pilot.callsign}` : ship.ace ? 'ACE' : 'ELITE';
+  const rank = ship.mate ? ship.mate.tier.toUpperCase() : ship.pilot ? `${ship.pilot.tier.toUpperCase()} ${ship.pilot.callsign}` : ship.ace ? 'ACE' : 'ELITE';
   return [rank, ...items.filter(Boolean)].join(' · ');
+}
+
+/** An ace's name over its marker: its rank and name, 'ACE VEX'. */
+export const aceName = (ace) => `ACE ${ace.ace}`;
+
+/**
+ * The line under a target's bracket: an anonymous elite's rank and role ('ELITE STRAFER'; an ace's and a named pilot's
+ * markers name them already), then its ward line (see wardLine); never its kit, which the right roster shows. '' for a
+ * plain, unwarded ship, or none.
+ */
+export function targetLine(ship, sim) {
+  const plate = ship?.kit && !ship.ace && !ship.pilot ? `ELITE ${encounterName(ship.role).toUpperCase()}` : '';
+  return [plate, wardLine(ship, sim)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -789,6 +894,41 @@ export const PILOT_MARKS = 2;
 /** The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred), at most PILOT_MARKS. */
 export function pilotMarks(sim) {
   return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({ ship: e, label: e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign }));
+}
+
+/** The most enemy ships the right roster shows at once. */
+export const FOE_ROSTER_MAX = 4;
+
+/**
+ * The most enemy cards a window `height` pixels tall has room for between the score and the bay: FOE_ROSTER_MAX, three
+ * under 561, two under 481.
+ */
+export const foeCap = (height) => (height > 560 ? FOE_ROSTER_MAX : height > 480 ? 3 : 2);
+
+/** How dangerous a kitted or named enemy is, for the right roster's order: an ace and a veteran, a regular, the rest. */
+const foeRank = (e) => (e.ace || e.pilot?.tier === 'veteran' ? 3 : e.pilot?.tier === 'regular' ? 2 : 1);
+
+/**
+ * The right roster: the enemy's ships that carry a kit or a name (an elite, an ace, a named pilot), live, not on your
+ * side and not hidden, the most dangerous first (see foeRank), then in the order they came; at most `max` (see
+ * foeCap), your target taking the last place if it would be left out. Each its id, `name` (an ace's name, a pilot's callsign
+ * with a rival starred, an elite's role), `tag` (ACE, a pilot's tier, ELITE), hull and shield (shares of their
+ * maximums), its kit as chips and in words (kitChips, kitLine), its side `mark` (sidemarks.js; null: its own look) and
+ * whether it is your target. None while your ship is destroyed.
+ */
+export function foeRows(sim, max = FOE_ROSTER_MAX) {
+  if (!sim.player.alive) return [];
+  const foes = sim.enemies.filter((e) => e.alive && !e.friendly && !e.hidden && (e.kit || e.ace || e.pilot));
+  foes.sort((a, b) => foeRank(b) - foeRank(a) || a.id - b.id);
+  const target = sim.player.target, shown = foes.slice(0, max);
+  if (target && foes.includes(target) && !shown.includes(target)) shown[shown.length - 1] = target;
+  return shown.map((e) => ({
+    id: e.id,
+    name: e.ace ? e.ace : e.pilot ? `${e.pilot.callsign}${e.pilot.rival ? ' ★' : ''}` : encounterName(e.role).toUpperCase(),
+    tag: e.ace ? 'ACE' : e.pilot ? e.pilot.tier.toUpperCase() : 'ELITE',
+    hull: hullShare(e.dmg), shield: e.dmg.shieldMax > 0 ? e.dmg.shield / e.dmg.shieldMax : 0,
+    chips: kitChips(e), kit: kitLine(e), mark: markOf(e, sim), targeted: e === target,
+  }));
 }
 
 /** The message as a lone elite arrives (an eliteArrive event): ELITE and its role's name. */
@@ -1080,7 +1220,7 @@ export function createHud(root) {
   const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
   const bracket = svg('rect', { class: 'bracket' }, overlay);
-  const kitText = svg('text', { class: 'kit-line' }, overlay);
+  const plateText = svg('text', { class: 'target-line' }, overlay); // under the target's bracket (see targetLine)
   const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
@@ -1126,13 +1266,15 @@ export function createHud(root) {
     svg('circle', { r: 10 }, mark);
     return { mark, label: svg('text', { y: 24 }, mark) };
   });
-  // A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it.
+  // A bounty's ace: a doubled red diamond with its rank and name in view (the name in its side's mark), a red edge
+  // arrow out of it.
   const aceMark = svg('g', { class: 'ace-mark' }, overlay);
   svg('polygon', { points: '0,-13 13,0 0,13 -13,0' }, aceMark);
   svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
   const aceLabel = svg('text', { y: ACE_LABEL_Y }, aceMark);
   const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
-  // Each named pilot flying: an open red diamond with their callsign in view, a red edge arrow out of it, at any range.
+  // Each named pilot flying: an open red diamond with their callsign in view (in their side's mark), a red edge arrow
+  // out of it, at any range.
   const pilotEls = Array.from({ length: PILOT_MARKS }, () => {
     const mark = svg('g', { class: 'pilot-mark' }, overlay);
     svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, mark);
@@ -1146,17 +1288,25 @@ export function createHud(root) {
     mark: svg('polygon', { class: 'missile-mark', points: '0,-12 12,0 0,12 -12,0' }, overlay),
     arrow: svg('polygon', { class: 'arrow arrow-missile', points: '0,-11 8,8 0,4 -8,8' }, overlay),
   }));
-  // Each wingman: an open azure chevron over it with its callsign in view (an elite's doubled, its kit under it close
-  // by), an azure edge arrow out of it.
+  // Each wingman: an open azure chevron over it with its callsign in view (an elite's doubled), an azure edge arrow
+  // out of it. Its kit is the roster's, never over the ship.
   const wingMarks = Array.from({ length: MAX_WING }, () => {
     const mark = svg('g', { class: 'wing-mark' }, overlay);
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
     const second = svg('polyline', { points: '-8,-9 0,-1 8,-9' }, mark);
     return {
-      mark, second, label: svg('text', { y: -10 }, mark), kit: svg('text', { class: 'wing-kit', y: 16 }, mark),
+      mark, second, label: svg('text', { y: -10 }, mark),
       arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay),
     };
   });
+  // The names over ships drawn this frame, for declutter: each its text element, screen box and distance from you.
+  const names = [];
+  const named = (label, text, x, y, distance) => names.push({ label, box: labelBox(text, x, y), distance });
+  /** An enemy's name over its marker, `distance` from you: dimmed far (labelAlpha), and put up for declutter. */
+  const foeName = (label, text, x, y, distance) => {
+    label.style.opacity = labelAlpha(distance).toFixed(2);
+    named(label, text, x, y, distance);
+  };
   // Each freighter (a distress call's, or an escort's convoy) and a defend's station: an open azure box with its hull bar in view, an azure
   // edge arrow out of it at any range.
   const freighterMarks = Array.from({ length: CONVOY_SIZE }, () => {
@@ -1251,37 +1401,43 @@ export function createHud(root) {
     showComms(comms, feed, commsShown);
   }
 
-  // Left edge, while a wing is out: a line per wingman, its callsign, hull-and-shield bar and a beacon's seconds left.
-  // It tops the left column (its CSS order), above the radar and the gauges, so the three stack and never overlap.
+  // Left edge, while a wing is out: a card per wingman (see rosterCard), its callsign, hull-and-shield bar, a beacon's
+  // seconds left, and an elite's tag and kit as chips. It tops the left column (its CSS order), above the radar and the
+  // gauges, so the three stack and never overlap.
   const roster = el('div', 'roster', gauges);
   roster.hidden = true;
-  let shownRoster = '';
-  let rosterUi = [];
-  function updateRoster(sim) {
-    const rows = sim.player.alive ? rosterRows(sim) : [];
+  // Right edge, under the score, while the enemy has kitted or named ships out: a card each (see foeRows), mirrored, in
+  // the enemy's side mark.
+  const foes = el('div', 'roster foes', root);
+  foes.hidden = true;
+  /** A roster `box` kept to `rows`: rebuilt only when its ships change (`state.shown`), its bars and seconds drawn each frame. */
+  function drawRoster(box, state, rows, dress) {
     const layout = rosterLayout(rows);
-    if (layout !== shownRoster) {
-      shownRoster = layout;
-      roster.replaceChildren();
-      roster.hidden = rows.length === 0;
-      rosterUi = rows.map((r) => {
-        const line = el('div', 'roster-line', roster);
-        el('span', 'roster-name', line, r.name ? `${r.callsign} · ${r.name}` : r.callsign);
-        const track = el('span', 'roster-track', line);
-        return {
-          line, shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line),
-          kit: r.kit ? el('div', 'roster-kit', roster) : null, // an elite's kit, on a line of its own under it
-        };
+    if (layout !== state.shown) {
+      state.shown = layout;
+      box.replaceChildren();
+      box.hidden = rows.length === 0;
+      state.ui = rows.map((r) => {
+        const ui = rosterCard(box, r);
+        dress?.(ui.line, r);
+        return ui;
       });
     }
     rows.forEach((r, i) => {
-      const ui = rosterUi[i];
+      const ui = state.ui[i];
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
       ui.left.textContent = r.left ?? '';
-      ui.line.classList.toggle('taken', r.taken || r.lost); // a rider holds it, or the Bloom has it for good
-      if (ui.kit) ui.kit.textContent = r.kit; // read each frame: a flares module's pips count down
+      ui.line.classList.toggle('taken', Boolean(r.taken || r.lost)); // a rider holds it, or the Bloom has it for good
+      ui.line.classList.toggle('targeted', Boolean(r.targeted));
+      if (ui.pips) ui.pips.textContent = '●'.repeat(r.chips.find((c) => c.id === 'flares')?.pips ?? 0); // a flares module's throws count down
     });
+  }
+  const rosterState = { shown: '', ui: [] }, foeState = { shown: '', ui: [] };
+  const markCard = (card, r) => card.style.setProperty('--mark', r.mark?.css ?? 'var(--danger)');
+  function updateRoster(sim) {
+    drawRoster(roster, rosterState, sim.player.alive ? rosterRows(sim) : []);
+    drawRoster(foes, foeState, foeRows(sim, foeCap(window.innerHeight)), markCard);
   }
 
   // Bottom right: the consumables beside the modules, above the secondary panel. Rows are rebuilt only when the set changes.
@@ -1662,6 +1818,7 @@ export function createHud(root) {
       });
 
       // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.
+      names.length = 0;
       const ace = p.alive ? liveAce(sim) : undefined;
       const as = ace ? projectToScreen(view.poseOf(ace).position, camera, width, height) : null;
       const aceSeen = ace && onScreen(as, width, height);
@@ -1669,7 +1826,9 @@ export function createHud(root) {
       aceArrow.style.display = ace && !aceSeen ? '' : 'none';
       if (aceSeen) {
         aceMark.setAttribute('transform', `translate(${as.x},${as.y})`);
-        aceLabel.textContent = ace.ace;
+        aceLabel.textContent = aceName(ace);
+        tint(aceLabel, markOf(ace, sim));
+        foeName(aceLabel, aceLabel.textContent, as.x, as.y + ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position));
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
 
       // Each named pilot flying: their marker and callsign in view, an edge arrow out of it, at any range.
@@ -1683,6 +1842,8 @@ export function createHud(root) {
         if (seen) {
           mark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
           label.textContent = m.label;
+          tint(label, markOf(m.ship, sim));
+          foeName(label, m.label, ps.x, ps.y + ACE_LABEL_Y, view.poseOf(m.ship).position.distanceTo(me.position));
         } else if (m) edgeArrow(arrow, ps, cx, cy);
       });
 
@@ -1690,23 +1851,28 @@ export function createHud(root) {
       let winged = 0;
       for (const w of sim.wing) {
         if (!w.alive || !p.alive || winged >= wingMarks.length) continue;
-        const { mark, second, label, kit, arrow } = wingMarks[winged++];
+        const { mark, second, label, arrow } = wingMarks[winged++];
         const at = view.poseOf(w).position;
         const s = projectToScreen(at, camera, width, height);
         const seen = onScreen(s, width, height);
         mark.style.display = seen ? '' : 'none';
         arrow.style.display = !seen && at.distanceTo(me.position) < ALLY_ARROW_RANGE ? '' : 'none';
         if (seen) {
-          mark.setAttribute('transform', `translate(${s.x},${s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2})`);
-          const said = wingLabel(w, at.distanceTo(me.position));
+          const top = s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2, far = at.distanceTo(me.position);
+          mark.setAttribute('transform', `translate(${s.x},${top})`);
+          const said = wingLabel(w, far);
           label.textContent = said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign;
           mark.classList.toggle('taken', said.taken || said.lost); // in the Bloom's mark colour, a rider on it
           second.style.display = said.elite ? '' : 'none';
           label.setAttribute('y', said.elite ? -15 : -10); // above the doubled chevron
-          kit.textContent = said.kit;
+          label.style.opacity = said.alpha.toFixed(2);
+          named(label, label.textContent, s.x, top + (said.elite ? -15 : -10), far);
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
+      // The names over ships, nearest first: one that would overlap a nearer one's hides (its mark stays).
+      names.sort((a, b) => a.distance - b.distance);
+      declutter(names.map((n) => n.box)).forEach((shown, i) => { names[i].label.style.display = shown ? '' : 'none'; });
 
       let freighted = 0;
       for (let i = 0, n = sim.freighters.length + (sim.station ? 1 : 0); i < n; i++) {
@@ -1771,9 +1937,10 @@ export function createHud(root) {
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
         tint(bracket, markOf(target, sim));
-        kitText.textContent = [kitLine(target), wardLine(target, sim)].filter(Boolean).join(' · ');
-        kitText.setAttribute('x', s.x); kitText.setAttribute('y', s.y + Math.max(size / 2, target.ace ? ACE_LABEL_Y : 0) + 14); // under an ace's name
-        kitText.style.display = '';
+        plateText.textContent = targetLine(target, sim);
+        tint(plateText, markOf(target, sim));
+        plateText.setAttribute('x', s.x); plateText.setAttribute('y', s.y + Math.max(size / 2, target.ace || target.pilot ? ACE_LABEL_Y : 0) + 14); // under an ace's or a pilot's name
+        plateText.style.display = '';
         const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
         if (aim) {
           const l = projectToScreen(aim, camera, width, height);
@@ -1782,7 +1949,7 @@ export function createHud(root) {
         } else lead.style.display = 'none';
       } else {
         bracket.style.display = 'none';
-        kitText.style.display = 'none';
+        plateText.style.display = 'none';
         lead.style.display = 'none';
       }
 

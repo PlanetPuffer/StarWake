@@ -379,6 +379,23 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
       your own autopilot home from past the edge. Does a fight by the star still feel fair (none of them hiding in it)?
 
+## The HUD
+
+- **HUD names (names over ships, roster cards, the enemy's roster).** Seen in a browser by the builder at 800×600,
+  800×520 and 560×500 (an elite beacon wing, an elite wave, a bounty's ace, a boss with elites out, Shift+X, Shift+Z):
+  see docs/mockups/hud-names/. Not seen:
+  - [ ] A squadron sector (Y) with three or four mates and anonymous wingmen flying close together: do the callsigns
+        over them stay readable, and does a name hide cleanly (its chevron staying) when two would overlap?
+  - [ ] A named pilot of the rival's (their marker reads their callsign, a rival starred, in their side's colour) and
+        their card on the right (VETERAN / REGULAR tag, their kit as chips), most dangerous first.
+  - [ ] The comms feed with the roster cards at 800×450: feed, cards, radar and gauges still clear of the status.
+  - [ ] Do the chips' short names (PLS, SCAT, SEEK, BULW...) and the module icons read without a tooltip (the HUD
+        takes no pointer, so none shows)? With a screen reader, a card reads its name and kit in words.
+  - [ ] A short window (about 800×450) with a ship carrying several secondaries and modules (seen with one secondary
+        and three consumables: two enemy cards, clear of the bay; docs/mockups/hud-names/after-elites-800x450.jpg).
+  - [ ] A capital raid in a window under about 760 px wide with a named pilot out: the right roster clear of the
+        raid's readout at the top left.
+
 ## Controls
 
 - **The dock redesign** (seen by the builder at 1280×800 and 700×800 on a fresh save; not at a phone's width, not with a
