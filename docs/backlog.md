@@ -1483,3 +1483,18 @@ it), and add new deferred findings here in the PR that defers them.
   radio on the other side.
 - **A guardian rival's charge is the side's last hurt ship**, one record a side: two guardians of a side answer the
   same attacker, and a hit on a guardian themselves leaves them to their plain pick (it is the grudge's habit).
+
+## Creature expansion, PR 4c (the Bloom's last three abilities: Regrow, Acid spit, Shed)
+
+- **Owner's call: the capital raid binds the Bloom's ladder.** As 4b reported for the Rider, the raid is measured with
+  no ability, for any side. By hand (the same model on `raidCost`'s fighters, a rough cut): a Bloom pilot's Meridian
+  raid, 0.903× gunned with none (floor 0.9×), comes to about 0.872× with Regrow or Shed, 0.887× with Acid spit, 0.878×
+  with the Rider, 0.901× with Wake or Shoal; the Compact's Bastion raid (0.910×) to 0.892× with the barrier and 0.899×
+  with phase blink. If the raid is to be held with an ability fitted, either the raid gets harder for a Bloom pilot or
+  the three rungs come down to about the Compact's (×1.013).
+- **Shed's shedding cannot happen to a Bloom pilot today.** The leeches and riders are the Bloom's, so its side's:
+  none latches onto a Bloom pilot (tested by forcing a hostile one). Shed's worth is its husk and its drain-proof
+  skin. If the owner wants the shedding to matter, a Tether's tractor hold (the Hegemony's) is the nearest thing to a
+  latch a Bloom pilot meets; freeing you from it would be the owner's call (out of 4c's scope).
+- **Deferred from the review (minor):** `stepBurns` walks the wing too, for a wingman a rider turned, which never
+  happens to a Bloom pilot's wing today (kept as a guard).

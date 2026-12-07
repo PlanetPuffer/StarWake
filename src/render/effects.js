@@ -601,13 +601,13 @@ export function createEffects(scene) {
         light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.6, ACID_LIFE, 0);
       }
     },
-    /** An acid fling (a leviathan's spit, an ovarch's lob and its stream starting): droplets from `p` along `dir`, within `cone` of it, out to `reach`. */
-    acid(p, dir, reach, cone) {
+    /** An acid fling (a leviathan's spit, an ovarch's lob and its stream starting): `drops` droplets from `p` along `dir`, within `cone` of it, out to `reach`. */
+    acid(p, dir, reach, cone, drops = 90) {
       const speed = reach / ACID_LIFE;
       _side.set(dir.y, -dir.x, 0);
       if (_side.lengthSq() < 1e-9) _side.set(0, dir.z, -dir.y);
       _side.normalize();
-      for (let k = 0; k < 90; k++) {
+      for (let k = 0; k < drops; k++) {
         _spray.copy(dir).applyAxisAngle(_side, cone * Math.sqrt(Math.random())).applyAxisAngle(dir, Math.random() * Math.PI * 2);
         const v = speed * (0.6 + 0.4 * Math.random());
         light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.4, ACID_LIFE, 0);

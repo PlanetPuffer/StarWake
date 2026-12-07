@@ -443,6 +443,9 @@ function route(ev) {
       else if (ev.id === 'launchrider') audio.breach(); // a wet leap
       else if (ev.id === 'wakewreck') audio.explosion(0.6); // the wreck tears free of its growth, as a woken one does
       else if (ev.id === 'callshoal') audio.droneLaunch(); // the shoal bursts out
+      else if (ev.id === 'regrow') audio.repair(); // flesh knits, as a repair patches
+      else if (ev.id === 'acidspit') audio.breach(1.3); // the acid's hiss, as an ovarch's stream
+      else if (ev.id === 'shed') audio.explosion(0.3); // a skin torn away
       break;
     case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
     case 'callout': hud.callout(ev); break; // a squadron mate on the radio: the comms feed, never the message slot
