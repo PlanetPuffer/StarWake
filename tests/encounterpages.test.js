@@ -2,7 +2,7 @@
 // side (each opening with the side), then a page for each kind no side builds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NPC_SIDES, OWN_SIDE, SIDES, SIDE_IDS, SIM_SIDES, sideCopy } from '../src/sim/sides.js';
+import { NPC_SIDES, OWN_SIDE, PLAYABLE_SIDES, SIDES, SIDE_IDS, SIM_SIDES, sideCopy } from '../src/sim/sides.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { ENCOUNTER_PAGES, entrySide, pageOf } from '../src/sim/encounterpages.js';
 import { RAIDER_SIDES, SIDE_ROLES } from '../src/gen/sidekits.js';
@@ -58,12 +58,12 @@ test("an entry's look is its page's side where that side builds it in its own lo
 
 test('every side in the sim has its copy, from one source: who they are, how they fight, what beats them', () => {
   assert.deepEqual(SIM_SIDES, ['compact', 'hegemony', 'rogue', 'bloom']);
-  assert.deepEqual(Object.keys(NPC_SIDES).sort(), ['bloom', 'rogue']);
+  assert.deepEqual(Object.keys(NPC_SIDES).sort(), ['rogue']);
   for (const side of SIM_SIDES) {
     const c = sideCopy(side);
     for (const field of ['name', 'short', 'blurb', 'fights', 'counter']) assert.ok(typeof c[field] === 'string' && c[field].length > 0, `${side}.${field}`);
   }
-  for (const side of SIDE_IDS) assert.equal(sideCopy(side), SIDES[side], 'a playable side is its own record, not a copy');
+  for (const side of PLAYABLE_SIDES) assert.equal(sideCopy(side), SIDES[side], 'a playable side is its own record, not a copy');
   assert.match(sideCopy('compact').counter, /Bloom/);
   assert.match(sideCopy('hegemony').counter, /Compact/);
   assert.match(sideCopy('bloom').counter, /Hegemony/);

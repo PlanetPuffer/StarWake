@@ -323,7 +323,7 @@ export const STATION_NAME = 'STATION';
 export function rosterRows(sim) {
   const left = sim.beacon ? `${Math.ceil(sim.beacon.left)} S` : null;
   const row = (s, callsign, says) => ({
-    id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: says,
+    id: s.id, callsign, hull: hullShare(s.dmg), shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: says, // hull: a fused wingman's flesh with it
     kit: kitLine(s), taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
@@ -382,7 +382,9 @@ export function interceptText(ev) {
 }
 
 /** What of ship `s`'s health is left (0 to 1): its hull and shield over their maximums. */
-const healthOf = (s) => (s.dmg.hull + s.dmg.shield) / (s.dmg.hullMax + s.dmg.shieldMax);
+const healthOf = (s) => (s.dmg.hull + (s.dmg.flesh ?? 0) + s.dmg.shield) / (s.dmg.hullMax + (s.dmg.fleshMax ?? 0) + s.dmg.shieldMax);
+/** Damage state `d`'s hull left as a share, its flesh (a fusion's, a Bloom pilot's: hull that heals) counted with it. */
+const hullShare = (d) => (d.hull + (d.flesh ?? 0)) / (d.hullMax + (d.fleshMax ?? 0));
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
 const clock = (seconds) => {
@@ -1396,7 +1398,7 @@ export function createHud(root) {
       overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
       shield(p.dmg.shield, p.dmg.shieldMax);
-      hull(p.dmg.hull, p.dmg.hullMax);
+      hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
       sector.textContent = runLabel(sim);
       phase.textContent = phaseLabel(sim);

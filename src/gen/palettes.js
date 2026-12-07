@@ -10,7 +10,8 @@ export const ALLY_COLOR = 0x3d8bff;
 
 /**
  * The worn paints, by the side you fly for: the Compact's ivory with azure stripes, the Hegemony's graphite with
- * polished bronze and amber engines, and (`none`) the independents' paint a ship wears before you choose a side.
+ * polished bronze and amber engines, the Bloom's violet and sea-green hulls with living green engines (its flesh
+ * grown over them: see gen/fusion.js), and (`none`) the independents' paint a ship wears before you choose a side.
  * Every glow is clear of the type colours and the ally colour; the Hegemony's amber sits between the amber and the
  * pale gold type colours, clear of both.
  */
@@ -25,6 +26,11 @@ const WORN = {
     { body: 0x3d4045, accent: 0xc49448, patch: 0x7a7468, glow: 0xffc860, dark: 0x18191b },  // dark graphite, brass
     { body: 0x55575a, accent: 0x9c6a32, patch: 0x5f6468, glow: 0xffc860, dark: 0x1e1f21 },  // steel, dark bronze
   ],
+  bloom: [
+    { body: 0x4a3a5c, accent: 0x4f8a5a, patch: 0x6a5470, glow: 0x58d800, dark: 0x1c1424 },  // dusky violet, moss
+    { body: 0x3a5048, accent: 0x7a4a8c, patch: 0x5c6a58, glow: 0x30e800, dark: 0x111a16 },  // deep sea green, violet
+    { body: 0x56405e, accent: 0x3f7a64, patch: 0x6e5c66, glow: 0x60d000, dark: 0x1e1420 },  // mauve, teal green
+  ],
   none: [
     { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: 0x9fd8ff, dark: 0x2a2b2e },  // warm grey, rust
     { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: 0x8fe8ff, dark: 0x25282c },  // gunmetal, faded blue
@@ -36,11 +42,13 @@ const WORN_FINISH = { finish: 'worn', glare: 0.3 };
 /**
  * Each side's dress paint (the rank perks design, Colonel's): its worn paint's colours polished, worn over the same
  * draw, with a `mark` colour for your personal marking (see playerlook.js): the Compact's bright ivory and deep azure
- * marked in gold, the Hegemony's black graphite and polished bronze marked in crimson. The engines keep the side's glow.
+ * marked in gold, the Hegemony's black graphite and polished bronze marked in crimson, the Bloom's deep violet and
+ * moss marked in living green. The engines keep the side's glow.
  */
 const DRESS = {
   compact: { body: 0xeeeae0, accent: 0x1f5fb0, mark: 0xd8b450, dark: 0x24272c },
   hegemony: { body: 0x2c2f34, accent: 0xd9a85a, mark: 0xa8282e, dark: 0x141517 },
+  bloom: { body: 0x3c2c4e, accent: 0x5aa06a, mark: 0x7fd04a, dark: 0x140e1c },
 };
 const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
 

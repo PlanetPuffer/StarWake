@@ -129,7 +129,7 @@ test('the map\'s text summary: the front, the line from your side, the pending s
   const marks = [{ kind: 'recovering', callsign: 'LARK', out: 2 }, { kind: 'rival', callsign: 'ANVIL', downed: true }, { kind: 'rival', callsign: 'KILN', downed: false }];
   assert.match(mapSummary({ ...view, marks }), / Rival pilots met: ANVIL \(downed\), KILN\. Recovering: LARK\.$/);
   const unaligned = { ...view, near: 'compact', aligned: false, pending: null };
-  assert.match(mapSummary(unaligned), /You fly for neither side, so the campaign is paused\. The line stands at \+20 of 100 for the Compact\.$/);
+  assert.match(mapSummary(unaligned), /You fly for neither side at war, so the campaign is paused\. The line stands at \+20 of 100 for the Compact\.$/);
   assert.match(mapSummary({ ...view, run: null, pending: null }), /campaign 2\. Your Compact/, 'the War tab: no run');
   assert.match(mapSummary({ ...view, line: 0, pending: null }), / The line stands at the middle\.$/);
   assert.match(mapSummary({ ...unaligned, line: 0 }), /The line stands at the middle for the Compact\.$/);

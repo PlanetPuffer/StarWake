@@ -1412,3 +1412,23 @@ it), and add new deferred findings here in the PR that defers them.
   with the near plane at 0.5 cannot separate 0.5 there. A plate is a few pixels across that far off. If it shows on
   the bench build (a fleet battle's rival seen from your own capital's far side), the remedies are a larger near
   plane (global) or the skin drawn as its own mesh with `polygonOffset` (a draw call more per capital).
+
+## Creature expansion, PR 4a (the Bloom playable: the side, its refit and look, its route)
+
+- **Owner's call: the refit's shape.** The spec's "part of the hull becomes flesh" measured a net loss (×0.92 against
+  an unaligned pilot, the Compact's ×1.12): the creature class takes kinetic at 1.5, and the harness counts every layer
+  once, healing or not, as it does shields. Built as flesh on top (+40% of the hull) with −10% shield and an edge of
+  ×1.08 on shields: ×1.070, within the 5% parity. If the flesh's healing should count, the harness needs a model of
+  regrowth for shields and flesh alike.
+- **Owner's call: the creatures in a Bloom pilot's waves.** As allies they made its sectors about half an unaligned
+  pilot's; with their room filled by raiders, about 1.5 times. Built: left out (planned and dropped, so no draw shifts),
+  except in the navies' border, where the navies' raiders fill their room (left out there it came to 0.7, under the gun
+  tracks' floor). No creature flies beside a Bloom pilot yet; its Shoal ability (PR 4b) is where allies come in.
+- **The Bloom's bands are tight at both ends.** Sector 12: Hegemony space 1.496× (ceiling 1.5×), the border's gunned
+  0.901× (floor 0.9×). The edge (1.05 to 1.10 measured) is the lever between them; any change to Hegemony waves or the
+  border's infighting will likely move one past its band.
+- **The rank ladder is shared** (the owner's call): a Bloom pilot's capital, squadron, pilot and war perks do nothing
+  until the Bloom has those systems. A Bloom pilot meets only the Meridian in a raid, as an unaligned one does.
+- **Elite and named wingmen fused lose their kit shield** (`fuse` keeps the total as flesh and hull). Their kit's Nova
+  shield then never fires. Fine for a beacon wing; revisit if the Bloom gets a squadron.
+

@@ -4,6 +4,7 @@ import { controlKeys, sideCards, summaryRows } from '../src/ui/screens.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { wornPalette } from '../src/gen/palettes.js';
 import { createRng } from '../src/core/rng.js';
+import { SIDES } from '../src/sim/sides.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
@@ -80,10 +81,11 @@ test('an assisted run says it set no best score', () => {
   assert.deepEqual(rows[0], ['Score', '4,340'], 'and is never marked a new best');
 });
 
-test("the side-choice screen offers both playable sides: their look, how they fight, their refit and standing", () => {
+test("the side-choice screen offers the three playable sides: their look, how they fight, their refit and standing", () => {
   const progress = { ...startingProgress(1), standing: { hegemony: { points: 12 } } };
   const cards = sideCards(progress);
-  assert.deepEqual(cards.map((c) => c.id), ['compact', 'hegemony']);
+  assert.deepEqual(cards.map((c) => c.id), ['compact', 'hegemony', 'bloom']);
+  assert.equal(cards[2].refit, SIDES.bloom.refitLine);
   const [compact, hegemony] = cards;
   assert.equal(compact.name, 'Meridian Compact');
   assert.match(compact.blurb, /ivory hulls, azure stripes/);

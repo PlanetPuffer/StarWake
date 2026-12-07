@@ -1,25 +1,32 @@
 // Sides (the sides design, §1): the side you fly for, its standing and ranks, and how a save keeps them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS, standingRank, standingText, titleOf } from '../src/sim/sides.js';
+import { BLOOM_EDGE, BLOOM_FLESH, NPC_SIDES, PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS, classFor, standingRank, standingText, titleOf } from '../src/sim/sides.js';
 import { BASE_SHIP, SHIPS, chooseSide, mergeProgress, resetProgress, shipStats, standingOf, startingProgress } from '../src/sim/progress.js';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { ALLY_COLOR, wornPalette } from '../src/gen/palettes.js';
+import { ALLY_COLOR, markPaint, wornPalette } from '../src/gen/palettes.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls, dartAhead, high, inRun, run, settle, topOf } from './simkit.js';
 
-test('two playable sides, the Compact and the Hegemony, each named with how it fights and its refit', () => {
-  assert.deepEqual(SIDE_IDS, ['compact', 'hegemony']);
-  for (const id of SIDE_IDS) {
+test('three playable sides, the Compact, the Hegemony and the Bloom, each named with how it fights and its refit', () => {
+  assert.deepEqual(PLAYABLE_SIDES, ['compact', 'hegemony', 'bloom']);
+  for (const id of PLAYABLE_SIDES) {
     const s = SIDES[id];
     for (const field of ['name', 'short', 'blurb', 'fights', 'refitLine']) assert.ok(typeof s[field] === 'string' && s[field].length > 0, `${id}.${field}`);
     assert.ok(Array.isArray(s.refit) && s.refit.length > 0, `${id} has a refit`);
   }
   assert.equal(SIDES.compact.name, 'Meridian Compact');
   assert.equal(SIDES.hegemony.name, 'Corvane Hegemony');
+  assert.equal(SIDES.bloom.name, 'The Bloom');
+});
+
+test('the two navies at war are the Compact and the Hegemony; the Bloom flies for itself, the rogues for no one', () => {
+  assert.deepEqual(SIDE_IDS, ['compact', 'hegemony']);
+  assert.deepEqual(Object.keys(NPC_SIDES), ['rogue']);
+  assert.deepEqual(PLAYABLE_SIDES.map(classFor), ['light', 'armoured', 'creature']);
 });
 
 test('ten standing ranks: 10, 30, 60, 100 and 150 as before, then 200 to 400 by fifties', () => {
@@ -50,14 +57,15 @@ test('a fresh start has no side yet, so the game asks, and no standing', () => {
 test('a saved side stays when it is playable; anything else is unset, so the game asks', () => {
   assert.equal(mergeProgress({ side: 'compact' }, 1).side, 'compact');
   assert.equal(mergeProgress({ side: 'hegemony' }, 1).side, 'hegemony');
-  for (const side of ['bloom', 'rogue', 'Compact', 7, null, undefined, {}]) assert.equal(mergeProgress({ side }, 1).side, null, String(side));
+  assert.equal(mergeProgress({ side: 'bloom' }, 1).side, 'bloom');
+  for (const side of ['rogue', 'Compact', 7, null, undefined, {}]) assert.equal(mergeProgress({ side }, 1).side, null, String(side));
   assert.equal(mergeProgress({}, 1).side, null);
   assert.equal(mergeProgress(null, 1).side, null);
 });
 
 test('standing is repaired: whole points of at least 0 for known sides, none for zero', () => {
   const standing = { compact: { points: 12.7 }, hegemony: { points: -3 }, bloom: { points: 40 }, rogue: { points: 5 } };
-  assert.deepEqual(mergeProgress({ standing }, 1).standing, { compact: { points: 12 } });
+  assert.deepEqual(mergeProgress({ standing }, 1).standing, { compact: { points: 12 }, bloom: { points: 40 } });
   assert.deepEqual(mergeProgress({ standing: { compact: { points: NaN }, hegemony: { points: 0 } } }, 1).standing, {});
   assert.deepEqual(mergeProgress({ standing: { compact: 5, hegemony: { points: '9' } } }, 1).standing, {});
   assert.deepEqual(mergeProgress({ standing: 'lots' }, 1).standing, {});
@@ -90,7 +98,7 @@ test('a reset keeps the side and its standing, as it keeps mastery: neither was 
   assert.notEqual(reset.standing, p.standing, 'a copy, not the same record');
 });
 
-test('choosing a side is free and changeable; an unplayable or unknown side changes nothing', () => {
+test('choosing a side is free and changeable, the Bloom too; an unplayable or unknown side changes nothing', () => {
   const p = { ...startingProgress(7), credits: 300 };
   const compact = chooseSide(p, 'compact');
   assert.equal(compact.side, 'compact');
@@ -98,7 +106,7 @@ test('choosing a side is free and changeable; an unplayable or unknown side chan
   assert.equal(p.side, null, 'the record passed in is not changed');
   assert.equal(chooseSide(compact, 'hegemony').side, 'hegemony');
   assert.equal(chooseSide(compact, 'compact'), compact);
-  assert.equal(chooseSide(compact, 'bloom'), compact);
+  assert.equal(chooseSide(compact, 'bloom').side, 'bloom');
   assert.equal(chooseSide(compact, 'rogue'), compact);
 });
 
@@ -137,6 +145,20 @@ test('the Hegemony refit: +10% hull, −5% speed, kinetic and explosive weapons 
   close(h.speed, plain.speed * 0.95, 'speed');
   close(h.shield, plain.shield, 'shield');
   assert.deepEqual(h.kinds, { energy: 1, kinetic: 1.05, explosive: 1.05, acid: 1 });
+});
+
+test('the Bloom refit: −10% shield, healing flesh grown over the hull, and an acid edge on shields', () => {
+  const plain = flying(null), b = flying('bloom');
+  assert.equal(b.side, 'bloom');
+  close(b.shield, plain.shield * 0.9, 'shield');
+  close(b.hull, plain.hull, 'the hull as it was: the flesh grows over it');
+  close(b.flesh, BLOOM_FLESH, 'flesh share');
+  close(b.shieldEdge, BLOOM_EDGE, 'shield edge');
+  close(b.speed, plain.speed, 'speed');
+  assert.deepEqual(b.kinds, plain.kinds, 'no lean on a kind: the edge is on shields');
+  assert.ok(BLOOM_FLESH > 0 && BLOOM_FLESH < 1 && BLOOM_EDGE > 1);
+  assert.equal(plain.flesh, 0);
+  assert.equal(plain.shieldEdge, 1);
 });
 
 test('a refit stacks on every ship, its tracks and its perks (a Gunship with Ablative, on Plating 3)', () => {
@@ -191,13 +213,12 @@ test("a structure takes the player's lean too: a Hegemony missile on a silo", ()
 
 // ---- Paint ----
 
-test("each side has its own worn paint, three of them, none of the other side's or the independents'", () => {
-  const bodies = (side) => Array.from({ length: 40 }, (_, seed) => wornPalette(createRng(seed), side).body);
-  const compact = new Set(bodies('compact')), hegemony = new Set(bodies('hegemony')), none = new Set(bodies(null));
-  for (const set of [compact, hegemony, none]) assert.equal(set.size, 3);
-  for (const b of compact) assert.ok(!hegemony.has(b) && !none.has(b), `compact ${b.toString(16)}`);
-  for (const b of hegemony) assert.ok(!none.has(b), `hegemony ${b.toString(16)}`);
-  for (const side of [...SIDE_IDS, null]) {
+test("each side has its own worn paint, three of them, none of another side's or the independents'", () => {
+  const bodies = (side) => new Set(Array.from({ length: 40 }, (_, seed) => wornPalette(createRng(seed), side).body));
+  const sets = [...PLAYABLE_SIDES, null].map(bodies);
+  for (const set of sets) assert.equal(set.size, 3);
+  sets.forEach((a, i) => sets.forEach((b, j) => { if (i !== j) for (const body of a) assert.ok(!b.has(body), `${body.toString(16)} in two sides' paints`); }));
+  for (const side of [...PLAYABLE_SIDES, null]) {
     const p = wornPalette(createRng(1), side);
     assert.equal(p.finish, 'worn');
     for (const field of ['body', 'accent', 'patch', 'glow', 'dark']) assert.ok(Number.isInteger(p[field]), `${side} ${field}`);
@@ -214,13 +235,13 @@ test("the Compact's paint is light (ivory) and the Hegemony's dark (graphite)", 
 });
 
 test("a wingman's paint is yours for the same draw, its lights and rim the ally colour", () => {
-  for (const side of [...SIDE_IDS, null]) for (let seed = 1; seed <= 12; seed++) {
+  for (const side of [...PLAYABLE_SIDES, null]) for (let seed = 1; seed <= 12; seed++) {
     assert.deepEqual(wornPalette(createRng(seed), side, true), { ...wornPalette(createRng(seed), side), glow: ALLY_COLOR, rim: ALLY_COLOR });
   }
 });
 
 test("your ship and your wingmen wear your side's paint in the sim", () => {
-  for (const side of SIDE_IDS) {
+  for (const side of PLAYABLE_SIDES) {
     const sim = createSim({ seed: 5, environment: 'belt', ship: flying(side) });
     sim.invincible = true;
     const yours = new Set(Array.from({ length: 40 }, (_, seed) => wornPalette(createRng(seed), side).body));
@@ -232,4 +253,49 @@ test("your ship and your wingmen wear your side's paint in the sim", () => {
       assert.deepEqual([w.palette.glow, w.palette.rim], [ALLY_COLOR, ALLY_COLOR]);
     }
   }
+});
+
+test("the Bloom's paint is a living one: violet and green bodies, the vein's aqua lights, and a dress marked in it", () => {
+  for (let seed = 0; seed < 12; seed++) {
+    const p = wornPalette(createRng(seed), 'bloom'), r = p.body >> 16, g = (p.body >> 8) & 0xff, b = p.body & 0xff;
+    assert.ok(g > r || b > g, `${p.body.toString(16)}: green or violet, not grey or rust`);
+  }
+  assert.ok(Number.isInteger(markPaint('bloom')), 'a Colonel of the Bloom has a marking');
+  assert.equal(wornPalette(createRng(1), 'bloom', false, true).finish, 'clean');
+});
+
+test('flying for the Bloom your ship and your wingmen are your ships overgrown, the wing fused, and you carry healing flesh', () => {
+  const sim = createSim({ seed: 5, environment: 'belt', ship: flying('bloom') });
+  sim.invincible = true;
+  const grown = (ship) => ship.plan.parts.some((p) => p.material === 'flesh');
+  assert.ok(grown(sim.player), 'your ship wears the fusion look');
+  const d = sim.player.dmg;
+  close(d.fleshMax, BLOOM_FLESH * d.hullMax, 'flesh grown over the hull, a share of it on top');
+  assert.ok(d.fleshRate > 0 && d.flesh === d.fleshMax, 'full, and it heals');
+  const wing = sim.callWing({ elite: false });
+  assert.ok(wing.length > 0);
+  for (const w of wing) {
+    assert.ok(grown(w), 'a wingman is overgrown');
+    assert.ok(w.dmg.fleshMax > 0 && w.dmg.shieldMax === 0, 'and fused: flesh, no shield');
+  }
+  for (const side of SIDE_IDS) assert.ok(!grown(createSim({ seed: 5, environment: 'belt', ship: flying(side) }).player), `a ${side} ship is not overgrown`);
+});
+
+test("the Bloom's acid edge: your hits on a shield are multiplied by it, a hull's are not", () => {
+  const shieldHit = (ship) => {
+    const sim = createSim({ seed: 5, environment: 'belt', tuning: TUNING_DEFAULTS, loadout: mergeLoadout({}), ship, raiders: 'rogue' });
+    sim.invincible = true;
+    for (const a of sim.asteroids) a.pos.multiplyScalar(50);
+    sim.obstacleGrid.clear();
+    const e = dartAhead(sim, 400);
+    e.dmg.shield = e.dmg.shieldMax = 100; // a shield to hit (dartAhead takes it off)
+    const before = e.dmg.shield;
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -600, 0), damage: 1, owner: 'player', life: 0.1, radius: 0.6, damageKind: 'kinetic' });
+    run(sim, DT * 2, () => controls(sim));
+    return before - e.dmg.shield;
+  };
+  const plain = shieldHit(flying(null)), bloom = shieldHit(flying('bloom'));
+  assert.ok(plain > 0, 'the hit lands on the shield');
+  close(bloom, plain * BLOOM_EDGE, 'the edge on the shield');
+  close(boltOnDart(flying('bloom'), 'kinetic'), boltOnDart(flying(null), 'kinetic'), 'a rogue dart has no shield: no edge');
 });

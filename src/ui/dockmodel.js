@@ -11,7 +11,7 @@ import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, standingOf, startingProgress, trackIds } from '../sim/progress.js';
-import { SIDES, SIDE_IDS, sideCopy, titleOf } from '../sim/sides.js';
+import { PLAYABLE_SIDES, SIDES, sideCopy, titleOf } from '../sim/sides.js';
 
 /** Your title with the side you fly for, as the dock's foot shows it ("Captain of the Compact"), or null unaligned. */
 export const titleLine = (progress) => (progress.side ? `${titleOf(standingOf(progress, progress.side))} of the ${SIDES[progress.side].short}` : null);
@@ -123,7 +123,7 @@ const PERK_CHOICES = Array.from({ length: 2 ** RANKS.length }, (_, n) => RANKS.m
  */
 const FLEET = Object.fromEntries(SHEET_STATS.map(({ stat }) => {
   const stock = startingProgress(0);
-  const best = (id) => Math.max(...[null, ...SIDE_IDS].flatMap((side) => PERK_CHOICES.map((perks) => {
+  const best = (id) => Math.max(...[null, ...PLAYABLE_SIDES].flatMap((side) => PERK_CHOICES.map((perks) => {
     const ranked = { ...stock, side, mastery: { [id]: { points: RANKS.at(-1), perks } } };
     return shipStats(maxedOut(ranked, id), id)[stat];
   })));

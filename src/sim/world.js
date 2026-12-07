@@ -32,7 +32,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
-import { ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
+import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
@@ -803,7 +803,7 @@ export function createSim({
     ? planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
-      reaverRng: createRng(seed).fork('reaver'), veterans,
+      reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
     })
     : [];
   // The named pilots the run may meet here, seated in space on their own stream (see seating.js); none on a surface.
@@ -821,7 +821,9 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
-  const callable = Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
+  // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
+  const freighted = !ship.side || SIDE_IDS.includes(ship.side);
+  const callable = freighted && Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
@@ -1686,9 +1688,10 @@ export function createSim({
     const s = shieldFor(shield, tuning);
     s.capacity *= ship.shield;
     player.shield = s;
+    const hullMax = tuning.playerHull * ship.hull, flesh = hullMax * ship.flesh; // the Bloom's refit grows flesh over it (see sides.js)
     player.dmg = createDamageable({
-      hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay + ship.shieldDelay,
-      regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1), hitCap: ship.hitCap,
+      hull: hullMax, shield: s.capacity, regenDelay: s.regenDelay + ship.shieldDelay,
+      regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1), hitCap: ship.hitCap, flesh, fleshRate: flesh * BLOOM_HEAL,
     });
     player.regenRate = player.dmg.regenRate; // with no module running (see stepModules: Steady supply)
     if (hull !== null) player.dmg.hull = Math.min(hull, player.dmg.hullMax);
@@ -2651,9 +2654,11 @@ export function createSim({
   function addWingman(spec, at, launch = null) {
     const kit = spec.kit ?? null, mate = spec.pilot ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
-    const plan = spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit));
+    const built = spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit));
     const worn = wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
-    if (mate) markHull(plan, createRng(spec.look).fork('marking'));
+    if (mate) markHull(built, createRng(spec.look).fork('marking'));
+    const fused = sim.ship.side === 'bloom'; // the Bloom's wing is your ships, fused (the creature expansion, §5)
+    const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = mate ? { ...worn, mark: markPaint(sim.ship.side) } : worn;
     const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const dmg = createDamageable({
@@ -2665,6 +2670,7 @@ export function createSim({
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
       dmg.shield = Math.min(spec.shield, dmg.shieldMax);
     }
+    if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js)
     const params = scaledParams(tuning, wingShip(spec.ship));
     const facing = launch ? lookRotation(at, at.clone().add(launch.out), new Quaternion()) : player.flight.quaternion;
     const w = makeShip('wingman', plan, palette, params, dmg, at, facing, YOURS);
@@ -3836,7 +3842,9 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    const mult = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
+    const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
+    const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
+    const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
     const first = ship.dmg.shield > 0 ? mult.shield : ship.dmg.flesh > 0 ? mult.flesh : mult.hull; // the layer the hit lands on first
     const effect = effectOf(first * shelled);

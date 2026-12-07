@@ -4,7 +4,7 @@ import { scoreText, signedText } from './hud.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, keyText } from '../input/bindings.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { SHIPS, standingOf } from '../sim/progress.js';
-import { RANK_TITLES, SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
+import { PLAYABLE_SIDES, RANK_TITLES, SIDES, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { createControls } from './controls.js';
 import { warRows } from './warmodel.js';
@@ -70,7 +70,7 @@ const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
  * standing with it, and its look as three swatches of its first paint (hull, trim and lights, as CSS colours).
  */
 export function sideCards(progress) {
-  return SIDE_IDS.map((id) => {
+  return PLAYABLE_SIDES.map((id) => {
     const s = SIDES[id], [paint] = wornPaints(id);
     return {
       id, name: s.name, blurb: s.blurb, fights: s.fights, refit: s.refitLine, standing: standingText(standingOf(progress, id)),

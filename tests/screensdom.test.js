@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeElement, installDom } from './domkit.js';
 import { startingProgress } from '../src/sim/progress.js';
-import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
+import { PLAYABLE_SIDES, SIDES } from '../src/sim/sides.js';
 
 installDom();
 const { createScreens, sideCards } = await import('../src/ui/screens.js');
@@ -51,7 +51,7 @@ test('the side choice shows a card per side, its lines and look, and hides the r
   assert.equal(root.querySelector('#screen-title').textContent, 'CHOOSE A SIDE');
   for (const sel of ['.keys', '#screen-action', '.screen-buttons', '#summary']) assert.equal(root.querySelector(sel).hidden, true, `${sel} showing`);
   const cards = sides.querySelectorAll('button[data-side]');
-  assert.deepEqual(cards.map((c) => c.dataset.side), [...SIDE_IDS]);
+  assert.deepEqual(cards.map((c) => c.dataset.side), [...PLAYABLE_SIDES]);
   for (const [card, want] of cards.map((c, i) => [c, sideCards(progress)[i]])) {
     assert.equal(card.querySelector('.side-name').textContent, SIDES[want.id].name);
     assert.equal(card.querySelector('.side-refit').textContent, `Refit: ${want.refit}`);
@@ -69,7 +69,7 @@ test('a click anywhere on a card chooses its side, once; a click between the car
   sides.click();
   assert.deepEqual(chosen, ['hegemony', 'compact']);
   screens.showSides(startingProgress());
-  assert.equal(sides.querySelectorAll('button[data-side]').length, SIDE_IDS.length, 'shown again: its cards stacked up');
+  assert.equal(sides.querySelectorAll('button[data-side]').length, PLAYABLE_SIDES.length, 'shown again: its cards stacked up');
 });
 
 // The run summary's front map (the war design, §4): the line moving to where the run left it, a war's end and the next front.

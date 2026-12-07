@@ -6,7 +6,7 @@ import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refus
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
-import { SIDES, SIDE_IDS, standingRank, standingText } from '../sim/sides.js';
+import { PLAYABLE_SIDES, SIDES, standingRank, standingText } from '../sim/sides.js';
 import { RANKS, comingWith } from '../sim/ranks.js';
 import { lineFor } from '../sim/campaign.js';
 import { standsText } from './warmodel.js';
@@ -46,8 +46,13 @@ const listText = (words) => (words.length < 2 ? words.join('') : `${words.slice(
  * of yours who come for you.
  */
 function switchLine(progress, id) {
-  const c = progress.war.campaign, to = lineFor(c, id);
-  if (id === progress.side || to === null || lineFor(c, progress.side) === null) return null;
+  const c = progress.war.campaign, to = lineFor(c, id), from = lineFor(c, progress.side);
+  if (id === progress.side) return null;
+  if (to === null && from !== null) { // a side not at war (the Bloom): the war waits while you fly for it
+    return `The ${SIDES[id].short} fights in no navy's war: while you fly for it the campaign waits, its line ${standsText(from)} for the ${SIDES[progress.side].short}.`;
+  }
+  if (to !== null && from === null && progress.side) return `Flying for the ${SIDES[id].short} takes the war up from its end, where the line stands ${standsText(to)}.`;
+  if (to === null || from === null) return null;
   const known = c.rosters[progress.side].filter(hasHistory).map((p) => p.callsign);
   const against = known.length > 0 ? ` ${listText(known)} ${known.length === 1 ? 'knows' : 'know'} you: they will come for you.` : '';
   return `Switching keeps the war: you fight it from the ${SIDES[id].short}'s end, where the line stands ${standsText(to)}.${against}`;
@@ -166,11 +171,11 @@ export function hangarSections(progress, viewed = progress.ship) {
   const items = (ids) => commonIds(ids).map((id) => itemCard(progress, id));
   const whose = SHIPS[viewed].name;
   return [
-    { title: 'Side', cards: SIDE_IDS.map((id) => sideCard(progress, id)) },
-    ...SIDE_IDS.flatMap((id) => [
+    { title: 'Side', cards: PLAYABLE_SIDES.map((id) => sideCard(progress, id)) },
+    ...PLAYABLE_SIDES.flatMap((id) => [ // a side with none yet (the Bloom's gear and abilities: its next PRs) shows no section
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
-    ]),
+    ].filter((section) => section.cards.length > 0)),
     { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
     { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },

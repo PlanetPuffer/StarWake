@@ -7,7 +7,7 @@ import { BASE_SHIP, SHIPS, armedLoadout, startingProgress } from '../src/sim/pro
 // Everything but the secondaries, as a loadout with nothing else saved gets it.
 const REST = {
   primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null, null],
-  consumables: [null, null, null, null], abilities: { compact: null, hegemony: null },
+  consumables: [null, null, null, null], abilities: { compact: null, hegemony: null, bloom: null },
 };
 const DEFAULT = { ...REST, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null, null] };
 

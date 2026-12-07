@@ -4,7 +4,7 @@
 // A saved loadout may come from an older build or be garbage, so mergeLoadout
 // repairs it field by field and slot by slot rather than throwing it all away.
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf } from './arsenal.js';
-import { SIDE_IDS } from './sides.js';
+import { PLAYABLE_SIDES } from './sides.js';
 
 /** The most slots any ship has (each ship's own most is in progress.js SHIPS): the loadout keeps a pick for each. */
 export const MAX_SECONDARY_SLOTS = 4;
@@ -22,7 +22,7 @@ export const DEFAULT_LOADOUT = Object.freeze({
   moduleSlots: 1,
   modules: Object.freeze([item('cloak'), null, null]),
   consumables: Object.freeze([null, null, null, null]),
-  abilities: Object.freeze(Object.fromEntries(SIDE_IDS.map((side) => [side, null]))),
+  abilities: Object.freeze(Object.fromEntries(PLAYABLE_SIDES.map((side) => [side, null]))),
 });
 
 /** A level is a number, floored and clamped to 1–5; anything else is level 1. */
@@ -72,7 +72,7 @@ function cleanKinds(ids) {
  */
 function cleanAbilities(saved) {
   const src = saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-  return Object.fromEntries(SIDE_IDS.map((side) => [side, cleanItem(src[side], abilitiesOf(side))]));
+  return Object.fromEntries(PLAYABLE_SIDES.map((side) => [side, cleanItem(src[side], abilitiesOf(side))]));
 }
 
 /**

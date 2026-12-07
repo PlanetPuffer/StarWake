@@ -8,7 +8,7 @@
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
-import { SIDES, SIDE_IDS, SIM_SIDES, standingRank } from './sides.js';
+import { PLAYABLE_SIDES, SIDES, SIM_SIDES, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
@@ -300,7 +300,7 @@ function mergeMastery(saved) {
 function mergeStanding(saved) {
   const standing = {};
   if (!isRecord(saved)) return standing;
-  for (const id of SIDE_IDS) {
+  for (const id of PLAYABLE_SIDES) {
     const points = Object.hasOwn(saved, id) && isRecord(saved[id]) ? cleanAmount(saved[id].points) : 0;
     if (points > 0) standing[id] = { points };
   }
@@ -315,7 +315,7 @@ export const standingOf = (progress, side) => (Object.hasOwn(progress.standing, 
  * else, or the side you already fly for, leaves the progress as it is.
  */
 export function chooseSide(progress, id) {
-  return SIDE_IDS.includes(id) && progress.side !== id ? { ...progress, side: id } : progress;
+  return PLAYABLE_SIDES.includes(id) && progress.side !== id ? { ...progress, side: id } : progress;
 }
 
 /** Ship `id`'s chosen perks, 'a' or 'b' for each rank it has reached (none for a ship with no mastery). */
@@ -368,7 +368,7 @@ export function mergeProgress(saved, shipSeed) {
     ship: Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
     fleet,
     mastery: mergeMastery(src.mastery),
-    side: SIDE_IDS.includes(src.side) ? src.side : null,
+    side: PLAYABLE_SIDES.includes(src.side) ? src.side : null,
     standing: mergeStanding(src.standing),
     war: mergeWar(src.war, seed),
     items,
@@ -605,6 +605,7 @@ export function shipStats(progress, id = progress.ship) {
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),
     boostRefill: 1,
     hull: s.hull * lift('hull'), shield: s.shield * lift('plating'), shieldDelay: 0,
+    flesh: 0, shieldEdge: 1, // the flesh grown over the hull (a share of it, on top) and what your hits on a shield are multiplied by: the Bloom's refit's
     fireRate: s.fireRate * lift('rate'), range: s.range * lift('range'), damage: s.damage * lift('damage'),
     reach: { rail: reach, lance: reach },
     rail: { pierce: 0, rate: 1 },
