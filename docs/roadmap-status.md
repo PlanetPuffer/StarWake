@@ -133,6 +133,13 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The skimmer's entry (on the Bloom's page as a creature) | merged #190 (the rider too) |
 | The Pilots page per side (a `pilots` page after each side at war's roster) | merged #190 |
 
+### The city look (`2026-12-07-city-look-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 structure: neighbourhoods, new shapes, rooftop detail, palettes, the elevated rail | next (after ground sites PR 4) |
+| PR 2 life: traffic, street lights, searchlights, blinking lights, steam | next (after PR 1) |
+
 ## Next
 
 The owner's approved queue, in order (2026-12-07). Builds start from the top as slots free up; record a new decision
@@ -153,16 +160,24 @@ here in the same PR that changes the queue.
 3. Ground sites PR 2, traceable shields (`2026-12-07-ground-sites-design.md`).
 4. Ground sites PR 3, the six layouts.
 5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
-6. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
+6. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
+   bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
+   spaceport), new shapes (needle spires, twin towers with skybridges, stepped towers, an elevated rail the city train
+   rides), rooftop detail and a palette per city; PR 2 life, render-only (flying traffic, street lights, searchlights,
+   blinking lights, steam), within a budget per quality. Buildings stay solid as drawn; the sim unchanged by the life.
+7. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-7. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-8. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
-9. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
+8. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+9. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
+10. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
-10. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
+11. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 
+- **The city look's calls** (`2026-12-07-city-look-design.md`, "Calls for the owner to check"): a palette from the
+  seed alone (two cities in a run share one 1 time in 5); traffic not solid, parting round your ship; no render-only
+  train; small rooftop detail not solid; no red light in a city; two dusk palettes of five. Confirm before PR 1 builds.
 - **Boss odds: the step into a boss-less sector** (`2026-12-07-boss-odds-design.md` §2). The bands measure a sector's
   waves, not its boss, so a boss sector into a boss-less one reads as a step up. The spec holds that step to the kinds
   band (1.23) instead of 1.08; held to 1.08 the final wave could be only about 1% bigger. Confirm before PR 1 builds,

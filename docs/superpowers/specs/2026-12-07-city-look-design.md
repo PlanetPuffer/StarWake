@@ -1,0 +1,315 @@
+# The city look: neighbourhoods, new shapes, palettes, and a city that moves
+
+Designed 2026-12-07 with the owner. Reworks a city surface's buildings (`src/gen/city.js`, `src/render/buildings.js`)
+and adds the city's life on screen. Fits with the districts and their stands (`src/gen/districts.js`;
+`2026-12-07-ground-sites-design.md` "Built: PR 1") and with that spec's §3 (convoys, a city train on a rail). **The
+direction was approved by the owner on 2026-12-07**; the rulings below are the designer's.
+
+Choices are marked *(Owner)* when the owner made them and *(My call)* when the designer did. Numbers are the
+builder's unless given; a number given here is a ruling, and a builder who cannot hold one says so in its Built
+section.
+
+## Intent
+
+The owner's words: "The city also looks very bland and... empty? More variety in structure?"
+
+What the code does today, which the owner is seeing: every block of the grid (`CITY_BLOCK` 160, `AVENUE` 40) draws one
+use from the same four (`USES`: plaza, towers, slabs, civic) with the same odds everywhere; towers are tallest at the
+centre and the city thins from `HEART` (1300) to `OUTSKIRTS` (2100). There are three shapes (stepped round towers,
+stadium slab blocks, civic domes), clad in six greys (`CLADDING`) with one window grid and one warm window light for
+every building. Nothing moves. Measured on seeds 1, 2, 3, 7 and 8: 760–820 buildings a city, about 70% of them round
+towers, 7,200–8,200 solid spheres (the test's budget is 16,000).
+
+The approved direction *(Owner)*:
+
+1. **Structure**: cities in neighbourhoods (a tall glass downtown core, a low industrial zone, dense residential
+   mid-rise, a spaceport); new shapes (needle spires, twin towers with skybridges, stepped ziggurat towers, elevated
+   rail lines the ground sites' city train can use); rooftop detail (antennas, vents, blinking aircraft lights, lit
+   signs); a palette per city, so two cities differ.
+2. **Life**, render-only: flying traffic along avenues and in sky lanes between towers; street lights; sweeping
+   searchlights; blinking beacons; steam from industrial stacks.
+
+## Hard rules *(Owner)*
+
+These hold in every PR of this spec; a PR that cannot hold one stops and reports.
+
+- **What is drawn is what is hit.** Every building and every new structure is solid through spheres the sim puts in
+  its obstacle grid, and is drawn inside them, as today (`spheresOf`, `tests/render-pure.test.js` "a city's buildings
+  are drawn inside their spheres"). The one exception is the one the game already makes for a wild biome's small
+  scatter, which the sim never meets (`createProps(...).big` is only the formation's pieces): **small detail**, defined
+  in §3, is drawn and not solid.
+- **The sim stays deterministic, and nothing render-only changes it.** Structure (PR 1) is sim: it is planned from the
+  seed through `createRng(seed).fork(label)` on streams of its own. Life (PR 2) is render-only: it changes no file
+  under `src/sim/` or `src/gen/`, reads the sim's data and never writes it, and draws no number from a sim stream.
+- **District targets, stands, domes and generators keep working.** The district plan (`planDistricts`) and its
+  clearings are untouched; every new building keeps out of the same clearings; `tests/districts.test.js` passes
+  unchanged.
+- **Frame rate held.** Instancing, one draw per kind, nothing allocated per frame, and a per-quality budget for traffic
+  and lights (§7). Each PR runs the perf tests (`tests/*perf.test.js`) and reports `npm run bench`.
+- **The HUD and the target beacons stay readable** over the busier city (§8).
+
+## 1. Neighbourhoods, planned from the seed
+
+A city is planned once, from its own stream (`createRng(seed).fork('city plan')`), before any block is proposed. The
+plan is plain data the sim and the view share, exposed as `city.plan` *(My call)*:
+
+- **Downtown**: its centre `D` within 250 of the start (the start keeps its clearing, `PROP_START_CLEAR` 150), its
+  radius 650–800. Every block whose centre is within that radius of `D` is downtown.
+- **The other neighbourhoods**: 5–7 centres drawn in the ring 750–1900 from `D`, at least 450 apart. Exactly **one is
+  the spaceport**, **one or two are industrial**, the rest residential. The spaceport and the industrial centres are
+  each at least 1000 from `D`; where the draw puts one nearer, it swaps kinds with the farthest residential centre.
+- **A block's neighbourhood** is downtown inside its radius, else that of the nearest centre. *(My call)* A block
+  within 15% of being as near to a second centre draws its neighbourhood from the two at even odds (from its own
+  block stream), so borders are ragged, not straight lines.
+- **Thinning** is kept: density falls from `HEART` to `OUTSKIRTS` as today. Industrial blocks thin at half the rate
+  (sheds and tanks run out into open ground); the spaceport's blocks never thin.
+- **Heights**: the downtown lift is 1.25 over today's, its tallest tower 340 (the ceiling is 900 over the mean ground);
+  residential 30–140; industrial everything under 50 but its stacks; the spaceport under 40 but its control tower.
+
+Each neighbourhood has its own uses, replacing the single `USES` table. Each block still draws from its own stream
+(`block bx bz`), so a block's buildings depend only on the seed, the block and its neighbourhood.
+
+| Neighbourhood | Uses, with odds |
+|---|---|
+| **Downtown** | glass towers 0.34 (a great tower filling the lot 0.45 of these), needle spire 0.14, twin towers 0.14, stepped tower 0.14, civic 0.12, plaza 0.12 |
+| **Residential** | mid-rise 0.50 (2–4 slab blocks 30–70 high, or 0.3 of these a perimeter of four round a courtyard), towers 0.16 (60–140), stepped tower 0.08, civic 0.12, plaza (a park) 0.14 |
+| **Industrial** | sheds 0.32 (1–2 low slab blocks 15–35 high), tank farm 0.26 (2–5 tanks, a pipe run between two of them), stacks 0.22 (1–3 smokestacks by a shed), yard 0.20 (open, 0–2 low tanks) |
+| **Spaceport** | 6–9 blocks round its centre: the block nearest it holds the **control tower**; the rest are **landing pads** 0.55 (one pad, a parked ship on 0.6 of them), **hangars** 0.30 (1–2 vaults), **fuel tanks** 0.15 |
+
+*(My call)* The spaceport is built block by block, never as one apron across avenues, so the streets drawn in the
+ground (`uStreet`) stay true under it. Pads light their edges at night (§6) and are where shuttles lift off.
+
+The **arcology** (`landmarks.js`) is unchanged in shape and place; it wears the city's palette (`render/landmarks.js`
+`PAINT.arcology` from the palette's downtown glass and accent) and, in PR 2, aircraft lights on its crown.
+
+## 2. The new shapes and their spheres
+
+Each new shape is a `shape` in `spheresOf` (`gen/formations.js`) and a `PARTS` entry in `render/buildings.js`, drawn
+inside its spheres. The test "drawn inside their spheres" covers every shape, with the tolerance given here.
+
+| Shape | What it is | Spheres | Drawn | Tolerance |
+|---|---|---|---|---|
+| `tower` (existing) | Round stepped tower; also a **smokestack** (one or two tiers, 4–7 round, 60–120 high), a **tank** (one tier, 10–18 round, as tall as round to 1.4×, its roof the domed cap) and the spaceport's **control tower** (a shaft 7–9 round under a cab tier 13–15 round, the cab's height at least its radius) | As today: a chain per tier | As today | 1 |
+| `spire` (new) | **Needle spire**: a tower's tiers topped by a tapered needle 40–90 long, from 0.6 of the top tier's radius to a tip at least 2 round | Each tier's chain; the needle a chain whose radii shrink along it (as a column's tapered chain) | Each tier as a tower's; the needle a cone frustum at `NECK` of its chain | 1 |
+| `bridge` (new) | A round bar from `a` to `b`, 3–7 round: a **skybridge** (5–7 round, at 0.5–0.7 of the shorter tower's height), a **pipe run** (3–4 round, 10–20 up) or a **viaduct deck** (6 round) | A chain along it, as `landmarks.js` `barSpheres` | An octagonal tube at `NECK` of its radius, its ends sunk into what it joins | 1 |
+| `stepped` (new) | **Stepped ziggurat tower**: 3–5 stadium steps (`block`s) stacked on one centre and yaw, each 0.65–0.85 as long and as deep as the one under it, each at least half its depth high | Each step's block spheres from its own base | Each step as a slab block, with a flat roof (for detail) | a slab block's: 0.55 of half its depth |
+| `vault` (new) | A **hangar** or the rail's terminal: a half cylinder lying along its yaw, 30–50 across, 50–90 long | A slab block's rows with no chain: one sphere per row, its radius half the depth, centred on the ground | A half cylinder at `NECK` of the radius, its ends flat inside the end spheres | 1 |
+| `dome` (existing) | Civic dome; also a **landing pad**: a shallow cap 35–45 round, 3–5 high | One sphere, as today | The cap, painted with the pad's ring and mark | 1 |
+| `hull` (new) | A **parked ship** on a pad: a capsule 24–40 long, 4–6 round, lying 1 over the pad | A chain along it | A tapered capsule; its stub wings are small detail (§3) | 1 |
+
+- **Twin towers** are two `tower`s in one lot, 0.9–1.0 as tall as each other, joined by one or two `bridge`s. A
+  skybridge never leaves its lot, so it never crosses an avenue.
+- **The elevated rail** (§5) is `tower` piers (one tier, 4–5 round) every 45–60 along an avenue's centre line, under a
+  `bridge` deck whose top is 40 over the highest ground under the span. Its terminal at each end is a `vault`.
+- **Sphere budget** *(My call)*: a city's solid spheres average at most **12,000** over seeds 1–20 and never pass
+  14,000 on any of them (today about 7,700). The 16,000 test stays. Pipes and skybridges are the expensive pieces
+  (thin chains); their counts per block are capped to hold this.
+- **Stands are not touched.** A district's stand keeps its shapes (`planStand`) and its spheres; it wears the palette
+  (§4), carries no rooftop detail, no sign and no light, so the target's beacon is the only light on it.
+
+## 3. Rooftop and small detail
+
+Detail is merged into the chunk's one buildings geometry (`buildingsGeometry`), so it adds no draw.
+
+- **Small detail**, drawn and not solid *(My call; the wild biomes' small scatter is the precedent)*: antenna masts
+  and aerials (at most 1.2 thick, at most 25 over the roof they stand on), vents and plant boxes on flat roofs (at most
+  4 high), sign boards (at most 1 thick, up to 12 wide, standing on a roof or flat on a slab's wall), pipe supports
+  under a pipe run, a parked ship's stub wings, a pad's edge-light housings. Each is under these caps, tested.
+- **Anything bigger is a shape of §2 and solid.** A mast that would be thicker than 1.2 is a needle spire.
+- **Where it goes**: masts on tower and spire tops (one in three towers over 100 high); vents and plant boxes on every
+  flat roof (slab blocks, stepped tower steps, sheds), two to six each; signs on downtown and residential roofs and
+  walls (one building in five), never in industrial blocks or the spaceport; housings for aircraft lights on every
+  solid top over 100 high (towers, spires, stacks, the control tower).
+- **Low poly**: a mast 3 sides, a box 12 triangles, a sign 2 quads. A chunk's buildings geometry stays within **2×**
+  main's triangles on average over seeds 1–5 (measured and pinned in PR 1).
+- Signs in PR 1 are lit steadily in the palette's accent colours (a `glow` vertex attribute the window shader adds to
+  its emissive, so no second material). Their animation and every blinking light are PR 2.
+
+## 4. Palettes
+
+A city wears one of five palettes *(My call)*, picked by the view from the surface's seed on a stream of its own
+(`createRng(seed).fork('city look')`), in `src/render/palettes.js`. The sim never reads a palette.
+
+Each palette gives: cladding colours per neighbourhood (downtown glass, residential, industrial, spaceport), a roof
+tone, the glass tint, the window light's colour and lit share, two or three accent colours (signs, pad lights, neon
+trims), a sky (zenith, horizon) that replaces the plan's in the view only (the plan's draws, and so its sun and wind,
+are unchanged) and a **dusk** level (0 day to 1 night) that scales every light of §6.
+
+| Palette | Look | Sky | Dusk |
+|---|---|---|---|
+| **Sandstone** | Warm sand and ochre walls (0xc8a878, 0xb89468, 0xd4b88c), bronze glass (0x6a5a48), terracotta roofs (0x9a5a3a); accents turquoise (0x40c8c0) and gold (0xffd060) | Sunset gold: 0x3a4a78 over 0xf0b070 | 0.5 |
+| **Neon noir** | Dark glass and graphite (0x1e2430, 0x2a3040, 0x343a48); accents magenta (0xff40c0), cyan (0x30e0ff), violet (0x9a60ff); cool and warm windows mixed | Night: 0x0a0c1e over 0x3a2a5a | 1 |
+| **White and teal** | White and pale stone (0xeef0ea, 0xdfe6e2, 0xf4efe4), teal glass (0x3a8a8a) and roofs (0x2a7a78); accents teal (0x30c0b0), sky blue (0x60b0ff), lime (0xb0e060) | Bright day: 0x3a80d0 over 0xd8eef8 | 0 |
+| **Steel** | Today's greys sharpened (0x9a9c9e, 0x7c8590, 0x5e6670, 0x8a9aa8), blue glass (0x3a5a7a); accents white (0xf0f4ff) and blue (0x50a0ff) | Today's: 0x4a6a90 over 0xc0c4c4 | 0 |
+| **Verdigris** | Bronze and brown stone (0x8a6a4a, 0x7a5e44, 0x9a8a70), copper-green roofs (0x4a9a80), deep green glass (0x2a4a44); accents mint (0x60ffb0) and warm white (0xffe0a0) | Overcast: 0x5a6a6a over 0xc8ccb8 | 0.2 |
+
+- **Per building**, the window shader reads a per-vertex `facade` attribute (bay, floor, lit share, glass) instead of
+  the one `uWindow` uniform, so buildings differ inside one draw: **downtown glass** is a curtain wall (bays 2, floors
+  4, thin mullions) that mixes toward the sky's horizon colour at grazing angles; **residential** small warm windows,
+  more of them lit at dusk; **industrial** few, wide, dim; **spaceport** hangars none, with painted stripes instead.
+- A stand wears the palette's residential cladding, the dome and generator their own colours (ground sites §4).
+- *(My call)* The palette is drawn from the seed alone, so two cities in one run share one 1 time in 5. Their
+  neighbourhoods, heights and shapes still differ (see "Calls for the owner").
+- **No palette colour is the beacons' red** (§8).
+
+## 5. The elevated rail and the city train
+
+The ground sites spec (§3, its PR 4) puts a train on a rail in a city as one of a surface's required targets, driving
+to shelter. The rail is one plan, used by both specs *(My call)*:
+
+- **One planner**: `planRails(terrain, seed, clearings)` in `gen/city.js`, on its own stream
+  (`createRng(seed).fork('city rails')`), after the districts and the landmark (so it keeps out of the domes, the
+  generators' plazas, the landmark and the start's clearing, as every building does). It gives 1–2 lines, each a path
+  of 3–6 straight runs along avenue centre lines, from a terminal near the arena's edge (at least 1500 out) to another
+  terminal or to the spaceport. Its piers stand in the avenue's middle; nothing is built on its avenues but the rail.
+- **Whichever of the two PRs lands second adapts** to the other. The queue has ground sites PR 4 first: it plans its
+  city train's route along avenues, at street level. City look PR 1 then moves that route into `planRails`, lifts it
+  onto the viaduct (the train's ride height becomes the deck's top, a ground target standing on a raised floor as a
+  district target does on its stand), and makes the line's far terminal (a `vault`) the train's shelter. If the order
+  flips, PR 4 uses `planRails` as built.
+- The train's hull, fire, speed, escape rule and pay are PR 4's and do not change. The convoy's escape share (in the
+  harness) is re-measured on the raised track; bands hold.
+- A city has its lines whether or not it has a convoy. **No render-only train runs on them** *(My call)*: a moving
+  train is a target the player must read as one, so only the convoy's train ever rides a rail. An empty line still
+  lives: its deck carries a row of guide lights (§6).
+
+## 6. Life, render-only
+
+All of it lives in a new `src/render/citylife.js` *(My call)*, built once when the surface view is made, for the
+whole arena (the city is finite; fog hides what is far), from the city's data, the domes, the stands, the generators,
+the landmark and the palette. Each frame it sets three shared uniforms (time, the player's position, dusk) and nothing
+else: motion is computed in the vertex shader from per-instance attributes. It draws from
+`createRng(seed).fork('city life')` alone, so the same city always looks the same.
+
+- **Flying traffic** (one `InstancedMesh`): small craft 4–6 long (about 20 triangles; white headlight faces and
+  warm-white tail faces lit through the emissive), tinted from the palette. Each rides a **lane**, a straight run from
+  `a` to `b`, looping along it and shrinking to nothing over its last 20 so it never pops.
+  - **Avenue lanes**: over every avenue's centre line, two each way, at 28 and 45 over the ground and 6 apart across.
+    Where a rail runs, they ride 25 over its deck instead.
+  - **Sky lanes**: over every third avenue at 110–160, and diagonals over downtown at 180–220 between its tallest
+    tops, so traffic weaves between towers.
+  - **Cut** where a lane would pass within 15 of any solid sphere, enter a dome (plus 20), or come within 80 of a
+    required target or a generator; a lane shorter than 120 after cuts is dropped. Traffic never flies through what is
+    solid.
+  - **Busy where it should be**: lanes weighted by neighbourhood (downtown 3, residential 2, spaceport 1, industrial
+    0.5).
+  - **It parts for you** *(My call)*: traffic is not solid (a bolt or a ship passes through it). Within 20 of the
+    player's ship a craft is pushed out of the way, up to 12, eased, and it is hidden within 12 of the camera, so it
+    never fills the screen.
+  - **Shuttles**: one or two at a time lift off a spaceport pad, climb to 300 and leave along a sky lane, 2.5× a
+    craft's size, in the same mesh.
+- **Street lights**: the ground's street shader (`grounddetail.js`, which already draws the avenues) adds warm pools
+  of light along each avenue's edges every 40, computed from the street grid with no data; their lamp heads are
+  points in the city lights (below). Scaled by dusk: off by day.
+- **City lights** (one `Points` draw): every lamp head; a **blinking aircraft light** on every solid top over 100 (a
+  soft white blink, 1.5 s, each its own phase) and a **white strobe** on spires' tips, stacks and the arcology's crown;
+  the **pad edge lights** chasing round each landing pad; the rail deck's guide lights. Each point carries its kind,
+  colour and phase; it blinks in the shader.
+- **Searchlights** (one `InstancedMesh` of open additive cones): in a city with dusk at least 0.5 only (Sandstone,
+  Neon noir), 4–6 from downtown roofs and the spaceport. Each beam is 600 long, opening from 3 to 60, its opacity at
+  most 0.10 and fading along it; it sweeps its bearing ±50° and its elevation between 55° and 80° over 8–14 s. It
+  never points lower than 55°, so it crosses the sky, not the fight on the ground.
+- **Steam** (one `Points` draw, the clouds' soft texture): from each smokestack's top (up to 40 stacks steam; the rest
+  stand idle), puffs rise 120 over 6–9 s, growing from 4 to 30 across and fading from 0.35 to nothing, drifting with
+  the surface's wind (`plan.wind`). Tinted toward the horizon colour. Plumes keep 100 from every dome and generator
+  (their stacks are placed so).
+- **Signs and windows**: a third of the signs cycle slowly between their accent colours or flicker; about 2% of
+  windows change between lit and dark every 20 s (a hash of the window and the time step, in the window shader).
+
+## 7. Frame rate: the budget per quality
+
+The game has two qualities, `high` and `low` (`render/renderer.js`).
+
+| Kind | Draws | High | Low |
+|---|---|---|---|
+| Flying traffic (shuttles included) | 1 | 480 craft | 160 craft |
+| Traffic glows (head and tail lights as points) | 1, high only, dusk > 0 | 960 points | none |
+| City lights (lamps, aircraft lights, strobes, pads, rail) | 1 | at most 6,000 points | at most 3,000 (lamps every 80, not 40; every aircraft light kept) |
+| Searchlights | 1, dusk ≥ 0.5 only | 6 | none |
+| Steam | 1 | 16 puffs a stack, 40 stacks | 6 a stack |
+| Structure, rooftop detail, signs (PR 1) | none new: merged into each chunk's buildings mesh | as built | the same (it is the sim's shape) |
+
+- **At most 5 new draws on high and 3 on low**, whatever the city.
+- **Nothing per frame but uniforms**: no geometry, buffer or object made after the surface view is built; a craft's,
+  a light's and a puff's motion are the vertex shader's. Low quality is a draw range on the same buffers, so switching
+  quality allocates nothing.
+- **Fog**: every kind uses the surface's radial fog (`radialFog`), so far life fades with the city.
+- **Brightness**: every city light stays under the bloom's threshold (`BLOOM_THRESHOLD` 0.72): at most 0.68 luminance
+  at its peak (§8).
+- **Measured**: PR 1 adds a city surface to `bench/step.mjs` and a perf test that a city surface's step stays within a
+  margin of the busiest boss fight (its spheres grew; the builder sets the margin from main's measure and says it).
+  PR 2's bench is main's within noise (nothing in the sim changed), and its PR gives the frame probe's numbers (debug
+  P, with the GPU time where the browser has it) on high and on low, downtown at dusk, main against the branch.
+
+## 8. Readability: the HUD and the beacons
+
+A required target's beacon is a red glow (`BEACON_COLOR` 0xff5547, lifted 1.3 so it blooms). The busier city must not
+drown it.
+
+- **No city light is red** *(My call)*: no palette colour, sign, neon, traffic light or aircraft light has a hue within
+  25° of the beacon's red with a saturation over 0.5. Aircraft lights are white, tail lights warm white, signs the
+  palette's accents. Tested over every colour in `palettes.js` and `citylife.js`.
+- **Nothing in the city blooms**: city lights peak at 0.68 luminance, under the threshold, so on high quality only the
+  beacons, weapons and effects glow over their surroundings.
+- **Space round targets**: traffic lanes keep 80 from every required target and generator and out of the domes;
+  searchlights stand at least 200 from any dome; plumes keep 100 from domes and generators; stands carry no detail or
+  light (§2).
+- **The HUD** draws over the scene and is unchanged. Each PR adds lines to `docs/verify-checklist.md` for the owner to
+  look at: a target's beacon and its HUD marker at attack height over a Neon noir downtown and a White and teal one.
+
+## 9. Low quality
+
+- **Structure is the same on both** (it is the sim's): the neighbourhoods, shapes, detail and palette.
+- **Life is cut, not dropped**: a third of the traffic and none of its glows; half the street lamps (every aircraft
+  light kept, so tall tops still blink); no searchlights; a third of the steam. Signs and window changes are in
+  shaders that already run, and stay.
+
+## 10. Tests each PR adds
+
+- PR 1: every shape drawn inside its spheres (§2's tolerances) and as tall as it stands; small detail under its caps
+  (§3); the neighbourhood plan the same for a seed, with downtown at the centre, one spaceport and one or two industrial
+  neighbourhoods at least 1000 out; every block's buildings inside its lot (the skybridge never crossing an avenue);
+  the rail's piers and deck on avenues only, clear of every clearing; the sphere budget (§2); a chunk's triangles
+  (§3); the districts' tests unchanged; the palettes' colours clear of the beacon's red; pinned seeds re-pinned with
+  reasons.
+- PR 2: a city's lanes clear of every solid sphere by 15, out of the domes, 80 from required targets and generators;
+  the counts per quality (§7); the draws added (at most 5 high, 3 low); the view's per-frame update making nothing
+  (it sets uniforms only); a city surface's sim state after a fixed number of steps the same with the life built as
+  without it; every light under 0.68 luminance and clear of the beacon's red.
+
+## The harness
+
+Buildings are the cover a surface's fight is flown round, so PR 1 changes where shots meet walls and how fliers climb
+over the city. It re-measures the surface's fight (`tests/surfacefight.test.js` and the planet sector bands) and the
+convoy's escape share on the raised track; every band holds; no band is loosened; a band that cannot hold stops the
+build and is reported. PR 2 changes nothing the harness sees.
+
+## Left to the builder
+
+Every number not given; the craft's, the hangar's, the parked ship's and the control tower's models within their
+spheres; the sign artwork (text-free shapes and glyphs, no real brands); the lane weights' exact use; the rail's route
+search; the pad's markings; the steam's texture use; which pinned seeds and route cards move, re-pinned with reasons
+(cities stand differently on every seed after PR 1: accepted).
+
+## PR order
+
+1. **Structure, neighbourhoods and palettes** (§1–§5, §8's palette rule): the plan, the new shapes, small detail,
+   steady signs, the palettes and per-building windows, the elevated rail fitted to the city train. Full tier (it
+   moves the sim's spheres). Adds a debug key, **Shift+L**, that redraws a city's view in the next palette (the view
+   only; the sim untouched).
+2. **Life** (§6–§9): traffic and shuttles, street lights, city lights and blinking, searchlights, steam, animated signs
+   and windows, the budgets per quality. Full tier (new per-frame drawing), render-only.
+
+Semver: minor each.
+
+## Calls for the owner to check
+
+- **A palette from the seed alone**: two cities in one run share a palette 1 time in 5. Never repeating within a run
+  needs a count of cities kept in the run's save; say if it should.
+- **Traffic is not solid** and parts round your ship (the alternative, solid traffic, would be sim ships by the
+  hundred).
+- **No render-only train**: an elevated line carries a train only when the surface has a convoy.
+- **Small detail is not solid** (masts, vents, signs, a parked ship's wings), as a wild biome's small scatter is not.
+- **No red light anywhere in a city**, aircraft lights included, so the red beacons stay the only red.
+- **Two dusk palettes** (Sandstone at sunset, Neon noir at night); the other three are day, where the life is mostly
+  the traffic, the steam and the blinking tops.
