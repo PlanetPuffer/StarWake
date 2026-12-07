@@ -4,8 +4,8 @@
 //
 // Every band of curve.test.js holds in a squadron sector of every count of places it draws, with one mate flying up to
 // as many as there are places (a squadron's slots, 2 to 4 by rank, never more than the places), all of one tier, and
-// a full squadron of mixed tiers, each also fully upgraded, and part-upgraded kits (squadron upgrades; see squadsOf; the
-// mates' room rounds up, so no count is bracketed by others), on every flight curve.test.js holds them for: its own pilot on the pulse blasters at each rank it tells
+// a full squadron of mixed tiers, each also with everything bought, and the mixes found closest to a band (squadron
+// upgrades; see squadsOf; the mates' room rounds up, so no count is bracketed by others), on every flight curve.test.js holds them for: its own pilot on the pulse blasters at each rank it tells
 // apart (the lift to the wing's elite odds, and with your capital a Colonel's launching the anonymous rest as regulars;
 // a Grand Marshal's veterans are among these cases), and each side gear's fit and each side ability at the rank that
 // sells it (see flightsOf). None is curve.test.js's own. An escort and an intercept that bring a wing and a defend
@@ -29,16 +29,27 @@ const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const x = (v, r) => v / r;
 const squad = (role, wing, capital) => Object.freeze({ kind: 'squadron', role, wing, ...(capital ? { capital } : {}) });
 /**
+ * The mixes a check of every reachable squadron (every multiset of the tiers, plain and with everything bought, up to
+ * the places, both sides, with and without your capital, squadron sectors, escorts, intercepts and defends; the
+ * squadron upgrades' Built section) found closest to a band, kept so the suite catches a change that moves them: a
+ * rookie beside a mate with everything bought in two places (a Compact pilot's kill time), a regular or a rookie with
+ * everything bought beside a veteran in three (a gunned Compact pilot's floor, a regular beside a veteran at 0.90005
+ * plain), and a rookie with two mates with everything bought in three (a Hegemony pilot's attrition).
+ */
+const EDGES = [
+  ['rookie', 'regular+'], ['rookie', 'rookie+'], ['regular+', 'veteran'], ['rookie+', 'veteran'],
+  ['rookie', 'regular+', 'regular+'], ['rookie', 'rookie+', 'rookie+'],
+];
+/**
  * The squadrons of `wing` places measured: one mate up to `wing` of each tier, and `wing` of mixed tiers; the same
- * fully upgraded (`'<tier>+'`, see curvekit.js MATE_FIRE: squadron upgrades, their kit and armour at 5); and one up to
- * `wing` of each kit level between that lands more than a plain tier of its worth (`'<tier>@L'`).
+ * with everything bought (`'<tier>+'`, see curvekit.js MATE_FIRE: squadron upgrades); and the EDGES that fit.
  */
 const squadsOf = (wing) => [
   ...['', '+'].flatMap((up) => [
     ...['rookie', 'regular', 'veteran'].flatMap((tier) => Array.from({ length: wing }, (_, i) => Array(i + 1).fill(`${tier}${up}`))),
     Array.from({ length: wing }, (_, i) => `${['veteran', 'rookie', 'regular'][i % 3]}${up}`),
   ]),
-  ...['rookie@3', 'rookie@4', 'regular@4'].flatMap((m) => Array.from({ length: wing }, (_, i) => Array(i + 1).fill(m))),
+  ...EDGES.filter((mates) => mates.length <= wing),
 ];
 const squadName = (mates) => (new Set(mates).size === 1 ? `${mates.length} ${mates[0]}` : mates.join(', '));
 /** Every count of places a squadron sector draws (sectormix.js SQUADRON_WING, the fewest and the most). */

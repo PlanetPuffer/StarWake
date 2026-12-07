@@ -26,3 +26,23 @@ game." Spec: `docs/superpowers/specs/2026-12-07-squadron-upgrades-design.md` (ru
    as the picker says it. Narrow windows stack; focus stays on the button pressed.
 8. Roadmap refresh, CHANGELOG, verify-checklist lines, full suite, a fresh opus review, fixes test-first, backlog
    section, Built section, PR (not merged).
+
+## Round 2 (after the stop)
+
+The review found mixed squadrons breaking three bands; the owner decided: "Can we add more options to upgrades? Add
+training, keep wing kit (just retweak the numbers?)".
+
+9. **An exhaustive check** (scratch): every multiset of the mates a player can field, every band the band files run,
+   both sides, with and without your capital, the objectives too. A probe that sets the wave weight directly, to see
+   what weight each fire needs.
+10. **Retune the Wing kit** until the check shows 0 failures: what a kit bought lifts lands no more fire (its shield;
+    a rookie's module), measured in the sim as before; the waves sized by tier again. Model it in `MATE_FIRE` and keep
+    the closest mixes as band tests (`squadbands.js EDGES`).
+11. **Training** (test first): experience to the next tier, priced per point lacked, dearer than the promotion on your
+    own ship, never past a veteran.
+12. **Two more tracks that add no fire** (test first): the ejection seat (odds of living when downed) and the field
+    medic (runs out), in `settlePilots`, for the flown side's pilots only, with no new draw.
+13. **The review's findings**: reset progress takes the squadron's upgrades (and says so); the world.js comment; the
+    CHANGELOG's kit wording; focus kept on a buy button that becomes unpressable (`aria-disabled`); the chooser's
+    spoken label said once.
+14. Docs, a fresh opus review of the whole branch, the full suite, the PR (not merged).

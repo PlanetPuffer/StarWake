@@ -269,7 +269,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     drawSide(wallet); // your side and title, where the rank was
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters, mastery, your side and standing are kept.');
+      el('span', 'dock-confirm', actions, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, mastery, your side and standing, and your pilots' experience, are kept.");
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
@@ -583,7 +583,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       row.classList.toggle('picked', r.id === squadPick);
       const pick = button(row, 'shop-pick squad-pick', '', { act: 'squad-pick', id: r.id }, { pressed: r.id === squadPick });
       pick.setAttribute('aria-controls', 'squad-detail');
-      pick.setAttribute('aria-label', `${r.spoken}. ${r.line}`);
+      pick.setAttribute('aria-label', r.bought ? `${r.spoken}; ${r.bought}` : r.spoken); // the line's name and tier are in `spoken`
       el('span', 'card-name', pick, r.label);
       el('span', 'shop-row-line', pick, r.line);
       el('span', 'squad-row-state', row, r.note ?? '');
@@ -595,7 +595,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
 
   /**
    * The Squadron page's detail for pilot `id` of your side, in `parent`: their dossier (what they fly with you in it),
-   * the two upgrades (see squadmodel.js mateUpgrades), each with its level as pips, what it does and its button (a
+   * the upgrades (see squadmodel.js mateUpgrades), each with its level as pips, what it does and its button (a
    * purchase goes to main.js, `onBuyMate`; mid-run they are shown, not sold), and what becomes of them (MATE_STAKES).
    */
   function drawMateDetail(parent, id) {
@@ -613,9 +613,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       lv.setAttribute('aria-label', `Level ${u.level} of ${u.max}`);
       for (let i = 1; i <= u.max; i++) el('i', i <= u.level ? 'pip on' : 'pip', lv);
       el('p', 'card-blurb', row, u.why ?? u.blurb);
-      const b = button(row, 'hcard-buy', u.label, { act: u.action ?? 'none', id, track: u.track });
+      // aria-disabled, not disabled: a disabled button drops the focus, as the last level bought or the credits run out
+      const b = button(row, 'hcard-buy', u.label, { act: 'mate-buy', id, track: u.track });
       b.setAttribute('aria-label', u.spoken);
-      b.disabled = u.action === null || !u.affordable;
+      if (u.action === null || !u.affordable) b.setAttribute('aria-disabled', 'true');
     }
     el('p', 'dock-note squad-stakes', box, MATE_STAKES);
   }

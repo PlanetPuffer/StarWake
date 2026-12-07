@@ -198,13 +198,23 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         and any upgrades, FLIES / OUT n / NO SLOT, and "Fly with you" pressed for the picked), the chosen pilot's detail
         beside the rows (their dossier, Upgrades with pips and a price, the line on what becomes of it). Does it read
         as one place to tend your squadron, and is the pick toggle clear?
-  - [ ] Buy a Wing kit and an Armour level for a rookie (credits from a few runs, or a save with credits): the price
-        is taken, the pips fill, the row's line says `kit 2 · armour 2`, the dossier's Wing kit level and its Armour
-        line change, and the focus stays on the button. A veteran's Wing kit says Max ("A veteran flies a level 5
-        kit."); a Grand Marshal's every mate's. Mid-run (the pause screen's dock) the buttons say Between runs.
-  - [ ] Fly a squadron sector with that mate (Y to cycle to one): they warp in tougher (their hull bar holds longer
-        under fire) and, kitted, hit harder with their secondary. Lose them for good and their replacement, a rookie,
-        starts with nothing.
+  - [ ] The detail's Upgrades: five rows (Training, Wing kit, Armour, Ejection seat, Field medic), each with its pips
+        (Training's three, the tiers; the Field medic's three), what it does and its button. Is the list easy to read,
+        and is it clear that only Training makes a mate hit harder?
+  - [ ] Buy a rookie a Wing kit level, an Armour level, an Ejection seat level and a Field medic level (credits from a
+        few runs, or a save with credits): the price is taken, the pips fill, the row's line says
+        `kit 2 · armour 2 · seat 2 · medic 2`, the dossier gains its Armour, Ejection seat and Field medic lines and its
+        Wing kit line says the shield's level and the guns', and the focus stays on the button, also on the last level
+        (it turns to Max) and when the credits run out. A veteran's Wing kit says Max ("A veteran flies a level 5
+        kit."), and so does every mate's of a Grand Marshal. Mid-run (the pause screen's dock) the buttons say Between
+        runs.
+  - [ ] Train a rookie (Train 1,300 for a fresh one): they are a regular on the row, the roster and the dossier, flying
+        a regular's kit; train again to a veteran; a veteran's Training says Max ("A veteran: nothing left to train.").
+  - [ ] Fly a squadron sector with an upgraded mate (Y to cycle to one): they warp in tougher (their hull bar holds
+        longer under fire). Over a few runs, a mate with an ejection seat and a field medic comes back more often and
+        sooner. Lose one for good and their replacement, a rookie, starts with nothing.
+  - [ ] Reset progress (the dock's foot): the confirm says your squadron's upgrades go and your pilots' experience
+        stays; after it, the Squadron page shows no upgrades, the trained tiers kept.
   - [ ] A narrow window (about 375 wide): the rows, then the detail under them; the rows' buttons fit; a short window
         keeps the Buy buttons reachable by scrolling.
   - [ ] Flying for the Bloom: the Squadron page says to fly for a side at war, with no rows.

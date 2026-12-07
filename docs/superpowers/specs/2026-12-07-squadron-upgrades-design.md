@@ -19,23 +19,33 @@ pilot's detail: their dossier, what they fly with you (ship, kit and its level, 
 levels, prices and Buy buttons, and what happens to the investment. Flying for no side at war (the Bloom, or none) the
 page says so, as the picker did.
 
-### What you buy (my ruling: two tracks)
+### What you buy
 
-- **Wing kit**: their kit a level up, to 5 at most. Their kit's secondary, shield and module (a regular's and up) grow
-  with it; its primary does not (a kit primary deals a set share of the wing's guns at every level: kits.js `kitShot`).
-  The level bought is the level they fly at least: a mate flies the higher of it and their tier's `MATE_LEVEL`, so a
-  pilot promoted past what you bought has outgrown it, and a veteran's kit (level 5) has nothing to buy.
+The first build had two tracks (Wing kit, Armour) and stopped: a check of every reachable squadron found 37 band
+breaches (see Built). The owner then decided (2026-12-07): "Can we add more options to upgrades? Add training, keep
+wing kit (just retweak the numbers?)". So five tracks, rows with pips:
+
+- **Training** (the owner's): experience to their next tier, rookie to regular to veteran, never past. A trained mate
+  is a plain tier, which the bands already hold.
+- **Wing kit** (kept, retuned, my ruling): their kit's shield a level stronger, to 5, and a rookie's kit gains its
+  module at a regular's level (3). Its arms (primary and secondary), its module's level and its nova shield's blast stay
+  at their tier's level: the bands leave no room for a regular to land more fire (see Built).
 - **Armour**: +15% hull and shield a level, to level 5 (+60%), over their tier's toughness.
-- **Not their ship (my ruling).** A mate's ship is drawn from their seed, with their look and marking: it is who they
-  are, as their habit is. It changes only their flight (a wingman's hull and guns are the same in any ship: wing.js
-  `wingShip`), so it is no upgrade, and as a choice it would need its own measure on the curve per ship. Left for later
-  (docs/backlog.md).
+- **Ejection seat** (my pick): +8% a level to their odds of living through being downed, to +32%.
+- **Field medic** (my pick): a run off their recovery a level, to level 3 (two runs), never under one.
+- **Not built (my ruling):** Engines and Nerve change how a mate flies, so their fire, and each would need its own
+  measure; a mate's ship likewise (it is drawn from their seed, with their look and marking: who they are). The seat
+  and the medic add no fire at all: they act only when the campaign settles a run. Left for later (docs/backlog.md).
 
-### What it costs (my ruling: half again your own)
+### What it costs (my ruling: half again your own, or more)
 
-Every mate upgrade costs `MATE_PRICE` = 1.5 times the same step on your own ship: a wing kit level what an item's level
-costs you (`PRICES.level`), armour what your Hull track's level costs (`PRICES.track`). So a wing kit level is 180, 375,
-675 and 1,125 (levels 2 to 5) and armour 225, 450, 825 and 1,350. They are bought between runs only.
+The kit, armour, seat and medic cost `MATE_PRICE` = 1.5 times a step on your own ship: a wing kit level what an item's
+level costs you (`PRICES.level`: 180, 375, 675, 1,125 for levels 2 to 5), the others what your Hull track's level costs
+(`PRICES.track`: 225, 450, 825, 1,350; the medic's two levels 225 and 450). Training costs a price for each point of
+experience they lack, by tier: 325 a rookie's (a fresh rookie 1,300), 600 a regular's (a fresh regular 4,800), which
+is 1.5 times the promotion on your own ship (two kit levels and the hull the tier brings: 820 and 3,100) over the
+experience it takes, rounded up to 25. No cap a run (my ruling): the price is the limit, and a trained veteran is a
+plain veteran. All of it is bought between runs only.
 
 ### Stakes (my ruling)
 
@@ -43,104 +53,85 @@ costs you (`PRICES.level`), armour what your Hull track's level costs (`PRICES.t
 - **Killed:** lost with them. The rookie who takes their place starts with nothing.
 - **A new front:** the war's end keeps each side's three most experienced veterans (campaign.js `CARRY_VETERANS`);
   they keep what you put into them, and the rest of the roster stays behind with theirs.
-- **Switching sides:** a pilot of the side you left keeps it, unused: it is what they fly with you, never against you.
+- **Switching sides:** a pilot of the side you left keeps it, unused: it is what they fly with you, never against you
+  (their seat and medic do nothing for them either).
+- **Resetting your progress:** the upgrades go with your credits and ships; experience trained stays, as experience.
 
 The page says the first three plainly beside the Buy buttons.
 
 ### Tiers and the Grand Marshal
 
-The kit bought is a floor, not steps: a mate flies the higher of it and their tier's level, never past 5. A Grand
-Marshal's mates arrive as veterans (level 5), so their kit has nothing to buy and the page says so. Armour stacks on
-every tier's toughness (a veteran's 3 times a plain wingman's hull, so 4.8 at armour 5).
+The kit bought is a floor, not steps: a mate's shield flies at the higher of it and their tier's level, never past 5.
+A Grand Marshal's mates arrive as veterans (level 5), so their kit has nothing to buy and the page says so; their
+record still trains (it is what a new front carries, and their nerve). Armour stacks on every tier's toughness (a
+veteran's 3 times a plain wingman's hull, so 4.8 at armour 5).
 
 ### Balance
 
 An upgraded squadron must help and never carry. The harness models a mate's fire by their upgrades, measured in the
-sim as `MATE_FIRE` was, and every squadron band and curve band must hold with a fully upgraded squadron at every count
-of places, both sides, with and without your capital, and in the escorts, intercepts and defends a squadron flies.
-What gives way is the sizing (sectormix.js), never a band.
+sim as `MATE_FIRE` was, and every squadron band and curve band must hold with every reachable squadron (every mix of
+tiers and upgrades, up to the places), both sides, with and without your capital, and in the escorts, intercepts and
+defends a squadron flies. No band is loosened.
 
 ## Built
 
-One PR (branch `squad-upgrades`). My rulings, as the builder, are marked as such.
+One PR (branch `squad-upgrades`), in two rounds. My rulings, as the builder, are marked as such.
 
-- **The record** (`pilots.js`). A pilot's `upgrades` (`{ kit, armour }`, each a level 1 to 5) sit on the pilot record,
-  absent until one is bought (`upgradesOf` gives `NO_UPGRADES`), so the fresh rosters and every seed draw as before.
-  `mergePilot` repairs them (whole levels, clamped; none bought is none; a save from before has none). Because they
-  are the pilot's, the stakes follow with no rule of their own: `settlePilots` keeps a recovering pilot's, a pilot
-  killed leaves the roster with theirs and their replacement rookie has none, and `nextCampaign` carries a veteran's.
-- **The rules** (`squadron.js`). `MATE_TRACKS` (kit, armour), `MATE_PRICE` = 1.5, `ARMOUR_STEP` = 0.15
-  (`mateArmour`), `mateLevel` (the level a track flies at: a kit's is the higher of the level bought and the flown
-  tier's `MATE_LEVEL`, so a Grand Marshal's mates are all at 5), `mateQuote` and `buyMate` (refusals: `side` flying for
-  no side at war, `unknown`, `max`, `credits`; a recovering pilot can be upgraded). `mateKit(seed, tier, bought)` and
-  `squadronFor` fly them so (`kit.level`, and `armour` on the mate).
-  - *(Ruling)* **The kit bought is a floor, not steps.** Buying raises the level they fly at by one, priced by the level
-    it buys; a pilot promoted past it has outgrown it. A rookie's kit has no module, and raising it adds none.
-  - *(Ruling)* **Pricing as levels.** A kit level costs 1.5 × what an item's level costs you (`PRICES.level`: 180, 375,
-    675, 1,125 for levels 2 to 5) and armour 1.5 × your Hull track's (`PRICES.track`: 225, 450, 825, 1,350). The kit
-    lifts several items at once, but its primary is the same at every level (kits.js `kitShot`), and a death takes it
-    all: half again, the owner's "a bit more expensive", not double.
-- **In the sim** (`world.js addWingman`): a mate's hull and shield times `mateArmour(mate.armour)` over their tier's
-  `MATE_HULL` and kit shield (and your side's refit). Their kit arms at its level.
-- **Measured in the sim** (scratch only: a copy of `src` with the wing's landed damage summed in `hurt`; a squadron
-  attack of three, both playable sides, sectors 4, 8 and 12, 20 seeds, the wave phase of 90 s, the pilot invincible
-  and still, every mate of the tier, paired seed by seed; the ratio of the damage landed):
-  - the kit at 5: a rookie ×1.44 (2: ×1.11, 3: ×1.20, 4: ×1.33), a regular ×1.25 (4: ×1.15); a veteran's is at 5;
-  - armour at 5: ×1.00 at every tier (a veteran's runs were identical: their nerve never broke them off in the fight;
-    a rookie's and a regular's ×1.003 and ×1.001). Armour buys their survival, which the campaign rolls, not fire.
-- **The harness** (`tests/curvekit.js`, `tests/squadbands.js`). `MATE_FIRE` gains the fully upgraded mates
-  (`'rookie+'` 1.32, `'regular+'` 1.31, `'veteran+'` 1.36) and the kit levels between that land more than a plain
-  tier of the same weight on the waves (`'rookie@3'` 1.10, `'rookie@4'` 1.22, `'regular@4'` 1.21). The squadron bands
-  run every squadron sector (two to four places), escort, intercept and defend with each tier fully upgraded at one
-  mate up to the places, a mixed fully upgraded squadron, and the part-kitted levels, both sides, with and without
-  your capital.
-- *(Ruling)* **The sizing: a raised kit weighs as a veteran** (`squadron.js waveWorth`, the `veterans` the plans
-  already take). A mate whose kit flies above a regular's level (3) makes the waves `VETERAN_WAVE` larger, as a
-  veteran does; armour weighs nothing. How it was reached:
-  - with no sizing for upgrades, two fully upgraded regulars in a Compact squadron of three places left a stock
-    Compact pilot's sector 8 at 2.99 (floor 3: the "never carry" check);
-  - weighing a mate by halves (level 4 half a veteran, 5 one), two mates kitted to 4 in the same squadron left a gunned
-    Compact pilot's sector 12 at 0.8999 (floor 0.9); three quarters a level, the same. A level 4 kit lands most of a
-    veteran's fire (1.21 to 1.22 against 1.36) with none of a veteran's weight, and the waves are planned in whole
-    ships, so a part of a veteran moved nothing;
-  - a whole veteran's weight from level 4 holds every band. No room (`MATE_ROOM`) was changed and no band loosened.
-- **Stopped: the bands do not hold for every squad you can field (the review's finding, confirmed).** The bands
-  below hold for the squads `tests/squadbands.js` lists (one kind at a time, and one mixed order). An exhaustive check
-  (scratch: every multiset of rookie, rookie at kit 2, 3 and 4, rookie fully kitted, regular, regular at kit 4,
-  regular fully kitted and veteran, up to the places, both sides, with and without your capital, the objectives too:
-  46,698 cases) fails 37, all without your capital: a Compact pilot's sector 12 kill time over 2.0 (2.005 at worst,
-  a rookie beside a regular at kit 4 in two places) and a Hegemony pilot's sector 12 attrition over 1.5 (1.507, a
-  rookie and two mates at kit 4 in three places); and a rookie at kit 3 beside a veteran takes a gunned Compact pilot
-  to 0.8993. The cause: a raised kit lands fire between the plain tiers' (a regular 1.05, a veteran 1.36), and the
-  waves are sized in whole veterans, so a raised kit weighed as a veteran is short of its fire, and one weighed as
-  nothing has too much. Weighing fully kitted mates only (kit 5) still fails two Compact cases (kill time 2.0006,
-  a rookie beside a fully kitted mate); a fractional weight runs the planner's caches out of memory. What holds every
-  band: armour (no fire), and a rookie's kit at 2 (1.02, under a regular's). Not merged; the owner's call.
-- **The bands for the listed squads** (squadron sectors; the escorts, intercepts and defends hold too). The closest, plain squads
-  against upgraded and part-kitted ones:
-  - the Compact: kill time 1.999 plain, 1.984 upgraded, 1.993 part-kitted (two mates at kit 4, two places, the beam
-    carbine as a Sergeant; band 2.0); gunned 0.904 plain, 0.916 upgraded, 0.903 part-kitted (two rookies at kit 3,
-    three places, the aegis bubble; floor 0.9); stock sector 8 3.034 plain and upgraded, 3.039 part-kitted (floor 3);
-    attrition 1.296 plain, 1.302 part-kitted (band 1.5);
-  - the Hegemony: attrition 1.497 plain, 1.487 upgraded, 1.497 part-kitted (three mates at kit 4; band 1.5); kill time
-    1.985, 1.969, 1.979; gunned 0.952, 0.962, 0.950;
-  - with your capital: the Compact's attrition 1.365 plain, 1.374 part-kitted; the Hegemony's gunned 0.928 either way.
-  - An upgraded or part-kitted squadron is never the closest to a ceiling or a floor by more than 0.009 (the Compact
-    with its capital's attrition, 1.374 against 1.365), and the "never carry" floor never moves under its plain value.
-- **The page** (`squadmodel.js`, `dock.js`). The War tab has a rail (`warPages`: Front; Squadron with its flying count,
-  `2/2`), as the Shop's. The Front is the tab as it was, less the picker. The Squadron page: the picker's note, a row a
-  pilot of your side (the chooser: callsign, name, tier and what they fly upgraded, `kit 4 · armour 2`; FLIES, OUT n or
-  NO SLOT; the toggle "Fly with you", pressed for the picked), and beside the rows the chosen pilot's detail
-  (`#squad-detail`, the choosers' `aria-controls`): their dossier (the "Wing kit" line at the level flown, an "Armour"
-  line once bought), Upgrades (a row a track: its level as pips, `aria-label` "Level n of 5", what it does or why there
-  is nothing to buy, its button `Upgrade 375`, `Max` or mid-run `Between runs`, its `aria-label` the whole of it), and
-  the stakes in a line. The first of your pick is chosen first. A purchase goes to main.js (`onBuyMate`, between runs
-  only), which saves and refreshes; the focus stays on the button pressed. A narrow window (820 and under): the rail a
-  strip, the detail under the rows. Flying for the Bloom (or no side) the page says to fly for a side at war, as the
-  picker did.
+- **Round 1, stopped.** Two tracks: a Wing kit raising the whole kit (secondary, shield, module) and Armour, and a kit
+  raised past a regular's level weighing on the waves as a veteran (`waveWorth`). The bands held for the squads the
+  band files listed, one kind at a time. The review checked mixes: an exhaustive check (every multiset of rookie,
+  rookie at kit 2, 3 and 4, rookie fully kitted, regular, regular at kit 4, regular fully kitted and veteran, up to the
+  places, both sides, with and without your capital, the objectives too: 46,698 cases) failed 37, all without your
+  capital: a Compact pilot's sector 12 kill time to 2.005 (a rookie beside a regular at kit 4 in two places), a
+  Hegemony pilot's attrition to 1.507 (a rookie and two mates at kit 4 in three), and a rookie at kit 3 beside a
+  veteran took a gunned Compact pilot to 0.8993. Why no sizing can fix it, measured with a probe that sets the wave
+  weight directly:
+  - the waves are planned in whole ships, so the weight is a step: in two places nothing changes below one veteran's
+    worth, in three nothing below two;
+  - a mate that weighs nothing must land at most 1.055 (a regular beside a veteran: gunned 0.9000 at 1.055, 0.8999 at
+    1.06; a plain regular lands 1.05), and one that weighs a veteran at least 1.33 (a rookie beside it in two places:
+    kill time 2.0003 at 1.32, 1.9999 at 1.33);
+  - a raised kit landed between (a rookie's ×1.11 to ×1.44, a regular's ×1.15 to ×1.25), so it broke one band or the
+    other however weighed, fractions included (they fall between the steps).
+- **The Wing kit, retuned (round 2).** A mate's kit carries `arms`, their tier's `MATE_LEVEL` (`squadron.js mateKit`):
+  world.js `armKit` builds its primary, its secondary, its module and its nova shield's blast at `arms`, and its shield
+  at `level`, the higher of the level bought and the tier's. A rookie's kit gains its module from level 3
+  (`ROOKIE_MODULE_AT`). Measured as before (scratch: a copy of `src` with the wing's landed damage summed in `hurt`; a
+  squadron attack of three, both playable sides, sectors 4, 8 and 12, 20 seeds, 90 s of the wave phase, paired):
+  - a regular's kit at 5 ×1.001 (±0.1%), with armour 5 too ×1.001;
+  - a rookie's kit at 3 ×1.024, at 5 ×1.025, with armour 5 ×1.030 (±1.8%): the module they gain;
+  - the first retune, the module also at the level bought, left a regular's at ×1.007 (±1.7%: their overdrive and
+    nova), past the 1.055 a regular has room for; so the module and the nova's blast stay at the tier's.
+- **The sizing: by tier again** (`squadron.js waveWorth`: the veterans flying; sectormix.js untouched from main).
+- **The harness** (`tests/curvekit.js`): `MATE_FIRE` gains `'rookie+'` 0.92 × 1.03, `'regular+'` 1.05 × 1.001 and
+  `'veteran+'` 1.36, a mate with everything bought. A mate with less lands between their tier's and their `'+'`'s at the
+  same weight, so the two bracket them on every band. `tests/squadbands.js` runs each tier plain and `'+'`, a mixed
+  squadron of each, and `EDGES`, the mixes the check found closest: a rookie beside a `'+'` in two places, a `'+'`
+  beside a veteran in three, a rookie with two `'+'` in three.
+- **The check, round 2** (scratch `check.mjs`: every multiset of rookie, rookie+, regular, regular+ and veteran up to
+  the places, every flight the band files fly, every band, the objectives' steps from solo and from a squadron's
+  defence): **0 failures in 9,680 cases**. The closest, against plain:
+  - a regular+ beside a veteran in three places, gunned Compact sector 12: 0.90004 (plain 0.90005; floor 0.9);
+  - a rookie beside a rookie+ in two, Compact kill time: 1.988 (a rookie beside a veteran 1.999; band 2.0);
+  - a rookie with two rookie+ in three, Hegemony attrition: 1.495 (three rookies 1.497; band 1.5).
+  The band files: 293 tests a side without your capital, 77 with, all passing.
+- **Training** (`squadron.js TRAIN_PRICE`, `mateQuote`, `buyMate`): sets the pilot's experience to their next tier's
+  (`TIER_XP`). Its level on the page is their tier (1 to 3). A Grand Marshal's mates can be trained (their record).
+- **The ejection seat and the field medic** (`pilots.js SEAT_STEP` 0.08, `MEDIC_STEP` 1, `UPGRADE_MAX.medic` 3):
+  `settlePilots` adds the seat to a downed pilot's odds of living and takes the medic off their recovery (with your
+  rank's, never under a run), for the flown side's pilots only. No new draw: `lives` draws once whatever its odds.
+- **The record** (`pilots.js`): `upgrades` `{ kit, armour, seat, medic }`, absent until one is bought; `mergeUpgrades`
+  clamps each to its most and fills a track a save from round 1 lacks; `upgradesOf` reads a missing track as 1;
+  `unbought` strips them for `resetProgress`.
+- **The page** (`squadmodel.js`, `dock.js`): the War tab's rail (Front, Squadron with its flying count); the Squadron
+  page's rows and the chosen pilot's detail, now five upgrade rows (Training's button `Train 1300`, the rest
+  `Upgrade 180`); the dossier's Wing kit line says the shield's level and the guns' where they differ, and gains
+  Ejection seat and Field medic lines once bought; the row's line `kit 2 · armour 2 · seat 2 · medic 2`. Fixed from the
+  review: a buy button that cannot be pressed is `aria-disabled` (its click ignored), so the focus stays on it after
+  the last level or the last credits; a chooser's spoken label says the callsign and tier once (`spoken; bought`); the
+  reset confirm says the squadron's upgrades go and experience stays.
 - *(Ruling)* **The toggle's name stays "Fly with you"** (its `aria-label` "KITE flies with you"), its state in
   `aria-pressed` and the row's FLIES, so a screen reader hears a toggle, not a label that flips.
-- **Looked at in a browser** (my own build on port 5197, 800×600 and 375×812): the rail, the rows, a veteran's detail
-  (Max, "A veteran flies a level 5 kit."), a rookie's two purchases (credits, pips, the row's line, the dossier's
-  Armour line), the narrow stack. Fixed from it: the callsigns were dimmed as if locked, and a long row line was cut
-  off on a phone (it wraps now). Not looked at: a squadron sector with an upgraded mate, the Bloom's page.
+- **Looked at in a browser** (round 1, my own build on port 5197, 800×600 and 375×812): the rail, the rows, a
+  veteran's detail, a rookie's purchases, the narrow stack; fixed from it the callsigns dimmed as if locked and a row
+  line cut off on a phone. Round 2's five rows were checked in the DOM tests, not in a browser.

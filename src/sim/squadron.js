@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { PRICES, SHIP_IDS, shipStats } from './progress.js';
 import { planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
-import { PILOT_HULL, TIERS, tierOf, traitsOf, upgradesOf } from './pilots.js';
+import { MEDIC_STEP, PILOT_HULL, SEAT_STEP, TIERS, TIER_XP, UPGRADE_MAX, tierOf, traitsOf, upgradesOf } from './pilots.js';
 import { ELITE_WING_HULL, mateTemper } from './wing.js';
 import { wingOf } from './sectormix.js';
 
@@ -34,17 +34,24 @@ export const flownTier = (tier, floor) => TIERS[Math.max(TIERS.indexOf(tier), TI
 /** The player ship pilot `p` flies with you, from their own seed: one of the six. */
 export const mateShip = (p) => SHIP_IDS[createRng(p.seed).fork('ship').int(0, SHIP_IDS.length - 1)];
 
+/** A rookie's kit carries its module from this level bought (a regular's level: see mateKit). */
+export const ROOKIE_MODULE_AT = MATE_LEVEL.regular;
 /**
- * A mate's kit at `tier` from their `seed`: a wingman's, drawn afresh at each tier as a rival's is, at MATE_LEVEL or
- * the level `bought` for them (see MATE_TRACKS), the higher, at most MAX_LEVEL.
+ * A mate's kit at `tier` from their `seed`: a wingman's, drawn afresh at each tier as a rival's is. Its arms (its
+ * primary and secondary, `arms`) fly at the tier's MATE_LEVEL; its shield and module at `level`, the higher of that and
+ * the level `bought` for them (see MATE_TRACKS), at most MAX_LEVEL. A rookie's has no module unless one is bought to
+ * ROOKIE_MODULE_AT. (What a kit bought lifts is what lands no more fire: the waves are sized by tier alone, see
+ * waveWorth.)
  */
 export function mateKit(seed, tier, bought = MIN_LEVEL) {
   const kit = planKit(createRng(seed).fork(`wing kit ${tier}`), 'wingman');
-  return { ...kit, level: Math.min(MAX_LEVEL, Math.max(MATE_LEVEL[tier], bought)), module: tier === 'rookie' ? null : kit.module };
+  const level = Math.min(MAX_LEVEL, Math.max(MATE_LEVEL[tier], bought));
+  return { ...kit, level, arms: MATE_LEVEL[tier], module: tier === 'rookie' && level < ROOKIE_MODULE_AT ? null : kit.module };
 }
 
 // Squadron upgrades (docs/superpowers/specs/2026-12-07-squadron-upgrades-design.md): credits put into a pilot of your
-// side, kept on the pilot (pilots.js `upgrades`). Two tracks, each a level 1 (none) to 5.
+// side. Training is experience toward their next tier; the rest are kept on the pilot (pilots.js `upgrades`), each a
+// level from 1 (none) to its track's most.
 
 /** Each level of armour past 1 adds this to a mate's hull and shield (as your Hull track adds to yours). */
 export const ARMOUR_STEP = 0.15;
@@ -53,52 +60,76 @@ export const mateArmour = (level) => 1 + ARMOUR_STEP * (level - MIN_LEVEL);
 /** A mate upgrade costs this many times the same step on your own ship (the owner's "a bit more expensive"). */
 export const MATE_PRICE = 1.5;
 /**
- * The tracks: `kit`, the least level their wing kit flies at (see mateKit), priced as an item's level of yours
- * (PRICES.level); `armour`, priced as a level of your Hull track (PRICES.track). Each in words for the page.
+ * Training's price for a point of experience, by the tier trained from: MATE_PRICE times what the promotion would cost
+ * on your own ship, over the experience it takes, rounded up to 25. A rookie to a regular (4 points) is two kit levels
+ * (PRICES.level: 120 and 250) and a third more hull (two Hull levels, 150 and 300): 820, so 1,230, 307.5 a point; a
+ * regular to a veteran (8 points) is two kit levels (450 and 750) and twice the hull (past your Hull track's whole,
+ * 1,900): 3,100, so 4,650, 581.25 a point.
+ */
+export const TRAIN_PRICE = Object.freeze({ rookie: 325, regular: 600 });
+/**
+ * The tracks, in the page's order, each with its `name` and `blurb` for the page and its `max` level: `training`
+ * (experience to their next tier, its level the tier, priced by TRAIN_PRICE); `kit`, the least level their wing kit
+ * flies at (see mateKit), priced as an item's level of yours (PRICES.level); `armour` (see mateArmour), `seat` (see
+ * pilots.js SEAT_STEP) and `medic` (pilots.js MEDIC_STEP), each priced as a level of your Hull track (PRICES.track).
  */
 export const MATE_TRACKS = Object.freeze({
-  kit: Object.freeze({ name: 'Wing kit', blurb: "Their kit's secondary, shield and module (a regular's and up) a level stronger; its primary is the same at every level.", prices: PRICES.level }),
-  armour: Object.freeze({ name: 'Armour', blurb: `+${ARMOUR_STEP * 100}% hull and shield a level, over their tier's.`, prices: PRICES.track }),
+  training: Object.freeze({ name: 'Training', blurb: "Experience to their next tier: a regular's kit, module and hull, then a veteran's. Priced by the experience they lack.", max: TIERS.length }),
+  kit: Object.freeze({ name: 'Wing kit', blurb: `Their kit's shield and module a level stronger (a rookie's gains its module at ${ROOKIE_MODULE_AT}); its guns stay at their tier's level.`, max: UPGRADE_MAX.kit, prices: PRICES.level }),
+  armour: Object.freeze({ name: 'Armour', blurb: `+${ARMOUR_STEP * 100}% hull and shield a level, over their tier's.`, max: UPGRADE_MAX.armour, prices: PRICES.track }),
+  seat: Object.freeze({ name: 'Ejection seat', blurb: `+${Math.round(SEAT_STEP * 100)}% a level to their odds of living through being shot down, with you or elsewhere on the front.`, max: UPGRADE_MAX.seat, prices: PRICES.track }),
+  medic: Object.freeze({ name: 'Field medic', blurb: `${MEDIC_STEP === 1 ? 'A run' : `${MEDIC_STEP} runs`} less recovering a level, never under one.`, max: UPGRADE_MAX.medic, prices: PRICES.track }),
 });
 
-/** The level of `track` pilot `p` flies at with your rank's mate floor `floor` (ranks.js `mates`): kit by mateKit. */
+/**
+ * The level of `track` pilot `p` flies at with your rank's mate floor `floor` (ranks.js `mates`): training's their
+ * tier on the roster (1 a rookie, 3 a veteran), a kit's by mateKit, the rest as bought.
+ */
 export function mateLevel(p, track, floor) {
+  if (track === 'training') return TIERS.indexOf(tierOf(p.xp)) + 1;
   const u = upgradesOf(p);
-  return track === 'kit' ? Math.min(MAX_LEVEL, Math.max(MATE_LEVEL[flownTier(tierOf(p.xp), floor)], u.kit)) : u.armour;
+  return track === 'kit' ? Math.min(MAX_LEVEL, Math.max(MATE_LEVEL[flownTier(tierOf(p.xp), floor)], u.kit)) : u[track];
 }
 
 /**
  * What raising `track` of pilot `id` of your side costs with `progress`: `{ price, level, next }` (the level they fly
  * at now and the one it buys), or why not (`{ reason }`): `'side'` flying for no side at war (the Bloom's has no
- * squadron), `'unknown'` for a pilot not on your side's roster or a track there is not, `'max'` at level 5 as they fly
- * (a veteran's kit, and every Grand Marshal's mate's). A pilot recovering can be.
+ * squadron), `'unknown'` for a pilot not on your side's roster or a track there is not, `'max'` at the track's most as
+ * they fly (a veteran's kit and training, and every Grand Marshal's mate's kit). A pilot recovering can be. Training
+ * costs TRAIN_PRICE a point of the experience they lack for their next tier.
  */
 export function mateQuote(progress, id, track) {
   const { campaign } = progress.war;
   if (!campaign.sides.includes(progress.side)) return { reason: 'side' };
   const p = campaign.rosters[progress.side].find((x) => x.id === id);
   if (!p || !Object.hasOwn(MATE_TRACKS, track)) return { reason: 'unknown' };
-  const level = mateLevel(p, track, shipStats(progress).perks.mates);
-  if (level >= MAX_LEVEL) return { reason: 'max' };
-  return { price: MATE_PRICE * MATE_TRACKS[track].prices[level - MIN_LEVEL], level, next: level + 1 };
+  const t = MATE_TRACKS[track], level = mateLevel(p, track, shipStats(progress).perks.mates);
+  if (level >= t.max) return { reason: 'max' };
+  const price = track === 'training' ? TRAIN_PRICE[TIERS[level - 1]] * (TIER_XP[TIERS[level]] - p.xp) : MATE_PRICE * t.prices[level - MIN_LEVEL];
+  return { price, level, next: level + 1 };
 }
 
 /**
- * How many of `mates` flying (squadronFor's, or as the harness models them: `{ kit: { level } }`) weigh on the waves as
- * veterans (see sectormix.js VETERAN_WAVE): those whose wing kit flies above a regular's level (3), a veteran's (5) or
- * one raised for them to 4 or 5, which lands most of a veteran's fire (tests/curvekit.js MATE_FIRE). Their armour
- * weighs nothing: it lands no more fire (measured). Counted by halves (a level 4 kit as half a veteran), two mates at 4
- * in a Compact squadron of three places left a gunned Compact pilot's sector 12 under its floor (0.8999, band 0.9).
+ * How many of `mates` flying (squadronFor's, or as the harness models them: `{ tier }`) weigh on the waves as veterans
+ * (see sectormix.js VETERAN_WAVE): the veterans, by the tier they fly at. What you buy a mate weighs nothing: their
+ * kit's arms fly at their tier's level (see mateKit) and armour lands no more fire (both measured: tests/curvekit.js
+ * MATE_FIRE). The waves are planned in whole ships, so a part of a veteran's weight moves nothing, and a kit that landed
+ * fire between a regular's and a veteran's could be sized by neither (the war's squadron bands: a regular beside a
+ * veteran leaves a gunned Compact pilot's sector 12 at 0.90005, its floor 0.9).
  */
-export const waveWorth = (mates) => mates.filter((m) => m.kit.level > MATE_LEVEL.regular).length;
+export const waveWorth = (mates) => mates.filter((m) => m.tier === 'veteran').length;
 
-/** Raise `track` of pilot `id` of your side: a new progress with the credits paid (see mateQuote), or why not. */
+/**
+ * Raise `track` of pilot `id` of your side: a new progress with the credits paid (see mateQuote), or why not. Training
+ * gives them the experience of their next tier.
+ */
 export function buyMate(progress, id, track) {
   const q = mateQuote(progress, id, track);
   if (q.reason) return { ok: false, reason: q.reason };
   if (progress.credits < q.price) return { ok: false, reason: 'credits' };
   const { campaign } = progress.war, side = progress.side;
-  const roster = campaign.rosters[side].map((p) => (p.id === id ? { ...p, upgrades: { ...upgradesOf(p), [track]: q.next } } : p));
+  const raise = (p) => (track === 'training' ? { ...p, xp: TIER_XP[TIERS[q.next - 1]] } : { ...p, upgrades: { ...upgradesOf(p), [track]: q.next } });
+  const roster = campaign.rosters[side].map((p) => (p.id === id ? raise(p) : p));
   return {
     ok: true,
     progress: { ...progress, credits: progress.credits - q.price, war: { ...progress.war, campaign: { ...campaign, rosters: { ...campaign.rosters, [side]: roster } } } },

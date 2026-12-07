@@ -12,6 +12,7 @@ import { PLAYABLE_SIDES, SIDES, SIM_SIDES, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
+import { unbought } from './pilots.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -214,16 +215,22 @@ export function startingProgress(shipSeed) {
 /**
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, none of
- * which was bought; the consumables in stock go with the rest.
+ * which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
+ * (their `upgrades`; experience trained stays, as their experience).
  */
 export function resetProgress(progress, shipSeed) {
   return {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
-    side: progress.side, standing: structuredClone(progress.standing), war: structuredClone(progress.war),
+    side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
     battlesWon: { ...progress.battlesWon },
   };
 }
+
+/** `war` with nothing bought for any pilot of its campaign's rosters (see resetProgress). */
+const unboughtWar = (war) => ({
+  ...war, campaign: { ...war.campaign, rosters: Object.fromEntries(Object.entries(war.campaign.rosters).map(([side, roster]) => [side, roster.map(unbought)])) },
+});
 
 export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isU32 = (n) => Number.isInteger(n) && n >= 0 && n < 2 ** 32;

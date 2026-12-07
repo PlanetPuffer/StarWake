@@ -170,22 +170,30 @@ export function makePilot(seed, side, { id, xp, taken, roster }) {
 }
 
 /**
- * What you have put into a pilot of your side (squadron upgrades, see squadron.js MATE_TRACKS): the level of their wing
- * kit bought (the least they fly at) and of their armour, each 1 (none) to 5. Kept on the pilot record (`upgrades`),
- * which has none until one is bought, so it goes where the pilot goes: kept while they recover, carried to the next
- * front, lost with them if they are killed.
+ * What you have put into a pilot of your side (squadron upgrades, see squadron.js MATE_TRACKS), each track's level, 1
+ * (none) to its UPGRADE_MAX: their wing kit bought (the least they fly at), their armour, their ejection seat (see
+ * SEAT_STEP) and their field medic (see MEDIC_STEP). Kept on the pilot record (`upgrades`), which has none until one is
+ * bought, so it goes where the pilot goes: kept while they recover, carried to the next front, lost with them if they
+ * are killed. (Training, the other track, is experience: see squadron.js buyMate.)
  */
-export const NO_UPGRADES = Object.freeze({ kit: MIN_LEVEL, armour: MIN_LEVEL });
-/** Pilot `p`'s upgrades (NO_UPGRADES for none). */
-export const upgradesOf = (p) => p.upgrades ?? NO_UPGRADES;
+export const UPGRADE_MAX = Object.freeze({ kit: MAX_LEVEL, armour: MAX_LEVEL, seat: MAX_LEVEL, medic: 3 });
+export const NO_UPGRADES = Object.freeze(Object.fromEntries(Object.keys(UPGRADE_MAX).map((k) => [k, MIN_LEVEL])));
+/** Pilot `p`'s upgrades (NO_UPGRADES for none; a track not bought at level 1). */
+export const upgradesOf = (p) => (p.upgrades ? { ...NO_UPGRADES, ...p.upgrades } : NO_UPGRADES);
+/** Each level of a pilot's ejection seat past 1 adds this to their odds of living through being downed (see lives). */
+export const SEAT_STEP = 0.08;
+/** Each level of a pilot's field medic past 1 takes this many runs off their recovery (never under a run). */
+export const MEDIC_STEP = 1;
 
-/** A saved pilot's upgrades, repaired: each a whole level from 1 to 5 (else 1); undefined for none bought. */
+/** A saved pilot's upgrades, repaired: each a whole level from 1 to its UPGRADE_MAX (else 1); undefined for none bought. */
 function mergeUpgrades(saved) {
   if (!isRecord(saved)) return undefined;
-  const level = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(n))) : MIN_LEVEL);
-  const u = { kit: level(saved.kit), armour: level(saved.armour) };
-  return u.kit > MIN_LEVEL || u.armour > MIN_LEVEL ? u : undefined;
+  const level = (n, most) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(most, Math.max(MIN_LEVEL, Math.floor(n))) : MIN_LEVEL);
+  const u = Object.fromEntries(Object.entries(UPGRADE_MAX).map(([k, most]) => [k, level(saved[k], most)]));
+  return Object.values(u).some((n) => n > MIN_LEVEL) ? u : undefined;
 }
+/** Pilot `p` with nothing bought for them (progress.js resetProgress). */
+export const unbought = ({ upgrades, ...p }) => p;
 
 /** A pilot's id from its seed: short, and the same wherever it is drawn. */
 const idOf = (seed) => `p${seed.toString(36)}`;
@@ -316,8 +324,8 @@ export function foldMet(met, log) {
   return out;
 }
 
-/** A pilot with traits now `traits` lives through losing a ship `how`, on `rng` (see SURVIVE). */
-const lives = (rng, how, traits) => rng.chance(Math.min(1, SURVIVE[how] + SURVIVE_NERVE * traits.nerve));
+/** A pilot with traits now `traits` and ejection seat `seat` lives through losing a ship `how`, on `rng` (see SURVIVE, SEAT_STEP). */
+const lives = (rng, how, traits, seat = MIN_LEVEL) => rng.chance(Math.min(1, SURVIVE[how] + SURVIVE_NERVE * traits.nerve + SEAT_STEP * (seat - MIN_LEVEL)));
 
 /** `p` with a record and traits of its own, to change. */
 const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record, you: { ...p.record.you } } });
@@ -328,7 +336,8 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  * sector with you, see world.js), `squadron` the ids of your side's pilots who launched with the run (your squadron,
  * see squadron.js), drawing from `rng`; new pilots are the campaign's `made`th on from `seed`, none taking a name in
  * `taken`. `perks` are the flown side's rank perks (ranks.js): `recovery` comes off its pilots' recovery (never under a
- * run) and `rookies` is the tier its rookies arrive at. In order, for each side:
+ * run) and `rookies` is the tier its rookies arrive at. A pilot of the flown side lives more often by their ejection
+ * seat and recovers sooner by their field medic (see upgradesOf). In order, for each side:
  * - a pilot recovering counts down a run, and flies none;
  * - each mate of yours who launched with the run (not recovering) counts a run on your wing (`record.you.wing`);
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
@@ -354,8 +363,9 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
     }
     const lose = (p, how) => {
       p.record.downed++;
-      if (lives(rng, how, traitsOf(p))) {
-        p.out = Math.max(1, rng.int(...RECOVERY) - (s === side ? perks.recovery : 0));
+      const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you
+      if (lives(rng, how, traitsOf(p), u.seat)) {
+        p.out = Math.max(1, rng.int(...RECOVERY) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;
       }

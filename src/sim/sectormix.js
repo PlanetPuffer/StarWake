@@ -87,8 +87,7 @@ export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
  * Your squadron's mates (the war design, §3) bring one more enemy onto the field for every MATE_ROOM of them flying,
  * rounded up: a mate fills their place whatever their tier, where an anonymous elite arrival is half its count, so a
  * squadron is more ships beside you than the wing it replaces. Each veteran flying makes the waves VETERAN_WAVE larger
- * again (of a solo sector's), for a veteran's fire, and so does each mate whose wing kit you have raised past a
- * regular's level (squadron upgrades: see squadron.js waveWorth). Together they keep a squadron helping and never carrying (see the
+ * again (of a solo sector's), for a veteran's fire. Together they keep a squadron helping and never carrying (see the
  * war design, "Built: PR 3"). With your capital there, the mates' room is MATE_CAPITAL_ROOM's by its design: the
  * Meridian's as without it (none, and three veterans leave a Compact pilot's stock sector 8 under its floor, 2.97);
  * the Bastion's none (one, and a Hegemony pilot's sector 12 attrition passes its ceiling, 1.51). In an objective
@@ -121,8 +120,7 @@ export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
  * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman where a wing flies, with
- * VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM; a mate whose kit you have
- * raised past a regular's counts as one, see squadron.js waveWorth); else 1.
+ * VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM); else 1.
  */
 export const waveScale = (mix, veterans = 0) => {
   const wing = wingOf(mix);

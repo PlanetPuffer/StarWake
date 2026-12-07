@@ -788,7 +788,7 @@ export function createSim({
   if (battleRival && !ship.side) throw new Error('a fleet battle needs a side to fly for: an unaligned pilot has no capital');
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border;
   // in a fleet battle both fleets' (see battle.js SIDE_CAP).
-  const flying = flyingMates(sector?.squadron ?? [], mix), veterans = waveWorth(flying); // in veterans: an upgraded mate counts in part
+  const flying = flyingMates(sector?.squadron ?? [], mix), veterans = waveWorth(flying); // the veterans flying (see squadron.js waveWorth)
   const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length);
   // An escort sector (see escort.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
   const escort = sector && !terrain && stage === null && mix?.kind === 'escort'
@@ -4486,14 +4486,15 @@ export function createSim({
    */
   function armKit(e, kit) {
     const ace = Boolean(e.ace) || e.pilot?.tier === 'veteran'; // a veteran flies their kit as an ace does
+    const arms = kit.arms ?? kit.level; // a mate's arms, module and nova blast fly at their tier's level, their shield at the level bought (see squadron.js mateKit)
     const module = kit.module
-      ? { id: kit.module, stats: statsFor(kit.module, kit.level), active: 0, cooldown: 0, throws: kit.module === 'flares' ? (ace ? ACE_THROWS : ELITE_THROWS) : 0, react: 0 }
+      ? { id: kit.module, stats: statsFor(kit.module, arms), active: 0, cooldown: 0, throws: kit.module === 'flares' ? (ace ? ACE_THROWS : ELITE_THROWS) : 0, react: 0 }
       : null;
-    const shieldStats = kit.shield ? statsFor(kit.shield, kit.level) : null;
+    const shieldStats = kit.shield ? { ...statsFor(kit.shield, kit.level), ...(kit.shield === 'nova' ? { novaDamage: statsFor('nova', arms).novaDamage } : {}) } : null; // its nova's blast is arms
     e.kit = {
       plan: kit,
-      primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
-      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, slowLock(kitSecondaryStats(id, kit.level, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
+      primary: kit.primary ? createPrimary(kit.primary, arms) : null,
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, arms, slot, slowLock(kitSecondaryStats(id, arms, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };

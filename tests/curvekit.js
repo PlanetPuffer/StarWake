@@ -22,7 +22,7 @@ import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
-import { ITEMS, MAX_LEVEL, statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS, SPIT_KIND } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
@@ -47,7 +47,7 @@ import {
 import { bossPay } from '../src/sim/bosspay.js';
 import { seatPilots } from '../src/sim/seating.js';
 import { PILOT_HULL } from '../src/sim/pilots.js';
-import { MATE_LEVEL, waveWorth } from '../src/sim/squadron.js';
+import { waveWorth } from '../src/sim/squadron.js';
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
 export const REFERENCE_SECTOR = 3;
@@ -96,28 +96,20 @@ export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98 });
  * kit are spent by their traits: inaccuracy (spread and lead), breaking off hurt and slower re-picks cost a regular
  * about 40% of an elite wingman's landed fire (1.05 against 1.80).
  */
-export const MATE_FIRE = Object.freeze({
-  rookie: 0.92, regular: 1.05, veteran: 1.36,
-  'rookie@3': 0.92 * 1.2, 'rookie@4': 0.92 * 1.33, 'regular@4': 1.05 * 1.15,
-  'rookie+': 0.92 * 1.44, 'regular+': 1.05 * 1.25, 'veteran+': 1.36,
-});
+export const MATE_FIRE = Object.freeze({ rookie: 0.92, regular: 1.05, veteran: 1.36, 'rookie+': 0.92 * 1.03, 'regular+': 1.05 * 1.001, 'veteran+': 1.36 });
 /*
- * Squadron upgrades (see squadron.js MATE_TRACKS): a mate fully upgraded, their wing kit and armour at level 5, is
- * modelled as `'<tier>+'`; one whose kit alone is raised to level L as `'<tier>@L'` (the levels that land more than a
- * plain tier of the same worth on the waves: a rookie's level 2 lands less than a regular's 3). Each lands MATE_FIRE of
- * their tier times what the kit adds, measured in the sim as MATE_FIRE was (a squadron attack of three, both playable
- * sides, sectors 4, 8 and 12, 20 seeds, the wave phase of 90 s, the pilot invincible and still, paired seed by seed):
- * a rookie's kit at 2, 3, 4 and 5 ×1.11, ×1.20, ×1.33 and ×1.44, a regular's at 4 and 5 ×1.15 and ×1.25 (a veteran's
- * is at 5 already); armour at 5 ×1.00 at every tier (their nerve rarely breaks them off before the fight moves on), so
- * it is not modelled. Their worth on the waves (squadron.js waveWorth) is their kit level's.
+ * Squadron upgrades (see squadron.js MATE_TRACKS): a mate with everything bought them, their wing kit and armour at
+ * level 5, is modelled as `'<tier>+'`, landing MATE_FIRE of their tier times what that adds, measured in the sim as
+ * MATE_FIRE was (a squadron attack of three, both playable sides, sectors 4, 8 and 12, 20 seeds, the wave phase of 90
+ * s, the pilot invincible and still, paired seed by seed): a kit bought lifts its shield, not its arms, module or nova
+ * blast (see squadron.js mateKit), so a regular's ×1.001 (±0.1%) and a rookie's ×1.03 (±1.8%, the module a rookie's
+ * kit gains at 3 the most of it: ×1.024 at 3); armour ×1.00 at every tier; a veteran's kit is at 5 already. A mate
+ * with less bought lands between their tier's and their `'+'`'s at the same weight on the waves (squadron.js
+ * waveWorth: the tier's), so the two bracket them on every band. The ejection seat, field medic and training add none
+ * (training makes a mate a plain tier).
  */
-/** A mate of the model (a tier, `@L` for their kit at level L, `+` for fully upgraded) as squadron.js waveWorth reads one. */
-const modelMate = (t) => {
-  const [tier, at] = t.replace('+', '@5').split('@');
-  return { tier, kit: { level: at ? Number(at) : MATE_LEVEL[tier] } };
-};
-/** What the model's `mates` flying weigh on the waves, in veterans (see squadron.js waveWorth). */
-const worthOf = (mates) => waveWorth(mates.map(modelMate));
+/** What the model's `mates` flying (tiers, `'+'` for everything bought) weigh on the waves, in veterans (see squadron.js waveWorth). */
+const worthOf = (mates) => waveWorth(mates.map((t) => ({ tier: t.replace('+', '') })));
 /** A mate is beside you this share of the waves: their hull is 1.125 to 3 times a plain wingman's, who lived 0.95 to 1. */
 export const MATE_PRESENCE = 1;
 

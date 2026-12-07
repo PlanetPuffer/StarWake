@@ -105,7 +105,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 4 the front map on the warp screen, the hangar's War tab | merged #186 |
 | PR 5 switching sides in a campaign | merged #194 |
 | Squad voices: your squadron talks; the guardian habit replaces the opener (`2026-12-07-squad-voices-design.md`) | merged #206 |
-| Squadron upgrades: the War tab's Squadron page, a mate's wing kit and armour bought (`2026-12-07-squadron-upgrades-design.md`) | building (this PR) |
+| Squadron upgrades: the War tab's Squadron page; training, wing kit, armour, ejection seat and field medic bought for a mate (`2026-12-07-squadron-upgrades-design.md`) | building (this PR) |
 
 ### The wing (`2026-11-23-allies-design.md`)
 

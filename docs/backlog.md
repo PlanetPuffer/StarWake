@@ -1524,15 +1524,19 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Squadron upgrades (the War tab's Squadron page)
 
-- **A mate's ship as a choice.** Not built (the spec's ruling): a mate's ship is drawn from their seed and only
-  changes their flight. A choice of hull would need its own measure on the curve per ship; the owner's call.
+- **A wing kit that adds fire.** The kit bought lifts its shield (and gives a rookie its module), not its guns: the
+  squadron bands leave a regular no room to land more (a regular beside a veteran holds a gunned Compact pilot's
+  sector 12 at 0.90005, floor 0.9), and the waves are planned in whole ships, so a part of a veteran's weight moves
+  nothing (in a squadron of three places nothing changes until two veterans' worth). A kit that hits harder would need
+  the wave sizing reworked finer than whole ships, or the bands re-cut; the owner's call.
+- **More tracks not built.** Engines (speed and agility) and Nerve (breaking off later) change how a mate flies in the
+  fight, so their landed fire, and each would need measuring against the bands as the kit was. A mate's ship as a
+  choice (a player ship you own) likewise: it changes their flight, and each ship would need its own measure.
+- **No cap on training.** A trained mate is a plain regular or veteran, which the bands hold at any count (a Grand
+  Marshal's mates are all veterans), so the price is the only limit. If the owner wants promotions earned in the field,
+  a course a run per pilot would be the cap.
 - **No refund or respec.** Credits in a pilot left behind at a new front (past the three veterans carried), or in a
-  pilot of the side you left, are not given back. Kept as the stakes; a partial refund would be the owner's call.
-- **The part-kitted levels are measured, not all modelled.** `MATE_FIRE` has a rookie at kit 3 and 4 and a regular at
-  4 (with the fully upgraded); a rookie's kit 2 is modelled as a plain rookie (it lands ×1.11, under a regular's
-  weight, and weighs nothing on the waves). If a band ever moves near a rookie at kit 2, measure it in.
-- **Armour is not in the harness.** It measured ×1.00 on the damage the wing lands; what it buys is a mate's survival,
-  which the campaign rolls (`settlePilots`). If a mate's death chance ever reads their hull, measure armour again.
-- **The sizing is whole veterans.** A kit raised past a regular's weighs one veteran (`waveWorth`), from level 4; the
-  fractional weights tried (halves, three quarters) broke the gunned floor. A finer sizing would need the waves planned
-  in less than whole ships.
+  pilot of the side you left, are not given back. Kept as the stakes.
+- **Not in the harness: armour, the ejection seat, the field medic.** Armour measured ×1.00 on the damage the wing
+  lands; the seat and the medic act only when the campaign settles a run. If a mate's death or recovery ever feeds the
+  war's pace measure (tests/warpace.test.js measures fresh rosters), measure them in.

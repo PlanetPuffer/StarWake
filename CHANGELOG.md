@@ -33,16 +33,28 @@ All notable changes to Starwake are recorded here. The format follows
   Front (the map, the campaign and both rosters, as before) and your
   Squadron: your side's pilots as rows, each with the button that picks them
   to fly, and the pilot you choose told beside them, their dossier and what
-  they fly with you, with two upgrades to buy them between runs. **Wing
-  kit** makes their kit's secondary, shield and module a level stronger, to
-  level 5 (180, 375, 675 and 1,125 credits); **Armour** adds 15% hull and
-  shield a level, to +60% (225, 450, 825 and 1,350). Each costs half again
-  the same step on your own ship. What you put into a pilot is kept while
-  they recover, lost with them if they are killed, and carried by the
-  veterans a new front keeps. A veteran's kit is level 5 already, and so is
-  every mate's once your mates arrive as veterans (a Grand Marshal's). An
-  upgraded squadron helps without carrying you: a mate whose kit you raise
-  past a regular's level brings a little more enemy, as a veteran does.
+  they fly with you, with five things to buy them between runs:
+  - **Training** gives them the experience of their next tier: a rookie
+    becomes a regular, a regular a veteran. It costs 325 credits for each
+    point of experience a rookie lacks (1,300 for a fresh one), 600 for a
+    regular (4,800).
+  - **Wing kit** makes their kit's shield a level stronger, to level 5, and
+    gives a rookie's kit its module from level 3 (180, 375, 675 and 1,125
+    credits). Their guns stay at their tier's level.
+  - **Armour** adds 15% hull and shield a level, to +60% (225, 450, 825 and
+    1,350).
+  - **Ejection seat** adds 8% a level to their odds of living through being
+    shot down, with you or elsewhere on the front (225, 450, 825 and 1,350).
+  - **Field medic** takes a run off their recovery a level, never under one
+    (225 and 450).
+
+  Each costs at least half again the same step on your own ship. What you
+  put into a pilot is kept while they recover, lost with them if they are
+  killed, and carried by the veterans a new front keeps; resetting your
+  progress takes the upgrades (training stays, as experience). Training is
+  what makes a mate hit harder, and a trained mate is a plain regular or
+  veteran; the rest keep them alive and flying, so the waves are sized as
+  before.
 - **Your squadron talks.** Your named squadron mates call out on the radio
   as they fly: as they launch ("Kite: on your wing"), on a kill ("Wren: got
   the one on your six" when it was the one shooting at you, a rival pilot by

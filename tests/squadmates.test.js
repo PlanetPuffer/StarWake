@@ -14,7 +14,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { difficulty } from '../src/sim/run.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
-import { MATE_HULL, MATE_LEVEL, squadronFor } from '../src/sim/squadron.js';
+import { MATE_HULL, squadronFor } from '../src/sim/squadron.js';
 import { wingRefit } from '../src/sim/sides.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { NO_PERKS, rankPerks } from '../src/sim/ranks.js';
@@ -57,7 +57,7 @@ test("mates flying bring one more enemy onto the field for every MATE_ROOM of th
   const solo = { territory: HEGEMONY_SPACE, mix: SOLO };
   assert.equal(sector(solo, matesOf(2)).sim.fieldMax, sector(solo, []).sim.fieldMax, 'none fly solo');
   const ten = (mates, seed) => sector(attack(2), mates, { number: 10, seed }).sim.waves;
-  const veterans = matesOf(2, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular', kit: { ...m.kit, level: MATE_LEVEL.regular } })); // a veteran weighs by their kit (squadron.js waveWorth)
+  const veterans = matesOf(2, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular' }));
   const differ = Array.from({ length: 12 }, (_, seed) => seed).filter((seed) => JSON.stringify(ten(veterans, seed)) !== JSON.stringify(ten(regulars, seed)));
   assert.ok(differ.length > 0, 'veterans flying size the waves (see planWaves veterans)');
 });
@@ -92,7 +92,7 @@ test("a defend flies the first two of your squadron in its wing, with their room
   assert.deepEqual(sim.wing.map((w) => w.mate?.id), mates.slice(0, 2).map((m) => m.id));
   assert.equal(sim.fieldMax, sector(held, [], { number: 8 }).sim.fieldMax + 1, 'two mates: one more (see MATE_OBJECTIVE_ROOM)');
   const attacks = (squad, seed) => sector(held, squad, { number: 10, seed }).sim.mission.attacks;
-  const veterans = matesOf(2, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular', kit: { ...m.kit, level: MATE_LEVEL.regular } })); // a veteran weighs by their kit (squadron.js waveWorth)
+  const veterans = matesOf(2, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular' }));
   const differ = Array.from({ length: 12 }, (_, seed) => seed).filter((seed) => JSON.stringify(attacks(veterans, seed)) !== JSON.stringify(attacks(regulars, seed)));
   assert.ok(differ.length > 0, 'veterans flying size the attacks (see planDefend veterans)');
 });

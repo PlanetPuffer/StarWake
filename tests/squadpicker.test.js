@@ -11,9 +11,9 @@ const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { MATE_STAKES, squadPicker, mateLines, mateUpgrades, warPages } = await import('../src/ui/squadmodel.js');
 const { dossier } = await import('../src/ui/pilotsmodel.js');
 const { toggleMate } = await import('../src/sim/campaign.js');
-const { MATE_HABITS, MATE_PRICE, buyMate } = await import('../src/sim/squadron.js');
+const { MATE_HABITS, MATE_PRICE, TRAIN_PRICE, buyMate } = await import('../src/sim/squadron.js');
 const { PRICES } = await import('../src/sim/progress.js');
-const { tierOf } = await import('../src/sim/pilots.js');
+const { TIER_XP, tierOf } = await import('../src/sim/pilots.js');
 const { HABIT_IDS } = await import('../src/sim/pilots.js');
 const { RANKS } = await import('../src/sim/ranks.js');
 
@@ -113,26 +113,45 @@ test("the War tab's pages: the Front, and the Squadron with how many of its slot
   assert.deepEqual(warPages({ ...flying(), side: 'bloom' }).map((p) => p.count), [null, null], 'the Bloom has no squadron');
 });
 
-test("a pilot's upgrades in words: each track's level, its price on its button, nothing to buy at 5, and only between runs", () => {
+/** The upgrade row of `track` among `rows` (mateUpgrades'). */
+const of = (rows, track) => rows.find((u) => u.track === track);
+
+test("a pilot's upgrades in words: each track's level, its price on its button, nothing to buy at its most, and only between runs", () => {
   const progress = rich(flying());
   const rookie = byTier(progress, 'rookie'), veteran = byTier(progress, 'veteran');
-  const [kit, armour] = mateUpgrades(progress, rookie.id);
+  const ups = mateUpgrades(progress, rookie.id);
+  assert.deepEqual(ups.map((u) => u.track), ['training', 'kit', 'armour', 'seat', 'medic']);
+  const kit = of(ups, 'kit'), armour = of(ups, 'armour'), training = of(ups, 'training'), seat = of(ups, 'seat'), medic = of(ups, 'medic');
   assert.deepEqual([kit.track, kit.name, kit.level, kit.max, kit.label, kit.action, kit.affordable], ['kit', 'Wing kit', 1, 5, `Upgrade ${MATE_PRICE * PRICES.level[0]}`, 'mate-buy', true]);
   assert.deepEqual([armour.track, armour.name, armour.level, armour.label], ['armour', 'Armour', 1, `Upgrade ${MATE_PRICE * PRICES.track[0]}`]);
+  assert.deepEqual([seat.name, seat.level, seat.max], ['Ejection seat', 1, 5]);
+  assert.deepEqual([medic.name, medic.level, medic.max], ['Field medic', 1, 3]);
+  const lack = TIER_XP.regular - rookie.xp;
+  assert.deepEqual([training.name, training.level, training.max, training.label], ['Training', 1, 3, `Train ${TRAIN_PRICE.rookie * lack}`]);
+  assert.equal(training.spoken, `Training for ${rookie.callsign}: level 1 of 3 (rookie); training to regular costs ${TRAIN_PRICE.rookie * lack} credits`);
   assert.match(kit.spoken, new RegExp(`^Wing kit for ${rookie.callsign}: level 1 of 5; level 2 costs 180 credits$`));
-  const [vkit] = mateUpgrades(progress, veteran.id);
-  assert.deepEqual([vkit.level, vkit.label, vkit.action, vkit.why], [5, 'Max', null, 'A veteran flies a level 5 kit.']);
-  const [gm] = mateUpgrades(rich(flying(10)), rookie.id);
+  const vets = mateUpgrades(progress, veteran.id);
+  assert.deepEqual([of(vets, 'kit').level, of(vets, 'kit').label, of(vets, 'kit').action, of(vets, 'kit').why], [5, 'Max', null, 'A veteran flies a level 5 kit.']);
+  assert.deepEqual([of(vets, 'training').level, of(vets, 'training').label, of(vets, 'training').why], [3, 'Max', 'A veteran: nothing left to train.']);
+  const gm = of(mateUpgrades(rich(flying(10)), rookie.id), 'kit');
   assert.deepEqual([gm.level, gm.label, gm.why], [5, 'Max', 'Your mates arrive as veterans, their kit at level 5.']);
   const mid = mateUpgrades(progress, rookie.id, true);
   assert.ok(mid.every((u) => u.action === null && u.label === 'Between runs'), 'mid-run: shown, not sold');
-  assert.equal(mateUpgrades({ ...progress, credits: 0 }, rookie.id)[0].affordable, false);
+  assert.equal(of(mateUpgrades({ ...progress, credits: 0 }, rookie.id), 'kit').affordable, false);
   const bought = buyMate(buyMate(progress, rookie.id, 'armour').progress, rookie.id, 'armour').progress;
-  const [, a3] = mateUpgrades(bought, rookie.id);
+  const a3 = of(mateUpgrades(bought, rookie.id), 'armour');
   assert.equal(a3.level, 3);
   assert.match(a3.spoken, /level 3 of 5 \(\+30% hull and shield\)/);
   assert.match(squadPicker(bought).rows.find((r) => r.id === rookie.id).line, /· armour 3$/);
   assert.deepEqual(mateLines(bought, roster(bought).find((p) => p.id === rookie.id)).find(([k]) => k === 'Armour'), ['Armour', 'Level 3 · +30% hull and shield']);
+  const cared = buyMate(buyMate(bought, rookie.id, 'seat').progress, rookie.id, 'medic').progress;
+  const lines = mateLines(cared, roster(cared).find((p) => p.id === rookie.id));
+  assert.deepEqual(lines.find(([k]) => k === 'Ejection seat'), ['Ejection seat', 'Level 2 · +8% odds to live through being shot down']);
+  assert.deepEqual(lines.find(([k]) => k === 'Field medic'), ['Field medic', 'Level 2 · 1 run less recovering']);
+  const row = squadPicker(cared).rows.find((r) => r.id === rookie.id);
+  assert.match(row.line, /· armour 3 · seat 2 · medic 2$/);
+  assert.equal(row.bought, 'armour 3, seat 2, medic 2');
+  assert.match(of(mateUpgrades(cared, rookie.id), 'seat').spoken, /level 2 of 5 \(\+8% odds to live\); level 3 costs/);
   assert.deepEqual(mateUpgrades({ ...progress, side: 'bloom' }, rookie.id), [], 'none for the Bloom');
 });
 
@@ -170,17 +189,23 @@ test("the Squadron page: a row a pilot, the chosen one's detail beside them with
   const p = roster(start).find((x) => x.id === first);
   assert.match(detail.querySelector('.shop-detail-name').textContent, new RegExp(`^${p.callsign} · `));
   assert.match(detail.textContent, /With your wing/);
-  assert.equal(detail.querySelectorAll('.squad-upgrade').length, 2);
+  assert.equal(detail.querySelectorAll('.squad-upgrade').length, 5);
   assert.equal(detail.querySelector('.squad-stakes').textContent, MATE_STAKES);
   const rookie = byTier(start, 'rookie');
   picks.find((b) => b.dataset.id === rookie.id).click();
   assert.match(root.querySelector('#squad-detail').querySelector('.shop-detail-name').textContent, new RegExp(`^${rookie.callsign} · `));
   const ups = root.querySelector('#squad-detail').querySelectorAll('.squad-upgrade');
-  assert.equal(ups[0].querySelector('.squad-upgrade-level').getAttribute('aria-label'), 'Level 1 of 5');
-  assert.equal(ups[0].querySelectorAll('.pip.on').length, 1);
-  const buy = ups[0].querySelector('.hcard-buy');
+  assert.deepEqual(ups.map((u) => u.querySelector('.card-name').textContent), ['Training', 'Wing kit', 'Armour', 'Ejection seat', 'Field medic']);
+  assert.equal(ups[1].querySelector('.squad-upgrade-level').getAttribute('aria-label'), 'Level 1 of 5');
+  assert.equal(ups[1].querySelectorAll('.pip.on').length, 1);
+  assert.equal(ups[0].querySelectorAll('.pip').length, 3, "training's pips: the three tiers");
+  assert.equal(ups[4].querySelectorAll('.pip').length, 3);
+  const buy = ups[1].querySelector('.hcard-buy');
   assert.equal(buy.textContent, 'Upgrade 180');
-  assert.ok(!buy.disabled);
+  assert.ok(!buy.disabled && buy.getAttribute('aria-disabled') !== 'true');
+  const label = picks.find((b) => b.dataset.id === rookie.id).getAttribute('aria-label');
+  assert.equal(label.split(rookie.callsign).length, 2, 'the callsign said once');
+  assert.equal(label.split('rookie').length, 2, 'the tier said once');
 });
 
 test('buying on the Squadron page: main.js is asked, the detail redraws at the new level, and the focus stays on the button pressed', () => {
@@ -188,7 +213,7 @@ test('buying on the Squadron page: main.js is asked, the detail redraws at the n
   const d = squadDock(start);
   const rookie = byTier(start, 'rookie');
   d.root.querySelectorAll('.squad-pick').find((b) => b.dataset.id === rookie.id).click();
-  const buy = () => d.root.querySelector('#squad-detail').querySelectorAll('.squad-upgrade')[1].querySelector('.hcard-buy');
+  const buy = () => d.root.querySelector('#squad-detail').querySelectorAll('.squad-upgrade')[2].querySelector('.hcard-buy');
   buy().focus();
   buy().click();
   assert.deepEqual(d.bought, [[rookie.id, 'armour']]);
@@ -196,13 +221,37 @@ test('buying on the Squadron page: main.js is asked, the detail redraws at the n
   assert.equal(buy().textContent, `Upgrade ${MATE_PRICE * PRICES.track[1]}`);
   assert.equal(document.activeElement, buy(), 'focus kept');
   assert.match(d.root.querySelectorAll('.squad-row').find((r) => r.querySelector('.squad-pick').dataset.id === rookie.id).textContent, /armour 2/);
+  const medic = () => d.root.querySelector('#squad-detail').querySelectorAll('.squad-upgrade')[4].querySelector('.hcard-buy');
+  medic().focus();
+  medic().click();
+  medic().click();
+  assert.equal(medic().textContent, 'Max');
+  assert.equal(medic().getAttribute('aria-disabled'), 'true');
+  assert.equal(document.activeElement, medic(), 'focus kept on the last level bought');
+  medic().click();
+  assert.equal(d.bought.filter(([, t]) => t === 'medic').length, 2, 'a button at its most asks nothing');
+});
+
+test('run out of credits on the Squadron page and the focus stays on the button pressed', () => {
+  const start = { ...flying(), credits: MATE_PRICE * PRICES.track[0] };
+  const d = squadDock(start);
+  const rookie = byTier(start, 'rookie');
+  d.root.querySelectorAll('.squad-pick').find((b) => b.dataset.id === rookie.id).click();
+  const buy = () => d.root.querySelector('#squad-detail').querySelectorAll('.squad-upgrade')[2].querySelector('.hcard-buy');
+  buy().focus();
+  buy().click();
+  assert.equal(d.progress.credits, 0);
+  assert.equal(buy().getAttribute('aria-disabled'), 'true');
+  assert.equal(document.activeElement, buy(), 'focus kept');
 });
 
 test('mid-run the upgrades are shown and not sold; the Bloom has no squadron page to buy on', () => {
   const mid = squadDock(rich(flying()), { midRun: true });
   mid.root.querySelectorAll('.squad-pick').find((b) => b.dataset.id === byTier(mid.progress, 'rookie').id).click();
   const buys = mid.root.querySelector('#squad-detail').querySelectorAll('.hcard-buy');
-  assert.ok(buys.length === 2 && buys.every((b) => b.disabled && b.textContent === 'Between runs'));
+  assert.ok(buys.length === 5 && buys.every((b) => b.getAttribute('aria-disabled') === 'true' && (b.textContent === 'Between runs' || b.textContent === 'Max')));
+  buys[1].click();
+  assert.deepEqual(mid.bought, [], 'nothing asked mid-run');
   const bloom = squadDock({ ...rich(flying()), side: 'bloom' });
   assert.match(bloom.root.querySelector('.war-squadron').textContent, /Fly for a side at war/);
   assert.equal(bloom.root.querySelectorAll('.squad-row').length, 0);

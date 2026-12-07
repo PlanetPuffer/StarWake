@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newWar, nextCampaign } from '../src/sim/campaign.js';
-import { NO_UPGRADES, mergePilot, settlePilots, tierOf, upgradesOf } from '../src/sim/pilots.js';
-import { ARMOUR_STEP, MATE_LEVEL, MATE_PRICE, MATE_TRACKS, buyMate, mateArmour, mateKit, mateQuote, squadronFor } from '../src/sim/squadron.js';
+import { MEDIC_STEP, NO_UPGRADES, SEAT_STEP, SURVIVE, TIER_XP, UPGRADE_MAX, mergePilot, settlePilots, tierOf, upgradesOf } from '../src/sim/pilots.js';
+import { ARMOUR_STEP, MATE_LEVEL, MATE_PRICE, MATE_TRACKS, ROOKIE_MODULE_AT, TRAIN_PRICE, buyMate, mateArmour, mateKit, mateLevel, mateQuote, squadronFor } from '../src/sim/squadron.js';
 import { MAX_LEVEL, MIN_LEVEL } from '../src/sim/arsenal.js';
-import { PRICES, startingProgress } from '../src/sim/progress.js';
+import { PRICES, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { NO_PERKS, RANKS, rankPerks } from '../src/sim/ranks.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -31,18 +31,23 @@ test('a pilot has no upgrades until bought; a save from before them, or one with
   const p = c.rosters.compact[0];
   assert.equal(p.upgrades, undefined, 'a fresh pilot has none');
   assert.deepEqual(upgradesOf(p), NO_UPGRADES);
-  assert.deepEqual(NO_UPGRADES, { kit: MIN_LEVEL, armour: MIN_LEVEL });
+  assert.deepEqual(NO_UPGRADES, { kit: MIN_LEVEL, armour: MIN_LEVEL, seat: MIN_LEVEL, medic: MIN_LEVEL });
+  assert.deepEqual(UPGRADE_MAX, { kit: MAX_LEVEL, armour: MAX_LEVEL, seat: MAX_LEVEL, medic: 3 });
+  const all = (u) => ({ ...NO_UPGRADES, ...u });
   assert.equal(mergePilot(structuredClone(p), 'compact').upgrades, undefined, 'a save from before has none');
-  assert.deepEqual(mergePilot({ ...p, upgrades: { kit: 3, armour: 5 } }, 'compact').upgrades, { kit: 3, armour: 5 });
-  assert.deepEqual(mergePilot({ ...p, upgrades: { kit: 9.7, armour: -2 } }, 'compact').upgrades, { kit: MAX_LEVEL, armour: MIN_LEVEL }, 'clamped');
-  assert.deepEqual(mergePilot({ ...p, upgrades: { kit: 2.6, armour: 'x' } }, 'compact').upgrades, { kit: 2, armour: MIN_LEVEL }, 'whole levels');
+  assert.deepEqual(mergePilot({ ...p, upgrades: { kit: 3, armour: 5 } }, 'compact').upgrades, all({ kit: 3, armour: 5 }), 'a save from before the seat and medic: none of those');
+  assert.deepEqual(mergePilot({ ...p, upgrades: { kit: 9.7, armour: -2, seat: 7, medic: 5 } }, 'compact').upgrades, { kit: MAX_LEVEL, armour: MIN_LEVEL, seat: MAX_LEVEL, medic: 3 }, 'clamped, each to its most');
+  assert.deepEqual(mergePilot({ ...p, upgrades: { kit: 2.6, armour: 'x' } }, 'compact').upgrades, all({ kit: 2 }), 'whole levels');
+  assert.deepEqual(mergePilot({ ...p, upgrades: { medic: 2 } }, 'compact').upgrades, all({ medic: 2 }));
+  assert.deepEqual(upgradesOf({ ...p, upgrades: { kit: 3, armour: 2 } }), all({ kit: 3, armour: 2 }), 'a track not bought reads as level 1');
   assert.equal(mergePilot({ ...p, upgrades: { kit: 1, armour: 1 } }, 'compact').upgrades, undefined, 'none bought is none');
   assert.equal(mergePilot({ ...p, upgrades: 'junk' }, 'compact').upgrades, undefined);
 });
 
-test('the prices: half again the same step on your own ship, a kit level as an item level, armour as a Hull level', () => {
+test('the prices: half again the same step on your own ship, a kit level as an item level, armour, seat and medic as a Hull level', () => {
   assert.equal(MATE_PRICE, 1.5);
-  assert.deepEqual(Object.keys(MATE_TRACKS), ['kit', 'armour']);
+  assert.deepEqual(Object.keys(MATE_TRACKS), ['training', 'kit', 'armour', 'seat', 'medic']);
+  assert.deepEqual(Object.fromEntries(Object.entries(MATE_TRACKS).map(([k, t]) => [k, t.max])), { training: 3, kit: 5, armour: 5, seat: 5, medic: 3 });
   const progress = flying();
   const rookie = byTier(progress, 'rookie'), regular = byTier(progress, 'regular');
   assert.deepEqual(mateQuote(progress, rookie.id, 'kit'), { price: MATE_PRICE * PRICES.level[0], level: 1, next: 2 }, "a rookie's kit to level 2");
@@ -50,6 +55,8 @@ test('the prices: half again the same step on your own ship, a kit level as an i
   assert.deepEqual(mateQuote(progress, rookie.id, 'armour'), { price: MATE_PRICE * PRICES.track[0], level: 1, next: 2 });
   const armoured = withUpgrades(progress, rookie.id, { kit: 1, armour: 4 });
   assert.deepEqual(mateQuote(armoured, rookie.id, 'armour'), { price: MATE_PRICE * PRICES.track[3], level: 4, next: 5 });
+  assert.deepEqual(mateQuote(progress, rookie.id, 'seat'), { price: MATE_PRICE * PRICES.track[0], level: 1, next: 2 });
+  assert.deepEqual(mateQuote(withUpgrades(progress, rookie.id, { medic: 2 }), rookie.id, 'medic'), { price: MATE_PRICE * PRICES.track[1], level: 2, next: 3 });
   for (let i = 0; i < 4; i++) {
     assert.ok(MATE_PRICE * PRICES.level[i] > PRICES.level[i] && MATE_PRICE * PRICES.track[i] > PRICES.track[i], 'every step dearer than your own');
     assert.ok(Number.isInteger(MATE_PRICE * PRICES.level[i]) && Number.isInteger(MATE_PRICE * PRICES.track[i]), 'whole credits');
@@ -80,12 +87,12 @@ test('buying: the credits paid and the level raised on that pilot alone; the pro
   const r = buyMate(progress, rookie.id, 'kit');
   assert.equal(r.ok, true);
   assert.equal(r.progress.credits, 1000 - MATE_PRICE * PRICES.level[0]);
-  assert.deepEqual(upgradesOf(roster(r.progress).find((p) => p.id === rookie.id)), { kit: 2, armour: 1 });
+  assert.deepEqual(upgradesOf(roster(r.progress).find((p) => p.id === rookie.id)), { ...NO_UPGRADES, kit: 2 });
   assert.deepEqual(progress, before);
   assert.deepEqual(roster(r.progress).filter((p) => p.id !== rookie.id), roster(progress).filter((p) => p.id !== rookie.id));
   assert.equal(r.progress.war.campaign.rosters.hegemony, progress.war.campaign.rosters.hegemony);
   const r2 = buyMate(progress, regular.id, 'kit');
-  assert.deepEqual(upgradesOf(roster(r2.progress).find((p) => p.id === regular.id)), { kit: 4, armour: 1 }, "a regular's kit goes from their tier's level");
+  assert.deepEqual(upgradesOf(roster(r2.progress).find((p) => p.id === regular.id)), { ...NO_UPGRADES, kit: 4 }, "a regular's kit goes from their tier's level");
   assert.deepEqual(buyMate({ ...progress, credits: 10 }, rookie.id, 'kit'), { ok: false, reason: 'credits' });
   assert.deepEqual(buyMate(progress, 'p-nobody', 'kit'), { ok: false, reason: 'unknown' });
 });
@@ -108,10 +115,15 @@ test('a mate flies the higher of the kit bought and their tier, at most 5, and t
   for (const tier of ['rookie', 'regular', 'veteran']) {
     assert.equal(mateKit(7, tier, 2).level, Math.max(2, MATE_LEVEL[tier]));
     assert.equal(mateKit(7, tier, 9).level, MAX_LEVEL);
-    const { level, ...rest } = mateKit(7, tier, 5);
-    const { level: l0, ...base } = mateKit(7, tier);
-    assert.deepEqual(rest, base, 'the same kit, its level raised');
+    assert.equal(mateKit(7, tier, 5).arms, MATE_LEVEL[tier], "its arms at the tier's level, whatever is bought");
+    const { level, module, ...rest } = mateKit(7, tier, 5);
+    const { level: l0, module: m0, ...base } = mateKit(7, tier);
+    assert.deepEqual(rest, base, 'the same kit, its shield and module raised');
   }
+  assert.equal(mateKit(7, 'rookie').module, null, "a rookie's has no module…");
+  assert.equal(mateKit(7, 'rookie', ROOKIE_MODULE_AT - 1).module, null);
+  assert.equal(mateKit(7, 'rookie', ROOKIE_MODULE_AT).module, mateKit(7, 'regular').module === null ? null : mateKit(7, 'rookie', 5).module, '…until one is bought to a regular’s level');
+  assert.ok(mateKit(7, 'rookie', ROOKIE_MODULE_AT).module);
   assert.equal(mateArmour(1), 1);
   assert.equal(mateArmour(5), 1 + 4 * ARMOUR_STEP);
   assert.equal(ARMOUR_STEP, 0.15);
@@ -169,29 +181,95 @@ test("in the sim a mate's armour raises their hull and shield over their tier's,
   assert.equal(kitted.dmg.hullMax, plain.dmg.hullMax);
 });
 
-test("the waves are sized by the mates flying a kit above a regular's level, as veterans; armour sizes nothing", async () => {
+test("the waves are sized by the veterans flying, by tier: nothing bought a mate weighs on them", async () => {
   const { waveWorth } = await import('../src/sim/squadron.js');
-  const mate = (tier, kit = MATE_LEVEL[tier], armour = 1) => ({ tier, kit: { level: kit }, armour });
+  const mate = (tier, kit = MATE_LEVEL[tier], armour = 1) => ({ tier, kit: { level: kit, arms: MATE_LEVEL[tier] }, armour });
   assert.equal(waveWorth([]), 0);
-  assert.equal(waveWorth([mate('veteran'), mate('veteran'), mate('regular'), mate('rookie')]), 2, 'veterans count as before upgrades');
-  assert.equal(waveWorth([mate('rookie', 5), mate('regular', 4), mate('rookie', 4)]), 3, 'a kit raised past a regular’s: a veteran’s weight');
-  assert.equal(waveWorth([mate('rookie', 3), mate('rookie', 2)]), 0, "a rookie at a regular's level or under: none, as a regular");
-  assert.equal(waveWorth([mate('rookie', 1, 5), mate('veteran', 5, 5)]), 1, 'armour sizes nothing: it lands no more fire');
+  assert.equal(waveWorth([mate('veteran'), mate('veteran'), mate('regular'), mate('rookie')]), 2);
+  assert.equal(waveWorth([mate('rookie', 5, 5), mate('regular', 5, 5)]), 0, 'a kit and armour bought weigh nothing');
   const { createRun, sectorOptions } = await import('../src/sim/run.js');
   const { createSim } = await import('../src/sim/world.js');
   const { shipStats } = await import('../src/sim/progress.js');
   const attack = Object.freeze({ territory: Object.freeze({ kind: 'rival', sides: ['hegemony'] }), mix: Object.freeze({ kind: 'squadron', role: 'attack', wing: 2 }) });
   const c = newWar(8).campaign;
   const base = squadronFor({ ...c, squadron: { ...c.squadron, compact: c.rosters.compact.slice(0, 2).map((p) => p.id) } }, 'compact', NO_PERKS);
-  const waves = (mates, seed) => {
+  const flown = (mates, seed) => {
     const run0 = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 10, planet: false, twist: null, ...attack };
-    return JSON.stringify(createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) }).waves);
+    return createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) });
   };
-  const as = (tier, kit, armour) => base.map((m) => ({ ...m, tier, kit: { ...m.kit, level: kit }, armour }));
+  const as = (tier, bought, armour) => base.map((m) => ({ ...m, tier, kit: mateKit(1, tier, bought), armour }));
   for (let seed = 1; seed < 6; seed++) {
-    assert.equal(waves(as('rookie', 5, 1), seed), waves(as('veteran', 5, 1), seed), `seed ${seed}: kitted rookies size the waves as veterans`);
-    assert.equal(waves(as('rookie', 1, 5), seed), waves(as('rookie', 1, 1), seed), `seed ${seed}: armour does not`);
+    assert.equal(JSON.stringify(flown(as('rookie', 5, 5), seed).waves), JSON.stringify(flown(as('rookie', 1, 1), seed).waves), `seed ${seed}: the same waves`);
   }
-  const differ = Array.from({ length: 12 }, (_, seed) => seed).filter((seed) => waves(as('rookie', 5, 1), seed) !== waves(as('rookie', 1, 1), seed));
-  assert.ok(differ.length > 0, 'a kit bought sizes them');
+  const sim = flown(as('rookie', 5, 1), 3), plain = flown(as('rookie', 1, 1), 3);
+  const [kitted] = sim.wing.filter((w) => w.pilot), [bare] = plain.wing.filter((w) => w.pilot);
+  assert.deepEqual(kitted.kit.secondaries.map((x) => x.level), bare.kit.secondaries.map((x) => x.level), "the arms at the tier's level");
+  assert.equal(kitted.kit.module?.stats !== undefined, true, 'a module bought');
+});
+
+test('training: experience to the next tier, priced by the experience lacked, dearer than the promotion on your own ship', () => {
+  // A promotion on your own ship: a rookie's to a regular two kit levels and two Hull levels; a regular's to a veteran
+  // two kit levels and more than your Hull track's whole (twice the hull).
+  const own = { rookie: PRICES.level[0] + PRICES.level[1] + PRICES.track[0] + PRICES.track[1], regular: PRICES.level[2] + PRICES.level[3] + PRICES.track.reduce((a, b) => a + b, 0) };
+  assert.ok(TRAIN_PRICE.rookie * TIER_XP.regular >= MATE_PRICE * own.rookie, 'a fresh rookie to a regular: at least half again');
+  assert.ok(TRAIN_PRICE.regular * (TIER_XP.veteran - TIER_XP.regular) >= MATE_PRICE * own.regular, 'a fresh regular to a veteran: at least half again');
+  const progress = flying({ credits: 20000 });
+  const rookie = byTier(progress, 'rookie');
+  assert.equal(mateLevel(rookie, 'training'), 1);
+  assert.deepEqual(mateQuote(progress, rookie.id, 'training'), { price: TRAIN_PRICE.rookie * (TIER_XP.regular - rookie.xp), level: 1, next: 2 });
+  const r = buyMate(progress, rookie.id, 'training');
+  const trained = roster(r.progress).find((p) => p.id === rookie.id);
+  assert.equal(trained.xp, TIER_XP.regular);
+  assert.equal(tierOf(trained.xp), 'regular');
+  assert.equal(trained.upgrades, undefined, 'experience, not an upgrade');
+  assert.equal(r.progress.credits, 20000 - TRAIN_PRICE.rookie * (TIER_XP.regular - rookie.xp));
+  assert.deepEqual(mateQuote(r.progress, rookie.id, 'training'), { price: TRAIN_PRICE.regular * (TIER_XP.veteran - TIER_XP.regular), level: 2, next: 3 });
+  const r2 = buyMate(r.progress, rookie.id, 'training');
+  assert.equal(tierOf(roster(r2.progress).find((p) => p.id === rookie.id).xp), 'veteran');
+  assert.deepEqual(mateQuote(r2.progress, rookie.id, 'training'), { reason: 'max' }, 'never past a veteran');
+  const near = { ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, compact: roster(progress).map((p) => (p.id === rookie.id ? { ...p, xp: TIER_XP.regular - 1 } : p)) } } } };
+  assert.equal(mateQuote(near, rookie.id, 'training').price, TRAIN_PRICE.rookie, 'one point short: one point to pay');
+  assert.equal(mateQuote(flying({ rank: 10 }), rookie.id, 'training').level, 1, "a Grand Marshal's mates fly as veterans, but their record trains");
+  assert.deepEqual(buyMate({ ...progress, credits: 10 }, rookie.id, 'training'), { ok: false, reason: 'credits' });
+});
+
+test('the ejection seat: better odds of living through being downed, for your side alone; the field medic: fewer runs out', () => {
+  const progress = flying();
+  const c = progress.war.campaign;
+  const [mate] = roster(progress);
+  const rival = c.rosters.hegemony[0];
+  const settle = (upgrades, seed, side = 'compact') => {
+    const rosters = withUpgrades(progress, mate.id, upgrades).war.campaign.rosters;
+    const rs = side === 'compact' ? rosters : { ...rosters, hegemony: rosters.hegemony.map((p) => (p.id === rival.id ? { ...p, upgrades } : p)) };
+    const id = side === 'compact' ? mate.id : rival.id;
+    return settlePilots(rs, {
+      side: 'compact', rival: 'hegemony', squadron: [mate.id], rng: createRng(seed), seed: c.seed, made: c.made, taken: [], perks: NO_PERKS,
+      met: { [id]: { downed: { how: 'brokeUp', by: 'you' }, killedYou: false, kills: 0 } },
+    }).rosters[side].find((p) => p.id === id);
+  };
+  let saved = 0, shorter = 0;
+  for (let seed = 1; seed < 120; seed++) {
+    const plain = settle({}, seed), seated = settle({ seat: 5 }, seed), tended = settle({ medic: 3 }, seed);
+    if (plain) {
+      assert.ok(seated, `seed ${seed}: a seat never costs a life`);
+      assert.equal(tended.out, 1, `seed ${seed}: the most medic, a run out`);
+      if (plain.out > 1) shorter++;
+      assert.equal(settle({ medic: 2 }, seed).out, Math.max(1, plain.out - MEDIC_STEP));
+    } else if (seated) saved++;
+    assert.equal(!!settle({ seat: 5 }, seed, 'hegemony'), !!settle({}, seed, 'hegemony'), `seed ${seed}: never against you`);
+  }
+  assert.ok(saved > 0 && shorter > 0, 'both seen');
+  assert.ok(SURVIVE.brokeUp + 4 * SEAT_STEP < 1, 'a seat helps, never makes them deathless');
+});
+
+test("reset progress takes what you bought your squadron (their upgrades), keeping their experience", () => {
+  const progress = flying();
+  const rookie = byTier(progress, 'rookie');
+  const bought = withUpgrades(progress, rookie.id, { kit: 3, armour: 2, seat: 2 });
+  const after = resetProgress(bought, 9);
+  const p = roster(after).find((x) => x.id === rookie.id);
+  assert.equal(p.upgrades, undefined);
+  assert.equal(p.xp, rookie.xp);
+  assert.ok(roster(after, 'hegemony').every((x) => x.upgrades === undefined));
+  assert.equal(bought.war.campaign.rosters.compact.find((x) => x.id === rookie.id).upgrades.kit, 3, 'the progress passed in untouched');
 });
