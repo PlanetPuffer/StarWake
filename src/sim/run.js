@@ -495,7 +495,7 @@ export const BLOOM_BORDER_WEIGHT = 1.05;
  * the ace a rogue, a side-unique role its own side's (see sides.js ownSide: the role mix holds it only as far as its
  * side flies the waves, see waveSides), any other the holder's (its first side), or on a border its second side's
  * with BORDER_SHARE, drawn group by group from `sideRng`. A squadron's waves (its `mix`, see sectormix.js waveScale)
- * are larger (more so for each of the `veterans` of your squadron flying in it), and `weight` scales every wave's size
+ * are larger (more so for each of the `veterans` of your squadron flying in it, their worth: see squadron.js waveWorth), and `weight` scales every wave's size
  * again (an escort's attacks, see escort.js). With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;

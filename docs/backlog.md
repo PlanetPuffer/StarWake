@@ -1521,3 +1521,18 @@ it), and add new deferred findings here in the PR that defers them.
   latch a Bloom pilot meets; freeing you from it would be the owner's call (out of 4c's scope).
 - **Deferred from the review (minor):** `stepBurns` walks the wing too, for a wingman a rider turned, which never
   happens to a Bloom pilot's wing today (kept as a guard).
+
+## Squadron upgrades (the War tab's Squadron page)
+
+- **A mate's ship as a choice.** Not built (the spec's ruling): a mate's ship is drawn from their seed and only
+  changes their flight. A choice of hull would need its own measure on the curve per ship; the owner's call.
+- **No refund or respec.** Credits in a pilot left behind at a new front (past the three veterans carried), or in a
+  pilot of the side you left, are not given back. Kept as the stakes; a partial refund would be the owner's call.
+- **The part-kitted levels are measured, not all modelled.** `MATE_FIRE` has a rookie at kit 3 and 4 and a regular at
+  4 (with the fully upgraded); a rookie's kit 2 is modelled as a plain rookie (it lands ×1.11, under a regular's
+  weight, and weighs nothing on the waves). If a band ever moves near a rookie at kit 2, measure it in.
+- **Armour is not in the harness.** It measured ×1.00 on the damage the wing lands; what it buys is a mate's survival,
+  which the campaign rolls (`settlePilots`). If a mate's death chance ever reads their hull, measure armour again.
+- **The sizing is whole veterans.** A kit raised past a regular's weighs one veteran (`waveWorth`), from level 4; the
+  fractional weights tried (halves, three quarters) broke the gunned floor. A finer sizing would need the waves planned
+  in less than whole ships.

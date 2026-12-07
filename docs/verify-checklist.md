@@ -155,13 +155,14 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         (about 500 tall): the map shrinks with the height and the hint stays on screen.
   - [ ] The run summary's map: the line sliding from where it stood (about a second and a half); a war's end ("WAR
         WON" or "WAR LOST") and the next front's map beside it; Continue still on screen on a short window.
-  - [ ] The War tab at a narrow width: the map, the campaign, the squadron picker, both rosters and a dossier in one
-        scrolling column; the line's slide plays once when the dock opens, not on every click.
+  - [ ] The War tab at a narrow width: the rail as a strip of two pages (Front, Squadron); the Front's map, campaign,
+        both rosters and a dossier in one scrolling column; the line's slide plays once when the dock opens, not on
+        every click.
   - [ ] Map text at small sizes (labels are drawn in map units, so they are about 7 px on a phone).
 - **Your squadron (war PR 3).** Nothing of it was looked at in a browser.
-  - [ ] The War tab's Squadron section: a tile per pilot of your side, the picked ones pressed and marked FLIES, the
-        others greyed once your slots are full, a recovering one marked OUT and not pickable; a click picks or unpicks
-        at once and survives a reload. A Lieutenant sees three slots, a Marshal four.
+  - [ ] The War tab's Squadron page: a row per pilot of your side, the picked ones' "Fly with you" pressed and marked
+        FLIES, the others' greyed once your slots are full, a recovering one marked OUT and not pickable; a click picks
+        or unpicks at once and survives a reload. A Lieutenant sees three slots, a Marshal four.
   - [ ] A dossier of one of your pilots: the "With your wing", "Wing kit" and "On your wing" lines.
   - [ ] A squadron sector (Y to cycle to one, or a squadron card): your mates warp in first, in your side's paint with
         a band of the marking colour (gold for the Compact, crimson for the Hegemony) round the hull; the roster names
@@ -192,6 +193,21 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         peel off to whatever is shooting you, and call it ("on the one shooting at you")?
   - [ ] A guardian rival (a dossier's "Goes for whoever is hurting a wingmate"): shoot one of their wingmates and
         they come for you.
+- **Squadron upgrades (the War tab's Squadron page).** See the PR for what a browser check covered.
+  - [ ] The War tab's rail (Front, Squadron with `2/2`); Squadron: a row per pilot of your side (callsign, name, tier
+        and any upgrades, FLIES / OUT n / NO SLOT, and "Fly with you" pressed for the picked), the chosen pilot's detail
+        beside the rows (their dossier, Upgrades with pips and a price, the line on what becomes of it). Does it read
+        as one place to tend your squadron, and is the pick toggle clear?
+  - [ ] Buy a Wing kit and an Armour level for a rookie (credits from a few runs, or a save with credits): the price
+        is taken, the pips fill, the row's line says `kit 2 · armour 2`, the dossier's Wing kit level and its Armour
+        line change, and the focus stays on the button. A veteran's Wing kit says Max ("A veteran flies a level 5
+        kit."); a Grand Marshal's every mate's. Mid-run (the pause screen's dock) the buttons say Between runs.
+  - [ ] Fly a squadron sector with that mate (Y to cycle to one): they warp in tougher (their hull bar holds longer
+        under fire) and, kitted, hit harder with their secondary. Lose them for good and their replacement, a rookie,
+        starts with nothing.
+  - [ ] A narrow window (about 375 wide): the rows, then the detail under them; the rows' buttons fit; a short window
+        keeps the Buy buttons reachable by scrolling.
+  - [ ] Flying for the Bloom: the Squadron page says to fly for a side at war, with no rows.
 - **Switching sides in a campaign (war PR 5).** Nothing of it was looked at in a browser.
   - [ ] The Shop's Side section, flying for a side at war: the other side's card has the line "Switching keeps the
         war: you fight it from the …'s end, where the line stands at …", naming your pilots who know you ("KITE and ORCA know you: they will come for you"); it reads

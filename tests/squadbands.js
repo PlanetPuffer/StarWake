@@ -4,7 +4,8 @@
 //
 // Every band of curve.test.js holds in a squadron sector of every count of places it draws, with one mate flying up to
 // as many as there are places (a squadron's slots, 2 to 4 by rank, never more than the places), all of one tier, and
-// a full squadron of mixed tiers (see squadsOf; the mates' room rounds up, so no count is bracketed by others), on every flight curve.test.js holds them for: its own pilot on the pulse blasters at each rank it tells
+// a full squadron of mixed tiers, each also fully upgraded, and part-upgraded kits (squadron upgrades; see squadsOf; the
+// mates' room rounds up, so no count is bracketed by others), on every flight curve.test.js holds them for: its own pilot on the pulse blasters at each rank it tells
 // apart (the lift to the wing's elite odds, and with your capital a Colonel's launching the anonymous rest as regulars;
 // a Grand Marshal's veterans are among these cases), and each side gear's fit and each side ability at the rank that
 // sells it (see flightsOf). None is curve.test.js's own. An escort and an intercept that bring a wing and a defend
@@ -27,10 +28,17 @@ import { SOLO, SQUADRON_WING } from '../src/sim/sectormix.js';
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const x = (v, r) => v / r;
 const squad = (role, wing, capital) => Object.freeze({ kind: 'squadron', role, wing, ...(capital ? { capital } : {}) });
-/** The squadrons of `wing` places measured: one mate up to `wing` of each tier, and `wing` of mixed tiers. */
+/**
+ * The squadrons of `wing` places measured: one mate up to `wing` of each tier, and `wing` of mixed tiers; the same
+ * fully upgraded (`'<tier>+'`, see curvekit.js MATE_FIRE: squadron upgrades, their kit and armour at 5); and one up to
+ * `wing` of each kit level between that lands more than a plain tier of its worth (`'<tier>@L'`).
+ */
 const squadsOf = (wing) => [
-  ...['rookie', 'regular', 'veteran'].flatMap((tier) => Array.from({ length: wing }, (_, i) => Array(i + 1).fill(tier))),
-  Array.from({ length: wing }, (_, i) => ['veteran', 'rookie', 'regular'][i % 3]),
+  ...['', '+'].flatMap((up) => [
+    ...['rookie', 'regular', 'veteran'].flatMap((tier) => Array.from({ length: wing }, (_, i) => Array(i + 1).fill(`${tier}${up}`))),
+    Array.from({ length: wing }, (_, i) => `${['veteran', 'rookie', 'regular'][i % 3]}${up}`),
+  ]),
+  ...['rookie@3', 'rookie@4', 'regular@4'].flatMap((m) => Array.from({ length: wing }, (_, i) => Array(i + 1).fill(m))),
 ];
 const squadName = (mates) => (new Set(mates).size === 1 ? `${mates.length} ${mates[0]}` : mates.join(', '));
 /** Every count of places a squadron sector draws (sectormix.js SQUADRON_WING, the fewest and the most). */

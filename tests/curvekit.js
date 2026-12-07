@@ -22,7 +22,7 @@ import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
-import { ITEMS, statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, MAX_LEVEL, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS, SPIT_KIND } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
@@ -47,6 +47,7 @@ import {
 import { bossPay } from '../src/sim/bosspay.js';
 import { seatPilots } from '../src/sim/seating.js';
 import { PILOT_HULL } from '../src/sim/pilots.js';
+import { MATE_LEVEL, waveWorth } from '../src/sim/squadron.js';
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
 export const REFERENCE_SECTOR = 3;
@@ -95,7 +96,28 @@ export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98 });
  * kit are spent by their traits: inaccuracy (spread and lead), breaking off hurt and slower re-picks cost a regular
  * about 40% of an elite wingman's landed fire (1.05 against 1.80).
  */
-export const MATE_FIRE = Object.freeze({ rookie: 0.92, regular: 1.05, veteran: 1.36 });
+export const MATE_FIRE = Object.freeze({
+  rookie: 0.92, regular: 1.05, veteran: 1.36,
+  'rookie@3': 0.92 * 1.2, 'rookie@4': 0.92 * 1.33, 'regular@4': 1.05 * 1.15,
+  'rookie+': 0.92 * 1.44, 'regular+': 1.05 * 1.25, 'veteran+': 1.36,
+});
+/*
+ * Squadron upgrades (see squadron.js MATE_TRACKS): a mate fully upgraded, their wing kit and armour at level 5, is
+ * modelled as `'<tier>+'`; one whose kit alone is raised to level L as `'<tier>@L'` (the levels that land more than a
+ * plain tier of the same worth on the waves: a rookie's level 2 lands less than a regular's 3). Each lands MATE_FIRE of
+ * their tier times what the kit adds, measured in the sim as MATE_FIRE was (a squadron attack of three, both playable
+ * sides, sectors 4, 8 and 12, 20 seeds, the wave phase of 90 s, the pilot invincible and still, paired seed by seed):
+ * a rookie's kit at 2, 3, 4 and 5 ×1.11, ×1.20, ×1.33 and ×1.44, a regular's at 4 and 5 ×1.15 and ×1.25 (a veteran's
+ * is at 5 already); armour at 5 ×1.00 at every tier (their nerve rarely breaks them off before the fight moves on), so
+ * it is not modelled. Their worth on the waves (squadron.js waveWorth) is their kit level's.
+ */
+/** A mate of the model (a tier, `@L` for their kit at level L, `+` for fully upgraded) as squadron.js waveWorth reads one. */
+const modelMate = (t) => {
+  const [tier, at] = t.replace('+', '@5').split('@');
+  return { tier, kit: { level: at ? Number(at) : MATE_LEVEL[tier] } };
+};
+/** What the model's `mates` flying weigh on the waves, in veterans (see squadron.js waveWorth). */
+const worthOf = (mates) => waveWorth(mates.map(modelMate));
 /** A mate is beside you this share of the waves: their hull is 1.125 to 3 times a plain wingman's, who lived 0.95 to 1. */
 export const MATE_PRESENCE = 1;
 
@@ -631,7 +653,7 @@ function rivalsOf(groups, raiders, wing, field) {
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true, you = null, edge = edgeOf(you) } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
-  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
   const planned = remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans } : {};
     return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you }) };
@@ -809,7 +831,7 @@ export const CONVOY_PRESENCE = 0.7;
  */
 export function escortWaves(s, { kind = STOCK.kind, held, lift = 0, mates = [] }) {
   const { territory, mix } = held;
-  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
   const plans = remember(`escort plans ${s} ${JSON.stringify(held)} ${veterans}`, () => Array.from({ length: ENVIRONMENTS.length * SEEDS }, (_, seed) => ({
     env: null, waves: planEscort(createRng(seed).fork('convoy'), s, { territory, mix, veterans }).attacks.map((a) => a.groups),
   })));
@@ -843,7 +865,7 @@ export const STATION_BESIDE = 0.75;
  */
 export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates = [] }) {
   const { territory, mix } = held;
-  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
   const plans = remember(`defend plans ${s} ${JSON.stringify(held)} ${veterans}`, () => Array.from({ length: ENVIRONMENTS.length * SEEDS }, (_, seed) => ({
     env: null, waves: planDefend(createRng(seed).fork('station'), s, { territory, mix, veterans }).attacks.map((a) => a.groups),
   })));
@@ -862,7 +884,7 @@ export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates 
  */
 export function interceptWaves(s, { kind = STOCK.kind, held, lift = 0, mates = [] }) {
   const { territory, mix } = held;
-  const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
+  const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
   const plans = remember(`intercept plans ${s} ${JSON.stringify(held)} ${veterans}`, () => Array.from({ length: ENVIRONMENTS.length * SEEDS }, (_, seed) => {
     const waves = planIntercept(createRng(seed).fork('courier'), s, { territory, mix, veterans }).attacks.map((a) => a.groups);
     waves[0] = [{ role: 'courier', count: 1, fenced: true }, ...waves[0]];

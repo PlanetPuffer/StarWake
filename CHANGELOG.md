@@ -29,6 +29,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Invest in your squadron.** The War tab has a rail of two pages: the
+  Front (the map, the campaign and both rosters, as before) and your
+  Squadron: your side's pilots as rows, each with the button that picks them
+  to fly, and the pilot you choose told beside them, their dossier and what
+  they fly with you, with two upgrades to buy them between runs. **Wing
+  kit** makes their kit's secondary, shield and module a level stronger, to
+  level 5 (180, 375, 675 and 1,125 credits); **Armour** adds 15% hull and
+  shield a level, to +60% (225, 450, 825 and 1,350). Each costs half again
+  the same step on your own ship. What you put into a pilot is kept while
+  they recover, lost with them if they are killed, and carried by the
+  veterans a new front keeps. A veteran's kit is level 5 already, and so is
+  every mate's once your mates arrive as veterans (a Grand Marshal's). An
+  upgraded squadron helps without carrying you: a mate whose kit you raise
+  past a regular's level brings a little more enemy, as a veteran does.
 - **Your squadron talks.** Your named squadron mates call out on the radio
   as they fly: as they launch ("Kite: on your wing"), on a kill ("Wren: got
   the one on your six" when it was the one shooting at you, a rival pilot by

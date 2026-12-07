@@ -6,6 +6,7 @@
 // them when a run is banked, the world (world.js) flies a seated pilot by `pilotFlying`.
 import { createRng, hashSeed } from '../core/rng.js';
 import { KITS, planKit } from './kits.js';
+import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
 
 export const ROSTER_SIZE = 8;
 
@@ -168,6 +169,24 @@ export function makePilot(seed, side, { id, xp, taken, roster }) {
   return { id, seed, side, given, family, callsign, role, habit, traits, xp, out: 0, record: newRecord() };
 }
 
+/**
+ * What you have put into a pilot of your side (squadron upgrades, see squadron.js MATE_TRACKS): the level of their wing
+ * kit bought (the least they fly at) and of their armour, each 1 (none) to 5. Kept on the pilot record (`upgrades`),
+ * which has none until one is bought, so it goes where the pilot goes: kept while they recover, carried to the next
+ * front, lost with them if they are killed.
+ */
+export const NO_UPGRADES = Object.freeze({ kit: MIN_LEVEL, armour: MIN_LEVEL });
+/** Pilot `p`'s upgrades (NO_UPGRADES for none). */
+export const upgradesOf = (p) => p.upgrades ?? NO_UPGRADES;
+
+/** A saved pilot's upgrades, repaired: each a whole level from 1 to 5 (else 1); undefined for none bought. */
+function mergeUpgrades(saved) {
+  if (!isRecord(saved)) return undefined;
+  const level = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(n))) : MIN_LEVEL);
+  const u = { kit: level(saved.kit), armour: level(saved.armour) };
+  return u.kit > MIN_LEVEL || u.armour > MIN_LEVEL ? u : undefined;
+}
+
 /** A pilot's id from its seed: short, and the same wherever it is drawn. */
 const idOf = (seed) => `p${seed.toString(36)}`;
 
@@ -224,7 +243,7 @@ export const RECOVERY_MAX = 3;
  * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
  * (else the role's first; a save's opener, the habit the guardian replaced, a guardian), its experience whole, its
  * runs out recovering whole and at most RECOVERY_MAX, its record whole numbers (the runs on your wing 0 for a save
- * from before they were kept).
+ * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them).
  */
 export function mergePilot(saved, side) {
   if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
@@ -232,6 +251,7 @@ export function mergePilot(saved, side) {
   const r = isRecord(saved.record) ? saved.record : {};
   const you = isRecord(r.you) ? r.you : {};
   const habit = saved.habit === 'opener' ? 'guardian' : saved.habit;
+  const upgrades = mergeUpgrades(saved.upgrades);
   return {
     id: saved.id, seed: isU32(saved.seed) ? saved.seed : hashSeed(saved.id), side,
     given: saved.given, family: saved.family, callsign: saved.callsign, role: saved.role,
@@ -239,6 +259,7 @@ export function mergePilot(saved, side) {
     traits: Object.fromEntries(TRAIT_IDS.map((k) => [k, typeof t[k] === 'number' && Number.isFinite(t[k]) ? Math.max(0, Math.min(1, t[k])) : 0.4])),
     xp: whole(saved.xp), out: Math.min(RECOVERY_MAX, whole(saved.out)),
     record: { runs: whole(r.runs), kills: whole(r.kills), downed: whole(r.downed), you: { kills: whole(you.kills), downed: whole(you.downed), wing: whole(you.wing) } },
+    ...(upgrades ? { upgrades } : {}),
   };
 }
 

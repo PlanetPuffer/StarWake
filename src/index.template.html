@@ -427,6 +427,28 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .shop-cat:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); }
 .shop-cat[aria-pressed="true"] { color: var(--accent); background: var(--accent-wash); border-left-color: var(--accent); }
 .shop-cat-count { font: 500 11px var(--font-mono); opacity: 0.7; }
+/* War: the rail of its pages beside the one shown, as the Shop's (see dock.js drawWar). */
+.war { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: start; }
+.war-rail { position: sticky; top: 0; display: grid; gap: 2px; padding-top: 18px; }
+.war-shown { min-width: 0; }
+.war-page { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; text-align: left; font-size: 12px; letter-spacing: 0.04em; text-transform: none; color: var(--hud-dim); background: none; border: none; border-left: 2px solid transparent; }
+.war-page:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); }
+.war-page[aria-pressed="true"] { color: var(--accent); background: var(--accent-wash); border-left-color: var(--accent); }
+/* The Squadron page: your pilots as rows beside the chosen one's detail, its upgrades and their buttons (see dock.js drawSquadron). */
+.squad { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 42%); gap: 16px; align-items: start; margin-top: 12px; }
+.squad-row .card-name { color: var(--ink); }
+.squad-row .shop-row-line { white-space: normal; } /* the name, tier and upgrades wrap rather than hide */
+.squad-row-state { font: 500 11px var(--font-mono); letter-spacing: 0.1em; color: var(--hud-dim); }
+.squad-row.flies .squad-row-state { color: var(--accent); }
+.war-mate { padding: 6px 10px; font-size: 11px; }
+.war-mate[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
+.squad-detail { position: sticky; top: 0; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
+.squad-detail .dossier { margin: 0; }
+.squad-upgrades { margin: 6px 0 0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.squad-upgrade { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding-top: 8px; border-top: 1px solid var(--accent-dim); }
+.squad-upgrade .card-blurb { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.squad-upgrade .hcard-buy { grid-column: 1 / -1; justify-self: start; padding: 7px 14px; }
+.squad-stakes { margin: 4px 0 0; }
 .shop-rows { display: grid; border: 1px solid var(--accent-dim); }
 .shop-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 0 10px 0 0; border-bottom: 1px solid var(--accent-dim); }
 .shop-row:last-child { border-bottom: none; }
@@ -773,6 +795,12 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .enc-page-tab[aria-pressed="true"] { border-bottom-color: var(--accent); }
   .shop-cat { flex: none; border-left: none; border-bottom: 2px solid transparent; }
   .shop-cat[aria-pressed="true"] { border-bottom-color: var(--accent); }
+  .war { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .war-rail { position: static; display: flex; overflow-x: auto; padding-top: 10px; }
+  .war-page { flex: none; border-left: none; border-bottom: 2px solid transparent; }
+  .war-page[aria-pressed="true"] { border-bottom-color: var(--accent); }
+  .squad { grid-template-columns: minmax(0, 1fr); }
+  .squad-detail { position: static; }
   .dock-side-rank { display: none; }
   .shop-band { display: block; }
   .dock-band .sheet-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
