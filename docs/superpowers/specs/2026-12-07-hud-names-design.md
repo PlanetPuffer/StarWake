@@ -88,5 +88,8 @@ One PR (`hud-names`), presentation only: src/ui/hud.js and the HUD's CSS in src/
   role-less div (now `role="group"`); the centre message under the right roster (now over it). Dismissed: a mate's
   full name on the card (the brief asks for the callsign with the tier as a tag). Deferred to the backlog: see
   "HUD names" there. The bracket's text is now `.target-line` (`plateText`), not `.kit-line`.
+- **Rebased on main after #213 to #216:** the Bloom's gear (#214) brought two new kit items, so `KIT_ABBR` has
+  `ACID` (acid sprayer) and `SPOR` (spore pod); the chips test, which walks every gun, secondary and shield in ITEMS,
+  caught them. The player-facing note is `changes/hud-names.md` (the changelog's new fragments).
 - **Docs:** the backlog's line under "Squadron upgrades" saying mates do not fly in fleet battles was wrong
   (world.js `openBattle` calls `squadronArrival(MAX_WING, false)`), and is removed.
