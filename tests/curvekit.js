@@ -164,9 +164,10 @@ export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?
  * Every band, for a pilot's sector costs `of` (`[{ s, stock, maxed }]`, a cost per sector to LAST) and `gunned`, its
  * sector 12 with its guns maxed too; no wall from the sector after `from` (a kind of sector a run meets only from
  * there; see BORDER_FROM). Each a multiple of `ref`, the reference's cost (REFERENCE_SECTOR, a stock Wayfarer).
+ * Without `ceilings`, all but the attrition and kill-time ceilings (a boss-less sector's: see holdsShapes).
  */
-export function holdsBands(of, gunned, ref, from = 6) {
-  for (const { s, maxed } of of) {
+export function holdsBands(of, gunned, ref, from = 6, { ceilings = true } = {}) {
+  if (ceilings) for (const { s, maxed } of of) {
     const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
     assert.ok(times(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${times(maxed.attrition, ref.attrition).toFixed(2)}×`);
     assert.ok(times(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${times(maxed.killTime, ref.killTime).toFixed(2)}×`);
@@ -183,18 +184,46 @@ const times = (v, r) => v / r; // as a multiple of the reference
 export const finaleOf = (held) => ({ territory: held?.territory ?? null, mix: held?.mix ?? null, ...held, finale: true });
 
 /**
- * Every band on both shapes an ordinary sector comes in (the boss odds design, §2): `of` and `gunned` its boss sectors'
- * and `fin` and `finGunned` its boss-less ones' (each as holdsBands takes them), each shape holding every band, a step
- * within it held to BANDS.step. From a boss sector into a boss-less one is a change of kind the card names (BANDS.kinds,
- * the owner's ruling of 2026-12-07: on the waves alone it reads as a step up, in play a step down); from a boss-less one
- * into a boss sector is held to BANDS.step. A boss-less sector's waves are never less work than its boss sector's, so a
- * step from an ordinary sector into any other kind (an objective, a capital raid) is bound by the boss shape's, which
- * the other kinds' checks measure.
+ * How much harder a boss-less sector may come out than the boss sector it replaces (the owner's ruling of 2026-12-07,
+ * the boss odds design's amendment: "it's ok if the final wave bossless is harder"): its cost at most this many times
+ * the boss version's.
+ */
+export const BOSSLESS_OVER = 1.1;
+/** The first sector that can come boss-less: sector 1 always has its boss (run.js createRun). */
+export const BOSSLESS_FROM = 2;
+
+/**
+ * A boss-less sector `fin` (its row, as holdsBands takes them) against the boss sector it replaces, `of`, boss
+ * included (the owner's ruling of 2026-12-07), each its maxed pilot's: `killTime`, the time it takes to clear (the
+ * finale's waves) over the boss version's (its waves and its boss, `killTime + bossTime`), the band; and `attrition`,
+ * over the boss version's, a diagnostic only: the model has no boss fire on you, so the boss version's attrition is
+ * its waves' alone, and a boss-less sector's waves are always more (see holdsShapes).
+ */
+export const overBoss = (of, fin) => ({
+  killTime: fin.maxed.killTime / (of.maxed.killTime + of.maxed.bossTime),
+  attrition: fin.maxed.attrition / of.maxed.attrition,
+});
+
+/**
+ * Every band on both shapes an ordinary sector comes in (the boss odds design, §2 and its amendment): `of` and
+ * `gunned` its boss sectors' and `fin` and `finGunned` its boss-less ones' (each as holdsBands takes them). A boss
+ * sector holds every band. A boss-less one is measured against the boss sector it replaces (overBoss, at most
+ * BOSSLESS_OVER, the owner's ruling of 2026-12-07: the time to clear it against its boss version's, boss included) in
+ * place of the attrition and kill-time ceilings, and holds every
+ * other band; a step within a shape is held to BANDS.step. From a boss sector into a boss-less one is a change of kind
+ * the card names (BANDS.kinds, the owner's ruling of 2026-12-07: on the waves alone it reads as a step up, in play a
+ * step down); from a boss-less one into a boss sector is held to BANDS.step. A boss-less sector's waves are never less
+ * work than its boss sector's, so a step from an ordinary sector into any other kind (an objective, a capital raid) is
+ * bound by the boss shape's, which the other kinds' checks measure.
  */
 export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6) {
   holdsBands(of, gunned, ref, from);
-  holdsBands(fin, finGunned, ref, from);
+  holdsBands(fin, finGunned, ref, from, { ceilings: false });
   for (let s = 1; s <= LAST; s++) assert.ok(fin[s - 1].maxed.attrition >= of[s - 1].maxed.attrition, `sector ${s}: a boss-less sector's waves less work than its boss sector's`);
+  for (let s = BOSSLESS_FROM; s <= LAST; s++) {
+    const over = overBoss(of[s - 1], fin[s - 1]).killTime;
+    assert.ok(over <= BOSSLESS_OVER, `sector ${s}: boss-less, its clear ×${over.toFixed(3)} its boss sector's`);
+  }
   for (let s = Math.max(7, from + 1); s <= LAST; s++) {
     const into = fin[s - 1].maxed.attrition / of[s - 2].maxed.attrition, back = of[s - 1].maxed.attrition / fin[s - 2].maxed.attrition;
     assert.ok(into <= BANDS.kinds, `sector ${s}: a wall from a boss sector into a boss-less one (${((into - 1) * 100).toFixed(1)}%)`);
@@ -202,12 +231,20 @@ export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6) {
   }
 }
 
+/** The most `fin` comes out over `of` (see overBoss) on any sector from BOSSLESS_FROM, each measure. */
+export const mostOverBoss = (of, fin) => fin.reduce((m, r, i) => {
+  if (r.s < BOSSLESS_FROM) return m;
+  const over = overBoss(of[i], r);
+  return { killTime: Math.max(m.killTime, over.killTime), attrition: Math.max(m.attrition, over.attrition) };
+}, { killTime: 0, attrition: 0 });
+
 /** The tightest of `of` and `fin` (see holdsShapes) against the bands, for a test's diagnostic line. */
 export function shapesNote(of, gunned, fin, finGunned, ref) {
   const most = (rows, k) => Math.max(...rows.map((r) => times(r.maxed[k], ref[k]) / (r.s <= BANDS.clear.last ? BANDS.clear[k] : BANDS.deep[k])));
   const into = Math.max(...fin.slice(6).map((r, i) => r.maxed.attrition / of[i + 5].maxed.attrition));
+  const over = mostOverBoss(of, fin);
   return `boss: attrition ${(100 * most(of, 'attrition')).toFixed(1)}% of its band, kill time ${(100 * most(of, 'killTime')).toFixed(1)}%, gunned ${times(gunned.attrition, ref.attrition).toFixed(3)}×; `
-    + `boss-less: attrition ${(100 * most(fin, 'attrition')).toFixed(1)}%, kill time ${(100 * most(fin, 'killTime')).toFixed(1)}%, gunned ${times(finGunned.attrition, ref.attrition).toFixed(3)}×; into it ×${into.toFixed(3)}`;
+    + `boss-less over its boss sector: clear ×${over.killTime.toFixed(3)} (attrition ×${over.attrition.toFixed(3)} its waves'), gunned ${times(finGunned.attrition, ref.attrition).toFixed(3)}×; into it ×${into.toFixed(3)}`;
 }
 
 /** Seeds averaged per sector and environment. */

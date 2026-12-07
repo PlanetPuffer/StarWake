@@ -12,7 +12,7 @@ import { RIDER_FROM, bossPool, curveAfter, difficulty, planWaves, waveCount, wav
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, finaleOf, holdsShapes, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { bossPay } from '../src/sim/bosspay.js';
 
@@ -180,7 +180,10 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);
 });
 
+// A boss sector is held to the ceilings; a boss-less one to the boss sector it replaces, boss included (the owner's
+// ruling of 2026-12-07, the boss odds design's amendment; see curvekit.js holdsShapes), below the loop.
 for (const [shape, of] of SHAPES) {
+  if (of === SHAPES[1][1]) continue;
   test(`a maxed Wayfarer can clear every sector to 12, in ${shape}: attrition at most 1.5× the reference, kill time at most 2×`, () => {
     for (let s = 1; s <= 12; s++) {
       const { maxed } = of(s);
@@ -196,7 +199,19 @@ for (const [shape, of] of SHAPES) {
       assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.deep.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
     }
   });
+}
 
+test(`a boss-less sector against the boss sector it replaces, boss included: from sector ${BOSSLESS_FROM}, its time to clear at most ${BOSSLESS_OVER}× that sector's`, (t) => {
+  const over = mostOverBoss(model, model.map((m) => m.finale));
+  t.diagnostic(`the most a boss-less sector comes out over its boss sector: its clear ×${over.killTime.toFixed(3)}; its attrition ×${over.attrition.toFixed(3)} the boss sector's waves' (no boss fire in the model)`);
+  for (let s = BOSSLESS_FROM; s <= LAST; s++) {
+    const o = overBoss(at(s), at(s).finale);
+    t.diagnostic(`sector ${s}: clear ×${o.killTime.toFixed(3)}, attrition ×${o.attrition.toFixed(3)}`);
+    assert.ok(o.killTime <= BOSSLESS_OVER, `sector ${s}: its clear ×${o.killTime.toFixed(3)}`);
+  }
+});
+
+for (const [shape, of] of SHAPES) {
   // From sector 6 on: each step out of it. The step into it (about 29%) is the sectors 1–6 the curve leaves as they are.
   test(`no wall, in ${shape}: past sector 6 each sector's maxed attrition is at most 8% above the sector before`, () => {
     for (let s = 7; s <= LAST; s++) {

@@ -15,7 +15,7 @@
 // flying. A squadron's defence and its attack cost the model
 // the same (both fought against the rival's raiders), so the defence is measured and the attack checked equal. A
 // squadron sector is measured on both its shapes (the boss odds design, §2): with its boss and boss-less, its last
-// wave a finale (see curvekit.js holdsShapes). An objective has no boss, so one shape; the step into it from a squadron
+// wave a finale, held against the boss sector it replaces (see curvekit.js holdsShapes). An objective has no boss, so one shape; the step into it from a squadron
 // sector is bound by the boss shape's (a boss-less sector is never less work).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
