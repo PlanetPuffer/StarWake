@@ -853,8 +853,8 @@ test('the roster: a line per wingman with its callsign, hull, shield and the bea
   wing[1].dmg.shield = wing[1].dmg.shieldMax / 4;
   sim.beacon.left = 12.3;
   assert.deepEqual(rosterRows(sim), [
-    { id: wing[0].id, callsign: wing[0].callsign, hull: 0.5, shield: 1, left: '13 S', kit: '', taken: false, lost: false, name: null },
-    { id: wing[1].id, callsign: wing[1].callsign, hull: 1, shield: 0.25, left: '13 S', kit: '', taken: false, lost: false, name: null },
+    { id: wing[0].id, callsign: wing[0].callsign, hull: 0.5, shield: 1, left: '13 S', kit: '', chips: [], tag: null, taken: false, lost: false, name: null },
+    { id: wing[1].id, callsign: wing[1].callsign, hull: 1, shield: 0.25, left: '13 S', kit: '', chips: [], tag: null, taken: false, lost: false, name: null },
   ]);
   assert.equal(rosterLayout(rosterRows(sim)), rosterLayout(rosterRows(sim)), 'the same wing, the same layout');
   wing[0].alive = false;

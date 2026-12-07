@@ -573,26 +573,27 @@ test("an enemy elite's EMP wipes your side's shots in it, the wing's too", () =>
 
 // ---- The look and the HUD ----
 
-test("an elite wingman's roster line names its kit, as an enemy elite's bracket does; a plain one's has none", async () => {
+test("an elite wingman's roster card shows its kit as chips, named in full in its title; a plain one's has none", async () => {
   const { kitLine, rosterRows } = await import('../src/ui/hud.js');
   const sim = arena();
   const [w] = landed(sim.callWing({ kit: KIT }));
   const [plain] = landed(sim.callWing({ elite: false }));
   const rows = rosterRows(sim);
-  assert.equal(rows.find((r) => r.id === w.id).kit, kitLine(w));
+  const row = rows.find((r) => r.id === w.id);
+  assert.equal(row.kit, kitLine(w));
   assert.equal(kitLine(w), 'ELITE · SCATTER GUN · FLAK CANNON · REPAIR · BULWARK SHIELD');
+  assert.deepEqual(row.chips.map((c) => c.id), ['scatter', 'flak', 'repair', 'bulwark']);
+  assert.equal(row.tag, 'ELITE');
   assert.equal(rows.find((r) => r.id === plain?.id)?.kit ?? '', '');
 });
 
-test("an elite's chevron is doubled, with its kit under it within 400 of you; a plain wingman's is single, with none", async () => {
-  const { ALLY_KIT_RANGE, kitLine, wingLabel } = await import('../src/ui/hud.js');
+test("an elite's chevron is doubled, a plain wingman's single; either says its callsign alone, its kit the roster's", async () => {
+  const { wingLabel } = await import('../src/ui/hud.js');
   const sim = arena();
   const [w] = landed(sim.callWing({ kit: KIT }));
-  assert.equal(ALLY_KIT_RANGE, 400);
-  assert.deepEqual(wingLabel(w, 399), { callsign: w.callsign, elite: true, kit: kitLine(w), taken: false, lost: false });
-  assert.deepEqual(wingLabel(w, 401), { callsign: w.callsign, elite: true, kit: '', taken: false, lost: false });
+  assert.deepEqual(wingLabel(w, 10), { callsign: w.callsign, elite: true, taken: false, lost: false, alpha: 1 });
   const [plain] = arena().callWing({ elite: false });
-  assert.deepEqual(wingLabel(plain, 10), { callsign: plain.callsign, elite: false, kit: '', taken: false, lost: false });
+  assert.deepEqual(wingLabel(plain, 10), { callsign: plain.callsign, elite: false, taken: false, lost: false, alpha: 1 });
 });
 
 test("an elite wingman's tell is in the ally colour: azure strobes, where an enemy elite's are white", async () => {

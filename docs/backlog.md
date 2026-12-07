@@ -1542,8 +1542,6 @@ it), and add new deferred findings here in the PR that defers them.
   pace (your side's active pilots push the line by tier, campaign.js `pilotReasons`): tests/warpace.test.js holds a
   roster with everything bought from the first run at a mean of 6.09 runs (floor 6), the quickest 4 (floor 4). If
   the push or the prices change, that test is the one to watch.
-- **Not this PR's (seen in the review): the Squadron page's note says your mates fly in fleet battles.** A fleet
-  battle's mix brings no wing (`BATTLE_MIX.wing` 0), so none do; the note is the picker's from PR 3.
 
 ## Bloom descent, PR 1 (the alien world's look fix)
 

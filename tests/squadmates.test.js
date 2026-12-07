@@ -24,7 +24,7 @@ import { markPaint } from '../src/gen/palettes.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { ALLY_KIT_RANGE, riderText, rosterRows, squadronNote, wingLabel, wingText } from '../src/ui/hud.js';
+import { riderText, rosterRows, squadronNote, wingLabel, wingText } from '../src/ui/hud.js';
 import { DT, controls, landed, run } from './simkit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -399,9 +399,9 @@ test("the HUD names your mates: the roster and their marker, the squadron's note
   assert.deepEqual(rows.slice(0, 2).map((r) => r.name), mates.map(name));
   assert.equal(rows[2]?.name ?? null, null, 'an anonymous wingman has none');
   const [w] = sim.wing;
-  assert.ok(wingLabel(w, 100).kit.startsWith(`${name(mates[0])} · `), 'near, their name and kit');
-  assert.equal(rows[0].kit.split(' · ')[0], w.pilot.tier.toUpperCase(), 'their kit line leads with their tier: the roster already says their callsign');
-  assert.equal(wingLabel(w, ALLY_KIT_RANGE + 1).kit, '');
+  assert.equal(wingLabel(w, 100).callsign, w.callsign, 'their marker says their callsign alone');
+  assert.equal(rows[0].tag, w.pilot.tier.toUpperCase(), 'their card tags their tier');
+  assert.equal(rows[0].kit.split(' · ')[0], w.pilot.tier.toUpperCase(), "their kit in words, for the card's title, leads with their tier");
   assert.match(squadronNote(sim), new RegExp(`${mates[0].callsign}, ${mates[1].callsign} AND (AN ELITE|A) WINGMAN FLY WITH YOU$`));
   assert.equal(wingText({ type: 'wingDown', callsign: 'KITE', name: 'Anwen Soll', how: 'burned' }), 'KITE DOWN · ANWEN SOLL · BURNING');
   assert.equal(wingText({ type: 'wingDown', callsign: 'WREN' }), 'WREN IS DOWN');
