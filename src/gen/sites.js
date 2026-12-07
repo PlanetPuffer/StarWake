@@ -9,8 +9,8 @@ import { CHAIN_COVER, chainSteps } from './geom.js';
 
 export const PAD_RADIUS = 100; // a site's pad is level out to here…
 export const PAD_RIM = 45;     // …and blends back to the ground over this past it
-const FIELD = 1400;            // sites stand within this of the centre, with every target this far from the start…
-const SITE_START_CLEAR = 500;
+const FIELD = 1400;            // sites stand within this of the centre, each centre this far from the start (every
+const SITE_START_CLEAR = 540;  // target at least 488, this less TARGET_REACH: it held when the targets spread wider)…
 // …and SPREAD from each other, on dry ground whose height varies at most RELIEF under the pad: the gentlest and most
 // spread first, the next tier only where the ground has too few spots for the last (an ocean's hilly islands), and
 // last, SHALLOWS, a pad built out from a shore over the shallows, raised to DRY over the liquid…
@@ -129,7 +129,7 @@ function findSpots(terrain, r, count, start) {
     const j = r.int(0, i);
     [cells[i], cells[j]] = [cells[j], cells[i]];
   }
-  const clear = SITE_START_CLEAR + TARGET_REACH; // so every target clears the start
+  const clear = SITE_START_CLEAR;
   const open = cells.filter(([x, z]) => Math.hypot(x, z) <= FIELD && Math.hypot(x - start.x, z - start.z) >= clear);
   // Each cell's ground, sampled once for every tier: coarsely, and finely where the coarse samples pass. The coarse
   // ones are among the fine, so a cell they turn down the fine would too.

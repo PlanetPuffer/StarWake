@@ -759,6 +759,7 @@ export function createSim({
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
+      required: false, // a surface's required target as its plan stands it: grown, hit past its look, a beacon on it (see spawnGround)
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
       well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
       zone: null, // a danger zone it carries (see zones.js), likewise
@@ -1202,6 +1203,7 @@ export function createSim({
       e.flight.throttle = 0;
       e.grounded = true;
       e.objective = objective;
+      e.required = required;
       e.up = up;
       return e;
     },
@@ -1626,7 +1628,7 @@ export function createSim({
       stand.spheres = spheresOf(stand);
       sim.stands.push(stand);
       for (const sp of stand.spheres) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
-      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.height }));
+      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.top }));
       for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
       const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff), { required: true });
       required.push(generator);

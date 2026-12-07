@@ -134,20 +134,24 @@ Branch `ground-targets`. What was built, and every ruling:
 - **Hit area.** A required target's sim radius (what every hit test, the shot broad phase and aim assist read) is
   `TARGET_HIT / HIT_SCALE` of its drawn radius, so bolts land out to **1.15×** what is drawn (`sim/world.js`
   `TARGET_HIT`; every other ship is hit inside 0.9× as before). *Ruling:* "drawn size" is the plan's bounding radius.
-- **Spacing.** `TARGET_GAP` 40 → 52, so two of the biggest grown hives stand clear side by side; nothing else in a
-  site's layout changed (sites stand where they did; a site's pieces may land differently).
+- **Spacing.** `TARGET_GAP` 40 → 52, so two of the biggest grown hives stand clear side by side. *Ruling:* a site's
+  centre keeps its 540 from the start (`SITE_START_CLEAR` now counts the centre, not the outermost target), so every
+  site stands where it did on main; its outermost target may stand 12 nearer the start (488, from 500). A site's
+  pieces and guards may land differently, its targets being wider apart.
 - **Up where you fly** (`gen/districts.js`). Each district plans a **stand** under its target, from its own stream
   (`district stands`): a **roof** (a slab block 40–60 high, odds 0.4), a **raised plaza** (a wide low block 28–38
   high, 0.25) or a **tower top** (two tiers, 70–95 high, its top tier 22–26 round, 0.35). The sim stands it on the
   levelled ground (`sim.stands`, its spheres solid in the obstacle grid as a building's) and the target upright on its
-  top; the view draws it with the city's buildings. The dome still covers it (its top stays well under the dome).
+  top (on a tower 2.5 down into its domed roof, so the target's base meets it); the view draws it with the city's
+  buildings. The dome still covers it (its top stays well under the dome).
   The district's guards stand 15–55 past the stand's reach; the generator's guard steps out 35 → 42 to clear the
   grown generator. *Ruling:* the generator stays on its plaza at street level (§4 links it to its dome).
 - **Marked.** Each required ground target wears a **beacon**: a soft additive glow over its drawn top, in the HUD's
-  enemy colour (`--danger`, #ff5547), pulsing from 0.35 to full every 1.8 s, 2.2× the target's radius across, drawn
+  enemy colour (`--danger`, #ff5547, lifted 1.3 so its core stays red), pulsing from 0.35 to full every 1.8 s, 2.2× the target's radius across, drawn
   without fog so it shows through the haze (`render/ships.js`). *Ruling:* the HUD's own ground-target marker is amber
   (`--hull`); the spec's "enemy colour" was read as the enemy bracket's red, which is what sets a target apart from
-  the amber HUD and the scenery. Optional guards, pieces and cover have none.
+  the amber HUD and the scenery. Optional guards, pieces and cover have none, nor does a ground target spawned
+  outside a surface's plan (a debug or test spawn): the beacon, the growth and the hit area all go with `required`.
 - **The harness.** `tests/curvekit.js` has no surface model (no ground target is in it, and the curve bands read
   ROLE_STATS, unchanged), so no band moved; every `tests/curve*.js` file passes. Measured instead with a scratch
   script: a pilot's bolts aimed with an 8-unit Gaussian error at each required target from 300–400 out and 60–200 up,
@@ -156,7 +160,16 @@ Branch `ground-targets`. What was built, and every ruling:
 - **Re-pinned.** `tests/wing.test.js` "with no wing, a surface's fliers pull up exactly as before" (rocky seed 3,
   sector 4): the sites stand where they did, but the grown targets fire from elsewhere and a site fits one more piece,
   so the groups drawn after differ (a gunboat, a sniper and a minelayer for the two frigates; the mimics unchanged).
-  No other pin moved. Sites and districts stand where they did on every seed tried; a district's guards (drawn after
-  its stand's reach) and so its later districts' draws may move.
+  No other pin moved. Sites and districts stand where they did (pinned in `tests/sites.test.js` on six seeds whose
+  sites stand near the start, and in `tests/districts.test.js`); a district's guards stand round its stand, so they
+  move.
 - Screenshots, main against the branch, from attack height: `docs/mockups/ground-targets/` (`before-open-ground`,
   `after-open-ground`, `after-open-ground-outpost`, `before-city`, `after-city`, `after-city-dome`).
+- **Review** (a fresh opus reviewer on the whole diff). Fixed: sites moved on 25 of 540 plans (the start clearance
+  grew with TARGET_REACH; now held, pinned); the stand test's title claimed a shot from above it did not take (now
+  taken); a target on a tower sat on its domed roof's peak, its base's rim up to 2.9 over the roof (now seated 2.5 in);
+  the beacon keyed on `objective`, so a bare `spawnGround` wore one without growing (now `required`, tested through
+  `wearsBeacon`); a site test whose loop could not fail (dropped); the district pin the plan promised (added).
+  Deferred to the backlog: effects sized by a required target's radius (its death blast, shield flash, burning puffs,
+  breach ring, a hive's spore vent) sit about 28% out past its drawn hull; a target's wreck chunks fall through its
+  stand to the street; a generator's guard, stepped out to 42, can stand within about 6 of a neighbouring dome's edge.

@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { TARGET_GROW } from '../src/gen/sites.js';
 import { TARGET_HIT } from '../src/sim/world.js';
-import { DT, controls, inRun } from './simkit.js';
+import { DT, controls, inRun, shoot } from './simkit.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const grounded = (sim) => sim.enemies.filter((e) => e.grounded);
@@ -59,7 +59,12 @@ test("in a city the targets and generators stand twice their size; each district
       assert.ok(flat(stand, dome.center) < 1e-6, `${where}: a stand off its dome's centre`);
       assert.ok(flat(target.flight.position, stand) < 1e-6, `${where}: a target off its stand`);
       const foot = target.flight.position.y - target.plan.foot;
-      assert.ok(Math.abs(foot - (stand.y + stand.height)) < 0.5, `${where}: a target's foot ${(foot - stand.y - stand.height).toFixed(2)} off its stand's top`);
+      assert.ok(Math.abs(foot - (stand.y + stand.top)) < 0.5, `${where}: a target's foot ${(foot - stand.y - stand.top).toFixed(2)} off its stand's top`);
+      if (stand.shape === 'tower') { // seated into its domed roof: the roof under its base's rim is no lower than its foot
+        const r = stand.tiers.at(-1)[0], rim = Math.min(r, 10); // a grown flak gun's or battery's base reaches about this far
+        const roof = stand.y + stand.height - r + Math.sqrt(r * r - rim * rim);
+        assert.ok(roof >= foot - 0.5, `${where}: the roof ${(foot - roof).toFixed(2)} under its base's rim`);
+      }
       const ground = sim.terrain.surfaceAt(stand.x, stand.z);
       assert.ok(stand.y + stand.height - ground >= 25, `${where}: a ${stand.kind} only ${(stand.y + stand.height - ground).toFixed(0)} high`);
       const top = target.flight.position.y + target.plan.radius;
@@ -90,15 +95,24 @@ test("a district's stand is solid: a bolt at its side stops there, and the targe
   const hit = events.find((e) => e.type === 'hit' && e.targetId === null && flat(e.pos, stand) < stand.reach + 2);
   assert.ok(hit, 'the bolt passed through the stand');
   assert.ok(flat(hit.pos, stand) > Math.min(stand.reach, 20) - 6, 'the bolt stopped short of the stand\'s wall');
+  const dome = sim.domes[0], target = sim.enemies.find((e) => e.objective && e.role !== 'generator' && flat(e.flight.position, dome.center) < dome.radius);
+  target.dmg.hull = target.dmg.hullMax = 1e9;
+  const above = target.flight.position.clone().add(new Vector3(30, 200, 0));
+  const shots = shoot(sim, above, target.flight.position, { hold: hold.clone().add(new Vector3(0, 200, 0)) });
+  assert.ok(shots.some((e) => e.type === 'hit' && e.targetId === target.id), 'the target on the stand took no fire from above');
 });
 
 test('a beacon on each required ground target, pulsing slowly; none on an optional guard', async () => {
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; // the hull texture's canvas, stubbed
-  const { buildShipMesh, beaconPulse, BEACON_COLOR } = await import('../src/render/ships.js');
+  const { buildShipMesh, beaconPulse, wearsBeacon, BEACON_COLOR } = await import('../src/render/ships.js');
   assert.equal(BEACON_COLOR, 0xff5547); // the HUD's --danger, its enemy colour
   const sim = inRun('rocky', 9, 1);
   const req = grounded(sim).find((e) => e.objective), opt = grounded(sim).find((e) => !e.objective);
+  assert.ok(grounded(sim).every((e) => wearsBeacon(e) === e.objective), 'a beacon on an optional guard, or none on a target');
+  assert.ok(!sim.enemies.some((e) => !e.grounded && wearsBeacon(e)), 'a beacon on a flier');
+  const bare = inRun('rocky', 9, 1).spawnGround('flak', 0, 0); // a debug or test spawn: counted, but not stood as a site's
+  assert.equal(wearsBeacon(bare), false);
   const lit = buildShipMesh(req.plan, req.palette, { beacon: true });
   const beacons = lit.children.filter((c) => c.name === 'beacon');
   assert.equal(beacons.length, 1);

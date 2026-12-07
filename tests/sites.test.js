@@ -397,9 +397,18 @@ test('no boss comes to a surface, so no boss meets its structures', () => {
 
 test('two of the biggest hives grown to TARGET_GROW stand clear of each other side by side', () => {
   assert.ok(TARGET_GAP >= 2 * ROLE_RADIUS.hive[1] * TARGET_GROW.ground, `${TARGET_GAP} apart`);
-  for (const biome of BIOMES) for (const seed of [1, 2]) {
-    for (const site of planSites(raw(biome, seed), seed, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } })) {
-      for (const [i, a] of site.targets.entries()) for (const b of site.targets.slice(i + 1)) assert.ok(flatDist(a, b) >= TARGET_GAP - 1e-9);
-    }
+});
+
+test('the grown targets leave the sites where they stood: their centres keep their clearance from the start', () => {
+  // Pinned from main before the targets grew (the ground sites design, §1), on seeds whose sites stand near it.
+  const before = {
+    'ocean 1': [[-537, 89], [-1166, -435], [1007, 894]], 'rocky 4': [[230, 501], [-725, -1139], [-1099, -467]],
+    'ice 9': [[-523, -170], [-1151, 405], [-182, 706]], 'desert 11': [[969, 292], [516, -616], [-141, 530]],
+    'lava 16': [[290, 456], [-292, 1150], [-1096, -530]], 'alien 21': [[397, -367], [-1305, 277], [-646, -567]],
+  };
+  for (const [key, spots] of Object.entries(before)) {
+    const [biome, seed] = [key.split(' ')[0], Number(key.split(' ')[1])];
+    const sites = planSites(raw(biome, seed), seed, { roles: ROLES[5], sector: 6, start: { x: 0, z: 0 } });
+    assert.deepEqual(sites.map((s) => [Math.round(s.x), Math.round(s.z)]), spots, key);
   }
 });

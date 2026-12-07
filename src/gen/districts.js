@@ -25,10 +25,12 @@ const TRIES = 400;
 const TARGETS = ['flak', 'battery', 'beamtower'];
 /** The stands a district's target stands on, with their odds (see planStand). */
 const STANDS = [['roof', 0.4], ['plaza', 0.25], ['tower', 0.35]];
+const TOWER_SEAT = 2.5; // a target on a tower stands this far down into its domed roof, so its base's rim meets it
 
 /**
  * A district's stand at (x, z), from `s`: a building of the city's shapes (see gen/city.js), solid as one, with its
- * target on its top (`height` over its foot), and `reach`, how far it reaches from its centre. A roof is a slab block
+ * target on its top (`top` over its foot: its flat roof, or TOWER_SEAT into a tower's domed one), and `reach`, how far
+ * it reaches from its centre. A roof is a slab block
  * 40–60 high; a raised plaza a wide low one 28–38 high; a tower top two tiers 70–95 high, its top tier wide enough to
  * stand a grown target on. Each block stands at least half its depth high, so its spheres meet its roof.
  */
@@ -37,11 +39,12 @@ function planStand(s, x, z) {
   for (const [name, odds] of STANDS) { if (roll < odds) { kind = name; break; } roll -= odds; }
   if (kind === 'tower') {
     const tiers = [[s.range(30, 34), s.range(40, 55)], [s.range(22, 26), s.range(30, 40)]];
-    return { kind, shape: 'tower', x, z, size: tiers[0][0], height: tiers[0][1] + tiers[1][1], tiers, yaw: 0, reach: tiers[0][0] };
+    const height = tiers[0][1] + tiers[1][1];
+    return { kind, shape: 'tower', x, z, size: tiers[0][0], height, top: height - TOWER_SEAT, tiers, yaw: 0, reach: tiers[0][0] };
   }
   const plaza = kind === 'plaza', depth = plaza ? s.range(48, 56) : s.range(40, 46), size = plaza ? s.range(46, 54) : s.range(38, 48);
   const height = plaza ? depth / 2 + s.range(4, 10) : s.range(40, 60);
-  return { kind, shape: 'block', x, z, size, depth, height, yaw: s.range(0, Math.PI), reach: size };
+  return { kind, shape: 'block', x, z, size, depth, height, top: height, yaw: s.range(0, Math.PI), reach: size };
 }
 
 /** How many districts a city has at `sector`: 3 from CITY_FROM, one more every 3 sectors, up to 5. */

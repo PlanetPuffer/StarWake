@@ -46,6 +46,9 @@ const BEACON_SIZE = 2.2;           // its glow across, as a share of the target'
 const BEACON_LIFT = 0.15;          // …standing this share of it over the target's top
 const BEACON_GLOW = 1.3;           // its colour's HDR lift: enough to catch the bloom, not so much its core burns white
 
+/** Whether `ship` wears a beacon: a surface's required ground target as its plan stands it (see sim/world.js spawnGround). */
+export const wearsBeacon = (ship) => ship.required === true;
+
 /** A beacon's brightness at `time` (s): a slow, smooth pulse from BEACON_LOW to 1 every BEACON_EVERY. */
 export function beaconPulse(time) {
   return BEACON_LOW + (1 - BEACON_LOW) * (0.5 - 0.5 * Math.cos((time / BEACON_EVERY) * Math.PI * 2));
