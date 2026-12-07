@@ -36,7 +36,7 @@ import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
 import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
-import { SIDE_IDS } from './sim/sides.js';
+import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
@@ -827,6 +827,10 @@ function spawnBossAhead(role) {
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
+  if (sim.ship.side && !CAPITALS[sim.ship.side]) { // the Bloom has no capital ship yet (the Hive-ark is capital ships PR 5)
+    hud.message(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`, 1.5);
+    return;
+  }
   const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG), design = CAPITALS[sim.ship.side] ?? 'meridian';
   if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, design, { side: sim.ship.side })) { // your side's, so you can land on it
     run.assisted = true;
@@ -845,8 +849,8 @@ function warpCapitalAhead() {
  */
 function debugBattle() {
   if (!sim.player.alive) return;
-  if (!run.battle && !run.side) {
-    hud.message('A FLEET BATTLE NEEDS A SIDE TO FLY FOR', 1.5);
+  if (!run.battle && !CAPITALS[run.side]) { // unaligned, or the Bloom: no capital to fight it with
+    hud.message(run.side ? `THE ${SIDES[run.side].short.toUpperCase()} HAS NO CAPITAL SHIP` : 'A FLEET BATTLE NEEDS A SIDE TO FLY FOR', 1.5);
     return;
   }
   run.assisted = true;
@@ -931,7 +935,7 @@ function debugCapitalRaid() {
 function debugObjective() {
   if (!sim.player.alive) return;
   if (!SIDE_IDS.includes(run.side)) {
-    hud.message('NO SIDE · NO OBJECTIVE', 1.5);
+    hud.message(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE', 1.5);
     return;
   }
   run.assisted = true;

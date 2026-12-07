@@ -146,6 +146,16 @@ test("the side card says what a switch does to the war: its end of the line, and
   assert.equal(hangarSections(atWar('hegemony', 20))[0].cards[0].war, "Switching keeps the war: you fight it from the Compact's end, where the line stands at +20 of 100.");
 });
 
+test("the Bloom's card says the war waits while you fly for it; flying for the Bloom, a navy's card says where you would take it up", () => {
+  const navy = atWar('compact', 20);
+  assert.equal(hangarSections(navy)[0].cards[2].war, 'The Bloom fights in no navy\'s war: while you fly for it the campaign waits, its line at +20 of 100 for the Compact.');
+  const bloom = { ...navy, side: 'bloom' };
+  const [compact, hegemony, own] = hangarSections(bloom)[0].cards;
+  assert.equal(own.war, null, 'your own side\'s card says nothing of it');
+  assert.equal(compact.war, "Flying for the Compact takes the war up from its end, where the line stands at +20 of 100.");
+  assert.equal(hegemony.war, "Flying for the Hegemony takes the war up from its end, where the line stands at −20 of 100.");
+});
+
 test('after a switch, your old squadron are starred rivals on the War tab, and their dossiers remember flying with you', () => {
   const p = atWar('hegemony', 20, { 0: 3 });
   const mate = p.war.campaign.rosters.compact[0];
@@ -163,5 +173,5 @@ test('after a switch, your old squadron are starred rivals on the War tab, and t
 test('flying for no side at war, the War tab and the map say the campaign is paused', () => {
   const p = atWar(null, -20);
   assert.equal(warTabView(p).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact · paused');
-  assert.match(mapSummary({ ...warTabView(p), marks: [] }), /You fly for neither side, so the campaign is paused\. The line stands at −20 of 100 for the Compact\./);
+  assert.match(mapSummary({ ...warTabView(p), marks: [] }), /You fly for neither side at war, so the campaign is paused\. The line stands at −20 of 100 for the Compact\./);
 });

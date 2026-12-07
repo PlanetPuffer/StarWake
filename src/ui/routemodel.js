@@ -23,8 +23,8 @@ function rewardLine(twist, sector) {
   return reward !== 0 ? { kind: 'reward', text: `REWARD · ${signedText(reward)}% CREDITS` } : null;
 }
 
-/** A side's name on a card: the short name, or the NPC sides' (which are not in SIDES): the rogues, the Bloom. */
-const NPC_NAMES = Object.freeze({ rogue: 'ROGUES', bloom: 'BLOOM' });
+/** A side's name on a card: the short name, or the rogues' (an NPC side, not in SIDES). */
+const NPC_NAMES = Object.freeze({ rogue: 'ROGUES' });
 const sideName = (side) => NPC_NAMES[side] ?? SIDES[side].short.toUpperCase();
 
 /** Who holds a sector (see territory.js), in words: your space, a rival's, a border's two sides, or open space. */

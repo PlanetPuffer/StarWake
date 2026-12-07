@@ -184,6 +184,17 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Creatures
 
+- **Flying for the Bloom (creature expansion PR 4a).** Nothing of it was looked at in a browser.
+  - [ ] The side-choice screen's third card (its swatches, refit line), and the Shop's Side section with three cards: does
+        it fit an 800-wide window?
+  - [ ] Your ship as a fusion: its flesh lumps and veins over each of the six ships, the violet and sea-green paint,
+        the living green engines; the same in the dock's ship view. A Colonel's dress paint and marking for the Bloom.
+  - [ ] Your wingmen (Shift+B) overgrown and fused, in the ally colour's lights; the roster's hull bars with their flesh.
+  - [ ] The HUD's hull bar with flesh on top: does +40% read as more hull, and does its healing (once unhit for the
+        shield's wait) show?
+  - [ ] A run: no creature in the waves; Shift+H, Shift+X and Shift+O each refuse (the Bloom has no capital, no
+        objectives); no distress call; the War tab and the Shop's cards saying the war waits.
+
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
       the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.
 - [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).

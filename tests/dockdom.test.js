@@ -319,7 +319,7 @@ test("the Loadout tab has the flown side's ability slot: its pin, its owned abil
   const cards = root.querySelectorAll('.card').filter((c) => c.dataset.act === 'pick' && c.dataset.group === 'ability');
   assert.deepEqual(cards.map((c) => c.dataset.id), ['armoursurge', ''], "the Hegemony's owned one and Empty; not the Compact's");
   cards[0].click();
-  assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 } });
+  assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 }, bloom: null });
 });
 
 // The War tab (the war design, §4): the one home for the war.

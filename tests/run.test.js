@@ -540,14 +540,15 @@ test('an assisted run, an empty run or a run with no side earns no standing and 
   const sideless = endRun(createRun(1), sectorSim({ cleared: true }), progress); // launched before sides: banked by pagehide
   assert.equal(sideless.progress.standing, progress.standing);
   assert.equal(sideless.summary.standing, null);
-  assert.equal(endRun({ ...createRun(1), side: 'bloom' }, sectorSim({ cleared: true }), progress).summary.standing, null);
+  assert.equal(endRun({ ...createRun(1), side: 'rogue' }, sectorSim({ cleared: true }), progress).summary.standing, null);
+  assert.equal(endRun({ ...createRun(1), side: 'bloom' }, sectorSim({ cleared: true }), progress).summary.standing.side, 'bloom', 'the Bloom is a side you fly for');
 });
 
 test("a saved summary's standing line is repaired: a known side that gained some, its rank from its points", () => {
   const base = { score: 1, sector: 1 };
   assert.deepEqual(mergeSummary({ ...base, standing: { side: 'compact', gained: 2.5, points: 31, rank: 9, reached: 'yes' } }).standing,
     { side: 'compact', gained: 2, points: 31, rank: 2, reached: false });
-  for (const standing of [undefined, null, { side: 'bloom', gained: 2, points: 2 }, { side: 'compact', gained: 0, points: 5 }]) {
+  for (const standing of [undefined, null, { side: 'rogue', gained: 2, points: 2 }, { side: 'compact', gained: 0, points: 5 }]) {
     assert.equal(mergeSummary({ ...base, standing }).standing, null, JSON.stringify(standing));
   }
 });

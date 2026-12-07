@@ -182,11 +182,13 @@ test("a track card's effect line matches the next level's shipStats", () => {
   assert.equal(trackEffect(startingProgress(1), 'gunship', 'plating'), 'Plating 1 → 2 · Shield 120% → 127%');
 });
 
-test('the Side section comes first: a card per playable side with its refit and standing, the switch free', () => {
+test('the Side section comes first: a card per playable side (the Bloom too) with its refit and standing, the switch free', () => {
   const progress = { ...startingProgress(1), side: 'compact', standing: { compact: { points: 34 } } };
   const [side] = hangarSections(progress);
   assert.equal(side.title, 'Side');
-  const [compact, hegemony] = side.cards;
+  const [compact, hegemony, bloom] = side.cards;
+  assert.equal(side.cards.length, 3);
+  assert.deepEqual([bloom.key, bloom.name, bloom.label, bloom.action, bloom.chosen], ['side:bloom', 'The Bloom', 'Fly for', 'side', false]);
   assert.deepEqual([compact.key, compact.name, compact.label, compact.action, compact.chosen, compact.price], ['side:compact', 'Meridian Compact', 'Flying for', null, true, null]);
   assert.deepEqual([hegemony.key, hegemony.name, hegemony.label, hegemony.action, hegemony.chosen], ['side:hegemony', 'Corvane Hegemony', 'Fly for', 'side', false]);
   assert.equal(compact.blurb, 'Fights in formation and at range, behind heavy shields, with energy weapons.');
@@ -195,7 +197,8 @@ test('the Side section comes first: a card per playable side with its refit and 
   assert.equal(compact.standing, 'Sergeant · 34 standing · Lieutenant at 60');
   assert.equal(hegemony.standing, 'Recruit · 0 standing · Corporal at 10');
   const none = hangarSections(startingProgress(1))[0].cards;
-  assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for'], 'no side yet: both on offer');
+  assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for', 'Fly for'], 'no side yet: all three on offer');
+  assert.ok(!hangarSections(startingProgress(1)).some((s) => /^The Bloom (gear|abilities)$/.test(s.title)), 'no Bloom gear or abilities yet: no empty sections');
 });
 
 test("each side's gear shows under its side with its rank, sold only while you fly for it from that rank", () => {

@@ -609,3 +609,39 @@ and the fleet battle performance pass (#189). Numbers as above unless named here
   Compact, into sector 10) and 7.10% → 7.13% (the Hegemony); the step into the first border, at most, 4.5% → 6.7%
   (band 8%). Unaligned pilots meet no Bloom border, so nothing of theirs moved. No number had to be tuned from its
   first value.
+
+## Built: PR 4a (§5 the Bloom playable: the side, its refit and look, its route)
+
+The owner split §5 in three (2026-12-06): this PR the side, its refit, its allies' look and its route, the ability slot
+empty; 4b the first three abilities; 4c the last three; gear stays PR 5. The owner's calls: a Bloom pilot flies solo
+raids only, and the rank ladder is shared.
+
+- **Two lists.** `SIDE_IDS` now means the two navies at war (the war, its pilots and squadrons, capitals, objectives,
+  fleet battles, raider builds, fusion and wake hosts, the Reaver's steals); `PLAYABLE_SIDES` adds the Bloom (the
+  side-choice screen, the Shop's side cards, standing, switching, a loadout's ability pick per side). Everything keyed
+  on the navies treats a Bloom pilot as an unaligned one: its territory is rival 1 the Compact's, rival 2 the
+  Hegemony's, their border and open space (`fillTerritory` unchanged), its mix solo, its war paused, no squadron, no
+  capital. The Bloom's record moved from `NPC_SIDES` to `SIDES` (class `creature`).
+- **The refit (my ruling, see the backlog):** −10% shield (the spec's), flesh grown over the hull at 40% of it on top
+  (`BLOOM_FLESH`, healing at `BLOOM_HEAL` 4% of itself a second after the shield's wait), and your hits on a shield
+  ×1.08 (`BLOOM_EDGE`, in `hurt` for `by === 'player'`). The ship record gains `flesh` and `shieldEdge`. The HUD's
+  hull bar and the roster count flesh with the hull.
+- **The look:** a Bloom worn paint (dusky violet, sea green, mauve; living green engines, clear of every type colour
+  and ground light) and dress paint (marked in living green); your ship and your wingmen overgrown (`overgrow`, from
+  their own `overgrowth` forks), and the wing fused (`fuse`: flesh, no shield).
+- **The waves (my ruling):** a Bloom pilot's waves bring no creatures, their groups planned and dropped (`planWaves`
+  `you`); in the navies' border the navies' raiders fill their room instead.
+- **Gates:** no distress call (the Bloom flies no freighters); Shift+H, Shift+X and Shift+O refuse with why. The War
+  tab's pause line says "neither side at war"; the Shop's Bloom card says the war waits while you fly for it, and,
+  flying for the Bloom, a navy's card says where you would take the war up.
+- **The harness:** `sectorWaves`'s `you` leaves out ships on your own side and applies your edge to shields;
+  `pilot()` counts flesh. Every band holds for the Bloom in all four kinds (sector 12: Compact space 1.318×, Hegemony
+  space 1.496×, the border 1.213× with gunned 0.901×, open space 1.450×), the raid on the Meridian, the step into the
+  first border, and its refit ×1.081 on pulse and ×1.088 on scatter against the Compact's ×1.116 (within 5%; the
+  unaligned pilot it is measured against is costed without the edge).
+- **The review's fixes:** a standing relay's extra group and a surface's fliers bring no creature to a Bloom pilot
+  (each drew from the field's mix past `planWaves`: a friendly creature held its wave open for good, and friendly
+  fliers filled a surface's field); a ship on your side never holds a wave open; a fused wingman carries its flesh
+  across a planet's legs and is fused before what it carried is restored (it lost about a third a leg); a fenced ship
+  (a boss's brood, a hive's spores) wears its own side's mark, never the ally's; a hit on your flesh ends a flawless
+  sector; a hit's strong or weak flash reads its matchup without the edge.

@@ -2,16 +2,37 @@
 // one side at a time, chosen and switched freely between runs, and each side keeps its own standing, earned by the
 // runs flown for it (see run.js endRun). Everything you own is shared. A side refits every ship you fly for it: a
 // small defensive lean and a small lean toward its kinds of damage, as edits to the ship record (see progress.js
-// shipStats), in the perks' `[path, op, value]` form. The Bloom is a side too, but not playable until the creature
-// expansion gives it a roster, and rogues never are: both are NPC sides only (`bloom`, `rogue`).
+// shipStats), in the perks' `[path, op, value]` form. Two of them are navies at war (`SIDE_IDS`: the war, its pilots
+// and squadrons, capitals, objectives and fleet battles are theirs); the Bloom (the creature expansion, §5) is playable
+// too, flying solo raids against both (`PLAYABLE_SIDES`), and rogues never are: an NPC side only (`rogue`).
 //
 // In the sim (§2) every ship carries a side. Every side is hostile to every other and never to itself (`hostile`);
 // each side's fire deals its kind of damage (`fireKind`), and each leans the toughness of the roles it builds
 // (`leanRole`), keeping their total the same. Your ship, your wingmen and a distress call's freighter are on your
 // side, with your side's class under the shield (`classFor`).
 
-/** The sides you can fly for, in the order they are offered. */
+/**
+ * The two navies at war, in the order they are offered: the sides whose war, named pilots, squadrons, capital ships,
+ * objectives and fleet battles the route has. A pilot flying for any other side (the Bloom, or none) meets those
+ * navies' space, their border and open space alone, as an unaligned pilot does (see territory.js fillTerritory).
+ */
 export const SIDE_IDS = Object.freeze(['compact', 'hegemony']);
+
+/** The sides you can fly for, in the order they are offered: the two navies, then the Bloom. */
+export const PLAYABLE_SIDES = Object.freeze([...SIDE_IDS, 'bloom']);
+
+/**
+ * The Bloom's refit (the creature expansion, §5): flesh grows over your hull, this share of it on top, a layer that
+ * heals once you have gone the shield's wait unhit (see damage.js, world.js armLoadout) at BLOOM_HEAL of itself a
+ * second ... (PR 4a's ruling: the spec's "part of the hull" would leave the refit a net loss, the creature class
+ * taking kinetic fire at 1.5 and the harness counting every layer once, healing or not; on top it holds the sides'
+ * parity, see tests/curve.test.js.)
+ */
+export const BLOOM_FLESH = 0.4;
+/** ... a second (a fusion's own heal rate is fusion.js FLESH_HEAL) ... */
+export const BLOOM_HEAL = 0.04;
+/** ... and your hits on a shield are multiplied by this: your weapons' acid edge (see world.js hurt). */
+export const BLOOM_EDGE = 1.08;
 
 /**
  * Each playable side: its `name` and `short` name, its `class` under your shield (see classFor), who they are (`blurb`), how they fight (`fights`), what beats
@@ -42,6 +63,14 @@ export const SIDES = Object.freeze({
     // cut to match it.
     refit: [['hull', 'mul', 1.1], ['speed', 'mul', 0.95], ['kinds.kinetic', 'mul', 1.05], ['kinds.explosive', 'mul', 1.05]],
   },
+  bloom: {
+    name: 'The Bloom', short: 'Bloom', class: 'creature',
+    blurb: 'The creatures: living ships of violet and green flesh, veined in glowing aqua.',
+    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields. Where it holds space, a ship that dies is not done: the Bloom grows over its wreck, and it rises again as a fusion, a ship overgrown with its flesh, unless you shoot the glowing growth before it wakes.',
+    counter: 'Beaten by the Hegemony, whose kinetic fire tears their flesh; they beat the Compact, whose shields their acid eats.',
+    refitLine: '−10% shield; +40% hull as healing flesh; your weapons +8% on shields.',
+    refit: [['shield', 'mul', 0.9], ['flesh', 'set', BLOOM_FLESH], ['shieldEdge', 'mul', BLOOM_EDGE]],
+  },
 });
 
 /** The sides you never fly for, in the playable sides' words (`name`, `short`, `blurb`, `fights`, `counter`). */
@@ -52,15 +81,9 @@ export const NPC_SIDES = Object.freeze({
     fights: 'Raid anywhere and shoot everyone, with the weapons they stole. Every rogue carries a bounty.',
     counter: 'A wild card outside the loop: no side beats them, and they beat none.',
   },
-  bloom: {
-    name: 'The Bloom', short: 'Bloom',
-    blurb: 'The creatures: living ships of violet and green flesh, veined in glowing aqua.',
-    fights: 'Hunts every ship that is not its own, with flesh hulls, and acid that eats shields. Where it holds space, a ship that dies is not done: the Bloom grows over its wreck, and it rises again as a fusion, a ship overgrown with its flesh, unless you shoot the glowing growth before it wakes.',
-    counter: 'Beaten by the Hegemony, whose kinetic fire tears their flesh; they beat the Compact, whose shields their acid eats.',
-  },
 });
 
-/** Every side in the sim, in the order the Encounters tab pages them: the playable sides, the rogues, the Bloom. */
+/** Every side in the sim, in the order the Encounters tab pages them: the navies, the rogues, the Bloom. */
 export const SIM_SIDES = Object.freeze([...SIDE_IDS, 'rogue', 'bloom']);
 
 /** Side `side`'s copy: a playable side's own record (SIDES), an NPC side's (NPC_SIDES). */

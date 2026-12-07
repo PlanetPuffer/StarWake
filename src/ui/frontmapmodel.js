@@ -220,7 +220,7 @@ export function mapSummary(v) {
   const head = `Front map of ${v.name}${v.campaign ? `, campaign ${v.campaign}` : ''}${v.run ? `, run ${v.run}` : ''}.`;
   const parts = [head];
   const stands = `The line stands ${standsText(v.line)}`;
-  if (!v.aligned) parts.push(`You fly for neither side, so the campaign is paused. ${stands} for the ${short(v.near)}.`);
+  if (!v.aligned) parts.push(`You fly for neither side at war, so the campaign is paused. ${stands} for the ${short(v.near)}.`);
   else {
     parts.push(`Your ${short(v.near)} ground is on the left, the ${short(v.far)}'s on the right.`);
     if (v.assisted) parts.push(`${stands}. An assisted run: the line holds.`);

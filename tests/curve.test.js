@@ -17,7 +17,7 @@ import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
-import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
+import { PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
@@ -240,9 +240,12 @@ const KINDS = [
  * with your capital (`capital: true`) holding your side's (see capitalraid.js CAPITALS).
  */
 const heldBy = (side, slot, mix) => ({ territory: fillTerritory(slot, side, SIDE_IDS.find((r) => r !== side)), mix: mix.capital ? { ...mix, capital: CAPITALS[side] } : mix });
-/** Every kind of sector a pilot flying for `side` can meet, each once (unaligned: solo only, and "rival 2" another kind). */
+/**
+ * Every kind of sector a pilot flying for `side` can meet, each once (unaligned or for the Bloom: solo only, the navies'
+ * space, their border and open space, as fillTerritory has them).
+ */
 const territoriesOf = (side) => {
-  const all = KINDS.filter(([, mix]) => side || mix === SOLO).map(([slot, mix]) => heldBy(side, slot, mix));
+  const all = KINDS.filter(([, mix]) => SIDE_IDS.includes(side) || mix === SOLO).map(([slot, mix]) => heldBy(side, slot, mix));
   return all.filter((t, i) => all.findIndex((u) => JSON.stringify(u) === JSON.stringify(t)) === i);
 };
 const isSquad = (held) => held.mix.kind === 'squadron';
@@ -251,7 +254,7 @@ const named = ({ territory: t, mix }) => {
   if (isSquad({ mix })) return `a squadron's ${mix.role} (${mix.wing} wingmen) ${mix.role === 'defence' ? 'against' : 'into'} the ${SIDES[t.sides[0]].short}${yours}`;
   return bloomHeld(t) ? 'Bloom space' : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space';
 };
-const PILOTS = [null, ...SIDE_IDS];
+const PILOTS = [null, ...PLAYABLE_SIDES];
 
 /**
  * Each kind of sector a pilot flying for `side` meets in sector 12 with the front line at `line`, and its odds there
@@ -259,9 +262,9 @@ const PILOTS = [null, ...SIDE_IDS];
  * three, with your capital at its odds (YOUR_CAPITAL_ODDS): `[[held, odds]]`.
  */
 function sectorOdds(side, line) {
-  const o = mixOdds(line), squadron = side ? o.squadron : 0;
+  const o = mixOdds(line), squadron = SIDE_IDS.includes(side) ? o.squadron : 0;
   const solo = TERRITORY_MAP.map(([slot, p]) => [heldBy(side, slot, SOLO), (1 - squadron) * p]);
-  if (!side) return solo;
+  if (!SIDE_IDS.includes(side)) return solo;
   const both = (slot, role, odds) => [
     [heldBy(side, slot, squad(role, 3, true)), odds * YOUR_CAPITAL_ODDS[role]], [heldBy(side, slot, squad(role, 3)), odds * (1 - YOUR_CAPITAL_ODDS[role])],
   ];
@@ -272,8 +275,8 @@ function sectorOdds(side, line) {
 function mixShiftOver(side, line) {
   const p = pilot(5, 1, side);
   return sectorOdds(side, line).reduce((n, [held, odds]) => {
-    const shifted = cost(12, p, { waves: sectorWaves(12, { held }), boss: at(12).boss }).attrition;
-    return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { held, shift: NO_SHIFT }), boss: at(12).boss }).attrition - 1);
+    const shifted = cost(12, p, { waves: sectorWaves(12, { held, you: side }), boss: at(12).boss }).attrition;
+    return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { held, shift: NO_SHIFT, you: side }), boss: at(12).boss }).attrition - 1);
   }, 0);
 }
 /**
@@ -296,7 +299,7 @@ for (const side of PILOTS) {
       test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}${ranked(lift, rank)}`, (t) => {
         const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
         const of = sectors.map((s) => {
-          const waves = sectorWaves(s, { held, lift, regulars }), boss = at(s).boss;
+          const waves = sectorWaves(s, { held, lift, regulars, you: side }), boss = at(s).boss;
           return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
         });
         const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
@@ -317,7 +320,7 @@ const raidersOf = (side) => territoriesOf(side).filter((h) => !isSquad(h) && h.t
 
 test("a capital raid is met by a pilot whose rival holds a capital it meets: each playable side the other's, an unaligned pilot only the Meridian", () => {
   const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((h) => h.territory.sides[0])]));
-  assert.deepEqual(met, { unaligned: ['compact'], compact: ['hegemony'], hegemony: ['compact'] });
+  assert.deepEqual(met, { unaligned: ['compact'], compact: ['hegemony'], hegemony: ['compact'], bloom: ['compact'] });
 });
 
 for (const side of PILOTS) {
@@ -332,7 +335,7 @@ for (const side of PILOTS) {
         const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
         assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
         assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
-        const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held }), boss: 0 }).attrition;
+        const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held, you: side }), boss: 0 }).attrition;
         assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
         if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder).attrition <= stepBand(true), `sector ${s}: a wall from the raid before`);
         if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);
@@ -508,9 +511,9 @@ test('no wall into the first border: from any kind of sector before it, at most 
   let most = 0;
   for (const side of PILOTS) {
     const kinds = territoriesOf(side), border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
-    const into = cost(BORDER_FROM, maxed, { waves: sectorWaves(BORDER_FROM, { held: border }), boss: at(BORDER_FROM).boss }).attrition;
+    const into = cost(BORDER_FROM, maxed, { waves: sectorWaves(BORDER_FROM, { held: border, you: side }), boss: at(BORDER_FROM).boss }).attrition;
     for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {
-      const was = cost(BORDER_FROM - 1, maxed, { waves: sectorWaves(BORDER_FROM - 1, { held: before }), boss: at(BORDER_FROM - 1).boss }).attrition;
+      const was = cost(BORDER_FROM - 1, maxed, { waves: sectorWaves(BORDER_FROM - 1, { held: before, you: side }), boss: at(BORDER_FROM - 1).boss }).attrition;
       assert.ok(into / was <= BANDS.step, `${side} from ${named(before)}: ${((into / was - 1) * 100).toFixed(1)}%`);
       most = Math.max(most, into / was);
     }
@@ -602,8 +605,9 @@ test("a squadron sector, defence or attack, with your capital or without, pays a
  */
 function refitGain(side, primary, held = null) {
   const kind = pilot(5, 1, null, primary).kind;
-  const waves = sectorWaves(12, { kind, held }), boss = bossSoak(12, { kind });
-  return cost(12, pilot(5, 1, null, primary), { waves, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
+  const you = side === 'bloom' ? side : null; // a Bloom pilot's own waves (no creatures), both pilots on them, its edge its own
+  const waves = sectorWaves(12, { kind, held, you }), plain = sectorWaves(12, { kind, held, you, edge: 1 }), boss = bossSoak(12, { kind });
+  return cost(12, pilot(5, 1, null, primary), { waves: plain, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
 }
 
 // Neither side strictly better (the design's anti-goal): each measured on the primaries its refit leans to, the
@@ -618,6 +622,17 @@ test("neither side's refit is worth more than the other's, each on its own weapo
     const hegemony = refitGain('hegemony', primary);
     t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Hegemony on ${primary} ×${hegemony.toFixed(3)}`);
     assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `Hegemony on ${primary} ×${hegemony.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
+  }
+});
+
+// The Bloom (the creature expansion, §5; PR 4a) has no kind of its own to lean to (its edge is on shields), so its refit
+// is measured on the Compact's pulse blasters and the Hegemony's scatter gun alike, each against the Compact's on pulse.
+test("the Bloom's refit is worth about what the Compact's is: within 5%, on either side's weapons", (t) => {
+  const compact = refitGain('compact', 'pulse');
+  for (const primary of ['pulse', 'scatter']) {
+    const bloom = refitGain('bloom', primary);
+    t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Bloom on ${primary} ×${bloom.toFixed(3)}`);
+    assert.ok(Math.abs(bloom / compact - 1) <= 0.05, `Bloom on ${primary} ×${bloom.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
   }
 });
 

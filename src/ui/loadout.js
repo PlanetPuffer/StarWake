@@ -3,7 +3,7 @@
 // (the pulse blasters and the shields follow the tuning panel); and the consumable kinds carried into a run. See
 // ui/dock.js.
 import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
-import { SIDE_IDS } from '../sim/sides.js';
+import { PLAYABLE_SIDES } from '../sim/sides.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
 import { moduleStats, shieldFor } from '../sim/modules.js';
@@ -98,7 +98,7 @@ function row(group, slot, item, tuning, ship) {
 
 /**
  * The loadout's rows in order — the primary, each open secondary slot, the shield, each open module slot, and the
- * ability slot of the side `ship` flies for (its slot is the side's index in SIDE_IDS; none unaligned) — with what
+ * ability slot of the side `ship` flies for (its slot is the side's index in PLAYABLE_SIDES; none unaligned) — with what
  * is in each, at what level, and its numbers there at `tuning` on `ship` (see progress.js shipStats) as [label, text].
  */
 export function loadoutRows(loadout, tuning, ship) {
@@ -107,7 +107,7 @@ export function loadoutRows(loadout, tuning, ship) {
     ...loadout.secondaries.slice(0, loadout.secondarySlots).map((s, slot) => row('secondary', slot, s, tuning, ship)),
     row('shield', 0, loadout.shield, tuning, ship),
     ...loadout.modules.slice(0, loadout.moduleSlots).map((m, slot) => row('module', slot, m, tuning, ship)),
-    ...(ship.side ? [row('ability', SIDE_IDS.indexOf(ship.side), loadout.abilities[ship.side], tuning, ship)] : []),
+    ...(ship.side ? [row('ability', PLAYABLE_SIDES.indexOf(ship.side), loadout.abilities[ship.side], tuning, ship)] : []),
   ];
 }
 
@@ -144,14 +144,14 @@ export const SLOTTED = { secondary: ['secondaries', 'secondarySlots'], module: [
  * One pick — item `id` for `group`'s `slot`, '' for empty — as saving would keep it, so the dock never shows a
  * choice that saving would throw away. The level is the lowest; arming from progress sets the owned
  * one. A consumable kind (group 'consumable') is its id alone; an ability (group 'ability') goes to the side whose
- * index in SIDE_IDS is `slot`. The loadout passed in is not changed.
+ * index in PLAYABLE_SIDES is `slot`. The loadout passed in is not changed.
  */
 export function editLoadout(loadout, { group, slot, id }) {
   const next = { ...loadout, secondaries: loadout.secondaries.slice(), modules: loadout.modules.slice(), consumables: loadout.consumables.slice() };
   const picked = id ? { id, level: MIN_LEVEL } : null;
   const [list] = SLOTTED[group] ?? [];
   if (group === 'consumable') next.consumables[slot] = id || null;
-  else if (group === 'ability') next.abilities = { ...loadout.abilities, [SIDE_IDS[slot]]: picked };
+  else if (group === 'ability') next.abilities = { ...loadout.abilities, [PLAYABLE_SIDES[slot]]: picked };
   else if (list) next[list][slot] = picked;
   else next[group] = picked;
   return mergeLoadout(next);

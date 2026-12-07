@@ -8,6 +8,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Fly for the Bloom.** The Bloom joins the Compact and the Hegemony on the
+  side-choice screen and in the Shop's Side section, with its own standing and
+  ranks (the same ladder; the perks that need a capital, a squadron or the war
+  wait for those). Its refit: −10% shield, +40% hull as flesh that heals once
+  you go unhit for a moment, and your weapons +8% on shields; under your
+  shield you are a creature, so kinetic fire tears you and energy has no
+  edge. Your ship, and your wingmen's, wear the Bloom's violet and green
+  paint with flesh grown over the hull and living green engines; your
+  wingmen are fused (flesh, no shield). You fly solo raids into Compact and
+  Hegemony space, their border and open space: the field's creatures are
+  yours, so no wave sends them at you (in the navies' border their room is
+  the navies' raiders'). No squadron, objective, fleet battle or distress
+  call comes to a Bloom pilot, and the war waits while you fly for it. The
+  Bloom's abilities and gear come next. The HUD's hull bar counts the flesh.
 - **Switching sides in a campaign.** Change sides between runs and the war
   goes on: you fight the same front from the other end of the line, your new
   side's pilots and its own squadron pick fly with you, and your old side's

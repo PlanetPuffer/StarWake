@@ -81,7 +81,7 @@ test('the loadout shows a side-ability slot for the flown side, and a pick there
   assert.deepEqual(row.stats.map(([label]) => label), ['Duration', 'Cooldown', 'Damage taken']);
   assert.ok(!loadoutRows(saved, TUNING_DEFAULTS, shipStats(pilot(null, 0))).some((r) => r.group === 'ability'), 'unaligned: no slot');
   const picked = pickLoadout(saved, { group: 'ability', slot: row.slot, id: 'tractorclamp' });
-  assert.deepEqual(picked.abilities, { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'tractorclamp', level: 1 } });
+  assert.deepEqual(picked.abilities, { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'tractorclamp', level: 1 }, bloom: null });
   assert.equal(pickLoadout(picked, { group: 'ability', slot: row.slot, id: '' }).abilities.hegemony, null, 'it may be left empty');
   assert.equal(SLOT_GROUPS.ability.title(row.slot), 'Side ability · key X');
   assert.equal(SLOT_GROUPS.ability.emptyFrom, 0);

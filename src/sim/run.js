@@ -6,7 +6,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
-import { SIDE_IDS, ownSide, standingRank } from './sides.js';
+import { PLAYABLE_SIDES, SIDE_IDS, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
@@ -359,14 +359,15 @@ function bloomSizes(rng, s, total) {
 const BLOOM_SURFACE = (s) => grownMix([['skimmer', 1]], arrived(BLOOM_CREATURES, s), 1);
 
 /** Every creature role a mix may hold: the fields', and Bloom space's skimmers and creatures. */
-const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES), BLOOM_CREATURES].flatMap((list) => list.map(([role]) => role))]);
+export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES), BLOOM_CREATURES].flatMap((list) => list.map(([role]) => role))]);
 /**
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
- * of its creatures in a city, which has nothing alive (so there they sum to less than 1).
+ * of its creatures in a city, which has nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
+ * they are (so there they sum to less than 1).
  */
-export const surfaceMix = (s, environment, biome, territory = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
-  .filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
+export const surfaceMix = (s, environment, biome, territory = null, you = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
+  .filter(([role]) => (biome !== 'city' && you !== 'bloom') || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
@@ -493,13 +494,20 @@ export function extraGroup(rng, mix, groups) {
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave;
  * with `reaverRng` too, from REAVER_FROM a raid may be a Reaver's (see REAVER_ODDS). From RIDER_FROM a wave holding a
  * Bloom raider group brings a rider with RIDER_ODDS (from a fork of `sideRng`). No stream shifts the waves' rosters.
+ * Flying for the Bloom (`you`, the pilot's side), the field's creatures are yours: the holder's waves bring none, their
+ * groups planned and left out, so no draw shifts and their room is not filled; in the navies' border their room is
+ * the navies' instead (the mix planned with none, so their raiders fill it). PR 4a's ruling (the creature expansion,
+ * §5): as allies the creatures made its sectors about half an unaligned pilot's, their room filled with raiders about
+ * 1.5 times it; left out, every kind but the border came to about an unaligned pilot's, and the border, its navies
+ * fighting each other, to 0.7 (under the gun tracks' floor) until the navies filled it.
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1, veterans = 0,
+  reaverRng = null, weight = 1, veterans = 0, you = null,
 } = {}) {
   const bloom = bloomHeld(territory);
-  const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, environment, shift.creatures, waveSides(territory));
+  const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies' (see below)
+  const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
@@ -548,6 +556,7 @@ export function planWaves(rng, s, environment = null, {
       for (const groups of waves) if (groups.some(bloomRaider) && riders.chance(RIDER_ODDS)) groups.push({ role: 'rider', count: 1, side: 'bloom' });
     }
   }
+  if (you === 'bloom' && !refill) for (const [w, groups] of waves.entries()) waves[w] = groups.filter((g) => !CREATURE_ROLES.has(g.role)); // a Bloom pilot's creatures
   const open = territory?.kind === 'open';
   if (raidRng && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
     const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
@@ -740,7 +749,7 @@ export function foldLeg(run, sim, leg) {
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
       wing: sim.wing.filter((w) => w.alive && !w.fusion).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
-        ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, beacon: w.beacon,
+        ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {
           secondaries: w.kit.secondaries.map(({ charges, rechargeT }) => ({ charges, rechargeT })),
@@ -922,7 +931,7 @@ function addMastery(mastery, ship, gain) {
  * `standing` with `gain` more points on side `side` (a playable one; unchanged otherwise, or for no gain).
  */
 function addStanding(standing, side, gain) {
-  if (gain <= 0 || !SIDE_IDS.includes(side)) return standing;
+  if (gain <= 0 || !PLAYABLE_SIDES.includes(side)) return standing;
   const had = Object.hasOwn(standing, side) ? standing[side].points : 0;
   return { ...standing, [side]: { points: had + gain } };
 }
@@ -1004,7 +1013,7 @@ function mergeMasteryLine(saved) {
 
 /** A saved summary's standing line (see standingLine), repaired; null when it names no playable side or no gain. */
 function mergeStandingLine(saved) {
-  if (!isRecord(saved) || !SIDE_IDS.includes(saved.side)) return null;
+  if (!isRecord(saved) || !PLAYABLE_SIDES.includes(saved.side)) return null;
   const gained = cleanAmount(saved.gained), points = cleanAmount(saved.points);
   return gained > 0 ? { side: saved.side, gained, points, rank: standingRank(points), reached: saved.reached === true } : null;
 }
