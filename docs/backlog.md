@@ -1521,3 +1521,26 @@ it), and add new deferred findings here in the PR that defers them.
   latch a Bloom pilot meets; freeing you from it would be the owner's call (out of 4c's scope).
 - **Deferred from the review (minor):** `stepBurns` walks the wing too, for a wingman a rider turned, which never
   happens to a Bloom pilot's wing today (kept as a guard).
+
+## Squadron upgrades (the War tab's Squadron page)
+
+- **A wing kit that adds fire.** The kit bought lifts its shield (and gives a rookie its module), not its guns: the
+  squadron bands leave a regular no room to land more (a regular beside a veteran holds a gunned Compact pilot's
+  sector 12 at 0.90005, floor 0.9), and the waves are planned in whole ships, so a part of a veteran's weight moves
+  nothing (in a squadron of three places nothing changes until two veterans' worth). A kit that hits harder would need
+  the wave sizing reworked finer than whole ships, or the bands re-cut; the owner's call.
+- **More tracks not built.** Engines (speed and agility) and Nerve (breaking off later) change how a mate flies in the
+  fight, so their landed fire, and each would need measuring against the bands as the kit was. A mate's ship as a
+  choice (a player ship you own) likewise: it changes their flight, and each ship would need its own measure.
+- **No cap on training.** A trained mate is a plain regular or veteran, which the bands hold at any count (a Grand
+  Marshal's mates are all veterans), so the price is the only limit. If the owner wants promotions earned in the field,
+  a course a run per pilot would be the cap.
+- **No refund or respec.** Credits in a pilot left behind at a new front (past the three veterans carried), or in a
+  pilot of the side you left, are not given back. Kept as the stakes.
+- **Not in the squadron bands: armour, the ejection seat, the field medic.** Armour measured ×1.00 on the damage the
+  wing lands; the seat and the medic act only when the campaign settles a run. They, and training, do move the war's
+  pace (your side's active pilots push the line by tier, campaign.js `pilotReasons`): tests/warpace.test.js holds a
+  roster with everything bought from the first run at a mean of 6.09 runs (floor 6), the quickest 4 (floor 4). If
+  the push or the prices change, that test is the one to watch.
+- **Not this PR's (seen in the review): the Squadron page's note says your mates fly in fleet battles.** A fleet
+  battle's mix brings no wing (`BATTLE_MIX.wing` 0), so none do; the note is the picker's from PR 3.

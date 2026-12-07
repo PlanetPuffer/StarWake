@@ -76,7 +76,7 @@ import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { seatPilots } from './seating.js';
 import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
-import { MATE_HULL, flyingMates } from './squadron.js';
+import { MATE_HULL, flyingMates, mateArmour, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
 import {
@@ -788,7 +788,7 @@ export function createSim({
   if (battleRival && !ship.side) throw new Error('a fleet battle needs a side to fly for: an unaligned pilot has no capital');
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border;
   // in a fleet battle both fleets' (see battle.js SIDE_CAP).
-  const flying = flyingMates(sector?.squadron ?? [], mix), veterans = flying.filter((m) => m.tier === 'veteran').length;
+  const flying = flyingMates(sector?.squadron ?? [], mix), veterans = waveWorth(flying); // the veterans flying (see squadron.js waveWorth)
   const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length);
   // An escort sector (see escort.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
   const escort = sector && !terrain && stage === null && mix?.kind === 'escort'
@@ -2850,7 +2850,8 @@ export function createSim({
    * its hull grown at half the enemies' rate, its hull and shield in your side's refit (see sides.js wingRefit), its flight its ship's stock numbers (fixed as it arrives). An elite (a
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
    * hardware on its ship, and its kit armed. A squadron mate (a spec with a `pilot`, squadron.js squadronFor's) is
-   * an elite flown by their named pilot: MATE_HULL of their tier in place of ELITE_WING_HULL, a personal marking on
+   * an elite flown by their named pilot: MATE_HULL of their tier in place of ELITE_WING_HULL (and their hull and shield
+   * times their armour, squadron.js mateArmour), a personal marking on
    * their hull in the side's marking paint (as a Colonel's, see playerlook.js), and the pilot seated (see seatMate).
    * With `launch` (`{ cap, out }`) it leaves a bay of capital `cap` along `out` at LAUNCH_SPEED and full throttle,
    * with no jump.
@@ -2865,9 +2866,10 @@ export function createSim({
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = mate ? { ...worn, mark: markPaint(sim.ship.side) } : worn;
     const shield = kit ? statsFor(kit.shield, kit.level) : null, refit = wingRefit(sim.ship.side); // your side's refit (none on the Bloom's: fused below)
+    const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
     const dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1) * refit.hull,
-      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1) * refit.hull * armour,
+      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
       regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
     });
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
@@ -4484,14 +4486,15 @@ export function createSim({
    */
   function armKit(e, kit) {
     const ace = Boolean(e.ace) || e.pilot?.tier === 'veteran'; // a veteran flies their kit as an ace does
+    const arms = kit.arms ?? kit.level; // a mate's arms, module and nova blast fly at their tier's level, their shield at the level bought (see squadron.js mateKit)
     const module = kit.module
-      ? { id: kit.module, stats: statsFor(kit.module, kit.level), active: 0, cooldown: 0, throws: kit.module === 'flares' ? (ace ? ACE_THROWS : ELITE_THROWS) : 0, react: 0 }
+      ? { id: kit.module, stats: statsFor(kit.module, arms), active: 0, cooldown: 0, throws: kit.module === 'flares' ? (ace ? ACE_THROWS : ELITE_THROWS) : 0, react: 0 }
       : null;
-    const shieldStats = kit.shield ? statsFor(kit.shield, kit.level) : null;
+    const shieldStats = kit.shield ? { ...statsFor(kit.shield, kit.level), ...(kit.shield === 'nova' ? { novaDamage: statsFor('nova', arms).novaDamage } : {}) } : null; // its nova's blast is arms
     e.kit = {
       plan: kit,
-      primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
-      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, slowLock(kitSecondaryStats(id, kit.level, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
+      primary: kit.primary ? createPrimary(kit.primary, arms) : null,
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, arms, slot, slowLock(kitSecondaryStats(id, arms, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };

@@ -43,7 +43,7 @@ import { BATTLE_MIX } from './sim/battleroute.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
-import { squadronFor } from './sim/squadron.js';
+import { buyMate, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -1195,6 +1195,14 @@ const dock = createDock(document.getElementById('dock'), {
   },
   onPickMate(id) { // a pilot of your side into or out of your squadron, within your rank's slots
     progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, shipStats(progress).perks.squadSlots) } };
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = buyMate(progress, id, track);
+    if (!r.ok) return;
+    progress = r.progress;
     saveProgress();
     dock.refresh(progress, loadouts);
   },

@@ -155,13 +155,14 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         (about 500 tall): the map shrinks with the height and the hint stays on screen.
   - [ ] The run summary's map: the line sliding from where it stood (about a second and a half); a war's end ("WAR
         WON" or "WAR LOST") and the next front's map beside it; Continue still on screen on a short window.
-  - [ ] The War tab at a narrow width: the map, the campaign, the squadron picker, both rosters and a dossier in one
-        scrolling column; the line's slide plays once when the dock opens, not on every click.
+  - [ ] The War tab at a narrow width: the rail as a strip of two pages (Front, Squadron); the Front's map, campaign,
+        both rosters and a dossier in one scrolling column; the line's slide plays once when the dock opens, not on
+        every click.
   - [ ] Map text at small sizes (labels are drawn in map units, so they are about 7 px on a phone).
 - **Your squadron (war PR 3).** Nothing of it was looked at in a browser.
-  - [ ] The War tab's Squadron section: a tile per pilot of your side, the picked ones pressed and marked FLIES, the
-        others greyed once your slots are full, a recovering one marked OUT and not pickable; a click picks or unpicks
-        at once and survives a reload. A Lieutenant sees three slots, a Marshal four.
+  - [ ] The War tab's Squadron page: a row per pilot of your side, the picked ones' "Fly with you" pressed and marked
+        FLIES, the others' greyed once your slots are full, a recovering one marked OUT and not pickable; a click picks
+        or unpicks at once and survives a reload. A Lieutenant sees three slots, a Marshal four.
   - [ ] A dossier of one of your pilots: the "With your wing", "Wing kit" and "On your wing" lines.
   - [ ] A squadron sector (Y to cycle to one, or a squadron card): your mates warp in first, in your side's paint with
         a band of the marking colour (gold for the Compact, crimson for the Hegemony) round the hull; the roster names
@@ -192,6 +193,31 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         peel off to whatever is shooting you, and call it ("on the one shooting at you")?
   - [ ] A guardian rival (a dossier's "Goes for whoever is hurting a wingmate"): shoot one of their wingmates and
         they come for you.
+- **Squadron upgrades (the War tab's Squadron page).** See the PR for what a browser check covered.
+  - [ ] The War tab's rail (Front, Squadron with `2/2`); Squadron: a row per pilot of your side (callsign, name, tier
+        and any upgrades, FLIES / OUT n / NO SLOT, and "Fly with you" pressed for the picked), the chosen pilot's detail
+        beside the rows (their dossier, Upgrades with pips and a price, the line on what becomes of it). Does it read
+        as one place to tend your squadron, and is the pick toggle clear?
+  - [ ] The detail's Upgrades: five rows (Training, Wing kit, Armour, Ejection seat, Field medic), each with its pips
+        (Training's three, the tiers; the Field medic's three), what it does and its button. Is the list easy to read,
+        and is it clear that Training is the one that makes a mate hit harder?
+  - [ ] Buy a rookie a Wing kit level, an Armour level, an Ejection seat level and a Field medic level (credits from a
+        few runs, or a save with credits): the price is taken, the pips fill, the row's line says
+        `kit 2 · armour 2 · seat 2 · medic 2`, the dossier gains its Armour, Ejection seat and Field medic lines and its
+        Wing kit line says the shield's level and the guns' and module's, and the focus stays on the button, also on the last level
+        (it turns to Max) and when the credits run out. A veteran's Wing kit says Max ("A veteran flies a level 5
+        kit."), and so does every mate's of a Grand Marshal. Mid-run (the pause screen's dock) the buttons say Between
+        runs.
+  - [ ] Train a rookie (Train 1250): they are a regular on the row, the roster and the dossier, flying
+        a regular's kit; train again to a veteran; a veteran's Training says Max ("A veteran: nothing left to train.").
+  - [ ] Fly a squadron sector with an upgraded mate (Y to cycle to one): they warp in tougher (their hull bar holds
+        longer under fire). Over a few runs, a mate with an ejection seat and a field medic comes back more often and
+        sooner. Lose one for good and their replacement, a rookie, starts with nothing.
+  - [ ] Reset progress (the dock's foot): the confirm says your squadron's upgrades go and your pilots' experience
+        stays; after it, the Squadron page shows no upgrades, the trained tiers kept.
+  - [ ] A narrow window (about 375 wide): the rows, then the detail under them; the rows' buttons fit; a short window
+        keeps the Buy buttons reachable by scrolling.
+  - [ ] Flying for the Bloom: the Squadron page says to fly for a side at war, with no rows.
 - **Switching sides in a campaign (war PR 5).** Nothing of it was looked at in a browser.
   - [ ] The Shop's Side section, flying for a side at war: the other side's card has the line "Switching keeps the
         war: you fight it from the …'s end, where the line stands at …", naming your pilots who know you ("KITE and ORCA know you: they will come for you"); it reads

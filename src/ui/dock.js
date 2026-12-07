@@ -12,8 +12,9 @@
 // chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
 // and where it is found.
-// War (the ally blue) is the one home for the war: the front map at full size (see frontmap.js), the campaign and the
-// last ones, your squadron's picker, and both sides' rosters, a pilot's tile opening their dossier.
+// War (the ally blue) is the one home for the war, its pages on a rail: the Front (the front map at full size, see
+// frontmap.js, the campaign and the last ones, and both sides' rosters, a pilot's tile opening their dossier) and your
+// Squadron (your side's pilots as rows to pick, and the chosen one's detail with the upgrades you can buy them).
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
@@ -35,7 +36,7 @@ import {
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 import { dossier, pilotTiles, rosterTiles } from './pilotsmodel.js';
-import { squadPicker } from './squadmodel.js';
+import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
 import { drawFrontMap, mapTitle } from './frontmap.js';
 
@@ -153,13 +154,14 @@ function drawMastery(parent, panel, ship, where) {
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron) and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
+ * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onBuyMate(id, track)` (a squadron upgrade
+ * for a pilot of your side, see squadron.js buyMate) and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
  * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onReset, onLaunch, onResume, onLoadout }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
@@ -189,6 +191,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let pilotPick = null;  // the Pilots pages' chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place while their page is shown, or null
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
   let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
+  let warPage = 'front'; // the War tab's page shown (see squadmodel.js warPages)
+  let squadPick = null;  // the Squadron page's chosen pilot (an id), whose detail it draws beside the rows; null: the first picked
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
   const box = el('div', 'dock-box', root);
@@ -265,7 +269,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     drawSide(wallet); // your side and title, where the rank was
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters, mastery, your side and standing are kept.');
+      el('span', 'dock-confirm', actions, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, mastery, your side and standing, and your pilots' experience, are kept.");
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
@@ -515,51 +519,106 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /**
-   * The War tab: the front map at full size (see frontmapmodel.js warTabView), the campaign and the last ones, the
-   * your squadron's picker, both sides' rosters as tiles and the chosen pilot's dossier under them.
+   * The War tab: a rail of its pages (see squadmodel.js warPages) beside the one shown. The Front: the front map at
+   * full size (see frontmapmodel.js warTabView), the campaign and the last ones, both sides' rosters as tiles and the
+   * chosen pilot's dossier under them. The Squadron: your squadron (see drawSquadron).
    */
   function drawWar() {
+    const wrap = el('div', 'war', body);
+    const rail = el('nav', 'war-rail', wrap);
+    rail.setAttribute('aria-label', 'War pages');
+    for (const p of warPages(progress)) {
+      const b = button(rail, 'war-page', '', { act: 'war-page', page: p.id }, { pressed: p.id === warPage });
+      el('span', 'shop-cat-name', b, p.title);
+      if (p.count) el('span', 'shop-cat-count', b, p.count);
+    }
+    const shown = el('div', 'war-shown', wrap);
+    if (warPage === 'squadron') drawSquadron(shown);
+    else drawFront(shown);
+  }
+
+  /** The War tab's Front page (see drawWar) into `parent`. */
+  function drawFront(parent) {
     const v = warTabView(progress);
-    const front = el('section', 'dock-section', body);
+    const front = el('section', 'dock-section', parent);
     el('h3', null, front, mapTitle(v));
     drawFrontMap(front, v, 'war-map', { slide: !warSlid }); // the line slides from where it stood once an opening
     warSlid = true;
-    const campaign = el('section', 'dock-section', body);
+    const campaign = el('section', 'dock-section', parent);
     el('h3', null, campaign, 'Campaign');
     el('p', 'war-standing', campaign, v.standing);
     el('p', 'dock-note', campaign, v.blurb);
     el('p', 'dock-note', campaign, v.history.length > 0 ? `Last: ${v.history.join(' · ')}` : 'No campaign finished yet');
-    drawSquadron(squadPicker(progress));
     for (const r of rosterTiles(progress)) {
-      const sectionEl = el('section', 'dock-section war-roster', body);
+      const sectionEl = el('section', 'dock-section war-roster', parent);
       el('h3', null, sectionEl, r.title);
       const grid = el('div', 'enc-tiles', sectionEl);
       for (const t of r.tiles) drawPilotTile(grid, t, 'war-pilot', ' war-pilot', warPick, 'war-dossier');
     }
     const file = warPick ? dossier(progress, warPick) : null;
     if (!file) return;
-    const card = el('section', 'dock-section war-dossier', body);
+    const card = el('section', 'dock-section war-dossier', parent);
     card.id = 'war-dossier';
     el('h3', null, card, file.name);
     drawDossierLines(card, file);
   }
 
   /**
-   * The War tab's Squadron section (see squadmodel.js squadPicker): a toggle a pilot of your side, picked pressed,
-   * one who cannot be picked now disabled; a pick goes to main.js (`onPickMate`), which saves it and refreshes.
+   * The War tab's Squadron page (see squadmodel.js squadPicker) into `parent`: a row a pilot of your side (the button
+   * that chooses them, their name, tier and upgrades; whether they fly; the toggle that picks them, one who cannot be
+   * picked now disabled, a pick going to main.js, `onPickMate`), and beside the rows the chosen pilot's detail (see
+   * drawMateDetail). Flying for no side at war, a note alone.
    */
-  function drawSquadron(v) {
-    const sectionEl = el('section', 'dock-section war-squadron', body);
+  function drawSquadron(parent) {
+    const v = squadPicker(progress);
+    const sectionEl = el('section', 'dock-section war-squadron', parent);
     el('h3', null, sectionEl, v.slots > 0 ? `Squadron · ${v.slots} slots` : 'Squadron');
     el('p', 'dock-note', sectionEl, v.note);
     if (v.rows.length === 0) return;
-    const grid = el('div', 'enc-tiles', sectionEl);
+    if (!v.rows.some((r) => r.id === squadPick)) squadPick = (v.rows.find((r) => r.picked) ?? v.rows[0]).id;
+    const grid = el('div', 'squad', sectionEl);
+    const rows = el('div', 'shop-rows squad-rows', grid);
     for (const r of v.rows) {
-      const b = button(grid, `enc-tile war-mate${r.flies ? ' flies' : ''}`, '', { act: 'mate', id: r.id }, { pressed: r.picked, disabled: r.disabled });
-      b.setAttribute('aria-label', r.spoken);
-      el('span', 'enc-tile-name', b, r.label);
-      if (r.note) el('span', 'enc-tile-count', b, r.note);
+      const row = el('div', `shop-row squad-row${r.flies ? ' flies' : ''}`, rows);
+      row.classList.toggle('picked', r.id === squadPick);
+      const pick = button(row, 'shop-pick squad-pick', '', { act: 'squad-pick', id: r.id }, { pressed: r.id === squadPick });
+      pick.setAttribute('aria-controls', 'squad-detail');
+      pick.setAttribute('aria-label', r.bought ? `${r.spoken}; ${r.bought}` : r.spoken); // the line's name and tier are in `spoken`
+      el('span', 'card-name', pick, r.label);
+      el('span', 'shop-row-line', pick, r.line);
+      el('span', 'squad-row-state', row, r.note ?? '');
+      const b = button(row, `hcard-buy war-mate${r.flies ? ' flies' : ''}`, 'Fly with you', { act: 'mate', id: r.id }, { pressed: r.picked, disabled: r.disabled });
+      b.setAttribute('aria-label', `${r.label} flies with you`);
     }
+    drawMateDetail(grid, squadPick);
+  }
+
+  /**
+   * The Squadron page's detail for pilot `id` of your side, in `parent`: their dossier (what they fly with you in it),
+   * the upgrades (see squadmodel.js mateUpgrades), each with its level as pips, what it does and its button (a
+   * purchase goes to main.js, `onBuyMate`; mid-run they are shown, not sold), and what becomes of them (MATE_STAKES).
+   */
+  function drawMateDetail(parent, id) {
+    const file = dossier(progress, `pilot:${id}`);
+    if (!file) return;
+    const box = el('section', 'squad-detail', parent);
+    box.id = 'squad-detail';
+    el('h3', 'shop-detail-name', box, file.name);
+    drawDossierLines(box, file);
+    el('h4', 'squad-upgrades', box, 'Upgrades');
+    for (const u of mateUpgrades(progress, id, midRun)) {
+      const row = el('div', 'squad-upgrade', box);
+      el('span', 'card-name', row, u.name);
+      const lv = el('span', 'shop-row-level squad-upgrade-level', row);
+      lv.setAttribute('aria-label', `Level ${u.level} of ${u.max}`);
+      for (let i = 1; i <= u.max; i++) el('i', i <= u.level ? 'pip on' : 'pip', lv);
+      el('p', 'card-blurb', row, u.why ?? u.blurb);
+      // aria-disabled, not disabled: a disabled button drops the focus, as the last level bought or the credits run out
+      const b = button(row, 'hcard-buy', u.label, { act: 'mate-buy', id, track: u.track });
+      b.setAttribute('aria-label', u.spoken);
+      if (u.action === null || !u.affordable) b.setAttribute('aria-disabled', 'true');
+    }
+    el('p', 'dock-note squad-stakes', box, MATE_STAKES);
   }
 
   /** A dossier's lines (see pilotsmodel.js dossier) into `parent`. */
@@ -1048,6 +1107,15 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render(); // the entry chosen stays in the pane
         break;
       case 'mate': onPickMate(d.id); break;
+      case 'mate-buy': onBuyMate(d.id, d.track); break;
+      case 'war-page':
+        warPage = d.page;
+        render();
+        break;
+      case 'squad-pick':
+        squadPick = d.id;
+        render();
+        break;
       case 'entry':
         pilotPick = null;
         entry = d.id;

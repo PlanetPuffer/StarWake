@@ -1,6 +1,6 @@
 # Roadmap status
 
-Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-12-01. The
+Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-12-07. The
 designs are in `docs/superpowers/specs/` (each with a Built section per merged PR), deferred findings and the owner's
 open questions in `docs/backlog.md`, the owner's feature picks in `docs/feature-ideas.md`, and the rules every build
 follows in `docs/build-rules.md`.
@@ -58,7 +58,12 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors off the route behind `BLOOM_SPACE` |
 | Wrecks waking as fusions | merged #191 |
 | The rider | merged #184 |
-| The Bloom playable, then Bloom gear | later, after fusions and the rider |
+| The Bloom playable, part 4a: fly for the Bloom (its side, refit, look and route) | merged #202 |
+| The Bloom playable, part 4b: its first three abilities (Rider, Wake, Shoal) | merged #204 |
+| The Bloom playable, part 4c: its last three abilities (Regrow, Acid spit, Shed) | merged #205 |
+| The Bloom's gear (its acid sprayer and spore pod) | building |
+| The Brood and the spore call | next |
+| The Bloom pilot's planet descent (home ground, a human landing force) | next |
 | Hand-made fusion types | later; not designed |
 
 ### Capital ships (`2026-11-26-capital-ships-design.md`)
@@ -69,7 +74,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | merged #175 |
 | PR 3 the Bastion (Hegemony), its armoured bay doors | merged #181 (an unaligned pilot meets only the Meridian, see "Open with the owner") |
 | PR 4 your side's capital in squadron sectors | merged #188 (a Colonel's regulars and a General's extra squad switched on there) |
-| PR 5 the Hive-ark (Bloom) | later, after Bloom space |
+| Their hulls no longer flicker as you fly past | merged #201 |
+| PR 5 the Hive-ark (Bloom) | next |
 
 ### Landing (`2026-11-26-landing-design.md`)
 
@@ -98,6 +104,20 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 your squadron | merged #193 |
 | PR 4 the front map on the warp screen, the hangar's War tab | merged #186 |
 | PR 5 switching sides in a campaign | merged #194 |
+| Squad voices: your squadron talks; the guardian habit replaces the opener (`2026-12-07-squad-voices-design.md`) | merged #206 |
+| Squadron upgrades: the War tab's Squadron page; training, wing kit, armour, ejection seat and field medic bought for a mate (`2026-12-07-squadron-upgrades-design.md`) | building (this PR) |
+
+### The wing (`2026-11-23-allies-design.md`)
+
+| Piece | State |
+|---|---|
+| Wing fixes: a way out over the ground, your side's refit on your wing, your perks kept off it | merged #207 |
+
+### The dock (`2026-12-06-dock-redesign-design.md`)
+
+| Piece | State |
+|---|---|
+| A Shop for your side by category, the Loadout's choices beside the blueprint, Encounters by who you fight | merged #203 |
 
 ### Sector kinds (`2026-11-26-objective-sectors-design.md`)
 
@@ -115,6 +135,14 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Pages by side, side copy, counts by side; the old one-look raider designs deleted | merged #190 |
 | The skimmer's entry (on the Bloom's page as a creature) | merged #190 (the rider too) |
 | The Pilots page per side (a `pilots` page after each side at war's roster) | merged #190 |
+
+## Next
+
+- The Bloom's gear (building).
+- Squadron upgrades (building: this PR).
+- The Brood and the spore call.
+- The Hive-ark (capital ships PR 5).
+- The Bloom pilot's planet descent.
 
 ## Open with the owner
 

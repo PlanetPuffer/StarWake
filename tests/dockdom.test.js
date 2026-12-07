@@ -236,7 +236,7 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
 test('the reset prompt says the encounters and mastery are kept', () => {
   const { root } = openDock({ tab: 'shop' });
   root.querySelector('[data-act="reset"]').click();
-  assert.equal(root.querySelector('.dock-confirm').textContent, 'Really reset? Credits, ships and upgrades all go. Encounters, mastery, your side and standing are kept.');
+  assert.equal(root.querySelector('.dock-confirm').textContent, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, mastery, your side and standing, and your pilots' experience, are kept.");
 });
 
 test("a sheet bar shows a cut only where a perk takes the number below the ship's base", () => {
@@ -327,7 +327,7 @@ test("the Loadout tab has the flown side's ability slot: its pin, its owned abil
 });
 
 // The War tab (the war design, §4): the one home for the war.
-test('the War tab: the front map at full size, the campaign, both rosters whose tiles open dossiers, and a place for the squadron', () => {
+test('the War tab: a rail of its pages; the Front: the front map at full size, the campaign, both rosters whose tiles open dossiers', () => {
   for (const midRun of [false, true]) {
     const root = new FakeElement('aside');
     const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
@@ -339,7 +339,11 @@ test('the War tab: the front map at full size, the campaign, both rosters whose 
     assert.match(map.querySelector('.front-summary').textContent, /^Front map of /);
     assert.equal(root.querySelector('.dock-pane').hidden, true, 'the map takes the whole width: no preview pane');
     assert.match(root.querySelector('.war-standing').textContent, /^Campaign 1 · 0 runs · line at the middle$/);
-    assert.ok(root.querySelector('.war-squadron'), 'a place for the squadron');
+    const pages = root.querySelectorAll('.war-page');
+    assert.deepEqual(pages.map((b) => b.dataset.page), ['front', 'squadron'], 'a rail: the Front and your Squadron');
+    assert.equal(root.querySelector('.war-rail').getAttribute('aria-label'), 'War pages');
+    assert.equal(pages[0].getAttribute('aria-pressed'), 'true', 'the Front first');
+    assert.equal(root.querySelector('.war-squadron'), null, 'the squadron has its own page');
     assert.equal(root.querySelectorAll('.war-roster').length, 2);
     const tiles = root.querySelectorAll('.war-pilot');
     assert.equal(tiles.length, 16);

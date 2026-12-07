@@ -29,6 +29,33 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Invest in your squadron.** The War tab has a rail of two pages: the
+  Front (the map, the campaign and both rosters, as before) and your
+  Squadron: your side's pilots as rows, each with the button that picks them
+  to fly, and the pilot you choose told beside them, their dossier and what
+  they fly with you, with five things to buy them between runs:
+  - **Training** gives them the experience of their next tier: a rookie
+    becomes a regular, a regular a veteran (1,250 and 4,650 credits).
+  - **Wing kit** makes their kit's shield a level stronger, to level 5, and
+    gives a rookie's kit its module from level 3 (180, 375, 675 and 1,125
+    credits; a rookie's level 3 costs the module's price too). Their guns and
+    module stay at their tier's level.
+  - **Armour** adds 15% hull and shield a level, to +60% (225, 450, 825 and
+    1,350).
+  - **Ejection seat** adds 8% a level to their odds of living through being
+    shot down, with you or elsewhere on the front (225, 450, 825 and 1,350).
+  - **Field medic** takes a run off their recovery a level, never under one
+    (225 and 450; once your rank takes a run off too, one level is all it
+    needs).
+
+  Each costs at least half again the same step on your own ship. What you
+  put into a pilot is kept while they recover, lost with them if they are
+  killed, and carried by the veterans a new front keeps; resetting your
+  progress takes the upgrades (training stays, as experience). Training is
+  what makes a mate hit harder, and a trained mate is a plain regular or
+  veteran; the rest keep them alive and flying (a rookie's new module adds a
+  little), so the waves are sized as before. A war still takes at least four
+  runs however much you put into your side's pilots.
 - **Your squadron talks.** Your named squadron mates call out on the radio
   as they fly: as they launch ("Kite: on your wing"), on a kill ("Wren: got
   the one on your six" when it was the one shooting at you, a rival pilot by
