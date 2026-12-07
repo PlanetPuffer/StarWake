@@ -47,7 +47,7 @@ const fragmentShader = /* glsl */ `
   varying vec3 vNormal;
   void main() {
     vec3 view = normalize(cameraPosition - vWorld);
-    float rim = pow(1.0 - abs(dot(normalize(vNormal), view)), 3.0);
+    float rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), view)), 0.0, 1.0), 3.0); // clamped: see tests/shadernan.test.js
     float bands = 0.5 + 0.5 * sin(vWorld.y * 0.35 - uTime * 1.6); // a slow shimmer climbing the shell
     float a = 0.04 + 0.5 * rim + 0.03 * bands;
     for (int i = 0; i < ${MAX_RIPPLES}; i++) {

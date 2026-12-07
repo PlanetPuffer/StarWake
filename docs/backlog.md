@@ -1553,3 +1553,18 @@ it), and add new deferred findings here in the PR that defers them.
 - **Owner's call: the spores** (`render/weather.js` alien: additive aqua specks, opacity 0.85) are unchanged. At
   speed they streak pale across the dusky sky; if they compete with the faint veins, dim them.
 - **Deferred from the review (nit):** the violet sky's zenith `0x221a46` sits at hue 251°, the blue edge of violet.
+
+## Black square when a missile lands (shader NaN hardening)
+
+- **Not reproduced on the build machine (Apple M2 Pro, ANGLE over Metal).** The cause is pinned to the shield bubble's
+  rim by measurement (its `abs(dot)` passes 1 in rare views on this GPU, `pow` of the negative base left is NaN here,
+  and one NaN pixel grows into the square through the bloom), not by a capture in play. If the owner still sees a
+  square with shields down, the bubble is not the source; the bloom guard still stops any NaN or infinity from growing
+  into a square, so what remains would be something else (see the verify-checklist line).
+- **Reversed `smoothstep` edges (seen in the review, pre-existing):** bodies.js (`smoothstep(-0.3, -0.45, h)`,
+  `smoothstep(1.0, 0.9, t)`), weather.js (`smoothstep(uBox * 0.5, uBox * 0.3, d)`), camera.js
+  (`smoothstep(uBox * 0.5, uBox * 0.15, d)`). Undefined by the letter of GLSL ES 3.00, a reversed step on every GPU
+  known; `1.0 - smoothstep(lo, hi, x)` would make them defined. No NaN either way (the edges never meet).
+- **three's own chunks not audited** (for example the bump-mapped hulls' `perturbNormalArb`); a NaN from them would
+  now show as a dark pixel, not a square.
+

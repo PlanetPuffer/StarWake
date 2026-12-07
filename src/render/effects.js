@@ -336,7 +336,9 @@ varying vec3 vNormal;
 varying vec3 vLocalNormal;
 varying vec3 vView;
 void main() {
-  float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.5);
+  // Clamped: where the bubble faces the camera square on, abs(dot) can round a hair past 1, and pow of the
+  // negative base left is NaN, which the bloom blurs into a black square.
+  float rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vView))), 0.0, 1.0), 2.5);
   float hit = pow(max(dot(normalize(vLocalNormal), uHit), 0.0), 6.0);
   gl_FragColor = vec4(uColor * (0.35 * rim + 1.4 * hit) * uStrength, 1.0);
 }`;

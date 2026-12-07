@@ -50,7 +50,8 @@ void main() {
   float lanes = smoothstep(0.1, 0.6, fbm(q * 3.0 + 5.0, 4));
   vec3 neb = mix(uColorA, uColorB, smoothstep(-0.4, 0.6, n)) * cloud * (0.35 + 0.65 * lanes);
   neb *= 0.55;
-  float band = exp(-pow(dir.y * 3.2 + fbm(q * 0.8, 3) * 0.6, 2.0));
+  float across = dir.y * 3.2 + fbm(q * 0.8, 3) * 0.6; // squared by hand: pow of a negative base is NaN on some GPUs
+  float band = exp(-across * across);
   vec3 dust = mix(uColorA, vec3(0.8, 0.75, 0.7), 0.5) * band * 0.06;
   vec3 stars = starLayer(dir, 140.0, 0.93, 2.2) * 1.4 + starLayer(dir, 320.0, 0.965, 2.6) + starLayer(dir, 60.0, 0.985, 2.0) * 3.0;
   stars *= 1.0 - clamp(cloud * 0.8, 0.0, 0.7);
