@@ -199,7 +199,7 @@ test('the Side section comes first: a card per playable side (the Bloom too) wit
   const none = hangarSections(startingProgress(1))[0].cards;
   assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for', 'Fly for'], 'no side yet: all three on offer');
   assert.ok(!hangarSections(startingProgress(1)).some((s) => s.title === 'The Bloom gear'), 'no Bloom gear yet (PR 5): no empty section');
-  assert.deepEqual(hangarSections(startingProgress(1)).find((s) => s.title === 'The Bloom abilities')?.cards.map((c) => c.key.split(':').at(-1)), ['launchrider', 'wakewreck', 'callshoal']);
+  assert.deepEqual(hangarSections(startingProgress(1)).find((s) => s.title === 'The Bloom abilities')?.cards.map((c) => c.key.split(':').at(-1)), ['launchrider', 'wakewreck', 'callshoal', 'regrow', 'acidspit', 'shed']);
 });
 
 test("each side's gear shows under its side with its rank, sold only while you fly for it from that rank", () => {

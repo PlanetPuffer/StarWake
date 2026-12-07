@@ -25,6 +25,16 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The Bloom's ladder, whole.** Flying for the Bloom, the Shop's side
+  category sells its last three abilities: **Regrow** (rank 3) knits a
+  fifth to a quarter of your hull back at once, the hull beneath first, then
+  the flesh over it (refused with nothing to regrow). **Acid spit** (rank 4)
+  throws a gout of acid from your nose: every enemy close ahead (out to 200
+  to 260) is struck for 70 to 110, its shield eaten away, and its hull burns
+  for 15 to 25 a second for 3 seconds after. **Shed** (rank 5) throws off
+  your skin: every leech and rider on you goes with it, nothing that eats at
+  you over time (a leech, an acid cloud) lands for 2.5 to 3 seconds, and the husk you leave behind draws the enemy near it as a decoy
+  does.
 - **The Bloom's first abilities.** Flying for the Bloom, the Shop's side
   category sells its first three abilities, on key X like the navies':
   **Rider** (rank 1) throws a rider from your flesh onto the ship you

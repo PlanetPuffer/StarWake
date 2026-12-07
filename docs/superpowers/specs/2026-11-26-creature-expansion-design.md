@@ -747,3 +747,87 @@ Shed), gear PR 5. Built on #155's pattern (the sides design's "Side abilities (�
   and set off a ridden rammer): it fools only your foes now (`ai.js sideQuarry`, `detonateRammers`), as it should have
   for a fleet battle's ships of your side too; the harness gave what your ships fire your refit's edge; the Bloom's
   Shop category was called "Bloom gear" with no gear in it. The ride's "never fused" is now tested past `FUSE_TIME`.
+
+## Built: PR 4c (§5 the Bloom's last three abilities: Regrow, Acid spit, Shed)
+
+The owner's split (2026-12-06): 4c the last three rungs, gear PR 5. On 4b's pattern: an item of kind `ability` in
+`arsenal.js` (side `bloom`), its price, its shown numbers, its HUD icon and refusal, its rules in `abilities.js`, the
+world applying them from `world.js stepAbility`, a look, a sound, a harness model and tests (`tests/bloomabilities.test.js`,
+`tests/abilitiessim4.test.js`). Numbers level 1 to level 5. None of the three draws: no new stream.
+
+- **The ladder is whole:** Rider, Wake (rank 1), Shoal (2), Regrow (3, `regrow`), Acid spit (4, `acidspit`), Shed (5,
+  `shed`), at 900, 1,100 and 1,300 credits, as the navies' last three. The Shop's side category keeps 4b's name,
+  "Bloom abilities", until the gear (PR 5).
+- **Regrow** (rank 3, instant): `heal` 0.2–0.25 of your hull's maximum knit back at once (`abilities.js regrowInto`).
+  Cooldown 70–60 s. Refused, costing nothing, with hull and flesh whole: NOTHING TO REGROW.
+  - *(My call)* **The hull first, then the flesh:** a Bloom pilot's flesh (`BLOOM_FLESH`) heals on its own once
+    unhit (`BLOOM_HEAL`); the hull beneath it never does, so Regrow knits the hull first and only what the hull does
+    not take goes into the flesh. Never the shield (that is the shield's own regen). It heals at once, mid-fight,
+    with no wait, and does not touch the regen wait.
+  - *(My call)* **Against the navies' rungs:** neither navy's ladder heals. Their rank-3 rungs are the aegis bubble
+    (a buffer before the hits, 6–8 on you, the rest on the wing) and the ram prow (a strike). Regrow is the Bloom's
+    rank-3 defence, after the hits: what the bubble is for the Compact, for a side whose flesh is its armour. Beside
+    the Repair module (the hull over 3 s, every 30–20 s) and the repair kit (40% at once, a consumable) it stacks;
+    it is the only one that also reaches the flesh, and the only one on the ability key.
+- **Acid spit** (rank 4, instant): a gout from your nose: every foe whose hull is within `reach` 200–260 of you and
+  within `SPIT_CONE` (25°) of your nose, widened by its radius (`abilities.js inGout`), not behind a dome, is struck
+  for `damage` 70–110 of acid at once as your hit (so ×1.5 on a shield and your refit's edge on it: it strips
+  shields), and each ship it hurt burns: `burn` 15–25 a second for `burnTime` 3 s, acid, your hit (`ship.burn`,
+  `world.js stepBurns`), shield first as every hit is, a ship burned to death your kill. A burn ends on a ship turned
+  to your side; what the gout cannot hurt (a jammed gear, a part under its capital's shield, a ringfort's ring) does
+  not burn. It breaks a cloak (`ATTACKS`). Cooldown 24–20 s. No refusal (as the arc burst, it spits at nothing).
+  - *(My call)* **How it deals acid without stepping on PR 5:** the kind is `abilities.js SPIT_KIND` (the Bloom's
+    fire, `sides.js fireKind`), passed to `hurt` by the world and to the harness by the model, not the item's
+    `damageKind`. So acid stays out of `matchups.js WEAPON_KINDS` and the Encounters' weakness lines until the
+    Bloom's gear brings an acid weapon (tested: `WEAPON_KINDS` still lacks acid). When PR 5 lands the acid sprayer,
+    the spit may take `damageKind: 'acid'` like the navies' damage-dealing abilities, if the gear's builder wants.
+- **Shed** (rank 5, runs `duration` 2.5–3 s): you throw off your skin:
+  - every leech and rider latched on you is shed at once (the latch's `shed`: flung, stunned, slow to latch again);
+  - *(My call: what "burning damage" is)* the game puts no lingering burn on you; the damage over time you meet is
+    the drains. Of those, what eats at your skin (a leech's, a leviathan's acid cloud) your fresh skin keeps off while
+    Shed runs (`abilities.js drainProof`, read in `world.js drain`); a place's harm (a danger zone: a boss's event
+    horizon, a creature's aura) still lands, as do hits;
+  - your old skin is left behind as a husk: thrown out of your tail as a decoy is (`throwDecoy`, `sim.decoy` with
+    `husk`), drawing the quarry roles within `reach` 600–800 (`ai.js sideQuarry`) and turning enemy missiles within
+    `pull` 250 for its `duration`. *(My call)* A husk takes the place of a decoy already out (one lure at a time; the
+    old one is gone, so nothing homes on it); a decoy is refused while a husk is out (DECOY OUT), as while a decoy is.
+  - Cooldown 60–55 s. No refusal.
+  - **For the owner:** nothing latches onto a Bloom pilot today (the leeches and riders are the Bloom's own, so its
+    side's: they never take it), so on a Bloom pilot the shedding is insurance only; Shed's worth is the husk and the
+    drain-proof skin. A Tether's tractor or an EMP's hold are not "skin" and are kept out of scope.
+- **The look and the sound.** Regrow: a ring and a fling of the Bloom's acid green about you (repair's sound). Acid spit: the ovarch's acid stream
+  look out to its reach and a fling of droplets in its cone (`acidGout`), a burning ship fuming green droplets every
+  `BURN_PUFF` 0.4 s (`burning`, a few droplets a puff); the acid's hiss (`breach`). Shed: a burst of debris (`shedSkin`) and a small pop; its
+  husk is drawn by `render/decoy.js` in the beacon's place as a hollow shell (a violet lattice over a faint teal glow),
+  tumbling and fading as the beacon does. HUD icons: a cross knitting in a ring, droplets fanning from a mouth, a
+  hollow shell behind a chevron. The dock's Loadout shows each one's numbers.
+- **The harness** (`tests/curvekit.js`), each at its cycle's average, used when ready:
+  - Regrow: its `heal` share of your bare hull (`pilot().bare`, under the flesh and shield) a cycle off what the field
+    deals you, at most what lands in a cycle (as the aegis bubble's soak is taken).
+  - Acid spit: its gout's `damage` and its whole burn on `SPIT_CATCHES` (0.5) ships a cycle, acid, your own hit (your
+    edge on it): fewer than the arc burst's ring (`ARC_CATCHES` 0.75), as the gout is a narrow cone ahead, and the
+    gout alone kills the lightest ships before their burn lands.
+  - Shed: while its husk is out, the field's quarry roles' fire on you (a new share, `quarryPerSlot`: what a decoy
+    draws) falls by `HUSK_DRAWS` (0.75, those within its reach). What it sheds and the drains it keeps off are not
+    modelled (nothing latches onto a Bloom pilot; the curve has no drains).
+  - **Every band holds with each fitted, in every territory a Bloom pilot meets** (sector 12, maxed attrition, kill
+    time, gunned): Regrow: Compact space 1.273×, 1.173×, 0.946×; Hegemony space 1.445×, 1.422×, 1.074×; the border
+    1.224×, 1.757×, 0.910×; open space 1.403×, 1.300×, 1.043×. Acid spit: 1.292×, 1.149×, 0.965×; 1.469×, 1.396×,
+    1.097×; 1.266×, 1.723×, 0.945×; 1.422×, 1.275×, 1.062×. Shed: 1.275×, 1.173×, 0.948×; 1.447×, 1.422×, 1.075×;
+    1.256×, 1.757×, 0.933×; 1.402×, 1.300×, 1.042×. No band loosened; the tightest is Regrow's border gunned (0.910×,
+    floor 0.9×).
+  - **Parity** (4b's rule: each Bloom rung within 5% of the Compact's or the Hegemony's same rung): rung 4 Regrow
+    ×1.034 (aegis bubble ×1.013, ram prow ×1.040); rung 5 Acid spit ×1.019 (Needles ×1.013, Talons ×1.041); rung 6
+    Shed ×1.034 (barrier ×1.014, siege lock ×1.033). Regrow and Shed sit with the Hegemony's (as the Rider does),
+    within 1.2% of it; the spit between the two, within 5% of both.
+  - **Tuning:** first guesses (Regrow 0.3 every 40 s, a 6 s husk every 38 s) were worth ×1.06–1.10 and broke the
+    border's gunned floor (0.870×, 0.895×); the numbers above are the builder's, cut to about the Hegemony's rungs.
+  - **The capital raid** is still measured with no ability (4b's ruling). By hand it would bind these three: see the
+    backlog.
+- **The review's fixes** (a fresh review of the branch): Regrow's look was the warp-in ring and blue shield sparks,
+  now the Bloom's acid green; a gout set burning (and fuming) what it could not hurt, now only what it hurt; Shed's
+  skin kept off a danger zone too (a boss's event horizon, an aura: a place's harm, not "burning"), now only what eats
+  at the skin; the harness took the gout to catch as much as the arc burst's ring (0.75), now 0.5 (the spit ×1.029 to
+  ×1.019); a burning ship threw 90 droplets a puff, now 20; `raidWaves` carries the ordnance and quarry shares, so an
+  ability measured on a raid is never NaN. Tests added for a burn ending on a ship turned to your side and a decoy
+  refused while a husk is out.

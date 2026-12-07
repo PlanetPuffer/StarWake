@@ -50,6 +50,9 @@ const JAW_OPEN = 0.5;  // an Ironmaw's upper jaw swings this far open through it
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
+const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
+const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
+const FUME_DROPS = 20; // …a few droplets a puff, so a gout through a pack is not thousands
 export const RECOIL_IN = 0.04;  // a mount's barrels slide back over this long (s) as a shot leaves…
 export const RECOIL_OUT = 0.25; // …and run out again over this long
 
@@ -469,6 +472,10 @@ export function createActors(sim, root) {
       case 'wreckRaised': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
       case 'shoalCall': effects.debris(ev.pos, 5); break; // your Shoal bursts from your hull
       case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
+      case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
+      case 'acidGout': effects.acidStream(ev.pos, ev.dir, ev.reach); effects.acid(ev.pos, ev.dir, ev.reach, SPIT_GOUT); break; // your acid spit, out to its reach in its cone
+      case 'burning': effects.acid(ev.pos, FUME_UP, ev.radius * 1.5, Math.PI, FUME_DROPS); break; // a ship your spit burns, fuming
+      case 'shedSkin': effects.debris(ev.pos, 4); break; // your Shed: the old skin torn away (the husk is drawn as the decoy: see decoy.js)
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
         const entry = ships.get(ev.id);

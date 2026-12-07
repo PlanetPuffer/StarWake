@@ -63,8 +63,8 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
-  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, freshMove, holdRefusal, movingOf, phased, reelIn, riderRefusal, running,
-  shellLeaves, shoalSpots, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing, wreckFor,
+  ATTACKS, CALLS, FIGHTERS, SPIT_KIND, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, drainProof, freshMove, holdRefusal, inGout, movingOf, phased, reelIn,
+  regrowInto, regrowRefusal, riderRefusal, running, shellLeaves, shoalSpots, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing, wreckFor,
 } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
@@ -114,7 +114,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
-  'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone',
+  'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'pilotArrive', 'pilotDown',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
@@ -442,6 +442,8 @@ const GLOB_RADIUS = 4;
 export const MAX_GLOBS = 16;
 /** A player inside its acid cloud takes this a second (times the damage scale), as acid: no hit, no shove. */
 export const CLOUD_DPS = 12;
+/** A ship your acid spit set burning (see stepBurns) smokes this often, seconds. */
+const BURN_PUFF = 0.4;
 /** A ship whose role has a `contact` hurts a player this close to it, past both their hulls (see stepContact). */
 export const CONTACT_GAP = 1;
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
@@ -2152,11 +2154,13 @@ export function createSim({
    * A decoy out of your tail (`{ duration, reach, pull }`, the item's numbers), at your velocity plus DECOY_THROW back:
    * for its `duration`, the enemies that take a quarry within `reach` of it go for it (see ai.js sideQuarry) and the
    * enemy missiles within `pull` turn for it (pullMissiles). Its id is a ship's, so no missile mistakes it for one.
+   * A Shed's `husk` (your old skin) is thrown so too, taking the place of a decoy already out (one lure at a time).
    */
-  function throwDecoy({ duration, reach, pull }) {
+  function throwDecoy({ duration, reach, pull }, husk = false) {
     const f = player.flight, back = forwardOf(f.quaternion, _fwd).negate();
     const flight = { position: back.clone().multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position), velocity: back.clone().multiplyScalar(DECOY_THROW).add(f.velocity) };
-    sim.decoy = { id: nextId++, alive: true, left: duration, reach, pull, radius: DECOY_RADIUS, flight };
+    if (sim.decoy) sim.decoy.alive = false; // so the missiles homing on it lose it (see ordnance.js home)
+    sim.decoy = { id: nextId++, alive: true, left: duration, reach, pull, radius: DECOY_RADIUS, flight, husk };
   }
 
   /** The decoy drifts and slows (over a surface, held DECOY_LIFT above the ground) and, its time out, is gone. */
@@ -2224,7 +2228,7 @@ export function createSim({
    * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
    * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING); a Rider
    * with nothing a rider could take (see riderRefusal); a Wake with no fresh wreck in reach (`'none'`, see wreckFor);
-   * a Shoal with no fight left (`'phase'`).
+   * a Shoal with no fight left (`'phase'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
    */
   function abilityRefusal(a, t) {
     const far = t ? t.flight.position.distanceTo(player.flight.position) : Infinity;
@@ -2232,6 +2236,7 @@ export function createSim({
     if (a.id === 'launchrider') return riderRefusal(a, t, far, t !== null && !rideable(t, sim, null));
     if (a.id === 'wakewreck') return wreckNear(a) ? null : 'none';
     if (a.id === 'callshoal') return CALM.has(sim.phase) ? 'phase' : null;
+    if (a.id === 'regrow') return regrowRefusal(player.dmg);
     if (!CALLS[a.id]) return null;
     return CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'wing' : null;
   }
@@ -2274,6 +2279,9 @@ export function createSim({
       else if (a.id === 'launchrider') seatRider(a, t);
       else if (a.id === 'wakewreck') raiseWreck(a, wreckNear(a));
       else if (a.id === 'callshoal') callShoal(a);
+      else if (a.id === 'regrow') regrow(a.stats);
+      else if (a.id === 'acidspit') spitAcid(a.stats);
+      else if (a.id === 'shed') shedSkin(a.stats);
     }
     if (r === 'end') letGo(a);
     else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
@@ -2376,6 +2384,79 @@ export function createSim({
       e.flight.velocity.copy(f.velocity);
     }
     emit({ type: 'shoalCall', pos: f.position.clone().addScaledVector(fwd, -player.radius), ids: a.brought.map((s) => s.id) });
+  }
+
+  // The Bloom's last three (PR 4c): its own body. None draws.
+
+  /** Regrow: its `heal` share of your hull's maximum knit back at once, the hull first, then the flesh (abilities.js regrowInto). */
+  function regrow({ heal }) {
+    const amount = regrowInto(player.dmg, heal * player.dmg.hullMax);
+    emit({ type: 'regrow', pos: player.flight.position.clone(), amount });
+  }
+
+  /**
+   * An acid spit: a gout from your nose strikes every foe it reaches (see abilities.js inGout; not one behind a dome)
+   * for its `damage` of acid (SPIT_KIND) at once, as your hit, and sets each ship it hurt burning (see stepBurns).
+   */
+  function spitAcid({ reach, damage, burn, burnTime }) {
+    const f = player.flight, fwd = forwardOf(f.quaternion, new Vector3());
+    emit({ type: 'acidGout', pos: f.position.clone().addScaledVector(fwd, player.radius), dir: fwd.clone(), reach });
+    const hits = [];
+    for (const e of foesOf('player')) {
+      if (!e.alive || !inGout(e, f.position, fwd, reach) || domeStop(f.position, e.flight.position)) continue;
+      const from = f.position.clone().sub(e.flight.position).normalize();
+      hits.push({ ship: e, amount: damage, at: e.flight.position.clone().addScaledVector(from, e.radius), from });
+    }
+    const before = new Map(hits.map(({ ship: e }) => [e, layersOf(e)]));
+    strike(hits, 'player', SPIT_KIND, player.id);
+    const burnt = new Set();
+    for (const { ship: e } of hits) {
+      if (!e.alive || burnt.has(oneBody(e)) || layersOf(e) >= before.get(e)) continue; // only what the gout hurt burns (not a jammed gear, a shielded part, a ring)
+      burnt.add(oneBody(e));
+      e.burn = { left: burnTime, dps: burn, puff: 0 };
+    }
+  }
+
+  /** All `e` has left to lose: its shield, flesh and hull. */
+  const layersOf = (e) => e.dmg.shield + e.dmg.flesh + e.dmg.hull;
+
+  /** Whether a burn on `e` still eats at it: it lives and is still your foe (a ship turned to your side is passed). */
+  const burnsOn = (e) => e.alive && (e.wing ? turnedWing(e) : !passedBy(e));
+
+  /**
+   * Each ship your acid spit set burning takes its `dps` of acid a step on, as your hit, until its time is up, smoking
+   * (`burning`) every BURN_PUFF.
+   */
+  function stepBurns(dt) {
+    for (const ships of [sim.enemies, sim.wing]) {
+      for (const e of ships) {
+        if (!e.burn) continue;
+        if (!burnsOn(e)) {
+          e.burn = null;
+          continue;
+        }
+        const { dps } = e.burn, t = Math.min(dt, e.burn.left);
+        if ((e.burn.puff -= dt) <= 0) {
+          e.burn.puff += BURN_PUFF;
+          emit({ type: 'burning', id: e.id, pos: e.flight.position.clone(), radius: e.radius });
+        }
+        e.burn.left -= t;
+        if (e.burn.left <= 1e-9) e.burn = null;
+        hurt(e, dps * t, null, null, 'player', SPIT_KIND, player.id);
+      }
+    }
+  }
+
+  /**
+   * A Shed: you throw off your skin: every leech and rider on you is shed (see shed), and your old skin is left behind
+   * as a husk, thrown as a decoy is (see throwDecoy), for its `duration`. While it runs nothing eating at your skin (a
+   * leech, an acid cloud) lands (see drain).
+   */
+  function shedSkin(stats) {
+    const off = sim.enemies.filter((e) => e.alive && e.latch?.host === player);
+    for (const e of off) shed(e);
+    throwDecoy(stats, true);
+    emit({ type: 'shedSkin', pos: player.flight.position.clone(), shed: off.map((e) => e.id), husk: sim.decoy.id });
   }
 
   /**
@@ -4075,13 +4156,14 @@ export function createSim({
   /**
    * A drain on `ship` (a leech's, a cloud's, a zone's) from `source` (a ship's id, or -1): on you, damage like a hit but
    * with no hit flash or sound every step; on any other ship, a hit (see hurt) with no point it lands at, so no flash.
+   * One that eats at your `skin` (a leech's, an acid cloud's; not a place's harm, a zone's) a shed's fresh skin keeps off.
    */
-  function drain(ship, amount, source = -1) {
+  function drain(ship, amount, source = -1, skin = true) {
     if (ship !== player) {
       hurt(ship, amount, null, null, null, null, source);
       return;
     }
-    if (!player.alive || unhit()) return;
+    if (!player.alive || unhit() || (skin && drainProof(player.ability))) return; // a shed's fresh skin takes none
     const r = applyDamage(player.dmg, soakBubble(player, amount * braced()));
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
@@ -6494,7 +6576,7 @@ export function createSim({
   function stepZones(dt) {
     if (!player.alive || !sim.zones.length) return;
     const dps = zonesDps(sim.zones, player.flight.position);
-    if (dps > 0) drain(player, dps * sim.difficulty.damage * dt);
+    if (dps > 0) drain(player, dps * sim.difficulty.damage * dt, -1, false); // a place's harm: a shed's skin is no proof against it
   }
 
   /**
@@ -8681,6 +8763,7 @@ export function createSim({
     if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
     stepAbility(controls, dt); // after the modules, so an attack pressed with the cloak breaks it
+    stepBurns(dt);
     stepDrone(dt);
     stepFlares(dt);
 
