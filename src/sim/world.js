@@ -31,7 +31,7 @@ import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
-import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
+import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
@@ -2432,10 +2432,13 @@ export function createSim({
   /** All `e` has left to lose: its shield, flesh and hull. */
   const layersOf = (e) => e.dmg.shield + e.dmg.flesh + e.dmg.hull;
 
-  /** An acid sprayer's droplet hurt `e`: it burns at the sprayer's `burn` for its `burnTime`, of SPRAY_BURN_KIND (see sear). */
+  /**
+   * An acid sprayer's droplet hurt `e`: it burns at the shot's `burn` (the sprayer's, through your gun: see guns.js
+   * primaryShot) for the sprayer's `burnTime`, of SPRAY_BURN_KIND (see sear).
+   */
   function sprayBurn(e) {
-    const st = player.primary.stats;
-    if (st.burn > 0) sear(e, st.burn, st.burnTime, SPRAY_BURN_KIND);
+    const { shot, stats } = player.primary;
+    if (shot.burn > 0) sear(e, shot.burn, stats.burnTime, SPRAY_BURN_KIND);
   }
 
   /**
@@ -6250,8 +6253,9 @@ export function createSim({
 
   /**
    * Your spore pods' clouds age, and each of your foes inside one (see foesOf: never you, your wing or a ship on your
-   * side) takes that puff's `damage` a second of its kind, as your hit, once a step however many puffs or clouds reach
-   * it; not through a standing dome.
+   * side) takes that puff's `damage` a second, as your hit, acid while its shield holds and untyped once it is down (see
+   * matchups.js sporeKind; every hit holds its shield's regen), once a step however many puffs or clouds reach it; not
+   * through a standing dome.
    */
   function stepSpores(dt) {
     sim.spores.step(dt);
@@ -6259,7 +6263,7 @@ export function createSim({
     for (const e of foesOf('player')) {
       if (!e.alive) continue;
       const puff = sim.spores.touching(e.flight.position, e.radius);
-      if (puff && !domeStop(puff.pos, e.flight.position)) hurt(e, puff.damage * dt, null, null, 'player', puff.kind, player.id);
+      if (puff && !domeStop(puff.pos, e.flight.position)) hurt(e, puff.damage * dt, null, null, 'player', sporeKind(e.dmg.shield > 0), player.id);
     }
   }
 
@@ -8397,7 +8401,7 @@ export function createSim({
    * and eating its `damage` a second (see stepSpores).
    */
   function sporeBurst(o, at) {
-    const center = at.clone(), f = o.vel.clone(), { blast: radius, damage, linger, damageKind: kind } = o;
+    const center = at.clone(), f = o.vel.clone(), { blast: radius, damage, linger } = o;
     if (f.lengthSq() < 1e-12) f.set(0, 0, -1);
     f.normalize();
     const r = new Vector3().crossVectors(f, UP);
@@ -8405,7 +8409,7 @@ export function createSim({
     r.normalize();
     const u = new Vector3().crossVectors(r, f);
     sim.ordnance.kill(o);
-    const lay = (pos) => Object.assign(sim.spores.lay(pos, radius, linger), { damage, kind });
+    const lay = (pos) => Object.assign(sim.spores.lay(pos, radius, linger), { damage });
     lay(center);
     for (const way of [f, r, u]) for (const sign of [1, -1]) lay(way.clone().multiplyScalar(sign * radius).add(center));
     emit({ type: 'spores', pos: center, radius: radius * 2, linger });

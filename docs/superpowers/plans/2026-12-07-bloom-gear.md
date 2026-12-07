@@ -8,17 +8,19 @@ tuned so the bands hold for a Bloom pilot in every kind of sector it meets and t
 ## Shape
 
 - **Items** (`arsenal.js`, side `bloom`): `acidsprayer` (Acid sprayer, primary, `damageKind: 'acid'`, rank 2, 800
-  credits) and `sporepod` (Spore pod, secondary `use: 'click'`, `damageKind: 'acid'`, rank 4, 1,000 credits), as the
+  credits) and `sporepod` (Spore pod, secondary `use: 'click'`, no one kind (below), rank 4, 1,000 credits), as the
   navies' rank-2 primaries and rank-4 second items.
 - **Acid sprayer:** a short-reach stream of acid droplets (kind `spray`, a few per pull in a narrow cone, fast fire,
   short life). Acid on a shield is ×1.5 (and your refit's edge): it eats shields. A droplet that hurts a ship sets its
   hull burning (`burn` a second for `burnTime`, your hit), refreshed while the stream stays on it: it burns on after you
   sweep to the next. One burn per ship: a new one replaces the old only when it has more left to deal (the spit's
-  burn and the spray's share the slot). The burn's kind is the builder's call, set by the harness (see below).
+  burn and the spray's share the slot). The burn's kind is the builder's call, set by the harness: untyped
+  (`guns.js SPRAY_BURN_KIND`), so an armoured hull burns in full.
 - **Spore pod:** a slow pod from your nose (ordnance kind `pod`) that bursts beside the first foe it passes (a fuse,
   as flak's) or at its range, into a cloud of spore puffs (the acid cloud's machinery, `cloud.js`, a second cloud
-  `sim.spores`, puffs given their own life) that hangs for its `linger` and eats at every foe inside: `dps` of acid a
-  second, your hit (so ×1.5 on a shield and its regen held while inside). Never you, your wing, or a ship on your
+  `sim.spores`, puffs given their own life) that hangs for its `linger` and eats at every foe inside: `damage` a
+  second, your hit: acid while a shield holds (×1.5, its regen held while inside), untyped below it (`matchups.js
+  sporeKind`: an all-acid cloud could not hold the bands within parity, see the spec's Built). Never you, your wing, or a ship on your
   side (it reads `foesOf('player')`); not through a standing dome.
 - **The acid ruling:** acid becomes one of the kinds your weapons deal (`matchups.js WEAPON_KINDS` gains it from the
   items), so the Encounters' weakness lines show acid on every layer and the dock lists the acid weapons. The acid row
@@ -34,7 +36,8 @@ tuned so the bands hold for a Bloom pilot in every kind of sector it meets and t
 
 - The sprayer: its droplets' acid damage per second as any primary's, plus its burn's damage per second on the one
   ship it is held on (its tail after a kill is lost), as a second weapon of the burn's kind (`inKind`).
-- The spore pod: its cloud's damage over its `linger` on POD_CATCHES ships a recharge, acid, in place of the seeker's
+- The spore pod: its cloud's damage over its `linger` on `CATCHES.sporepod` ships a recharge, of the model's `SPORES`
+  kind (acid on a shield, 1 below), in place of the seeker's
   (as a secondary is).
 - Bands for the Bloom with each fitted and both, in every territory it meets (`GEAR_FITS.bloom`).
 - Parity (my rule, in 4b's spirit): each Bloom piece (primary, second item, both) within 5% of the Compact's same

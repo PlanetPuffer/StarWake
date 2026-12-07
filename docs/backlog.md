@@ -1568,3 +1568,14 @@ it), and add new deferred findings here in the PR that defers them.
 - **three's own chunks not audited** (for example the bump-mapped hulls' `perturbNormalArb`); a NaN from them would
   now show as a dark pixel, not a square.
 
+## Creature expansion, PR 5 (the Bloom's gear: the acid sprayer and the spore pod)
+
+- **The spore pod's catch is the model's guess.** The harness takes its cloud to hold `CATCHES.sporepod` (0.5) ships
+  on average over its 5 s linger: a pack it bursts beside is in it at first and scatters; a fight's ships fly through
+  it. Not measured in the sim. The pod's worth (×1.068) sits 4.6% over the Hegemony's siege mortar, near the parity
+  rule's edge: if a probe finds the cloud catches more, its `damage` comes down with it.
+- **The capital raid is still measured with no gear fitted** (as with 4b's and 4c's abilities). If the raid is to be
+  held with the Bloom's gear, measure it as the gear bands are.
+- **The sprayer's burn after a kill, and on the other ships a sweep sets burning, is not counted** by the harness
+  (only the one ship the stream is held on): in play a sweep across a pack is worth more than the model says.
+

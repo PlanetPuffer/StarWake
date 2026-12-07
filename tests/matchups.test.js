@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, KINDS, effectOf, kindOf, matchupLine, multiplier, structureClass } from '../src/sim/matchups.js';
+import { CLASSES, KINDS, effectOf, kindOf, matchupLine, multiplier, sporeKind, structureClass } from '../src/sim/matchups.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROLE_STATS, WARD_FACTOR } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
@@ -17,7 +17,7 @@ test('every weapon names its kind, and nothing else does', () => {
     pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy', arcburst: 'energy', needles: 'energy',
     scatter: 'kinetic', rail: 'kinetic', penetrator: 'kinetic', massdriver: 'kinetic', ramprow: 'kinetic', talons: 'kinetic',
     seeker: 'explosive', swarm: 'explosive', flak: 'explosive', mines: 'explosive', siegemortar: 'explosive', mortarstrike: 'explosive',
-    acidsprayer: 'acid', sporepod: 'acid', acidspit: 'acid', // the Bloom's (the creature expansion, PR 5)
+    acidsprayer: 'acid', acidspit: 'acid', // the Bloom's (the creature expansion, PR 5); its spore pod's cloud has no one kind (see sporeKind)
   };
   for (const id of Object.keys(ITEMS)) assert.equal(kindOf(id), want[id] ?? null, id);
   for (const k of Object.values(want)) assert.ok(KINDS.includes(k));
@@ -386,4 +386,11 @@ test("a rock takes a bolt's raw damage whatever its kind", () => {
     assert.ok(ev.some((v) => v.type === 'hit' && v.targetId === null && v.effect === null), `no plain hit on the rock (${damageKind})`);
     assert.equal(1000 - rock.hp, 10, damageKind);
   }
+});
+
+test("a spore pod's cloud: acid on a ship whose shield holds (it eats shields), untyped once it is down (it rots any hull alike)", () => {
+  assert.equal(sporeKind(true), 'acid');
+  assert.equal(sporeKind(false), null);
+  for (const cls of ['light', 'armoured', 'creature', 'structure']) assert.equal(multiplier(sporeKind(false), cls), 1, cls);
+  assert.equal(multiplier(sporeKind(true), 'shield'), 1.5);
 });

@@ -57,8 +57,8 @@ export const ITEMS = {
     kind: 'primary', damageKind: 'acid', side: 'bloom', rank: 2, name: 'Acid sprayer',
     blurb: 'A short stream of acid from your flesh: it eats through shields, and leaves the ship it reaches burning for a moment after, so you can sweep it across a pack.',
     base: { pellets: 2, cone: 0.5, speed: 520, range: 380, burnTime: 1.5 },
-    l1: { rate: 9, damage: 5, burn: 6 },
-    l5: { rate: 12, damage: 8, burn: 10 },
+    l1: { rate: 9, damage: 5, burn: 30 },
+    l5: { rate: 12, damage: 8, burn: 47 },
   },
   seeker: {
     kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',
@@ -117,11 +117,11 @@ export const ITEMS = {
     l5: { damage: 130, charges: 3, recharge: 6 },
   },
   sporepod: {
-    kind: 'secondary', damageKind: 'acid', use: 'click', side: 'bloom', rank: 4, name: 'Spore pod',
-    blurb: 'Fires a spore sac that bursts beside the first enemy it passes, or at its range, into a cloud that hangs there a few seconds and eats at every enemy inside it, shields first. It never touches you or your own.',
+    kind: 'secondary', use: 'click', side: 'bloom', rank: 4, name: 'Spore pod',
+    blurb: 'Fires a spore sac that bursts beside the first enemy it passes, or at its range, into a cloud that hangs there a few seconds and eats at every enemy inside it: their shields as acid does, kept from coming back while they are in it, then any hull alike. It never touches you or your own.',
     base: { speed: 200, range: 700, fuse: 20, linger: 5 },
-    l1: { damage: 18, blast: 40, charges: 2, recharge: 10 },
-    l5: { damage: 30, blast: 50, charges: 3, recharge: 7 },
+    l1: { damage: 45, blast: 40, charges: 2, recharge: 8 },
+    l5: { damage: 80, blast: 50, charges: 3, recharge: 5 },
   },
   standard: {
     kind: 'shield', name: 'Standard shield',

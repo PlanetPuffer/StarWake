@@ -25,12 +25,13 @@ export function createPrimary(id, level) {
   const st = statsFor(id, level);
   return {
     id, level, stats: st, ramp: 0, rampTarget: null,
-    shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id) },
+    shot: { period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id) },
   };
 }
 
 /**
- * The primary's shot this step — seconds between trigger pulls, damage per projectile, speed, life and pierce — written
+ * The primary's shot this step — seconds between trigger pulls, damage per projectile, the burn a second it leaves on
+ * what it hurts (the acid sprayer's, through the same damage multipliers; 0 for any other gun), speed, life and pierce — written
  * into `primary.shot` (nothing is allocated) and returned. The pulse blasters' level-1 numbers are the tuning
  * panel's guns and their levels scale from them, read live so the sliders apply mid-flight; the scatter gun and
  * rail driver run on their own numbers. `boost` (overdrive) multiplies fire rate and damage. `gun` is the ship's
@@ -46,6 +47,7 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
   const damageMul = (boost?.damageMul ?? 1) * gun.damage * focused(primary);
   const reach = gun.range * (rail ? gun.reach.rail : 1);
   shot.pierce = (st.pierce ?? 1) + (rail ? gun.rail.pierce : 0);
+  shot.burn = (st.burn ?? 0) * damageMul;
   if (primary.id === 'pulse') {
     const l1 = ITEMS.pulse.l1;
     shot.period = 1 / (st.rate * (tuning.fireRate / l1.rate) * rateMul);

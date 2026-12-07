@@ -20,8 +20,8 @@ import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { createPrimary, primaryShot } from '../src/sim/guns.js';
-import { kindOf, multiplier } from '../src/sim/matchups.js';
+import { SPRAY_BURN_KIND, createPrimary, primaryShot } from '../src/sim/guns.js';
+import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
@@ -154,6 +154,7 @@ export const LAST = 15;
 export const GEAR_FITS = Object.freeze({
   compact: [['beamcarbine', {}], ['pulse', { shield: 'refractor' }], ['beamcarbine', { shield: 'refractor' }]],
   hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
+  bloom: [['acidsprayer', {}], ['pulse', { secondary: 'sporepod' }], ['acidsprayer', { secondary: 'sporepod' }]], // the creature expansion, PR 5
 });
 /** The lowest rank that sells every side item among `ids` (items; the stock ones have no rank): side gear is bought by rank. */
 export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0));
@@ -290,8 +291,24 @@ const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 
  * and the model never counted it. A refractor's return is the field's bolts landing on it while the shield holds (its
  * share of the effective hull), turned back at their share and landing as bolts do. Its regen delay is not modelled:
  * the share is the shield's as if it were always up in that proportion.
+ * The Bloom's (the creature expansion, PR 5): the acid sprayer's droplets are a primary's damage per second, as any
+ * gun's; its burn adds its damage per second (`burn`, of SPRAY_BURN_KIND) on the one ship the stream is held on (the
+ * stream keeps it burning while on it; what it burns on after a kill is lost, and the other ships a sweep sets burning
+ * are not counted). A spore pod's cloud deals its `damage` a second for its `linger` to the ships inside it, of SPORES
+ * (acid on a shield, untyped below it, as the sim's sporeKind: an untyped hit takes no refit's kind multiplier): CATCHES
+ * for it is how many, on average over its linger (a fight's ships fly through it; a pack it bursts beside is in it at
+ * first, then scatters, and the puffs shrink as they fade), the model's own assumption, not the sim's (see the backlog).
  */
-export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
+export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6, sporepod: 0.5 });
+/**
+ * The model's name for the spore pod cloud's kind, which is no one kind (see matchups.js sporeKind): acid on a shield,
+ * untyped on every other layer. layerMul reads it; the pilot's refit kinds never touch it (none is the Bloom's).
+ */
+export const SPORES = 'spores';
+/** The kinds the second items' damage is modelled as, where it is not the item's own damageKind. */
+const SECOND_KINDS = Object.freeze({ sporepod: SPORES });
+/** `kind`'s multiplier on `layer` (see matchups.js multiplier), SPORES as the spore cloud deals it. */
+const layerMul = (kind, layer) => (kind === SPORES ? multiplier(sporeKind(layer === 'shield'), layer) : multiplier(kind, layer));
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts (a Reaver's and a Tether's too), a scavenger's spew and barbs. */
 const BOLT_ROLES = new Set(['dart', 'skimmer', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
@@ -394,12 +411,14 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
   const against = (k) => (k && cls ? capacity / multiplier(k, 'shield') + flesh / multiplier(k, 'creature') + bare / multiplier(k, cls) : hull);
   const sustained = (id) => {
     const st = secondaryStats(id, level, ship);
-    return ((st.damage * CATCHES[id]) / st.recharge) * ship.kinds[kindOf(id)];
+    return ((st.damage * (st.linger ?? 1) * CATCHES[id]) / st.recharge) * (kindOf(id) ? ship.kinds[kindOf(id)] : 1); // a spore pod's cloud, its damage a second over its linger
   };
+  const burn = primaryShot(gun, TUNING_DEFAULTS, null, ship).burn;
   return {
     side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, bare, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
-    extra: { kind: kindOf(secondary), dps: sustained(secondary) - sustained('seeker') },
+    burn: { kind: SPRAY_BURN_KIND, dps: burn * (SPRAY_BURN_KIND ? ship.kinds[SPRAY_BURN_KIND] : 1) },
+    extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), dps: sustained(secondary) - sustained('seeker'), own: sustained(secondary), seeker: sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     ability: ability && abilityOf(ability, level),
   };
@@ -492,7 +511,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
     size, dealt: perSlot * size, shots: waves.boltPerSlot / waves.perSlot, ordnance: waves.ordnancePerSlot / waves.perSlot,
     quarry: waves.quarryPerSlot / waves.perSlot, damage, bare: player.bare,
   });
-  const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
+  const extra = inKind(player.extra.kind, player.extra.own) - inKind(kindOf('seeker'), player.extra.seeker); // the second item's own kind, in place of the seeker's
+  const dps = gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
   const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
@@ -523,7 +543,7 @@ const buildOf = (role, side = null, host = null) => (host ? fusionStats(role, ho
 const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1) => {
   const { hull, shield, flesh, class: cls } = buildOf(role, side, host);
   const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
-  return (tough * (shield / (multiplier(kind, 'shield') * edge) + flesh / multiplier(kind, 'creature') + hull / multiplier(kind, cls))) / plated; // edge: your hits on a shield (the Bloom's, see sides.js)
+  return (tough * (shield / (layerMul(kind, 'shield') * edge) + flesh / layerMul(kind, 'creature') + hull / layerMul(kind, cls))) / plated; // edge: your hits on a shield (the Bloom's, see sides.js)
 };
 
 /**
@@ -729,7 +749,7 @@ function claimsOf(plan, raiders) {
 /** The work of the growth on one claim `c` against `kind`: HUSK_SHARE of the fusion it would rise as, creature-class flesh. */
 function huskSoak(c, kind) {
   const { hull, flesh } = fusionStats(c.role, c.host);
-  return (HUSK_SHARE * WAKE_HULL * (hull + flesh)) / multiplier(kind, 'creature');
+  return (HUSK_SHARE * WAKE_HULL * (hull + flesh)) / layerMul(kind, 'creature');
 }
 
 // measureWaves's sums over a sector's plans, each worked out once for the plans: a group's soak turns on the kind

@@ -36,7 +36,7 @@ test('each playable side has two items, the first at rank 2 and the second at ra
   assert.equal(ITEMS.acidsprayer.damageKind, 'acid');
   assert.equal(ITEMS.sporepod.kind, 'secondary');
   assert.equal(ITEMS.sporepod.use, 'click');
-  assert.equal(ITEMS.sporepod.damageKind, 'acid');
+  assert.equal(ITEMS.sporepod.damageKind, undefined, 'its cloud is acid on a shield, untyped on a hull (matchups.js sporeKind): no one kind');
   for (const id of SIDE_GEAR) assert.ok(PRICES.unlock[id] > 0, id);
   assert.equal(PRICES.unlock.acidsprayer, PRICES.unlock.beamcarbine, "the Bloom's primary at the navies' rank-2 price");
   assert.equal(PRICES.unlock.sporepod, PRICES.unlock.siegemortar, "the Bloom's second item at the navies' rank-4 price");

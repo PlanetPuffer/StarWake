@@ -104,8 +104,9 @@ test("a sprayer's burn is your fire: a ship it burns to death is your kill", () 
 });
 
 test('one burn a ship: a stronger burn is never cut short by a weaker one, and takes its place', () => {
-  const st = statsFor('acidsprayer', 1), spit = statsFor('acidspit', 1);
-  const sim = sprayer(1, { abilities: { bloom: { id: 'acidspit', level: 1 } } });
+  const st = statsFor('acidsprayer', 1), spit = statsFor('acidspit', 5);
+  assert.ok(spit.burn * (spit.burnTime - 0.6) > st.burn * st.burnTime, "a fresh spit's burn has more to deal than the spray's");
+  const sim = sprayer(1, { abilities: { bloom: { id: 'acidspit', level: 5 } } });
   const e = sitting(sim, 'dart', 120, 0, { hull: 5000 });
   run(sim, 3 * DT, (i) => controls(sim, { ability: i === 1 })); // the spit's gout and its burn
   assert.deepEqual([e.burn?.dps, e.burn?.kind], [spit.burn, 'acid'], "the spit's");
@@ -139,17 +140,26 @@ test('with nothing in its way a spore pod bursts at the end of its flight: its r
   assert.ok(burst && Math.abs(burst.pos.distanceTo(fired.pos) - (st.range + carried)) < 20, `burst ${burst?.pos.distanceTo(fired.pos).toFixed(0)} out`);
 });
 
-test('its cloud eats at every enemy inside for its linger, shields first and harder, as your acid; then it is gone', () => {
+test('its cloud eats at every enemy inside for its linger: a shield as acid does (your edge on it), any hull alike; then it is gone', () => {
   const sim = podded();
   const st = statsFor('sporepod', 1);
   sim.ship.shieldEdge = BLOOM_EDGE;
-  const shielded = sitting(sim, 'dart', 300, 0, { shield: 1000 }), bare = sitting(sim, 'strafer', 300, 12);
+  const shielded = sitting(sim, 'dart', 300, 0, { shield: 1000 }), armoured = sitting(sim, 'gunboat', 300, 14);
   const outside = sitting(sim, 'dart', 300, 400);
-  run(sim, st.linger + 3, (i) => holding(sim, [shielded, bare, outside], { secondary: i === 2 })());
-  assert.equal(shielded.dmg.hull, 1000, 'its shield takes it');
-  assert.ok(1000 - shielded.dmg.shield > (1000 - bare.dmg.hull) * multiplier('acid', 'shield'), 'a shield is eaten harder than a hull, and your edge on it');
-  assert.ok(1000 - bare.dmg.hull > st.damage, 'it hung and ate for more than a second');
-  assert.ok(1000 - bare.dmg.hull <= st.damage * st.linger * multiplier('acid', bare.class) + 1e-6, 'no more than its linger');
+  assert.equal(armoured.class, 'armoured');
+  const held = holding(sim, [shielded, armoured, outside]);
+  run(sim, 3 * DT, (i) => ({ ...held(), secondary: i === 1 }));
+  while (sim.spores.activeCount === 0 && sim.time < 5) run(sim, DT, held);
+  const eaten = () => [1000 - shielded.dmg.shield, 1000 - armoured.dmg.hull];
+  const [s0, h0] = eaten();
+  run(sim, 0.5, held);
+  const [s1, h1] = eaten();
+  const close = (a, b, what) => assert.ok(Math.abs(a - b) < 0.05 * b, `${what}: ${a.toFixed(2)} against ${b.toFixed(2)}`);
+  close(s1 - s0, st.damage * 0.5 * multiplier('acid', 'shield') * BLOOM_EDGE, 'a shield eaten as acid eats it');
+  close(h1 - h0, st.damage * 0.5, 'an armoured hull eaten in full: no class resists it');
+  run(sim, st.linger + 1, held);
+  assert.equal(shielded.dmg.hull, 1000, 'the shield took it all');
+  assert.ok(1000 - armoured.dmg.hull <= st.damage * st.linger + 1e-6, 'no more than its linger');
   assert.equal(outside.dmg.hull, 1000, 'nothing outside it');
   assert.equal(sim.spores.activeCount, 0, 'gone');
 });
