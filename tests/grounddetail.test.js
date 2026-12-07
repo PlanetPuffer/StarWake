@@ -192,3 +192,65 @@ test("the streets shader reads as many plots as a city can have: a city of the m
   const used = detailUniforms(sim.terrain, sim.landmark).uPlots.value.filter((v) => v.z > 0).length;
   assert.equal(used, PLOTS, `a city of the most districts has ${used} plots for PLOTS ${PLOTS}`);
 });
+
+// The vein term of the shader (groundDetail's crust, at near range where a pixel covers far less than a vein), in JS:
+// dhash and dnoise as the GLSL has them, the band round the noise's middle, and the broad gaps' fade.
+const fract = (x) => x - Math.floor(x);
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const dhash = (x, y, z) => {
+  [x, y, z] = [x, y, z].map((v) => fract(v * 0.3183099 + 0.1) * 17);
+  return fract(x * y * z * (x + y + z));
+};
+const dnoise = (x, y, z) => {
+  const i = [Math.floor(x), Math.floor(y), Math.floor(z)], f = [x - i[0], y - i[1], z - i[2]].map((t) => t * t * (3 - 2 * t));
+  const h = (a, b, c) => dhash(i[0] + a, i[1] + b, i[2] + c), mix = (a, b, t) => a + (b - a) * t;
+  return mix(mix(mix(h(0, 0, 0), h(1, 0, 0), f[0]), mix(h(0, 1, 0), h(1, 1, 0), f[0]), f[1]),
+    mix(mix(h(0, 0, 1), h(1, 0, 1), f[0]), mix(h(0, 1, 1), h(1, 1, 1), f[0]), f[1]), f[2]);
+};
+const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** Over a stretch of rolling ground: the share the veins cover, and the light they add on average and at a vein's heart, at the breath's peak. */
+function veins(crust) {
+  const n = 120000, broad = crust.scale * 5;
+  let cover = 0;
+  for (let k = 0; k < n; k++) {
+    const x = (k % 400) * 4.47 + 0.31, z = Math.floor(k / 400) * 4.47 + 0.17, y = 64 + 20 * Math.sin(x * 0.01);
+    let crack = 1 - smooth(0, crust.width, Math.abs(dnoise(x / crust.scale, y / crust.scale, z / crust.scale) - 0.5));
+    if (crust.gaps) crack *= smooth(crust.gaps - 0.1, crust.gaps + 0.1, dnoise(x / broad + 7.3, y / broad + 7.3, z / broad + 7.3));
+    cover += crack / n;
+  }
+  const peak = crust.glow * (1 + crust.pulse) * luminance(crust.color);
+  return { cover, light: cover * peak, peak };
+}
+
+test("lava's cracks are as they were: the alien world's look fix leaves the shared crust untouched for lava", () => {
+  assert.deepEqual(GROUND_DETAIL.lava.crust, { scale: 18, width: 0.06, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 });
+  const lava = detailUniforms(createTerrain(planSurface(5, 'lava')));
+  assert.equal(lava.uCrustGaps.value, 0, "lava's cracks thin out in gaps");
+  assert.equal(lava.uCrustPulse.value, 0);
+});
+
+test("an alien world's veins are faint lines through its ground, not a glowing mesh over it (the descent spec's look fix)", async () => {
+  const { BLOOM_THRESHOLD } = await import('../src/render/renderer.js');
+  const was = veins({ scale: 34, width: 0.035, glow: 1.3, color: [0.22, 1, 0.82], pulse: 0.35 }); // as first built
+  const now = veins(GROUND_DETAIL.alien.crust);
+  assert.equal(GROUND_DETAIL.alien.crust.pulse, 0.35, 'the slow breath is kept');
+  assert.ok(now.cover < was.cover * 0.4, `the veins cover ${(now.cover * 100).toFixed(1)}% of the ground (was ${(was.cover * 100).toFixed(1)}%)`);
+  assert.ok(now.light < was.light * 0.15, `the veins add ${now.light.toFixed(4)} light on average (was ${was.light.toFixed(4)})`);
+  assert.ok(now.peak < BLOOM_THRESHOLD * 0.6, `a vein's heart at its brightest (${now.peak.toFixed(2)}) comes near the bloom threshold (${BLOOM_THRESHOLD})`);
+  assert.ok(now.peak > 0.2 && now.cover > 0.005, 'the veins are gone, not faint');
+  assert.ok(GROUND_DETAIL.alien.crust.gaps > 0, 'the veins net all the ground');
+  const alien = detailUniforms(createTerrain(planSurface(5, 'alien')));
+  assert.equal(alien.uCrustGaps.value, GROUND_DETAIL.alien.crust.gaps);
+});
+
+test("the veins' gaps are worked out only on ground that has them, as the JS mirror above has them", () => {
+  const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'lava')));
+  const shader = lambertShader();
+  material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /uniform float uCrustGaps;/);
+  const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
+  const gaps = body.indexOf('smoothstep(uCrustGaps - 0.1, uCrustGaps + 0.1, dnoise(p / (uCrust.x * 5.0) + 7.3))');
+  assert.ok(gaps > 0, "the gaps' fade is not the one measured above");
+  const gate = body.lastIndexOf('if (uCrustGaps > 0.0)', gaps);
+  assert.ok(gate > 0 && !body.slice(gate, gaps).includes('}'), 'the gaps noise runs where the ground has no gaps');
+});

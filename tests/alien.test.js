@@ -32,6 +32,21 @@ test('its ground is living land with no liquid, defined everywhere', () => {
   }
 });
 
+test("an alien world's skies are a dusky violet or deep green, not grey: its fog (the horizon's colour) is the Bloom's", async () => {
+  const { Color } = await import('three');
+  const hsl = (hex) => new Color(hex).getHSL({}, 'srgb'); // as the palette is written, before the sky dims it
+  const skies = new Map();
+  for (let seed = 1; seed <= 60; seed++) { const { sky } = planSurface(seed, 'alien'); skies.set(`${sky.zenith},${sky.horizon}`, sky); }
+  assert.equal(skies.size, 3, 'the draw from the seed changed');
+  const tinted = (h) => (h >= 250 / 360 && h <= 300 / 360) || (h >= 110 / 360 && h <= 170 / 360); // violet or green
+  for (const { zenith, horizon } of skies.values()) {
+    const z = hsl(zenith), h = hsl(horizon), name = horizon.toString(16);
+    assert.ok(h.s >= 0.25, `horizon ${name} is grey (saturation ${h.s.toFixed(2)})`);
+    assert.ok(tinted(h.h) && tinted(z.h), `sky ${zenith.toString(16)} / ${name} is neither violet nor green`);
+    assert.ok(z.l < h.l, 'the zenith is not the darker');
+  }
+});
+
 test('the alien world is found where the Bloom is alone (see bloomspace.test.js), and the Bloom holds space from the first sector a planet may be', () => {
   assert.equal(BLOOM_FROM, PLANET_FROM);
   for (let seed = 1; seed <= 400; seed++) {

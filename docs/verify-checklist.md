@@ -271,6 +271,14 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
       the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.
+- **The alien world's look fix (Bloom descent spec PR 1).** Seen in a browser by Claude at High quality (screenshots
+  in `docs/mockups/alien-look/`), but only as stills in a hidden pane, so not in motion. Launch, I, then L until the
+  alien surface (sector 1: rocky, ice, desert, lava, ocean, alien):
+  - [ ] The veins in motion: thin aqua lines in stretches, breathing slowly; do they read as faint at their peak, and
+        do the far ones settle into a soft haze rather than shimmer?
+  - [ ] The three skies (the seed picks one: violet, deep green, green over violet): dusky, not garish? The thinner
+        haze: do the stalk groves read at distance, and does the fog's far edge stay soft (it now starts at 800)?
+  - [ ] The frame rate on the alien world at High and Low against lava's (one more noise per ground pixel there only).
 - [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).
 - [ ] The rider (Shift+E, a gunboat beyond it): its look (claws, veins, lime light) and its slow throb while it holds
       a ship; the gunboat going limp, turning on you, and overgrown after 15 s (the refit); shooting the rider off.

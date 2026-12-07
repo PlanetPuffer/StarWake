@@ -1,7 +1,7 @@
 // The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
 // steep faces, sand ripples across the wind, snow on high level ground, a wet shore with shallows and foam at the sea,
-// glowing cracks near lava (and an alien world's veins, glowing all over its ground), a city's streets, and an
-// overgrowth region's green (moss on the level, vines up the faces).
+// glowing cracks near lava (and an alien world's faint veins, running in stretches through its ground), a city's
+// streets, and an overgrowth region's green (moss on the level, vines up the faces).
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
@@ -14,9 +14,10 @@ import { GROWTH } from '../gen/overlays.js';
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
  * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
  * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow, its light's colour, how far over
- * the liquid it lasts (null: everywhere), how much it pulses), streets (the block they
- * run round and their width: asphalt centred on every multiple of the block, a dashed line down the middle), growth
- * (the green an overgrowth region turns the ground and the props on it, and how far).
+ * the liquid it lasts (null: everywhere), how much it pulses, and optionally its gaps: the level of a broad noise
+ * below which the cracks thin out to nothing, so they run in stretches rather than netting all the ground), streets
+ * (the block they run round and their width: asphalt centred on every multiple of the block, a dashed line down the
+ * middle), growth (the green an overgrowth region turns the ground and the props on it, and how far).
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
@@ -50,11 +51,12 @@ export const GROUND_DETAIL = Object.freeze({
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null, streets: { block: CITY_BLOCK, width: AVENUE },
     growth: null,
   },
-  // Living ground: soft folds on its faces, and glowing aqua veins through all of it, the growths on it among them.
+  // Living ground: soft folds on its faces, and faint aqua veins running through it in stretches, the growths on it
+  // among them: thin lines that breathe slowly, an accent on the violet and green, never bright enough to bloom.
   alien: {
     grain: 0.2, patch: { scale: 130, shade: [1.12, 0.85, 1.1], strength: 0.8 },
     strata: { spacing: 9, contrast: 0.18 }, ripples: null, snow: null, shore: null, sea: null,
-    crust: { scale: 34, width: 0.035, glow: 1.3, color: [0.22, 1, 0.82], reach: null, pulse: 0.35 }, streets: null,
+    crust: { scale: 56, width: 0.015, glow: 0.35, color: [0.22, 1, 0.82], reach: null, pulse: 0.35, gaps: 0.5 }, streets: null,
     growth: null,
   },
 });
@@ -90,6 +92,7 @@ export function detailUniforms(terrain, landmark) {
     // The cracks' light: its colour, and how far over the liquid it fades out by (a reach of null lasts everywhere).
     uCrustLight: { value: new THREE.Vector4(...(crust?.color ?? [0, 0, 0]), crust ? crust.reach ?? CRUST_EVERYWHERE : 0) },
     uCrustPulse: { value: crust?.pulse ?? 0 },
+    uCrustGaps: { value: crust?.gaps ?? 0 },
     uSea: { value: new THREE.Vector4(plan.liquid?.level ?? 0, sea ? sea.depth : 1, sea ? sea.foam : 0, 0) },
     uStreet: { value: new THREE.Vector3(streets?.block ?? 1, streets?.width ?? 0, streets ? 1 : 0) },
     uPlots: { value: Array.from({ length: PLOTS }, (_, k) => new THREE.Vector3(...(plots[k] ?? [0, 0, 0]))) },
@@ -128,6 +131,7 @@ uniform vec3 uShore;
 uniform vec4 uCrust;
 uniform vec4 uCrustLight;
 uniform float uCrustPulse;
+uniform float uCrustGaps;
 uniform vec4 uSea;
 uniform vec3 uSeaShallow;
 uniform vec3 uSeaDeep;
@@ -208,6 +212,9 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     // pixel and dims to match, so far cracks blur into a soft glow instead of flickering dots.
     float width = max(uCrust.y, footprint / uCrust.x);
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
+    // Where the ground has gaps, the cracks thin out to nothing over the low stretches of a broad noise (five cracks'
+    // scales across), so they run as lines through the ground (only there is that noise worked out: lava's do not).
+    if (uCrustGaps > 0.0) crack *= smoothstep(uCrustGaps - 0.1, uCrustGaps + 0.1, dnoise(p / (uCrust.x * 5.0) + 7.3));
     col = mix(col, col * 0.4, crack);
     // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses (only
     // there is the breath's noise worked out: lava's cracks do not pulse).

@@ -135,3 +135,18 @@ test('a surface with ruins draws them once, in the ground material, every piece 
   world.dispose();
   assert.ok(disposed, 'the ruins outlive the surface');
 });
+
+test("an alien world's fog is thinner, so its stalk groves show at distance; it still closes where the chunks end, and no other ground's fog moves", async () => {
+  const { BIOMES } = await import('../src/gen/terrain.js');
+  for (const biome of BIOMES) {
+    const sim = surfaceSim(biome), scene = new THREE.Scene();
+    const world = createSurfaceWorld(sim, new THREE.Group(), scene);
+    const { near, far } = scene.fog;
+    assert.equal(far, SURFACE.fog[1], `${biome}'s fog ends past the chunks it streams`);
+    if (biome === 'alien') assert.ok(near >= SURFACE.fog[0] + 250, `the alien fog starts at ${near}`);
+    else assert.equal(near, SURFACE.fog[0], biome);
+    // Thinner: at 1000 off, the halfway of today's fog, well under half as fogged.
+    if (biome === 'alien') assert.ok((1000 - near) / (far - near) < 0.35, 'the groves at 1000 off are still mostly fog');
+    world.dispose();
+  }
+});
