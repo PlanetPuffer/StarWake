@@ -1,6 +1,8 @@
-// The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) switches
-// the side you fly for and sells ships, upgrades, items, consumables and slots, with the viewed ship turning beside
-// the cards: the one you fly, or another picked by its name, whose own upgrades and slots the shop then sells.
+// The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Its foot carries the side
+// you fly for (its swatches, your title and standing) and, between runs, Switch side: a dialog over the dock with each
+// side's card. Shop (amber) sells ships, upgrades, items, consumables and slots by category, one at a time from a rail
+// (your side's gear and abilities only: see hangar.js shopCategories), as rows; the row chosen is told in the pane under
+// the viewed ship turning: the one you fly, or another chosen in Ships, whose own upgrades and slots the shop then sells.
 // Loadout (cyan) draws your ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
 // (fixed from the pause screen, open aboard your capital), and the chosen slot's cards and numbers under those. Mid-run
 // it is the run's ship and the run's own loadouts, never the saved ones.
@@ -20,16 +22,16 @@ import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { addCounts, addSideCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
-import { ENCOUNTER_PAGES, entrySide } from '../sim/encounterpages.js';
+import { entrySide, pageOf } from '../sim/encounterpages.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
-import { hangarSections } from './hangar.js';
-import { SLOTTED, consumableSlots, loadoutRows, pickLoadout } from './loadout.js';
+import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
+import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
-  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterPageTabs, focusKey, foundLine, paneCaption,
-  masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, titleLine, variantBar, viewAfter,
+  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
+  masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 import { dossier, pilotTiles, rosterTiles } from './pilotsmodel.js';
@@ -167,7 +169,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
-  let cards = new Map(); // the shop's cards by key, as last drawn
+  let cards = new Map(); // the shop's cards by key, as last drawn (every category's, so the pane's button finds its card)
+  let shopCat = null;    // the Shop's category shown (see hangar.js shopCategories); null: the first
+  let shopPick = null;   // the key of the Shop row chosen (`rank:<n>` a rank on the track), told in the pane; null: the category's first
+  let switching = false; // the Switch side dialog is open
+  let track = null;      // your side's rank track as last drawn (see hangar.js rankTrack), for the pane to tell a rank
+  let refocus = null;    // a selector to focus after the next redraw, where the button pressed is gone (a side chosen, the Shop link)
+  let shopCats = null;   // the Shop's categories as this redraw has them (see hangar.js shopCategories)
   let preview = null;    // made on first open, so there is a WebGL context only once the dock is used
   let shownKey = '';     // what the preview shows, so a redraw that changes nothing rebuilds nothing
   let look = null;       // { plan, palette } of the ship as it launches
@@ -197,6 +205,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   const pane = el('div', 'dock-pane', main);
   const stage = el('div', 'dock-stage', pane); // the preview's box on the Shop and Encounters tabs
   const caption = el('div', 'dock-pane-caption', pane);
+  const detailBox = el('div', 'shop-detail', pane); // Shop: the row chosen, told in full with the button that buys it
+  detailBox.id = 'shop-detail';
   const bar = el('div', 'enc-bar', pane);       // Encounters: the arrows, and the variant shown between them
   const arrow = (text, dir, label) => {
     const b = button(bar, 'enc-step', text, { act: 'variant', dir });
@@ -213,6 +223,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   const sheetBox = el('div', 'dock-sheet', pane); // Shop: the viewed ship's sheet and mastery, under it
   let paneSheet = null; // the sheet drawn there (see dockmodel.js shipSheet), for lightSheet
   const foot = el('div', 'dock-foot', box);
+  const dialog = el('div', 'side-dialog', box); // Switch side: every side's card over the dock
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-label', 'Switch side');
+  dialog.hidden = true;
   const sizes = new ResizeObserver(() => fit());
 
   /** What this tab's preview can't show and why, or null when it can. */
@@ -242,12 +257,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawFoot() {
     foot.replaceChildren();
     const wallet = el('div', 'dock-wallet', foot);
-    const title = titleLine(progress);
-    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)], ...(title ? [['Rank', title]] : [])]) {
+    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)]]) {
       const item = el('span', 'dock-stat', wallet);
       el('span', 'dock-stat-label', item, label);
       el('span', 'dock-stat-value', item, value);
     }
+    drawSide(wallet); // your side and title, where the rank was
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
       el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters, mastery, your side and standing are kept.');
@@ -300,8 +315,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   /** The Shop pane's ship sheet and mastery panel, for the viewed ship, under the turning ship. */
   function drawPaneSheet() {
     sheetBox.replaceChildren();
-    sheetBox.hidden = tab !== 'shop';
-    paneSheet = tab === 'shop' ? shipSheet(progress, viewed) : null;
+    const shown = tab === 'shop' && (shopCat === 'ships' || shopCat === 'upgrades'); // the ship's own numbers, where they are what is sold
+    sheetBox.hidden = !shown;
+    paneSheet = shown ? shipSheet(progress, viewed) : null;
     if (!paneSheet) return;
     drawSheet(sheetBox, paneSheet, false);
     drawMastery(sheetBox, masteryPanel(progress, viewed), viewed, 'pane');
@@ -342,55 +358,160 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     }
   }
 
-  function drawShop() {
-    cards = new Map();
-    const band = el('div', 'dock-band shop-band', body); // a narrow window's sheet and mastery, the pane being short
-    drawSheet(band, shipSheet(progress, viewed), true);
-    drawMastery(band, masteryPanel(progress, viewed), viewed, 'band');
-    for (const section of hangarSections(progress, viewed)) {
-      const sectionEl = el('section', 'dock-section', body);
-      el('h3', null, sectionEl, section.title);
-      const grid = el('div', 'dock-cards', sectionEl);
-      for (const c of section.cards) {
-        cards.set(c.key, c);
-        const cardEl = el('div', 'hcard', grid);
-        if (c.key.startsWith('track:')) cardEl.dataset.track = c.key.slice('track:'.length); // its hover lights the sheet
-        cardEl.classList.toggle('owned', c.owned);
-        cardEl.classList.toggle('chosen', c.chosen);
-        const top = el('div', 'card-top', cardEl); // the price up front, on the button that pays it
-        if (c.viewed === undefined) el('span', 'card-name', top, c.name);
-        else { // a ship's name views it
-          cardEl.classList.toggle('viewed', c.viewed);
-          button(top, 'card-name hcard-view', c.name, { act: 'view', ship: c.key.slice('ship:'.length) }, { pressed: c.viewed })
-            .setAttribute('aria-label', `View the ${c.name}`);
-        }
-        const b = button(top, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
-        b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
-        if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
-        if (c.held !== undefined) el('span', 'card-level', cardEl, `Held: ${c.held}`);
-        if (c.standing) el('span', 'card-level', cardEl, c.standing);
-        el('span', 'card-blurb', cardEl, c.blurb);
-        if (c.effect) el('span', 'card-effect', cardEl, c.effect);
-        if (c.war) el('span', 'card-effect card-war', cardEl, c.war);
-        if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
-        if (c.ranks) drawLadder(cardEl, c.ranks);
-      }
+  /** The foot's side: its swatches, name, your title and standing toward the next rank; Switch side between runs. */
+  function drawSide(parent) {
+    const sideBox = el('div', 'dock-side', parent);
+    const b = sideBadge(progress);
+    const tag = el('div', 'dock-side-tag', sideBox);
+    if (b) {
+      const sw = el('span', 'dock-side-swatches', tag);
+      for (const c of b.swatches) el('span', 'dock-swatch', sw).style.background = c;
+      el('span', 'dock-side-name', tag, b.name);
+      el('span', 'dock-side-rank', tag, `${b.title} · ${b.points} standing${b.next ? ` · ${b.next}` : ''}`);
+    } else el('span', 'dock-side-name', tag, 'No side yet');
+    if (!midRun) {
+      const sw = button(sideBox, 'dock-switch', b ? 'Switch side' : 'Choose a side', { act: 'switch' });
+      sw.setAttribute('aria-haspopup', 'dialog');
+      sw.setAttribute('aria-expanded', String(switching));
     }
   }
 
-  /**
-   * A side card's ladder (see hangar.js ladderOf): a row a rank, its title and threshold, its perk (a part still to
-   * come says what with) and what it unlocks; the ranks earned marked.
-   */
-  function drawLadder(cardEl, ranks) {
-    const list = el('ol', 'side-ranks', cardEl);
-    for (const r of ranks) {
-      const row = el('li', 'rank-row', list);
-      row.classList.toggle('earned', r.earned);
-      el('span', 'rank-title', row, `${r.title} · ${r.at}`);
-      for (const p of r.perks) el('span', p.coming ? 'rank-perk coming' : 'rank-perk', row, p.coming ? `${p.text} Coming with ${p.coming}.` : p.text);
-      if (r.unlocks.length) el('span', 'rank-unlocks', row, `Unlocks ${r.unlocks.join(', ')}`);
+  /** The Switch side dialog: each side's card (see hangar.js switchCards), the one you fly for marked, and Close. */
+  function drawDialog() {
+    dialog.hidden = !switching;
+    dialog.replaceChildren();
+    for (const part of [head, main, foot]) { // the dock behind the dialog takes no focus and no clicks while it is open
+      if (switching) part.setAttribute('inert', '');
+      else part.removeAttribute('inert');
     }
+    if (!switching) return;
+    const inner = el('div', 'side-dialog-box', dialog);
+    const top = el('div', 'side-dialog-head', inner);
+    el('h3', null, top, 'Switch side');
+    button(top, 'side-dialog-close', 'Close', { act: 'switch-close' });
+    el('p', 'side-dialog-note', inner, 'Free between runs. Everything you own is shared; each side keeps its own standing and ranks.');
+    const grid = el('div', 'side-dialog-cards', inner);
+    for (const c of switchCards(progress)) {
+      const card = el('div', 'hcard switch-card owned', grid); // every side is open to you: none dimmed
+      card.classList.toggle('chosen', c.chosen);
+      el('span', 'card-name', card, c.name);
+      el('span', 'card-blurb', card, c.blurb);
+      el('span', 'card-effect', card, c.effect);
+      el('span', 'card-level', card, c.standing);
+      if (c.war) el('span', 'card-effect card-war', card, c.war);
+      const b = button(card, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
+      b.disabled = c.action === null;
+    }
+  }
+
+  /** The Shop's category shown: the one chosen, else the first. */
+  const categoryOf = (cats) => cats.find((c) => c.id === shopCat) ?? cats[0];
+
+  /**
+   * The Shop: the rail of categories (see hangar.js shopCategories) and the one shown, as rows: a row an item, its
+   * name and a line on it (its effect, else its blurb) on the button that chooses it, its level as pips, and the button
+   * that buys it. On your side's, the rank track first. A narrow window's ship sheet as a band, the pane being short.
+   */
+  function drawShop() {
+    const cats = shopCats;
+    const cat = categoryOf(cats);
+    shopCat = cat.id;
+    cards = new Map(cats.flatMap((c) => c.sections.flatMap((s) => s.cards.map((x) => [x.key, x]))));
+    const rankPicked = cat.id === 'side' && /^rank:\d+$/.test(shopPick ?? '');
+    if (cat.id === 'ships') shopPick = `ship:${viewed}`; // the ship row told is always the ship viewed (its sheet, its upgrades)
+    else if (!rankPicked && !cat.sections.some((s) => s.cards.some((x) => x.key === shopPick))) shopPick = cat.sections[0]?.cards[0]?.key ?? null;
+    const shop = el('div', 'shop', body);
+    const rail = el('nav', 'shop-rail', shop);
+    rail.setAttribute('aria-label', 'Shop categories');
+    let group = null;
+    for (const c of cats) {
+      if (c.group !== group) el('h4', 'shop-group', rail, (group = c.group));
+      const b = button(rail, 'shop-cat', '', { act: 'cat', cat: c.id }, { pressed: c.id === cat.id });
+      el('span', 'shop-cat-name', b, c.title);
+      el('span', 'shop-cat-count', b, String(c.count));
+    }
+    const list = el('div', 'shop-list', shop);
+    if (cat.id === 'ships' || cat.id === 'upgrades') {
+      const band = el('div', 'dock-band shop-band', list); // a narrow window's sheet and mastery, the pane being short
+      drawSheet(band, shipSheet(progress, viewed), true);
+      drawMastery(band, masteryPanel(progress, viewed), viewed, 'band');
+    }
+    if (cat.id === 'side') drawTrack(list, rankTrack(progress));
+    for (const section of cat.sections) {
+      const sectionEl = el('section', 'dock-section', list);
+      el('h3', null, sectionEl, section.title);
+      const rows = el('div', 'shop-rows', sectionEl);
+      for (const c of section.cards) drawRow(rows, c);
+    }
+  }
+
+  /** A Shop row for card `c`: the button that chooses it (its name and a line on it), its level, the button that buys it. */
+  function drawRow(rows, c) {
+    const row = el('div', 'shop-row', rows);
+    if (c.key.startsWith('track:')) row.dataset.track = c.key.slice('track:'.length); // its hover lights the sheet
+    row.classList.toggle('owned', c.owned);
+    row.classList.toggle('chosen', c.chosen);
+    row.classList.toggle('picked', c.key === shopPick);
+    const pick = button(row, 'shop-pick', '', { act: 'card', pick: c.key }, { pressed: c.key === shopPick });
+    pick.setAttribute('aria-controls', detailBox.id);
+    el('span', 'card-name', pick, c.name);
+    el('span', 'shop-row-line', pick, c.effect ?? c.blurb);
+    const lv = el('span', 'shop-row-level', row); // an owned item's level as pips; a locked one's button says so
+    if (c.maxLevel !== null && c.level !== null && c.owned) {
+      lv.setAttribute('aria-label', `Level ${c.level} of ${c.maxLevel}`);
+      for (let i = 1; i <= c.maxLevel; i++) el('i', i <= c.level ? 'pip on' : 'pip', lv);
+    } else if (c.held !== undefined) lv.textContent = `Held ${c.held}`;
+    const b = button(row, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
+    b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
+  }
+
+  /**
+   * Your side's rank track: a dot a rank, the earned ones filled, each a button that tells its rank in the pane (its
+   * perks and what it unlocks), and the next named with what it unlocks.
+   */
+  function drawTrack(parent, t) {
+    if (!t) return;
+    track = t;
+    const box = el('div', 'rank-track', parent);
+    const next = t.next ? `Next: ${t.next.title} at ${t.next.at}${t.next.unlocks.length ? ` · unlocks ${t.next.unlocks.join(', ')}` : ''}` : 'Every rank earned';
+    el('span', 'rank-track-next', box, next);
+    const dots = el('div', 'rank-track-dots', box);
+    for (const r of t.ranks) {
+      const key = `rank:${r.rank}`;
+      const dot = button(dots, r.earned ? 'rank-dot earned' : 'rank-dot', '', { act: 'card', pick: key }, { pressed: shopPick === key });
+      dot.setAttribute('aria-label', `${r.title} at ${r.at}${r.earned ? ', earned' : ''}`);
+      dot.setAttribute('aria-controls', detailBox.id);
+      el('span', 'rank-dot-label', dot, `${r.title} ${r.at}`);
+    }
+  }
+
+  /** The pane's detail for rank `r` of the track: its title and standing, earned or not, its perks and its unlocks. */
+  function drawRankDetail(r) {
+    el('h3', 'shop-detail-name', detailBox, `${r.title} · ${r.at} standing`);
+    el('span', 'card-level', detailBox, r.earned ? 'Earned' : 'Not yet');
+    for (const p of r.perks) el('p', 'card-blurb', detailBox, p.coming ? `${p.text} Coming with ${p.coming}.` : p.text);
+    if (r.unlocks.length) el('span', 'card-effect', detailBox, `Unlocks ${r.unlocks.join(', ')}`);
+  }
+
+  /** The Shop pane's detail: the row chosen in full (its level, what it is, its effect, matchup and war line) and its button. */
+  function drawDetail() {
+    detailBox.replaceChildren();
+    detailBox.hidden = tab !== 'shop';
+    const rank = tab === 'shop' && track && /^rank:\d+$/.test(shopPick ?? '') ? track.ranks.find((r) => `rank:${r.rank}` === shopPick) : null;
+    if (rank) {
+      drawRankDetail(rank);
+      return;
+    }
+    const c = tab === 'shop' ? cards.get(shopPick) : null;
+    if (!c) return;
+    el('h3', 'shop-detail-name', detailBox, c.name);
+    if (c.maxLevel !== null) el('span', 'card-level', detailBox, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
+    if (c.held !== undefined) el('span', 'card-level', detailBox, `Held: ${c.held}`);
+    el('p', 'card-blurb', detailBox, c.blurb);
+    if (c.effect) el('span', 'card-effect', detailBox, c.effect);
+    if (c.matchup) el('span', 'card-matchup', detailBox, c.matchup);
+    const b = button(detailBox, 'hcard-buy shop-detail-buy', c.label, { act: c.action ?? 'none', key: c.key, at: 'detail' });
+    b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
   }
 
   /**
@@ -451,33 +572,56 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /** The chosen slot: a card per owned item (one already in another open slot of the group is disabled), and the numbers of the one picked. */
-  function drawSlot(row) {
+  /** The Shop category that sells what fits `group` (see hangar.js shopCategories). */
+  const SHOP_FOR = { primary: 'weapons', secondary: 'weapons', shield: 'defence', module: 'defence', ability: 'side', consumable: 'consumables' };
+
+  /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
+  function drawShopLink(parent, group) {
+    if (midRun) return; // the Shop is closed mid-run
+    if (!shopCategories(progress, viewed).some((c) => c.id === SHOP_FOR[group])) return; // a side with no gear yet has no category for its ability
+    button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
+  }
+
+  /**
+   * The chosen slot `row`, in the side column: a choice per item you own that fits it, each with its level, what it is
+   * (or the slot it is in already, disabled), its matchup and its numbers on your ship, the fitted one marked; Empty
+   * where the slot may be; and the way to the Shop.
+   */
+  function drawSlot(parent, row) {
     const { group, slot } = row;
     const g = SLOT_GROUPS[group];
     const [list, count] = SLOTTED[group] ?? [];
     const others = list ? draft[list].slice(0, draft[count]) : [];
-    const sectionEl = el('section', 'dock-section', body);
+    const sectionEl = el('section', 'dock-section', parent);
     el('h3', null, sectionEl, g.title(slot));
-    const grid = el('div', 'dock-cards', sectionEl);
+    const listEl = el('div', 'choices', sectionEl);
+    const ship = shipStats(progress, flown);
     for (const id of ownedIds(progress, group)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
-      const card = button(grid, 'card', '', { act: 'pick', group, slot: String(slot), id }, { pressed: row.id === id, disabled: elsewhere >= 0 });
-      el('span', 'card-name', card, ITEMS[id].name);
-      el('span', 'card-level', card, `Level ${progress.items[id]}`);
-      el('span', 'card-blurb', card, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
+      const fitted = row.id === id;
+      const level = progress.items[id];
+      const choice = button(listEl, 'choice', '', { act: 'pick', group, slot: String(slot), id }, { pressed: fitted, disabled: elsewhere >= 0 });
+      choice.setAttribute('aria-label', `${ITEMS[id].name}, level ${level}${fitted ? ', fitted' : ''}`); // short; its numbers describe it
+      const top = el('span', 'choice-top', choice);
+      el('span', 'card-name', top, ITEMS[id].name);
+      el('span', fitted ? 'choice-fitted' : 'card-level', top, fitted ? `Fitted · Level ${level}` : `Level ${level}`);
+      el('span', 'card-blurb', choice, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
       const line = matchupLine(kindOf(id));
-      if (line) el('span', 'card-matchup', card, line);
+      if (line) el('span', 'card-matchup', choice, line);
+      const stats = el('span', 'choice-stats', choice);
+      stats.id = `choice-${group}-${slot}-${id}`;
+      choice.setAttribute('aria-describedby', stats.id);
+      for (const [label, text] of itemRow(group, slot, { id, level }, tuning, ship).stats) {
+        const stat = el('span', 'choice-stat', stats);
+        el('span', 'choice-stat-label', stat, label);
+        el('span', 'choice-stat-value', stat, text);
+      }
     }
     if (g.emptyFrom !== undefined && slot >= g.emptyFrom) { // a slotted group's later slots, and the ability's
-      const empty = button(grid, 'card card-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
+      const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
       el('span', 'card-name', empty, 'Empty');
     }
-    if (!row.id) return;
-    const stats = el('dl', 'dock-stats', sectionEl);
-    for (const [label, text] of row.stats) {
-      el('dt', null, stats, label);
-      el('dd', null, stats, text);
-    }
+    drawShopLink(sectionEl, group);
   }
 
   /** A layer-by-layer list of what each kind of damage does to it: green for strong, red for weak. */
@@ -556,21 +700,25 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    * changed.
    */
   function drawEncounters() {
-    const head = el('div', 'enc-head', body);
+    const wrap = el('div', 'enc', body);
+    const rail = el('nav', 'enc-rail', wrap); // the pages, grouped by who they are to you (see dockmodel.js encounterRail)
+    rail.setAttribute('aria-label', 'Encounter pages');
+    for (const g of encounterRail(seen.defeated, progress.side)) {
+      el('h4', 'enc-group', rail, g.group);
+      for (const p of g.pages) {
+        const b = button(rail, 'enc-page-tab', '', { act: 'page', page: p.id }, { pressed: p.id === page });
+        b.setAttribute('aria-label', p.spoken);
+        b.setAttribute('aria-controls', PAGE_ID);
+        el('span', 'enc-page-name', b, p.label);
+        if (p.total !== null) el('span', 'enc-page-met', b, `${p.met}/${p.total}`);
+      }
+    }
+    const main = el('div', 'enc-main', wrap);
+    const head = el('div', 'enc-head', main);
     el('span', 'enc-count', head, encounterHeader(seen.defeated));
     if (!entry) el('span', 'dock-note', head, 'Destroy an enemy or a structure to add it here.');
-    const pages = el('div', 'enc-pages', body);
-    pages.setAttribute('role', 'group');
-    pages.setAttribute('aria-label', 'Encounter pages');
-    for (const p of encounterPageTabs(seen.defeated)) {
-      const b = button(pages, 'enc-page-tab', '', { act: 'page', page: p.id }, { pressed: p.id === page });
-      b.setAttribute('aria-label', p.spoken);
-      b.setAttribute('aria-controls', PAGE_ID);
-      el('span', 'enc-page-name', b, p.label);
-      if (p.total !== null) el('span', 'enc-page-met', b, `${p.met}/${p.total}`);
-    }
     const model = encounterPage(page, seen);
-    const pageEl = el('div', 'enc-page', body);
+    const pageEl = el('div', 'enc-page', main);
     pageEl.id = PAGE_ID;
     pageEl.setAttribute('role', 'region');
     pageEl.setAttribute('aria-label', model.title);
@@ -644,8 +792,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   const kindsOpen = () => !midRun || aboard;
 
   /** The Consumables row under the blueprint: a button per kind slot, which from the pause screen only shows what the run carries. */
-  function drawKinds(kinds) {
-    const sectionEl = el('section', 'dock-section', body);
+  function drawKinds(parent, kinds) {
+    const sectionEl = el('section', 'dock-section consumable-kinds', parent);
     const title = aboard ? 'Consumables · a kind put in comes aboard empty: Rearm restocks it'
       : midRun ? 'Consumables · carried this run' : `Consumables · ${keyText('useConsumable')} uses, ${keyText('nextConsumable')} switches`;
     el('h3', null, sectionEl, title);
@@ -659,19 +807,21 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /** The chosen kind slot: a card per consumable with how many you hold (one in another kind slot is disabled), and Empty. */
-  function drawKind(kind) {
-    const sectionEl = el('section', 'dock-section', body);
+  function drawKind(parent, kind) {
+    const sectionEl = el('section', 'dock-section', parent);
     el('h3', null, sectionEl, `Consumable ${kind.slot + 1}`);
-    const grid = el('div', 'dock-cards', sectionEl);
+    const listEl = el('div', 'choices', sectionEl);
     for (const id of CONSUMABLE_IDS) {
       const elsewhere = draft.consumables.findIndex((c, i) => i !== kind.slot && c === id);
-      const card = button(grid, 'card', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
-      el('span', 'card-name', card, ITEMS[id].name);
-      el('span', 'card-level', card, `Held: ${progress.stock[id] ?? 0}`);
+      const card = button(listEl, 'choice', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
+      const top = el('span', 'choice-top', card);
+      el('span', 'card-name', top, ITEMS[id].name);
+      el('span', 'card-level', top, `Held: ${progress.stock[id] ?? 0}`);
       el('span', 'card-blurb', card, elsewhere >= 0 ? `In consumable ${elsewhere + 1}` : ITEMS[id].blurb);
     }
-    const empty = button(grid, 'card card-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });
+    const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });
     el('span', 'card-name', empty, 'Empty');
+    drawShopLink(sectionEl, 'consumable');
   }
 
   function drawLoadout() {
@@ -682,13 +832,16 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       ? kindsOpen() && selected.index < kinds.length
       : rows.some((r) => r.group === selected.group && r.slot === selected.index);
     if (!valid) selected = { group: 'primary', index: 0 };
-    el('p', 'dock-note', body, aboard
+    const lay = el('div', 'loadout', body);
+    const mainCol = el('div', 'loadout-main', lay); // the ship: its sheet, its blueprint, its consumable kinds
+    const sideCol = el('div', 'loadout-side', lay); // the chosen slot's choices, beside it
+    el('p', 'dock-note', mainCol, aboard
       ? 'Pick a slot on your ship to refit it, for free, at once: the items you own. What you fit comes aboard empty, and Rearm fills it. A refit is for this run only.'
       : midRun
         ? 'Pick a slot on your ship to change what is in it. Changes are for this run only, and apply at the next sector or when you land.'
         : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
-    drawSheet(el('div', 'dock-band', body), shipSheet(progress, flown), true);
-    const blueprint = el('div', 'dock-blueprint', body);
+    drawSheet(el('div', 'dock-band', mainCol), shipSheet(progress, flown), true);
+    const blueprint = el('div', 'dock-blueprint', mainCol);
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
     if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
     pins = blueprintSlots(draft, look.plan, tuning, ship).map((s) => {
@@ -698,9 +851,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       el('span', 'pin-name', b, s.name);
       return { ...s, on, button: b };
     });
-    drawKinds(kinds);
-    if (selected.group === 'consumable') drawKind(kinds[selected.index]);
-    else drawSlot(rows.find((r) => r.group === selected.group && r.slot === selected.index));
+    drawKinds(mainCol, kinds);
+    if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
+    else drawSlot(sideCol, rows.find((r) => r.group === selected.group && r.slot === selected.index));
   }
 
   /** Pin the blueprint's labels where pinLayout puts them, with a lead line from each to its hardware. */
@@ -777,12 +930,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    */
   function chooseEntry() {
     if (!entry || defeatedCount(entry) === 0) {
-      const first = ENCOUNTER_PAGES.flatMap((p) => p.sections.flatMap((s) => s.ids.map((id) => [p.id, id]))).find(([, id]) => defeatedCount(id) > 0);
+      const order = encounterRail(seen.defeated, progress.side).flatMap((g) => g.pages.map((p) => p.id)); // the sides you fight first
+      const first = order.flatMap((pid) => pageOf(pid).sections.flatMap((s) => s.ids.map((id) => [pid, id]))).find(([, id]) => defeatedCount(id) > 0);
       [entryPage, entry] = first ?? [null, null];
       variant = 0;
       phase = 1;
     }
-    page ??= entryPage ?? ENCOUNTER_PAGES[0].id;
+    page ??= entryPage ?? encounterRail(seen.defeated, progress.side)[0].pages[0].id; // the first side you fight
     if (variant >= variantsOf().length) variant = 0;
   }
 
@@ -793,6 +947,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     box.dataset.tab = tab;
     const t = TABS[tab];
     if (tab === 'encounters') chooseEntry();
+    shopCats = tab === 'shop' ? shopCategories(progress, viewed) : null;
+    if (shopCats) shopCat = categoryOf(shopCats).id; // first, so the pane knows it
     pane.hidden = !t.pane;
     caption.textContent = paneCaption(progress, viewed);
     drawPaneNote();
@@ -802,10 +958,16 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     t.update();
     body.replaceChildren();
     t.draw();
+    drawDetail();
+    drawDialog();
     drawFoot();
     placePreview();
     body.scrollTop = tabChanged ? 0 : scroll;
     if (focused) [...root.querySelectorAll('button')].find((b) => focusKey(b.dataset) === focused && !b.disabled)?.focus({ preventScroll: true });
+    if (refocus) {
+      root.querySelector(refocus)?.focus({ preventScroll: true });
+      refocus = null;
+    }
   }
 
   root.addEventListener('click', (e) => {
@@ -821,14 +983,43 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         break;
       case 'buy': onBuy(cards.get(d.key).purchase); break;
       case 'perk': onChoosePerk(d.ship, Number(d.rank), d.choice); break;
-      case 'side': onChooseSide(d.key.slice('side:'.length)); break;
+      case 'side':
+        switching = false; // the dialog closes on the side chosen; the refresh that follows redraws, and focuses Switch side
+        refocus = '.dock-switch';
+        onChooseSide(d.key.slice('side:'.length));
+        if (refocus) render(); // no refresh came (nothing changed): close the dialog all the same
+        break;
+      case 'switch':
+        switching = true;
+        render();
+        dialog.querySelector('.side-dialog-close')?.focus();
+        break;
+      case 'switch-close':
+        switching = false;
+        render();
+        foot.querySelector('.dock-switch')?.focus();
+        break;
+      case 'shop-cat': // from the Loadout: the Shop, on the category that sells for the slot
+        tab = 'shop';
+        shopCat = d.cat;
+        shopPick = null;
+        confirming = false;
+        refocus = '.shop-cat[aria-pressed="true"]';
+        render();
+        break;
+      case 'cat':
+        shopCat = d.cat;
+        shopPick = null; // the category's first
+        render();
+        break;
+      case 'card':
+        shopPick = d.pick;
+        if (d.pick.startsWith('ship:')) viewed = d.pick.slice('ship:'.length); // choosing a ship views it (a rank's is `rank:<n>`)
+        render();
+        break;
       case 'choose':
         viewed = d.key.slice('ship:'.length);
         onChooseShip(viewed);
-        break;
-      case 'view':
-        viewed = d.ship;
-        render();
         break;
       case 'slot':
         selected = { group: d.group, index: Number(d.index) };
@@ -891,11 +1082,31 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   });
 
   // A track card hovered or focused lights what its next level adds on the sheet; leaving it puts the sheet back.
-  const lightFrom = (e) => lightSheet(e.target.closest?.('.hcard[data-track]')?.dataset.track ?? null);
+  const lightFrom = (e) => lightSheet(e.target.closest?.('[data-track]')?.dataset.track ?? null);
   body.addEventListener('pointerover', lightFrom);
   body.addEventListener('focusin', lightFrom);
   body.addEventListener('pointerleave', () => lightSheet(null));
   body.addEventListener('focusout', (e) => { if (!body.contains(e.relatedTarget)) lightSheet(null); });
+
+  // Esc closes the Switch side dialog, and only it: the dock stays (main.js would close the dock).
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !switching) return;
+    e.stopPropagation();
+    switching = false;
+    render();
+    foot.querySelector('.dock-switch')?.focus();
+  });
+
+  // Tab and Shift+Tab go round the dialog's buttons while it is open (the dock behind it is inert).
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !switching) return;
+    const live = [...dialog.querySelectorAll('button')].filter((b) => !b.disabled);
+    const at = live.indexOf(document.activeElement);
+    const to = e.shiftKey ? (at <= 0 ? live.length - 1 : -1) : at === live.length - 1 ? 0 : -1;
+    if (to < 0) return;
+    e.preventDefault?.();
+    live[to].focus();
+  });
 
   // The arrows, Home and End move between the open tabs, as a tab bar's keys do (see tabStep).
   tabBar.addEventListener('keydown', (e) => {
@@ -942,6 +1153,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       carrying = c;
       tab = t;
       confirming = false;
+      switching = false;
       warSlid = false;
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels

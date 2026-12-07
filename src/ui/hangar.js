@@ -6,7 +6,8 @@ import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refus
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
-import { PLAYABLE_SIDES, SIDES, standingRank, standingText } from '../sim/sides.js';
+import { PLAYABLE_SIDES, RANK_TITLES, SIDES, STANDING_RANKS, standingRank, standingText } from '../sim/sides.js';
+import { wornPaints } from '../gen/palettes.js';
 import { RANKS, comingWith } from '../sim/ranks.js';
 import { lineFor } from '../sim/campaign.js';
 import { standsText } from './warmodel.js';
@@ -186,3 +187,63 @@ export function hangarSections(progress, viewed = progress.ship) {
     { title: `Slots · ${whose}`, cards: slotCards(progress, viewed) },
   ];
 }
+
+// ---- The Shop by category (the dock redesign, docs/superpowers/specs/2026-12-06-dock-redesign-design.md) ----
+
+/** A colour as CSS writes it. */
+const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
+
+/**
+ * The Shop's categories in the rail's order, each `{ id, title, group, sections, count }`: Your side (only the side
+ * you fly for: its gear and its abilities; none unaligned, or for a side with none yet), Ships, Upgrades (`viewed`'s
+ * tracks and slots), Weapons, Shields and modules, Consumables. The side cards are not here: they are the head's
+ * dialog's (see switchCards). `count` is how many cards a category lists.
+ */
+export function shopCategories(progress, viewed = progress.ship) {
+  const by = Object.fromEntries(hangarSections(progress, viewed).map((s) => [s.title, s]));
+  const whose = SHIPS[viewed].name, side = progress.side;
+  const titled = (title, s) => ({ ...s, title });
+  const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
+  const cats = [
+    { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own },
+    { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },
+    { id: 'upgrades', title: 'Upgrades', group: 'Your ship', sections: [by[`Upgrades · ${whose}`], by[`Slots · ${whose}`]] },
+    { id: 'weapons', title: 'Weapons', group: 'Arsenal', sections: [by.Primaries, by.Secondaries] },
+    { id: 'defence', title: 'Shields and modules', group: 'Arsenal', sections: [by.Shields, by.Modules] },
+    { id: 'consumables', title: 'Consumables', group: 'Arsenal', sections: [by.Consumables] },
+  ];
+  return cats.filter((c) => c.sections.length > 0).map((c) => ({ ...c, count: c.sections.reduce((n, s) => n + s.cards.length, 0) }));
+}
+
+/**
+ * The side you fly for as the dock's head shows it, or null unaligned: its `side`, `name`, three `swatches` (its
+ * first paint's hull, trim and lights), your `title` and `points` of standing with it, and the `next` rank as
+ * `Lieutenant at 60` (null at the top).
+ */
+export function sideBadge(progress) {
+  const side = progress.side;
+  if (!side) return null;
+  const points = standingOf(progress, side), rank = standingRank(points), [paint] = wornPaints(side);
+  return {
+    side, name: SIDES[side].name, swatches: [paint.body, paint.accent, paint.glow].map(css), title: RANK_TITLES[rank], points,
+    next: rank < STANDING_RANKS.length ? `${RANK_TITLES[rank + 1]} at ${STANDING_RANKS[rank]}` : null,
+  };
+}
+
+/**
+ * The side you fly for's ladder as the Your side category's track draws it, or null unaligned: `ranks` (each rank's
+ * ladder row, see ladderOf: its `rank`, `title`, the standing it is reached `at`, whether it is `earned`, its `perks`
+ * and what it `unlocks`) and the `next` rank to earn (its `title`, `at` and `unlocks`; null at the top).
+ */
+export function rankTrack(progress) {
+  if (!progress.side) return null;
+  const ranks = ladderOf(progress, progress.side), next = ranks.find((r) => !r.earned) ?? null;
+  return { ranks, next: next && { title: next.title, at: next.at, unlocks: next.unlocks } };
+}
+
+/** The side cards for the head's Switch side dialog: each playable side's card (see sideCard), without its ladder. */
+export const switchCards = (progress) => PLAYABLE_SIDES.map((id) => {
+  const { ranks, ...card } = sideCard(progress, id);
+  return card;
+});
+

@@ -10,11 +10,8 @@ import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, standingOf, startingProgress, trackIds } from '../sim/progress.js';
-import { PLAYABLE_SIDES, SIDES, sideCopy, titleOf } from '../sim/sides.js';
-
-/** Your title with the side you fly for, as the dock's foot shows it ("Captain of the Compact"), or null unaligned. */
-export const titleLine = (progress) => (progress.side ? `${titleOf(standingOf(progress, progress.side))} of the ${SIDES[progress.side].short}` : null);
+import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
+import { PLAYABLE_SIDES, sideCopy } from '../sim/sides.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -219,9 +216,10 @@ export const SLOT_GROUPS = {
 
 /**
  * What a dock button does, as one string, so the same button can be found again after a redraw: a shop card's button
- * by its card, whatever it does now (buying a ship turns Buy into Fly this), any other by all it says.
+ * by its card and where it is (a row's, or the pane's `at: 'detail'`), whatever it does now (buying a ship turns Buy
+ * into Fly this), any other (a row's chooser among them: it carries `pick`, not `key`) by all it says.
  */
-export const focusKey = (dataset) => dataset.key ?? JSON.stringify(dataset);
+export const focusKey = (dataset) => (dataset.key === undefined ? JSON.stringify(dataset) : dataset.at ? `${dataset.at} ${dataset.key}` : dataset.key);
 
 /** The slot tag a loadout row's hardware carries on the plan (see gen/hardware.js). */
 const slotTag = ({ group, slot }) => (group === 'secondary' || group === 'module' ? `${group}-${slot + 1}` : group);
@@ -309,6 +307,23 @@ export const encounterPageTabs = (defeated) => ENCOUNTER_PAGES.map((page) => {
   const ids = pageIds(page), met = ids.filter((id) => timesDefeated(defeated, id)).length;
   return { id: page.id, label: page.title, met, total: ids.length, spoken: `${page.title}: ${met} of ${ids.length} met` };
 });
+
+/**
+ * The Encounters tab's rail: its pages (see encounterPageTabs) grouped by who they are to a pilot flying for `side`
+ * (null: unaligned): `[{ group, pages }]`, in order: You fight (the roster of every side but yours, in the pages'
+ * order), Pilots (the named pilots of every side at war but yours), Big game (the kinds no side builds), and Your side
+ * (your own roster and pilots, last: you never fight them). A group with no pages is left out.
+ */
+export function encounterRail(defeated, side) {
+  const tabs = new Map(encounterPageTabs(defeated).map((t) => [t.id, t]));
+  const of = (keep) => ENCOUNTER_PAGES.filter(keep).map((p) => tabs.get(p.id));
+  return [
+    { group: 'You fight', pages: of((p) => p.side && p.side !== side && p.kind === 'roster') },
+    { group: 'Pilots', pages: of((p) => p.side && p.side !== side && p.kind === 'pilots') },
+    { group: 'Big game', pages: of((p) => !p.side) },
+    { group: 'Your side', pages: of((p) => p.side && p.side === side) },
+  ].filter((g) => g.pages.length > 0);
+}
 
 /**
  * Page `pageId` of the Encounters tab for the record `{ defeated, sideDefeats }`: a side's page opens with the side

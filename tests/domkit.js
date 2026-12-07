@@ -53,6 +53,11 @@ export class FakeElement {
     return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
   }
   hasAttribute(k) { return this.getAttribute(k) !== null; }
+  removeAttribute(k) {
+    if (k.startsWith('data-')) delete this.dataset[camel(k.slice(5))];
+    else if (k === 'class') this.className = '';
+    else delete this.attrs[k];
+  }
   get id() { return this.attrs.id ?? ''; }
   set id(v) { this.attrs.id = String(v); }
 

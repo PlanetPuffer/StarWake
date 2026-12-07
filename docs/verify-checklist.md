@@ -274,6 +274,14 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Controls
 
+- **The dock redesign** (seen by the builder at 1280×800 and 700×800 on a fresh save; not at a phone's width, not with a
+  full fleet and arsenal owned).
+  - [ ] The Shop's rail, rows and pane with many items owned and levelled: do the pips, prices and the detail read?
+  - [ ] The rank track's dots (every other one named) at your own window size; a dot's perks in the pane.
+  - [ ] The foot with your side, title and Switch side at a narrow width; the Switch side dialog's three cards.
+  - [ ] The Loadout's choices column with a full arsenal: does it stay in view while the blueprint scrolls?
+  - [ ] The Encounters rail flying for each side, and on a phone's width.
+
 - [ ] Key rebinding in the pause menu's Controls: swapping two keys, a refused key's message, reset, hints following.
 - [ ] Controls in Firefox, and with a screen reader, if either matters to you.
 

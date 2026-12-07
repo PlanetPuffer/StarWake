@@ -6,6 +6,23 @@ All notable changes to Starwake are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The dock, redesigned.** The Shop shows one category at a time from a
+  rail (your side's gear, ships, upgrades, weapons, shields and modules,
+  consumables), and only the side you fly for's gear and abilities; items
+  are rows with their level as pips and their price on their button, and the
+  row you choose is told in full beside the ship, with the button that buys
+  it. Your side's rank track sits over its gear: a dot a rank, each telling
+  its perks and what it unlocks. Your side, your title and your standing
+  are in the dock's foot, with Switch side opening every side's card in a
+  dialog. The Loadout keeps its blueprint, and a slot chosen on it lists its
+  choices beside it, not below: each owned item with its numbers on your
+  ship, the fitted one marked, and a way to the Shop's category for it. The
+  Encounters pages are a rail grouped by who they are to you (the sides you
+  fight, the rival's pilots, the big game, your own side last), and the tab
+  opens on the first side you fight.
+
 ### Added
 
 - **Fly for the Bloom.** The Bloom joins the Compact and the Hegemony on the

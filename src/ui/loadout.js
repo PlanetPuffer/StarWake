@@ -90,7 +90,11 @@ function numbersOf(group, item, tuning, ship) {
   return item.id === 'lance' ? { ...st, fullDamage: lanceDamage(st, 1) } : st; // its shot held to full overcharge
 }
 
-function row(group, slot, item, tuning, ship) {
+/**
+ * Item `item` (`{ id, level }`, or null for none) in `group`'s `slot` as a row: its `id`, `level` and `name`, and its
+ * numbers at `tuning` on `ship` as [label, text] (`stats`): the loadout's rows, and each choice the Loadout tab offers.
+ */
+export function row(group, slot, item, tuning, ship) {
   if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [] };
   const n = numbersOf(group, item, tuning, ship);
   return { group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name, stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]) };
