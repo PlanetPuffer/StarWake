@@ -1607,3 +1607,15 @@ it), and add new deferred findings here in the PR that defers them.
   would let it slow or turn off sooner.
 - **A hand-placed capital.** `warpCapital` still places exactly where told (the tests, and callers that chose a clear
   spot); a capital placed inside a body by hand stays there (it may only move farther out).
+
+## HUD names (names over ships, roster cards, the enemy's roster)
+
+- **A card's words go stale for flares.** A card's title and aria-label are written when it is built, so the flares
+  module's throws in them ("FLARES ●●") do not count down; the chip's dots do.
+- **A named pilot's card says their callsign twice in its words** ("KILN ★ · VETERAN KILN · ..."), as `kitLine`'s
+  rank carries the callsign. Harmless; a words line of its own for the cards would drop it.
+- **Three or four anonymous elites of one role read alike** on the right ("DART", "DART", "DART"): nothing in the
+  world tells them apart to number them by. Your target's card is outlined.
+- **The right roster's work each frame:** `foeRows` filters and sorts the enemies and builds chips and words for up to
+  four cards every frame, as `rosterRows` already did for the wing. Cheap at these counts; a cache keyed on the
+  enemies' ids would remove it if the frame probe ever shows it.

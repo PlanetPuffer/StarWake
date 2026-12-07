@@ -389,8 +389,10 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A named pilot of the rival's (their marker reads their callsign, a rival starred, in their side's colour) and
         their card on the right (VETERAN / REGULAR tag, their kit as chips), most dangerous first.
   - [ ] The comms feed with the roster cards at 800×450: feed, cards, radar and gauges still clear of the status.
-  - [ ] Hover a chip or a card (with a mouse freed from the game, paused): the kit's full names in the tooltip; with a
-        screen reader, a card reads its name and kit in words.
+  - [ ] Do the chips' short names (PLS, SCAT, SEEK, BULW...) and the module icons read without a tooltip (the HUD
+        takes no pointer, so none shows)? With a screen reader, a card reads its name and kit in words.
+  - [ ] A short window (about 800×450) with an elite wave and a ship carrying several secondaries and modules: two
+        enemy cards, clear of the bay.
   - [ ] A capital raid in a window under about 760 px wide with a named pilot out: the right roster clear of the
         raid's readout at the top left.
 

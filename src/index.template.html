@@ -88,7 +88,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .pilot-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .hud-svg .pilot-mark text { color: var(--danger); fill: currentColor; font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 /* Under the target's bracket: an anonymous elite's rank and role, and what wards it, in the target's side mark. */
-.hud-svg .kit-line { color: var(--ink); fill: currentColor; font: 700 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
+.hud-svg .target-line { color: var(--ink); fill: currentColor; font: 700 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 .hud-svg .lock-chevron, .hud-svg .arrow-lock { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .missile-mark { fill: none; stroke: var(--danger); stroke-width: 2; filter: drop-shadow(0 0 3px var(--danger)); vector-effect: non-scaling-stroke; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .arrow-missile { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
@@ -159,7 +159,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .chip-icon { width: 9px; height: 9px; fill: var(--ink); fill-rule: evenodd; }
 .chip-pips { font-size: 6px; letter-spacing: 0; color: var(--hull); }
 /* The enemy's roster, right edge under the score and over the bay, mirrored: a card for each of its elites and named
-   pilots in the sector (four at most, three in a short window), in its side's mark. Low enough to clear the longest
+   pilots in the sector (four at most, three or two in a short window: see foeCap), in its side's mark. The game's
+   message, centred at 24vh, may cross it a moment: it is drawn over the cards (its z-index). Low enough to clear the longest
    status lines at the left (a capital raid's readout) in a narrow window. */
 .foes { position: absolute; right: 28px; top: 150px; margin: 0; width: min(230px, 34vw); }
 .foes .roster-card { grid-template-columns: minmax(0, 1fr) minmax(0, 76px); border-left: 0; border-right: 2px solid var(--mark); }
@@ -169,7 +170,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .foes .roster-left { display: none; }
 .foes .roster-tag { grid-column: 2; justify-self: end; }
 .foes .roster-kit { grid-column: 1; justify-content: flex-end; }
-@media (max-height: 560px) { .foes { top: 140px; } .foes .roster-card:nth-child(n + 4) { display: none; } }
+@media (max-height: 560px) { .foes { top: 140px; } } /* fewer cards there: foeRows' cap is foeCap's */
 
 /* Your mates' callouts (squad voices), atop the left column over the roster: a name in the ally colour, the line in
    the HUD's; three at most, newest last, each fading out. Its own feed: the message slot stays the game's. */
@@ -327,7 +328,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
 /* Centre message */
-.message { position: absolute; left: 0; right: 0; top: 24vh; text-align: center; white-space: pre-line; line-height: 1.6; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
+.message { position: absolute; z-index: 1; left: 0; right: 0; top: 24vh; text-align: center; white-space: pre-line; line-height: 1.6; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
 .message.show { opacity: 1; }
 
 /* Launch / pause screen */

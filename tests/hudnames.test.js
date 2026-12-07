@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FOE_ROSTER_MAX, KIT_ABBR, LABEL_FAR, LABEL_FAR_ALPHA, LABEL_NEAR, MODULE_ICONS, aceName, declutter, foeRows, kitChips,
-  labelAlpha, labelBox, rosterCard, rosterRows, targetLine, wingLabel,
+  FOE_ROSTER_MAX, KIT_ABBR, LABEL_FAR, LABEL_FAR_ALPHA, LABEL_NEAR, MODULE_ICONS, aceName, declutter, foeCap, foeRows, kitChips,
+  kitLine, labelAlpha, labelBox, rosterCard, rosterLayout, rosterRows, targetLine, wingLabel,
 } from '../src/ui/hud.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KITS, KIT_MODULES, ACE_SHIELDS } from '../src/sim/kits.js';
@@ -93,7 +93,7 @@ test('labels that would overlap on screen: the nearer kept, the farther hidden',
 
 test("the roster's rows carry a small tag (a mate's tier, an anonymous elite's ELITE) and the kit as chips; a plain wingman and a freighter none", () => {
   const wing = [
-    { id: 1, alive: true, callsign: 'KITE', dmg: dmg(), kit: kit('pulse', 'seeker', 'repair', 'rapid'), mate: { given: 'Anwen', family: 'Soll' }, pilot: { tier: 'veteran' } },
+    { id: 1, alive: true, callsign: 'KITE', dmg: dmg(), kit: kit('pulse', 'seeker', 'repair', 'rapid'), mate: { given: 'Anwen', family: 'Soll', tier: 'veteran' }, pilot: { tier: 'veteran' } },
     { id: 2, alive: true, callsign: 'FLINT', dmg: dmg(), kit: kit('rail', 'mines', 'overdrive', 'standard') },
     { id: 3, alive: true, callsign: 'WREN', dmg: dmg(), kit: null },
   ];
@@ -177,9 +177,9 @@ test('the right roster holds FOE_ROSTER_MAX at most; your target is never the on
 
 // ---- The page ----
 
-test("the CSS: names outlined against bright backgrounds; the right roster under the score, clear of the bay, fewer cards in a short window", () => {
+test("the CSS: names outlined against bright backgrounds; the right roster under the score, the game's message over it", () => {
   const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  for (const sel of ['.hud-svg .wing-mark text', '.hud-svg .ace-mark text', '.hud-svg .pilot-mark text', '.hud-svg .kit-line']) {
+  for (const sel of ['.hud-svg .wing-mark text', '.hud-svg .ace-mark text', '.hud-svg .pilot-mark text', '.hud-svg .target-line']) {
     const rule = css.match(new RegExp(`^${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
     assert.match(rule, /paint-order: stroke/, `${sel} outlined`);
     assert.match(rule, /font: 700 1[12]px/, `${sel} bold and larger`);
@@ -189,7 +189,54 @@ test("the CSS: names outlined against bright backgrounds; the right roster under
   assert.match(foes, /position: absolute/);
   assert.match(foes, /right: 28px/);
   assert.match(foes, /top: \d+px/);
-  assert.match(css, /@media \(max-height: 560px\) \{[^\n]*\.foes \.roster-card:nth-child/);
+  assert.doesNotMatch(css, /\.foes \.roster-card:nth-child/, 'the cap is foeRows\' (foeCap), so the target is never cut by the CSS');
+  assert.match(css.match(/^\.message \{([^}]*)\}/m)?.[1] ?? '', /z-index: 1/, "the game's message over the rosters");
   const hidden = css.split('\n').find((l) => l.startsWith('body:not([data-mode="playing"]) .hud-svg'));
   assert.match(hidden, /\.foes/, 'in flight only');
+});
+
+// ---- After the review ----
+
+test('fewer enemy cards in a short window, and the target still among them', () => {
+  assert.equal(foeCap(800), FOE_ROSTER_MAX);
+  assert.equal(foeCap(561), FOE_ROSTER_MAX);
+  assert.equal(foeCap(560), 3);
+  assert.equal(foeCap(481), 3);
+  assert.equal(foeCap(480), 2);
+  assert.equal(foeCap(300), 2);
+  const many = Array.from({ length: 6 }, (_, i) => foe(i + 1));
+  const sim = field(many);
+  sim.player.target = many.at(-1);
+  for (const max of [2, 3]) {
+    const rows = foeRows(sim, max);
+    assert.equal(rows.length, max);
+    assert.equal(rows.at(-1).id, many.at(-1).id, `the target kept at ${max}`);
+  }
+});
+
+test('a squadron mate the Bloom has fused (their pilot gone, the mate kept) still has a card, tagged with their tier', () => {
+  const w = { id: 1, alive: true, callsign: 'KITE', dmg: dmg(), kit: kit('pulse', 'seeker', 'repair', 'rapid'), mate: { given: 'Anwen', family: 'Soll', tier: 'regular' }, pilot: null, fusion: 'compact' };
+  assert.equal(kitLine(w).split(' · ')[0], 'REGULAR');
+  const [row] = rosterRows({ wing: [w], freighters: [], beacon: null, station: null, mission: {} });
+  assert.equal(row.tag, 'REGULAR');
+  assert.equal(row.lost, true);
+});
+
+test("a card is rebuilt when what it shows changes, not only its ship's id (a new sector's ids start again)", () => {
+  const row = (extra) => ({ id: 1, callsign: 'KITE', name: null, tag: 'ELITE', chips: kitChips({ kit: kit('pulse', 'seeker', 'repair') }), mark: null, ...extra });
+  const base = rosterLayout([row()]);
+  assert.equal(rosterLayout([row()]), base);
+  assert.notEqual(rosterLayout([row({ callsign: 'WREN' })]), base);
+  assert.notEqual(rosterLayout([row({ tag: null })]), base);
+  assert.notEqual(rosterLayout([row({ chips: kitChips({ kit: kit('rail', 'seeker', 'repair') }) })]), base);
+  assert.notEqual(rosterLayout([row({ mark: SIDE_MARKS.bloom })]), base);
+  assert.equal(rosterLayout([row({ hull: 0.2, shield: 0 })]), base, 'not for what it draws each frame');
+});
+
+test('a card is a named group for a screen reader', () => {
+  installDom();
+  const box = document.createElement('div');
+  rosterCard(box, { id: 2, callsign: 'WREN', name: null, tag: null, hull: 1, shield: 1, left: null, kit: '', chips: [] });
+  assert.equal(box.children[0].getAttribute('role'), 'group');
+  assert.equal(box.children[0].getAttribute('aria-label'), 'WREN');
 });
