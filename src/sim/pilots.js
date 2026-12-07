@@ -34,13 +34,15 @@ export function traitsOf(p) {
 }
 
 /**
- * The signature habits, each in words and with the roles that can fly it (see the world and ai.js for what each
- * does): the first secondary fired without waiting on the other elites; the quarry is whoever hurt them last; you are
- * counted nearer than anyone else; they weave while you sit on their tail; they never break off hurt, whatever their
- * nerve; they keep close to a ship of their side.
+ * The signature habits, each in words and with the roles that can fly it (see ai.js for what each does as a rival,
+ * wing.js on your wing): they come to the aid of a ship of their side under fire (a rival goes for whoever last hurt
+ * one of their wingmates, a squadron mate for whoever is shooting at you); the quarry is whoever hurt them last; you
+ * are counted nearer than anyone else; they weave while you sit on their tail; they never break off hurt, whatever
+ * their nerve; they keep close to a ship of their side. The guardian took the opener's place and roles (squad voices),
+ * so a seed draws the same pilots it did; a saved opener is a guardian (see mergePilot).
  */
 export const HABITS = Object.freeze({
-  opener: Object.freeze({ words: 'Always opens with their secondary', roles: Object.freeze(['dart', 'strafer', 'gunboat', 'minelayer', 'rammer', 'shielder']) }),
+  guardian: Object.freeze({ words: 'Goes for whoever is hurting a wingmate', roles: Object.freeze(['dart', 'strafer', 'gunboat', 'minelayer', 'rammer', 'shielder']) }),
   grudge: Object.freeze({ words: 'Hunts whoever hurt them last', roles: Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']) }),
   hunter: Object.freeze({ words: 'Comes for you above anyone else', roles: Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']) }),
   jinker: Object.freeze({ words: 'Jinks hard with you on their tail', roles: Object.freeze(Object.keys(KITS)) }),
@@ -220,18 +222,20 @@ export const RECOVERY_MAX = 3;
 /**
  * A saved pilot of `side`, repaired field by field, or null with no id, no name or callsign, or no kit role: its seed
  * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
- * (else the role's first), its experience whole, its runs out recovering whole and at most RECOVERY_MAX, its record
- * whole numbers (the runs on your wing 0 for a save from before they were kept).
+ * (else the role's first; a save's opener, the habit the guardian replaced, a guardian), its experience whole, its
+ * runs out recovering whole and at most RECOVERY_MAX, its record whole numbers (the runs on your wing 0 for a save
+ * from before they were kept).
  */
 export function mergePilot(saved, side) {
   if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
   const t = isRecord(saved.traits) ? saved.traits : {};
   const r = isRecord(saved.record) ? saved.record : {};
   const you = isRecord(r.you) ? r.you : {};
+  const habit = saved.habit === 'opener' ? 'guardian' : saved.habit;
   return {
     id: saved.id, seed: isU32(saved.seed) ? saved.seed : hashSeed(saved.id), side,
     given: saved.given, family: saved.family, callsign: saved.callsign, role: saved.role,
-    habit: habitsFor(saved.role).includes(saved.habit) ? saved.habit : habitsFor(saved.role)[0],
+    habit: habitsFor(saved.role).includes(habit) ? habit : habitsFor(saved.role)[0],
     traits: Object.fromEntries(TRAIT_IDS.map((k) => [k, typeof t[k] === 'number' && Number.isFinite(t[k]) ? Math.max(0, Math.min(1, t[k])) : 0.4])),
     xp: whole(saved.xp), out: Math.min(RECOVERY_MAX, whole(saved.out)),
     record: { runs: whole(r.runs), kills: whole(r.kills), downed: whole(r.downed), you: { kills: whole(you.kills), downed: whole(you.downed), wing: whole(you.wing) } },

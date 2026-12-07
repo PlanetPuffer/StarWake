@@ -453,6 +453,55 @@ export function wingText(ev) {
   return ev.name ? `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}` : `${ev.callsign} IS DOWN`;
 }
 
+/** The comms feed (squad voices: your mates' callouts, see sim/radio.js) shows this many lines at most, newest last… */
+export const COMMS_LINES = 3;
+/** …each for this many seconds… */
+export const COMMS_TIME = 6;
+/** …fading out over the last this many. */
+export const COMMS_FADE = 1;
+let commsKey = 0;
+
+/** Callout `ev` (the world's, see sim/radio.js) heard: its line joins the comms feed `feed` (oldest first), the oldest dropped past COMMS_LINES. */
+export function hearCallout(feed, ev) {
+  feed.push({ key: commsKey++, name: ev.name, text: ev.text, left: COMMS_TIME, fading: false });
+  if (feed.length > COMMS_LINES) feed.splice(0, feed.length - COMMS_LINES);
+  return feed;
+}
+
+/** The comms feed `feed` `dt` seconds on: each line's time down, fading in its last COMMS_FADE, gone once up. */
+export function ageComms(feed, dt) {
+  for (const l of feed) {
+    l.left -= dt;
+    l.fading = l.left <= COMMS_FADE;
+  }
+  while (feed.length > 0 && feed[0].left <= 0) feed.shift();
+  return feed;
+}
+
+/**
+ * The comms feed `feed` on screen in `box`, `shown` its lines there by key: a line gone from the feed leaves, a new
+ * one joins at the end (its name, then its words), each one's fading kept. Each line stays the one node while it
+ * shows, so its fade runs on and a screen reader (the box is aria-live) hears it once.
+ */
+export function showComms(box, feed, shown) {
+  if (feed.length === 0 && shown.size === 0) return;
+  for (const [key, line] of shown) {
+    if (feed.some((l) => l.key === key)) continue;
+    line.remove();
+    shown.delete(key);
+  }
+  for (const l of feed) {
+    let line = shown.get(l.key);
+    if (!line) {
+      line = el('div', 'comms-line', box);
+      el('span', 'comms-name', line, l.name);
+      el('span', 'comms-text', line, ` ${l.text}`);
+      shown.set(l.key, line);
+    }
+    if (line.classList.contains('fading') !== l.fading) line.classList.toggle('fading', l.fading);
+  }
+}
+
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
 export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
 
@@ -1192,6 +1241,16 @@ export function createHud(root) {
   const notice = noticeClock(NOTICE_SECONDS);
   let msgTimer = 0;
 
+  // Atop the left column, over the roster: your mates' callouts (see hearCallout), in a feed of their own so they never
+  // take the message slot the game's own messages use. Each line joins and leaves as itself (see showComms).
+  const comms = el('div', 'comms', gauges);
+  comms.setAttribute('aria-live', 'polite');
+  const feed = [], commsShown = new Map();
+  function updateComms(dt) {
+    ageComms(feed, dt);
+    showComms(comms, feed, commsShown);
+  }
+
   // Left edge, while a wing is out: a line per wingman, its callsign, hull-and-shield bar and a beacon's seconds left.
   // It tops the left column (its CSS order), above the radar and the gauges, so the three stack and never overlap.
   const roster = el('div', 'roster', gauges);
@@ -1372,6 +1431,10 @@ export function createHud(root) {
       msg.textContent = text;
       msg.classList.add('show');
       msgTimer = seconds;
+    },
+    /** A squadron mate's callout (a `callout` event): a line in the comms feed (see hearCallout), never the message. */
+    callout(ev) {
+      hearCallout(feed, ev);
     },
     /** The frame probe's line under the FPS, or null to hide it. */
     setProbe(text) {
@@ -1741,6 +1804,7 @@ export function createHud(root) {
         msgTimer -= dt;
         if (msgTimer <= 0) msg.classList.remove('show');
       }
+      updateComms(dt);
     },
   };
 }

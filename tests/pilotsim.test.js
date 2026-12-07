@@ -189,19 +189,29 @@ test('a pilot remembers who hurt them last', () => {
   assert.equal(e.pilot.hurtBy, sim.player.id);
 });
 
-test('an opener fires their first secondary without waiting on the other elites', () => {
-  const locks = (habit) => {
-    const { sim, e } = seated(gunboat(SHARP, habit));
-    sim.kitGap = 1e9; // another elite has just fired
-    inSight(sim, e, 1);
-    return e.kit.secondaries.find((s) => s.id === 'seeker').phase;
-  };
-  assert.equal(locks('stubborn'), 'idle', 'the set-up: a plain pilot waits on the shared gap');
-  assert.notEqual(locks('opener'), 'idle');
+test("the sim remembers who last shot you, and who last hurt a ship of each side (a guardian's charge)", () => {
+  const { sim } = pilotSim();
+  const e = landed(sim);
+  assert.deepEqual(sim.hurtYou, { by: -1, at: -Infinity });
+  sim.invincible = false;
+  shoot(sim, sim.player, 1, 'enemy', e.id);
+  settle(sim, [], () => sim.hurtYou.by >= 0);
+  assert.equal(sim.hurtYou.by, e.id, 'even through a shield');
+  assert.ok(sim.time - sim.hurtYou.at < 0.1);
+  shoot(sim, e, 1, 'player', sim.player.id);
+  settle(sim, [], () => sim.hurtSide[e.side]);
+  assert.deepEqual({ ...sim.hurtSide[e.side], at: 0 }, { by: sim.player.id, of: e.id, at: 0 });
+});
+
+test("a guardian waits on the elites' shared gap as any pilot does: the opener's free first secondary is gone", () => {
+  const { sim, e } = seated(gunboat(SHARP, 'guardian'));
+  sim.kitGap = 1e9; // another elite has just fired
+  inSight(sim, e, 1);
+  assert.equal(e.kit.secondaries.find((s) => s.id === 'seeker').phase, 'idle');
 });
 
 test('breaking off hurt, a pilot holds their kit too', () => {
-  const { sim, e } = seated(gunboat(SHARP, 'opener'));
+  const { sim, e } = seated(gunboat(SHARP, 'guardian'));
   e.pilot.breakT = 1e9;
   inSight(sim, e, 1);
   assert.equal(e.kit.secondaries.find((s) => s.id === 'seeker').phase, 'idle');

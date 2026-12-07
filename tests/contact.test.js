@@ -42,6 +42,7 @@ test('a player touching a ship with a contact is hurt its damage (times the dama
   assert.equal(evs.length, 1);
   assert.equal(evs[0].id, e.id);
   assert.equal(evs[0].role, 'dart');
+  assert.equal(sim.hurtYou.by, e.id, 'it is who hurt you last (a guardian mate\'s charge)');
   assert.ok(Math.abs(before - total(p.dmg) - CONTACT.damage * 1.5) < 1e-6, `took ${before - total(p.dmg)}`);
   assert.ok(p.flight.velocity.dot(out) > CONTACT.shove * 0.9, `shoved out at ${p.flight.velocity.dot(out).toFixed(1)}`);
 });

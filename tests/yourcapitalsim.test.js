@@ -191,7 +191,7 @@ test("its turrets leave a bounty's ace to you, as the wing does: never shot at, 
   }
 });
 
-test("a turret's hit leaves a named pilot's grudge as it was: the capital is no ship a pilot can hold one against", () => {
+test("a turret's hit leaves a named pilot's grudge as it was, and a guardian's charge: the capital is no ship a pilot can hold one against", () => {
   const sim = sector('compact');
   const [cap] = sim.capitals;
   for (const w of sim.wing) w.alive = false;
@@ -199,7 +199,9 @@ test("a turret's hit leaves a named pilot's grudge as it was: the capital is no 
   sim.drainEvents();
   const d = sim.spawnEnemy('dart', mouthOf(cap, 0, 120));
   d.dmg.hull = d.dmg.hullMax = 1e6; // it lives through the hits
-  d.pilot = { fly: pilotFlying({ accuracy: 0.5, aggression: 0.5, nerve: 1, reflexes: 0.5 }), broke: false, breakT: 0, opened: false, hurtBy: sim.player.id }; // as seatPilot keeps it
+  d.pilot = { fly: pilotFlying({ accuracy: 0.5, aggression: 0.5, nerve: 1, reflexes: 0.5 }), broke: false, breakT: 0, hurtBy: sim.player.id }; // as seatPilot keeps it
+  const was = { by: sim.player.id, of: d.id, at: 0 };
+  sim.hurtSide[d.side] = { ...was };
   let hit = false;
   for (let t = 0; t < 15 && !hit; t += DT) {
     d.flight.position.copy(mouthOf(cap, 0, 120));
@@ -210,6 +212,7 @@ test("a turret's hit leaves a named pilot's grudge as it was: the capital is no 
   }
   assert.ok(hit, 'the cover hit it');
   assert.equal(d.pilot.hurtBy, sim.player.id);
+  assert.deepEqual(sim.hurtSide[d.side], was, "a guardian rival's charge (see ai.js guardOf) as it was");
 });
 
 test("a shot an ally of your capital fired spares the boss's adds after the ally has gone (docked or down)", () => {
