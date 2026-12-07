@@ -247,6 +247,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] The Meridian against the Bastion in a fleet battle (Shift+X; as a Compact pilot the rival is the Bastion):
       broadsides from the Bastion's flank, its doors opening for its fleet, its forge core struck from above once
       exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
+- [ ] No flicker on a capital's hull (Shift+H for your side's, Shift+Z for the other's; Shift+X for both at once):
+      fly slowly along the Meridian's back between its rings (its plates and the blue stripe on a pale hull, no dark
+      patches shimmering through), past its flanks' windows and stripes, its rings' ribs and spokes, its gun muzzles
+      and its stern's engine mouths; along the Bastion's flanks, into a bay (its back wall's glow, the lamp over its
+      mouth), over its forge canyon's glowing floor; and from a fleet battle's far side, the rival's hull at about
+      2000. Markings now stand 1.5 off the hull: check they do not look like they float at a glancing angle.
 - [ ] Your side's capital in a squadron sector (Y, the first two entries; as a Compact pilot the Meridian, as a
       Hegemony pilot the Bastion): the route card's YOUR CAPITAL line and the arrival line; the wing flying out of its
       bays (a Bastion's doors opening for them); a hurt wingman flying back in and out again after its repair; the

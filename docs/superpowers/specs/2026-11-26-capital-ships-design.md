@@ -612,3 +612,38 @@ measured from about 0.17 to about 0.19 ms a step on this machine: every budget m
 looser in absolute terms (no margin was changed). The margins could be tightened by as much to keep the old absolute
 budgets; that is the owner's call (in the backlog). What would make the timing immune to load outright is running
 the perf files alone (`node --test --test-concurrency=1` on them, or `npm run bench`), not in the parallel suite.
+
+### The flicker fix (the owner's report: sections of a capital's hull flicker as you fly close past it)
+
+**The cause: z-fighting.** Surfaces facing the same way overlapped in the same plane, or nearer than a 24-bit depth
+buffer resolves at the distances a 900-long ship is seen at (the view's near plane is 0.5, so it tells apart
+`distance² / (0.5 · 2²⁴)`: 0.12 at 1000, 0.39 at 1800). The worst, and the one in the owner's screenshot: the
+Meridian's core (the bays' near-black) had its top and belly in the very planes of its decks' and hub's (the hull's
+ivory), so the whole plated back between its rings shimmered dark under its plates and its blue dorsal stripe. Also
+in the same plane: the main batteries' barrels' ends and their muzzles' faces, the Bastion's bay glow and the plates on
+its bays' back walls, its forge floor's glow strips and the floor's plates; and 0.1 to 0.37 apart: windows over panel
+lines, markings over windows and panel lines, engine mouths and rims over the nozzles, the spokes' strip lights under
+their bands, the forge's ring and crown, mast lamps round their masts' tips, ring ribs' ends against the rings' faces.
+
+**Built** (`src/render/capital.js`), with these rulings *(my calls)*:
+- **One layer step, `LAYER` = 0.5,** for all that is laid on a face: the depth resolution at twice a capital's length
+  (0.39) with some margin, as the helipad's ring (#58) was lifted past the resolution where the fog closes. Plates and
+  panel lines (which lie in the seams between plates, never over one) one layer up, windows two, markings three (1.5,
+  from 1); lights laid on a face a layer over whatever is under them (the bay glow, running lights and forge floor
+  over the plates). A fore face carries no plates or windows, so the bands across the Bastion's prongs and citadel are
+  one layer over it (keeping it drawn within its 900 length's tolerance).
+- **Solids keep their shapes** (they are what it collides as); only the drawing changes: the Meridian's core is drawn
+  a layer short of its top and belly (they are covered by its decks and hub; a broken-up section without them shows it
+  0.5 short, unnoticeable); barrels end inside their muzzles; ring ribs stop a layer short of the rings' faces; masts
+  are 4.2 tall (from 4.5) with their lamps sitting on the tips, inside the 6-unit reach of the hull.
+- **Not changed:** the near plane (global: it would move what every scene clips) and no logarithmic depth buffer (a
+  frame cost on every material); no `polygonOffset`, which works per draw call and the hull is one merged draw. Past
+  about 2000 the 24-bit buffer can no longer separate a plate from its face, where a plate is a few pixels; recorded
+  on the verify checklist with the rest of the look.
+- **The renderer's near plane is a named export, `VIEW_NEAR`,** which the test reads.
+
+**Test:** `tests/capitaldepth.test.js` scans each capital's drawn triangles (both designs, both qualities, the lights'
+double-sided ones facing both ways, the doors posed shut) for pairs that face the same way, overlap, differ in colour
+or mesh, lie out in the open (outside the hull's solids) with nothing facing the same way just over them, and requires
+each pair to stand more than the depth resolution at twice the ship's length apart. On `main` it failed on every
+design and quality (1760, 564, 1803 and 724 pairs).

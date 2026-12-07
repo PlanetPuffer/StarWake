@@ -2283,6 +2283,15 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **Capital ships' hulls no longer flicker as you fly past them.** Parts of
+  the Meridian's and the Bastion's hulls lay in the same plane as others, or
+  too close over them for the depth buffer to tell which was in front, so they
+  shimmered through each other as the camera moved: the Meridian's dark core
+  through the plated back between its rings, plates through bay lights and the
+  Bastion's forge glow, stripes and windows through panel lines, gun muzzles,
+  engine mouths and mast lamps. Every plate, panel line, window, marking and
+  light now stands clear of what it covers, out to twice a capital's length;
+  markings stand a little prouder of the hull than before.
 - **The run summary counts standing as the Shop does:** "+3 · 13 standing",
   not "13 points".
 - **A rogue's bolted-on graphite plate lies flat along its tapered hull,**
