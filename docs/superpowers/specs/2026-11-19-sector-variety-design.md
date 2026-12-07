@@ -196,7 +196,8 @@ cuts across it; scratch scripts, the test keeps a smaller run):
   by less), can still clip it for a second or two; nothing tries to make the heat impassable.
 - **Other zones that hurt, not changed:** a boss's event horizon and a creature's aura (zones.js) and a leviathan's acid
   cloud hurt only the player, so no NPC needs to avoid them; they are the bosses' mechanics, left alone. A surface's
-  lava and storms are not bodies and are not on this path; not measured here (see the backlog).
+  lava and storms are not bodies and are not on this path; not measured here (see the backlog). A spore pod's cloud
+  (the Bloom's gear, landed alongside) is a weapon's, not the sector's: dodging it is not this fix's to add.
 - **The harness held** with no band moved (tests/curve*.test.js and the squad bands, 931 tests).
 
 **Tests:** `tests/heatavoid.test.js`: every body's harm; a ship heading into the heat is pushed out before it gets
