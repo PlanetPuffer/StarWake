@@ -226,7 +226,8 @@ export function moduleTime(left) {
 // per side ability: a ring of sparks (arc burst), a chevron leaving a dashed trail (phase blink), a line through
 // three bars (beam surge), an open claw (tractor clamp), a shield cut with an up arrow (armour surge), crosshairs
 // (mortar strike), a ring round a chevron (aegis bubble), two slim darts (call Needles), a chevron nosed into a wall
-// (barrier), a wedge striking bars (ram prow), two curved claws (call Talons), a padlock (siege lock). Drawn even-odd,
+// (barrier), a wedge striking bars (ram prow), two curved claws (call Talons), a padlock (siege lock), an arrow leaping
+// under a hook (Rider), a broken hull with an arrow rising from it (Wake), three small mantas (Shoal). Drawn even-odd,
 // so the inner shapes are cut out.
 export const MODULE_ICONS = {
   cloak: 'M1 8 Q8 1 15 8 Q8 15 1 8 Z M8 5.5 A2.5 2.5 0 1 0 8 10.5 A2.5 2.5 0 1 0 8 5.5 Z',
@@ -246,6 +247,9 @@ export const MODULE_ICONS = {
   ramprow: 'M1 4 L10 8 L1 12 Z M11.5 3h1.5v10h-1.5Z M14.5 5H16v6h-1.5Z',
   talons: 'M2 2 Q6.5 8 3 14 H4.8 Q8.5 8 4.2 2 Z M8 2 Q12.5 8 9 14 H10.8 Q14.5 8 10.2 2 Z',
   siegelock: 'M3 7h10v8H3Z M5 7V4.5a3 3 0 0 1 6 0V7H9.4V4.5a1.4 1.4 0 0 0-2.8 0V7Z M7.2 9.5h1.6v3H7.2Z',
+  launchrider: 'M1 14 L8 7 H5.5 V5 H11 V10.5 H9 V8.4 L2.4 15.4 Z M9.5 1 Q15 1 15 6.5 H13.4 Q13.4 2.6 9.5 2.6 Z',
+  wakewreck: 'M1 11 L4 9 L6 11.5 L8.5 8.5 L11 10.5 L15 9 V15 H1 Z M8 0.5 L12 4.8 H9.4 V7.5 H6.6 V4.8 H4 Z',
+  callshoal: 'M1 7 L4 3.5 L7 7 L4 5.8 Z M9 7 L12 3.5 L15 7 L12 5.8 Z M5 13.5 L8 10 L11 13.5 L8 12.3 Z',
 };
 
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
@@ -292,14 +296,20 @@ export function consumableText(ev) {
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
-/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal and world.js abilityRefusal) says. */
+/**
+ * What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal and riderRefusal, and world.js
+ * abilityRefusal) says: an ability's own words where it has them (the Bloom's), else the shared ones.
+ */
 const ABILITY_REFUSALS = {
   none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP',
   wing: 'WING FULL · NO ROOM', phase: 'NO FIGHTERS NOW',
+  launchrider: { none: 'NO TARGET TO RIDE', far: 'OUT OF RIDER REACH', held: 'NO RIDER CAN TAKE IT' },
+  wakewreck: { none: 'NO FRESH WRECK NEAR' },
+  callshoal: { phase: 'NOTHING TO HUNT NOW' },
 };
 
 /** The message a side ability's start (its name) or refusal (why not) shows. */
-export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());
+export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.id]?.[ev.reason] ?? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());
 
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;

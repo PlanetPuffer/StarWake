@@ -473,6 +473,13 @@ export function extraGroup(rng, mix, groups) {
 }
 
 /**
+ * A Bloom pilot's navies' border's waves are this much larger (about one more ship a wave): at PR 4a's size its
+ * gunned floor sat at 0.901× (floor 0.9×), the easiest kind a Bloom pilot meets, so no ability could be worth more
+ * than 0.1% there. The creature expansion's PR 4b's ruling, a number left to the builder (see that spec's Built).
+ */
+export const BLOOM_BORDER_WEIGHT = 1.05;
+
+/**
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
@@ -499,19 +506,20 @@ export function extraGroup(rng, mix, groups) {
  * the navies' instead (the mix planned with none, so their raiders fill it). PR 4a's ruling (the creature expansion,
  * §5): as allies the creatures made its sectors about half an unaligned pilot's, their room filled with raiders about
  * 1.5 times it; left out, every kind but the border came to about an unaligned pilot's, and the border, its navies
- * fighting each other, to 0.7 (under the gun tracks' floor) until the navies filled it.
+ * fighting each other, to 0.7 (under the gun tracks' floor) until the navies filled it. PR 4b's: that border's waves
+ * are BLOOM_BORDER_WEIGHT larger, so its gunned floor leaves the Bloom's abilities room.
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
   reaverRng = null, weight = 1, veterans = 0, you = null,
 } = {}) {
   const bloom = bloomHeld(territory);
-  const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies' (see below)
+  const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
   const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const scale = weight * waveScale(mix, veterans);
+  const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(scale * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');

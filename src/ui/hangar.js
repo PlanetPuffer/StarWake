@@ -173,7 +173,7 @@ export function hangarSections(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Side', cards: PLAYABLE_SIDES.map((id) => sideCard(progress, id)) },
-    ...PLAYABLE_SIDES.flatMap((id) => [ // a side with none yet (the Bloom's gear and abilities: its next PRs) shows no section
+    ...PLAYABLE_SIDES.flatMap((id) => [ // a side with none yet (the Bloom's gear: its PR 5) shows no section
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
     ].filter((section) => section.cards.length > 0)),
@@ -195,7 +195,7 @@ const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
 /**
  * The Shop's categories in the rail's order, each `{ id, title, group, sections, count }`: Your side (only the side
- * you fly for: its gear and its abilities; none unaligned, or for a side with none yet), Ships, Upgrades (`viewed`'s
+ * you fly for: its gear and its abilities, those it has; none unaligned), Ships, Upgrades (`viewed`'s
  * tracks and slots), Weapons, Shields and modules, Consumables. The side cards are not here: they are the head's
  * dialog's (see switchCards). `count` is how many cards a category lists.
  */
@@ -205,7 +205,7 @@ export function shopCategories(progress, viewed = progress.ship) {
   const titled = (title, s) => ({ ...s, title });
   const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
   const cats = [
-    { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own },
+    { id: 'side', title: side ? `${SIDES[side].short} ${own.some((s) => s.title === 'Gear') ? 'gear' : 'abilities'}` : '', group: 'Your side', sections: own }, // the Bloom's abilities before its gear
     { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },
     { id: 'upgrades', title: 'Upgrades', group: 'Your ship', sections: [by[`Upgrades · ${whose}`], by[`Slots · ${whose}`]] },
     { id: 'weapons', title: 'Weapons', group: 'Arsenal', sections: [by.Primaries, by.Secondaries] },

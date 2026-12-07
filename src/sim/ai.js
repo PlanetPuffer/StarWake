@@ -781,6 +781,11 @@ export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat
  * A needlefin hunts with its shoal (see createShoal), a latched leech its host (see stepQuarry).
  */
 export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing', 'skimmer', 'rider']);
+/**
+ * The stream `ship`'s flight draws on as it fights: its own where it has one (`draws`: what a Bloom ability brought, see
+ * the world's bring, so a use shifts no other draw), else the sim's.
+ */
+export const drawsOf = (ship, sim) => ship.draws ?? sim.rng;
 /** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood, a ground hive's spore or an ovarch's shoal stays on you, as before). */
 export const hunts = (ship) => PREY_SET.has(ship.role) && !ship.fenced;
 const QUARRY_SET = new Set(QUARRY_ROLES), PREY_SET = new Set(PREY_ROLES); // looked up for every ship every step
@@ -788,15 +793,15 @@ const QUARRY_SET = new Set(QUARRY_ROLES), PREY_SET = new Set(PREY_ROLES); // loo
 const takesQuarry = (ship) => QUARRY_SET.has(ship.role) || hunts(ship);
 
 /**
- * What, other than you, `ship` goes for: a live decoy within its reach, for a raider role that takes a quarry (a
- * hunting creature is not drawn by it), whatever else is near (an override, not a rival in the pick: the pick and a
+ * What, other than you, `ship` goes for: a live decoy within its reach, for a raider role that takes a quarry and is
+ * not on your side (a hunting creature is not drawn by it, nor a ship of yours), whatever else is near (an override, not a rival in the pick: the pick and a
  * raid's hold run on beneath it, so all comes back as it was once the decoy ends or `ship` leaves its reach); else the
  * ship its quarry is (a wingman, the distress call's freighter, a rival), while that lives and shows. Null when it goes
  * for you or has no quarry.
  */
 export function sideQuarry(ship, sim) {
   const d = sim.decoy;
-  if (d?.alive && QUARRY_SET.has(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
+  if (d?.alive && QUARRY_SET.has(ship.role) && !ship.friendly && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d; // yours fools only your foes
   const q = hold(ship)?.quarry;
   return q && q !== sim.player && q.alive && !q.hidden ? q : null;
 }
@@ -891,12 +896,13 @@ function stepQuarry(ship, sim, dt) {
 /**
  * What `ship` flies at: the decoy, a wingman, the freighter or a rival while one is its side quarry (see sideQuarry), else what
  * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest. One that may
- * not come for you (see comesForYou) rests at the start point instead, as every enemy does once you are dead.
+ * not come for you (see comesForYou) rests at the start point instead, as every enemy does once you are dead, but one
+ * a Bloom ability brought for you (`called`, see the world's bring), which keeps about you while you live.
  */
 export const quarry = (ship, sim) => goesFor(ship, sim) ?? { position: sim.startPoint, velocity: sim.zero };
 
 /** What `ship` goes for (see quarry), or null when it may go for nothing: one of your side's with no side quarry. */
-const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : null);
+const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
 
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
@@ -981,7 +987,7 @@ function dart(ship, sim, dt) {
   if (ai.mode === 'attack' && dist < DART_BREAK_DIST * fly.press && ai.rearm <= 0) {
     ai.mode = 'breakoff';
     ai.timer = BREAK_TIME;
-    ai.side = sim.rng.next() < 0.5 ? -1 : 1;
+    ai.side = drawsOf(ship, sim).next() < 0.5 ? -1 : 1;
   }
   if (ai.mode === 'breakoff') {
     // No boosting away: the dart swings out in front of its quarry, opens the range past its firing distance,
@@ -1035,7 +1041,7 @@ function strafer(ship, sim, dt) {
   if (aligned || ai.burst > 0) ai.burst += dt;
   if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0 || dist < RUN_BREAK * fly.press) {
     ai.mode = 'orbit';
-    ai.timer = sim.rng.range(...STRAFER_ORBIT) * fly.press;
+    ai.timer = drawsOf(ship, sim).range(...STRAFER_ORBIT) * fly.press;
   }
   const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));

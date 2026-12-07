@@ -25,6 +25,19 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The Bloom's first abilities.** Flying for the Bloom, the Shop's side
+  category sells its first three abilities, on key X like the navies':
+  **Rider** (rank 1) throws a rider from your flesh onto the ship you
+  target: it fights for you at once, for 6 to 9 seconds, then the rider lets
+  go and it is the enemy's again (shoot the rider off and it is freed; never
+  a boss, its parts, a structure or a ship already ridden). **Wake** (rank 1)
+  raises the nearest fighting ship that died near you in the last 20 seconds
+  as a fusion on your side for 10 to 14 seconds, then it falls apart.
+  **Shoal** (rank 2) bursts three or four skimmers from your hull to hunt
+  beside you for 10 to 14 seconds. What they bring takes no room from the
+  waves, keeps about you when there is nothing to hunt, and pays its kills to
+  you as a wingman's do. A Bloom pilot's border between the Compact and the
+  Hegemony is a little busier (about one more ship a wave).
 - **Fly for the Bloom.** The Bloom joins the Compact and the Hegemony on the
   side-choice screen and in the Shop's Side section, with its own standing and
   ranks (the same ladder; the perks that need a capital, a squadron or the war

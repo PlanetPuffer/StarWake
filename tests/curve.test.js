@@ -12,7 +12,7 @@ import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } fr
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, WAKE_STOPPED, RIDER_GUN, RIDER_ON, STOCK, THREAT, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
+import { BANDS, GUNNED, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -695,10 +695,11 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
   assert.ok(Math.abs(armedCost(12, plain).attrition - at(12).maxed.attrition) < 1e-9, 'the curve\'s own pilot costs what cost says');
 });
 
-// Side abilities (the sides design, §5): each fitted to the stock loadout, flying for its side in every territory it
-// can draw (as the gear is), holds every band against the curve's own reference (see curvekit's abilities' model). Their worth to each
-// side is measured against the reference's rogues, as the gear's is, rung against rung.
-const LADDERS = Object.freeze({ compact: abilitiesOf('compact'), hegemony: abilitiesOf('hegemony') });
+// Side abilities (the sides design, §5; the Bloom's, the creature expansion §5): each fitted to the stock loadout, flying
+// for its side in every territory it can draw (as the gear is), holds every band against the curve's own reference (see
+// curvekit's abilities' model). Their worth to each side is measured against the reference's rogues, as the gear's is,
+// rung against rung.
+const LADDERS = Object.freeze(Object.fromEntries(PLAYABLE_SIDES.map((side) => [side, abilitiesOf(side)])));
 
 for (const [side, ids] of Object.entries(LADDERS)) {
   for (const ability of ids) {
@@ -721,13 +722,28 @@ const abilityGain = (side, id) => armedCost(12, pilot(5, 1, side)).attrition / a
 
 // Neither side's ladder worth more than the other's (the design's anti-goal, as the refits and the gear are held):
 // each rung against the other side's same rung, within 5%, and every rung worth something.
-test("neither side's abilities are worth more than the other's: rung against rung, within 5%", (t) => {
+test("neither navy's abilities are worth more than the other's: rung against rung, within 5%", (t) => {
   assert.equal(LADDERS.compact.length, LADDERS.hegemony.length);
   LADDERS.compact.forEach((id, k) => {
     const compact = abilityGain('compact', id), hegemony = abilityGain('hegemony', LADDERS.hegemony[k]);
     t.diagnostic(`rung ${k + 1}: ${id} ×${compact.toFixed(3)}, ${LADDERS.hegemony[k]} ×${hegemony.toFixed(3)}`);
     assert.ok(compact > 1 && hegemony > 1, 'each is worth something');
     assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `rung ${k + 1}: ×${hegemony.toFixed(3)} against ×${compact.toFixed(3)}`);
+  });
+});
+
+// The Bloom's ladder against the navies' (the creature expansion, PR 4b; the builder's rule, as the owner asked for one
+// that takes the Bloom in): each Bloom rung within 5% of the Compact's same rung or of the Hegemony's, as a ratio of
+// gains, and worth something. The navies' rungs stand about two and a half times apart (see the sides design, "What
+// binds"), so a Bloom rung anywhere from the Compact's less 5% to the Hegemony's and 5% more passes; the navies' own
+// rule (the test above) is unchanged.
+test("the Bloom's abilities are worth about what the navies' are: each rung within 5% of the Compact's or the Hegemony's same rung", (t) => {
+  assert.ok(LADDERS.bloom.length > 0);
+  LADDERS.bloom.forEach((id, k) => {
+    const bloom = abilityGain('bloom', id), compact = abilityGain('compact', LADDERS.compact[k]), hegemony = abilityGain('hegemony', LADDERS.hegemony[k]);
+    t.diagnostic(`rung ${k + 1}: ${id} ×${bloom.toFixed(4)} (${LADDERS.compact[k]} ×${compact.toFixed(4)}, ${LADDERS.hegemony[k]} ×${hegemony.toFixed(4)})`);
+    assert.ok(bloom > 1, `${id} is worth something`);
+    assert.ok([compact, hegemony].some((navy) => Math.abs(bloom / navy - 1) <= 0.05), `rung ${k + 1}: ${id} ×${bloom.toFixed(3)} against ×${compact.toFixed(3)} and ×${hegemony.toFixed(3)}`);
   });
 });
 
@@ -739,6 +755,32 @@ test("the model's missiles and mines (what Needles shoot down and a barrier stop
   assert.equal(groupCost({ role: 'dart', count: 3 }).ordnance, 0);
   const w = sectorWaves(12);
   assert.ok(w.ordnancePerSlot > 0 && w.ordnancePerSlot + w.boltPerSlot < w.perSlot, 'a share of the field, beside its bolts');
+});
+
+test("armedCost plans a pilot's own waves: a Bloom pilot's (no creatures, its edge) in every territory, as its bands do", () => {
+  for (const held of [null, ...territoriesOf('bloom')]) {
+    const p = pilot(5, 1, 'bloom'), waves = sectorWaves(12, { held, you: 'bloom' });
+    assert.ok(Math.abs(armedCost(12, p, held).attrition / cost(12, p, { waves, boss: at(12).boss }).attrition - 1) < 1e-9, held ? named(held) : 'the curve');
+  }
+  assert.equal(pilot(5, 1, 'bloom').side, 'bloom');
+  assert.equal(pilot(5).side, null);
+});
+
+test("the model takes the Bloom's: a Rider silences a ship and turns its fire on the field, a Wake adds a ship's fire, a Shoal its skimmers' acid", () => {
+  const field = { size: 8, dealt: 12, shots: 0.5, ordnance: 0.1, damage: 1.3 }, kinds = pilot(5, 1, 'bloom').kinds;
+  const rider = abilityOf('launchrider', 5), wake = abilityOf('wakewreck', 5), shoal = abilityOf('callshoal', 5);
+  const r = abilityEffect(rider, 'energy', kinds, field);
+  assert.ok(Math.abs(r.taken - (1 - rider.duty / field.size)) < 1e-12, 'one ship of the field silenced for the ride');
+  assert.ok(Math.abs(r.strike - rider.duty * RIDDEN_FIRE * (field.dealt / field.size)) < 1e-12, "its fire, a slot's, on the field");
+  assert.equal(r.strikeKind, null, 'untyped: its own kind, as mixed as the field');
+  const w = abilityEffect(wake, 'energy', kinds, field);
+  assert.deepEqual([w.taken, w.strikeKind], [1, null]);
+  assert.ok(Math.abs(w.strike - wake.duty * WOKEN_FIRE * (field.dealt / field.size)) < 1e-12);
+  const sh = abilityEffect(shoal, 'energy', kinds, field);
+  assert.deepEqual([sh.taken, sh.gun, sh.strikeKind], [1, 1, 'acid']);
+  assert.ok(Math.abs(sh.strike - shoal.duty * shoal.st.count * THREAT.skimmer * field.damage) < 1e-12, "each skimmer what one lands, grown as the field's");
+  for (const e of [r, w, sh]) assert.equal(e.ships, true, "other ships' fire: your edge never reaches it");
+  assert.equal(abilityEffect(abilityOf('arcburst', 5), 'energy', kinds, field).ships, false);
 });
 
 test('the model takes no ability as none, and beam surge as nothing on a kinetic gun', () => {

@@ -11,7 +11,7 @@ import { createAbility } from '../src/sim/abilities.js';
 import { MODULE_ICONS, abilityText, moduleLayout, moduleRows } from '../src/ui/hud.js';
 import { ABILITY_IDS, ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
-import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { PLAYABLE_SIDES, SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { hangarSections } from '../src/ui/hangar.js';
 import { loadoutRows, pickLoadout } from '../src/ui/loadout.js';
@@ -101,6 +101,15 @@ test('a refused clamp says why, and a started ability names itself', () => {
   assert.equal(abilityText({ type: 'abilityRefused', id: 'talons', reason: 'phase' }), 'NO FIGHTERS NOW');
 });
 
+test("the Bloom's refusals say why in their own words", () => {
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'launchrider', reason: 'none' }), 'NO TARGET TO RIDE');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'launchrider', reason: 'far' }), 'OUT OF RIDER REACH');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'launchrider', reason: 'held' }), 'NO RIDER CAN TAKE IT');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'wakewreck', reason: 'none' }), 'NO FRESH WRECK NEAR');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'callshoal', reason: 'phase' }), 'NOTHING TO HUNT NOW');
+  assert.equal(abilityText({ type: 'ability', id: 'callshoal', on: true }), 'SHOAL');
+});
+
 test('every ability names its rule in its blurb', () => {
-  for (const side of ['compact', 'hegemony']) for (const id of abilitiesOf(side)) assert.ok(ITEMS[id].blurb.length > 40, id);
+  for (const side of PLAYABLE_SIDES) for (const id of abilitiesOf(side)) assert.ok(ITEMS[id].blurb.length > 40, id);
 });

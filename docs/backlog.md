@@ -1439,3 +1439,33 @@ it), and add new deferred findings here in the PR that defers them.
   bubble takes the edge (kept: acid eats shields, the bubble's too). `groupCost`'s skip of your own side's ships does
   not fire today (planWaves drops them first); kept as a guard.
 
+## Creature expansion, PR 4b (the Bloom's first three abilities: Rider, Wake, Shoal)
+
+- **Owner's call: a Bloom pilot's navies' border, fuller.** At PR 4a's numbers its gunned floor (0.901×, floor 0.9×)
+  left the Bloom's abilities 0.1%; the refit's edge and flesh could not open room (they move the Hegemony-space
+  ceiling and the raid's floor the other way). Built: `run.js BLOOM_BORDER_WEIGHT` 1.05 (about a ship more a wave;
+  that border now 1.291× maxed, 0.959× gunned). The alternative is PR 4a's border with each Bloom ability under 0.1%.
+- **The model undervalues what fights for you.** As for the calls (Needles, Talons), the harness counts only the
+  guns of what a Bloom ability brings, and a field ship's fire is tiny beside a maxed Wayfarer's: Wake ×1.003 and Shoal
+  ×1.002 in the model. In the sim much of their worth is the fire they draw (each is a hostile ship beside you to the
+  field's quarry roles). Counting that (as a squadron's wingmen are, `rivalsOf`'s `wing`) at a presence for each
+  would make them worth several per cent and push the Bloom against its floors again (Compact space's gunned 0.980×
+  leaves about 2%). Worth measuring in the sim before tuning either way.
+- **Parity rule for three sides** (my rule): each Bloom rung within 5% of the Compact's or the Hegemony's same rung.
+  The navies' rungs stand about two and a half times apart, so this is loose; tighten it if the navies' gap closes.
+- **Owner's call: the capital raid is measured with no ability**, for any side (as before: the ability bands are per
+  territory). By hand, the same model on the raid's fighters: a Bloom pilot's Meridian raid (0.903× gunned) comes to
+  0.886× with the Rider, 0.901× with Wake or Shoal; the Compact's Bastion raid (0.910×) to 0.899× with beam surge or
+  barrier. Measuring it for real (`raidCost` with the abilities' model) would fail the Rider and two of the Compact's;
+  the choice is the raid's own floor for abilities, retuning those, or a fuller raid.
+- **Deferred (minor):** a raised wreck or a shoal does not come along into a planet's next leg (the ability runs out
+  its time there with nothing out); the Rider's leap is instant (no flight to its ship); with nothing to hunt the
+  shoal dives at you and breaks off as darts do (they never fire): check it does not read as an attack (see the
+  verify checklist); a Wake keeps no record of ships that died before it was fitted mid-sector.
+- **Deferred from the review (minor):** your EMP erases the bolts your brought ships and your ridden ship have in its
+  radius (they fire as the enemies' fire; a fleet battle's ships of your side already do); the HUD's edge-arrow pool
+  is sized to the field, and what an ability brings stands outside its room, so with a full field and a shoal out a
+  late hostile may go without an arrow; shots your ridden ship fired while yours and still in flight once it is let go
+  pay no one; the harness adds an ability's strike to your damage on the boss too, though what the Bloom brings never
+  fights it (no band reads the boss's time); the parity rule passes any Bloom rung between ×1.0 and about ×1.06.
+

@@ -10,18 +10,19 @@ import { createModule } from './modules.js';
 /** The slot an ability's state says it is in (a module's is its key's index). */
 const ABILITY_SLOT = 'ability';
 
-/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam): each breaks a cloak as it starts, as firing does. */
-export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp']);
+/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam, a rider's leap): each breaks a cloak as it starts, as firing does. */
+export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp', 'launchrider']);
 
 /**
  * Ability `id` at `level`, ready: a module's state (see modules.js createModule), and what its effect holds while it
  * runs: the ship a clamp holds (`held`), a mortar strike's mark (`strike`: `{ at, t, sent, spots }`, its spot, the
  * seconds since it was marked, the shells sent and where each lands), which outlives the press, the ships an aegis
- * bubble covers (`warded`), the ids of the ships a ram prow has struck (`struck`), and where a siege lock holds the
- * ship (`anchor`) with whether the throttle and boost were held on the last step (`moving`, see freshMove).
+ * bubble covers (`warded`), the ids of the ships a ram prow has struck (`struck`), where a siege lock holds the
+ * ship (`anchor`) with whether the throttle and boost were held on the last step (`moving`, see freshMove), and the
+ * ships a Bloom ability brought to fight for you (`brought`: a Rider's rider, a Wake's risen wreck, a Shoal's skimmers).
  */
 export const createAbility = (id, level) => ({
-  ...createModule(id, level, ABILITY_SLOT), held: null, strike: null, warded: null, struck: null, anchor: null, moving: null,
+  ...createModule(id, level, ABILITY_SLOT), held: null, strike: null, warded: null, struck: null, anchor: null, moving: null, brought: null,
 });
 
 /** Whether ability `a` (or none) is `id` and running now. */
@@ -145,3 +146,51 @@ export const freshMove = (moving, controls) => (controls.throttle > 0 && !moving
 
 /** What `controls` hold, as freshMove reads it next step. */
 export const movingOf = (controls) => ({ throttle: controls.throttle > 0, boost: controls.boost === true });
+
+// ---- The Bloom's (the creature expansion, §5; PR 4b) ----
+// What each brings is a ship of the Bloom's among the enemies, on your side (see the world's makeShip `friendly`),
+// marked `called` with the ability's id: it takes the nearest hostile ship as its quarry, as any of the Bloom's does.
+
+/**
+ * Why a Rider can't take `target` at `distance` (null when it can): `'none'` with no target, `'far'` beyond its
+ * `reach`, `'held'` for what a rider can never take (a boss, its parts or any part, a ship fenced to fight only you, a
+ * ground target, a freighter, a station: see ai.js pickQuarry and rideable) or a ship a rider already holds (`taken`,
+ * or `ridden`: one latched on it).
+ */
+export function riderRefusal(a, target, distance, ridden = false) {
+  if (!target) return 'none';
+  if (target.fenced || target.mount || target.grounded || target.freighter || target.station || target.taken || ridden) return 'held';
+  return distance > a.stats.reach ? 'far' : null;
+}
+
+/**
+ * The roles a Wake may raise: the plain gunships, which fight whatever their quarry is (ai.js QUARRY_ROLES). The rest
+ * are built round you (a sniper, a minelayer), or would turn their mechanics on you while they had no quarry (a
+ * frigate's missiles, a rammer's charge at a decoy).
+ */
+export const RAISES = new Set(['dart', 'strafer', 'gunboat']);
+
+/**
+ * The wreck a Wake raises: of `fallen` (each `{ as: { role, host }, pos, t }`, a ship that died at `pos` at time `t` and
+ * what it would rise as, see wake.js wakeAs), the nearest to `at` within the ability's `reach` that died within its
+ * `recent` seconds of `now`, of a role it may raise (RAISES); null with none.
+ */
+export function wreckFor(fallen, at, now, { reach, recent }) {
+  let best = null, bestD = Infinity;
+  for (const f of fallen) {
+    if (!RAISES.has(f.as.role) || now - f.t > recent + 1e-9) continue;
+    const d = f.pos.distanceTo(at);
+    if (d <= reach && d < bestD) [best, bestD] = [f, d];
+  }
+  return best;
+}
+
+/** How far apart a Shoal's skimmers come out, and how far behind your tail. */
+export const SHOAL_GAP = 9;
+export const SHOAL_BACK = 10;
+
+/**
+ * Where each of `n` skimmers of a Shoal comes out, as `[right, up, back]` from your tail in your ship's frame: in a
+ * row across it, SHOAL_GAP apart and centred, every other one a little higher, SHOAL_BACK behind. No draws.
+ */
+export const shoalSpots = (n) => Array.from({ length: n }, (_, k) => [(k - (n - 1) / 2) * SHOAL_GAP, (k % 2) * 3, SHOAL_BACK]);

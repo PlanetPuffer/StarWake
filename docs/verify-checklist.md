@@ -194,6 +194,20 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         shield's wait) show?
   - [ ] A run: no creature in the waves; Shift+H, Shift+X and Shift+O each refuse (the Bloom has no capital, no
         objectives); no distress call; the War tab and the Shop's cards saying the war waits.
+- **The Bloom's first three abilities (creature expansion PR 4b).** Nothing of it was looked at in a browser. Fly for
+  the Bloom (Shop, Switch side), Shift+C for credits, buy Rider and Wake (rank 1) and Shoal (rank 2: standing from a
+  run or two) in the Shop's side category, and fit one in the Loadout's ability slot (key X).
+  - [ ] The three HUD icons (an arrow leaping under a hook, a broken hull with an arrow rising, three small mantas):
+        readable at the ability row's size? The Loadout's numbers for each (Rides, Fights, Rises at, Skimmers).
+  - [ ] Rider (Shift+2 for a strafer ahead, target it, X): the lime-green leap, the rider on its hull with its slow
+        throb, the ship turning on its mates in the ally mark, and letting go after 6 s. Too far, a boss (Shift+9) or
+        nothing targeted: the refusal lines. Does a ship of yours read as yours (no target bracket, the ally colour)?
+  - [ ] Wake (Shift+1 for a dart pack, shoot one, X within 20 s): the burst, the overgrown dart rising and fighting
+        for you, then falling apart after 10 s. Is 20 s long enough to use it, and is "NO FRESH WRECK NEAR" clear?
+  - [ ] Shoal (X in a wave): three skimmers bursting from your tail, hunting, keeping about you with nothing to hunt
+        (do they swarm you in a way that reads as an attack?), scattering at the end. Their kills' +points.
+  - [ ] A Bloom pilot's navies' border (Y to the border, from sector 7): about one more ship a wave; does it still feel
+        fair?
 
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
       the ground, the glowing veins, spore weather, the growths, the creature ground defences; its frame rate.
