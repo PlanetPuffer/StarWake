@@ -56,17 +56,21 @@ One PR (`squad-voices`). Rulings are the builder's unless marked as the owner's.
   otherwise untouched. A run is never saved mid-flight, so no in-flight mate carries the old name.
 - **The world remembers who is shooting:** `sim.hurtYou` (`{ by, at }`: the ship that last shot you, set for every
   enemy shot that reaches you, through a shield, an invincible pilot's or a blink's too: it is who is shooting at you,
-  not what it took) and `sim.hurtSide[side]` (`{ by, of, at }`: the ship that last hurt one of a side's ships, and
-  which). Neither draws anything.
+  not what it took; a beam, a tower's, the ovarch's acid, a leviathan's jaws and a contact's touch now name the ship
+  that dealt them, as every other hit on you did) and `sim.hurtSide[side]` (`{ by, of, at }`: the ship that last hurt
+  one of a side's ships, and which; never your capital's turrets, as a grudge is never held against them). Neither
+  draws anything.
 - **On your wing** (`wing.js think`, `guardOf`): every re-pick a guardian mate's foe is the enemy that shot you within
-  `GUARD_TIME` (4 s), else the enemy nearest you within `GUARD_REACH` (400) flying at you (its velocity toward you),
+  `GUARD_TIME` (4 s) while within the mate's roam of you (as a hunt is: one sniping from far off is left, so the leash
+  never tugs it back and forth), else the enemy nearest you within `GUARD_REACH` (400) flying at you (its velocity toward you),
   above their own attacker and their hunt (`mind.doing` `'guard'`). It respects the wing's rules: never a ship it may
   not take (`huntable`: an ace or a courier only as your target or its own attacker), and the leash still brings it
   home. Tried and dropped: keeping the one it guards you from while it stays near you (a sticky guardian) cost an
   all-guardian veteran squadron 8% of its fire against 5% for the plain rule. In an escort or a defend a mate guards
   the charge as before (wing.js `guardThink`): there the guardian is any mate.
 - **A guardian rival** (`ai.js`): comes to a wingmate's aid. The roles that take a quarry go for whoever last hurt a
-  ship of their side other than them within `GUARD_TIME` (`pickQuarry`, as the grudge does, before anything else); a
+  ship of their side other than them within `GUARD_TIME` (`pickQuarry`, as the grudge does, before anything else; an
+  escort on watch only within its reach of its charge, as for any quarry); a
   guardian shield drone shelters that wingmate (`shelterOf`) over the crowd it would pick; a guardian minelayer lays
   its line across that attacker's path (`layLine`), else yours. One hurt themselves is the grudge's business, not the
   guardian's.
@@ -81,31 +85,47 @@ One PR (`squad-voices`). Rulings are the builder's unless marked as the owner's.
 - **The moments** (`CALLS`, priority 1 to 3): `arrive` (a mate warps in or launches from your capital), `relaunch`
   (out of the bay again), `kill` (at odds 0.4: most kills go unsaid), `save` (2: a kill of the enemy that shot you
   within `GUARD_TIME`), `rival` (2: a kill of a named rival pilot, by name), `guard` (a guardian turning on the one
-  shooting at you), `grudge` (a grudge-holder hit by an enemy that is not already their grudge), `hurt` (a hit taking
+  that shot you; one only closing on you is guarded against unsaid), `grudge` (a grudge-holder hit by an enemy that is not already their grudge), `hurt` (a hit taking
   their hull under `HURT_SHARE`, half; not when that hit breaks their nerve: the break says it), `break` (2: breaking
   off on their nerve), `back` (coming back), `down` (3: a mate shot down, said by another live mate, drawn), `clear`
-  (2: the sector's last enemy down, by a live mate, drawn; not an objective's end, which may leave enemies flying).
-- **The pools** (`LINES`): two to four short lines (40 characters at most) per moment and pool: `base`, a habit's
+  (2: the sector's last enemy down, by a live mate, drawn; not an objective's end, nor a capital's or a battle's that
+  leaves free enemies flying).
+- **The pools** (`LINES`): two to four short lines (40 characters at most) per moment and pool (tested): `base`, a habit's
   own where it has one, `bold` (aggression 0.65 or more) and `shaky` (nerve 0.35 or less, shaky first). A mate speaks
   their habit's pool where it has one, else their temper's, else the base, and never the same line twice running.
   The owner's three lines are there word for word.
-- **The gaps:** `RADIO_GAP` 3.5 s between any two lines, `PILOT_GAP` 10 s between one pilot's; a weightier line
-  (higher priority than the last, and than the pilot's last) cuts in after `CUT_GAP` 1 s; coming back answers
+- **The gaps:** `RADIO_GAP` 3.5 s between any two lines, `PILOT_GAP` 10 s between one pilot's; each gap is waived
+  separately, after `CUT_GAP` 1 s, for a line weightier (higher priority) than the one it follows; coming back answers
   breaking off, so the pilot's gap does not hold it; a downing is always heard. A line that cannot be said now is
   dropped, never queued: a stale callout is worse than none. In a 150 s squadron sector of four mates, about one line
   every ten seconds.
-- **Who speaks:** named squadron mates only, alive and flying for you (none turned by a rider; a mate with a rider on
-  them never speaks for the wing). **Anonymous wingmen say nothing** (the HUD's message already says one is down).
+- **Who speaks:** named squadron mates only, alive and flying for you as themselves (none turned by a rider, nor one
+  the Bloom has fused, who flies as their pilot no more; a mate with a rider on them never speaks for the wing). **Anonymous wingmen say nothing** (the HUD's message already says one is down).
 - **Pure presentation:** the world tells the radio what happened (seatMate, hurt, the wing's step after `think`,
   destroy, payClear) and emits its line; nothing in the fight reads it. Tested: a sector flown with the radio and with
   it silenced ends identically, and the same seed says the same lines.
 - **The HUD's comms feed** (`hud.callout`, `hearCallout`, `ageComms`): its own element atop the left column, over the
   roster (CSS `order: -2`), `COMMS_LINES` 3 lines at most, newest last, each `COMMS_TIME` 6 s, fading over its last
-  `COMMS_FADE` 1 s; "Kite: got the one on your six", the name in the ally blue, the line in mono 11 px; the column's
+  `COMMS_FADE` 1 s; each line joins and leaves the feed as itself (`showComms`, keyed), so its fade runs on and a
+  screen reader hears it once; "Kite: got the one on your six", the name in the ally blue, the line in mono 11 px; the column's
   width (`min(300px, 40vw)`, so 300 px at 800 wide), wrapping; on a window under 560 tall, two lines. Shown only in
   flight. `main.js` routes `callout` to it and never to the message slot. `aria-live="polite"`.
 - **No radio blip** (the owner's option, declined): every short tone the game has already means something in a fight
   (a lock, a paint, a missile warning); a new sound is left for later (backlog).
+
+### The review (a fresh reviewer's, all taken)
+
+- A mate the Bloom fused (their pilot gone, their place on the wing kept) crashed the world's callout hooks: a fusion
+  now neither speaks nor is heard (tested in tests/squadmates.test.js).
+- "That's the last of them" was said as a capital raid was won with its escorts still flying: now only when no free
+  enemy flies on (tested). A guardian's "on the one shooting at you" was said for one only closing: now only for the
+  shooter (tested).
+- Your capital's turrets wrote over a guardian rival's charge (tested); the hits on you that named no ship (beams, the
+  acid, jaws, contact) now do (tested). A hit by a ship of the hurt ship's own side was left: a bolt never hits its own
+  side.
+- A guardian mate chased a shooter from past its roam; an escort on watch left its charge for a guardian's: both kept
+  to their reach now (tested). The four one-line pools have two lines (tested), the gap rule's words say what it does,
+  and the HUD's feed adds and drops lines as themselves.
 
 ### The squadron's sizing
 

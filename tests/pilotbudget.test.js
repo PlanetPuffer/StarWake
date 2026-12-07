@@ -28,7 +28,7 @@ function dealtBy(role, tier, seed, seconds = 60) {
   if (tier) {
     e.elite = true;
     const traits = SHARPEST[tier];
-    e.pilot = { id: 'p', role, tier, habit: 'stubborn', traits, fly: pilotFlying(traits), broke: false, breakT: 0, opened: false, hurtBy: -1 };
+    e.pilot = { id: 'p', role, tier, habit: 'stubborn', traits, fly: pilotFlying(traits), broke: false, breakT: 0, hurtBy: -1 };
     sim.pilotLog.p = { downed: null, killedYou: false, kills: 0 }; // logged, as the world's seatPilot logs them
     sim.armKit(e, kitFor(seed * 31 + 7, role, tier));
   }

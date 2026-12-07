@@ -9,7 +9,7 @@
 export const RADIO_GAP = 3.5;
 /** …nor within this many of the same pilot's last (unless it answers it: see CALLS)… */
 export const PILOT_GAP = 10;
-/** …but a line weightier than the last (its priority, see CALLS) cuts in once this many have passed… */
+/** …but a line weightier (its priority, see CALLS) than the last, or than the pilot's last, waives that gap once this many have passed… */
 export const CUT_GAP = 1;
 /** …and one of this priority (a mate down) is always heard. */
 export const URGENT = 3;
@@ -103,15 +103,15 @@ export const LINES = Object.freeze({
   }),
   down: Object.freeze({
     base: ['{who} is down!', 'lost {who}!', "{who}'s gone down"],
-    guardian: ["{who}'s down! stay close, lead"],
-    wingmate: ['I lost {who}! I lost them!'],
+    guardian: ["{who}'s down! stay close, lead", "lost {who}. I've got you, lead"],
+    wingmate: ['I lost {who}! I lost them!', "{who}'s down. still on your wing"],
     bold: ["{who}'s down, make them pay", 'for {who}!'],
     shaky: ['{who}! no, no!', 'they got {who}!'],
   }),
   clear: Object.freeze({
     base: ["that's the last of them", "sky's clear", 'all clear, lead'],
-    hunter: ['nothing left to hunt'],
-    wingmate: ['clear. good flying, lead'],
+    hunter: ['nothing left to hunt', 'hunt is over'],
+    wingmate: ['clear. good flying, lead', 'all quiet. on your wing'],
     bold: ['that all they had?', "clear. who's next?"],
     shaky: ['is that... all of them?', 'clear. finally'],
   }),
@@ -137,8 +137,9 @@ export const nameOf = (callsign) => callsign.charAt(0) + callsign.slice(1).toLow
  * A radio drawing from `rng` (its own stream). `say({ what, by, who, foe }, time)`: mate `by` (`{ id, callsign, habit,
  * traits }`, a flying mate's `pilot`) calls `what` (CALLS) at sim time `time`, `who` the callsign of a mate down and
  * `foe` a fallen rival's: `{ what, id, name, text }`, `name` the speaker's (see nameOf), or null when the air is not
- * clear for it (see the gaps: heard when RADIO_GAP has passed since the last line and PILOT_GAP since the speaker's (not
- * counted for a line that answers theirs), or at least CUT_GAP when it is weightier than both; URGENT always) or it goes unsaid (its odds). A pilot never says the
+ * clear for it (see the gaps: heard when RADIO_GAP has passed since the last line, and PILOT_GAP since the speaker's
+ * own (not counted for a line that answers theirs); each gap waived separately, after CUT_GAP, for a line weightier
+ * than the one it follows; URGENT always) or it goes unsaid (its odds). A pilot never says the
  * same line twice running. `pick(mates)`: the mate who speaks for the wing, drawn from `mates`, or null with none.
  */
 export function createRadio(rng) {

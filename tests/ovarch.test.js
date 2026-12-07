@@ -939,11 +939,12 @@ test('in phase 3, ACID_TELL after its maw lights, it streams acid for 2.5 s out 
 test('the stream hurts a drifter it crosses once a stream, 25 × the damage scale; one who turns square to its plane and boosts is clear', () => {
   assert.equal(ACID_STREAM.damage, 25);
   {
-    const { sim } = streamArena();
+    const { sim, boss } = streamArena();
     const hull = sim.player.dmg.hull, fly = cruising(sim);
     fly();
     steps(sim, ACID_STREAM.time + 0.2, fly);
     assert.ok(Math.abs(hull - sim.player.dmg.hull - ACID_STREAM.damage * sim.difficulty.damage) < 1e-6, `hurt ${hull - sim.player.dmg.hull}`);
+    assert.equal(sim.hurtYou.by, boss.id, 'it is who shot you last (a guardian mate\'s charge)');
   }
   {
     const { sim, boss } = streamArena();

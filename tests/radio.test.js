@@ -12,13 +12,14 @@ let ids = 0;
 const mate = (habit = 'stubborn', traits = STEADY, callsign = 'KITE') => ({ id: `p${ids++}`, callsign, habit, traits });
 const radio = (seed = 1) => createRadio(createRng(seed).fork('radio'));
 
-test('every call has a priority, odds and a base pool; every line is short; a downing is urgent', () => {
+test('every call has a priority, odds and a base pool; every pool two lines or more, each short; a downing is urgent', () => {
   for (const [what, c] of Object.entries(CALLS)) {
     assert.ok(c.priority >= 1 && c.priority <= URGENT, what);
     assert.ok(c.odds > 0 && c.odds <= 1, what);
     assert.ok(LINES[what]?.base?.length >= 2, `${what} has a base pool`);
     for (const [pool, lines] of Object.entries(LINES[what])) {
       assert.ok(pool === 'base' || pool === 'bold' || pool === 'shaky' || HABIT_IDS.includes(pool), `${what}.${pool}`);
+      assert.ok(lines.length >= 2, `${what}.${pool}: two lines or more, so none is said twice running`);
       for (const l of lines) assert.ok(l.length > 0 && l.length <= 40, `${what}.${pool}: "${l}"`);
     }
   }

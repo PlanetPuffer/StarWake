@@ -39,8 +39,8 @@ All notable changes to Starwake are recorded here. The format follows
   for each pilot, and a downing always gets through. Anonymous wingmen keep
   quiet.
 - **The guardian habit**, in place of the opener (which changed nothing on
-  your wing). On your wing a guardian goes after whoever is shooting at you,
-  else the enemy closing on you, before anything else, and says so. A
+  your wing). On your wing a guardian goes after whoever is shooting at you
+  (and says so), else the enemy closing on you, before anything else. A
   guardian rival comes to a wingmate's aid: they go for whoever last hurt a
   ship of their side, a guardian shield drone shelters the wingmate under
   fire, and a guardian minelayer lays its mines across that attacker's path.

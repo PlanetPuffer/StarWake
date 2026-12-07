@@ -274,6 +274,16 @@ test("a mate the Bloom takes for good is lost: downed (burned) for the bank's su
   assert.equal(fused.name, `${w.mate.given} ${w.mate.family}`);
   assert.deepEqual(sim.pilotLog[w.mate.id].downed, { how: 'burned', by: 'other' });
   assert.equal(w.pilot, null, 'they fly as their pilot no more');
+  // a fusion shot at, and flying on, says nothing (squad voices)
+  sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, w.radius + 3, 0)), vel: new Vector3(0, -600, 0), damage: 50, owner: 'player', life: 0.1, radius: 0.6 });
+  const spot = w.flight.position.clone();
+  const after = run(sim, 0.5, () => {
+    w.flight.position.copy(spot);
+    w.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  });
+  assert.ok(typed(after, 'hit').some((h) => h.targetId === w.id), 'the fusion was hit');
+  assert.deepEqual(typed(after, 'callout'), [], 'no word from a fusion');
 
   const { sim: other } = sector(attack(1), matesOf(1));
   const { w: freed, rider } = ridden(other, LIMP_TIME + 0.5);
@@ -329,7 +339,7 @@ test("a mate flies their habit on the wing: a grudge outlasts the wing's memory,
   }
 });
 
-test("a guardian mate goes after whoever is shooting at you, over their own attacker and a nearer enemy; with no one, the one closing on you", () => {
+test("a guardian mate goes after whoever is shooting at you (within its roam of you), over their own attacker and a nearer enemy; with no one, the one closing on you", () => {
   const scene = (habit) => {
     const { sim, w } = habitual(habit);
     const you = sim.player.flight.position;
@@ -350,6 +360,9 @@ test("a guardian mate goes after whoever is shooting at you, over their own atta
   assert.equal(g.w.mind.doing, 'guard');
   g.sim.hurtYou.at = g.sim.time - GUARD_TIME - 0.1;
   assert.equal(thinkNow(g.sim, g.w).foe, g.theirs, 'a shot long ago is forgotten');
+  const far = scene('guardian'); // one shooting from past the mate's roam of you is out of its reach, as for a hunt
+  far.shooter.flight.position.copy(far.you).add(new Vector3(0, far.w.temper.roam + 50, 0));
+  assert.equal(thinkNow(far.sim, far.w).foe, far.theirs, 'out of its roam');
   // No one has shot you, and no one shot the mate: the enemy closing on you, nearest you, over one nearer the mate.
   const c = scene('guardian');
   c.sim.hurtYou.by = -1;

@@ -833,7 +833,7 @@ export function pickQuarry(ship, sim) {
   const habit = ship.pilot?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
-    if (g) return g;
+    if (g && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
   }
   if (habit === 'hunter' && seen) return p;
   const rider = ship.role === 'rider';

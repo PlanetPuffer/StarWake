@@ -3996,13 +3996,13 @@ export function createSim({
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
-    if (ship.mate && !r.destroyed) mateHit(ship, hullWas, source);
+    if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
       ship.attackedAt = sim.time;
     }
     if (ship.pilot && source >= 0 && source !== sim.home?.cap.id) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
-    if (ship !== player && source >= 0 && source !== ship.id) { // a guardian rival's charge (see ai.js guardOf)
+    if (ship !== player && source >= 0 && source !== ship.id && source !== sim.home?.cap.id) { // a guardian rival's charge (see ai.js guardOf): never your capital's turrets either
       const h = (sim.hurtSide[ship.side] ??= { by: -1, of: -1, at: -Infinity });
       h.by = source;
       h.of = ship.id;
@@ -4674,13 +4674,16 @@ export function createSim({
    * reads the radio, and it draws from its own stream.
    */
   function callout(what, w, more = {}) {
-    if (!w?.alive || !w.mate || w.side !== player.side) return;
+    if (!w?.alive || !w.mate || !w.pilot || w.side !== player.side) return;
     const line = sim.radio.say({ what, by: w.pilot, ...more }, sim.time);
     if (line) emit({ type: 'callout', ...line });
   }
 
+  /** An enemy still flying against you, free (no part of a ship, none on your side): a sector so left is not clear on the radio. */
+  const flyingFoe = (e) => e.alive && !e.mount && !e.friendly && e.side !== player.side;
+
   /** The mates who may speak for the wing (a downing, a clear): alive, flying for you, no rider on them. */
-  const voices = () => sim.wing.filter((w) => w.alive && w.mate && w.side === player.side && !w.taken);
+  const voices = () => sim.wing.filter((w) => w.alive && w.mate && w.pilot && w.side === player.side && !w.taken);
 
   /**
    * Squadron mate `w` took a hit from `source` that left their hull at what it is from `hullWas`: under HURT_SHARE of it
@@ -4708,7 +4711,7 @@ export function createSim({
     const p = w.pilot;
     if (breakT === 0 && p.breakT > 0) callout('break', w);
     else if (breakT > 0 && p.breakT === 0) callout('back', w);
-    else if (w.mind.doing === 'guard' && w.mind.foe !== foe) callout('guard', w);
+    else if (w.mind.doing === 'guard' && w.mind.foe !== foe && w.mind.foe?.id === sim.hurtYou.by) callout('guard', w); // the one shooting at you, not one only closing
   }
 
   /** Enemy `e` is an elite: ELITE_HULL times its hull and shield. */
@@ -5564,7 +5567,7 @@ export function createSim({
       const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
       if (t === null) continue;
       beam.burned[i] = true;
-      hurt(player, spec.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(beam.aims[i]).negate(), null);
+      hurt(player, spec.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(beam.aims[i]).negate(), null, null, ship.id);
     }
   }
 
@@ -5856,7 +5859,7 @@ export function createSim({
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + S.width);
     if (t === null) return;
     ai.burned = true;
-    hurt(player, S.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null);
+    hurt(player, S.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null, null, ship.id);
   }
 
   /**
@@ -5949,7 +5952,7 @@ export function createSim({
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + TOWER_BEAM);
     if (t === null) return;
     ai.burned = true;
-    hurt(player, TOWER_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null);
+    hurt(player, TOWER_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null, null, ship.id);
   }
 
   /**
@@ -6122,7 +6125,7 @@ export function createSim({
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
         p.velocity.addScaledVector(away, JAWS_SHOVE); // before the hurt (see the mimic's bite)
         emit({ type: 'leviathanBite', id: e.id, pos: e.flight.position.clone() });
-        hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
+        hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
       }
     }
   }
@@ -6775,7 +6778,7 @@ export function createSim({
       p.velocity.addScaledVector(away, c.shove); // before the hurt (see the mimic's bite)
       const at = p.position.clone().addScaledVector(away, -player.radius);
       emit({ type: 'contact', id: e.id, role: e.role, pos: at.clone() });
-      hurt(player, c.damage * sim.difficulty.damage, at, away.negate(), null);
+      hurt(player, c.damage * sim.difficulty.damage, at, away.negate(), null, null, e.id);
     }
   }
 
@@ -7465,7 +7468,7 @@ export function createSim({
     sim.cleared = true;
     const won = battle ? { battle: battle.over, finished: battle.theirs.cap.finishedBy === 'player' } : { battle: null }; // a fleet battle won, finished by you or not
     emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, ...won, ...(objective ? { objective } : {}) });
-    if (!objective) callout('clear', sim.radio.pick(voices())); // the last of them down: an objective's end may leave some
+    if (!objective && !sim.enemies.some(flyingFoe)) callout('clear', sim.radio.pick(voices())); // the last of them down: an objective's end, a capital's or a battle's may leave some
   }
 
   /**
@@ -8658,7 +8661,7 @@ export function createSim({
       if (w.dock) return dockControls(w, sim);
       const breakT = w.pilot?.breakT ?? 0, foe = w.mind.foe;
       think(w, sim, wingRng, dt);
-      if (w.mate) mateMoves(w, breakT, foe);
+      if (w.mate && w.pilot) mateMoves(w, breakT, foe);
       const c = shaking(w, wingControls(w, sim, dt));
       return w.erratic ? erraticControls(w.erratic, c, dt) : c; // a fused one flies as a fusion
     });

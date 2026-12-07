@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COMMS_FADE, COMMS_LINES, COMMS_TIME, ageComms, hearCallout } from '../src/ui/hud.js';
+import { COMMS_FADE, COMMS_LINES, COMMS_TIME, ageComms, hearCallout, showComms } from '../src/ui/hud.js';
+import { FakeElement, installDom } from './domkit.js';
 
 const call = (name, text) => ({ type: 'callout', what: 'kill', id: 'p1', name, text });
 
@@ -19,6 +20,26 @@ test('the feed keeps the newest few callouts, each for a while, fading at the en
   assert.ok(feed.every((l) => l.fading));
   ageComms(feed, COMMS_FADE);
   assert.equal(feed.length, 0, 'gone once its time is up');
+});
+
+test('the feed on screen: a line joins and leaves as itself, never rebuilt, so its fade runs on and a reader hears it once', () => {
+  installDom();
+  const box = new FakeElement('div'), shown = new Map(), feed = [];
+  hearCallout(feed, call('Kite', 'splash one'));
+  showComms(box, feed, shown);
+  const [first] = box.children;
+  assert.equal(first.textContent, 'Kite splash one');
+  assert.equal(first.children[0].className, 'comms-name');
+  ageComms(feed, COMMS_TIME - COMMS_FADE / 2);
+  hearCallout(feed, call('Wren', 'on your wing'));
+  showComms(box, feed, shown);
+  assert.equal(box.children.length, 2);
+  assert.equal(box.children[0], first, 'the same line, not one built again');
+  assert.ok(first.classList.contains('fading') && !box.children[1].classList.contains('fading'));
+  ageComms(feed, COMMS_FADE);
+  showComms(box, feed, shown);
+  assert.deepEqual(box.children.map((l) => l.textContent), ['Wren on your wing'], 'the old one gone');
+  assert.equal(shown.size, 1);
 });
 
 test("main.js puts a callout in the comms feed, never in the game's message slot", () => {

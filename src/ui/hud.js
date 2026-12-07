@@ -473,6 +473,30 @@ export function ageComms(feed, dt) {
   return feed;
 }
 
+/**
+ * The comms feed `feed` on screen in `box`, `shown` its lines there by key: a line gone from the feed leaves, a new
+ * one joins at the end (its name, then its words), each one's fading kept. Each line stays the one node while it
+ * shows, so its fade runs on and a screen reader (the box is aria-live) hears it once.
+ */
+export function showComms(box, feed, shown) {
+  if (feed.length === 0 && shown.size === 0) return;
+  for (const [key, line] of shown) {
+    if (feed.some((l) => l.key === key)) continue;
+    line.remove();
+    shown.delete(key);
+  }
+  for (const l of feed) {
+    let line = shown.get(l.key);
+    if (!line) {
+      line = el('div', 'comms-line', box);
+      el('span', 'comms-name', line, l.name);
+      el('span', 'comms-text', line, ` ${l.text}`);
+      shown.set(l.key, line);
+    }
+    if (line.classList.contains('fading') !== l.fading) line.classList.toggle('fading', l.fading);
+  }
+}
+
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
 export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
 
@@ -1213,26 +1237,13 @@ export function createHud(root) {
   let msgTimer = 0;
 
   // Atop the left column, over the roster: your mates' callouts (see hearCallout), in a feed of their own so they never
-  // take the message slot the game's own messages use. Rebuilt only when its lines change; their fading every frame.
+  // take the message slot the game's own messages use. Each line joins and leaves as itself (see showComms).
   const comms = el('div', 'comms', gauges);
   comms.setAttribute('aria-live', 'polite');
-  const feed = [];
-  let shownComms = '';
-  let commsUi = [];
+  const feed = [], commsShown = new Map();
   function updateComms(dt) {
     ageComms(feed, dt);
-    const layout = feed.map((l) => l.key).join('|');
-    if (layout !== shownComms) {
-      shownComms = layout;
-      comms.replaceChildren();
-      commsUi = feed.map((l) => {
-        const line = el('div', 'comms-line', comms);
-        el('span', 'comms-name', line, l.name);
-        line.append(` ${l.text}`);
-        return line;
-      });
-    }
-    feed.forEach((l, i) => commsUi[i].classList.toggle('fading', l.fading));
+    showComms(comms, feed, commsShown);
   }
 
   // Left edge, while a wing is out: a line per wingman, its callsign, hull-and-shield bar and a beacon's seconds left.

@@ -210,13 +210,14 @@ function attackerOf(w, sim) {
 
 /**
  * The enemy guardian mate `w` (squadron.js) guards you from, while it may go for it (see huntable): the one that shot
- * you within GUARD_TIME (the world's `hurtYou`), else the one nearest you within GUARD_REACH closing on you; else null.
+ * you within GUARD_TIME (the world's `hurtYou`) while within its roam of you, else the one nearest you within
+ * GUARD_REACH closing on you; else null.
  */
 function guardOf(w, sim) {
   const you = sim.player.flight.position, h = sim.hurtYou;
   if (sim.time - h.at <= GUARD_TIME) {
     const e = sim.enemies.find((x) => x.id === h.by);
-    if (e && huntable(w, e, sim)) return e;
+    if (e && huntable(w, e, sim) && e.flight.position.distanceTo(you) <= w.temper.roam) return e; // within its roam, as a hunt is
   }
   let best = null, bestD = GUARD_REACH;
   for (const e of sim.enemies) {

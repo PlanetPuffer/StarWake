@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { GUARD_TIME, PILOT_BREAK, aiControls, layLine, shelterOf } from '../src/sim/ai.js';
+import { ESCORT_REACH, GUARD_TIME, PILOT_BREAK, aiControls, layLine, pickQuarry, shelterOf } from '../src/sim/ai.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { DT, arena, controls, placeAhead } from './simkit.js';
 
@@ -131,6 +131,16 @@ test("a guardian rival comes to a wingmate's aid: goes for whoever last hurt one
   assert.equal(quarryOf('guardian', () => ({})), rival);
   assert.equal(quarryOf('guardian', () => ({ at: sim.time - GUARD_TIME - 0.1 })), sim.player, 'long ago');
   assert.equal(quarryOf('guardian', (e) => ({ of: e.id })), sim.player, 'it hurt them, not a wingmate: a grudge, not a guard');
+  // An escort on watch keeps to its charge: a wingmate hurt out of its reach is not its to guard.
+  const charge = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, 400)), undefined, undefined, { side: 'hegemony' });
+  charge.arrival = 0;
+  const escort = seat(sim.spawnEnemy('dart', at.clone(), undefined, undefined, { side: 'hegemony' }), SHARP, 'guardian');
+  escort.arrival = 0;
+  escort.ai.guard = charge;
+  sim.hurtSide.hegemony = { by: rival.id, of: mate.id, at: sim.time };
+  assert.ok(rival.flight.position.distanceTo(charge.flight.position) > ESCORT_REACH, 'the set-up: the rival is out of its watch');
+  assert.ok(sim.player.flight.position.distanceTo(charge.flight.position) <= ESCORT_REACH, 'the set-up: you are in it');
+  assert.equal(pickQuarry(escort, sim), sim.player);
 });
 
 test('a guardian shield drone shelters the wingmate last hurt; a guardian minelayer lays across their attacker', () => {

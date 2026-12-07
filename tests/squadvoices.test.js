@@ -140,6 +140,18 @@ test('a mate down is said by another; a grudge-holder hit says so; a guardian tu
   g.wing[0].mind.think = 0;
   const [guard] = callouts(step(g, DT));
   assert.equal(guard?.what, 'guard');
+
+  const c = sector(1, matesOf(1, { habit: 'guardian' })); // one only closing on you is guarded against, unsaid
+  step(c);
+  for (const x of c.enemies) x.alive = false;
+  const closing = foeAt(c, c.player.flight.position, new Vector3(0, 1, 0), 200);
+  closing.flight.velocity.set(0, -50, 0);
+  fresh(c);
+  c.wing[0].mind.think = 0;
+  const quiet = callouts(step(c, DT));
+  assert.equal(c.wing[0].mind.doing, 'guard');
+  assert.equal(c.wing[0].mind.foe, closing);
+  assert.deepEqual(quiet.map((l) => l.what), []);
 });
 
 test("the sector's last enemy down: a mate says so", () => {
@@ -152,6 +164,24 @@ test("the sector's last enemy down: a mate says so", () => {
     said = said.concat(callouts(step(sim, 0.5)));
   }
   assert.ok(said.some((c) => c.what === 'clear'), said.map((c) => c.what).join());
+});
+
+test("a capital raid won with its escorts still flying: no mate says the sky's clear", () => {
+  const sim = sector(2, matesOf(2), 7, { ...attack(2), capital: 'bastion' });
+  step(sim);
+  let cleared = null;
+  for (let i = 0; i < 80 && !cleared; i++) {
+    sim.skipWave();
+    fresh(sim);
+    for (let k = 0; k < 30 && !cleared; k++) {
+      const ev = step(sim, DT);
+      if (ev.some((e) => e.type === 'sectorClear')) cleared = callouts(ev).map((l) => l.what);
+    }
+  }
+  assert.ok(cleared, 'the raid won');
+  const left = sim.enemies.filter((e) => e.alive && !e.mount && !e.friendly && e.side !== sim.player.side);
+  assert.ok(left.length > 0, 'its escorts fly on');
+  assert.ok(!cleared.includes('clear'), cleared.join());
 });
 
 test('the radio changes nothing of the fight: a sector flown with it and with it silenced ends the same', () => {
