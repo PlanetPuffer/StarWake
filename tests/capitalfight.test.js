@@ -15,18 +15,18 @@ import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
-import { DT, arena, controls, run } from './simkit.js';
+import { DT, arena, controls, openSpace, run } from './simkit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const ALONG = new Quaternion(); // nose along -Z
 
 /**
- * An arena with a capital of each of `sides` (each its own side's: the Compact's Meridian, the Hegemony's Bastion),
+ * An arena in open space with a capital of each of `sides` (each its own side's: the Compact's Meridian, the Hegemony's Bastion),
  * `gap` apart across X (noses along -Z, so flank to flank), with hull bars of `hull`, just arrived: their first step of
  * the fight is the next.
  */
 function pair({ sides = ['compact', 'hegemony'], hull = 1, gap = 1100, z = -900, seed = 5 } = {}) {
-  const sim = arena({}, {}, seed);
+  const sim = openSpace(arena({}, {}, seed)); // open space: at z -900 their hulls would lie by a planet
   const caps = sides.map((side, i) => sim.warpCapital(new Vector3((i - 0.5) * gap, 0, z), ALONG, CAPITALS[side], { side, hull }));
   run(sim, CAPITAL_ARRIVAL, () => controls(sim));
   assert.ok(caps.every((c) => c.arrival === 0));

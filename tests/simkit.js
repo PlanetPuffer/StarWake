@@ -21,6 +21,15 @@ export function arena(loadout = {}, tuning = {}, seed = 5, options = {}) {
   return sim;
 }
 
+/**
+ * `sim` with its big bodies gone (no planet, moon or star to pull, block or steer by), as arena() moves its rocks away:
+ * open space for a capital placed by hand, which steers off a body near it (see capital.js stepCapital).
+ */
+export function openSpace(sim) {
+  sim.bodies.length = 0;
+  return sim;
+}
+
 /** Controls that hold the player's heading, plus overrides. */
 export function controls(sim, extra = {}) {
   const p = sim.player.flight;

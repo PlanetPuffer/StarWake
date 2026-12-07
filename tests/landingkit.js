@@ -8,7 +8,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { GLIDE_TIME } from '../src/sim/landing.js';
-import { DT, controls, run } from './simkit.js';
+import { DT, controls, openSpace, run } from './simkit.js';
 
 export const AT = new Vector3(0, 0, -700);
 export const ALONG = new Quaternion();
@@ -30,9 +30,9 @@ export function quiet(side = 'compact', loadout = {}, ship = shipStats({ ...star
   return sim;
 }
 
-/** The carrier of `side` (the player's by default) at AT, arrived. */
+/** The carrier of `side` (the player's by default) at AT, arrived, in open space (see simkit's openSpace). */
 export function withCarrier(sim, side = sim.ship.side) {
-  const cap = sim.warpCapital(AT, ALONG, 'meridian', { side });
+  const cap = openSpace(sim).warpCapital(AT, ALONG, 'meridian', { side });
   sim.invincible = true; // nothing about the arrival is under test
   run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
   sim.invincible = false;

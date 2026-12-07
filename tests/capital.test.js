@@ -10,16 +10,16 @@ import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
 import { hullBounds, hullGap, hullPoint } from '../src/sim/boss.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
-import { DT, arena, controls, run } from './simkit.js';
+import { DT, arena, controls, openSpace, run } from './simkit.js';
 
 const ARRIVAL_STEPS = Math.round(CAPITAL_ARRIVAL / DT);
 const typed = (events, type) => events.filter((e) => e.type === type);
 const AT = new Vector3(0, 0, -700);
 const ALONG = new Quaternion(); // its nose along -Z: its own frame is the world's, offset
 
-/** An arena with the Meridian carrier at AT, arrived. */
+/** An arena in open space (see simkit's openSpace) with the Meridian carrier at AT, arrived. */
 function withCapital(seed = 5) {
-  const sim = arena({}, {}, seed);
+  const sim = openSpace(arena({}, {}, seed));
   const cap = sim.warpCapital(AT, ALONG);
   run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
   return { sim, cap };
