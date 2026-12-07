@@ -53,7 +53,7 @@ test('a line\'s pulses run toward the dome, FLOW_SPACING apart, the generator be
 
 test('a dead generator\'s line goes dark from it out to the dome over LINE_DRAIN', () => {
   const d = createDome(new Vector3(), 200, 1);
-  assert.equal(darkTo(d, 80), -1, 'a powered line is dark');
+  assert.ok(darkTo(d, 80) < -3, 'a powered line is dark at its start');
   powerLost(d);
   assert.ok(darkTo(d, 80) <= 0);
   stepDome(d, LINE_DRAIN / 2, false);
@@ -97,7 +97,8 @@ test("each dome's line runs on the ground from its generator to a socket on the 
       const first = p.lines.slice(0, 3), last = p.lines.slice(-3);
       assert.equal(first[0], 0);
       assert.ok(Math.abs(last[0] - p.length) < 1e-6);
-      assert.ok(Math.hypot(p.positions[0] - gen.x, p.positions[2] - gen.z) < 2, 'the line does not start at its generator');
+      const startX = (p.positions[0] + p.positions[3]) / 2, startZ = (p.positions[2] + p.positions[5]) / 2; // its first sample's middle
+      assert.ok(Math.hypot(startX - gen.x, startZ - gen.z) < 1e-6, 'the line does not start at its generator');
     }
   }
 });

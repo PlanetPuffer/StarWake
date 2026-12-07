@@ -203,17 +203,19 @@ Branch `ground-shields`. What was built, and every ruling:
   coils a deeper shade (#2f86ad). The generator's core beats as each pulse leaves it (the shader's pulse, mirrored in
   `flowPulse`), and the dome's socket brightens as each arrives.
 - **Hit feedback.** A hit on the generator flickers its line (fading over a third of a second) and shimmers its dome. A
-  hit of yours on the dome ripples it (as before) and sends a bright pulse back along the line at 170 a second; the
-  generator flashes as it arrives. *Ruling:* one pulse home at a time, so steady fire sends a train of them, each
+  hit of your side's on the dome (yours, a wingman's) ripples it (as before) and sends a bright pulse back along the
+  line at 170 a second; the generator flashes as it arrives. Enemy fire, a kitted enemy's lance included, passes a dome
+  both ways and never strains it (the lance used to stop at one: fixed). *Ruling:* one pulse home at a time, so steady fire sends a train of them, each
   reaching the generator, rather than restarting one that never arrives.
 - **The generator dies.** *Ruling:* the sim, not only the view, waits: the dome stands **LINE_DRAIN, 0.6 s** while the
   line goes dark from the generator out to the dome, then falls (`domeDown`) and shrinks away as before. The HUD's
-  "SHIELD DOME DOWN" follows its generator's target-down message as it did.
+  "SHIELD DOME DOWN · ITS TARGET IS OPEN" follows its generator's target-down message as it did, but only while its
+  target stands (`guarding` on the event): on the breaking route the target may already be down.
 - **HUD.** The first time *your* fire (not a wingman's) meets a dome in a run, the message slot says
   "SHIELDED · DESTROY ITS GENERATOR / OR BREAK IT WITH HEAVY FIRE" on two lines for 4 s, and that dome's generator's
-  marker (or its edge arrow off screen) blinks for 4 s (GENERATOR_BLINK). Breaking says "SHIELD DOME BROKEN · STRIKE
-  BEFORE IT RETURNS", the return "SHIELD DOME BACK UP". "Once a run" is from launch: a page reloaded mid-run may say
-  it once more.
+  marker (or its edge arrow off screen) blinks for 4 s (GENERATOR_BLINK; a new sector clears it). Breaking says
+  "SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS", the return "SHIELD DOME BACK UP" (only while its target stands).
+  "Once a run" is from launch: a page reloaded mid-run may say it once more.
 - **Radar.** A faint line in the dome's colour from each live generator to the centre of its dome, under the blips and
   clipped at the rim; the generator's square is in the dome's colour.
 
@@ -234,7 +236,8 @@ Branch `ground-shields`. What was built, and every ruling:
   (`chargeShows`), at half to full brightness, then stands with a flash. *Ruling:* it never comes back onto the player
   or a wingman under it (your fire from inside a dome stops at once, so it would shut you in, harmless and useless):
   it waits, charged and flickering, until you are clear, then stands. An enemy flier under it then is pushed out, as
-  any flier meeting a dome is.
+  any flier meeting a dome is. Your side's bolts and ordnance still under it as it stands go out with a puff (a mine
+  left by the target would otherwise be lifted onto its skin).
 - **The line and generator while it is down:** the line runs 2.2 times as fast and a little brighter, its energy
   gathering at the socket as the charge fills (the socket brightening with it); the generator's core beats brighter
   and faster with it. A dome broken when its generator dies drains its line and falls for good the same way.

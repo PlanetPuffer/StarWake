@@ -15,10 +15,10 @@ export const LINE_DRAIN = 0.6;  // seconds a dead generator's line takes to go d
 /**
  * A standing dome over `center` (on the ground) of `radius`, powered by ship `generator` (its id) standing at `from`
  * (where its line starts: see render/domes.js), breaking at DOME_BREAK times `hull` (the sector's hull scaling, see
- * run.js difficulty).
+ * run.js difficulty). `target`, the id of the target it covers (a district's: the world sets it), null for none.
  */
 export const createDome = (center, radius, generator, hull = 1, from = null) => ({
-  center, radius, generator, from, up: true, strain: 0, breakAt: DOME_BREAK * hull, leak: DOME_LEAK, down: 0, lost: false, fall: 0,
+  center, radius, generator, from, target: null, up: true, strain: 0, breakAt: DOME_BREAK * hull, leak: DOME_LEAK, down: 0, lost: false, fall: 0,
 });
 
 /** `damage` of your side's fire stopping at `dome`: its strain, if it stands; true when this breaks it. */

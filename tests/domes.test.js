@@ -398,8 +398,42 @@ test("the buildings stand clear of each generator's line to its dome (its plaza'
         // the nearest point of the line to the prop, from the generator to the dome's edge
         const t = Math.min(len - dome.radius, Math.max(0, ((p.x - g.x) * (c.x - g.x) + (p.z - g.z) * (c.z - g.z)) / len));
         const x = g.x + ((c.x - g.x) * t) / len, z = g.z + ((c.z - g.z) * t) / len;
-        assert.ok(Math.hypot(p.x - x, p.z - z) >= reachOf(p) + 2, `seed ${seed}: a ${p.kind} over a line`);
+        assert.ok(Math.hypot(p.x - x, p.z - z) >= reachOf(p) + 3, `seed ${seed}: a ${p.kind} over a line`);
       }
     }
   }
+});
+
+test('a dome says whether its target still stands as it falls or comes back, so the HUD never calls a dead target open', () => {
+  const standing = cityRun(8);
+  standing.invincible = true;
+  const first = shootDown(standing, generatorOf(standing, standing.domes[0]), 40).find((e) => e.type === 'domeDown');
+  assert.equal(first.guarding, true);
+
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  volley(sim, dome, 1, dome.breakAt);
+  shootDown(sim, required(sim, dome), 40);
+  const back = hold(sim, over(dome, 300), DOME_DOWN + 0.5).find((e) => e.type === 'domeBack');
+  assert.equal(back.guarding, false, 'back over a dead target');
+  const down = shootDown(sim, generatorOf(sim, dome), 40).find((e) => e.type === 'domeDown');
+  assert.equal(down.guarding, false, 'down over a dead target');
+});
+
+test("a dome coming back puts out your side's fire left under it: a mine resting inside is gone, not lifted onto its skin", () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  volley(sim, dome, 1, dome.breakAt);
+  const at = dome.center.clone().add(new Vector3(dome.radius * 0.5, 40, 0));
+  const mine = sim.ordnance.spawn({ kind: 'mine', pos: at, vel: new Vector3(), damage: 40, blast: 30, fuse: 1, arm: 0.2, life: 60, owner: 'player' });
+  assert.ok(mine);
+  const enemyMine = sim.ordnance.spawn({ kind: 'mine', pos: at.clone().add(new Vector3(0, 5, 0)), vel: new Vector3(), damage: 40, blast: 30, fuse: 1, arm: 0.2, life: 60, owner: 'enemy' });
+  hold(sim, over(dome, 300), DOME_DOWN + 0.5);
+  assert.ok(dome.up);
+  let yours = 0, theirs = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine') { if (o.owner === 'player') yours++; else theirs++; } });
+  assert.equal(yours, 0, 'your mine was left under (or on) the dome');
+  assert.ok(theirs >= (enemyMine ? 1 : 0), "the enemy's went too");
 });

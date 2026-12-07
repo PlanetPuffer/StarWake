@@ -11,6 +11,7 @@ import { ACE_POINTS, ELITE_POINTS, KIT_GAP, NOVA_SCALE, POINTS, createSim } from
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { LAUNCH_GUARD } from '../src/sim/landing.js';
 import { DT, arena, controls, placeAhead, run } from './simkit.js';
+import { createDome } from '../src/sim/domes.js';
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg ?? `${a} is not ${b}`);
 
@@ -310,6 +311,30 @@ test("a sniper's lance kit fires on its snipe in place of its beam, and hurts as
   assert.ok(beam, 'it never sniped');
   near(start - hp(), 45 * sim.difficulty.damage, 'the same hit as before the rework');
   assert.equal(s.e.kit.secondaries[0].charges, 0);
+});
+
+test("an enemy's lance passes a shield dome, as all enemy fire does, and puts no strain on it", () => {
+  const sim = arena();
+  sim.invincible = false;
+  const s = kitted(sim, 'sniper', 400, ['lance']);
+  const mid = s.e.flight.position.clone().lerp(sim.player.flight.position, 0.5);
+  const dome = createDome(mid, 60, null);
+  dome.breakAt = 1; // the least strain would break it
+  sim.domes.push(dome);
+  const d = sim.player.dmg, start = d.shield + d.hull;
+  let beam = null;
+  const events = [];
+  for (let i = 0; i < 10 / DT && !beam; i++) {
+    s.hold();
+    sim.step(DT, controls(sim));
+    const evs = sim.drainEvents();
+    events.push(...evs);
+    beam = evs.find((ev) => ev.type === 'beam' && ev.owner === 'enemy') ?? null;
+  }
+  assert.ok(beam, 'it never sniped');
+  assert.ok(d.shield + d.hull < start, 'the dome stopped its lance');
+  assert.ok(dome.up && dome.strain === 0, 'its lance strained the dome');
+  assert.ok(!events.some((ev) => ev.type === 'domeHit' || ev.type === 'domeBreak'));
 });
 
 test('a frigate with a seeker kit launches one roster missile on its launch', () => {

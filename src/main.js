@@ -254,6 +254,7 @@ function showBackdrop(seed = randomSeed()) {
 function buildSector({ biome } = {}) {
   const loadout = armedLoadout(progress, run.loadouts[run.ship] ?? null, run.ship);
   show(createSim({ tuning, loadout, ship: shipStats(progress, run.ship), ...sectorOptions(run, { biome }) }));
+  hud.blinkTarget(null, 0, 0); // a blink is its sector's: ids and the clock start again in the next
   if (sim.terrain || run.leg !== 'orbit') hud.message(arrivalText(sim), ARRIVE_TIME);
 }
 
@@ -412,12 +413,11 @@ function route(ev) {
       break;
     case 'domeBack':
       audio.hit(true, falloff(ev.center));
-      hud.message(DOME_BACK_TEXT, 2);
+      if (ev.guarding) hud.message(DOME_BACK_TEXT, 2); // over a target already destroyed, nothing worth saying
       break;
     case 'domeDown':
       if (!ev.broken) audio.explosion(1.2, falloff(ev.center)); // a broken one is already gone
-      after(DOME_NOTE_DELAY - LINE_DRAIN, () => hud.message(DOME_DOWN_TEXT, 2.5)); // as its generator's target-down message ends: its line drained meanwhile
-      break;
+      if (ev.guarding) after(DOME_NOTE_DELAY - LINE_DRAIN, () => hud.message(DOME_DOWN_TEXT, 2.5)); // as its generator's target-down message ends: its line drained meanwhile
     case 'objectiveDone':
       hud.message(objectiveText(ev.bonus), 3);
       audio.gateChime();

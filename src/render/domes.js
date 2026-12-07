@@ -77,8 +77,12 @@ export function flowPulse(along, clock) {
   return smooth(0.7, 0.92, phase) * (1 - smooth(0.92, 1, phase));
 }
 
-/** How far out from its generator a dome's line of `length` is dark: none (−1) while it is powered, then out to the dome over LINE_DRAIN. */
-export const darkTo = (dome, length) => (dome.lost ? length * (1 - dome.fall / LINE_DRAIN) + (dome.fall > 0 ? 0 : 4) : -1);
+/**
+ * How far out from its generator a dome's line of `length` is dark: none (NOT_DARK, clear of the shader's soft edge)
+ * while it is powered, then out to the dome over LINE_DRAIN.
+ */
+const NOT_DARK = -10;
+export const darkTo = (dome, length) => (dome.lost ? length * (1 - dome.fall / LINE_DRAIN) + (dome.fall > 0 ? 0 : 4) : NOT_DARK);
 
 /** Where a pulse sent back from the socket of a line of `length` is, `age` seconds on: its distance along, −1 once home. */
 export const backAt = (age, length) => {
@@ -91,11 +95,13 @@ export const chargeShows = (charge, time) => charge > 0 && fract(time * (5 + 9 *
 
 /**
  * The lines of `sim`'s domes, from each dome's generator (`dome.from`) along the ground to its socket, where the line
- * meets the dome's edge: `[{ dome, from, socket, length, positions, lines }]`, `positions` its ribbon's vertices (two
- * per sample, either side of its middle) and `lines` its per-vertex (along, side, index).
+ * meets the dome's edge: `[{ dome, from, socket, length, positions, lines }]` (null for a dome with no `from`),
+ * `positions` its ribbon's vertices (two per sample, either side of its middle) and `lines` its per-vertex (along,
+ * side, index).
  */
 export function planLines(sim) {
   return sim.domes.slice(0, MAX_LINES).map((dome, index) => {
+    if (!dome.from) return null; // powered from nowhere drawn
     const from = dome.from, c = dome.center;
     const dir = new THREE.Vector3(c.x - from.x, 0, c.z - from.z);
     const length = Math.max(0, dir.length() - dome.radius);
@@ -199,7 +205,7 @@ const domeFragment = /* glsl */ `
  */
 export function createDomes(sim, root, meshOf = () => null) {
   const geometry = new THREE.SphereGeometry(1, 64, 32); // whole, as the sim's dome is: the ground hides what is under it
-  const plans = planLines(sim);
+  const plans = planLines(sim), drawn = plans.filter(Boolean);
   const shells = sim.domes.map((dome, i) => {
     const plan = plans[i] ?? null;
     const material = new THREE.ShaderMaterial({
@@ -226,9 +232,9 @@ export function createDomes(sim, root, meshOf = () => null) {
 
   // Every line in one ribbon, its pulses and states in its shader.
   const lineGeometry = new THREE.BufferGeometry();
-  const positions = plans.flatMap((p) => p.positions), lines = plans.flatMap((p) => p.lines), index = [];
+  const positions = drawn.flatMap((p) => p.positions), lines = drawn.flatMap((p) => p.lines), index = [];
   let base = 0;
-  for (const p of plans) {
+  for (const p of drawn) {
     const n = p.positions.length / 6 - 1;
     for (let i = 0; i < n; i++) {
       const a = base + i * 2;
@@ -291,7 +297,9 @@ export function createDomes(sim, root, meshOf = () => null) {
     },
     broke(ev) {
       const s = shellAt(ev.center);
-      if (s && s.fall === null) s.shatter = 0;
+      if (!s || s.fall !== null) return;
+      s.shatter = 0;
+      s.ripples.length = 0; // gone with it, not left to finish as it comes back
     },
     back(ev) {
       const s = shellAt(ev.center);
@@ -317,7 +325,7 @@ export function createDomes(sim, root, meshOf = () => null) {
           s.shatter += dt;
           const c = shatter(s.shatter);
           if (c) { glow = c.glow; scale = c.scale; } else { s.shatter = null; shown = false; }
-        } else if (dome.up) glow = 1 + STRAIN_GLOW * (dome.strain / dome.breakAt) + 1.5 * s.flash;
+        } else if (dome.up) glow = 1 + (dome.lost ? 0 : STRAIN_GLOW * (dome.strain / dome.breakAt)) + 1.5 * s.flash; // a draining one strains no more
         else if (!dome.lost) {
           const charge = chargeOf(dome);
           shown = chargeShows(charge, time);
@@ -327,7 +335,7 @@ export function createDomes(sim, root, meshOf = () => null) {
         if (!shown) continue;
         u.uTime.value = time;
         u.uGlow.value = glow;
-        u.uStrain.value = dome.up ? dome.strain / dome.breakAt : 0;
+        u.uStrain.value = dome.up && !dome.lost ? dome.strain / dome.breakAt : 0;
         u.uShimmer.value = s.shimmer;
         mesh.scale.setScalar(dome.radius * scale);
         for (const r of s.ripples) r.age += dt;

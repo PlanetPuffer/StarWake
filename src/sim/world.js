@@ -1630,13 +1630,14 @@ export function createSim({
       stand.spheres = spheresOf(stand);
       sim.stands.push(stand);
       for (const sp of stand.spheres) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
-      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.top }));
+      const target = sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.top });
+      required.push(target);
       for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
       const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff), { required: true });
       required.push(generator);
       const g = d.generator.guard;
       if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
-      sim.domes.push(createDome(new Vector3(d.x, d.pad.level, d.z), d.dome, generator.id, sim.difficulty.hull, generator.flight.position.clone()));
+      sim.domes.push({ ...createDome(new Vector3(d.x, d.pad.level, d.z), d.dome, generator.id, sim.difficulty.hull, generator.flight.position.clone()), target: target.id });
     }
     return required;
   }
@@ -8363,7 +8364,7 @@ export function createSim({
       const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
       if (h !== null) reach = Math.min(reach, h);
     }
-    const stop = domeStop(_from, _to);
+    const stop = owner !== 'enemy' ? domeStop(_from, _to) : null; // your side's stops at a dome; an enemy's passes, as its bolts do
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
     else {
       _to.lerp(_from, 1 - reach);
@@ -8691,9 +8692,28 @@ export function createSim({
   function stepDomes(dt) {
     for (const dome of sim.domes) {
       const was = dome.up, change = stepDome(dome, dt, !dome.up && !dome.lost && dome.down <= dt && underDome(dome));
-      if (change === 'back') emit({ type: 'domeBack', center: dome.center.clone(), radius: dome.radius, generator: dome.generator });
-      if (change === 'down') emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius, generator: dome.generator, broken: !was });
+      if (!change) continue;
+      const guarding = sim.enemies.some((e) => e.id === dome.target && e.alive); // its target still stands (the HUD says so only then)
+      if (change === 'back') {
+        emit({ type: 'domeBack', center: dome.center.clone(), radius: dome.radius, generator: dome.generator, guarding });
+        fizzleUnder(dome);
+      }
+      if (change === 'down') emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius, generator: dome.generator, broken: !was, guarding });
     }
+  }
+
+  /**
+   * A dome just back puts out your side's fire left under it (its bolts, and its ordnance with a puff where each was):
+   * nothing of yours lives under a standing dome, and a mine there would otherwise be lifted onto its skin.
+   */
+  function fizzleUnder(dome) {
+    const under = (p) => p.distanceTo(dome.center) < dome.radius + DOME_SKIN;
+    sim.projectiles.forEachActive((b) => { if (b.owner !== 'enemy' && under(b.pos)) sim.projectiles.kill(b); });
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner === 'enemy' || !under(o.pos)) return;
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+      sim.ordnance.kill(o);
+    });
   }
 
   /**
