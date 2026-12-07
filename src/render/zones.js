@@ -30,7 +30,7 @@ const fragmentShader = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vView;
   void main() {
-    float edge = 1.0 - abs(dot(normalize(vNormal), normalize(vView))); // 1 along the shell, 0 square on: inside or out
+    float edge = 1.0 - clamp(abs(dot(normalize(vNormal), normalize(vView))), 0.0, 1.0); // 1 along the shell, 0 square on: inside or out
     float rim = pow(edge, 4.0);
     gl_FragColor = vec4(mix(uDeep, uRim, rim) * (0.012 + 0.9 * rim) * uGlow, 1.0);
   }

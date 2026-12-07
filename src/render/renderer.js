@@ -16,6 +16,27 @@ export function computePixelRatio(dpr, quality) {
   return quality === 'low' ? 1 : Math.min(dpr, 2);
 }
 
+// The bloom's high pass reads every pixel of the frame; there a texel that is not a finite number (NaN or an infinity:
+// all its exponent bits set, tested on the bits so no compiler's fast maths can drop it) counts as black. Unguarded,
+// one such pixel from anywhere in the scene is blurred down the bloom's mips into a block, and the tone mapping turns
+// the block black: a black square over the view.
+const HIGH_PASS_READ = 'vec4 texel = texture2D( tDiffuse, vUv );';
+const FINITE_GUARD = 'if (any(equal(floatBitsToUint(texel) & uvec4(0x7f800000u), uvec4(0x7f800000u)))) texel = vec4(0.0);';
+
+/** `bloom` (an UnrealBloomPass) guarded against pixels that are not finite numbers, as above. Returns it. */
+export function guardBloom(bloom) {
+  const material = bloom.materialHighPassFilter;
+  if (!material.fragmentShader.includes(HIGH_PASS_READ)) throw new Error("three's bloom high pass no longer reads its texel as guardBloom expects");
+  material.fragmentShader = material.fragmentShader.replace(HIGH_PASS_READ, `${HIGH_PASS_READ}\n\t\t\t${FINITE_GUARD}`);
+  material.needsUpdate = true;
+  return bloom;
+}
+
+/** The view's bloom: its strength, radius and threshold, guarded (see guardBloom). */
+export function createBloom() {
+  return guardBloom(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, BLOOM_THRESHOLD));
+}
+
 export function createRenderer(canvas, { quality = 'high' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -30,8 +51,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   // The canvas's own antialiasing does not reach the composer's offscreen buffers, so they multisample themselves.
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, BLOOM_THRESHOLD);
-  composer.addPass(bloom);
+  composer.addPass(createBloom());
   composer.addPass(new OutputPass());
 
   let sized = false; // set once a resize has applied a real window size

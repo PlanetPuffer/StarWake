@@ -107,7 +107,7 @@ void main() {
   float ndl = dot(N, uLightDir);
   float light = smoothstep(-0.15, 0.6, ndl);
   vec3 lit = col * (0.025 + light * 1.15);
-  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
   lit += uAtmo * fres * smoothstep(-0.3, 0.5, ndl) * 0.9;
   lit += lights * (1.0 - smoothstep(-0.25, 0.1, ndl)); // the city's lights where its sky is dark
   gl_FragColor = vec4(lit + glow, 1.0);

@@ -434,6 +434,16 @@ All notable changes to Starwake are recorded here. The format follows
   never lock yourself out. A modifier alone, Shift/Ctrl/Alt chords, Tab, F1–F12
   and the debug keys cannot be bound, and the section says why.
 
+### Fixed
+
+- **No black square when a missile lands on your shield.** Where your
+  shield bubble faced the camera square on, its glow could work out to a
+  value that is not a number for a frame, and the bloom spread that one
+  pixel into a big black square over the view. The bubble's glow, and the
+  same kind of edge glow on a city's domes, the danger zones, planets and
+  the sea, now stay in range, and the bloom treats any such pixel as black,
+  so a stray one can never grow into a square again.
+
 ### Changed
 
 - **The sector after a fleet battle is a little easier.** A battle has no
