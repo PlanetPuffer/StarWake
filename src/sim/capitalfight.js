@@ -206,9 +206,9 @@ function stepBreakup(cap, dt, { wrecks, rng, emit, newId }) {
 
 /**
  * The fight a step on, in `fight`: `{ capitals, wrecks (the sections of those broken up), rng (the break-ups'
- * stream), emit, newId }`. Each armed capital's shells land and its guns fire; an exposed core left unfinished for
- * CORE_WINDOW is finished by the guns that exposed it; a finished capital breaks up, and once split leaves
- * `capitals`; the sections drift on.
+ * stream), emit, newId, bodies (the sector's) }`. Each armed capital's shells land and its guns fire; an exposed core
+ * left unfinished for CORE_WINDOW is finished by the guns that exposed it; a finished capital breaks up, and once
+ * split leaves `capitals`; the sections drift on, clear of the bodies (see capitalbreak.js stepSections).
  */
 export function stepCapitalFight(fight, dt) {
   const { capitals, wrecks, emit } = fight;
@@ -217,5 +217,5 @@ export function stepCapitalFight(fight, dt) {
   for (const cap of capitals) if (armed(cap)) stepShells(cap, dt, emit);
   for (const cap of capitals) if (standing(cap)) stepGuns(cap, capitals, dt, emit);
   for (let i = capitals.length - 1; i >= 0; i--) if (capitals[i].finishedBy && stepBreakup(capitals[i], dt, fight)) capitals.splice(i, 1);
-  stepSections(wrecks, dt, emit);
+  stepSections(wrecks, dt, emit, fight.bodies);
 }

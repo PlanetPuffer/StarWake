@@ -23,7 +23,7 @@ import { addCounts, addSideCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
-import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
+import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, raidCapital } from './sim/capitalraid.js';
 import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
@@ -890,8 +890,8 @@ function spawnBossAhead(role) {
 
 /**
  * Debug: your side's capital ship (an unaligned pilot's, a Meridian carrier) warps in CAPITAL_AHEAD_DEBUG ahead of the
- * player, broadside (its nose along their right), unless one already flies or the player is on a surface. Marks the
- * run assisted.
+ * player, broadside (its nose along their right), or as near that as keeps it clear of the bodies (see the sim's
+ * capitalSpot), unless one already flies or the player is on a surface. Marks the run assisted.
  */
 function warpCapitalAhead() {
   const p = sim.player;
@@ -900,7 +900,7 @@ function warpCapitalAhead() {
     hud.message(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`, 1.5);
     return;
   }
-  const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG), design = CAPITALS[sim.ship.side] ?? 'meridian';
+  const design = CAPITALS[sim.ship.side] ?? 'meridian', { position, quaternion } = sim.capitalSpot(CAPITAL_AHEAD_DEBUG, design);
   if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, design, { side: sim.ship.side })) { // your side's, so you can land on it
     run.assisted = true;
     hud.message(`${CAPITAL_NAMES[design]} INBOUND`, 2);

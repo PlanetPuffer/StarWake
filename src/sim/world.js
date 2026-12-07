@@ -78,7 +78,7 @@ import { seatPilots } from './seating.js';
 import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
+import { CAPITAL_GRIND, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import {
   APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
 } from './capitalraid.js';
@@ -293,6 +293,7 @@ export const RAMMER_BLAST_DAMAGE = 40;
 const BODY_CONTACT_DPS = 30;
 const STAR_HEAT_DPS = 8;
 const BOUNDARY_TURN_RATE = 2.5;
+const HOME_CLEAR = 120; // past the edge, the way home passes at least this far outside a body's harm (see homeward)
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
 const FIRST_CONTACT_RANGE = 350; // a fight's first group spawns this far ahead of the player…
 const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying across their path
@@ -510,6 +511,7 @@ const _near = [];
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
+const _homeTo = new Vector3(); // homeward's: toward a body, and the point the way home looks at
 const _heading = new Vector3(); // the way a capital turns to fight (see capitalfight.js fightHeading)
 const _entry = { t: 0, cap: null }; // capitalEntry's answer
 const _homeUp = new Vector3();
@@ -709,9 +711,11 @@ export function createSim({
   rebuildObstacleGrid();
   let gridMoved = false; // something in the grid moved this step: it is rebuilt once, before the shots move (see step)
 
+  // Each body's `harm`: how far from its centre it hurts a ship, a planet at its surface, a star through its heat. The
+  // pilots steer off it (see ai.js avoidance) and a capital keeps its hull clear of it (see capital.js).
   const bodies = terrain || bare ? [] : [
-    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
-    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius },
+    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius })),
+    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE },
   ];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
@@ -1076,6 +1080,13 @@ export function createSim({
      * (see armParts: a fleet battle's with 'battle'); its hull still has no health. `arrived`: it is there already,
      * with no jump (your side's capital as a squadron sector opens). Null on a surface or while MAX_CAPITALS already fly.
      */
+    /**
+     * Where a capital ship of `design` lies broadside `distance` ahead of you, clear of the bodies (see capital.js
+     * clearBroadside): `{ position, quaternion }`, for warpCapital.
+     */
+    capitalSpot(distance, design = 'meridian') {
+      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies)[0];
+    },
     warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false, arrived = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
       const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion, side);
@@ -2953,7 +2964,7 @@ export function createSim({
     sim.freighters.forEach(tick);
   }
 
-  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++ };
+  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
 
   /**
    * The capital ships fight (see capitalfight.js), jump in (saying so as each arrives) and crawl on, turning to bring
@@ -2969,7 +2980,7 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals));
+      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bodies);
       stepDoors(cap, dt);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
@@ -4869,7 +4880,7 @@ export function createSim({
    */
   function openRaid(design, side) {
     if (raid) return null;
-    const { position, quaternion } = broadside(player.flight, RAID_AHEAD);
+    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
     const groups = planComplement(createRng(seed).fork('capital complement'), sim.curve ?? 1).map((g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) }));
@@ -4899,7 +4910,10 @@ export function createSim({
   function openBattle(rival) {
     if (sim.capitals.length > MAX_CAPITALS - 2) return null;
     const f = player.flight, side = sim.ship.side;
-    const a = broadside(f, -BATTLE_BESIDE), b = broadside(f, BATTLE_APART - BATTLE_BESIDE);
+    const [a, b] = clearBroadside(f, [ // one frame for both, clear of the bodies
+      { distance: -BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(side)]) },
+      { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
+    ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;
@@ -4964,7 +4978,7 @@ export function createSim({
    * adds: see hurt).
    */
   function standYourCapital(design) {
-    const { position, quaternion } = broadside(player.flight, YOURS_AHEAD);
+    const { position, quaternion } = sim.capitalSpot(YOURS_AHEAD, design);
     const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
     if (!cap) return null;
     const guns = [
@@ -6880,11 +6894,33 @@ export function createSim({
     return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || (ceiling && p.y > terrain.ceiling - margin);
   }
 
+  /**
+   * The way home from `pos` past the arena's edge, into `out` (a unit vector): at the start point, unless a body's harm
+   * (a star's heat reaches past the edge) lies across that line, nearer it than HOME_CLEAR, when the way is turned off
+   * the body to pass round it, and out from it too once that near.
+   */
+  function homeward(pos, out) {
+    out.copy(startPoint).sub(pos);
+    const dist = out.length();
+    out.divideScalar(dist);
+    for (const b of bodies) {
+      const keep = b.harm + HOME_CLEAR, to = _homeTo.copy(b.pos).sub(pos);
+      const along = to.dot(out), gap = to.length();
+      if (along <= 0 || along >= dist || gap * gap - along * along >= keep * keep) continue; // behind, past home, or clear
+      to.divideScalar(gap);
+      out.addScaledVector(to, -out.dot(to)); // round it: the way home less its part toward the body
+      if (out.lengthSq() < 1e-6) out.set(0, 1, 0).addScaledVector(to, -to.y); // straight behind it: over the top
+      out.normalize();
+      if (gap < keep) out.addScaledVector(to, -Math.min(1, (keep - gap) / HOME_CLEAR)).normalize();
+    }
+    return out;
+  }
+
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface'); // a surface leg is left by its ceiling
     // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
-    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, startPoint, _q), BOUNDARY_TURN_RATE * dt);
+    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
@@ -7185,7 +7221,7 @@ export function createSim({
       const dmg = (impact > CRASH_SPEED ? crashHurt(impact) * rammed(ship) : 0) + BODY_CONTACT_DPS * dt;
       hurt(ship, dmg, null, _w.copy(_n).negate(), null);
     }
-    if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
+    if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.harm) {
       hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), null);
     }
   }
@@ -8847,7 +8883,7 @@ export function createSim({
       const f = player.flight;
       const rider = riderOnYou();
       if (rider) controls = drifted(controls, rider); // a rider on you pulls your aim off (and your guns' with it)
-      const aimDir = player.outside ? _home.copy(startPoint).sub(f.position).normalize() : controls.aimDir;
+      const aimDir = player.outside ? homeward(f.position, _home) : controls.aimDir;
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
       const fly = terrain ? stepAtmosphere : stepFlight;

@@ -149,3 +149,59 @@ Calls:
 - A hulk stops bolts and pushes ships out, and it never breaks.
 - The status line names the environment.
 - The build stays under 200 KB.
+
+## Built: pilots keep out of a star's heat (the owner's report, 2026-12-07)
+
+The owner: ships, enemy or ours, fly into a star's damaging heat; a little damage from it is fine, but a pilot should
+at least try to avoid it.
+
+**The causes.** `ai.js avoidance`, which every NPC steers by (enemies and bosses through `steer`, your wingmen, mates
+and allies through wing.js, a distress call's freighter), pushed off a body by its physical radius only, and with a
+push that fades over a share of that radius, so a body hundreds across barely pushed at its rim: a star's heat
+(`STAR_HEAT_RANGE`, 1.6 radii) was no obstacle at all. And a ship past the arena's edge was turned straight for the
+start point (world.js `keepInside`, over its own steering), and a corona's star straddles that edge, so a ship out
+beyond it was turned through the heat (the wingman that burned 18 s in it while measuring was one of these). Your own
+autopilot home did the same.
+
+Measured (corona sectors, the player unhurt and not firing, flying round the star 60 outside its heat so every chase
+cuts across it; scratch scripts, the test keeps a smaller run):
+
+| | on `main` | after |
+|---|---|---|
+| solo, 24 seeds of 90 s: NPC time in the heat | 21.3% (worst ship 53 s) | 0.02% (worst 1.7 s) |
+| solo: deaths inside the heat (nobody fires) | 295 of 303 | 0 of 34 |
+| with your wing of three, 24 seeds of 90 s: time in the heat | 16.7% | 0.04% (worst 3.1 s) |
+| with your wing: deaths inside the heat | 387 of 746 | 0 of 436 |
+| the player parked 50 inside the heat, 12 seeds of 90 s | 2.1%, 26 of 29 deaths in it | 0%, 0 of 3 |
+
+**Built**, with these rulings *(my calls)*:
+- **Each body carries its `harm`** (world.js): how far from its centre it hurts a ship, a planet's surface, a star's
+  heat. The star's heat damage reads it. A capital keeps its hull clear of the same (see the capital ships design,
+  "Clear of the bodies").
+- **A body is steered off by its harm** (`ai.js bodyPush`, in place of the rocks' push for bodies): a hot body's heat
+  `HEAT_MARGIN` (60) farther out, a planet's surface as before. Once the path over the look-ahead (2 s) enters that
+  sphere (grown by the ship's radius and the usual margin) it pushes away from the body at the path's nearest point,
+  harder the sooner it enters (inside already, hardest) and the deeper the path would go, full at `BODY_DEPTH` (60
+  deep), not as a share of the body's size. A planet keeps its surface as its harm: its pull and its contact are
+  unchanged, and only the push's shape is new (a path into it is now pushed by depth, so a pilot turns off a planet
+  sooner too).
+- **The way home goes round** (world.js `homeward`): past the edge, a ship's turn for home, and your autopilot's, aims
+  at the start point unless a body's harm lies across that line within `HOME_CLEAR` (120), when it aims along the
+  body's side (its heading less its part toward the body, over the top if straight behind) and out from it once that
+  near. Planets straddle the edge too, so a ship beyond one now goes round it rather than into its surface.
+- **Fair:** the heat is avoided, never used. No pilot hides in it (none enters it), and none is made to chase you
+  through it; one whose quarry sits in the heat holds at its rim and fires from there. A player who parks in the heat
+  burns at its 8 a second as before and is still shot at from its rim.
+- **Brief grazes stay:** a pilot whose quarry crosses the rim, or a charge already committed (a rammer's, which steers
+  by less), can still clip it for a second or two; nothing tries to make the heat impassable.
+- **Other zones that hurt, not changed:** a boss's event horizon and a creature's aura (zones.js) and a leviathan's acid
+  cloud hurt only the player, so no NPC needs to avoid them; they are the bosses' mechanics, left alone. A surface's
+  lava and storms are not bodies and are not on this path; not measured here (see the backlog). A spore pod's cloud
+  (the Bloom's gear, landed alongside) is a weapon's, not the sector's: dodging it is not this fix's to add.
+- **The harness held** with no band moved (tests/curve*.test.js and the squad bands, 931 tests).
+
+**Tests:** `tests/heatavoid.test.js`: every body's harm; a ship heading into the heat is pushed out before it gets
+there and one passing it is not; a planet still pushes only by its surface; enemies chasing you round a star (6 seeds
+of 60 s: on `main` 22% of their time in it and 77 of 78 deaths inside it) under 0.5% and none dying in it, your wing
+likewise; a ship past the edge behind a star (limp, so only the edge's turn flies it: the review found its own
+avoidance alone had passed the test), and your autopilot, go round its heat and home.

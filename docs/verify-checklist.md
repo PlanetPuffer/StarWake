@@ -366,6 +366,18 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       bays (a Bastion's doors opening for them); a hurt wingman flying back in and out again after its repair; the
       turrets' bolts (drawn and heard as the wing's) reading as your capital's; enemies not waiting at the bay's mouth
       while you are aboard; frame rate through the waves and the boss.
+- [ ] Capitals clear of the bodies (Shift+H facing a planet or a corona's star from near it; Shift+Z and Shift+X in a
+      sector with a planet near the middle, Shift+N for a ringed giant or a corona): the capital arrives clear of the
+      body, its nose flipped or turned away when the plain broadside would not be, and still in view; crawling, it turns
+      off a planet ahead and slides past it; crippled (J in a raid) beside a planet, its drift stops short of it. Does a
+      capital turned well off your heading still read as arriving ahead of you?
+
+## Sector environments
+
+- [ ] Pilots and a star's heat (Shift+N to a corona; fly along the edge of the star's heat with enemies on you, then
+      with a squadron): enemies and your wing turn off the heat rather than chase you through it, at most grazing it,
+      and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
+      your own autopilot home from past the edge. Does a fight by the star still feel fair (none of them hiding in it)?
 
 ## Controls
 

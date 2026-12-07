@@ -4,16 +4,16 @@ import { createSim } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { SOLO } from '../src/sim/sectormix.js';
-import { DT, arena, controls, run } from './simkit.js';
+import { DT, arena, controls, openSpace, run } from './simkit.js';
 
 export const AT = new Vector3(0, 0, -700);
 export const ALONG = new Quaternion();
 export const typed = (events, type) => events.filter((e) => e.type === type);
 export const partsOf = (cap, role) => cap.parts.filter((p) => p.role === role);
 
-/** An arena with a hostile capital of `design` (a Meridian carrier unless named) at AT carrying its parts, arrived; the player unaligned. */
+/** An arena in open space (see simkit's openSpace) with a hostile capital of `design` (a Meridian carrier unless named) at AT carrying its parts, arrived; the player unaligned. */
 export function withParts(seed = 5, design = 'meridian') {
-  const sim = arena({}, {}, seed);
+  const sim = openSpace(arena({}, {}, seed));
   const cap = sim.warpCapital(AT, ALONG, design, { parts: true });
   run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
   return { sim, cap };
