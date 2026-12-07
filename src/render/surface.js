@@ -175,6 +175,10 @@ export function createSurfaceWorld(sim, root, scene) {
   // A ruins overlay's cluster (see gen/ruins.js): one mesh of prop shapes, drawn as the sim meets it, overgrown where the ground lives.
   const ruins = sim.ruins ? new THREE.Mesh(propsGeometry(sim.ruins.pieces, colors, { overgrown: OVERGROWN[terrain.plan.biome] }), ground) : null;
   if (ruins) root.add(ruins);
+  // A city's districts' stands (see gen/districts.js): one mesh of building shapes under their targets, as the sim meets them.
+  const standsGeo = sim.stands?.length ? buildingsGeometry(sim.stands) : null;
+  const stands = standsGeo ? new THREE.Mesh(standsGeo, buildingMaterial) : null;
+  if (stands) root.add(stands);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
 
@@ -272,6 +276,7 @@ export function createSurfaceWorld(sim, root, scene) {
       for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
       ruins?.geometry.dispose();
+      stands?.geometry.dispose();
       ground.dispose();
       buildingMaterial.dispose();
       scene.fog = null;

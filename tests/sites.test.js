@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
-import { GUARD_FROM, PAD_RADIUS, STRUCTURES, groundRole, planSites, structureSpheres } from '../src/gen/sites.js';
+import { GUARD_FROM, PAD_RADIUS, STRUCTURES, TARGET_GAP, TARGET_GROW, groundRole, planSites, structureSpheres } from '../src/gen/sites.js';
+import { ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { COMBO_WINDOW } from '../src/sim/world.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { DT, controls, flatDist, high, inRun, settle, shoot, topOf } from './simkit.js';
@@ -392,4 +393,13 @@ test('no boss comes to a surface, so no boss meets its structures', () => {
   assert.ok(sim.structures.length > 0);
   for (const role of ['carrier', 'dreadnought', 'leviathan']) assert.equal(sim.spawnBoss(undefined, role), null, `a ${role} came down`);
   assert.equal(sim.boss, null);
+});
+
+test('two of the biggest hives grown to TARGET_GROW stand clear of each other side by side', () => {
+  assert.ok(TARGET_GAP >= 2 * ROLE_RADIUS.hive[1] * TARGET_GROW.ground, `${TARGET_GAP} apart`);
+  for (const biome of BIOMES) for (const seed of [1, 2]) {
+    for (const site of planSites(raw(biome, seed), seed, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } })) {
+      for (const [i, a] of site.targets.entries()) for (const b of site.targets.slice(i + 1)) assert.ok(flatDist(a, b) >= TARGET_GAP - 1e-9);
+    }
+  }
 });

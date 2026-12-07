@@ -352,6 +352,8 @@ export function createActors(sim, root) {
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
+  /** Whether `ship` wears a beacon: a surface's required ground target (one its objective counts), not an optional guard. */
+  const beaconed = (ship) => ship.grounded && ship.objective;
   function addShip(ship) {
     if (ship.role === 'needlefin') {
       const pose = new THREE.Object3D();
@@ -365,7 +367,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
-    const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship) }); // a kitted elite, ace or wingman
+    const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconed(ship) }); // a kitted elite, ace or wingman; a required ground target
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh,
@@ -383,7 +385,7 @@ export function createActors(sim, root) {
     if (!entry) return;
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
-    entry.mesh = buildShipMesh(entry.ship.plan, entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship) });
+    entry.mesh = buildShipMesh(entry.ship.plan, entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: beaconed(entry.ship) });
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -533,6 +535,7 @@ export function createActors(sim, root) {
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
+        if (ship.grounded) mesh.userData.setBeacon(time + ship.id * 0.618);
         damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();

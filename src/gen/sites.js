@@ -20,8 +20,14 @@ const TIERS = [
 ];
 const DRY = 3;                 // …with the pad at least this over any liquid
 const GRID = 50;               // candidate sites are drawn from a grid this fine, each moved within its cell
+/**
+ * A surface's required targets stand this many times their role's size (see sim/world.js spawnGround), so they read
+ * at a distance and from attack height: on open ground, and most of all in a city, where they stand among buildings.
+ * Its optional guards, pieces and cover stand as they are.
+ */
+export const TARGET_GROW = Object.freeze({ ground: 1.6, city: 2 });
 const PER_SITE = 3;            // a site holds at most this many targets…
-const TARGET_GAP = 40;         // …which stand this far apart, side by side across its approach (two hives clear),
+export const TARGET_GAP = 52;  // …which stand this far apart, side by side across its approach (two grown hives clear),
 const TARGET_REACH = ((PER_SITE - 1) / 2) * TARGET_GAP; // the outermost this far from the site's centre,
 const TARGET_OPEN = 40;        // and nothing else stands within this of any of them
 const RING_IN = 65;            // a piece stands with its edge between this far from the centre…

@@ -120,3 +120,43 @@ Semver: minor each.
 - Which biomes get which layouts.
 - Convoys from sector 5, about one surface in three; escaped vehicles pay nothing.
 - The "SHIELDED · DESTROY ITS GENERATOR" hint, once a run.
+
+## Built: PR 1, readable targets (§1)
+
+Branch `ground-targets`. What was built, and every ruling:
+
+- **Bigger.** A surface's required targets (a site's targets; a district's target and its generator) are planned
+  `TARGET_GROW` times their role's size (`gen/sites.js`): **1.6 on open ground, 2 in a city**. Mean drawn radius over
+  sector-9 sites (six biomes, seeds 1–3) 10.7 → 17.1; over sector-8 cities 10.0 → 19.9. Their hull, shield, fire and
+  points are unchanged (ROLE_STATS, POINTS). *Ruling:* optional guards, pieces and cover keep their size, so a big
+  target with a beacon reads as the one to hit. `planShip` takes a `grow` share on the drawn radius from the same
+  draw, so a grown plan is its ungrown one scaled.
+- **Hit area.** A required target's sim radius (what every hit test, the shot broad phase and aim assist read) is
+  `TARGET_HIT / HIT_SCALE` of its drawn radius, so bolts land out to **1.15×** what is drawn (`sim/world.js`
+  `TARGET_HIT`; every other ship is hit inside 0.9× as before). *Ruling:* "drawn size" is the plan's bounding radius.
+- **Spacing.** `TARGET_GAP` 40 → 52, so two of the biggest grown hives stand clear side by side; nothing else in a
+  site's layout changed (sites stand where they did; a site's pieces may land differently).
+- **Up where you fly** (`gen/districts.js`). Each district plans a **stand** under its target, from its own stream
+  (`district stands`): a **roof** (a slab block 40–60 high, odds 0.4), a **raised plaza** (a wide low block 28–38
+  high, 0.25) or a **tower top** (two tiers, 70–95 high, its top tier 22–26 round, 0.35). The sim stands it on the
+  levelled ground (`sim.stands`, its spheres solid in the obstacle grid as a building's) and the target upright on its
+  top; the view draws it with the city's buildings. The dome still covers it (its top stays well under the dome).
+  The district's guards stand 15–55 past the stand's reach; the generator's guard steps out 35 → 42 to clear the
+  grown generator. *Ruling:* the generator stays on its plaza at street level (§4 links it to its dome).
+- **Marked.** Each required ground target wears a **beacon**: a soft additive glow over its drawn top, in the HUD's
+  enemy colour (`--danger`, #ff5547), pulsing from 0.35 to full every 1.8 s, 2.2× the target's radius across, drawn
+  without fog so it shows through the haze (`render/ships.js`). *Ruling:* the HUD's own ground-target marker is amber
+  (`--hull`); the spec's "enemy colour" was read as the enemy bracket's red, which is what sets a target apart from
+  the amber HUD and the scenery. Optional guards, pieces and cover have none.
+- **The harness.** `tests/curvekit.js` has no surface model (no ground target is in it, and the curve bands read
+  ROLE_STATS, unchanged), so no band moved; every `tests/curve*.js` file passes. Measured instead with a scratch
+  script: a pilot's bolts aimed with an 8-unit Gaussian error at each required target from 300–400 out and 60–200 up,
+  domes down. Hit share on open ground 0.33–0.44 → 0.57–0.75, in cities 0.35–0.46 → 0.82–0.91: a surface's targets fall
+  about 1.7× (open ground) to 2.3× (city) as fast for a pilot who misses some, and no faster for one who never misses.
+- **Re-pinned.** `tests/wing.test.js` "with no wing, a surface's fliers pull up exactly as before" (rocky seed 3,
+  sector 4): the sites stand where they did, but the grown targets fire from elsewhere and a site fits one more piece,
+  so the groups drawn after differ (a gunboat, a sniper and a minelayer for the two frigates; the mimics unchanged).
+  No other pin moved. Sites and districts stand where they did on every seed tried; a district's guards (drawn after
+  its stand's reach) and so its later districts' draws may move.
+- Screenshots, main against the branch, from attack height: `docs/mockups/ground-targets/` (`before-open-ground`,
+  `after-open-ground`, `after-open-ground-outpost`, `before-city`, `after-city`, `after-city-dome`).

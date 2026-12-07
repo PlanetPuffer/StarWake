@@ -2419,21 +2419,22 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
- * taper). `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
+ * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
+ * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
-export function planShip(rng, role, radius = null, loadout = null) {
+export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
   if (!DESIGNS[role]) throw new Error(`a ${role} has no design of its own`);
-  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng), radius, loadout);
+  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng), radius, loadout, grow);
 }
 
 /**
  * `built` (what one of `role`'s designs returns) as its plan, sized and scaled as planShip says. A side's frames
  * (sidekits.js) finish their designs here too.
  */
-export function finishPlan(rng, role, built, radius = null, loadout = null) {
+export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
   const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, maw, pivots } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
@@ -2449,7 +2450,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null) {
   }
   const natural = reach ?? Math.max(...sized.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
   const [lo, hi] = ROLE_RADIUS[role];
-  radius ??= rng.range(lo, hi);
+  radius ??= rng.range(lo, hi) * grow;
   const s = radius / natural;
   const scale = (p) => {
     const scaled = { ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) };
