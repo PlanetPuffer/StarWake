@@ -520,14 +520,14 @@ const edgeOf = (you) => (you === 'bloom' ? BLOOM_EDGE : 1);
  * rides you (RIDER_ON, at its share on you). A `fenced` group (an intercept's courier, see interceptWaves) keeps its
  * role's own toughness, unleaned, and its fire is untyped, as the world's makeShip has it.
  */
-export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0, env = null, you = null } = {}) {
+export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0, env = null, you = null, edge = 1 } = {}) {
   let work = 0, threat = 0, bolts = 0, ordnance = 0, ridden = 0;
   const byKind = {};
   for (const [role, n, rank] of shipsOf(g)) {
     const side = g.fenced ? null : sideOf(role, g, raiders);
     if (you !== null && side === you) continue; // on your side (a Bloom pilot's creatures): it takes room, not your fire, and never fires on you
     if (role === 'rider') ridden += n * RIDER_ON * onYou(role, rivals);
-    work += n * soak(role, hullOf(rank), kind, side, g.host, env, edgeOf(you)) * (g.wake ? WAKE_HULL : 1); // a woken wreck at its share
+    work += n * soak(role, hullOf(rank), kind, side, g.host, env, edge) * (g.wake ? WAKE_HULL : 1); // a woken wreck at its share
     const dps = n * THREAT[role] * threatOf(role, rank) * onYou(role, rivals);
     for (const [k, share] of g.fenced ? [['none', 1]] : threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
@@ -580,7 +580,7 @@ function rivalsOf(groups, raiders, wing, field) {
  * lasts, the rider counted alive throughout). `sparesBoss`: your capital's there, so neither its turrets nor the wing
  * it launched touch the boss (see wing.js spares).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true, you = null } = {}) {
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true, you = null, edge = edgeOf(you) } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const flying = mates.slice(0, wingOf(mix)), veterans = flying.filter((t) => t === 'veteran').length;
   const planned = remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
@@ -590,7 +590,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   const plans = cast
     ? planned.map(({ env, seed, waves }) => ({ env, waves: seatPilots(createRng(seed).fork('pilots'), waves, s, { cast, due: cast.filter((p) => p.rival).map((p) => p.id) }) }))
     : planned;
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, woken, you });
+  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, woken, you, edge });
 }
 
 /**
@@ -603,14 +603,14 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
  * whose defend's station stands, its turrets' as the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that
  * side's kind by the work it has).
  */
-function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, mates = [], charge = 0, station = null, woken = false, you = null }) {
+function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, mates = [], charge = 0, station = null, woken = false, you = null, edge = edgeOf(you) }) {
   const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
   const raiders = raiderSide(territory), squad = squadronWing(s, wingmen, lift, regulars && home !== null, mates), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
   const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
-  const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you), { by, threat, bolts, ordnance, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
+  const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
   const lost = waves.reduce((n, w, i) => n + w.soak * RIDER_GUN * Math.min(1, ridden[i]), 0);
-  const energy = wing > 0 ? soaksOf(plans, 'energy', raiders, wakes, you).worked : 0, covered = coverKind ? soaksOf(plans, coverKind, raiders, wakes, you).worked : 0;
+  const energy = wing > 0 ? soaksOf(plans, 'energy', raiders, wakes, you, 1).worked : 0, covered = coverKind ? soaksOf(plans, coverKind, raiders, wakes, you, 1).worked : 0; // the wing's and the cover's fire has no edge
   let claims = 0, risen = 0;
   for (const { waves: plan } of wokenOf(plans, raiders, wakes)) {
     for (const { claimed } of plan) {
@@ -698,7 +698,7 @@ const wokenOf = (plans, raiders, wakes) => sumOf(plans, `woken ${raiders} ${wake
  * (every claim's growth shot at), their `total` soak, and `worked`, the groups' alone summed group by group (as the
  * wing's and the cover's work always was).
  */
-const soaksOf = (plans, kind, raiders, wakes, you = null) => sumOf(plans, `soak ${kind} ${raiders} ${wakes} ${you}`, () => {
+const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(plans, `soak ${kind} ${raiders} ${wakes} ${you} ${edge}`, () => {
   const waves = [];
   let worked = 0;
   for (const { env, waves: plan } of wokenOf(plans, raiders, wakes)) {
@@ -706,7 +706,7 @@ const soaksOf = (plans, kind, raiders, wakes, you = null) => sumOf(plans, `soak 
       let soak = 0, slots = 0;
       for (const c of claimed) soak += c.count * huskSoak(c, kind); // every claim's growth is shot at; WAKE_STOPPED of them die of it
       for (const g of groups) {
-        const c = groupCost(g, kind, { raiders, env, you });
+        const c = groupCost(g, kind, { raiders, env, you, edge });
         soak += c.soak;
         worked += c.soak;
         slots += c.slots;

@@ -637,4 +637,11 @@ raids only, and the rank ladder is shared.
 - **The harness:** `sectorWaves`'s `you` leaves out ships on your own side and applies your edge to shields;
   `pilot()` counts flesh. Every band holds for the Bloom in all four kinds (sector 12: Compact space 1.318×, Hegemony
   space 1.496×, the border 1.213× with gunned 0.901×, open space 1.450×), the raid on the Meridian, the step into the
-  first border, and its refit ×1.070 on pulse and scatter against the Compact's ×1.116 (within 5%).
+  first border, and its refit ×1.081 on pulse and ×1.088 on scatter against the Compact's ×1.116 (within 5%; the
+  unaligned pilot it is measured against is costed without the edge).
+- **The review's fixes:** a standing relay's extra group and a surface's fliers bring no creature to a Bloom pilot
+  (each drew from the field's mix past `planWaves`: a friendly creature held its wave open for good, and friendly
+  fliers filled a surface's field); a ship on your side never holds a wave open; a fused wingman carries its flesh
+  across a planet's legs and is fused before what it carried is restored (it lost about a third a leg); a fenced ship
+  (a boss's brood, a hive's spores) wears its own side's mark, never the ally's; a hit on your flesh ends a flawless
+  sector; a hit's strong or weak flash reads its matchup without the edge.

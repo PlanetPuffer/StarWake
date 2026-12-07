@@ -821,6 +821,8 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
+  // The field a wave's creatures come from: none for a pilot of the Bloom, whose creatures they are (see run.js planWaves).
+  const fieldOf = (environment) => (ship.side === 'bloom' ? null : environment);
   // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
   const freighted = !ship.side || SIDE_IDS.includes(ship.side);
   const callable = freighted && Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
@@ -1566,7 +1568,7 @@ export function createSim({
       m.flight.velocity.set(0, 0, 0);
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
-    const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
+    const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null, ship.side).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
@@ -2666,11 +2668,12 @@ export function createSim({
       shield: shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
       regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
     });
+    if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
     if (spec.hull !== undefined) {
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
       dmg.shield = Math.min(spec.shield, dmg.shieldMax);
+      if (spec.flesh !== undefined) dmg.flesh = Math.min(spec.flesh, dmg.fleshMax);
     }
-    if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js)
     const params = scaledParams(tuning, wingShip(spec.ship));
     const facing = launch ? lookRotation(at, at.clone().add(launch.out), new Quaternion()) : player.flight.quaternion;
     const w = makeShip('wingman', plan, palette, params, dmg, at, facing, YOURS);
@@ -3846,7 +3849,7 @@ export function createSim({
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
-    const first = ship.dmg.shield > 0 ? mult.shield : ship.dmg.flesh > 0 ? mult.flesh : mult.hull; // the layer the hit lands on first
+    const first = ship.dmg.shield > 0 ? typed.shield : ship.dmg.flesh > 0 ? typed.flesh : typed.hull; // the layer the hit lands on first, read by its matchup (the edge is no matchup)
     const effect = effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
@@ -3972,7 +3975,7 @@ export function createSim({
    * shield refilled so is not announced down, though the hit broke it.
    */
   function afterPlayerDamage(r) {
-    if (r.hullDamage > 0) sim.flawless = false;
+    if (r.hullDamage > 0 || r.fleshDamage > 0) sim.flawless = false; // flesh is hull (a Bloom pilot's, see sides.js)
     const d = player.dmg;
     const secondWind = r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind;
     if (secondWind) {
@@ -7245,7 +7248,7 @@ export function createSim({
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
     if (sim.calls) { // a standing relay calls one more group
-      queue.push(extraGroup(hostileRng, roleMix(curve, plan.environment), queue));
+      queue.push(extraGroup(hostileRng, roleMix(curve, fieldOf(plan.environment)), queue)); // never a Bloom pilot's own creature
       flashCallers();
     }
     const ambush = index === 0 && twist === 'ambush';
@@ -7396,7 +7399,7 @@ export function createSim({
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels
     }
     // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
-    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex) || claims.some((c) => c.wave === sim.waveIndex);
+    const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.side, ship.side)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear
     if (queue.length === 0 && !open) clearWave();
   }
 

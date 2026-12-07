@@ -1418,7 +1418,7 @@ it), and add new deferred findings here in the PR that defers them.
 - **Owner's call: the refit's shape.** The spec's "part of the hull becomes flesh" measured a net loss (×0.92 against
   an unaligned pilot, the Compact's ×1.12): the creature class takes kinetic at 1.5, and the harness counts every layer
   once, healing or not, as it does shields. Built as flesh on top (+40% of the hull) with −10% shield and an edge of
-  ×1.08 on shields: ×1.070, within the 5% parity. If the flesh's healing should count, the harness needs a model of
+  ×1.08 on shields: ×1.081 on pulse, ×1.088 on scatter, within the 5% parity. If the flesh's healing should count, the harness needs a model of
   regrowth for shields and flesh alike.
 - **Owner's call: the creatures in a Bloom pilot's waves.** As allies they made its sectors about half an unaligned
   pilot's; with their room filled by raiders, about 1.5 times. Built: left out (planned and dropped, so no draw shifts),
@@ -1431,4 +1431,11 @@ it), and add new deferred findings here in the PR that defers them.
   until the Bloom has those systems. A Bloom pilot meets only the Meridian in a raid, as an unaligned one does.
 - **Elite and named wingmen fused lose their kit shield** (`fuse` keeps the total as flesh and hull). Their kit's Nova
   shield then never fires. Fine for a beacon wing; revisit if the Bloom gets a squadron.
+- **Deferred from the review (minor):** a Bloom pilot's flesh is not carried between sectors or legs (it starts each
+  full: mildly generous, and the harness counts it once a sector); the ion twist does not slow the flesh's healing, and
+  a shield cell's reset of the regen wait lets the flesh heal at once too; a fused wingman's shield kits (nova,
+  refractor, bulwark) do nothing, as it has no shield; dropping a wave's creatures can empty the elite twist's wave (6
+  of 11,200 planned), which then says ELITE and clears at once; the dock's stat sheet does not show the flesh; an aegis
+  bubble takes the edge (kept: acid eats shields, the bubble's too). `groupCost`'s skip of your own side's ships does
+  not fire today (planWaves drops them first); kept as a guard.
 

@@ -44,3 +44,76 @@ test('no distress call comes to a Bloom pilot: the Bloom flies no freighters', (
   assert.equal(sim('bloom').callDistress(), null);
   assert.ok(sim('compact').callDistress(), 'a navy pilot gets one');
 });
+
+// ---- The review's findings (PR 4a) ----
+
+test("a standing relay never calls a Bloom pilot's own creature, so every wave ends once its raiders are down", async () => {
+  const { Vector3 } = await import('three');
+  const { ROLE_STATS } = await import('../src/sim/ai.js');
+  const { DT, controls } = await import('./simkit.js');
+  const ship = shipStats(mergeProgress({ side: 'bloom' }, 0));
+  for (const [environment, seed] of [['belt', 1], ['nebula', 6], ['wrecks', 2], ['corona', 3]]) {
+    const sim = createSim({ seed, environment, ship, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null, planet: false, territory: fillTerritory('open', 'bloom', 'compact') } });
+    sim.invincible = true;
+    sim.spawnEnemy('relay', new Vector3(0, 0, -600));
+    sim.phaseTimer = 0;
+    for (let i = 0; i < 60 * 120 && sim.phase !== 'breather'; i++) {
+      for (const e of sim.enemies) if (!ROLE_STATS[e.role].moored && !e.friendly) e.alive = false;
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+    }
+    assert.equal(sim.phase, 'breather', `${environment} ${seed}: the first wave ended`);
+    assert.ok(!sim.enemies.some((e) => e.alive && CREATURE_ROLES.has(e.role)), 'no creature came');
+  }
+});
+
+test("no creature flies on a Bloom pilot's surfaces: their fliers are the holder's", async () => {
+  const { surfaceMix } = await import('../src/sim/run.js');
+  for (const biome of ['alien', 'ice', 'rocky', 'ocean']) {
+    const mix = surfaceMix(9, 'nebula', biome, fillTerritory('rival1', 'bloom', 'compact'), 'bloom');
+    assert.ok(mix.length > 0 && !mix.some(([role]) => CREATURE_ROLES.has(role)), biome);
+    assert.ok(surfaceMix(9, 'nebula', biome, fillTerritory('rival1', null, 'compact')).some(([role]) => CREATURE_ROLES.has(role)), `${biome}: an unaligned pilot's has creatures`);
+  }
+});
+
+test("a fused wingman keeps its toughness across a planet's legs", async () => {
+  const { createRun, foldLeg, sectorOptions } = await import('../src/sim/run.js');
+  const { DT, controls } = await import('./simkit.js');
+  const ship = shipStats(mergeProgress({ side: 'bloom' }, 0));
+  let run = { ...createRun(5, [], 'wayfarer', 'bloom'), sector: 4, environment: 'belt', planet: true, leg: 'space', sectorSeed: 777 };
+  let sim = createSim({ ...sectorOptions(run), ship });
+  sim.invincible = true;
+  sim.callBeacon();
+  for (let i = 0; i < 120; i++) sim.step(DT, controls(sim));
+  const tough = (s) => s.wing.filter((w) => w.alive).map((w) => Math.round(w.dmg.hull + w.dmg.flesh + w.dmg.shield));
+  const before = tough(sim);
+  assert.ok(before.length > 0);
+  for (const leg of ['surface', 'orbit']) {
+    run = foldLeg(run, sim, leg);
+    sim = createSim({ ...sectorOptions(run), ship });
+    sim.invincible = true;
+    for (let i = 0; i < 120; i++) sim.step(DT, controls(sim));
+    assert.deepEqual(tough(sim), before, `after the ${leg} leg`);
+  }
+});
+
+test("a fenced Bloom ship (a boss's brood, a hive's spores) never wears the ally mark for a Bloom pilot", async () => {
+  const { SIDE_MARKS, markOf } = await import('../src/ui/sidemarks.js');
+  const sim = { boss: null, player: { side: 'bloom' } };
+  assert.equal(markOf({ side: 'bloom', fenced: true }, sim), SIDE_MARKS.bloom);
+  assert.equal(markOf({ side: 'bloom', fenced: false }, sim), SIDE_MARKS.ally);
+});
+
+test('a hit on your flesh ends a flawless sector, as one on the hull does', async () => {
+  const { Vector3 } = await import('three');
+  const sim = createSim({ seed: 5, environment: 'belt', ship: shipStats(mergeProgress({ side: 'bloom' }, 0)) });
+  sim.player.dmg.shield = 0;
+  sim.flawless = true;
+  sim.hurtPlayer?.(5) ?? sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 4, 0)), vel: new Vector3(0, -600, 0), damage: 5, owner: 'enemy', life: 0.1, radius: 0.6, damageKind: 'acid' });
+  const { DT, controls, run } = await import('./simkit.js');
+  run(sim, DT * 2, () => controls(sim));
+  assert.ok(sim.player.dmg.flesh < sim.player.dmg.fleshMax, 'the flesh took it');
+  assert.equal(sim.player.dmg.hull, sim.player.dmg.hullMax, 'not the hull');
+  assert.equal(sim.flawless, false);
+});

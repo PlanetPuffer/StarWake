@@ -605,8 +605,9 @@ test("a squadron sector, defence or attack, with your capital or without, pays a
  */
 function refitGain(side, primary, held = null) {
   const kind = pilot(5, 1, null, primary).kind;
-  const waves = sectorWaves(12, { kind, held, you: side === 'bloom' ? side : null }), boss = bossSoak(12, { kind }); // a Bloom pilot's own waves (no creatures), both pilots on them
-  return cost(12, pilot(5, 1, null, primary), { waves, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
+  const you = side === 'bloom' ? side : null; // a Bloom pilot's own waves (no creatures), both pilots on them, its edge its own
+  const waves = sectorWaves(12, { kind, held, you }), plain = sectorWaves(12, { kind, held, you, edge: 1 }), boss = bossSoak(12, { kind });
+  return cost(12, pilot(5, 1, null, primary), { waves: plain, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
 }
 
 // Neither side strictly better (the design's anti-goal): each measured on the primaries its refit leans to, the

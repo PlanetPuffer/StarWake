@@ -363,10 +363,11 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
 /**
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
- * of its creatures in a city, which has nothing alive (so there they sum to less than 1).
+ * of its creatures in a city, which has nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
+ * they are (so there they sum to less than 1).
  */
-export const surfaceMix = (s, environment, biome, territory = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
-  .filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
+export const surfaceMix = (s, environment, biome, territory = null, you = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
+  .filter(([role]) => (biome !== 'city' && you !== 'bloom') || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
@@ -748,7 +749,7 @@ export function foldLeg(run, sim, leg) {
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
       wing: sim.wing.filter((w) => w.alive && !w.fusion).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
-        ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, beacon: w.beacon,
+        ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {
           secondaries: w.kit.secondaries.map(({ charges, rechargeT }) => ({ charges, rechargeT })),
