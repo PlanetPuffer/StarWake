@@ -9,6 +9,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, hullPoint } from './boss.js';
 import { HULK_FADE, HULK_LIFE, HULK_MOMENTUM, WRECK_CHUNKS, cutSeeds, nearestSeed } from './wreck.js';
+import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
 
 export const BREAKUP_TIME = 5;      // seconds of blasts before it splits
 export const BREAKUP_BLASTS = 10;   // the blasts, the first at its core
@@ -18,6 +19,10 @@ export const SECTION_SPIN = [0.01, 0.04]; // rad/s a section tumbles at
 
 const _p = new Vector3();
 const _turn = new Quaternion();
+const _was = new Vector3();
+const _wasTurn = new Quaternion();
+const _near = [];
+const NO_BODIES = Object.freeze([]);
 
 /** A way at random, evenly over the sphere, from `rng`, into `out` (as world.js's and ai.js's). */
 function randomUnit(rng, out) {
@@ -66,8 +71,12 @@ export function splitCapital(cap, rng, newId) {
   });
 }
 
-/** The sections a step on: drifting, slowing, tumbling; no longer solid over their last HULK_FADE, then gone. */
-export function stepSections(sections, dt, emit) {
+/**
+ * The sections a step on: drifting, slowing, tumbling; no longer solid over their last HULK_FADE, then gone. None
+ * drifts or tumbles nearer than CAPITAL_KEEP to a body's harm among `bodies` (see bodyclear.js holdClear): its drift
+ * stops short of it.
+ */
+export function stepSections(sections, dt, emit, bodies = NO_BODIES) {
   const drag = Math.exp(-SECTION_DRAG * dt);
   for (let i = sections.length - 1; i >= 0; i--) {
     const s = sections[i], f = s.flight;
@@ -78,8 +87,13 @@ export function stepSections(sections, dt, emit) {
       continue;
     }
     s.solid = s.life > HULK_FADE;
+    const near = bodiesNear(s.hull, f.position, bodies, 2 * CAPITAL_KEEP, _near); // a step drifts it far less than that
+    const before = near.length ? bodyClearance(s.hull, f.position, f.quaternion, near) : Infinity;
+    _was.copy(f.position);
+    _wasTurn.copy(f.quaternion);
     f.position.addScaledVector(f.velocity, dt);
     f.velocity.multiplyScalar(drag);
     f.quaternion.premultiply(_turn.setFromAxisAngle(s.spin.axis, s.spin.rate * dt));
+    holdClear(s, _was, _wasTurn, before, near);
   }
 }

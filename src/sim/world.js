@@ -78,7 +78,7 @@ import { seatPilots } from './seating.js';
 import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
+import { CAPITAL_GRIND, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import {
   APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
 } from './capitalraid.js';
@@ -1080,6 +1080,13 @@ export function createSim({
      * (see armParts: a fleet battle's with 'battle'); its hull still has no health. `arrived`: it is there already,
      * with no jump (your side's capital as a squadron sector opens). Null on a surface or while MAX_CAPITALS already fly.
      */
+    /**
+     * Where a capital ship of `design` lies broadside `distance` ahead of you, clear of the bodies (see capital.js
+     * clearBroadside): `{ position, quaternion }`, for warpCapital.
+     */
+    capitalSpot(distance, design = 'meridian') {
+      return clearBroadside(player.flight, [{ distance, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies)[0];
+    },
     warpCapital(position, quaternion, design = 'meridian', { side, hull, parts = false, arrived = false } = {}) {
       if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
       const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion, side);
@@ -2957,7 +2964,7 @@ export function createSim({
     sim.freighters.forEach(tick);
   }
 
-  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++ };
+  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
 
   /**
    * The capital ships fight (see capitalfight.js), jump in (saying so as each arrives) and crawl on, turning to bring
@@ -2973,7 +2980,7 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals));
+      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bodies);
       stepDoors(cap, dt);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
@@ -4873,7 +4880,7 @@ export function createSim({
    */
   function openRaid(design, side) {
     if (raid) return null;
-    const { position, quaternion } = broadside(player.flight, RAID_AHEAD);
+    const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
     const groups = planComplement(createRng(seed).fork('capital complement'), sim.curve ?? 1).map((g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) }));
@@ -4903,7 +4910,10 @@ export function createSim({
   function openBattle(rival) {
     if (sim.capitals.length > MAX_CAPITALS - 2) return null;
     const f = player.flight, side = sim.ship.side;
-    const a = broadside(f, -BATTLE_BESIDE), b = broadside(f, BATTLE_APART - BATTLE_BESIDE);
+    const [a, b] = clearBroadside(f, [ // one frame for both, clear of the bodies
+      { distance: -BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(side)]) },
+      { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
+    ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;
@@ -4968,7 +4978,7 @@ export function createSim({
    * adds: see hurt).
    */
   function standYourCapital(design) {
-    const { position, quaternion } = broadside(player.flight, YOURS_AHEAD);
+    const { position, quaternion } = sim.capitalSpot(YOURS_AHEAD, design);
     const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
     if (!cap) return null;
     const guns = [
