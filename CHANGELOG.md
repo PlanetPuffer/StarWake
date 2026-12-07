@@ -2288,10 +2288,12 @@ All notable changes to Starwake are recorded here. The format follows
   too close over them for the depth buffer to tell which was in front, so they
   shimmered through each other as the camera moved: the Meridian's dark core
   through the plated back between its rings, plates through bay lights and the
-  Bastion's forge glow, stripes and windows through panel lines, gun muzzles,
-  engine mouths and mast lamps. Every plate, panel line, window, marking and
-  light now stands clear of what it covers, out to twice a capital's length;
-  markings stand a little prouder of the hull than before.
+  Bastion's forge glow and its bay doors as they slide open, stripes and
+  windows through panel lines, gun muzzles, engine mouths and mast lamps.
+  Every plate, panel line, window, marking, light and door now stands clear of
+  what it covers, out to about twice a capital's length; markings stand a
+  little prouder of the hull than before, and an open bay door leaves a thin
+  lip at its mouth's top and bottom.
 - **The run summary counts standing as the Shop does:** "+3 · 13 standing",
   not "13 points".
 - **A rogue's bolted-on graphite plate lies flat along its tapered hull,**
