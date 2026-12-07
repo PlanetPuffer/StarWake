@@ -12,7 +12,7 @@ import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } fr
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
+import { BANDS, GUNNED, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
@@ -799,6 +799,8 @@ test("the model takes the Bloom's last three: Regrow its share of your hull off 
   const w = sectorWaves(12);
   assert.ok(w.quarryPerSlot > 0 && w.quarryPerSlot < w.perSlot, "the quarry roles' share of the field's fire");
   assert.ok(groupCost({ role: 'dart', count: 2 }).quarry > 0 && groupCost({ role: 'sniper', count: 1 }).quarry === 0);
+  const raid = raidWaves(12, 'compact');
+  assert.ok(raid.quarryPerSlot > 0 && raid.quarryPerSlot <= raid.perSlot && raid.ordnancePerSlot >= 0, "a raid's fighters too, so an ability is never NaN on them");
 });
 
 test('the model takes no ability as none, and beam surge as nothing on a kinetic gun', () => {

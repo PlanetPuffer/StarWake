@@ -8,6 +8,7 @@ import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { CLOUD_DPS, EVENT_TYPES } from '../src/sim/world.js';
 import { WAKE_PUFF } from '../src/sim/cloud.js';
+import { createZone } from '../src/sim/zones.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { createAbility } from '../src/sim/abilities.js';
 import { multiplier } from '../src/sim/matchups.js';
@@ -198,4 +199,52 @@ test('regrow, a spit at nothing and a shed draw nothing: a use shifts none of th
     });
     assert.equal(draws[0], draws[1], id);
   }
+});
+
+// ---- The review's findings (PR 4c) ----
+
+test("a shed's skin keeps off what eats at it, not a place's harm: a danger zone (a boss's event horizon, an aura) still hurts", () => {
+  const sim = fitted('shed');
+  sim.invincible = false;
+  const d = sim.player.dmg;
+  d.hull = d.hullMax = 1e6;
+  d.shield = d.shieldMax = d.flesh = d.fleshMax = 0;
+  const carrier = sitting(sim, 'dart', 30);
+  carrier.zone = createZone({ radius: 300, dps: 12, core: 1, at: [0, 0, 0] }, carrier);
+  run(sim, 3 * DT, press(sim, 1));
+  const before = d.hull;
+  run(sim, 1, () => controls(sim));
+  assert.ok(sim.player.ability.active > 0, 'still shed');
+  assert.ok(d.hull < before, 'the zone hurts');
+});
+
+test('an acid spit sets no burn on what its gout cannot hurt (a jammed gear, a ring that relays nothing)', () => {
+  const sim = fitted('acidspit');
+  const jammed = sitting(sim, 'dart', 120);
+  jammed.jam = 100;
+  run(sim, 3 * DT, press(sim, 1));
+  assert.equal(jammed.dmg.hull, jammed.dmg.hullMax);
+  assert.equal(jammed.burn ?? null, null, 'no burn, no fumes');
+});
+
+test('a burn ends on a ship turned to your side', () => {
+  const sim = fitted('acidspit');
+  const e = sitting(sim, 'dart', 120);
+  run(sim, 3 * DT, press(sim, 1));
+  assert.ok(e.burn, 'burning');
+  e.friendly = true; // as a ship a rider turns is (see world.js regroup)
+  const hull = e.dmg.hull;
+  run(sim, 2 * DT, () => controls(sim));
+  assert.equal(e.dmg.hull, hull);
+  assert.equal(e.burn, null);
+});
+
+test('a decoy is refused while a husk is out, as while a decoy is', () => {
+  const sim = fitted('shed');
+  sim.player.consumables = [{ id: 'decoy', count: 1 }];
+  run(sim, 3 * DT, press(sim, 1));
+  assert.ok(sim.decoy?.husk);
+  const events = run(sim, DT, () => controls(sim, { useConsumable: true }));
+  assert.ok(ofType(events, 'consumableRefused').some((e) => e.reason === 'decoy'));
+  assert.equal(sim.player.consumables[0].count, 1);
 });

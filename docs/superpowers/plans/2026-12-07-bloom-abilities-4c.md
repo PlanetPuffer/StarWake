@@ -20,7 +20,7 @@ frame); the pattern is the sides design's "Side abilities (§5), the rest of eac
   `abilities.js SPIT_KIND` ('acid', the Bloom's fire: `sides.js fireKind`), not an item `damageKind`, so acid stays out
   of "the kinds your weapons deal" until the Bloom's gear (PR 5) brings an acid weapon.
 - **Shed** (runs `duration`): you throw off your skin: every leech and rider on you is shed (the latch's `shed`), and for
-  its `duration` no drain lands on you (a leech's, an acid cloud's, a danger zone's: the damage over time the game has);
+  its `duration` nothing eating at your skin lands (a leech's drain, an acid cloud's; a danger zone, a place's harm, still does);
   your old skin is left behind as a husk, thrown out of your tail as a decoy is (`sim.decoy`, `husk: true`), drawing
   the quarry roles within `reach` and turning missiles within `pull` for its `duration`. A husk takes the place of a
   decoy already out.

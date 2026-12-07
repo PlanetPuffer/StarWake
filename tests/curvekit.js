@@ -322,7 +322,7 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  *   you (at most what lands in a cycle), as the aegis bubble's soak is taken: the hull it knits is taken as raw damage
  *   that never landed, whatever kind it came as.
  * - Acid spit: its gout's `damage` and its burn (`burn` over `burnTime`) on SPIT_CATCHES ships a cycle, as damage of
- *   SPIT_KIND, your own hit (your edge on it): it reaches what is close ahead, as the arc burst what is close about.
+ *   SPIT_KIND, your own hit (your edge on it): it reaches what is close ahead, a cone where the arc burst is a ring.
  * - Shed: while its husk is out (its `duration`), the field's quarry roles' fire on you (the waves' `quarryPerSlot`,
  *   what a decoy draws: ai.js sideQuarry) falls by HUSK_DRAWS (those within its reach). What it sheds and the drains
  *   it keeps off are not modelled: nothing latches onto a Bloom pilot today, and the curve has no drains.
@@ -340,8 +340,12 @@ export const RIDDEN_FIRE = 1;
 /** The abilities whose strike is other ships' fire (the calls' fighters, what the Bloom's bring), not yours: no edge of yours on it. */
 const SHIPS_STRIKE = new Set(['needles', 'talons', 'launchrider', 'wakewreck', 'callshoal']);
 export const WOKEN_FIRE = 1;
-/** The ships an acid spit's gout catches a use, on average: as the arc burst's ring, it reaches only what is close. */
-export const SPIT_CATCHES = 0.75;
+/**
+ * The ships an acid spit's gout catches a use, on average, its whole burn on each: less than the arc burst's ring
+ * (ARC_CATCHES), a whole sphere about you where the gout is a narrow cone ahead (25°) that finds your target when it is
+ * close, and the gout alone kills the lightest ships (a dart, a rammer, a sniper) before their burn lands.
+ */
+export const SPIT_CATCHES = 0.5;
 /** Of the field's quarry roles, the share a Shed's husk draws while it is out: those within its reach (600–800). */
 export const HUSK_DRAWS = 0.75;
 
@@ -889,7 +893,7 @@ export const TURRETS_ON_YOU = 0.25;
 export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
   const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder] }, SOLO);
   const waves = [], by = {};
-  let threat = 0, bolts = 0, slots = 0;
+  let threat = 0, bolts = 0, ordnance = 0, quarry = 0, slots = 0;
   for (let seed = 0; seed < SEEDS; seed++) {
     let work = 0, room = 0;
     for (const g of planComplement(createRng(seed).fork('capital complement'), s)) {
@@ -897,6 +901,8 @@ export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
       work += c.soak * RETURN_WORK;
       threat += c.threat;
       bolts += c.bolts;
+      ordnance += c.ordnance;
+      quarry += c.quarry;
       for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
       room += c.slots;
     }
@@ -904,7 +910,7 @@ export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
     slots += room;
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
-  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: SEEDS, gunLoss: 0 };
+  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: SEEDS, gunLoss: 0 };
 }
 
 /**

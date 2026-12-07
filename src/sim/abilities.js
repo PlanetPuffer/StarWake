@@ -240,5 +240,5 @@ export function inGout(ship, at, fwd, reach) {
   return across <= Math.max(0, along) * Math.tan(SPIT_CONE) + r;
 }
 
-/** Whether a shed's fresh skin keeps every drain off you now: while a Shed (`a`) runs. */
+/** Whether a shed's fresh skin keeps what eats at it off you now (a leech's drain, an acid cloud's: see world.js drain): while a Shed (`a`) runs. */
 export const drainProof = (a) => running(a, 'shed');

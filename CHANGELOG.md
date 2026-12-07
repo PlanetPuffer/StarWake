@@ -33,8 +33,7 @@ All notable changes to Starwake are recorded here. The format follows
   to 260) is struck for 70 to 110, its shield eaten away, and its hull burns
   for 15 to 25 a second for 3 seconds after. **Shed** (rank 5) throws off
   your skin: every leech and rider on you goes with it, nothing that eats at
-  you over time (a leech, an acid cloud, a danger zone) lands for 2.5 to 3
-  seconds, and the husk you leave behind draws the enemy near it as a decoy
+  you over time (a leech, an acid cloud) lands for 2.5 to 3 seconds, and the husk you leave behind draws the enemy near it as a decoy
   does.
 - **The Bloom's first abilities.** Flying for the Bloom, the Shop's side
   category sells its first three abilities, on key X like the navies':

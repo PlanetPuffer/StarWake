@@ -2396,7 +2396,7 @@ export function createSim({
 
   /**
    * An acid spit: a gout from your nose strikes every foe it reaches (see abilities.js inGout; not one behind a dome)
-   * for its `damage` of acid (SPIT_KIND) at once, as your hit, and sets its hull burning (see stepBurns).
+   * for its `damage` of acid (SPIT_KIND) at once, as your hit, and sets each ship it hurt burning (see stepBurns).
    */
   function spitAcid({ reach, damage, burn, burnTime }) {
     const f = player.flight, fwd = forwardOf(f.quaternion, new Vector3());
@@ -2407,14 +2407,18 @@ export function createSim({
       const from = f.position.clone().sub(e.flight.position).normalize();
       hits.push({ ship: e, amount: damage, at: e.flight.position.clone().addScaledVector(from, e.radius), from });
     }
+    const before = new Map(hits.map(({ ship: e }) => [e, layersOf(e)]));
     strike(hits, 'player', SPIT_KIND, player.id);
     const burnt = new Set();
     for (const { ship: e } of hits) {
-      if (!e.alive || burnt.has(oneBody(e))) continue;
+      if (!e.alive || burnt.has(oneBody(e)) || layersOf(e) >= before.get(e)) continue; // only what the gout hurt burns (not a jammed gear, a shielded part, a ring)
       burnt.add(oneBody(e));
       e.burn = { left: burnTime, dps: burn, puff: 0 };
     }
   }
+
+  /** All `e` has left to lose: its shield, flesh and hull. */
+  const layersOf = (e) => e.dmg.shield + e.dmg.flesh + e.dmg.hull;
 
   /** Whether a burn on `e` still eats at it: it lives and is still your foe (a ship turned to your side is passed). */
   const burnsOn = (e) => e.alive && (e.wing ? turnedWing(e) : !passedBy(e));
@@ -2445,7 +2449,8 @@ export function createSim({
 
   /**
    * A Shed: you throw off your skin: every leech and rider on you is shed (see shed), and your old skin is left behind
-   * as a husk, thrown as a decoy is (see throwDecoy), for its `duration`. While it runs no drain lands (see drain).
+   * as a husk, thrown as a decoy is (see throwDecoy), for its `duration`. While it runs nothing eating at your skin (a
+   * leech, an acid cloud) lands (see drain).
    */
   function shedSkin(stats) {
     const off = sim.enemies.filter((e) => e.alive && e.latch?.host === player);
@@ -4151,13 +4156,14 @@ export function createSim({
   /**
    * A drain on `ship` (a leech's, a cloud's, a zone's) from `source` (a ship's id, or -1): on you, damage like a hit but
    * with no hit flash or sound every step; on any other ship, a hit (see hurt) with no point it lands at, so no flash.
+   * One that eats at your `skin` (a leech's, an acid cloud's; not a place's harm, a zone's) a shed's fresh skin keeps off.
    */
-  function drain(ship, amount, source = -1) {
+  function drain(ship, amount, source = -1, skin = true) {
     if (ship !== player) {
       hurt(ship, amount, null, null, null, null, source);
       return;
     }
-    if (!player.alive || unhit() || drainProof(player.ability)) return; // a shed's fresh skin takes none
+    if (!player.alive || unhit() || (skin && drainProof(player.ability))) return; // a shed's fresh skin takes none
     const r = applyDamage(player.dmg, soakBubble(player, amount * braced()));
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
@@ -6570,7 +6576,7 @@ export function createSim({
   function stepZones(dt) {
     if (!player.alive || !sim.zones.length) return;
     const dps = zonesDps(sim.zones, player.flight.position);
-    if (dps > 0) drain(player, dps * sim.difficulty.damage * dt);
+    if (dps > 0) drain(player, dps * sim.difficulty.damage * dt, -1, false); // a place's harm: a shed's skin is no proof against it
   }
 
   /**
