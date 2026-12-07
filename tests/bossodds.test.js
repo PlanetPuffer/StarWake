@@ -1,0 +1,199 @@
+// Boss odds (docs/superpowers/specs/2026-12-07-boss-odds-design.md, PR 1): a boss in about half of ordinary sectors,
+// drawn per card on its own stream, never three boss-less in a row, sector 1 always one; a boss-less sector ends on a
+// bigger final wave led by an elite.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BOSS_ODDS, BOSSLESS_MAX, ELITE_SHARE, FINALE_SCALE, WAVE_WEIGHT, advanceRun, bossPool, bossSector, createRun, isOrdinary, planWaves,
+  routeCards, waveCount, waveSize,
+} from '../src/sim/run.js';
+import { createRng, hashSeed } from '../src/core/rng.js';
+import { environmentOf } from '../src/gen/scene.js';
+import { BASE_SHIP } from '../src/sim/progress.js';
+import { SOLO, waveScale } from '../src/sim/sectormix.js';
+import { isObjective } from '../src/sim/objectives.js';
+import { KITS } from '../src/sim/kits.js';
+
+/** A stand-in for a finished sector's sim: only the fields the run reads. */
+const leaving = (run) => ({
+  score: 1200, kills: 5, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {},
+  plan: { environment: environmentOf(run.sectorSeed) }, scan: 0, wing: [], beacon: null, ship: BASE_SHIP,
+  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }], selected: 0, consumables: [], pick: 0, overcharge: 0 },
+});
+
+/** Every draw of a few runs (each card picked in turn), from sector 2 to `last`, each `{ run, cards }` (unaligned and for each navy). */
+function draws(last = 12, seeds = 30) {
+  const out = [];
+  for (const side of [null, 'compact', 'hegemony']) {
+    for (let seed = 1; seed <= seeds; seed++) {
+      let run = createRun(seed, [], 'wayfarer', side, {}, side ? 0 : null);
+      for (let k = 2; k <= last; k++) {
+        const cards = routeCards(run);
+        out.push({ run, cards });
+        run = advanceRun(run, leaving(run), cards[(seed + k) % cards.length]);
+      }
+    }
+  }
+  return out;
+}
+const ALL = draws();
+/** Whether card `index` of `run`'s next draw has its boss by the odds alone: its own stream's first draw. */
+const drawn = (run, index) => createRng(hashSeed(run.seed, 'boss odds', run.sector + 1, run.route.join('.'), index)).chance(BOSS_ODDS);
+
+test('the odds are the owner\'s one number, a half for now, and at most two boss-less sectors run in a row', () => {
+  assert.equal(BOSS_ODDS, 0.5);
+  assert.equal(BOSSLESS_MAX, 2);
+});
+
+test('sector 1 always has its boss, and a run opens with no boss-less sectors behind it', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const run = createRun(seed);
+    assert.ok(bossPool(1).includes(run.boss));
+    assert.equal(run.bossless, 0);
+    assert.ok(bossSector(run));
+  }
+});
+
+test("each card draws its boss on its own stream: boss-less exactly when that draw says so, an ordinary planet card or a due streak overruling it", () => {
+  let checked = 0;
+  for (const { run, cards } of ALL) {
+    const due = run.bossless >= BOSSLESS_MAX;
+    for (const c of cards) {
+      const kept = drawn(run, c.index) || (isOrdinary(c) && (c.planet || due));
+      assert.equal(c.boss !== null, kept, `seed ${run.seed} sector ${run.sector + 1} card ${c.index}`);
+      if (c.boss !== null) assert.ok(bossPool(run.sector + 1).includes(c.boss) && c.boss !== run.boss, `${c.boss} after ${run.boss}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 1000);
+});
+
+test('the boss draw shifts nothing else on any card: the same cards with every boss kept differ only where a boss was drawn away', () => {
+  for (const { run, cards } of ALL) {
+    const kept = routeCards({ ...run, bossless: BOSSLESS_MAX }); // the streak due: no ordinary card loses its boss
+    assert.equal(kept.length, cards.length);
+    cards.forEach((c, i) => {
+      const { boss, ...rest } = c, { boss: was, ...same } = kept[i];
+      assert.deepEqual(rest, same, `seed ${run.seed} sector ${run.sector + 1} card ${i}`);
+      if (boss !== null) assert.equal(boss, was);
+      if (isOrdinary(c)) assert.ok(was !== null, 'every ordinary card has its boss when the streak is due');
+    });
+  }
+});
+
+test('about half of ordinary cards have a boss; every planet card keeps its own (PR 1)', () => {
+  let ordinary = 0, bossy = 0, planets = 0;
+  for (const { run, cards } of ALL) {
+    if (run.bossless >= BOSSLESS_MAX) continue;
+    for (const c of cards.filter(isOrdinary)) {
+      if (c.planet) {
+        planets++;
+        assert.ok(c.boss !== null, 'a planet card keeps its boss');
+        continue;
+      }
+      ordinary++;
+      if (c.boss) bossy++;
+    }
+  }
+  assert.ok(planets > 20, `${planets} planet cards`);
+  assert.ok(bossy / ordinary > 0.44 && bossy / ordinary < 0.56, `${bossy} of ${ordinary}`);
+});
+
+test('bossSector: an ordinary sector (solo or a squadron\'s) with a boss; never a capital raid, a fleet battle or an objective', () => {
+  const card = { boss: 'carrier', mix: SOLO, capital: null, battle: null };
+  assert.ok(bossSector(card));
+  assert.ok(!bossSector({ ...card, boss: null }));
+  assert.ok(!bossSector({ ...card, capital: 'meridian' }));
+  assert.ok(!bossSector({ ...card, battle: { rival: 'compact' } }));
+  assert.ok(!bossSector({ ...card, mix: { kind: 'escort', wing: 0 } }));
+  assert.ok(bossSector({ ...card, mix: { kind: 'squadron', role: 'attack', wing: 3 } }));
+});
+
+test('the run counts its boss-less ordinary sectors in a row: a boss, a capital raid or a fleet battle starts it over, an objective leaves it', () => {
+  const run = { ...createRun(5), bossless: 1 };
+  const card = { ...routeCards(run)[0], planet: false, boss: 'carrier', mix: SOLO, capital: null, battle: null, twist: null };
+  const after = (c) => advanceRun(run, leaving(run), c).bossless;
+  assert.equal(after(card), 0, 'a boss sector');
+  assert.equal(after({ ...card, boss: null }), 2, 'a boss-less ordinary sector');
+  assert.equal(after({ ...card, boss: null, mix: { kind: 'squadron', role: 'attack', wing: 3 } }), 2, "a boss-less squadron's");
+  assert.equal(after({ ...card, boss: null, capital: 'meridian' }), 0, 'a capital raid ends on a capital');
+  assert.equal(after({ ...card, boss: null, battle: { rival: 'compact' } }), 0, 'a fleet battle ends on one');
+  assert.equal(after({ ...card, boss: null, mix: { kind: 'intercept', wing: 0 } }), 1, 'an objective leaves it');
+  assert.equal(advanceRun({ ...run, bossless: undefined }, leaving(run), { ...card, boss: null }).bossless, 1, 'a run without the count reads 0');
+});
+
+test('never three boss-less ordinary sectors in a row, choosing a boss-less card whenever one is offered', () => {
+  let longest = 0, streaks = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    let run = createRun(seed), row = 0;
+    for (let k = 2; k <= 14; k++) {
+      const cards = routeCards(run);
+      const pick = cards.find((c) => isOrdinary(c) && !c.boss) ?? cards.find(isOrdinary) ?? cards[0];
+      run = advanceRun(run, leaving(run), pick);
+      row = isOrdinary(pick) ? (pick.boss ? 0 : row + 1) : isObjective(pick.mix) ? row : 0;
+      assert.equal(run.bossless, row);
+      if (row === BOSSLESS_MAX) streaks++;
+      longest = Math.max(longest, row);
+    }
+  }
+  assert.equal(longest, BOSSLESS_MAX);
+  assert.ok(streaks > 10, `${streaks} streaks reached`);
+});
+
+// §2: the final wave.
+const lastOf = (waves) => waves[waves.length - 1];
+const weightOf = (groups) => groups.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0);
+const plan = (seed, s, env, options = {}) => planWaves(createRng(seed).fork('waves'), s, env, {
+  eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'), ...options,
+});
+
+test('FINALE_SCALE starts at 1.3, and is never under its floor of 1.15', () => {
+  assert.ok(FINALE_SCALE >= 1.15 && FINALE_SCALE <= 1.3, `${FINALE_SCALE}`);
+});
+
+test('a finale is the same sector but its last wave: FINALE_SCALE times its size, after the squadron\'s weight', () => {
+  for (const s of [1, 3, 6, 9, 12, 15]) {
+    for (const mix of [null, { kind: 'squadron', role: 'attack', wing: 3 }]) {
+      for (let seed = 0; seed < 20; seed++) {
+        const base = plan(seed, s, null, { mix }), finale = plan(seed, s, null, { mix, finale: true });
+        assert.equal(finale.length, base.length);
+        assert.deepEqual(finale.slice(0, -1), base.slice(0, -1), 'the earlier waves untouched');
+        const want = Math.round(FINALE_SCALE * waveScale(mix) * waveSize(s, waveCount(s) - 1));
+        assert.equal(weightOf(lastOf(finale)), want, `sector ${s} seed ${seed}`);
+      }
+    }
+  }
+});
+
+test('a finale is led by an elite from sector 1, kitted, one only where the odds brought none', () => {
+  for (const s of [1, 2, 3, 6, 12]) {
+    for (let seed = 0; seed < 30; seed++) {
+      const base = plan(seed, s, 'belt'), finale = plan(seed, s, 'belt', { finale: true });
+      const leads = lastOf(finale).filter((g) => g.lead), had = lastOf(base).filter((g) => g.lead).length;
+      assert.ok(leads.length >= 1, `sector ${s} seed ${seed}: no lead`);
+      assert.equal(leads.length, Math.max(1, had), `sector ${s} seed ${seed}: one added only where none came`);
+      for (const g of leads) assert.ok(Object.hasOwn(KITS, g.role) && g.kit, 'a kit role, carrying its kit');
+    }
+  }
+});
+
+test('with the elite twist the finale is the elite wave: ELITE_SHARE of its size, every group elite, no lead', () => {
+  for (const s of [2, 6, 12]) {
+    for (let seed = 0; seed < 20; seed++) {
+      const last = lastOf(plan(seed, s, null, { twist: 'elite', finale: true }));
+      assert.equal(weightOf(last), Math.round(ELITE_SHARE * Math.round(FINALE_SCALE * waveSize(s, waveCount(s) - 1))));
+      assert.ok(last.every((g) => g.elite && !g.lead));
+    }
+  }
+});
+
+test("Bloom space's finale: its last wave scaled as its sizes swing, the rest as they were", () => {
+  const territory = { kind: 'rival', sides: ['bloom'] };
+  for (let seed = 0; seed < 20; seed++) {
+    const base = plan(seed, 9, null, { territory, sideRng: createRng(seed).fork('wave sides') });
+    const finale = plan(seed, 9, null, { territory, sideRng: createRng(seed).fork('wave sides'), finale: true });
+    assert.deepEqual(finale.slice(0, -1), base.slice(0, -1));
+    const own = (groups) => weightOf(groups.filter((g) => g.role !== 'rider'));
+    assert.ok(Math.abs(own(lastOf(finale)) - FINALE_SCALE * own(lastOf(base))) <= 1, `seed ${seed}: ${own(lastOf(finale))} against ${own(lastOf(base))}`);
+  }
+});

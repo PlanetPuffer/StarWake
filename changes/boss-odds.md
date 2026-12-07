@@ -1,0 +1,6 @@
+### Changed
+
+- **A boss in about half the sectors.** Each route card draws whether its sector has a boss. One without ends on a bigger final wave led by an elite (with a kit, from sector 1), and clears as that wave goes down: the clear bonus, the flawless bonus and the supply drop as ever, and the gate opens at once, but no boss pay. Sector 1 always has its boss, planet sectors keep theirs for now, and you never get more than two boss-less sectors in a row. Capital raids, fleet battles and objective sectors are unchanged.
+- **Route cards say which sectors have a boss.** A boss card's line names the boss and what it pays (`BOSS · LEVIATHAN · 450 CREDITS`); a boss-less one says `NO BOSS · ELITE-LED FINAL WAVE`. On the map, a boss card's destination carries the boss mark and `· BOSS` in its tag, so you can choose without opening the card.
+- **The final wave says itself.** A boss-less sector's arrival adds `NO BOSS`; its last wave starts with `FINAL WAVE · ELITE-LED` and reads `FINAL WAVE n/n` on the phase line (`ELITE FINAL WAVE` with the elite twist); its clear reads `FINAL WAVE DOWN`.
+- **Encounters:** a boss's entry says it is the boss of about half the sectors from its first, and that the route card says which.

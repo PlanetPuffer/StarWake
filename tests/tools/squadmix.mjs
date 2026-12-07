@@ -6,8 +6,9 @@
 //   e.g. node tests/tools/squadmix.mjs compact 1
 //        node tests/tools/squadmix.mjs hegemony 0 rookie,veteran
 //
-// Prints the case count, the failures (first 12) and the worst value seen for each band.
-import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, holdsBands, interceptWaves, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
+// Prints the case count, the failures (first 12) and the worst value seen for each band. A squadron sector is checked
+// on both its shapes, with its boss and boss-less (the boss odds design, §2; see curvekit.js holdsShapes).
+import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { RANK_TITLES, SIDE_IDS } from '../../src/sim/sides.js';
 import { rankPerks } from '../../src/sim/ranks.js';
@@ -43,11 +44,14 @@ for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 
     for (const { primary, fit, rank, regulars } of flights) {
       const lift = rankPerks(rank).allyElites, what = `${wing}p [${mates}] ${primary}${JSON.stringify(fit)} r${rank}`;
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
-      const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, regulars, mates), maxed: armedCost(s, maxed, held, lift, regulars, mates) }));
-      const g = armedCost(12, gunned, held, lift, regulars, mates);
-      note('gunned', g.attrition / ref.attrition, what, false); note('s8', of[7].stock.attrition / ref.attrition, what, false);
-      for (const o of of.slice(0, 12)) { note('att', o.maxed.attrition / ref.attrition, `${what} s${o.s}`, true); note('kt', o.maxed.killTime / ref.killTime, `${what} s${o.s}`, true); }
-      tryHold(what, () => holdsBands(of, g, ref));
+      const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars, mates), maxed: armedCost(s, maxed, h, lift, regulars, mates) }));
+      const of = shaped(held), fin = shaped(finaleOf(held));
+      const g = armedCost(12, gunned, held, lift, regulars, mates), gf = armedCost(12, gunned, finaleOf(held), lift, regulars, mates);
+      for (const [rows, gun, tag] of [[of, g, ''], [fin, gf, ' boss-less']]) {
+        note('gunned', gun.attrition / ref.attrition, `${what}${tag}`, false); note('s8', rows[7].stock.attrition / ref.attrition, `${what}${tag}`, false);
+        for (const o of rows.slice(0, 12)) { note('att', o.maxed.attrition / ref.attrition, `${what}${tag} s${o.s}`, true); note('kt', o.maxed.killTime / ref.killTime, `${what}${tag} s${o.s}`, true); }
+      }
+      tryHold(what, () => holdsShapes(of, g, fin, gf, ref));
     }
   }
 }

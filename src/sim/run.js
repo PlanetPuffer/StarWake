@@ -51,6 +51,21 @@ const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
 const TWIST_FROM = 2; // from this sector a card may have a twist…
 const TWIST_ODDS = 1 / 2; // …with these odds
+/**
+ * An ordinary sector (see isOrdinary) has a boss with these odds, the owner's number "for now" (the boss odds design,
+ * §1): each card draws it on its own stream (see withBossOdds). One without ends on a bigger final wave (FINALE_SCALE).
+ */
+export const BOSS_ODDS = 0.5;
+/** At most this many boss-less ordinary sectors in a row: past them every ordinary card of the next draw has its boss. */
+export const BOSSLESS_MAX = 2;
+
+/**
+ * Whether a card or a run's sector (`{ mix, capital, battle }`) is an ordinary sector, a solo or a squadron one: not an
+ * objective, a capital raid or a fleet battle (none of which has a boss come, whatever its card drew).
+ */
+export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix);
+/** Whether a card or a run's sector is an ordinary one with a boss to end it (see isOrdinary). */
+export const bossSector = (x) => isOrdinary(x) && Boolean(x.boss);
 
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
@@ -69,7 +84,8 @@ const SOLO_AT = Symbol('solo territory');
  * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss, drawn from the pool of the next sector's place on the curve (see curveAfter: a
- * fleet battle holds the curve), as a capital raid's opening is; the rest goes by the sector number. From PLANET_FROM
+ * fleet battle holds the curve), as a capital raid's opening is; the rest goes by the sector number. About half have
+ * none (`boss` null: see withBossOdds, drawn last on streams of their own). From PLANET_FROM
  * each card is a planet sector with PLANET_ODDS, never after a planet sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
  * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
@@ -125,7 +141,22 @@ export function routeCards(run, perks = NO_PERKS) {
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return offerBattle(run, k, route, keepObjectives(run, k, cards), count);
+  return withBossOdds(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count));
+}
+
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`) with the boss odds drawn (the boss odds design, §1): each card,
+ * whatever its mix, draws whether it has a boss with BOSS_ODDS, the first draw of a stream of its own (by its index),
+ * so no other draw on any card shifts; one drawn without carries `boss: null`. An ordinary card (see isOrdinary) keeps
+ * its boss all the same when it is a planet's (PR 1: a planet sector always ends on its orbit boss) or when the run has
+ * flown BOSSLESS_MAX boss-less ordinary sectors in a row (`run.bossless`). Only an ordinary card's boss ever comes.
+ */
+function withBossOdds(run, k, route, cards) {
+  const due = (run.bossless ?? 0) >= BOSSLESS_MAX;
+  return cards.map((c) => {
+    const drawn = createRng(hashSeed(run.seed, 'boss odds', k, route, c.index)).chance(BOSS_ODDS);
+    return drawn || (isOrdinary(c) && (c.planet || due)) ? c : { ...c, boss: null };
+  });
 }
 
 /**
@@ -480,6 +511,12 @@ export function extraGroup(rng, mix, groups) {
 export const BLOOM_BORDER_WEIGHT = 1.05;
 
 /**
+ * A boss-less ordinary sector's last wave is this many times its size, and led by an elite (see planWaves `finale`):
+ * the boss odds design's §2 starts it at 1.3 and steps it down by 0.05 to a floor of 1.15 until every band holds.
+ */
+export const FINALE_SCALE = 1.15;
+
+/**
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
@@ -508,10 +545,16 @@ export const BLOOM_BORDER_WEIGHT = 1.05;
  * 1.5 times it; left out, every kind but the border came to about an unaligned pilot's, and the border, its navies
  * fighting each other, to 0.7 (under the gun tracks' floor) until the navies filled it. PR 4b's: that border's waves
  * are BLOOM_BORDER_WEIGHT larger, so its gunned floor leaves the Bloom's abilities room.
+ *
+ * A boss-less ordinary sector (`finale`, the boss odds design §2) ends on a bigger final wave: its last wave is
+ * FINALE_SCALE times its size (after the squadron's and an escort's weights; in Bloom space, its swung size), and led
+ * by an elite from sector 1: one is added (withLoneElite, on a fork of its own: `eliteRng`'s, else the waves' own)
+ * where the odds brought none, before the kits are drawn, so it carries one. With the elite twist the final wave is
+ * the elite wave, ELITE_SHARE of its finale's size, every group elite and no lead. Without `finale` a plan is as ever.
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1, veterans = 0, you = null,
+  reaverRng = null, weight = 1, veterans = 0, you = null, finale = false,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
@@ -521,7 +564,10 @@ export function planWaves(rng, s, environment = null, {
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
   const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
-  const sizes = bloom ? bloomSizes(rng.fork('bloom sizes'), s, total) : Array.from({ length: total }, (_, w) => Math.round(scale * waveSize(s, w)));
+  const grow = (w) => (finale && w === total - 1 ? FINALE_SCALE : 1); // the final wave's (see `finale`)
+  const sizes = bloom
+    ? bloomSizes(rng.fork('bloom sizes'), s, total).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
+    : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
@@ -540,6 +586,7 @@ export function planWaves(rng, s, environment = null, {
       if (shift.secondElite > 0 && eliteRng.chance(shift.secondElite)) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
+  if (finale && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) waves[total - 1] = withLoneElite((eliteRng ?? rng).fork('finale'), waves[total - 1]);
   if (kitRng) {
     waves.forEach((groups, w) => groups.forEach((g, i) => {
       const kit = g.elite || g.ace || g.lead ? planKit(kitRng.fork(`${w} ${i}`), g.role, g.ace === true) : null; // a lead's kit is its alone
@@ -612,7 +659,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
     sectorSeed: seedFor(opening, hashSeed(seed, 'sector', 1)), // the seed every leg of this sector is built from
-    boss: rng.pick(bossPool(1)), // the boss this sector was planned with
+    boss: rng.pick(bossPool(1)), // the boss this sector was planned with (null: none, it ends on a final wave): sector 1 always has one
+    bossless: 0,   // the boss-less ordinary sectors flown in a row (see BOSSLESS_MAX)
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
@@ -683,6 +731,7 @@ export function advanceRun(run, sim, card) {
     mastery: creditMastery(run, sim),
     planet: card.planet,
     boss: card.boss,
+    bossless: bosslessAfter(run, card),
     twist: card.twist,
     mix: card.mix,
     territory: card.territory,
@@ -719,6 +768,16 @@ export function advanceRun(run, sim, card) {
     consumables: copyCarry(sim.player.consumables),
     pick: sim.player.pick,
   });
+}
+
+/**
+ * The boss-less ordinary sectors in a row once the run flies `card` (see BOSSLESS_MAX): one more for a boss-less
+ * ordinary sector, none after a boss sector, a capital raid or a fleet battle (each ends on a boss or a capital), and
+ * as many as before for an objective sector. A run made before the count was kept has none.
+ */
+function bosslessAfter(run, card) {
+  if (isOrdinary(card)) return card.boss ? 0 : (run.bossless ?? 0) + 1;
+  return isObjective(card.mix) ? (run.bossless ?? 0) : 0;
 }
 
 /**
@@ -839,8 +898,8 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
 
 /**
  * The mastery the run earns its ship if it ends now in `sim`'s sector: 1 for each sector cleared and 1 for each boss
- * downed (a cleared sector has downed its boss, so it is worth 2; a boss you die after, 1). An assisted run earns
- * none, so the debug keys can't farm it.
+ * downed (a cleared boss sector has downed its boss, so it is worth 2; a boss-less one, or a boss you die after, 1). An
+ * assisted run earns none, so the debug keys can't farm it.
  */
 export const masteryGained = (run, sim) => (run.assisted ? 0 : masteryEarned(run, sim));
 

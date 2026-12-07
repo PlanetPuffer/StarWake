@@ -652,11 +652,12 @@ export function placeLabel(sim) {
 }
 
 /**
- * The message a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface. A
+ * The message a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface, and
+ * a boss-less sector (the boss odds design, §5) that it has no boss. A
  * twist's note (twistNote) is its second line, so it is read before the first wave starts and says itself.
  */
 export function arrivalText(sim) {
-  const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
+  const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}${sim.finale ? ' · NO BOSS' : ''}`;
   return [line, squadronNote(sim), escortNote(sim), defendNote(sim), interceptNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
 }
 
@@ -870,11 +871,15 @@ export function twistNote(twist) {
   }
 }
 
-/** A wave's message as it starts (a waveStart event): an ambush and an elite wave say so. */
+/**
+ * A wave's message as it starts (a waveStart event): an ambush and an elite wave say so, and a boss-less sector's final
+ * wave that an elite leads it (the elite twist's, that it is the elite wave).
+ */
 export function waveText(ev) {
   if (ev.from === 'station') return `ATTACK ${ev.index + 1}/${ev.total} · ON THE STATION`; // a defend's
   if (ev.from === 'escort' || ev.from === 'rearguard') return `ATTACK ${ev.index + 1}/${ev.total} · ITS ${ev.from.toUpperCase()}`; // an intercept's
   if (ev.from) return `ATTACK ${ev.index + 1}/${ev.total} · FROM ${ev.from === 'ahead' ? 'AHEAD' : `THE ${ev.from.toUpperCase()}`}`;
+  if (ev.finale) return ev.elite ? 'ELITE FINAL WAVE' : 'FINAL WAVE · ELITE-LED';
   const n = `WAVE ${ev.index + 1}/${ev.total}`;
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
 }
@@ -960,7 +965,8 @@ export function runLabel(sim) {
 }
 
 /**
- * The line beneath it: where the sector stands. A wave keeps its number through the breather after it, and on a planet
+ * The line beneath it: where the sector stands. A wave keeps its number through the breather after it (a boss-less
+ * sector's last says it is the final wave), and on a planet
  * sector's space leg says the descent follows; on a surface it is the height over the ground (or water) below. On a
  * planet sector's surface leg it says to climb once the targets are down, and warns near the ceiling while they stand
  * that climbing leaves anyway.
@@ -969,8 +975,9 @@ export function phaseLabel(sim) {
   switch (sim.phase) {
     case 'arrive': return 'ARRIVING';
     case 'wave': case 'breather': {
-      const elite = sim.twist === 'elite' && sim.waveIndex === sim.waveTotal - 1 ? 'ELITE ' : '';
-      return `${elite}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
+      const last = sim.waveIndex === sim.waveTotal - 1;
+      const elite = sim.twist === 'elite' && last ? 'ELITE ' : '', final = sim.finale && last ? 'FINAL ' : ''; // a boss-less sector's final wave
+      return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
     case 'raid': return 'CAPITAL RAID · CRIPPLE IT';
@@ -1036,7 +1043,7 @@ export function clearText(ev) {
   }
   if (ev.battle === 'lost') return `${CAPITAL_NAMES[ev.role]} CRIPPLED · HALF CLEAR BONUS · +${scoreText(ev.bonus + ev.boss)}`; // your capital fallen: a sector not cleared
   const what = ev.battle === 'won' ? `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`
-    : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
+    : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : ev.role ? `${BOSS_NAMES[ev.role]} DOWN` : 'FINAL WAVE DOWN'; // no role: a boss-less sector's final wave
   return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
 

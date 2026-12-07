@@ -51,8 +51,33 @@ function clearSector(sim, beforeGate = () => {}) {
   return run(sim, DT, hold(sim));
 }
 
-test('a sector must name its boss', () => {
-  assert.throws(() => sectorSim(4, { boss: null }), /^Error: sector 4 has no boss$/);
+// The boss odds design, §2: a boss-less ordinary sector ends on a bigger final wave led by an elite; clearing it clears
+// the sector at once, with no boss pay, the supply drop kept and the gate opened.
+test('a boss-less sector plans a finale and clears on it: no boss warning, its clear with no boss pay, the supply drop and the gate', () => {
+  const sim = sectorSim(4, { boss: null });
+  assert.equal(sim.finale, true);
+  assert.equal(sectorSim(4).finale, false, 'a boss sector has none');
+  assert.ok(sim.waves.at(-1).some((g) => g.lead), 'its last wave led by an elite');
+  const events = [];
+  for (let w = 0; w < sim.waveTotal; w++) {
+    const ev = runUntil(sim, 'waveStart', ARRIVE_TIME + BREATHER + 1);
+    events.push(...ev);
+    assert.equal(ofType(ev, 'waveStart').at(-1).finale, w === sim.waveTotal - 1, `wave ${w}`);
+    sim.skipWave();
+    events.push(...run(sim, DT, hold(sim)));
+  }
+  events.push(...run(sim, 1, hold(sim)));
+  assert.equal(ofType(events, 'bossWarning').length, 0);
+  assert.equal(ofType(events, 'bossArrive').length, 0);
+  const [clear] = ofType(events, 'sectorClear');
+  assert.ok(clear, 'the sector cleared');
+  assert.equal(clear.boss, 0, 'no boss pay');
+  assert.equal(clear.role, null);
+  assert.ok(clear.bonus > 0);
+  assert.deepEqual(ofType(events, 'supply').map((e) => e.from), ['boss'], "the sector's supply drop, as a boss's would come");
+  assert.equal(ofType(events, 'gateOpen').length, 1);
+  assert.equal(sim.phase, 'gate');
+  assert.equal(sim.cleared, true);
 });
 
 test('a sector arrives quietly, then sends wave 1 of 2', () => {

@@ -4,25 +4,32 @@ import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from 
 import { bountyFor } from '../src/sim/twists.js';
 import { objectiveBonus } from '../src/sim/objectives.js';
 import { scoreText } from '../src/ui/hud.js';
-import { battlePay } from '../src/sim/bosspay.js';
+import { battlePay, bossPay } from '../src/sim/bosspay.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 const SOLO = Object.freeze({ kind: 'solo' });
 const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: RIVAL, mix: SOLO, ...over });
 const holder = (territory, mix = SOLO) => cardLines(card(0, { territory, mix })).filter((l) => ['territory', 'squadron', 'attacker', 'wing'].includes(l.kind));
 
-test('a card reads who holds it, then its environment, planet and boss, one line each', () => {
-  assert.deepEqual(cardLines(card(0, { planet: true, biome: 'ocean', boss: 'dreadnought' })), [
+test('a card reads who holds it, then its environment, planet and boss and what it pays, one line each', () => {
+  assert.deepEqual(cardLines(card(0, { planet: true, biome: 'ocean', boss: 'dreadnought' }), 3), [
     { kind: 'territory', text: 'HEGEMONY SPACE · SOLO' },
     { kind: 'environment', text: 'NEBULA' },
     { kind: 'planet', text: 'PLANET · OCEAN' },
-    { kind: 'boss', text: 'BOSS · DREADNOUGHT' },
+    { kind: 'boss', text: `BOSS · DREADNOUGHT · ${scoreText(bossPay('dreadnought', 3))} CREDITS` },
   ]);
-  assert.deepEqual(cardLines(card(1, { environment: 'wrecks', boss: 'leviathan' })), [
+  assert.deepEqual(cardLines(card(1, { environment: 'wrecks', boss: 'leviathan' }), 12), [
     { kind: 'territory', text: 'HEGEMONY SPACE · SOLO' },
     { kind: 'environment', text: 'WRECK FIELD' },
-    { kind: 'boss', text: 'BOSS · LEVIATHAN' },
+    { kind: 'boss', text: `BOSS · LEVIATHAN · ${scoreText(bossPay('leviathan', 12))} CREDITS` },
   ]);
+});
+
+// The boss odds design, §5: a boss-less ordinary card says how it ends instead.
+test('a boss-less card says it has no boss and ends on an elite-led final wave', () => {
+  assert.deepEqual(cardLines(card(0, { boss: null }), 5).at(-1), { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' });
+  assert.deepEqual(cardLines(card(0, { boss: null, mix: { kind: 'squadron', role: 'attack', wing: 2 } }), 5).at(-1), { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' });
+  assert.deepEqual(cardLines(card(0, { boss: null, twist: 'ion' }), 5).map((l) => l.kind), ['territory', 'environment', 'finale', 'twist', 'reward']);
 });
 
 test('no card can be chosen until the cards have faded in', () => {

@@ -56,7 +56,8 @@ export const REFERENCE_SECTOR = 3;
  * reference is the roles' own numbers. The curve's own sectors hold no territory (null): every raider a rogue, no
  * raids. A real sector's territory decides who is in its waves (see territory.js and run.js planWaves), and its mix
  * whether a wing flies with you (see sectormix.js). A sector is modelled as `held`, `{ territory, mix }`, or null for
- * the curve's own.
+ * the curve's own; `held.finale` marks a boss-less one (the boss odds design, §2: its last wave a finale, see
+ * sectorWaves), `{ territory: null, mix: null, finale: true }` the curve's own so.
  */
 export const REFERENCE_RAIDERS = 'rogue';
 /**
@@ -177,6 +178,37 @@ export function holdsBands(of, gunned, ref, from = 6) {
 }
 
 const times = (v, r) => v / r; // as a multiple of the reference
+
+/** `held` (see sectorWaves; null: the curve's own) as a boss-less sector, its last wave a finale (the boss odds design, §2). */
+export const finaleOf = (held) => ({ territory: held?.territory ?? null, mix: held?.mix ?? null, ...held, finale: true });
+
+/**
+ * Every band on both shapes an ordinary sector comes in (the boss odds design, §2): `of` and `gunned` its boss sectors'
+ * and `fin` and `finGunned` its boss-less ones' (each as holdsBands takes them), each shape holding every band, a step
+ * within it held to BANDS.step. From a boss sector into a boss-less one is a change of kind the card names (BANDS.kinds,
+ * the owner's ruling of 2026-12-07: on the waves alone it reads as a step up, in play a step down); from a boss-less one
+ * into a boss sector is held to BANDS.step. A boss-less sector's waves are never less work than its boss sector's, so a
+ * step from an ordinary sector into any other kind (an objective, a capital raid) is bound by the boss shape's, which
+ * the other kinds' checks measure.
+ */
+export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6) {
+  holdsBands(of, gunned, ref, from);
+  holdsBands(fin, finGunned, ref, from);
+  for (let s = 1; s <= LAST; s++) assert.ok(fin[s - 1].maxed.attrition >= of[s - 1].maxed.attrition, `sector ${s}: a boss-less sector's waves less work than its boss sector's`);
+  for (let s = Math.max(7, from + 1); s <= LAST; s++) {
+    const into = fin[s - 1].maxed.attrition / of[s - 2].maxed.attrition, back = of[s - 1].maxed.attrition / fin[s - 2].maxed.attrition;
+    assert.ok(into <= BANDS.kinds, `sector ${s}: a wall from a boss sector into a boss-less one (${((into - 1) * 100).toFixed(1)}%)`);
+    assert.ok(back <= BANDS.step, `sector ${s}: a wall from a boss-less sector into a boss sector (${((back - 1) * 100).toFixed(1)}%)`);
+  }
+}
+
+/** The tightest of `of` and `fin` (see holdsShapes) against the bands, for a test's diagnostic line. */
+export function shapesNote(of, gunned, fin, finGunned, ref) {
+  const most = (rows, k) => Math.max(...rows.map((r) => times(r.maxed[k], ref[k]) / (r.s <= BANDS.clear.last ? BANDS.clear[k] : BANDS.deep[k])));
+  const into = Math.max(...fin.slice(6).map((r, i) => r.maxed.attrition / of[i + 5].maxed.attrition));
+  return `boss: attrition ${(100 * most(of, 'attrition')).toFixed(1)}% of its band, kill time ${(100 * most(of, 'killTime')).toFixed(1)}%, gunned ${times(gunned.attrition, ref.attrition).toFixed(3)}×; `
+    + `boss-less: attrition ${(100 * most(fin, 'attrition')).toFixed(1)}%, kill time ${(100 * most(fin, 'killTime')).toFixed(1)}%, gunned ${times(finGunned.attrition, ref.attrition).toFixed(3)}×; into it ×${into.toFixed(3)}`;
+}
 
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
@@ -514,7 +546,7 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   });
   const extra = inKind(player.extra.kind, player.extra.own) - inKind(kindOf('seeker'), player.extra.seeker); // the second item's own kind, in place of the seeker's
   const dps = gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
-  const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
+  const c = cost(s, { ...player, dps }, { waves, boss: held?.finale ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
 
@@ -661,14 +693,18 @@ function rivalsOf(groups, raiders, wing, field) {
  * world does (see seating.js), on each seed's `pilots` fork. `gunLoss` is the share of your gun's damage a rider on you
  * takes (see RIDER_GUN), over the waves weighted by their work (a wave with one takes it for as long as that wave
  * lasts, the rider counted alive throughout). `sparesBoss`: your capital's there, so neither its turrets nor the wing
- * it launched touch the boss (see wing.js spares).
+ * it launched touch the boss (see wing.js spares). `finale` (`held.finale` unless given) plans a boss-less sector (the
+ * boss odds design, §2): its last wave FINALE_SCALE times its size and led by an elite (see run.js planWaves); cost it
+ * with no boss (`boss: 0`).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true, you = null, edge = edgeOf(you) } = {}) {
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
-  const planned = remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
+  // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`): the
+  // memo holds many, and a heap holds only so many.
+  const planned = remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you === 'bloom'} ${finale}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale }) };
   })));
   const plans = cast
     ? planned.map(({ env, seed, waves }) => ({ env, waves: seatPilots(createRng(seed).fork('pilots'), waves, s, { cast, due: cast.filter((p) => p.rival).map((p) => p.id) }) }))
@@ -1045,18 +1081,20 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
  * (open space pays about 160 a sector, rival space only its raids'), but a squadron sector and rival space have the same raids.
  * From REAVER_FROM a raid may be a Reaver's instead (160, about a whole open sector's bounties), at REAVER_OPEN_ODDS in
  * open space and REAVER_ODDS elsewhere: open space's lead grows, which leaving bounties out only understates.
+ * A boss-less sector (`finale`, `held.finale` unless given; the boss odds design, §3) pays its finale's ships and no
+ * boss pay, nothing in its place.
  */
-export function sectorCredits(s, player, held = null) {
+export function sectorCredits(s, player, held = null, { finale = held?.finale === true } = {}) {
   const { hull, damage } = difficulty(s);
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
-  const waves = wavesOf(s, player.kind, held);
+  const waves = wavesOf(s, player.kind, finale ? { territory, mix, finale } : held);
   const wing = waves.wingDps * wingGrowth(damage), cover = waves.coverDps * wingGrowth(damage);
   const mine = player.dps / (player.dps + wing + cover), wings = wing / (player.dps + wing + cover);
   let points = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      for (const groups of planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks })) {
+      for (const groups of planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale })) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
           for (const [role, n, rank] of shipsOf(g)) {
@@ -1071,6 +1109,6 @@ export function sectorCredits(s, player, held = null) {
       }
     }
   }
-  const boss = bossPool(s).reduce((n, b) => n + bossPay(b, s), 0) / bossPool(s).length;
+  const boss = finale ? 0 : bossPool(s).reduce((n, b) => n + bossPay(b, s), 0) / bossPool(s).length;
   return Math.floor((points / waves.plans + CLEAR_BONUS * s) / 10) + boss + SECTOR_CREDITS;
 }

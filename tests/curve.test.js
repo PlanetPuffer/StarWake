@@ -8,12 +8,16 @@ import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU, RIDER_YOU,
 } from '../src/sim/ai.js';
-import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
+import { RIDER_FROM, bossPool, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, GUNNED, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, GUNNED, finaleOf, holdsShapes, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
+import { bossPay } from '../src/sim/bosspay.js';
+
+/** A boss sector's boss pay in sector `s`, averaged over its pool, as sectorCredits counts it. */
+const bossPoolPay = (s) => bossPool(s).reduce((n, b) => n + bossPay(b, s), 0) / bossPool(s).length;
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
@@ -27,11 +31,18 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { WAKE_CAP } from '../src/sim/wake.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
+// Each sector on both shapes an ordinary sector comes in (the boss odds design, §2): with its boss (the model's own
+// numbers, unchanged) and boss-less, its last wave a finale (`finale`, costed with no boss).
 const model = sectors.map((s) => {
-  const waves = sectorWaves(s), boss = bossSoak(s);
-  return { s, waves, boss, stock: cost(s, STOCK, { waves, boss }), maxed: cost(s, MAXED, { waves, boss }) };
+  const waves = sectorWaves(s), boss = bossSoak(s), fin = sectorWaves(s, { finale: true });
+  return {
+    s, waves, boss, stock: cost(s, STOCK, { waves, boss }), maxed: cost(s, MAXED, { waves, boss }),
+    finale: { s, waves: fin, stock: cost(s, STOCK, { waves: fin, boss: 0 }), maxed: cost(s, MAXED, { waves: fin, boss: 0 }) },
+  };
 });
 const at = (s) => model[s - 1];
+/** The shapes the curve's own bands are measured on: each sector's boss sector, and its boss-less one. */
+const SHAPES = [['a boss sector', (s) => at(s)], ['a boss-less sector', (s) => at(s).finale]];
 
 /**
  * The steps the bands hold, in one place. Between consecutive sectors of the same kind (a solo sector into the next
@@ -48,10 +59,11 @@ const fix = (v, d = 2) => v.toFixed(d).padStart(7);
 
 test('the curve, sector by sector (as multiples of a stock Wayfarer in sector 3)', (t) => {
   t.diagnostic(`reference: work ${ref.work.toFixed(0)}, kill time ${ref.killTime.toFixed(1)} s, attrition ${ref.attrition.toFixed(3)}`);
-  t.diagnostic('sector    work  threat  boss  | stock kill  attr | maxed kill  attr');
-  for (const { s, stock, maxed } of model) {
+  t.diagnostic('sector    work  threat  boss  | stock kill  attr | maxed kill  attr | boss-less maxed kill  attr');
+  for (const { s, stock, maxed, finale } of model) {
     t.diagnostic(`${String(s).padStart(6)} ${fix(x(stock.work, ref.work))} ${fix(x(stock.threat, ref.threat))} ${fix(x(stock.bossWork, ref.work), 1)} |`
-      + ` ${fix(x(stock.killTime, ref.killTime))} ${fix(x(stock.attrition, ref.attrition))} | ${fix(x(maxed.killTime, ref.killTime))} ${fix(x(maxed.attrition, ref.attrition))}`);
+      + ` ${fix(x(stock.killTime, ref.killTime))} ${fix(x(stock.attrition, ref.attrition))} | ${fix(x(maxed.killTime, ref.killTime))} ${fix(x(maxed.attrition, ref.attrition))}`
+      + ` |           ${fix(x(finale.maxed.killTime, ref.killTime))} ${fix(x(finale.maxed.attrition, ref.attrition))}`);
   }
   assert.ok(ref.work > 0 && ref.attrition > 0);
 });
@@ -168,55 +180,74 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);
 });
 
-test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the reference, kill time at most 2×', () => {
-  for (let s = 1; s <= 12; s++) {
-    const { maxed } = at(s);
-    assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.clear.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
-    assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.clear.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
-  }
-});
+for (const [shape, of] of SHAPES) {
+  test(`a maxed Wayfarer can clear every sector to 12, in ${shape}: attrition at most 1.5× the reference, kill time at most 2×`, () => {
+    for (let s = 1; s <= 12; s++) {
+      const { maxed } = of(s);
+      assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.clear.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
+      assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.clear.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
+    }
+  });
 
-test('deeper, looser: to sector 15 a maxed Wayfarer\'s attrition stays at most 2× the reference, its kill time 2.2×', () => {
-  for (let s = 13; s <= LAST; s++) {
-    const { maxed } = at(s);
-    assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.deep.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
-    assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.deep.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
-  }
-});
+  test(`deeper, looser, in ${shape}: to sector 15 a maxed Wayfarer's attrition stays at most 2× the reference, its kill time 2.2×`, () => {
+    for (let s = 13; s <= LAST; s++) {
+      const { maxed } = of(s);
+      assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.deep.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
+      assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.deep.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
+    }
+  });
 
-// From sector 6 on: each step out of it. The step into it (about 29%) is the sectors 1–6 the curve leaves as they are.
-test('no wall: past sector 6 each sector\'s maxed attrition is at most 8% above the sector before', () => {
+  // From sector 6 on: each step out of it. The step into it (about 29%) is the sectors 1–6 the curve leaves as they are.
+  test(`no wall, in ${shape}: past sector 6 each sector's maxed attrition is at most 8% above the sector before`, () => {
+    for (let s = 7; s <= LAST; s++) {
+      const step = of(s).maxed.attrition / of(s - 1).maxed.attrition;
+      assert.ok(step <= stepBand(true), `sector ${s}: ${((step - 1) * 100).toFixed(1)}% above sector ${s - 1}`);
+    }
+  });
+
+  test(`still harder, in ${shape}: sector 12 costs a maxed Wayfarer more than sector 6`, () => {
+    assert.ok(of(12).maxed.attrition > of(6).maxed.attrition);
+  });
+
+  test(`upgrades matter, in ${shape}: a stock Wayfarer's attrition in sector 8 is at least 3× the reference`, () => {
+    assert.ok(x(of(8).stock.attrition, ref.attrition) >= BANDS.upgrades, `${x(of(8).stock.attrition, ref.attrition).toFixed(2)}×`);
+  });
+}
+
+// The boss odds design, §2: a boss sector into a boss-less one is a change of kind the card names (BANDS.kinds, the
+// owner's ruling); a boss-less one into a boss sector is held to BANDS.step. And a boss-less sector is never less work.
+test('between the shapes: from a boss sector into a boss-less one within the kinds band, back within a step; a boss-less sector never less work', (t) => {
+  let most = 0;
+  for (let s = 1; s <= LAST; s++) assert.ok(at(s).finale.maxed.attrition >= at(s).maxed.attrition, `sector ${s}`);
   for (let s = 7; s <= LAST; s++) {
-    const step = at(s).maxed.attrition / at(s - 1).maxed.attrition;
-    assert.ok(step <= stepBand(true), `sector ${s}: ${((step - 1) * 100).toFixed(1)}% above sector ${s - 1}`);
+    const into = at(s).finale.maxed.attrition / at(s - 1).maxed.attrition, back = at(s).maxed.attrition / at(s - 1).finale.maxed.attrition;
+    assert.ok(into <= stepBand(false), `sector ${s}: ${((into - 1) * 100).toFixed(1)}% into a boss-less sector`);
+    assert.ok(back <= stepBand(true), `sector ${s}: ${((back - 1) * 100).toFixed(1)}% back into a boss sector`);
+    most = Math.max(most, into);
   }
-});
-
-test('still harder: sector 12 costs a maxed Wayfarer more than sector 6', () => {
-  assert.ok(at(12).maxed.attrition > at(6).maxed.attrition);
+  t.diagnostic(`the most into a boss-less sector: ${((most - 1) * 100).toFixed(1)}% up`);
 });
 
 // The floor was 5%; the owner set it at 4% for the sides (the sides design, "Built: PR 2"): the creatures the mix
 // shift adds now draw raiders off you as well as on. LOOSENED to 2.5% by the builder of the creature expansion's PR 7,
 // for the owner to confirm (see that spec's "Built: PR 7" and docs/backlog.md): the creatures that hunt are drawn off
 // you by the raiders in turn, and it measured 2.96%. Holding 4% needs the mix shift itself retuned (run.js).
-test('the mix earns its place: sector 12\'s maxed attrition is at least 2.5% above the same sector without its mix shift', (t) => {
-  const plain = cost(12, MAXED, { waves: sectorWaves(12, { shift: NO_SHIFT }) });
-  const gain = at(12).maxed.attrition / plain.attrition;
-  assert.ok(gain >= 1.025, `the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
-  // With the sector mix (each kind of sector at its odds in sector 12, a squadron's wing at three), for the record.
-  for (const side of PILOTS) t.diagnostic(`${side ?? 'unaligned'} over the sector mix: the mix shift adds ${(mixShiftOver(side, 0) * 100).toFixed(1)}%`);
-});
+for (const finale of [false, true]) {
+  const shape = finale ? 'a boss-less sector' : 'a boss sector';
+  test(`the mix earns its place, in ${shape}: sector 12's maxed attrition is at least 2.5% above the same sector without its mix shift`, (t) => {
+    const plain = cost(12, MAXED, { waves: sectorWaves(12, { shift: NO_SHIFT, finale }) });
+    const gain = (finale ? at(12).finale : at(12)).maxed.attrition / plain.attrition;
+    assert.ok(gain >= 1.025, `the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
+    // With the sector mix (each kind of sector at its odds in sector 12, a squadron's wing at three), for the record.
+    for (const side of PILOTS) t.diagnostic(`${side ?? 'unaligned'} over the sector mix: the mix shift adds ${(mixShiftOver(side, 0, finale) * 100).toFixed(1)}%`);
+  });
 
-test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3× the reference', () => {
-  assert.ok(x(at(8).stock.attrition, ref.attrition) >= BANDS.upgrades, `${x(at(8).stock.attrition, ref.attrition).toFixed(2)}×`);
-});
-
-test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed with its guns maxed too at least 0.9× the reference's attrition", () => {
-  const gunned = cost(12, GUNNED, { waves: sectorWaves(12), boss: bossSoak(12) });
-  assert.ok(GUNNED.dps > MAXED.dps, 'the gun tracks add damage per second');
-  assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
-});
+  test(`the gun tracks leave the curve standing, in ${shape}: sector 12 costs a Wayfarer maxed with its guns maxed too at least 0.9× the reference's attrition`, () => {
+    const gunned = cost(12, GUNNED, { waves: sectorWaves(12, { finale }), boss: finale ? 0 : bossSoak(12) });
+    assert.ok(GUNNED.dps > MAXED.dps, 'the gun tracks add damage per second');
+    assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
+  });
+}
 
 // The sides design and the sector mix. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and
 // every band holds for every pilot (each playable side in its refit, and unaligned) in every kind of sector a run can
@@ -271,12 +302,15 @@ function sectorOdds(side, line) {
   return [...both('rival1', 'attack', squadron * o.attack), ...both('yours', 'defence', squadron * (1 - o.attack)), ...solo];
 }
 
-/** What sector 12's mix shift adds to a maxed pilot flying for `side`'s attrition, over the sector mix at `line`. */
-function mixShiftOver(side, line) {
+/**
+ * What sector 12's mix shift adds to a maxed pilot flying for `side`'s attrition, over the sector mix at `line`, each
+ * sector boss-less with `finale`.
+ */
+function mixShiftOver(side, line, finale = false) {
   const p = pilot(5, 1, side);
   return sectorOdds(side, line).reduce((n, [held, odds]) => {
-    const shifted = cost(12, p, { waves: sectorWaves(12, { held, you: side }), boss: at(12).boss }).attrition;
-    return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { held, shift: NO_SHIFT, you: side }), boss: at(12).boss }).attrition - 1);
+    const shifted = cost(12, p, { waves: sectorWaves(12, { held, you: side, finale }), boss: at(12).boss }).attrition;
+    return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { held, shift: NO_SHIFT, you: side, finale }), boss: at(12).boss }).attrition - 1);
   }, 0);
 }
 /**
@@ -296,15 +330,16 @@ for (const side of PILOTS) {
     const ranks = isSquad(held) ? (held.mix.capital ? CAPITAL_STEPS : RANK_STEPS) : [null];
     for (const rank of ranks) {
       const lift = rank === null ? undefined : rankPerks(rank).allyElites, regulars = rank !== null && regularsAt(rank);
-      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}${ranked(lift, rank)}`, (t) => {
+      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}${ranked(lift, rank)}, its boss sectors and its boss-less ones`, (t) => {
         const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
-        const of = sectors.map((s) => {
-          const waves = sectorWaves(s, { held, lift, regulars, you: side }), boss = at(s).boss;
-          return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
+        const shaped = (h, boss) => sectors.map((s) => {
+          const waves = sectorWaves(s, { held: h, lift, regulars, you: side });
+          return { s, waves, stock: cost(s, stock, { waves, boss: boss(s) }), maxed: cost(s, maxed, { waves, boss: boss(s) }) };
         });
-        const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
-        t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, ref, firstOf(held));
+        const of = shaped(held, (s) => at(s).boss), fin = shaped(finaleOf(held), () => 0);
+        const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss }), gf = cost(12, gunned, { waves: fin[11].waves, boss: 0 });
+        t.diagnostic(shapesNote(of, g, fin, gf, ref));
+        holdsShapes(of, g, fin, gf, ref, firstOf(held));
       });
     }
   }
@@ -356,15 +391,16 @@ for (const side of SIDE_IDS) {
   for (const [label, campaign] of [['fresh', fresh], ['seasoned', grown]]) {
     const cast = castFor(campaign, side).map((p) => ({ ...p, rival: true }));
     const enemy = SIDE_IDS.find((r) => r !== side);
-    for (const held of territoriesOf(side).filter((h) => h.territory.sides.includes(enemy))) test(`the bands hold flying for the ${SIDES[side].short} in ${named(held)} with its ${label} roster seated`, (t) => {
+    for (const held of territoriesOf(side).filter((h) => h.territory.sides.includes(enemy))) test(`the bands hold flying for the ${SIDES[side].short} in ${named(held)} with its ${label} roster seated, its boss sectors and its boss-less ones`, (t) => {
       const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
-      const of = sectors.map((s) => {
-        const waves = sectorWaves(s, { held, cast }), boss = at(s).boss;
-        return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
+      const shaped = (h, boss) => sectors.map((s) => {
+        const waves = sectorWaves(s, { held: h, cast });
+        return { s, waves, stock: cost(s, stock, { waves, boss: boss(s) }), maxed: cost(s, maxed, { waves, boss: boss(s) }) };
       });
-      const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
-      t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×; veterans ${cast.filter((p) => p.tier === 'veteran').length} of ${cast.length}`);
-      holdsBands(of, g, ref, firstOf(held));
+      const of = shaped(held, (s) => at(s).boss), fin = shaped(finaleOf(held), () => 0);
+      const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss }), gf = cost(12, gunned, { waves: fin[11].waves, boss: 0 });
+      t.diagnostic(`${shapesNote(of, g, fin, gf, ref)}; veterans ${cast.filter((p) => p.tier === 'veteran').length} of ${cast.length}`);
+      holdsShapes(of, g, fin, gf, ref, firstOf(held));
     });
   }
 }
@@ -507,18 +543,23 @@ function firstOf({ territory }) {
 
 // A border opens at BORDER_FROM (see territory.js): the step into a run's first border, from any sector it can fly
 // before it, is no wall either.
-test('no wall into the first border: from any kind of sector before it, at most 8% up', (t) => {
-  let most = 0;
+// Each shape into the same shape at most a step; a boss sector into a boss-less border a change of kind (see holdsShapes).
+test('no wall into the first border: from any kind of sector before it, at most 8% up (a boss sector into a boss-less border, the kinds band)', (t) => {
+  let most = 0, across = 0;
   for (const side of PILOTS) {
     const kinds = territoriesOf(side), border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
-    const into = cost(BORDER_FROM, maxed, { waves: sectorWaves(BORDER_FROM, { held: border, you: side }), boss: at(BORDER_FROM).boss }).attrition;
+    const attrition = (s, held) => cost(s, maxed, { waves: sectorWaves(s, { held, you: side }), boss: held.finale ? 0 : at(s).boss }).attrition;
+    const into = attrition(BORDER_FROM, border), intoFinale = attrition(BORDER_FROM, finaleOf(border));
     for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {
-      const was = cost(BORDER_FROM - 1, maxed, { waves: sectorWaves(BORDER_FROM - 1, { held: before, you: side }), boss: at(BORDER_FROM - 1).boss }).attrition;
-      assert.ok(into / was <= BANDS.step, `${side} from ${named(before)}: ${((into / was - 1) * 100).toFixed(1)}%`);
-      most = Math.max(most, into / was);
+      const was = attrition(BORDER_FROM - 1, before), wasFinale = attrition(BORDER_FROM - 1, finaleOf(before));
+      for (const [step, band, what] of [[into / was, BANDS.step, 'boss into boss'], [intoFinale / wasFinale, BANDS.step, 'boss-less into boss-less'], [into / wasFinale, BANDS.step, 'boss-less into boss'], [intoFinale / was, BANDS.kinds, 'boss into boss-less']]) {
+        assert.ok(step <= band, `${side} from ${named(before)}, ${what}: ${((step - 1) * 100).toFixed(1)}%`);
+        if (band === BANDS.step) most = Math.max(most, step);
+        else across = Math.max(across, step);
+      }
     }
   }
-  t.diagnostic(`the most: ${((most - 1) * 100).toFixed(1)}% up`);
+  t.diagnostic(`the most: ${((most - 1) * 100).toFixed(1)}% up; a boss sector into a boss-less border ${((across - 1) * 100).toFixed(1)}%`);
 });
 
 // A fleet battle (the fleet battles design, "Built: PR 4") is outside the wave bands: it flies no waves and no boss
@@ -533,13 +574,13 @@ test('over a fleet battle, the sector after it is at most a step above the one b
   let most = 0, across = 0, worst = '';
   for (const side of SIDE_IDS) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
     const maxed = pilot(5, 1, side), kinds = territoriesOf(side), memo = new Map();
-    const attrition = (s, held, waves = sectorWaves(s, { held }), boss = at(s).boss) => {
-      const key = `${s} ${JSON.stringify(held.mix)} ${JSON.stringify(held.territory)}`;
+    const attrition = (s, held, waves = sectorWaves(s, { held }), boss = held.finale ? 0 : at(s).boss) => {
+      const key = `${s} ${JSON.stringify(held.mix)} ${JSON.stringify(held.territory)} ${held.finale === true}`;
       if (!memo.has(key)) memo.set(key, cost(s, maxed, { waves, boss }).attrition);
       return memo.get(key);
     };
     const flown = (s, held) => held.territory.kind !== 'border' || s >= BORDER_FROM;
-    const label = (h) => (h.mix.kind === 'defend' ? 'a defend' : h.mix.kind === 'escort' ? `an escort in ${named({ ...h, mix: SOLO })}` : named(h));
+    const label = (h) => (h.mix.kind === 'defend' ? 'a defend' : h.mix.kind === 'escort' ? `an escort in ${named({ ...h, mix: SOLO })}` : `${named(h)}${h.finale ? ', boss-less' : ''}`);
     for (let b = BATTLE_FROM; b <= LAST; b++) {
       const s = curveAfter({ sector: b, battle: { rival: 'rival' } }), was = b - 1; // the sector after the battle, on the curve
       const between = (before, after, into) => {
@@ -547,13 +588,16 @@ test('over a fleet battle, the sector after it is at most a step above the one b
         if (step > across) [across, worst] = [step, `${side}, battle at ${b}: ${label(before)} into ${label(after)}`];
         assert.ok(step <= stepBand(false), `${side}, over a battle at ${b}: ${label(before)} into ${label(after)}, ${((step - 1) * 100).toFixed(1)}%`);
       };
-      for (const held of kinds.filter((h) => flown(was, h))) {
-        const step = attrition(s, held) / attrition(was, held);
-        assert.ok(step <= stepBand(true), `${side}, over a battle at ${b}: ${named(held)}, ${((step - 1) * 100).toFixed(1)}%`);
-        most = Math.max(most, step);
+      for (const held of kinds.filter((h) => flown(was, h))) { // each shape into the same, or a boss-less sector back into a boss sector (see curvekit.js holdsShapes)
+        for (const [before, after] of [[held, held], [finaleOf(held), finaleOf(held)], [finaleOf(held), held]]) {
+          const step = attrition(s, after) / attrition(was, before);
+          assert.ok(step <= stepBand(true), `${side}, over a battle at ${b}: ${named(held)}${before.finale ? ' boss-less' : ''} into ${after.finale ? 'boss-less' : 'a boss sector'}, ${((step - 1) * 100).toFixed(1)}%`);
+          most = Math.max(most, step);
+        }
+        between(held, finaleOf(held), attrition(s, finaleOf(held))); // a boss sector into a boss-less one: a change of kind
       }
-      for (const before of kinds.filter((h) => flown(was, h))) {
-        for (const after of kinds.filter((h) => flown(s, h))) between(before, after, attrition(s, after));
+      for (const before of kinds.filter((h) => flown(was, h))) { // from a boss sector, the more taxing shape before (see holdsShapes), into either shape after
+        for (const after of kinds.filter((h) => flown(s, h))) for (const into of [after, finaleOf(after)]) between(before, into, attrition(s, into));
       }
       for (const held of escortsOf(side)) between({ ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
       for (const held of defendsOf(side)) {
@@ -580,19 +624,30 @@ test('the sectors measured are every kind each pilot can meet', () => {
 // A squadron sector earns about what a solo sector does (the sides design, §3): its larger waves pay more points, the
 // wing takes its share of the kills (paying you in full, with no combo) and your combo climbs less high. With your
 // capital in it too: its turrets' kills pay nothing.
-test("a squadron sector, defence or attack, with your capital or without, pays about what a solo sector does: its credits within a fifth of its rival's space's", (t) => {
+// On both shapes (the boss odds design, §2): a boss-less squadron sector against a boss-less solo one.
+for (const finale of [false, true]) test(`a squadron sector, defence or attack, with your capital or without, pays about what a solo sector does${finale ? ', boss-less' : ''}: its credits within a fifth of its rival's space's`, (t) => {
   for (const side of SIDE_IDS) {
     for (const level of [1, 5]) {
       const p = pilot(level, 1, side);
       for (const s of [3, 6, 9, 12]) {
-        const solo = sectorCredits(s, p, heldBy(side, 'rival1', SOLO));
+        const solo = sectorCredits(s, p, heldBy(side, 'rival1', SOLO), { finale });
         for (const [slot, role, yours] of [['yours', 'defence', false], ['rival1', 'attack', false], ['yours', 'defence', true], ['rival1', 'attack', true]]) {
-          const squads = [2, 3, 4].map((wing) => sectorCredits(s, p, heldBy(side, slot, squad(role, wing, yours))));
+          const squads = [2, 3, 4].map((wing) => sectorCredits(s, p, heldBy(side, slot, squad(role, wing, yours)), { finale }));
           t.diagnostic(`${side} level ${level} sector ${s}: solo ${Math.round(solo)}, ${role}${yours ? ' with your capital' : ''} ${squads.map((f) => `${Math.round(f)} (×${(f / solo).toFixed(2)})`).join(' / ')}`);
           for (const f of squads) assert.ok(f / solo >= 0.8 && f / solo <= 1.2, `${side} ${role} level ${level} sector ${s}: ×${(f / solo).toFixed(2)}`);
         }
       }
     }
+  }
+});
+
+test('a boss sector keeps paying more: a boss-less one pays its finale\'s ships and no boss pay, nothing in its place', (t) => {
+  for (const s of [3, 6, 9, 12]) {
+    const p = pilot(5, 1, 'compact'), held = heldBy('compact', 'rival1', SOLO);
+    const boss = sectorCredits(s, p, held), none = sectorCredits(s, p, held, { finale: true });
+    t.diagnostic(`sector ${s}: a boss sector ${Math.round(boss)}, a boss-less one ${Math.round(none)}`);
+    assert.ok(none < boss, `sector ${s}: ${none} against ${boss}`);
+    assert.ok(none > sectorCredits(s, p, held) - bossPoolPay(s), 'its finale\'s ships pay more than the waves they replace');
   }
 });
 
@@ -603,23 +658,26 @@ test("a squadron sector, defence or attack, with your capital or without, pays a
  * its rival the Compact's refit gains more than the Hegemony's, an edge that stands until the Bloom holds territory
  * (see the diagnostics below and the backlog).
  */
-function refitGain(side, primary, held = null) {
+function refitGain(side, primary, held = null, finale = false) {
   const kind = pilot(5, 1, null, primary).kind;
   const you = side === 'bloom' ? side : null; // a Bloom pilot's own waves (no creatures), both pilots on them, its edge its own
-  const waves = sectorWaves(12, { kind, held, you }), plain = sectorWaves(12, { kind, held, you, edge: 1 }), boss = bossSoak(12, { kind });
+  const waves = sectorWaves(12, { kind, held, you, finale }), plain = sectorWaves(12, { kind, held, you, edge: 1, finale }), boss = finale ? 0 : bossSoak(12, { kind });
   return cost(12, pilot(5, 1, null, primary), { waves: plain, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
 }
 
 // Neither side strictly better (the design's anti-goal): each measured on the primaries its refit leans to, the
 // Compact's energy pulse blasters and the Hegemony's kinetic scatter gun and rail driver, its refit's gain over the
 // same ship unaligned within 5% of the other side's.
-test("neither side's refit is worth more than the other's, each on its own weapons: within 5%", (t) => {
-  const compact = refitGain('compact', 'pulse');
+// Every parity check below runs on both shapes of sector (the boss odds design, §2): its boss sector and its boss-less one.
+const SHAPE_NAMES = [[false, 'in a boss sector'], [true, 'in a boss-less sector']];
+
+for (const [finale, shape] of SHAPE_NAMES) test(`neither side's refit is worth more than the other's, each on its own weapons, ${shape}: within 5%`, (t) => {
+  const compact = refitGain('compact', 'pulse', null, finale);
   // Over the sector mix (each kind at its odds in sector 12, a squadron's wing at three): the edge that stands, for the record.
-  const mixed = (side, primary) => sectorOdds(side, 0).reduce((n, [held, p]) => n + p * refitGain(side, primary, held), 0);
+  const mixed = (side, primary) => sectorOdds(side, 0).reduce((n, [held, p]) => n + p * refitGain(side, primary, held, finale), 0);
   t.diagnostic(`over the sector mix: Compact on pulse ×${mixed('compact', 'pulse').toFixed(3)}, Hegemony on scatter ×${mixed('hegemony', 'scatter').toFixed(3)}`);
   for (const primary of ['scatter', 'rail']) {
-    const hegemony = refitGain('hegemony', primary);
+    const hegemony = refitGain('hegemony', primary, null, finale);
     t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Hegemony on ${primary} ×${hegemony.toFixed(3)}`);
     assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `Hegemony on ${primary} ×${hegemony.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
   }
@@ -627,10 +685,10 @@ test("neither side's refit is worth more than the other's, each on its own weapo
 
 // The Bloom (the creature expansion, §5; PR 4a) has no kind of its own to lean to (its edge is on shields), so its refit
 // is measured on the Compact's pulse blasters and the Hegemony's scatter gun alike, each against the Compact's on pulse.
-test("the Bloom's refit is worth about what the Compact's is: within 5%, on either side's weapons", (t) => {
-  const compact = refitGain('compact', 'pulse');
+for (const [finale, shape] of SHAPE_NAMES) test(`the Bloom's refit is worth about what the Compact's is, ${shape}: within 5%, on either side's weapons`, (t) => {
+  const compact = refitGain('compact', 'pulse', null, finale);
   for (const primary of ['pulse', 'scatter']) {
-    const bloom = refitGain('bloom', primary);
+    const bloom = refitGain('bloom', primary, null, finale);
     t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Bloom on ${primary} ×${bloom.toFixed(3)}`);
     assert.ok(Math.abs(bloom / compact - 1) <= 0.05, `Bloom on ${primary} ×${bloom.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
   }
@@ -647,30 +705,36 @@ const fitName = (primary, fit) => [primary, fit.shield, fit.secondary].filter(Bo
 
 for (const [side, fits] of Object.entries(GEAR_FITS)) {
   for (const [primary, fit] of fits) {
-    test(`the bands hold for the ${SIDES[side].short} with its gear fitted, in every territory: ${fitName(primary, fit)}`, (t) => {
+    test(`the bands hold for the ${SIDES[side].short} with its gear fitted, in every territory, its boss sectors and its boss-less ones: ${fitName(primary, fit)}`, (t) => {
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
       const lift = liftFor([primary, fit.shield, fit.secondary]), regulars = regularsAt(rankFor([primary, fit.shield, fit.secondary]));
       for (const held of territoriesOf(side)) {
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, regulars), maxed: armedCost(s, maxed, held, lift, regulars) }));
-        const g = armedCost(12, gunned, held, lift, regulars);
-        t.diagnostic(`${named(held)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, ref, firstOf(held));
+        const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
+        const of = shaped(held), fin = shaped(finaleOf(held));
+        const g = armedCost(12, gunned, held, lift, regulars), gf = armedCost(12, gunned, finaleOf(held), lift, regulars);
+        t.diagnostic(`${named(held)}: ${shapesNote(of, g, fin, gf, ref)}`);
+        holdsShapes(of, g, fin, gf, ref, firstOf(held));
       }
     });
   }
 }
 
-/** What a maxed Wayfarer flying for `side` gains in sector 12 from `primary` and `fit` over the pulse blasters and the stock fit. */
-const gearGain = (side, primary, fit = {}) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, primary, fit)).attrition;
+/** The curve's own sector, boss-less with `finale` (see curvekit.js finaleOf), as armedCost takes it. */
+const ownSector = (finale) => (finale ? finaleOf(null) : null);
+/**
+ * What a maxed Wayfarer flying for `side` gains in sector 12 from `primary` and `fit` over the pulse blasters and the
+ * stock fit, the sector boss-less with `finale`.
+ */
+const gearGain = (side, primary, fit = {}, finale = false) => armedCost(12, pilot(5, 1, side), ownSector(finale)).attrition / armedCost(12, pilot(5, 1, side, primary, fit), ownSector(finale)).attrition;
 
 // Neither side's gear worth more than the other's (the design's anti-goal, as the refits are held): each side's
 // primary over the pulse blasters, its second item over the stock one, and the two together, within 5% of the other
 // side's.
-test("neither side's gear is worth more than the other's: each piece and the pair, within 5%", (t) => {
+for (const [finale, shape] of SHAPE_NAMES) test(`neither side's gear is worth more than the other's, ${shape}: each piece and the pair, within 5%`, (t) => {
   const pairs = [
-    ['primary', gearGain('compact', 'beamcarbine'), gearGain('hegemony', 'massdriver')],
-    ['second item', gearGain('compact', 'pulse', { shield: 'refractor' }), gearGain('hegemony', 'pulse', { secondary: 'siegemortar' })],
-    ['both', gearGain('compact', 'beamcarbine', { shield: 'refractor' }), gearGain('hegemony', 'massdriver', { secondary: 'siegemortar' })],
+    ['primary', gearGain('compact', 'beamcarbine', {}, finale), gearGain('hegemony', 'massdriver', {}, finale)],
+    ['second item', gearGain('compact', 'pulse', { shield: 'refractor' }, finale), gearGain('hegemony', 'pulse', { secondary: 'siegemortar' }, finale)],
+    ['both', gearGain('compact', 'beamcarbine', { shield: 'refractor' }, finale), gearGain('hegemony', 'massdriver', { secondary: 'siegemortar' }, finale)],
   ];
   for (const [what, compact, hegemony] of pairs) {
     t.diagnostic(`${what}: Compact ×${compact.toFixed(3)}, Hegemony ×${hegemony.toFixed(3)}`);
@@ -682,11 +746,11 @@ test("neither side's gear is worth more than the other's: each piece and the pai
 // its abilities): each Bloom piece (its primary over the pulse blasters, its second item over the seeker, the two
 // together) within 5% of the Compact's same piece or of the Hegemony's, as a ratio of gains, and worth something. The
 // navies' own rule (the test above) is unchanged.
-test("the Bloom's gear is worth about what the navies' is: each piece and the pair within 5% of the Compact's or the Hegemony's", (t) => {
+for (const [finale, shape] of SHAPE_NAMES) test(`the Bloom's gear is worth about what the navies' is, ${shape}: each piece and the pair within 5% of the Compact's or the Hegemony's`, (t) => {
   const pieces = [
-    ['primary', gearGain('bloom', 'acidsprayer'), gearGain('compact', 'beamcarbine'), gearGain('hegemony', 'massdriver')],
-    ['second item', gearGain('bloom', 'pulse', { secondary: 'sporepod' }), gearGain('compact', 'pulse', { shield: 'refractor' }), gearGain('hegemony', 'pulse', { secondary: 'siegemortar' })],
-    ['both', gearGain('bloom', 'acidsprayer', { secondary: 'sporepod' }), gearGain('compact', 'beamcarbine', { shield: 'refractor' }), gearGain('hegemony', 'massdriver', { secondary: 'siegemortar' })],
+    ['primary', gearGain('bloom', 'acidsprayer', {}, finale), gearGain('compact', 'beamcarbine', {}, finale), gearGain('hegemony', 'massdriver', {}, finale)],
+    ['second item', gearGain('bloom', 'pulse', { secondary: 'sporepod' }, finale), gearGain('compact', 'pulse', { shield: 'refractor' }, finale), gearGain('hegemony', 'pulse', { secondary: 'siegemortar' }, finale)],
+    ['both', gearGain('bloom', 'acidsprayer', { secondary: 'sporepod' }, finale), gearGain('compact', 'beamcarbine', { shield: 'refractor' }, finale), gearGain('hegemony', 'massdriver', { secondary: 'siegemortar' }, finale)],
   ];
   for (const [what, bloom, compact, hegemony] of pieces) {
     t.diagnostic(`${what}: Bloom ×${bloom.toFixed(4)} (Compact ×${compact.toFixed(4)}, Hegemony ×${hegemony.toFixed(4)})`);
@@ -734,29 +798,30 @@ const LADDERS = Object.freeze(Object.fromEntries(PLAYABLE_SIDES.map((side) => [s
 
 for (const [side, ids] of Object.entries(LADDERS)) {
   for (const ability of ids) {
-    test(`the bands hold for the ${SIDES[side].short} with ${ITEMS[ability].name} fitted, in every territory`, (t) => {
+    test(`the bands hold for the ${SIDES[side].short} with ${ITEMS[ability].name} fitted, in every territory, its boss sectors and its boss-less ones`, (t) => {
       const fit = { ability };
       const stock = pilot(1, 1, side, 'pulse', fit), maxed = pilot(5, 1, side, 'pulse', fit), gunned = pilot(5, 5, side, 'pulse', fit);
       const lift = liftFor([ability]);
       for (const held of territoriesOf(side)) {
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift), maxed: armedCost(s, maxed, held, lift) }));
-        const g = armedCost(12, gunned, held, lift);
-        t.diagnostic(`${named(held)}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, ref, firstOf(held));
+        const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift), maxed: armedCost(s, maxed, h, lift) }));
+        const of = shaped(held), fin = shaped(finaleOf(held));
+        const g = armedCost(12, gunned, held, lift), gf = armedCost(12, gunned, finaleOf(held), lift);
+        t.diagnostic(`${named(held)}: ${shapesNote(of, g, fin, gf, ref)}`);
+        holdsShapes(of, g, fin, gf, ref, firstOf(held));
       }
     });
   }
 }
 
-/** What a maxed Wayfarer flying for `side` gains in sector 12 from ability `id` at level 5, on the stock fit. */
-const abilityGain = (side, id) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, 'pulse', { ability: id })).attrition;
+/** What a maxed Wayfarer flying for `side` gains in sector 12 from ability `id` at level 5, on the stock fit, the sector boss-less with `finale`. */
+const abilityGain = (side, id, finale = false) => armedCost(12, pilot(5, 1, side), ownSector(finale)).attrition / armedCost(12, pilot(5, 1, side, 'pulse', { ability: id }), ownSector(finale)).attrition;
 
 // Neither side's ladder worth more than the other's (the design's anti-goal, as the refits and the gear are held):
 // each rung against the other side's same rung, within 5%, and every rung worth something.
-test("neither navy's abilities are worth more than the other's: rung against rung, within 5%", (t) => {
+for (const [finale, shape] of SHAPE_NAMES) test(`neither navy's abilities are worth more than the other's, ${shape}: rung against rung, within 5%`, (t) => {
   assert.equal(LADDERS.compact.length, LADDERS.hegemony.length);
   LADDERS.compact.forEach((id, k) => {
-    const compact = abilityGain('compact', id), hegemony = abilityGain('hegemony', LADDERS.hegemony[k]);
+    const compact = abilityGain('compact', id, finale), hegemony = abilityGain('hegemony', LADDERS.hegemony[k], finale);
     t.diagnostic(`rung ${k + 1}: ${id} ×${compact.toFixed(3)}, ${LADDERS.hegemony[k]} ×${hegemony.toFixed(3)}`);
     assert.ok(compact > 1 && hegemony > 1, 'each is worth something');
     assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `rung ${k + 1}: ×${hegemony.toFixed(3)} against ×${compact.toFixed(3)}`);
@@ -768,10 +833,10 @@ test("neither navy's abilities are worth more than the other's: rung against run
 // gains, and worth something. The navies' rungs stand about two and a half times apart (see the sides design, "What
 // binds"), so a Bloom rung anywhere from the Compact's less 5% to the Hegemony's and 5% more passes; the navies' own
 // rule (the test above) is unchanged.
-test("the Bloom's abilities are worth about what the navies' are: each rung within 5% of the Compact's or the Hegemony's same rung", (t) => {
+for (const [finale, shape] of SHAPE_NAMES) test(`the Bloom's abilities are worth about what the navies' are, ${shape}: each rung within 5% of the Compact's or the Hegemony's same rung`, (t) => {
   assert.ok(LADDERS.bloom.length > 0);
   LADDERS.bloom.forEach((id, k) => {
-    const bloom = abilityGain('bloom', id), compact = abilityGain('compact', LADDERS.compact[k]), hegemony = abilityGain('hegemony', LADDERS.hegemony[k]);
+    const bloom = abilityGain('bloom', id, finale), compact = abilityGain('compact', LADDERS.compact[k], finale), hegemony = abilityGain('hegemony', LADDERS.hegemony[k], finale);
     t.diagnostic(`rung ${k + 1}: ${id} ×${bloom.toFixed(4)} (${LADDERS.compact[k]} ×${compact.toFixed(4)}, ${LADDERS.hegemony[k]} ×${hegemony.toFixed(4)})`);
     assert.ok(bloom > 1, `${id} is worth something`);
     assert.ok([compact, hegemony].some((navy) => Math.abs(bloom / navy - 1) <= 0.05), `rung ${k + 1}: ${id} ×${bloom.toFixed(3)} against ×${compact.toFixed(3)} and ×${hegemony.toFixed(3)}`);
@@ -843,12 +908,12 @@ test('the model takes no ability as none, and beam surge as nothing on a kinetic
 // The war (the war design, §1, and the sector mix): the front line's position sets the squadron's share and whether it
 // attacks or defends (sectormix.js mixOdds). Every band above is measured per kind of sector, so it holds wherever the
 // line stands; what the line moves are the figures weighted by the mix. For the record, at the middle and either end.
-test("the war's line at either end: the mix-weighted figures, for the record", (t) => {
+for (const [finale, shape] of SHAPE_NAMES) test(`the war's line at either end, ${shape}: the mix-weighted figures, for the record`, (t) => {
   for (const line of [-LINE_END, 0, LINE_END]) {
     for (const side of SIDE_IDS) {
-      const mix = mixShiftOver(side, line);
+      const mix = mixShiftOver(side, line, finale);
       const primary = side === 'compact' ? 'pulse' : 'scatter';
-      const refit = sectorOdds(side, line).reduce((n, [held, odds]) => n + odds * refitGain(side, primary, held), 0);
+      const refit = sectorOdds(side, line).reduce((n, [held, odds]) => n + odds * refitGain(side, primary, held, finale), 0);
       t.diagnostic(`line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%; refit on ${primary} ×${refit.toFixed(3)}`);
       assert.ok(mix >= 0.025, `line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%`);
     }

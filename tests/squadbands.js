@@ -13,10 +13,13 @@
 // curve.test.js holds theirs), with the step in a step between kinds: into an escort or an intercept from a solo
 // sector of its space, into a defend from a squadron's defence of the fewest places or the most, the same mates
 // flying. A squadron's defence and its attack cost the model
-// the same (both fought against the rival's raiders), so the defence is measured and the attack checked equal.
+// the same (both fought against the rival's raiders), so the defence is measured and the attack checked equal. A
+// squadron sector is measured on both its shapes (the boss odds design, §2): with its boss and boss-less, its last
+// wave a finale (see curvekit.js holdsShapes). An objective has no boss, so one shape; the step into it from a squadron
+// sector is bound by the boss shape's (a boss-less sector is never less work).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, holdsBands, interceptWaves, pilot, rankFor, sectorWaves, wavesOf } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
 import { abilitiesOf } from '../src/sim/arsenal.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -83,23 +86,25 @@ export function squadronBands(side, { capital = false } = {}) {
   const rival = SIDE_IDS.find((r) => r !== side), home = capital ? CAPITALS[side] : null;
   const yours = capital ? ` with your ${home}` : '';
 
-  test(`a squadron's defence and its attack cost the same, flying for the ${SIDES[side].short}${yours}`, () => {
+  test(`a squadron's defence and its attack cost the same, flying for the ${SIDES[side].short}${yours}, with its boss and boss-less`, () => {
     const p = pilot(5, 1, side), mates = ['veteran', 'veteran'];
     const defence = { territory: fillTerritory('yours', side, rival), mix: squad('defence', 2, home) };
     const attack = { territory: fillTerritory('rival1', side, rival), mix: squad('attack', 2, home) };
     assert.deepEqual(armedCost(12, p, attack, 0, false, mates), armedCost(12, p, defence, 0, false, mates));
+    assert.deepEqual(armedCost(12, p, finaleOf(attack), 0, false, mates), armedCost(12, p, finaleOf(defence), 0, false, mates));
   });
 
   for (const wing of WINGS) for (const mates of squadsOf(wing)) {
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home) };
-    test(`the bands hold flying for the ${SIDES[side].short} in a squadron sector of ${wing} places${yours}, mates ${squadName(mates)} flying, on every fit at its ranks`, (t) => {
+    test(`the bands hold flying for the ${SIDES[side].short} in a squadron sector of ${wing} places${yours}, mates ${squadName(mates)} flying, on every fit at its ranks, its boss sectors and its boss-less ones`, (t) => {
       for (const { primary, fit, rank, regulars } of flightsOf(side, capital)) {
         const lift = rankPerks(rank).allyElites;
         const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
-        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, regulars, mates), maxed: armedCost(s, maxed, held, lift, regulars, mates) }));
-        const g = armedCost(12, gunned, held, lift, regulars, mates);
-        t.diagnostic(`${fitName(primary, fit)} as a ${RANK_TITLES[rank]}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-        holdsBands(of, g, ref);
+        const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars, mates), maxed: armedCost(s, maxed, h, lift, regulars, mates) }));
+        const of = shaped(held), fin = shaped(finaleOf(held));
+        const g = armedCost(12, gunned, held, lift, regulars, mates), gf = armedCost(12, gunned, finaleOf(held), lift, regulars, mates);
+        t.diagnostic(`${fitName(primary, fit)} as a ${RANK_TITLES[rank]}: ${shapesNote(of, g, fin, gf, ref)}`);
+        holdsShapes(of, g, fin, gf, ref);
       }
     });
   }

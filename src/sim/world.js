@@ -625,7 +625,6 @@ export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
   raiders = raiderSide(sector?.territory ?? null),
 }) {
-  if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
   if (sector && bare) throw new Error('a bare sim has no sector');
   const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
   const plan = planSector(seed, environment, {
@@ -818,8 +817,12 @@ export function createSim({
     ? planIntercept(createRng(seed).fork('courier'), curve, { territory, mix, veterans })
     : null;
   const courierRoute = interception ? clearRoute(interception.heading, COURIER_ROUTE) : null;
+  // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
+  // elite (see run.js planWaves `finale`), and clears on it. A planet sector (PR 1) always has its boss.
+  const finale = Boolean(sector) && !sector.boss && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception
     ? planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
+      finale,
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
       reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
@@ -941,6 +944,7 @@ export function createSim({
     curve: sector ? curve : null, // its place on the difficulty curve: what the sector is built and scaled by
     stage, // the leg of a planet sector (space, surface, orbit), or null
     twist, // the sector's twist in play (see twists.js), or null
+    finale, // a boss-less ordinary sector: its last wave is its finale, and clears it (see createSim); read only
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
     phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : sector ? 'arrive' : 'free',
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
@@ -7624,7 +7628,8 @@ export function createSim({
     }
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
-    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && index === waves.length - 1 });
+    const last = index === waves.length - 1;
+    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && last, finale: finale && last });
     if (distress?.wave === index) arriveDistress(distress, index);
   }
 
@@ -7635,15 +7640,22 @@ export function createSim({
       emit({ type: 'descent' });
       return;
     }
+    if (sim.waveIndex + 1 === sim.waveTotal && finale) { // a boss-less sector's final wave down: the sector is cleared, its supply drop delivered
+      payClear(0, null);
+      deliver(supplyKind(), 'boss');
+      openGate();
+      return;
+    }
     sim.phase = sim.waveIndex + 1 < sim.waveTotal ? 'breather' : 'boss';
     sim.phaseTimer = sim.phase === 'boss' ? BOSS_DELAY : BREATHER;
     if (sim.phase === 'boss') emit({ type: 'bossWarning', role: sector.boss });
   }
 
   /**
-   * The sector is cleared, its boss of `role` down or its objective settled: the sector-clear bonus, the flawless
-   * bonus when the hull took no damage, and `boss`, the boss pay's clear share (see bosspay.js) or the objective's
-   * bonus; `objective`, an objective sector's result (see directEscort), or null.
+   * The sector is cleared, its boss of `role` down (null: a boss-less sector's final wave, or a fleet battle won) or its
+   * objective settled: the sector-clear bonus, the flawless bonus when the hull took no damage, and `boss`, the boss
+   * pay's clear share (see bosspay.js), the objective's bonus, or 0 with no boss; `objective`, an objective sector's
+   * result (see directEscort), or null.
    */
   function payClear(boss, role, objective = null) {
     const n = sim.sector;
@@ -7696,7 +7708,8 @@ export function createSim({
    * The wave director: a quiet arrival, then each wave's groups in order every GROUP_GAP while the field has room
    * (at most fieldMax fly at once), a breather between waves, and after the last the boss, warned of
    * BOSS_DELAY ahead (the sector is cleared and the gate opens when it dies; a debug boss flying then holds it
-   * back and clears nothing). A wave is cleared once all of it has spawned and died. It stops with the ship.
+   * back and clears nothing); in a boss-less sector (`finale`) the last wave down clears it. A wave is cleared once all
+   * of it has spawned and died. It stops with the ship.
    */
   function direct(dt) {
     if (!player.alive) return;
@@ -7772,7 +7785,8 @@ export function createSim({
     }
     // A claim noted on the wave's last kill is of the wave too (see noteClaim): it begins next step, in it.
     const open = sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex && hostile(e.taken?.from ?? e.side, ship.side)) || claims.some((c) => c.wave === sim.waveIndex); // a ship on your side is never yours to clear; one your rider holds is still its own side's
-    if (queue.length === 0 && !open) clearWave();
+    const held = finale && sim.waveIndex + 1 === sim.waveTotal && player.landing; // a sector is never cleared with you aboard (see landing.js): its finale waits
+    if (queue.length === 0 && !open && !held) clearWave();
   }
 
   /**

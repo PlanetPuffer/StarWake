@@ -79,7 +79,7 @@ test("the cards: 2, or 3 from sector 3, each its own environment, never the sect
         assert.equal(c.index, i);
         assert.notEqual(c.environment, here, `seed ${seed} sector ${k}: the environment just flown`);
         assert.equal(environmentOf(c.sectorSeed), c.environment);
-        assert.ok(bossPool(k).includes(c.boss) && c.boss !== run.boss, `seed ${seed} sector ${k}: ${c.boss} after ${run.boss}`);
+        assert.ok(c.boss === null || (bossPool(k).includes(c.boss) && c.boss !== run.boss), `seed ${seed} sector ${k}: ${c.boss} after ${run.boss}`); // null: boss-less (see bossodds.test.js)
         if (k < 3 || run.planet) assert.equal(c.planet, false, `seed ${seed} sector ${k}: a planet card`);
         assert.equal(c.biome === null, !c.planet);
       });
@@ -129,7 +129,7 @@ test("the sector built from a card, flown to its boss stage, brings the card's b
     const run = { ...createRun(seed), sector: 3, route: [0, 1] };
     for (const card of routeCards(run)) {
       const key = card.planet ? 'planet' : card.boss;
-      if (!wanted.has(key)) wanted.set(key, { next: advanceRun(run, leaving(run), card), card });
+      if (key && !wanted.has(key)) wanted.set(key, { next: advanceRun(run, leaving(run), card), card }); // a boss-less card has none to bring
     }
   }
   assert.deepEqual([...wanted.keys()].sort(), [...bossPool(4), 'planet'].sort());
@@ -320,7 +320,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   assert.deepEqual(run, {
     seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, leg: 'space', carry: null,
-    sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
+    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} },
     entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} } },
@@ -329,7 +329,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
     ...run, sector: 2, curveLag: 0, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
-    sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
+    sectorSeed: card.sectorSeed, boss: card.boss, bossless: card.boss ? 0 : 1, planet: false, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
     squadronsCleared: 0, // sector 1 is solo
     mastery: { wayfarer: 1 }, // the sector cleared, flown in the Wayfarer
     war: { ...run.war, rivalCleared: run.territory.kind === 'rival' ? 1 : 0, borderCleared: run.territory.kind === 'border' ? 1 : 0 },

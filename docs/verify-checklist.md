@@ -479,3 +479,18 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 ## Quiet jets (quiet-jets)
 
 - [ ] Fly any ship and steer gently (small stick): no side jets light. Turn hard, dodge, strafe or brake (throttle cut from speed): jets fire as short, fairly dim puffs. Watch a few AI ships in a fight too: they should fire only on hard turns.
+
+## Boss odds (boss-odds)
+
+- [ ] The route screen over a few warps: about half the ordinary cards name a boss with its pay (`BOSS · <NAME> ·
+      <PAY> CREDITS`), the rest `NO BOSS · ELITE-LED FINAL WAVE` with its own icon (a star over two chevrons, violet).
+      On the map a boss card's destination shows the red boss diamond beside its tag and `· BOSS` in the tag; a
+      boss-less one shows neither. Check the mark does not crowd a tag on a narrow window (under 600 px the tag hides;
+      the mark stays).
+- [ ] Fly a boss-less sector (take a `NO BOSS` card; or debug N until one comes): the arrival says `· NO BOSS`, the last
+      wave starts with `FINAL WAVE · ELITE-LED`, the phase line reads `FINAL WAVE n/n`, an elite (named on the right
+      roster) leads it; once it is down the sector clears at once (`FINAL WAVE DOWN · SECTOR CLEAR`), the supply drop
+      arrives and the gate opens, with no boss warning. Does the bigger final wave feel like a climax, not a slog?
+- [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
+- [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
+

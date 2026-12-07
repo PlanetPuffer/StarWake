@@ -361,7 +361,7 @@ function foundOf(id, section) {
   }
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
-    return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
+    return { from, places: [`The boss of about half the sectors from ${from}; the route card says which`] }; // the boss odds design, §5 (see run.js BOSS_ODDS)
   }
   if (section === 'Ground') return groundPlaces(id);
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
