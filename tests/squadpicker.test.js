@@ -13,7 +13,7 @@ const { dossier } = await import('../src/ui/pilotsmodel.js');
 const { toggleMate } = await import('../src/sim/campaign.js');
 const { MATE_HABITS, MATE_PRICE, TRAIN_PRICE, buyMate } = await import('../src/sim/squadron.js');
 const { PRICES } = await import('../src/sim/progress.js');
-const { TIER_XP, tierOf } = await import('../src/sim/pilots.js');
+const { tierOf } = await import('../src/sim/pilots.js');
 const { HABIT_IDS } = await import('../src/sim/pilots.js');
 const { RANKS } = await import('../src/sim/ranks.js');
 
@@ -113,6 +113,8 @@ test("the War tab's pages: the Front, and the Squadron with how many of its slot
   assert.deepEqual(warPages({ ...flying(), side: 'bloom' }).map((p) => p.count), [null, null], 'the Bloom has no squadron');
 });
 
+/** `progress` with its Compact pilot `p` (by id) replaced. */
+const withPilot = (progress, p) => ({ ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, compact: roster(progress).map((x) => (x.id === p.id ? p : x)) } } } });
 /** The upgrade row of `track` among `rows` (mateUpgrades'). */
 const of = (rows, track) => rows.find((u) => u.track === track);
 
@@ -126,9 +128,9 @@ test("a pilot's upgrades in words: each track's level, its price on its button, 
   assert.deepEqual([armour.track, armour.name, armour.level, armour.label], ['armour', 'Armour', 1, `Upgrade ${MATE_PRICE * PRICES.track[0]}`]);
   assert.deepEqual([seat.name, seat.level, seat.max], ['Ejection seat', 1, 5]);
   assert.deepEqual([medic.name, medic.level, medic.max], ['Field medic', 1, 3]);
-  const lack = TIER_XP.regular - rookie.xp;
-  assert.deepEqual([training.name, training.level, training.max, training.label], ['Training', 1, 3, `Train ${TRAIN_PRICE.rookie * lack}`]);
-  assert.equal(training.spoken, `Training for ${rookie.callsign}: level 1 of 3 (rookie); training to regular costs ${TRAIN_PRICE.rookie * lack} credits`);
+  assert.deepEqual([training.name, training.level, training.max, training.label, training.why], ['Training', 1, 3, `Train ${TRAIN_PRICE.rookie}`, null]);
+  assert.equal(training.spoken, `Training for ${rookie.callsign}: level 1 of 3 (rookie); training to regular costs ${TRAIN_PRICE.rookie} credits`);
+  assert.match(of(mateUpgrades(rich(flying(10)), rookie.id), 'training').why, /^Your mates arrive as veterans; training counts on their record/);
   assert.match(kit.spoken, new RegExp(`^Wing kit for ${rookie.callsign}: level 1 of 5; level 2 costs 180 credits$`));
   const vets = mateUpgrades(progress, veteran.id);
   assert.deepEqual([of(vets, 'kit').level, of(vets, 'kit').label, of(vets, 'kit').action, of(vets, 'kit').why], [5, 'Max', null, 'A veteran flies a level 5 kit.']);
@@ -152,6 +154,10 @@ test("a pilot's upgrades in words: each track's level, its price on its button, 
   assert.match(row.line, /· armour 3 · seat 2 · medic 2$/);
   assert.equal(row.bought, 'armour 3, seat 2, medic 2');
   assert.match(of(mateUpgrades(cared, rookie.id), 'seat').spoken, /level 2 of 5 \(\+8% odds to live\); level 3 costs/);
+  const kitted = buyMate(buyMate(buyMate(progress, rookie.id, 'kit').progress, rookie.id, 'kit').progress, rookie.id, 'kit').progress;
+  assert.match(mateLines(kitted, roster(kitted).find((p) => p.id === rookie.id)).find(([k]) => k === 'Wing kit')[1], / · shield level 4, guns and module level 1$/);
+  const vet = roster(kitted).find((p) => p.id === veteran.id);
+  assert.doesNotMatch(squadPicker(withPilot(kitted, { ...vet, upgrades: { kit: 5 } })).rows.find((r) => r.id === veteran.id).line, /kit/, "a kit their tier gives anyway is not shown");
   assert.deepEqual(mateUpgrades({ ...progress, side: 'bloom' }, rookie.id), [], 'none for the Bloom');
 });
 

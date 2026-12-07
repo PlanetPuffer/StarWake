@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { PRICES, SHIP_IDS, shipStats } from './progress.js';
 import { planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
-import { MEDIC_STEP, PILOT_HULL, SEAT_STEP, TIERS, TIER_XP, UPGRADE_MAX, tierOf, traitsOf, upgradesOf } from './pilots.js';
+import { MEDIC_STEP, PILOT_HULL, RECOVERY, SEAT_STEP, TIERS, TIER_XP, UPGRADE_MAX, tierOf, traitsOf, upgradesOf } from './pilots.js';
 import { ELITE_WING_HULL, mateTemper } from './wing.js';
 import { wingOf } from './sectormix.js';
 
@@ -60,13 +60,12 @@ export const mateArmour = (level) => 1 + ARMOUR_STEP * (level - MIN_LEVEL);
 /** A mate upgrade costs this many times the same step on your own ship (the owner's "a bit more expensive"). */
 export const MATE_PRICE = 1.5;
 /**
- * Training's price for a point of experience, by the tier trained from: MATE_PRICE times what the promotion would cost
- * on your own ship, over the experience it takes, rounded up to 25. A rookie to a regular (4 points) is two kit levels
- * (PRICES.level: 120 and 250) and a third more hull (two Hull levels, 150 and 300): 820, so 1,230, 307.5 a point; a
- * regular to a veteran (8 points) is two kit levels (450 and 750) and twice the hull (past your Hull track's whole,
- * 1,900): 3,100, so 4,650, 581.25 a point.
+ * Training's price, by the tier trained from: MATE_PRICE times what the promotion would cost on your own ship, rounded
+ * up to 50, whatever experience they have toward it (the promotion is worth the same). A rookie to a regular is two kit
+ * levels (PRICES.level: 120 and 250) and a third more hull (two Hull levels, 150 and 300): 820, so 1,230; a regular to a
+ * veteran is two kit levels (450 and 750) and twice the hull (past your Hull track's whole, 1,900): 3,100, so 4,650.
  */
-export const TRAIN_PRICE = Object.freeze({ rookie: 325, regular: 600 });
+export const TRAIN_PRICE = Object.freeze({ rookie: 1250, regular: 4650 });
 /**
  * The tracks, in the page's order, each with its `name` and `blurb` for the page and its `max` level: `training`
  * (experience to their next tier, its level the tier, priced by TRAIN_PRICE); `kit`, the least level their wing kit
@@ -74,8 +73,8 @@ export const TRAIN_PRICE = Object.freeze({ rookie: 325, regular: 600 });
  * pilots.js SEAT_STEP) and `medic` (pilots.js MEDIC_STEP), each priced as a level of your Hull track (PRICES.track).
  */
 export const MATE_TRACKS = Object.freeze({
-  training: Object.freeze({ name: 'Training', blurb: "Experience to their next tier: a regular's kit, module and hull, then a veteran's. Priced by the experience they lack.", max: TIERS.length }),
-  kit: Object.freeze({ name: 'Wing kit', blurb: `Their kit's shield and module a level stronger (a rookie's gains its module at ${ROOKIE_MODULE_AT}); its guns stay at their tier's level.`, max: UPGRADE_MAX.kit, prices: PRICES.level }),
+  training: Object.freeze({ name: 'Training', blurb: "Experience to their next tier: a regular's kit, module and hull, then a veteran's.", max: TIERS.length }),
+  kit: Object.freeze({ name: 'Wing kit', blurb: `Their kit's shield a level stronger, and a rookie's kit gains its module at ${ROOKIE_MODULE_AT}; their guns and module stay at their tier's level.`, max: UPGRADE_MAX.kit, prices: PRICES.level }),
   armour: Object.freeze({ name: 'Armour', blurb: `+${ARMOUR_STEP * 100}% hull and shield a level, over their tier's.`, max: UPGRADE_MAX.armour, prices: PRICES.track }),
   seat: Object.freeze({ name: 'Ejection seat', blurb: `+${Math.round(SEAT_STEP * 100)}% a level to their odds of living through being shot down, with you or elsewhere on the front.`, max: UPGRADE_MAX.seat, prices: PRICES.track }),
   medic: Object.freeze({ name: 'Field medic', blurb: `${MEDIC_STEP === 1 ? 'A run' : `${MEDIC_STEP} runs`} less recovering a level, never under one.`, max: UPGRADE_MAX.medic, prices: PRICES.track }),
@@ -92,21 +91,36 @@ export function mateLevel(p, track, floor) {
 }
 
 /**
+ * Whether a field medic past `level` still takes a run off any recovery, with your rank's `recovery` perk off it too
+ * (pilots.js settlePilots: never under a run).
+ */
+export const medicShortens = (level, recovery) => RECOVERY[1] - recovery - MEDIC_STEP * (level - MIN_LEVEL) > 1;
+/**
+ * What your own ship pays to unlock the module a kit level `next` gives pilot `p` (a rookie's at ROOKIE_MODULE_AT, with
+ * your rank's mate floor `floor`), else 0: the module comes with that level, so it is priced in.
+ */
+function moduleUnlock(p, track, next, floor) {
+  if (track !== 'kit' || next !== ROOKIE_MODULE_AT || flownTier(tierOf(p.xp), floor) !== 'rookie') return 0;
+  return PRICES.unlock[mateKit(p.seed, 'rookie', ROOKIE_MODULE_AT).module] ?? 0;
+}
+
+/**
  * What raising `track` of pilot `id` of your side costs with `progress`: `{ price, level, next }` (the level they fly
  * at now and the one it buys), or why not (`{ reason }`): `'side'` flying for no side at war (the Bloom's has no
  * squadron), `'unknown'` for a pilot not on your side's roster or a track there is not, `'max'` at the track's most as
- * they fly (a veteran's kit and training, and every Grand Marshal's mate's kit). A pilot recovering can be. Training
- * costs TRAIN_PRICE a point of the experience they lack for their next tier.
+ * they fly (a veteran's kit and training, every Grand Marshal's mate's kit, and a field medic that can take no more
+ * off a recovery: see medicShortens). A pilot recovering can be. Training costs TRAIN_PRICE; a rookie's kit level that
+ * brings their module costs its unlock too (see moduleUnlock).
  */
 export function mateQuote(progress, id, track) {
   const { campaign } = progress.war;
   if (!campaign.sides.includes(progress.side)) return { reason: 'side' };
   const p = campaign.rosters[progress.side].find((x) => x.id === id);
   if (!p || !Object.hasOwn(MATE_TRACKS, track)) return { reason: 'unknown' };
-  const t = MATE_TRACKS[track], level = mateLevel(p, track, shipStats(progress).perks.mates);
-  if (level >= t.max) return { reason: 'max' };
-  const price = track === 'training' ? TRAIN_PRICE[TIERS[level - 1]] * (TIER_XP[TIERS[level]] - p.xp) : MATE_PRICE * t.prices[level - MIN_LEVEL];
-  return { price, level, next: level + 1 };
+  const t = MATE_TRACKS[track], perks = shipStats(progress).perks, level = mateLevel(p, track, perks.mates);
+  if (level >= t.max || (track === 'medic' && !medicShortens(level, perks.recovery))) return { reason: 'max' };
+  if (track === 'training') return { price: TRAIN_PRICE[TIERS[level - 1]], level, next: level + 1 };
+  return { price: MATE_PRICE * (t.prices[level - MIN_LEVEL] + moduleUnlock(p, track, level + 1, perks.mates)), level, next: level + 1 };
 }
 
 /**

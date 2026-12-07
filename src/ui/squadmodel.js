@@ -3,7 +3,7 @@
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { SHIPS, shipStats } from '../sim/progress.js';
 import { MEDIC_STEP, SEAT_STEP, TIERS, fullName, tierOf, upgradesOf } from '../sim/pilots.js';
-import { ARMOUR_STEP, MATE_HABITS, MATE_TRACKS, flownTier, mateArmour, mateKit, mateLevel, mateQuote, mateShip, squadronFor } from '../sim/squadron.js';
+import { ARMOUR_STEP, MATE_HABITS, MATE_LEVEL, MATE_TRACKS, flownTier, mateArmour, mateKit, mateLevel, mateQuote, mateShip, squadronFor } from '../sim/squadron.js';
 import { CARRY_VETERANS } from '../sim/campaign.js';
 
 const times = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -46,8 +46,8 @@ const SHORT = Object.freeze({ kit: 'kit', armour: 'armour', seat: 'seat', medic:
 function boughtOf(p, floor) {
   const u = upgradesOf(p);
   return Object.keys(SHORT).map((track) => {
-    const level = mateLevel(p, track, floor);
-    return level > 1 && u[track] === level ? `${SHORT[track]} ${level}` : null;
+    const level = mateLevel(p, track, floor), own = track === 'kit' ? MATE_LEVEL[flownTier(tierOf(p.xp), floor)] : 1;
+    return u[track] > own && u[track] === level ? `${SHORT[track]} ${level}` : null; // a kit their tier gives anyway is not shown
   }).filter(Boolean);
 }
 /** A pilot's row line: their name, tier and the upgrades bought them that they fly: `Anwen Soll · rookie · kit 4 · armour 2`. */
@@ -66,9 +66,16 @@ function effectAt(track, level) {
   return '';
 }
 
-/** Why a track at its most has nothing to buy, where it is not plain (a kit or training their tier has filled). */
-function whyNone(p, track, level, floor) {
-  if (track === 'training') return level >= TIERS.length ? 'A veteran: nothing left to train.' : null;
+/**
+ * Why a track has nothing to buy, or less than its blurb says, where it is not plain: a kit or training their tier has
+ * filled, a field medic your rank's recovery has, training under a Grand Marshal (their record, not their flight).
+ */
+function whyNone(p, track, level, floor, q) {
+  if (track === 'training') {
+    if (level >= TIERS.length) return 'A veteran: nothing left to train.';
+    return floor === 'veteran' ? 'Your mates arrive as veterans; training counts on their record (the veterans a new front keeps).' : null;
+  }
+  if (track === 'medic') return q.reason === 'max' && level < MATE_TRACKS.medic.max ? 'Every recovery is a run already.' : null;
   if (track !== 'kit' || level < MAX_LEVEL || upgradesOf(p).kit >= MAX_LEVEL) return null;
   return flownTier(tierOf(p.xp), floor) === tierOf(p.xp) ? 'A veteran flies a level 5 kit.' : 'Your mates arrive as veterans, their kit at level 5.';
 }
@@ -94,7 +101,7 @@ export function mateUpgrades(progress, id, midRun = false) {
     const now = `${t.name} for ${p.callsign}: level ${level} of ${t.max}${effectAt(track, level)}`;
     const next = track === 'training' ? `training to ${TIERS[level]}` : `level ${level + 1}`;
     return {
-      track, name: t.name, blurb: t.blurb, level, max: t.max, label, why: whyNone(p, track, level, floor),
+      track, name: t.name, blurb: t.blurb, level, max: t.max, label, why: whyNone(p, track, level, floor, q),
       action: q.reason || midRun ? null : 'mate-buy', affordable: !q.reason && progress.credits >= q.price,
       spoken: q.reason ? `${now}, the most` : `${now}; ${next} costs ${q.price} credits${midRun ? ', between runs' : ''}`,
     };
@@ -123,7 +130,7 @@ export function mateLines(progress, p) {
   const items = [kit.primary, ...kit.secondaries, kit.module, kit.shield].filter(Boolean).map((id) => ITEMS[id].name);
   return [
     ['With your wing', `${cap(tier)} in a ${SHIPS[mateShip(p)].name}`],
-    ['Wing kit', `${items.join(', ')} · ${kit.level > kit.arms ? `shield and module level ${kit.level}, guns level ${kit.arms}` : `level ${kit.level}`}`],
+    ['Wing kit', `${items.join(', ')} · ${kit.level > kit.arms ? `shield level ${kit.level}, guns and module level ${kit.arms}` : `level ${kit.level}`}`],
     ...(u.armour > 1 ? [['Armour', `Level ${u.armour} · +${Math.round(ARMOUR_STEP * (u.armour - 1) * 100)}% hull and shield`]] : []),
     ...(u.seat > 1 ? [['Ejection seat', `Level ${u.seat} · +${Math.round(SEAT_STEP * (u.seat - 1) * 100)}% odds to live through being shot down`]] : []),
     ...(u.medic > 1 ? [['Field medic', `Level ${u.medic} · ${times(MEDIC_STEP * (u.medic - 1), 'run')} less recovering`]] : []),

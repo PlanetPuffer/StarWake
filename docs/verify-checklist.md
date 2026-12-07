@@ -200,15 +200,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         as one place to tend your squadron, and is the pick toggle clear?
   - [ ] The detail's Upgrades: five rows (Training, Wing kit, Armour, Ejection seat, Field medic), each with its pips
         (Training's three, the tiers; the Field medic's three), what it does and its button. Is the list easy to read,
-        and is it clear that only Training makes a mate hit harder?
+        and is it clear that Training is the one that makes a mate hit harder?
   - [ ] Buy a rookie a Wing kit level, an Armour level, an Ejection seat level and a Field medic level (credits from a
         few runs, or a save with credits): the price is taken, the pips fill, the row's line says
         `kit 2 · armour 2 · seat 2 · medic 2`, the dossier gains its Armour, Ejection seat and Field medic lines and its
-        Wing kit line says the shield's level and the guns', and the focus stays on the button, also on the last level
+        Wing kit line says the shield's level and the guns' and module's, and the focus stays on the button, also on the last level
         (it turns to Max) and when the credits run out. A veteran's Wing kit says Max ("A veteran flies a level 5
         kit."), and so does every mate's of a Grand Marshal. Mid-run (the pause screen's dock) the buttons say Between
         runs.
-  - [ ] Train a rookie (Train 1,300 for a fresh one): they are a regular on the row, the roster and the dossier, flying
+  - [ ] Train a rookie (Train 1250): they are a regular on the row, the roster and the dossier, flying
         a regular's kit; train again to a veteran; a veteran's Training says Max ("A veteran: nothing left to train.").
   - [ ] Fly a squadron sector with an upgraded mate (Y to cycle to one): they warp in tougher (their hull bar holds
         longer under fire). Over a few runs, a mate with an ejection seat and a field medic comes back more often and

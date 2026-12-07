@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newWar, nextCampaign } from '../src/sim/campaign.js';
 import { MEDIC_STEP, NO_UPGRADES, SEAT_STEP, SURVIVE, TIER_XP, UPGRADE_MAX, mergePilot, settlePilots, tierOf, upgradesOf } from '../src/sim/pilots.js';
-import { ARMOUR_STEP, MATE_LEVEL, MATE_PRICE, MATE_TRACKS, ROOKIE_MODULE_AT, TRAIN_PRICE, buyMate, mateArmour, mateKit, mateLevel, mateQuote, squadronFor } from '../src/sim/squadron.js';
-import { MAX_LEVEL, MIN_LEVEL } from '../src/sim/arsenal.js';
+import { ARMOUR_STEP, MATE_LEVEL, MATE_PRICE, MATE_TRACKS, ROOKIE_MODULE_AT, TRAIN_PRICE, buyMate, mateArmour, medicShortens, mateKit, mateLevel, mateQuote, squadronFor } from '../src/sim/squadron.js';
+import { MAX_LEVEL, MIN_LEVEL, statsFor } from '../src/sim/arsenal.js';
 import { PRICES, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { NO_PERKS, RANKS, rankPerks } from '../src/sim/ranks.js';
 import { createRng } from '../src/core/rng.js';
@@ -205,32 +205,59 @@ test("the waves are sized by the veterans flying, by tier: nothing bought a mate
   const [kitted] = sim.wing.filter((w) => w.pilot), [bare] = plain.wing.filter((w) => w.pilot);
   assert.deepEqual(kitted.kit.secondaries.map((x) => x.level), bare.kit.secondaries.map((x) => x.level), "the arms at the tier's level");
   assert.equal(kitted.kit.module?.stats !== undefined, true, 'a module bought');
+  for (const tier of ['regular', 'veteran']) {
+    const [a] = flown(as(tier, 5, 1), 3).wing.filter((w) => w.pilot), [b] = flown(as(tier, MATE_LEVEL[tier], 1), 3).wing.filter((w) => w.pilot);
+    assert.deepEqual(a.kit.module?.stats, b.kit.module?.stats, `${tier}: the module at the tier's level`);
+    assert.deepEqual(a.kit.secondaries.map((x) => x.stats), b.kit.secondaries.map((x) => x.stats), `${tier}: the secondary too`);
+    assert.equal(a.kit.shieldStats?.novaDamage, b.kit.shieldStats?.novaDamage, `${tier}: and a nova's blast`);
+    if (tier === 'regular') assert.ok(a.dmg.shieldMax > b.dmg.shieldMax, 'the shield stronger');
+  }
+  const nova = Array.from({ length: 64 }, (_, seed) => seed).find((seed) => mateKit(seed, 'regular').shield === 'nova');
+  const novaOf = (bought) => flown(base.map((m) => ({ ...m, tier: 'regular', kit: mateKit(nova, 'regular', bought), armour: 1 })), 3).wing.find((w) => w.pilot).kit.shieldStats;
+  assert.equal(novaOf(5).novaDamage, novaOf(MATE_LEVEL.regular).novaDamage, "a nova shield's blast at the tier's level, whatever is bought");
+  assert.equal(novaOf(5).novaDamage, statsFor('nova', MATE_LEVEL.regular).novaDamage);
+  assert.ok(novaOf(5).capacity > novaOf(MATE_LEVEL.regular).capacity, 'its capacity at the level bought');
 });
 
-test('training: experience to the next tier, priced by the experience lacked, dearer than the promotion on your own ship', () => {
+test('training: experience to the next tier, priced as the promotion, dearer than it on your own ship', () => {
   // A promotion on your own ship: a rookie's to a regular two kit levels and two Hull levels; a regular's to a veteran
   // two kit levels and more than your Hull track's whole (twice the hull).
   const own = { rookie: PRICES.level[0] + PRICES.level[1] + PRICES.track[0] + PRICES.track[1], regular: PRICES.level[2] + PRICES.level[3] + PRICES.track.reduce((a, b) => a + b, 0) };
-  assert.ok(TRAIN_PRICE.rookie * TIER_XP.regular >= MATE_PRICE * own.rookie, 'a fresh rookie to a regular: at least half again');
-  assert.ok(TRAIN_PRICE.regular * (TIER_XP.veteran - TIER_XP.regular) >= MATE_PRICE * own.regular, 'a fresh regular to a veteran: at least half again');
+  for (const tier of ['rookie', 'regular']) assert.ok(TRAIN_PRICE[tier] >= MATE_PRICE * own[tier], `${tier}: at least half again`);
   const progress = flying({ credits: 20000 });
   const rookie = byTier(progress, 'rookie');
   assert.equal(mateLevel(rookie, 'training'), 1);
-  assert.deepEqual(mateQuote(progress, rookie.id, 'training'), { price: TRAIN_PRICE.rookie * (TIER_XP.regular - rookie.xp), level: 1, next: 2 });
+  assert.deepEqual(mateQuote(progress, rookie.id, 'training'), { price: TRAIN_PRICE.rookie, level: 1, next: 2 });
   const r = buyMate(progress, rookie.id, 'training');
   const trained = roster(r.progress).find((p) => p.id === rookie.id);
   assert.equal(trained.xp, TIER_XP.regular);
   assert.equal(tierOf(trained.xp), 'regular');
   assert.equal(trained.upgrades, undefined, 'experience, not an upgrade');
-  assert.equal(r.progress.credits, 20000 - TRAIN_PRICE.rookie * (TIER_XP.regular - rookie.xp));
-  assert.deepEqual(mateQuote(r.progress, rookie.id, 'training'), { price: TRAIN_PRICE.regular * (TIER_XP.veteran - TIER_XP.regular), level: 2, next: 3 });
+  assert.equal(r.progress.credits, 20000 - TRAIN_PRICE.rookie);
+  assert.deepEqual(mateQuote(r.progress, rookie.id, 'training'), { price: TRAIN_PRICE.regular, level: 2, next: 3 });
   const r2 = buyMate(r.progress, rookie.id, 'training');
   assert.equal(tierOf(roster(r2.progress).find((p) => p.id === rookie.id).xp), 'veteran');
   assert.deepEqual(mateQuote(r2.progress, rookie.id, 'training'), { reason: 'max' }, 'never past a veteran');
   const near = { ...progress, war: { ...progress.war, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, compact: roster(progress).map((p) => (p.id === rookie.id ? { ...p, xp: TIER_XP.regular - 1 } : p)) } } } };
-  assert.equal(mateQuote(near, rookie.id, 'training').price, TRAIN_PRICE.rookie, 'one point short: one point to pay');
+  assert.equal(mateQuote(near, rookie.id, 'training').price, TRAIN_PRICE.rookie, 'a point short pays the promotion: it is worth the same');
   assert.equal(mateQuote(flying({ rank: 10 }), rookie.id, 'training').level, 1, "a Grand Marshal's mates fly as veterans, but their record trains");
   assert.deepEqual(buyMate({ ...progress, credits: 10 }, rookie.id, 'training'), { ok: false, reason: 'credits' });
+});
+
+test("a rookie's kit level that brings their module costs its unlock too; a field medic that can shorten nothing more is at its most", () => {
+  const progress = flying();
+  const rookie = byTier(progress, 'rookie'), regular = byTier(progress, 'regular');
+  const at2 = withUpgrades(progress, rookie.id, { kit: 2 });
+  const module = mateKit(rookie.seed, 'rookie', ROOKIE_MODULE_AT).module;
+  assert.deepEqual(mateQuote(at2, rookie.id, 'kit'), { price: MATE_PRICE * (PRICES.level[1] + PRICES.unlock[module]), level: 2, next: 3 });
+  assert.equal(mateQuote(withUpgrades(progress, rookie.id, { kit: 3 }), rookie.id, 'kit').price, MATE_PRICE * PRICES.level[2], 'the next plain');
+  assert.equal(mateQuote(progress, regular.id, 'kit').price, MATE_PRICE * PRICES.level[2], "a regular's has its module");
+  assert.ok(medicShortens(1, 0) && medicShortens(2, 0) && !medicShortens(3, 0), 'with no perk: two levels to buy');
+  const perked = Object.keys(RANKS).map(Number).find((r) => rankPerks(r).recovery > 0);
+  assert.ok(perked !== undefined, 'a rank takes a run off recovery');
+  const ranked = flying({ rank: perked });
+  assert.equal(mateQuote(ranked, rookie.id, 'medic').price, MATE_PRICE * PRICES.track[0]);
+  assert.deepEqual(mateQuote(withUpgrades(ranked, rookie.id, { medic: 2 }), rookie.id, 'medic'), { reason: 'max' }, 'your rank and one level: every recovery a run');
 });
 
 test('the ejection seat: better odds of living through being downed, for your side alone; the field medic: fewer runs out', () => {

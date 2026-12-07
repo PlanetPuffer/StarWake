@@ -17,6 +17,7 @@ import { advanceRun, createRun, endRun, planWaves, routeCards, sectorOptions } f
 import { seatPilots } from '../src/sim/seating.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { LINE_END, LOSS_PAY, WIN_PAY, castFor, lineFor } from '../src/sim/campaign.js';
+import { TIER_XP, UPGRADE_MAX } from '../src/sim/pilots.js';
 import { runCredits } from './economykit.js';
 
 // A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
@@ -73,12 +74,13 @@ function fly(progress, rng, reach, play) {
 }
 
 /**
- * Campaign `seed` flown to its end (at most `cap` runs) by `play`: `{ runs, won, moves, names }`, `moves` each run's
- * `[line before, line after]` from the Compact's view, `names` the named pilots each run met.
+ * Campaign `seed` flown to its end (at most `cap` runs) by `play`, its progress first passed through `invest`: `{ runs,
+ * won, moves, names }`, `moves` each run's `[line before, line after]` from the Compact's view, `names` the named pilots
+ * each run met.
  */
-function campaign(seed, play, cap = 40) {
+function campaign(seed, play, cap = 40, invest = (p) => p) {
   const rng = createRng(seed).fork('war pace');
-  let progress = { ...startingProgress(seed), side: 'compact' };
+  let progress = invest({ ...startingProgress(seed), side: 'compact' });
   const moves = [], names = [];
   for (let n = 1; n <= cap; n++) {
     const r = fly(progress, rng, rng.int(...play.reach), play);
@@ -147,4 +149,21 @@ test("a won campaign pays about half an ordinary run's credits and two runs' sta
   assert.equal(LOSS_PAY.credits, WIN_PAY.credits / 5);
   assert.ok(WIN_PAY.standing >= 2 * 12 && WIN_PAY.standing <= 2.5 * 12);
   assert.equal(LOSS_PAY.standing, WIN_PAY.standing / 5);
+});
+
+// Squadron upgrades (docs/superpowers/specs/2026-12-07-squadron-upgrades-design.md): your side's pilots push the line by
+// tier, and the ejection seat and field medic keep more of them active. Past what credits can buy (every pilot of your
+// side trained to a veteran, with the most seat and medic, from the first run, the replacements bare), the war still
+// takes at least four runs and six on the mean.
+test('a roster with everything bought from the first run still takes at least four runs, six on the mean', (t) => {
+  const most = { kit: 1, armour: 1, seat: UPGRADE_MAX.seat, medic: UPGRADE_MAX.medic };
+  const invest = (p) => {
+    const c = p.war.campaign, up = (q) => ({ ...q, xp: Math.max(q.xp, TIER_XP.veteran), upgrades: most });
+    return { ...p, war: { ...p.war, campaign: { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map(up) } } } };
+  };
+  const runs = Array.from({ length: CAMPAIGNS }, (_, seed) => campaign(seed, ORDINARY, 40, invest).runs).sort((a, b) => a - b);
+  const mean = runs.reduce((a, b) => a + b, 0) / runs.length;
+  t.diagnostic(`runs to resolve: mean ${mean.toFixed(2)}, median ${runs[Math.floor(runs.length / 2)]}, least ${runs[0]}`);
+  assert.ok(runs[0] >= 4, `the quickest took ${runs[0]}`);
+  assert.ok(mean >= 6, `mean ${mean}`);
 });

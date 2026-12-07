@@ -1537,6 +1537,10 @@ it), and add new deferred findings here in the PR that defers them.
   a course a run per pilot would be the cap.
 - **No refund or respec.** Credits in a pilot left behind at a new front (past the three veterans carried), or in a
   pilot of the side you left, are not given back. Kept as the stakes.
-- **Not in the harness: armour, the ejection seat, the field medic.** Armour measured ×1.00 on the damage the wing
-  lands; the seat and the medic act only when the campaign settles a run. If a mate's death or recovery ever feeds the
-  war's pace measure (tests/warpace.test.js measures fresh rosters), measure them in.
+- **Not in the squadron bands: armour, the ejection seat, the field medic.** Armour measured ×1.00 on the damage the
+  wing lands; the seat and the medic act only when the campaign settles a run. They, and training, do move the war's
+  pace (your side's active pilots push the line by tier, campaign.js `pilotReasons`): tests/warpace.test.js holds a
+  roster with everything bought from the first run at a mean of 6.09 runs (floor 6), the quickest 4 (floor 4). If
+  the push or the prices change, that test is the one to watch.
+- **Not this PR's (seen in the review): the Squadron page's note says your mates fly in fleet battles.** A fleet
+  battle's mix brings no wing (`BATTLE_MIX.wing` 0), so none do; the note is the picker's from PR 3.
