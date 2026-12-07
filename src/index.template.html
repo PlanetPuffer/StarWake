@@ -652,6 +652,22 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .rank-perk.coming { font-style: italic; opacity: 0.7; }
 .rank-unlocks { color: var(--hull); }
 .dock-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }
+
+/* Loadout: the ship (its sheet, blueprint and consumable kinds) beside the chosen slot's choices, which stay in view
+   (see dock.js drawLoadout and drawSlot). */
+.loadout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 32%); gap: 20px; align-items: start; }
+.loadout-side { position: sticky; top: 0; max-height: calc(min(860px, 100vh - 32px) - 170px); overflow-y: auto; padding-right: 2px; }
+.choices { display: grid; gap: 6px; }
+.choice { display: grid; gap: 4px; align-content: start; padding: 10px 12px; text-align: left; letter-spacing: normal; text-transform: none; color: var(--ink); background: none; border: 1px solid var(--accent-dim); }
+.choice:hover { background: var(--accent-wash); border-color: var(--accent); }
+.choice[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.choice:disabled { opacity: 0.5; cursor: not-allowed; }
+.choice-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.choice-fitted { font: 600 10px var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.choice .dock-stats { grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin-top: 6px; }
+.choice .dock-stats dt { font-size: 9px; align-self: center; }
+.choice .dock-stats dd { margin: 0; font-size: 12px; }
+.loadout-shop { width: 100%; margin-top: 10px; padding: 8px 12px; font-size: 11px; }
 .dock-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dock-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
 
@@ -744,6 +760,8 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .dock-head h2 { display: none; }
   .dock-body { padding: 4px 16px 16px; }
   .dock-blueprint { --pin-col: 104px; height: clamp(260px, 52vh, 420px); }
+  .loadout { grid-template-columns: minmax(0, 1fr); }
+  .loadout-side { position: static; max-height: none; overflow: visible; }
   .dock-pin { padding: 5px 7px; }
   .pin-title { display: none; } /* the name alone: a phone has no keys to name */
   .pin-name { font-size: 11px; }

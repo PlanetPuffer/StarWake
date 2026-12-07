@@ -28,7 +28,7 @@ import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
-import { SLOTTED, consumableSlots, loadoutRows, pickLoadout } from './loadout.js';
+import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterPageTabs, focusKey, foundLine, paneCaption,
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
@@ -565,33 +565,50 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /** The chosen slot: a card per owned item (one already in another open slot of the group is disabled), and the numbers of the one picked. */
-  function drawSlot(row) {
+  /** The Shop category that sells what fits `group` (see hangar.js shopCategories). */
+  const SHOP_FOR = { primary: 'weapons', secondary: 'weapons', shield: 'defence', module: 'defence', ability: 'side', consumable: 'consumables' };
+
+  /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
+  function drawShopLink(parent, group) {
+    if (midRun) return; // the Shop is closed mid-run
+    button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
+  }
+
+  /**
+   * The chosen slot `row`, in the side column: a choice per item you own that fits it, each with its level, what it is
+   * (or the slot it is in already, disabled), its matchup and its numbers on your ship, the fitted one marked; Empty
+   * where the slot may be; and the way to the Shop.
+   */
+  function drawSlot(parent, row) {
     const { group, slot } = row;
     const g = SLOT_GROUPS[group];
     const [list, count] = SLOTTED[group] ?? [];
     const others = list ? draft[list].slice(0, draft[count]) : [];
-    const sectionEl = el('section', 'dock-section', body);
+    const sectionEl = el('section', 'dock-section', parent);
     el('h3', null, sectionEl, g.title(slot));
-    const grid = el('div', 'dock-cards', sectionEl);
+    const listEl = el('div', 'choices', sectionEl);
+    const ship = shipStats(progress, flown);
     for (const id of ownedIds(progress, group)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
-      const card = button(grid, 'card', '', { act: 'pick', group, slot: String(slot), id }, { pressed: row.id === id, disabled: elsewhere >= 0 });
-      el('span', 'card-name', card, ITEMS[id].name);
-      el('span', 'card-level', card, `Level ${progress.items[id]}`);
-      el('span', 'card-blurb', card, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
+      const fitted = row.id === id;
+      const choice = button(listEl, 'choice', '', { act: 'pick', group, slot: String(slot), id }, { pressed: fitted, disabled: elsewhere >= 0 });
+      const top = el('span', 'choice-top', choice);
+      el('span', 'card-name', top, ITEMS[id].name);
+      el('span', fitted ? 'choice-fitted' : 'card-level', top, fitted ? 'Fitted' : `Level ${progress.items[id]}`);
+      el('span', 'card-blurb', choice, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
       const line = matchupLine(kindOf(id));
-      if (line) el('span', 'card-matchup', card, line);
+      if (line) el('span', 'card-matchup', choice, line);
+      const stats = el('dl', 'dock-stats', choice);
+      for (const [label, text] of itemRow(group, slot, { id, level: progress.items[id] }, tuning, ship).stats) {
+        el('dt', null, stats, label);
+        el('dd', null, stats, text);
+      }
     }
     if (g.emptyFrom !== undefined && slot >= g.emptyFrom) { // a slotted group's later slots, and the ability's
-      const empty = button(grid, 'card card-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
+      const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
       el('span', 'card-name', empty, 'Empty');
     }
-    if (!row.id) return;
-    const stats = el('dl', 'dock-stats', sectionEl);
-    for (const [label, text] of row.stats) {
-      el('dt', null, stats, label);
-      el('dd', null, stats, text);
-    }
+    drawShopLink(sectionEl, group);
   }
 
   /** A layer-by-layer list of what each kind of damage does to it: green for strong, red for weak. */
@@ -758,8 +775,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   const kindsOpen = () => !midRun || aboard;
 
   /** The Consumables row under the blueprint: a button per kind slot, which from the pause screen only shows what the run carries. */
-  function drawKinds(kinds) {
-    const sectionEl = el('section', 'dock-section', body);
+  function drawKinds(parent, kinds) {
+    const sectionEl = el('section', 'dock-section consumable-kinds', parent);
     const title = aboard ? 'Consumables · a kind put in comes aboard empty: Rearm restocks it'
       : midRun ? 'Consumables · carried this run' : `Consumables · ${keyText('useConsumable')} uses, ${keyText('nextConsumable')} switches`;
     el('h3', null, sectionEl, title);
@@ -773,19 +790,21 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /** The chosen kind slot: a card per consumable with how many you hold (one in another kind slot is disabled), and Empty. */
-  function drawKind(kind) {
-    const sectionEl = el('section', 'dock-section', body);
+  function drawKind(parent, kind) {
+    const sectionEl = el('section', 'dock-section', parent);
     el('h3', null, sectionEl, `Consumable ${kind.slot + 1}`);
-    const grid = el('div', 'dock-cards', sectionEl);
+    const listEl = el('div', 'choices', sectionEl);
     for (const id of CONSUMABLE_IDS) {
       const elsewhere = draft.consumables.findIndex((c, i) => i !== kind.slot && c === id);
-      const card = button(grid, 'card', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
-      el('span', 'card-name', card, ITEMS[id].name);
-      el('span', 'card-level', card, `Held: ${progress.stock[id] ?? 0}`);
+      const card = button(listEl, 'choice', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
+      const top = el('span', 'choice-top', card);
+      el('span', 'card-name', top, ITEMS[id].name);
+      el('span', 'card-level', top, `Held: ${progress.stock[id] ?? 0}`);
       el('span', 'card-blurb', card, elsewhere >= 0 ? `In consumable ${elsewhere + 1}` : ITEMS[id].blurb);
     }
-    const empty = button(grid, 'card card-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });
+    const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });
     el('span', 'card-name', empty, 'Empty');
+    drawShopLink(sectionEl, 'consumable');
   }
 
   function drawLoadout() {
@@ -796,13 +815,16 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       ? kindsOpen() && selected.index < kinds.length
       : rows.some((r) => r.group === selected.group && r.slot === selected.index);
     if (!valid) selected = { group: 'primary', index: 0 };
-    el('p', 'dock-note', body, aboard
+    const lay = el('div', 'loadout', body);
+    const mainCol = el('div', 'loadout-main', lay); // the ship: its sheet, its blueprint, its consumable kinds
+    const sideCol = el('div', 'loadout-side', lay); // the chosen slot's choices, beside it
+    el('p', 'dock-note', mainCol, aboard
       ? 'Pick a slot on your ship to refit it, for free, at once: the items you own. What you fit comes aboard empty, and Rearm fills it. A refit is for this run only.'
       : midRun
         ? 'Pick a slot on your ship to change what is in it. Changes are for this run only, and apply at the next sector or when you land.'
         : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
-    drawSheet(el('div', 'dock-band', body), shipSheet(progress, flown), true);
-    const blueprint = el('div', 'dock-blueprint', body);
+    drawSheet(el('div', 'dock-band', mainCol), shipSheet(progress, flown), true);
+    const blueprint = el('div', 'dock-blueprint', mainCol);
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
     if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
     pins = blueprintSlots(draft, look.plan, tuning, ship).map((s) => {
@@ -812,9 +834,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       el('span', 'pin-name', b, s.name);
       return { ...s, on, button: b };
     });
-    drawKinds(kinds);
-    if (selected.group === 'consumable') drawKind(kinds[selected.index]);
-    else drawSlot(rows.find((r) => r.group === selected.group && r.slot === selected.index));
+    drawKinds(mainCol, kinds);
+    if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
+    else drawSlot(sideCol, rows.find((r) => r.group === selected.group && r.slot === selected.index));
   }
 
   /** Pin the blueprint's labels where pinLayout puts them, with a lead line from each to its hardware. */
@@ -951,6 +973,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         switching = false;
         render();
         foot.querySelector('.dock-switch')?.focus();
+        break;
+      case 'shop-cat': // from the Loadout: the Shop, on the category that sells for the slot
+        tab = 'shop';
+        shopCat = d.cat;
+        shopPick = null;
+        render();
         break;
       case 'cat':
         shopCat = d.cat;
