@@ -32,7 +32,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
-import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide } from './sides.js';
+import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
@@ -1313,9 +1313,10 @@ export function createSim({
     cancelHolds,
     /**
      * A beacon's wing, as the beacon brings it but spending none and refused by nothing (tests): `elite` (true or false)
-     * in place of its roll, or a `kit` for an elite arrival to carry. Returns the wingmen that came.
+     * in place of its roll, or a `kit` for an elite arrival to carry; `ship` flies every wingman in that ship in place of
+     * its draw (the draws unchanged). Returns the wingmen that came.
      */
-    callWing: ({ elite = null, kit = null } = {}) => beaconWing(statsFor('beacon').duration, kit ? true : elite, kit),
+    callWing: ({ elite = null, kit = null, ship = null } = {}) => beaconWing(statsFor('beacon').duration, kit ? true : elite, kit, ship),
     /**
      * Your squadron comes into `count` places (see squadronArrival), anonymous wingmen filling those left unless
      * `anonymous` is false: the one call that brings it in, for a squadron sector and a fleet battle alike. Returns the
@@ -2698,11 +2699,11 @@ export function createSim({
 
   /**
    * The beacon's wing: BEACON_WING wingmen, or sometimes one elite in their place (see wingArrival; `elite` and `kit`
-   * stand in for its roll and its kit), and its timer starts (see stepBeacon). Returns the wingmen that came.
+   * stand in for its roll and its kit, `ship` for each one's ship draw), and its timer starts (see stepBeacon). Returns the wingmen that came.
    */
-  function beaconWing(duration, elite = null, kit = null) {
+  function beaconWing(duration, elite = null, kit = null, ship = null) {
     sim.beacon = { left: duration, warned: false };
-    return wingArrival(BEACON_WING, { beacon: true }, elite, kit);
+    return wingArrival(BEACON_WING, { beacon: true, ...(ship ? { ship } : {}) }, elite, kit);
   }
 
   /**
@@ -2760,7 +2761,7 @@ export function createSim({
 
   /**
    * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
-   * its hull grown at half the enemies' rate, its flight its ship's stock numbers (fixed as it arrives). An elite (a
+   * its hull grown at half the enemies' rate, its hull and shield in your side's refit (see sides.js wingRefit), its flight its ship's stock numbers (fixed as it arrives). An elite (a
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
    * hardware on its ship, and its kit armed. A squadron mate (a spec with a `pilot`, squadron.js squadronFor's) is
    * an elite flown by their named pilot: MATE_HULL of their tier in place of ELITE_WING_HULL, a personal marking on
@@ -2777,10 +2778,10 @@ export function createSim({
     const fused = sim.ship.side === 'bloom'; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = mate ? { ...worn, mark: markPaint(sim.ship.side) } : worn;
-    const shield = kit ? statsFor(kit.shield, kit.level) : null;
+    const shield = kit ? statsFor(kit.shield, kit.level) : null, refit = wingRefit(sim.ship.side); // your side's refit (none on the Bloom's: fused below)
     const dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1),
-      shield: shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1) * refit.hull,
+      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
       regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
     });
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried

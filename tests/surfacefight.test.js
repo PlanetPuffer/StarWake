@@ -92,9 +92,12 @@ test('no raider stalls on a surface: each keeps above its stall speed and none f
 });
 
 // Re-pinned by the creature expansion's PR 8 (desert seed 2 to 3): its seed drift sent a veilwing into a mesa wall. The
-// pull-up misses some sheer walls on main too (5 of 32 such fights lose a ship; see docs/backlog.md, PR 8).
+// pull-up missed some sheer walls (5 of 32 such fights, rocky and desert, seeds 1 to 8, nebula and wrecks, lost a ship;
+// see docs/backlog.md, PR 8) until it came to keep a way out (the wing fixes, ai.js mustEscape): none of the 32 lose one
+// now. The three that lost them on main are here too: rocky nebula 4 (a frigate), 8 (a gunboat) and wrecks 5 (two darts
+// and a leech).
 test('in a whole fight over rocky mountains or desert mesas, with the player hugging the ground, nothing flies into it', () => {
-  for (const [biome, seed, environment] of [['rocky', 1, 'wrecks'], ['desert', 3, 'nebula']]) {
+  for (const [biome, seed, environment] of [['rocky', 1, 'wrecks'], ['desert', 3, 'nebula'], ['rocky', 4, 'nebula'], ['rocky', 8, 'nebula'], ['rocky', 5, 'wrecks']]) {
     const sim = surfaceRun(biome, 7, seed, environment);
     sim.invincible = true;
     const lost = [];
@@ -110,7 +113,7 @@ test('in a whole fight over rocky mountains or desert mesas, with the player hug
         if (e.type === 'explode' && e.pos.y - sim.terrain.surfaceAt(e.pos.x, e.pos.z) < 6) lost.push(`${e.role} at ${sim.time.toFixed(1)} s`);
       }
     }
-    assert.deepEqual(lost, [], biome);
+    assert.deepEqual(lost, [], `${biome} ${environment} ${seed}`);
   }
 });
 

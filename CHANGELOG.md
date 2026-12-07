@@ -8,6 +8,10 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Your wingmen wear your side's refit.** Flying for the Compact your
+  wingmen (the beacon's, a front line's, your squadron and your capital's
+  allies) carry its +15% shield and −10% hull, for the Hegemony its +10%
+  hull, as your own ship does. The Bloom's wingmen stay fused as before.
 - **The dock, redesigned.** The Shop shows one category at a time from a
   rail (your side's gear, ships, upgrades, weapons, shields and modules,
   consumables), and only the side you fly for's gear and abilities; items
@@ -2327,6 +2331,13 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **Wingmen no longer fly into the ground.** Low over a planet's surface a
+  wingman flying your wing could dive after you into the ground, or into a
+  spire or canyon wall it was turning toward, before it pulled up. Every ship
+  flying over a surface, yours and the enemy's, now keeps a way out: it looks
+  ahead along the climb it could make, and climbs before that way out is
+  gone. Enemies diving at you over mountains and mesas crash far less often
+  too (none in 32 test fights that lost five ships before).
 - **Capital ships' hulls no longer flicker as you fly past them.** Parts of
   the Meridian's and the Bastion's hulls lay in the same plane as others, or
   too close over them for the depth buffer to tell which was in front, so they

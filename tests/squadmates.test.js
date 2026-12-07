@@ -14,6 +14,7 @@ import { statsFor } from '../src/sim/arsenal.js';
 import { difficulty } from '../src/sim/run.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
 import { MATE_HULL, squadronFor } from '../src/sim/squadron.js';
+import { wingRefit } from '../src/sim/sides.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { NO_PERKS, rankPerks } from '../src/sim/ranks.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
@@ -128,8 +129,9 @@ test("a mate flies their own ship in your side's paint with their marking, at th
     assert.equal(w.shipId, m.ship);
     assert.equal(w.look, m.look);
     assert.equal(w.side, 'compact');
-    assert.equal(w.dmg.hullMax, WING_HULL * wingGrowth(difficulty(5).hull) * MATE_HULL[m.tier], m.tier);
-    assert.equal(w.dmg.shieldMax, statsFor(m.kit.shield, m.kit.level).capacity * ELITE_WING_SHIELD);
+    // In the Compact's refit (sides.js wingRefit), as every wingman of your side (the wing fixes, 2026-12-07).
+    assert.equal(w.dmg.hullMax, WING_HULL * wingGrowth(difficulty(5).hull) * MATE_HULL[m.tier] * wingRefit('compact').hull, m.tier);
+    assert.equal(w.dmg.shieldMax, statsFor(m.kit.shield, m.kit.level).capacity * ELITE_WING_SHIELD * wingRefit('compact').shield);
     assert.deepEqual(w.kit.plan, m.kit);
     assert.ok(w.plan.parts.some((p) => p.material === 'mark'), 'their personal marking');
     assert.equal(w.palette.mark, markPaint('compact'));

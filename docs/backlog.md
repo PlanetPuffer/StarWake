@@ -159,13 +159,15 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Allies, part 2
 
-- A wingman escorting you over a surface can graze the ground when you dive at it (seeds 9, 13, 16 and 20 in the
+- ~~A wingman escorting you over a surface can graze the ground when you dive at it (seeds 9, 13, 16 and 20 in the
   wing clearance test's setup; 13 and 16 take hull damage). The cause is the flight AI, not the pull-up tuning: the
   wingman (top speed 60, never boosting, its nose outside `BOOST_CONE`) falls behind, climbs about 240 above you,
   then holds a near-vertical dive (nose −0.95) for about 6 s while the direction to its spot is shallow (−0.25);
   `steerToward` never pitches it out, so the pull-up comes too late. The escort spot's look-ahead, cut short by
   `timeToMeet`, adds to it. Its own change: the fix is in the shared steering, and it would move the pinned enemy
-  path tests. The test keeps seeds 4–7, which clear it.
+  path tests. The test keeps seeds 4–7, which clear it.~~
+  Fixed (2026-12-07, the wing fixes): the pull-up keeps a way out (`ai.js mustEscape`); the steady dive was its spot's,
+  not a steering fault. See the allies spec's Built, "The wing fixes".
 - Not checked in the browser: the elite tell (azure strobes and pulsing rim, the hot fins on an overdrive), and the
   azure mines and lance beam (the kit hardware, the doubled chevron, the kit line and the roster's kit line are).
 
@@ -316,7 +318,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Ships, part 2
 
-- A wingman's ground pull-up (`pullUp` in `ai.js`) misses steep rocky spires: escorting you 25 over a rocky surface,
+- ~~A wingman's ground pull-up (`pullUp` in `ai.js`) misses steep rocky spires: escorting you 25 over a rocky surface,
   wingmen dip under `LOW_CLEARANCE` on 6 of seeds 1 to 14, and some touch the ground, whichever of the six ships they
   fly (the Wayfarer included). It predicts a straight line along the velocity while the escort steering bends the
   path down, and reacts only once the predicted gap is under the clearance, too late to climb a spire. The clearance
@@ -324,7 +326,8 @@ it), and add new deferred findings here in the PR that defers them.
   runs seeds 6, 7, 10 and 11. The fix belongs in `pullUp`: check the path the steering will fly, or allow for the
   climb a ship can make in the time it has. The six-ship draw makes it show more often: seeds 1, 9, 12, 13 and 14
   dip with a Wayfarer-only or three-ship wing, and 2, 4, 5 and 8 join them with six (a Nightjar wing reaches under
-  the ground on 2 and 8).
+  the ground on 2 and 8).~~
+  Fixed (2026-12-07, the wing fixes): `tests/wingground.test.js` flies all six ships on seeds 1 to 20.
 - On a narrow window (820px or less) the Shop's sheet is the compact band: it drops the slot layout, the carry ("4
   kinds of 4"), the signature track line and the outlines to level 5, and hovering a track card lights nothing
   (`lightSheet` in `dock.js` looks only in the pane's sheet). Draw the full sheet's rows there, or light the band too.
@@ -339,8 +342,8 @@ it), and add new deferred findings here in the PR that defers them.
   `/ 1.25`, or its rule "lock-ons take 25% less time".
 - Perk behaviour built but untested: Ram plate halving the ground's knock, body contact and a rammer's blast;
   Fortress and Momentum on a leech's drain; the once-a-sector perks resetting at a new sector (it holds because
-  `advanceRun` clears `carry`); perks never reaching a wingman; Marksman and Knife fighter on ordnance and drone hits
-  (only a bolt is tested).
+  `advanceRun` clears `carry`); ~~perks never reaching a wingman~~ (tested 2026-12-07, `tests/wingperks.test.js`);
+  Marksman and Knife fighter on ordnance and drone hits (only a bolt is tested).
 - The Ironmaw's station-keeping (src/sim/ai.js `ironmaw`) repeats `hangOff` line for line (the ovarch and the prism share
   it); it keeps its own `d` for its rail's reach, so `hangOff` would want to hand that back. Found rebasing the Prism.
 
@@ -698,12 +701,14 @@ it), and add new deferred findings here in the PR that defers them.
 - A ridden NPC host boosts to shake its leech (world step); a role whose boost is empty cannot, and waits to be shot
   off. Flares are your side's only cure for one on a rival: your wing does not shoot a leech off another ship.
 - The latch events carry `you` but not the host's id; the rider PR may want the host for its own HUD.
-- **Pre-existing, found here: the surface pull-up (ai.js `pullUp`) misses some sheer mesa and mountain walls.** Over
+- ~~**Pre-existing, found here: the surface pull-up (ai.js `pullUp`) misses some sheer mesa and mountain walls.** Over
   32 whole fights (desert and rocky, seeds 1–8, nebula and wrecks, sector 7, the player hugging the ground) main loses
   5 ships to the ground (darts, shielders, a strafer, a frigate) and this branch 6 (a veilwing among them): a flier
   diving at a low player meets a wall too steep to turn from in its 2 s look-ahead. tests/surfacefight.test.js pins two
   of those fights; this PR's seed drift sent a veilwing into a mesa in desert seed 2, so that case was re-pinned to
-  seed 3 (clean on both). The fix belongs in the pull-up (look further ahead for walls, or climb sooner when diving).
+  seed 3 (clean on both). The fix belongs in the pull-up (look further ahead for walls, or climb sooner when diving).~~
+  Fixed (2026-12-07, the wing fixes): none of the 32 fights loses a ship to the ground now; `tests/surfacefight.test.js`
+  flies the three that did.
 - Adjacent cleanup: ai.js `visible` and `goalOf` each restate `preyShip`'s rule ("its side quarry, else you if it may
   come for you"); they could call it.
 - Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
@@ -735,7 +740,8 @@ it), and add new deferred findings here in the PR that defers them.
   whether a route's change of territory should count as a wall.
 - Unaligned, rival 1 is the Compact (SIDE_IDS order), so Compact space is the more common rival's (0.25, 0.40
   before sector 7) against the Hegemony's 0.15. The owner's call whether an unaligned pilot's rivals should be drawn.
-- The wingmen of a front line carry your class but not your refit's hull and shield edits (the wing system's stats).
+- ~~The wingmen of a front line carry your class but not your refit's hull and shield edits (the wing system's stats).~~
+  Fixed (2026-12-07, the wing fixes): every wingman of your side carries them (`sides.js wingRefit`); the Bloom's stays fused.
 - A raid is plain rogues only; an elite raid (two rings) and raids on a surface leg are not built.
 - A front line's field room (a ship more a wingman) holds on its surface leg too, so up to 8 + wing fliers may fly
   there; the harness measures only space waves. Measure the surface, or keep the room to space.
@@ -1469,3 +1475,16 @@ it), and add new deferred findings here in the PR that defers them.
   pay no one; the harness adds an ability's strike to your damage on the boss too, though what the Bloom brings never
   fights it (no band reads the boss's time); the parity rule passes any Bloom rung between ×1.0 and about ×1.06.
 
+## Wing fixes (2026-12-07)
+
+- The way out (`ai.js mustEscape`) costs about 0.13 ms a sim step in a whole surface fight (0.21 to 0.35 ms; each flier
+  near the ground flies about 28 steps ahead, a terrain sample each). If a surface fight's frame shows it, check each
+  flier every other step (a held escape between) or sample the terrain every other point of the climb.
+- Over a surface a wingman can hold its nose 0.6 rad or more off its wanted heading for up to 2.5 s (space: about a
+  second at most): `steerToward` banks at most about 40° while the atmosphere halves the yaw rate, so a turn there is
+  slow. And while the straight-line pull-up acts (low near its spot) it holds the wings level along its heading, so a
+  wingman low by you cannot turn toward a spot behind it until it has climbed. Neither hits the ground now; if play
+  shows a wing slow to follow your turns low down, bank harder in atmosphere (`steerTo`'s `ATMOSPHERE.bank`).
+- A ship knocked by a contact low over the ground (its grip at `KNOCK.grip`) can still fall into it: seen once in the
+  probe's 140 runs over the alien world (a Nightjar knocked 34 over it). The way out flies the knock as it is; no
+  pull-up saves a ship with no grip.

@@ -61,6 +61,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 - [ ] The side-choice screen on a fresh save, and switching sides in the Shop's Side section.
 - [ ] Your ship's and your wingmen's paint for each side; the refits feel different (Compact shield, Hegemony hull).
+- [ ] Your wingmen in your side's refit (Shift+B for a beacon wing): flying for the Compact their roster shield bars
+      outlast a plain wing's a little and their hull gives sooner; for the Hegemony their hull lasts longer.
+- [ ] A wing over a surface (L to drop to the planet, again for the next biome; rocky is the hardest, then Shift+B):
+      fly low, dive at the ground and run along a canyon or between spires. The wing should follow and climb out of
+      the ground's way, never scrape it; does a wingman's climb-out look abrupt or twitchy? Enemies diving at you
+      there should pull out too.
 - [ ] Each side's raider looks in play: Compact (ivory, blade wings, ring emitters), Hegemony (graphite, bronze,
       prongs), rogues (black and yellow, a sound symmetrical airframe with patched panels, a red bounty ring).
 - [ ] Rivals fighting each other and creatures in a border sector: does it read, and is it fair?

@@ -14,7 +14,7 @@
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
-import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
+import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
@@ -524,7 +524,14 @@ const LOOK_AHEAD = 2;          // …for the next this many seconds, checked at 
 const LOOK_SPACING = 8;        // ridge between two is missed);
 const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up (and out from the
                                // slope ahead) at the closest,
-const STALL_MARGIN = 1.3;      // and its throttle keeps it above this many times its stall speed
+const STALL_MARGIN = 1.3;      // and its throttle keeps it above this many times its stall speed.
+const ESCAPE_REACT = 0.3;      // Whatever its goal, it must keep a way out: flying its own course this long more, then
+const ESCAPE_TIME = 2.5;       // climbing out (see mustEscape) for this long, flown in steps of this in its own flight
+const ESCAPE_STEP = 0.1;       // model, it must keep this far over LOW_CLEARANCE above the surface (or come no lower
+const ESCAPE_MARGIN = 6;       // than it is now, less this), else it climbs out now:
+const ESCAPE_SINK = 0.5;
+const ESCAPE_CLIMB = (50 * Math.PI) / 180; // along its heading at this climb, or this one (for a wall), or out from
+const ESCAPE_STEEP = (80 * Math.PI) / 180; // the slope it would meet, whichever keeps the most over the surface
 const SKY_UP = new Vector3(0, 1, 0);
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 export const LEECH_MAX = 3;    // at most this many leeches latch onto one ship at once…
@@ -2831,27 +2838,121 @@ export function aiControls(ship, sim, dt) {
  * flight numbers `params`. So that a ship can still reach a `goal` low over the ground (`{ position, reach, floor }`,
  * or null: an enemy's from goalOf, a wingman's its fight or its spot), `clear` is CLEARANCE or the goal's own height
  * over the ground, whichever is lower, though never under the goal's floor, and a path that meets the goal ends there.
+ * Whatever its goal, it keeps a way out (see mustEscape): when it would have none, it climbs out now, its boost let go.
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false }) {
   const f = ship.flight, terrain = sim.terrain;
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
-  const steps = Math.max(1, Math.ceil((f.velocity.length() * ahead) / LOOK_SPACING));
-  let low = Infinity;
-  for (let k = 0; k <= steps; k++) {
-    _a.copy(f.velocity).multiplyScalar((k / steps) * ahead).add(f.position);
-    const gap = _a.y - terrain.surfaceAt(_a.x, _a.z) - ship.radius;
-    if (gap < low) { low = gap; _c.copy(_a); }
-  }
+  const low = pathLow(ship, terrain, ahead, _c);
   const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
   const throttle = floats ? c.throttle
     : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
+  // A ship farther over the ground, now and on its straight path, than it could fall in its escape's time is not checked.
+  const reach = f.velocity.length() * ESCAPE_TIME + LOW_CLEARANCE + ESCAPE_MARGIN;
+  if ((low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach)) && mustEscape(ship, sim, c, params, floats, throttle)) {
+    return { ...c, ...steerTo(f, _escDir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
+  }
   const close = Math.min(1, 1 - low / clear);
   if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };
   terrain.normalAt(_c.x, _c.z, _c).setY(0).add(SKY_UP); // up, and out from the slope it would hit
   forwardOf(f.quaternion, _b).addScaledVector(_c, CLIMB * close).normalize();
   return { ...c, ...steerTo(f, _b, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle };
+}
+
+/**
+ * The least gap over the surface on `ship`'s straight path along its velocity for the next `ahead` seconds (from where
+ * it is now), checked at points at most LOOK_SPACING apart; the lowest point goes in `out`.
+ */
+function pathLow(ship, terrain, ahead, out) {
+  const f = ship.flight, steps = Math.max(1, Math.ceil((f.velocity.length() * ahead) / LOOK_SPACING));
+  let low = Infinity;
+  for (let k = 0; k <= steps; k++) {
+    _a.copy(f.velocity).multiplyScalar((k / steps) * ahead).add(f.position);
+    const gap = _a.y - terrain.surfaceAt(_a.x, _a.z) - ship.radius;
+    if (gap < low) {
+      low = gap;
+      out.copy(_a);
+    }
+  }
+  return low;
+}
+
+const _escape = createFlightState();
+const _escDir = new Vector3();
+const _escWay = new Vector3();
+const _escTry = new Vector3();
+const _escAt = new Vector3();
+const _escC = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
+
+/**
+ * Whether `ship`, flying controls `c` (its `throttle` as the pull-up holds it), must climb out now to keep a way out
+ * (see pullUp), leaving the way it should climb in _escDir. Its way out is the path the pull-up's own steering flies
+ * (see escapeLow): a climb at ESCAPE_CLIMB along its heading (where its nose sweeps as it pitches up, so a ship diving
+ * straight down climbs out toward its back), wings levelled. Flown after ESCAPE_REACT more of `c`, the path the ship's
+ * steering is flying, that must keep ESCAPE_MARGIN over LOW_CLEARANCE, or come no lower than the ship flies now (one
+ * already that low on its goal's level flies on there). When it does not, the ship climbs now, by the best of that
+ * climb, a steeper one (ESCAPE_STEEP, for a wall) and one turned out from the slope it would meet: the one that keeps
+ * the most over the surface.
+ */
+function mustEscape(ship, sim, c, params, floats, throttle) {
+  const f = ship.flight, terrain = sim.terrain;
+  const now = f.position.y - terrain.surfaceAt(f.position.x, f.position.z) - ship.radius;
+  forwardOf(f.quaternion, _escWay);
+  upOf(f.quaternion, _escTry);
+  _escWay.addScaledVector(_escTry, -_escWay.y).setY(0); // the heading its nose sweeps toward as it pitches up
+  if (_escWay.lengthSq() < 1e-8) return false; // climbing straight up on its back: nowhere lower to go
+  _escWay.normalize();
+  const floor = Math.min(LOW_CLEARANCE + ESCAPE_MARGIN, now - ESCAPE_SINK);
+  climbAlong(_escWay, ESCAPE_CLIMB, _escDir);
+  if (escapeLow(ship, terrain, params, floats, throttle, _escDir, floor, c) >= floor) return false;
+  terrain.normalAt(_escAt.x, _escAt.z, _escAt).setY(0); // out from the slope where it would come too low
+  let best = -Infinity;
+  for (const [way, climb] of [[_escWay, ESCAPE_CLIMB], [_escWay, ESCAPE_STEEP], [_escAt, ESCAPE_CLIMB]]) {
+    if (way.lengthSq() < 1e-8) continue;
+    climbAlong(way.normalize(), climb, _escTry);
+    const low = escapeLow(ship, terrain, params, floats, throttle, _escTry, -Infinity);
+    if (low > best) {
+      best = low;
+      _escDir.copy(_escTry);
+    }
+  }
+  return true;
+}
+
+/** Into `out`, the way climbing at `climb` (radians) along level unit heading `way`. */
+const climbAlong = (way, climb, out) => out.copy(way).multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
+
+/**
+ * The least gap over the surface on `ship`'s path, in its own flight model (`stepFlight` for one that `floats`, else
+ * `stepAtmosphere`, with its flight numbers `params`), flying controls `hold` for ESCAPE_REACT (none: from now), then
+ * for `dir` (a fixed world direction, its wings levelled to the sky, its `throttle` held) for ESCAPE_TIME, never
+ * boosting, in steps of ESCAPE_STEP. It stops at the first point under `floor`, which it leaves in _escAt.
+ */
+function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = null) {
+  const f = ship.flight, e = _escape, fly = floats ? stepFlight : stepAtmosphere, wait = hold ? ESCAPE_REACT : 0;
+  e.position.copy(f.position);
+  e.velocity.copy(f.velocity);
+  e.quaternion.copy(f.quaternion);
+  e.spin.copy(f.spin);
+  Object.assign(e, { throttle: f.throttle, boost: f.boost, boosting: false, boostLatch: true, refillTimer: 0, knock: f.knock, knockMax: f.knockMax });
+  let low = Infinity;
+  for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
+    const steer = t <= wait + 1e-9 ? hold : steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank);
+    _escC.pitch = steer.pitch;
+    _escC.yaw = steer.yaw;
+    _escC.roll = steer.roll;
+    _escC.throttle = steer === hold ? hold.throttle : throttle;
+    fly(e, _escC, params, ESCAPE_STEP);
+    const gap = e.position.y - terrain.surfaceAt(e.position.x, e.position.z) - ship.radius;
+    if (gap < low) low = gap;
+    if (gap < floor) {
+      _escAt.copy(e.position);
+      return low;
+    }
+  }
+  return low;
 }
 
 /**
