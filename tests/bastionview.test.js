@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
-import { buildCapitalMesh, createCapitals, setDoors } from '../src/render/capital.js';
+import { DOOR_LIP, buildCapitalMesh, createCapitals, setDoors } from '../src/render/capital.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { DOOR_OPENING, openDoor } from '../src/sim/capitaldoors.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
@@ -123,7 +123,7 @@ test('in the view its doors swing open over DOOR_OPENING as the sim opens one, a
       run(sim, DT, () => controls(sim));
       capitals.sync(1, 'low', (time += DT));
       if (shut === null) continue;
-      const solid = cap.hull.solids.includes(cap.doors[0].solid), drawnOpen = Math.abs(upper() - shut - BASTION.doors[0].half[1]) < 1e-6;
+      const solid = cap.hull.solids.includes(cap.doors[0].solid), drawnOpen = Math.abs(upper() - shut - (BASTION.doors[0].half[1] - DOOR_LIP)) < 1e-6;
       assert.equal(solid, !drawnOpen, `at ${sim.time.toFixed(2)} s: its solid ${solid ? 'in' : 'out of'} the hull, drawn ${drawnOpen ? 'open' : 'not open'}`);
     }
   };
@@ -136,7 +136,7 @@ test('in the view its doors swing open over DOOR_OPENING as the sim opens one, a
   frame(DOOR_OPENING);
   const open = upper();
   assert.ok(half > shut && open > half, `swinging open: ${shut.toFixed(1)}, ${half.toFixed(1)}, ${open.toFixed(1)}`);
-  assert.ok(Math.abs(open - shut - BASTION.doors[0].half[1]) < 1e-6, 'fully open, slid its height into the deck');
+  assert.ok(Math.abs(open - shut - (BASTION.doors[0].half[1] - DOOR_LIP)) < 1e-6, 'fully open, slid its height into the deck (all but its lip)');
   for (let i = 0; i < 10 / DT && sim.capitals[0].doors[0].hold > 0; i++) frame(DT);
   frame(DOOR_OPENING + 0.1);
   assert.ok(Math.abs(upper() - shut) < 1e-6, 'shut again');

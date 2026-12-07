@@ -29,10 +29,20 @@ const CRIPPLED_LIGHTS = 0.2;         // a crippled capital's lights burn at this
 /** Seconds between its marker lamps' flashes. */
 export const CAPITAL_LAMP_PERIOD = 1.6;
 const LAMP_FLASH = 0.25;             // seconds a flash takes to fade
-const PLATE = { long: 22, wide: 14, seam: 0.6, proud: 0.5 }; // a hull plate's size, the seam either side, its rise
-const PANEL_LINE = { every: 4, half: 0.4, proud: 0.8 };      // a dark panel line at every fourth plate seam
-const WINDOW = { half: [0.8, 0.5], proud: 0.9, every: 4, lit: 0.72 }; // a window's half-sizes, rise, spacing, share lit
-const MARK = 1;                      // markings and stripes stand this proud of the hull
+// What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
+// tells apart at twice a capital's length, with the view's near plane (1800²/(0.5 · 2²⁴) ≈ 0.39, see renderer.js
+// VIEW_NEAR), so none of it flickers into what it covers out to about 2000 (see tests/capitaldepth.test.js): its far
+// end as you fly along it, a fleet battle's rival at its near flank. Further off a plate cannot be told from its face,
+// but is a few pixels across. Plates and panel lines (in the seams between plates, never over one) are
+// one layer up, windows two, markings three; a light laid on a face stands a layer over whatever is under it.
+const LAYER = 0.5;
+const PLATE = { long: 22, wide: 14, seam: 0.6, proud: LAYER }; // a hull plate's size, the seam either side, its rise
+const PANEL_LINE = { every: 4, half: 0.4, proud: LAYER };      // a dark panel line at every fourth plate seam
+const WINDOW = { half: [0.8, 0.5], proud: 2 * LAYER, every: 4, lit: 0.72 }; // a window's half-sizes, rise, spacing, share lit
+const MARK = 3 * LAYER;              // markings and stripes stand this proud of the hull
+/** How far short of its height a door's halves are drawn sliding open (see setDoors). */
+export const DOOR_LIP = 2 * LAYER;
+const MAST = 4.2;                    // a mast's height, its marker lamp (if it has one) on its tip
 const MOUNT_RISE = 1.6;              // a bigger mount (a terrace battery) stands no taller than this many point-defence mounts
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
@@ -115,10 +125,20 @@ function quadBatch() {
   };
 }
 
-/** The geometries a solid is drawn as, each painted (a main battery's barrels as three gun tubes in their box). */
+/** A spoke's drawn half-length along the ship: a layer short of its solid's, whose ends lie in the planes of the spine blocks' (seen on a broken one's sections). */
+const spokeEnd = (spec) => spec.half[2] - LAYER;
+
+/**
+ * The geometries a solid is drawn as, each painted (a main battery's barrels as three gun tubes in their box). The
+ * Meridian's core is drawn a layer short of its top, belly and ends: they lie in the planes of its decks', hub's and
+ * bulkheads' faces, drawn over it in the hull's colour (the core's is the bays' dark), and in the same plane the two
+ * would flicker into each other (on the whole ship, and on a broken one's sections).
+ */
 function solidPieces(spec, sides, colors) {
   const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
+  if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
+  if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
   if (spec.type === 'cylinder') return [seat(paint(tube(spec.radius, spec.half, sides), color), spec)];
   const { inner, outer, half } = spec;
@@ -130,13 +150,16 @@ function solidPieces(spec, sides, colors) {
   ].map((g) => seat(g, spec));
 }
 
-/** A main battery's barrels, in their box's own frame (its y up from the hull, its z along the aim): a mantlet and three tubes. */
+/**
+ * A main battery's barrels, in their box's own frame (its y up from the hull, its z along the aim): a mantlet and three
+ * tubes, each ending inside its muzzle (not flush with the muzzle's face, which would flicker into it).
+ */
 function barrelPieces(spec, sides, colors) {
-  const [hx, hy, hz] = spec.half, r = hy * 0.8, round = Math.max(8, sides >> 2), out = [];
+  const [hx, hy, hz] = spec.half, r = hy * 0.8, round = Math.max(8, sides >> 2), out = [], muzzle = 1.5;
   out.push(paint(block(hx + 1, hy + 1, 4), colors.gun).translate(0, 0, -hz + 4)); // the mantlet, at the housing
   for (const x of [-(hx - r), 0, hx - r]) {
-    out.push(paint(tube(r, hz, round), colors.gun).translate(x, 0, 0));
-    out.push(paint(tube(r * 1.25, 1.5, round), colors.trim).translate(x, 0, hz - 1.5)); // its muzzle
+    out.push(paint(tube(r, hz - muzzle, round), colors.gun).translate(x, 0, -muzzle));
+    out.push(paint(tube(r * 1.25, muzzle, round), colors.trim).translate(x, 0, hz - muzzle)); // its muzzle
   }
   return out.map((g) => seat(g, spec));
 }
@@ -249,7 +272,7 @@ function windows(plan, ship, batch, colors) {
 }
 
 /** A thin mast with a crossbar, `h` tall, standing at (x, y, z). */
-const mast = (out, colors, x, y, z, h) => out.push(paint(new THREE.CylinderGeometry(0.5, 0.5, h, 6), colors.trim).translate(x, y + h / 2, z), paint(block(2.5, 0.25, 0.25), colors.trim).translate(x, y + h * 0.7, z));
+const mast = (out, colors, x, y, z, h = MAST) => out.push(paint(new THREE.CylinderGeometry(0.5, 0.5, h, 6), colors.trim).translate(x, y + h / 2, z), paint(block(2.5, 0.25, 0.25), colors.trim).translate(x, y + h * 0.7, z));
 /** A small sensor dish on a stalk, standing at (x, y, z). */
 const dish = (out, colors, x, y, z) => out.push(paint(new THREE.CylinderGeometry(0.8, 0.8, 2, 6), colors.trim).translate(x, y + 1, z), paint(new THREE.ConeGeometry(4, 1.5, 12).rotateX(Math.PI), colors.hull).translate(x, y + 2.75, z));
 
@@ -267,13 +290,13 @@ function engineBands(plan, sides, colors, out) {
 /** Its engine mouths and their rims, and each bay's lamp along the top of its opening and its back wall's glow. */
 function engineAndBayLights(plan, sides, c, out) {
   for (const e of plan.engines) {
-    out.push(paint(new THREE.CircleGeometry(e.radius, sides), c.engine).translate(e.pos[0], e.pos[1], e.pos[2] + 0.2));
-    out.push(paint(new THREE.RingGeometry(e.radius, e.radius + 4, sides), c.stripe).translate(e.pos[0], e.pos[1], e.pos[2] + 0.3));
+    out.push(paint(new THREE.CircleGeometry(e.radius, sides), c.engine).translate(e.pos[0], e.pos[1], e.pos[2] + LAYER));
+    out.push(paint(new THREE.RingGeometry(e.radius, e.radius + 4, sides), c.stripe).translate(e.pos[0], e.pos[1], e.pos[2] + LAYER));
   }
   for (const b of plan.bays) {
     const [x, y, z] = b.center, [hx, hy, hz] = b.half, edge = x + b.open[0] * hx;
-    out.push(paint(block(0.5, 0.4, hz - 2), c.stripe).translate(edge - b.open[0] * 1, y + hy - 0.6, z)); // its lamp, along the top of the opening
-    out.push(paint(block(0.2, hy - 3, hz - 3), c.bayGlow).translate(x - b.open[0] * (hx - 0.3), y, z)); // its back wall's glow, dim at the far end of the slot
+    out.push(paint(block(0.5, 0.4, hz - 2), c.stripe).translate(edge - b.open[0] * (1 + LAYER), y + hy - 3 * LAYER - 0.4, z)); // its lamp, along the top of the opening, under its ceiling's plates and an open door's lip (inside a door shut)
+    out.push(paint(block(LAYER, hy - 3, hz - 3), c.bayGlow).translate(x - b.open[0] * (hx - LAYER), y, z)); // its back wall's glow, dim at the far end of the slot, over any plates
   }
 }
 
@@ -315,17 +338,17 @@ const MERIDIAN_DETAIL = {
   structure(plan, quality, sides, colors) {
     const out = [], high = quality === 'high';
     for (const r of plan.rings) {
-      if (high) for (let k = 0; k < 24; k++) out.push(paint(block(1.5, 1, r.half), colors.panel).translate(r.inner - 1.5, 0, 0).rotateZ(((k + 0.5) * Math.PI) / 12).translate(0, 0, r.z));
+      if (high) for (let k = 0; k < 24; k++) out.push(paint(block(1.5, 1, r.half - LAYER), colors.panel).translate(r.inner - 1.5, 0, 0).rotateZ(((k + 0.5) * Math.PI) / 12).translate(0, 0, r.z));
     }
     if (high) for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
-      for (let x = -s.half[0] + 11; x < s.half[0] - 5; x += 11) out.push(seat(paint(block(0.6, s.half[1] + 0.6, s.half[2] + 0.6), colors.panel).translate(x, 0, 0), s));
+      for (let x = -s.half[0] + 11; x < s.half[0] - 5; x += 11) out.push(seat(paint(block(0.6, s.half[1] + 2 * LAYER, spokeEnd(s) + 2 * LAYER), colors.panel).translate(x, 0, 0), s)); // over its strip lights
     }
     const engine = engineBands(plan, sides, colors, out), [cx, cy, cz] = engine.center, ey = engine.half[1];
     const bridge = plan.solids.find((s) => s.part === 'bridge'), prow = plan.solids.find((s) => s.part === 'prow');
     const roof = bridge.center[1] + bridge.half[1], nose = prow.center[2];
-    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z, 4.5);
+    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z);
     dish(out, colors, 0, roof, bridge.center[2] + 4);
-    for (const x of [-4, 4]) mast(out, colors, x, prow.radius, nose + 10, 4.5);
+    for (const x of [-4, 4]) mast(out, colors, x, prow.radius, nose + 10);
     dish(out, colors, 0, prow.radius, nose - 12);
     for (const x of [-70, 70]) dish(out, colors, cx + x, cy + ey, cz);
     return out;
@@ -336,11 +359,11 @@ const MERIDIAN_DETAIL = {
     const out = [];
     engineAndBayLights(plan, sides, c, out);
     for (const r of plan.rings) {
-      for (const side of [1, -1]) out.push(paint(block(0.5, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + 0.4), 0, r.z)); // running lights
-      for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - 0.4, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
+      for (const side of [1, -1]) out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + LAYER), 0, r.z)); // running lights
+      for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - LAYER, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
     }
     for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
-      for (const z of [s.half[2] + 0.3, -s.half[2] - 0.3]) out.push(seat(paint(block(s.half[0] - 6, 0.5, 0.2), c.engine).translate(0, 0, z), s));
+      for (const z of [spokeEnd(s) + LAYER / 2, -spokeEnd(s) - LAYER / 2]) out.push(seat(paint(block(s.half[0] - 6, 0.5, LAYER / 2), c.engine).translate(0, 0, z), s));
     }
     return out;
   },
@@ -352,7 +375,7 @@ const MERIDIAN_DETAIL = {
     const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
     for (const y of [prow.radius * 0.6, -prow.radius * 0.6]) lamp(0, y, prow.center[2] - prow.half - 0.1);
     engineLamps(plan, lamp);
-    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + 5, bridge.center[2] + z);
+    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + MAST + 0.8, bridge.center[2] + z); // on its masts' tips
     plan.rings.forEach((r, i) => lamp(0, (i % 2 ? 1 : -1) * (r.outer + 0.8), r.z + r.half - 3));
     return out;
   },
@@ -381,9 +404,9 @@ const BASTION_DETAIL = {
       const side = b.open[0], edge = b.center[0] + side * b.half[0];
       flankMark(batch, c, side, edge + side * MARK, b.center[1] + b.half[1] + 3, b.center[2], 1.25, b.half[2]);
     }
-    for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face
+    for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face, a layer over it (no plates or windows there)
       const [, top] = extent(s, 1), [front] = extent(s, 2);
-      batch.add(new THREE.Vector3(s.center[0], top - 13, front - MARK), AY, AX, 2, s.half[0] - 4, c);
+      batch.add(new THREE.Vector3(s.center[0], top - 13, front - LAYER), AY, AX, 2, s.half[0] - 4, c);
     }
     for (const s of plan.solids.filter((d) => d.part === 'prong')) {
       const side = Math.sign(s.center[0]), x = s.center[0] + side * (s.half[0] + MARK), [front] = extent(s, 2);
@@ -412,9 +435,9 @@ const BASTION_DETAIL = {
       out.push(paint(block(1.2, forge.half - 2, 1.2), colors.panel).translate(fx + Math.cos(a) * (forge.radius + 1), fy, fz + Math.sin(a) * (forge.radius + 1)));
     }
     const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
-    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z, 4.5);
+    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z);
     dish(out, colors, 0, roof, bridge.center[2] + 4);
-    for (const s of plan.solids.filter((d) => d.part === 'prong')) mast(out, colors, s.center[0], s.center[1] + s.half[1], extent(s, 2)[0] + 15, 4.5);
+    for (const s of plan.solids.filter((d) => d.part === 'prong')) mast(out, colors, s.center[0], s.center[1] + s.half[1], extent(s, 2)[0] + 15);
     for (const x of [-70, 70]) dish(out, colors, cx + x, cy + ey, cz);
     return out;
   },
@@ -424,12 +447,12 @@ const BASTION_DETAIL = {
     const out = [];
     engineAndBayLights(plan, sides, c, out);
     const forge = plan.solids.find((s) => s.part === 'forge'), [fx, fy, fz] = forge.center, floor = fy - forge.half;
-    out.push(paint(new THREE.CircleGeometry(forge.radius - 3, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, fy + forge.half + 0.2, fz));
-    out.push(paint(new THREE.RingGeometry(forge.radius + 1, forge.radius + 5, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, floor + 0.3, fz));
-    for (const z of [-40, 40]) for (const side of [1, -1]) out.push(paint(block(27.5, 0.2, 1.5), c.forge).translate(fx + side * 72.5, floor + 0.3, fz + z));
+    out.push(paint(new THREE.CircleGeometry(forge.radius - 3, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, fy + forge.half + LAYER, fz));
+    out.push(paint(new THREE.RingGeometry(forge.radius + 1, forge.radius + 5, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, floor + 2 * LAYER, fz)); // over the floor's plates
+    for (const z of [-40, 40]) for (const side of [1, -1]) out.push(paint(block(27.5, LAYER, 1.5), c.forge).translate(fx + side * 72.5, floor + LAYER, fz + z));
     for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
       const side = Math.sign(s.center[0]), [, top] = extent(s, 1), [front] = extent(s, 2);
-      out.push(paint(block(0.5, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 0.4), top - 4, front + 5));
+      out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + LAYER), top - 4, front + 5));
     }
     return out;
   },
@@ -440,7 +463,7 @@ const BASTION_DETAIL = {
     for (const s of plan.solids.filter((d) => d.part === 'prong')) for (const dx of [-1, 1]) lamp(s.center[0] + dx * (s.half[0] - 6), s.center[1] + s.half[1] - 6, extent(s, 2)[0] - 0.1);
     engineLamps(plan, lamp);
     const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
-    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + 5, bridge.center[2] + z);
+    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + MAST + 0.8, bridge.center[2] + z); // on its masts' tips
     for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
       const side = Math.sign(s.center[0]), [, top] = extent(s, 1);
       for (const z of extent(s, 2)) lamp(s.center[0] + side * (s.half[0] + 0.8), top - 1, z - Math.sign(z - s.center[2]) * 3);
@@ -490,10 +513,13 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   return group;
 }
 
-/** Its bay doors: each door two halves, upper and lower, one instanced mesh. */
+/**
+ * Its bay doors: each door two halves, upper and lower, one instanced mesh. Each is drawn a layer short of its mouth's
+ * plane (see setDoors), so sliding open it passes a layer behind its decks' flanks, not in their plane.
+ */
 function doorMesh(plan) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
+  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;
@@ -504,14 +530,17 @@ const _m4 = new THREE.Matrix4();
 
 /**
  * Pose a capital mesh's bay doors by how far each is open (`shares`, one a door, 0 shut to 1 open): its halves slide
- * apart from the middle of its mouth, the upper up and the lower down, into the decks over and under its bay.
+ * apart from the middle of its mouth, the upper up and the lower down, into the decks over and under its bay. Each is
+ * set a layer back from the mouth's plane and stops two layers short of sliding all the way (its outer end then clear
+ * of the decks' outer faces, its inner end a layer over the plates of the bay's ceiling or floor, a lip at the mouth's
+ * edges): in any of those planes it would flicker into them.
  */
 export function setDoors(group, shares) {
   const mesh = group.userData.doors;
   if (!mesh) return;
   mesh.userData.specs.forEach((d, i) => {
-    const hy = d.half[1], slide = hy * Math.min(1, Math.max(0, shares[i]));
-    for (const [k, side] of [[0, 1], [1, -1]]) mesh.setMatrixAt(2 * i + k, _m4.makeTranslation(d.center[0], d.center[1] + side * (hy / 2 + slide), d.center[2]));
+    const hy = d.half[1], slide = (hy - DOOR_LIP) * Math.min(1, Math.max(0, shares[i])), x = d.center[0] - Math.sign(d.center[0]) * LAYER / 2;
+    for (const [k, side] of [[0, 1], [1, -1]]) mesh.setMatrixAt(2 * i + k, _m4.makeTranslation(x, d.center[1] + side * (hy / 2 + slide), d.center[2]));
   });
   mesh.instanceMatrix.needsUpdate = true;
 }

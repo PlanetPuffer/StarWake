@@ -6,6 +6,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createGpuTimer } from './gputimer.js';
 
+/** The view's near plane: with a 24-bit depth buffer, it sets how far apart two surfaces must be to tell which is in front (see capital.js LAYER). */
+export const VIEW_NEAR = 0.5;
+
 export function computePixelRatio(dpr, quality) {
   return quality === 'low' ? 1 : Math.min(dpr, 2);
 }
@@ -19,7 +22,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.5, 20000);
+  const camera = new THREE.PerspectiveCamera(70, 1, VIEW_NEAR, 20000);
 
   // The canvas's own antialiasing does not reach the composer's offscreen buffers, so they multisample themselves.
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
