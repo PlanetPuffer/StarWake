@@ -46,11 +46,11 @@ test('with no wing, a surface\'s fliers pull up exactly as before', () => {
   // the waves' on the sim's stream, so two of the fliers drawn are frigates. Re-pinned when a sector no one holds came
   // to be the rogues' (territory, §3): the frigates, in the rogues' hulls, fly a little differently. Re-pinned when the
   // pull-up came to keep a way out (the wing fixes, ai.js mustEscape): the second frigate, diving at you near the end,
-  // starts its climb a beat sooner (on main it bottoms out 28 over the ground at 20.7 s, now 31.7 at 23.8 s); the rest
-  // never come near enough the ground for it to act.
+  // starts climbing out at 19.4 s, so it is a little higher at 20 s (run on, it bottoms out 31.7 over the ground at
+  // 23.8 s, where before it came to 28 at 20.7 s); the rest never come near enough the ground for it to act.
   assert.deepEqual(flying(sim), [
     ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['frigate', 334.47, 468.542, -629.094],
-    ['spore', 10.466, 285.257, -753.447], ['frigate', -17.088, 111.24, -476.333], ['spore', 99.109, 172.193, -660.693],
+    ['spore', 10.466, 285.257, -753.447], ['frigate', -17.181, 111.859, -476.29], ['spore', 99.109, 172.193, -660.693],
   ]);
 });
 

@@ -737,6 +737,7 @@ export function createSim({
       jam: 0, // seconds a gear has left jammed (see jamGear)
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
+      climbOut: { until: -Infinity, dir: new Vector3() }, // its way out of the ground, held till then (see ai.js pullUp)
       wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss, an Aegis, a Reaver)

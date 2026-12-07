@@ -79,7 +79,7 @@ function moment(ship, setup, each, seconds = 1, extra = {}) {
   return wing.map((w) => [Math.round(w.dmg.hull * 1e6) / 1e6, Math.round(w.dmg.shield * 1e6) / 1e6, Math.round(w.dmg.hullMax * 1e6) / 1e6]);
 }
 
-test("an enemy's bolts and blasts hurt a wingman alike, your brace (Fortress, Momentum), hull cap and second wind never its", () => {
+test("an enemy's bolts hurt a wingman alike, your brace (Fortress, Momentum), hull cap and second wind never its", () => {
   for (const boosting of [false, true]) {
     const setup = (sim, wing) => {
       sim.player.flight.boosting = boosting;
@@ -119,16 +119,20 @@ test('a wingman crashing into the ground takes the whole crash, your Ram plate n
   assert.ok(b[0][1] < b[1][1], 'it crashed');
 });
 
-test("a wingman's guns hit alike near and far, your Marksman, Knife fighter, lean and edge never theirs", () => {
-  for (const range of [120, 400]) { // inside NEAR_SHOT and between it and FAR_SHOT: past FAR_SHOT is past the wing's reach (WING_GUN)
+test("a wingman's guns hit alike near you and far, your Marksman, Knife fighter, lean and edge never theirs", () => {
+  // Your falloff is read by the target's distance from you (world.js reachFactor), so the target sits inside NEAR_SHOT,
+  // between it and FAR_SHOT, and past FAR_SHOT, the wingman always just short of it, in its guns' reach (WING_GUN). The
+  // target is shielded, its shield thin enough to break, so your edge on a shield and the hull behind it both show.
+  for (const range of [120, 400, 800]) {
     const dealt = (ship) => {
       const sim = arenaIn(ship), wing = landed(sim.callWing({ elite: false }));
       const dart = hold(sim.spawnEnemy('dart', new Vector3(0, 0, -range)), [0, 0, -range]);
       dart.dmg.hull = dart.dmg.hullMax = 5000;
+      dart.dmg.shield = dart.dmg.shieldMax = 20;
       dart.stun = 100;
       run(sim, 2, () => {
         hold(sim.player, [0, 0, 0]);
-        hold(wing[0], [0, 0, 0 - 1]);
+        hold(wing[0], [0, 0, 100 - range]);
         hold(wing[1], [0, 0, 5000]);
         hold(dart, [0, 0, -range]);
         return controls(sim);
@@ -137,7 +141,7 @@ test("a wingman's guns hit alike near and far, your Marksman, Knife fighter, lea
     };
     const a = dealt(perky()), b = dealt(stock());
     assert.deepEqual(a, b, `at ${range}`);
-    assert.ok(b[0] < 5000, `at ${range} the wing hit it`);
+    assert.ok(b[0] < 5000, `at ${range} the wing broke its shield and hit its hull`);
   }
 });
 

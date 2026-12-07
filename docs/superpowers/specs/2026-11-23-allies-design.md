@@ -633,8 +633,8 @@ The owner's brief: close the wingman items in `docs/backlog.md` (Allies part 2, 
 
 - **The ground, measured first.** A Node probe of the clearance test's setup (you hugging a rocky surface 25 over it,
   a beacon wing flying your wing for 25 s), seeds 1 to 20, each of the six ships forced and the drawn wing: on main 65
-  of the 140 runs came within `LOW_CLEARANCE` × 0.9 of the ground and 15 touched it; over desert 7, over the alien
-  world 21. The cause was the pull-up (`ai.js pullUp`), shared by every flier on a surface: it looked along a straight
+  of the 140 runs came within `LOW_CLEARANCE` × 0.9 of the ground and about 25 went into it (of the forced ships'
+  120 alone, 23 into it and 22 hurt); over desert 7 within the bar, over the alien world 21. The cause was the pull-up (`ai.js pullUp`), shared by every flier on a surface: it looked along a straight
   line on the velocity, cut short where the path meets the ship's goal (`timeToMeet`), and acted only once that line
   came under the clearance. A dive at a spot near the ground, or a path the escort's steering was bending down onto a
   spire, was caught when it could no longer climb out.
@@ -647,14 +647,19 @@ The owner's brief: close the wingman items in `docs/backlog.md` (Allies part 2, 
   `ESCAPE_MARGIN` (6) of `LOW_CLEARANCE` over the surface, and lower than the ship flies now less `ESCAPE_SINK` (so a
   ship already low on its goal's level, an enemy on a player hugging the ground, flies on there), it climbs out now,
   its boost let go, by the best of three climbs flown out the same way: that one, a steeper one (`ESCAPE_STEEP`, 80°,
-  for a wall) and one turned out from the slope where it would have come too low. The straight-line clearance (the
+  for a wall) and one turned out from the slope where it would have come too low; it holds that climb (its
+  `climbOut`) for `ESCAPE_HOLD`, one step of the forecast, before it looks again, so it never flickers between its
+  course and its climb step to step. The forecast's first 0.3 s fly the pull-up's throttle and the steering's boost,
+  as the ship will. The straight-line clearance (the
   goal's look-ahead, `CLEARANCE`) keeps the ordinary height as before. *(My call)* The numbers are the builder's: the
   reaction time and the margin were swept against the probe (a margin of 6 with a 0.3 s reaction left none under the
-  bar; a 0.05 s step was no steadier than 0.1 s). The gate on the straight path (not the height under the ship alone)
+  bar; a 0.05 s step was no steadier than 0.1 s; a hold of 0, 0.1, 0.2 and 0.3 s left a least rocky gap of 6.3, 11.4,
+  4.1 and 0.6: held longer, the climb's fixed direction goes stale). The gate on the straight path (not the height under the ship alone)
   matters: a ship 136 over a valley floor flew into a canyon wall the height under it never saw.
-- **After the fix:** 0 of the 140 rocky runs under the bar (the least gap 6.3, a wing of Interceptors on seed 19);
-  desert, lava and ice none (least 11.9); the alien world one (3.3, a Nightjar knocked off its line by a contact at
-  34 over the ground, falling with its grip gone: no pull-up saves that). `tests/wingground.test.js` flies all six ships
+- **After the fix:** 0 of the 140 rocky runs under the bar (the least gap 11.4); desert, lava and ice none (least
+  12.4); the alien world one (2.2, a Gunship knocked from 53 to 13 by a contact 46 over the ground, falling with its
+  grip gone: no pull-up saves that; on main 21 there); the city one, as on main (−0.6, a Wayfarer knocked from 60 to
+  16 by a contact 28 over the street). `tests/wingground.test.js` flies all six ships
   on seeds 1 to 20 (it replaces `wing.test.js`'s four-seed test, which named the seeds it cleared).
 - **The dive that "never pitches out"** (Allies part 2) *(ruling)*: not reproduced. Traced on the seeds the note names,
   a wingman's long steep dives were its spot's direction (nose −0.96 for a wanted −0.90 on seed 13), not a steering
@@ -667,10 +672,11 @@ The owner's brief: close the wingman items in `docs/backlog.md` (Allies part 2, 
   (`tests/surfacefight.test.js` now flies the three that did: rocky nebula 4 and 8, rocky wrecks 5). Space flight is
   untouched (the pull-up runs only on a surface).
 - **Re-pinned:** `wing.test.js` "with no wing, a surface's fliers pull up exactly as before": one frigate, diving at
-  you near the run's end, starts its climb a beat sooner (on main it bottoms out 28 over the ground, now 31.7); every
-  other pinned path holds.
+  you near the run's end, starts climbing out at 19.4 s, so it is a little higher at the pin's 20 s (run on, it
+  bottoms out 31.7 over the ground at 23.8 s, where on main it came to 28 at 20.7 s); every other pinned path holds.
 - **Its cost:** in the 32 whole surface fights the sim's step went from 0.21 to 0.35 ms (about 0.13 ms a step more:
-  the way out is flown about 28 steps ahead for each flier near the ground, a terrain sample each). Within a frame's
+  the way out is flown about 28 steps ahead for each flier near the ground, 103 when it climbs out, a terrain sample
+  each). Within a frame's
   budget; a cheaper check (staggered across steps) is in the backlog if a surface fight's frame shows it.
 - **Your side's refit on your wing** (`sides.js wingRefit`, `world.js addWingman`): a wingman of your side carries
   your side's refit hull and shield edits on the wing system's stats, a plain wingman, an elite, a squadron mate, your
@@ -690,10 +696,12 @@ The owner's brief: close the wingman items in `docs/backlog.md` (Allies part 2, 
   once in a stock ship and once in one carrying every ship's every perk, exaggerated (Fortress and Momentum's brace,
   Ram plate, a hull cap, Second wind, Marksman and Knife fighter, the side's lean and the Bloom's edge, the hull,
   shield, flight and gun stats), the wing is built alike (hull, shield, regen, flight numbers, look, an elite's kit),
-  takes an enemy's bolts alike cruising or boosting, takes a ground crash alike, and its guns hit alike inside 200
-  and between 200 and 600 (past 600 is past the wing's reach). A Grand Marshal's plain wingman is a Recruit's (no
+  takes an enemy's bolts alike cruising or boosting, takes a ground crash alike, and its guns hit a shielded target
+  alike inside 200 of you, between 200 and 600, and past 600 (your falloff reads the target's distance from you, so
+  the wingman flies beside it). A Grand Marshal's plain wingman is a Recruit's (no
   dress paint, no marking, the same toughness and flight). Each was seen failing against a planted leak (your brace,
-  your Ram plate, your falloff and lean on the wing's fire, your hull on its own). No leak was found. The rank perks
+  your Ram plate, your falloff near and far and your lean on the wing's fire, your edge on its shield hits, your
+  hull on its own). No leak was found. The rank perks
   made for your squadron reach it as meant (`allyElites`, `squadTier`, `mates`, `squadSlots`, `extraSquads`: their
   own tests).
 - **For the owner's bench:** press `L` in a sector to drop to its planet (again for the next biome; rocky is the

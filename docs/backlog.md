@@ -1478,7 +1478,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Wing fixes (2026-12-07)
 
 - The way out (`ai.js mustEscape`) costs about 0.13 ms a sim step in a whole surface fight (0.21 to 0.35 ms; each flier
-  near the ground flies about 28 steps ahead, a terrain sample each). If a surface fight's frame shows it, check each
+  near the ground flies about 28 steps ahead, 103 when it climbs out, a terrain sample each). If a surface fight's frame shows it, check each
   flier every other step (a held escape between) or sample the terrain every other point of the climb.
 - Over a surface a wingman can hold its nose 0.6 rad or more off its wanted heading for up to 2.5 s (space: about a
   second at most): `steerToward` banks at most about 40° while the atmosphere halves the yaw rate, so a turn there is
@@ -1486,5 +1486,9 @@ it), and add new deferred findings here in the PR that defers them.
   wingman low by you cannot turn toward a spot behind it until it has climbed. Neither hits the ground now; if play
   shows a wing slow to follow your turns low down, bank harder in atmosphere (`steerTo`'s `ATMOSPHERE.bank`).
 - A ship knocked by a contact low over the ground (its grip at `KNOCK.grip`) can still fall into it: seen once in the
-  probe's 140 runs over the alien world (a Nightjar knocked 34 over it). The way out flies the knock as it is; no
-  pull-up saves a ship with no grip.
+  probe's 140 runs over the alien world (a Gunship knocked 46 over it) and once over the city (a Wayfarer knocked 28
+  over the street, as on main). The way out flies the knock as it is; no pull-up saves a ship with no grip.
+- The way out's forecast flies the ship's steering as it stands, but not all that follows the pull-up: a shaken ship
+  (`shaking`) has its boost added back after it, a wingman's erratic jink (`erratic`) is applied after it, and a
+  leviathan's forecast uses its role's flight numbers (`ROLE_STATS`) where it flies `flightOf`'s. None was seen to
+  matter in the probes; fold them into the forecast if one is.

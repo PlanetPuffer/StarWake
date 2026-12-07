@@ -2333,8 +2333,8 @@ All notable changes to Starwake are recorded here. The format follows
 
 - **Wingmen no longer fly into the ground.** Low over a planet's surface a
   wingman flying your wing could dive after you into the ground, or into a
-  spire or canyon wall it was turning toward, before it pulled up. Every ship
-  flying over a surface, yours and the enemy's, now keeps a way out: it looks
+  spire or canyon wall it was turning toward, before it pulled up. Every flier
+  over a surface, your wing's and the enemy's, now keeps a way out: it looks
   ahead along the climb it could make, and climbs before that way out is
   gone. Enemies diving at you over mountains and mesas crash far less often
   too (none in 32 test fights that lost five ships before).
