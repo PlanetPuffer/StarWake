@@ -143,19 +143,31 @@ here in the same PR that changes the queue.
    clear of a star's heat; HUD names (a named ship shows its name, not its kit; the left column's mates tidier; named
    enemies listed on the right with kit and health) also fixing the backlog's wrong line that mates do not fly in
    fleet battles; ground sites PR 1, readable targets.
-2. Ground sites PR 2, traceable shields (`2026-12-07-ground-sites-design.md`).
-3. Ground sites PR 3, the six layouts.
-4. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
-5. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
+2. **Boss odds** (`2026-12-07-boss-odds-design.md`; the owner's decisions of 2026-12-07): a boss in about half of
+   ordinary sectors (`BOSS_ODDS = 0.5`, "for now"), the rest ending on a bigger final wave led by an elite, sized so
+   every band holds; route cards say which sectors have a boss, and a boss sector keeps paying more. Planet sectors
+   vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
+   surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. PR 1 boss odds, the final
+   wave and the card's marker; PR 2 the planet flow variants. (Bosses arriving off the cursor and quieter side jets
+   are separate, in flight.)
+3. Ground sites PR 2, traceable shields (`2026-12-07-ground-sites-design.md`).
+4. Ground sites PR 3, the six layouts.
+5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
+6. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-6. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-7. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
-8. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
+7. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+8. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
+9. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
-9. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
+10. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 
+- **Boss odds: the step into a boss-less sector** (`2026-12-07-boss-odds-design.md` §2). The bands measure a sector's
+  waves, not its boss, so a boss sector into a boss-less one reads as a step up. The spec holds that step to the kinds
+  band (1.23) instead of 1.08; held to 1.08 the final wave could be only about 1% bigger. Confirm before PR 1 builds,
+  with the spec's other rulings (sector 1 always has a boss; never three boss-less sectors in a row; the supply drop
+  kept; no pay in the boss's place; FINALE_SCALE's floor 1.15).
 - **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
   as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
   host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
