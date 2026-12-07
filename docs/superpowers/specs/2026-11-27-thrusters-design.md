@@ -51,8 +51,7 @@ what it is for, so a turn never lights a jet for another axis; its level is the 
 dead zone and full (keeping its sign, so they can cancel), then clamped to 0–1:
 
 - **Turning**, about the jet's own axis only: `sign(τ_axis) × ω_axis × R`, the speed the turn gives the hull at the
-  ship's radius `R`. Dead below 0.6 u/s, full at 3 u/s. Measuring at the hull's speed sizes the threshold to the ship: a fighter (R 3) fires from 0.2 rad/s and is
-  full at 1 rad/s; a dreadnought (R 47, turning at 0.22 rad/s) is full at 0.064 rad/s.
+  ship's radius `R`. Dead below 2.4 u/s, full at 6.5 u/s (quiet jets; was 0.6 and 3). Measuring at the hull's speed sizes the threshold to the ship: a fighter (R 3) fires from 0.8 rad/s.
 - **Pushing**, for a jet that pushes: `F · p`, scaled by `min(1, √(3 / R))` so a big ship's slower shove still shows. Dead below 4 u/s²,
   full at 30 u/s² on a fighter; on a dreadnought dead below 1 and full at 7.6.
 
@@ -66,11 +65,11 @@ A ship still drawn sliding in from hyperspace, a cloaked player, and a dead ship
 ## The look
 
 - **A short flame:** a soft ellipsoid along the exhaust, its base at the nozzle and white-hot there, fading to black
-  at its tip, drawn additive like a bolt's glow. End-on it reads as a bright disc. Length up to 4.5 nozzle widths at
+  at its tip, drawn additive like a bolt's glow. End-on it reads as a bright disc. Length up to 3 nozzle widths at
   full, width one nozzle; both grow with the level, so a light touch is a small spark and full thrust a clear jet.
-- **Colour:** one cold blue-white for every ship (`1.5, 1.7, 2.1`, past 1 so the bloom catches it), the colour of a
+- **Colour:** one cold blue-white for every ship (`1.1, 1.25, 1.55`, past 1 so the bloom catches it), the colour of a
   gas thruster, so it never reads as a shot or a type colour.
-- **Puffs:** a jet lights at once to its level and falls back over about 0.08 s, so short corrections read as puffs
+- **Puffs:** a jet lights at once to its level and falls back over about 0.05 s, so short corrections read as puffs
   rather than flicker, and a light shimmer on its length (each jet out of step) keeps a held jet alive.
 
 ## Cost
@@ -91,3 +90,15 @@ dot product or two per jet.
   right the right tip's up jet, a brake the retros, a sideways push the jets on the far side.
 - Flying straight at a steady speed fires none.
 - The pool never draws more than its maximum, however many ships are turning.
+
+## Built: quiet jets (patch)
+
+The owner found the side jets fired too much and too often. These numbers supersede the ones above (same rule, same
+flight-state reading, no sim change):
+
+- Turning dead below 2.4 u/s at the hull (was 0.6), full at 6.5 (was 3): a gentle yaw or pitch (a third of the stick) lights nothing; a roll lights only a faint spark until about half stick.
+- Pushing dead below 16 u/s² on a fighter (was 4), full at 45 (was 30): a small sideways correction lights nothing.
+- Flame up to 3 nozzle widths (was 4.5); colour `1.1, 1.25, 1.55` (was `1.5, 1.7, 2.1`, still past 1 for the bloom);
+  fall-back 0.05 s (was 0.08), so a short correction is a brief puff.
+- Ruling: tuned from the flight numbers (a fighter at full yaw is 4.8 u/s at the hull, full pitch 5.7, full roll 7.8) so
+  a hard turn still lights its jets and half stick barely does. Tuned by eye in a browser: see the PR.

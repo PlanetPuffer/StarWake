@@ -428,3 +428,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 ## Save slots (save-files)
 
 - [ ] Run `node serve.mjs` (any port), open the dock between runs: the foot has a **Saves** button next to Reset progress; it is absent mid-run (pause screen) and in the published single-file build. Make a **New save**, change something (spend credits), **Overwrite** it, then open a second port and **Load** it: the progress matches, and Load and Overwrite each ask first. Look at the dialog's layout in a narrow window, and that Esc closes it. Finish a run and check the **Autosave** row appears with the run's credits.
+
+## Quiet jets (quiet-jets)
+
+- [ ] Fly any ship and steer gently (small stick): no side jets light. Turn hard, dodge, strafe or brake (throttle cut from speed): jets fire as short, fairly dim puffs. Watch a few AI ships in a fight too: they should fire only on hard turns.

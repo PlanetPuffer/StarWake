@@ -19,7 +19,7 @@ that the actors own.
 - Only plans with `engines.length > 0` get thrusters; big = radius ≥ 20 (10 jets), else 14.
 - Nozzle width 0.09 R (ship), 0.05 R (big); flame length up to 4.5 widths.
 - Turning drive `(τ̂·ω)·R`: dead 0.6, full 3 u/s. Push drive `(F·a)` over scale `min(1, √(3/R))`: dead 4, full 30 u/s².
-- Colour `(1.5, 1.7, 2.1)`; decay time 0.08 s; at most 160 jets drawn, the player's first.
+- Colour `(1.1, 1.25, 1.55)`; decay time 0.05 s; at most 160 jets drawn, the player's first.
 - No jets on a ship arriving, cloaked (the player), or dead.
 
 ## Review Focus
@@ -80,7 +80,7 @@ that the actors own.
 - Produces: `MAX_JETS = 160`; `createThrusters(parent, max = MAX_JETS) → { mesh, levelsFor(entry), draw(list, dt, time), dispose() }`
   where `list` items are `{ pose (Object3D: position, quaternion), plan, levels (Float32Array) }`.
 - actors: per entry `prevVel`, a `stepDt` from `sim.time` across `beforeStep`; per frame each drawable ship's targets
-  from `shipMotion` + `jetLevels`, eased (rise at once, fall over 0.08 s), then `draw`.
+  from `shipMotion` + `jetLevels`, eased (rise at once, fall over 0.05 s), then `draw`.
 
 - [ ] Test `the pool never draws more than its maximum`: 40 fake ships with every level at 1 → `mesh.count === max`.
 - [ ] Test `the jets draw nothing for ships at rest` and the drawn jets sit at the ship's pose.
