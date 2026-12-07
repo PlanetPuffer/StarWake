@@ -675,10 +675,15 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .enc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-top: 16px; }
 .enc-head .dock-note { margin: 0; }
 .enc-count { font: 600 13px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
-.enc-pages { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.enc-page-tab { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 10px; font-size: 11px; color: var(--accent); border-color: var(--accent-dim); background: transparent; }
-.enc-page-tab[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
-.enc-page-met { font: 10px var(--font-mono); letter-spacing: normal; opacity: 0.75; }
+/* The Encounters rail: the pages grouped by who they are to you, beside the page shown (see dock.js drawEncounters). */
+.enc { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px; align-items: start; }
+.enc-rail { position: sticky; top: 0; display: grid; gap: 2px; padding-top: 18px; }
+.enc-group { margin: 12px 0 4px; font: 600 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-dim); }
+.enc-group:first-child { margin-top: 0; }
+.enc-page-tab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 10px; text-align: left; font-size: 12px; letter-spacing: 0.04em; text-transform: none; color: var(--hud-dim); background: none; border: none; border-left: 2px solid transparent; }
+.enc-page-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); }
+.enc-page-tab[aria-pressed="true"] { color: var(--accent); background: var(--accent-wash); border-left-color: var(--accent); }
+.enc-page-met { font: 500 11px var(--font-mono); opacity: 0.7; }
 .enc-intro { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--accent-dim); }
 .enc-intro h3 { margin: 0; font-size: 13px; letter-spacing: 0.18em; }
 .enc-battles { margin: 12px 0 0; font: 12px/1.5 var(--font-mono); letter-spacing: 0.06em; color: var(--accent); }
@@ -745,10 +750,14 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .dock-box[data-tab="shop"] .dock-stage { position: absolute; inset: 0; }
   .dock-box[data-tab="shop"] .dock-pane-caption { position: absolute; }
   .dock-box[data-tab="shop"] .dock-sheet { display: none; }
-  .dock-box[data-tab="shop"] .shop-detail { display: none; } /* the rows carry their own buttons */
+  .dock-box[data-tab="shop"] .shop-detail:not([hidden]) { display: none; } /* the rows carry their own buttons */
   .shop { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .shop-rail { position: static; display: flex; overflow-x: auto; padding-top: 10px; }
-  .shop-group { display: none; }
+  .shop-group, .enc-group { display: none; }
+  .enc { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .enc-rail { position: static; display: flex; overflow-x: auto; padding-top: 10px; }
+  .enc-page-tab { flex: none; border-left: none; border-bottom: 2px solid transparent; }
+  .enc-page-tab[aria-pressed="true"] { border-bottom-color: var(--accent); }
   .shop-cat { flex: none; border-left: none; border-bottom: 2px solid transparent; }
   .shop-cat[aria-pressed="true"] { border-bottom-color: var(--accent); }
   .dock-side-rank { display: none; }

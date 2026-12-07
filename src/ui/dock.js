@@ -30,7 +30,7 @@ import { encounterVariants } from '../sim/encountervariants.js';
 import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
-  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterPageTabs, focusKey, foundLine, paneCaption,
+  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
@@ -687,21 +687,25 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    * changed.
    */
   function drawEncounters() {
-    const head = el('div', 'enc-head', body);
+    const wrap = el('div', 'enc', body);
+    const rail = el('nav', 'enc-rail', wrap); // the pages, grouped by who they are to you (see dockmodel.js encounterRail)
+    rail.setAttribute('aria-label', 'Encounter pages');
+    for (const g of encounterRail(seen.defeated, progress.side)) {
+      el('h4', 'enc-group', rail, g.group);
+      for (const p of g.pages) {
+        const b = button(rail, 'enc-page-tab', '', { act: 'page', page: p.id }, { pressed: p.id === page });
+        b.setAttribute('aria-label', p.spoken);
+        b.setAttribute('aria-controls', PAGE_ID);
+        el('span', 'enc-page-name', b, p.label);
+        if (p.total !== null) el('span', 'enc-page-met', b, `${p.met}/${p.total}`);
+      }
+    }
+    const main = el('div', 'enc-main', wrap);
+    const head = el('div', 'enc-head', main);
     el('span', 'enc-count', head, encounterHeader(seen.defeated));
     if (!entry) el('span', 'dock-note', head, 'Destroy an enemy or a structure to add it here.');
-    const pages = el('div', 'enc-pages', body);
-    pages.setAttribute('role', 'group');
-    pages.setAttribute('aria-label', 'Encounter pages');
-    for (const p of encounterPageTabs(seen.defeated)) {
-      const b = button(pages, 'enc-page-tab', '', { act: 'page', page: p.id }, { pressed: p.id === page });
-      b.setAttribute('aria-label', p.spoken);
-      b.setAttribute('aria-controls', PAGE_ID);
-      el('span', 'enc-page-name', b, p.label);
-      if (p.total !== null) el('span', 'enc-page-met', b, `${p.met}/${p.total}`);
-    }
     const model = encounterPage(page, seen);
-    const pageEl = el('div', 'enc-page', body);
+    const pageEl = el('div', 'enc-page', main);
     pageEl.id = PAGE_ID;
     pageEl.setAttribute('role', 'region');
     pageEl.setAttribute('aria-label', model.title);
@@ -918,7 +922,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       variant = 0;
       phase = 1;
     }
-    page ??= entryPage ?? ENCOUNTER_PAGES[0].id;
+    page ??= entryPage ?? encounterRail(seen.defeated, progress.side)[0].pages[0].id; // the first side you fight
     if (variant >= variantsOf().length) variant = 0;
   }
 

@@ -308,6 +308,23 @@ export const encounterPageTabs = (defeated) => ENCOUNTER_PAGES.map((page) => {
 });
 
 /**
+ * The Encounters tab's rail: its pages (see encounterPageTabs) grouped by who they are to a pilot flying for `side`
+ * (null: unaligned): `[{ group, pages }]`, in order: You fight (the roster of every side but yours, in the pages'
+ * order), Pilots (the named pilots of every side at war but yours), Big game (the kinds no side builds), and Your side
+ * (your own roster and pilots, last: you never fight them). A group with no pages is left out.
+ */
+export function encounterRail(defeated, side) {
+  const tabs = new Map(encounterPageTabs(defeated).map((t) => [t.id, t]));
+  const of = (keep) => ENCOUNTER_PAGES.filter(keep).map((p) => tabs.get(p.id));
+  return [
+    { group: 'You fight', pages: of((p) => p.side && p.side !== side && p.kind === 'roster') },
+    { group: 'Pilots', pages: of((p) => p.side && p.side !== side && p.kind === 'pilots') },
+    { group: 'Big game', pages: of((p) => !p.side) },
+    { group: 'Your side', pages: of((p) => p.side && p.side === side) },
+  ].filter((g) => g.pages.length > 0);
+}
+
+/**
  * Page `pageId` of the Encounters tab for the record `{ defeated, sideDefeats }`: a side's page opens with the side
  * (`intro`: who they are, how they fight, what beats them, from sides.js), once you have met anything on it; then its
  * tiles by section. A tile you have defeated shows its name and how many you have destroyed, and on its side's page,

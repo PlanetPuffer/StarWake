@@ -126,12 +126,13 @@ test('mid-run the tab counts the run so far with the banked record, which it is 
   assert.deepEqual([progress.defeated, progress.sideDefeats], [{ dart: 12 }, { compact: { dart: 4 } }], 'the banked record changed');
 });
 
-test('the page bar: a button per page, the one shown pressed, each controlling the page and saying how much of it is met', () => {
+test('the page rail: a button per page, grouped by who they are to you, the one shown pressed, each controlling the page and saying how much of it is met', () => {
   const { root, pageTab, page } = openDock();
   const tabs = root.querySelectorAll('.enc-page-tab');
-  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'compact-pilots', 'hegemony', 'hegemony-pilots', 'rogue', 'bloom', 'satellites', 'ground', 'bosses', 'capital-ships']);
+  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'bosses', 'capital-ships']);
+  assert.deepEqual(root.querySelectorAll('.enc-group').map((h) => h.textContent), ['You fight', 'Pilots', 'Big game'], 'unaligned: no side of yours');
   assert.ok(tabs.every((b) => b.tagName === 'BUTTON' && b.getAttribute('aria-controls') === root.querySelector('.enc-page').id));
-  assert.equal(root.querySelector('.enc-pages').getAttribute('aria-label'), 'Encounter pages');
+  assert.equal(root.querySelector('.enc-rail').getAttribute('aria-label'), 'Encounter pages');
   const pressed = () => root.querySelectorAll('.enc-page-tab').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.page);
   assert.deepEqual(pressed(), ['compact'], 'it opens on the first page with something met');
   assert.match(pageTab('bosses').getAttribute('aria-label'), /^Bosses: 1 of \d+ met$/);
@@ -501,3 +502,11 @@ test('between runs the side column links to the Shop category that sells for the
   assert.equal(root.querySelector('.shop-cat[aria-pressed="true"]').dataset.cat, 'weapons');
   assert.equal(openLoadout({ midRun: true }).side().querySelector('.loadout-shop'), null);
 });
+
+test('flying for a side, the Encounters tab opens on the first side you fight, your own side last in the rail', () => {
+  const { root } = openDock({ defeated: {}, side: 'compact' });
+  const pressed = root.querySelectorAll('.enc-page-tab').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.page);
+  assert.deepEqual(pressed, ['hegemony']);
+  assert.deepEqual(root.querySelectorAll('.enc-group').map((h) => h.textContent), ['You fight', 'Pilots', 'Big game', 'Your side']);
+});
+
