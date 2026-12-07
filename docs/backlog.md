@@ -1588,3 +1588,10 @@ it), and add new deferred findings here in the PR that defers them.
   sprayer-and-spit pilot is over-counted. No band fits both today.
 - **Deferred from the review (minor):** none beyond the three above.
 
+
+## Save slots (save-files), deferred review minors
+
+- The Autosave is one shared slot, last writer wins: a weaker game on another port can replace a richer autosave. A Load keeps the game it replaces in `before-load`, and named saves are the real safety; per-port or rotating autosaves are the next step if it bites.
+- The Saves dialog's status line is rebuilt on every redraw, so a screen reader may not announce it. Keep one live-region node across redraws.
+- `writeAtomic` does not fsync before the rename.
+- A loaded save restores `lastRun`, so the page may open on that run's summary screen before the dock.

@@ -20,6 +20,8 @@
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
+import { SIDES } from '../sim/sides.js';
+import { AUTOSAVE_ID, MAX_NAME } from '../platform/savefmt.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { addCounts, addSideCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
@@ -161,7 +163,7 @@ function drawMastery(parent, panel, ship, where) {
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
@@ -175,6 +177,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let shopCat = null;    // the Shop's category shown (see hangar.js shopCategories); null: the first
   let shopPick = null;   // the key of the Shop row chosen (`rank:<n>` a rank on the track), told in the pane; null: the category's first
   let switching = false; // the Switch side dialog is open
+  let savesOpen = false; // the Saves dialog is open (only with `saves`, the save slots the server keeps; see main.js)
+  let savesList = null;  // its list as last fetched ({ ok, saves } or { ok: false, message }), null while it loads
+  let savesNote = '';    // its one status line: what was just done, or why it was not
+  let savesAsk = null;   // a Load or Overwrite waiting for its confirm: { act, id, name }
+  let savesName = '';    // what is typed in its New save box
+  let savesBusy = false; // a request is in flight: its buttons wait
   let track = null;      // your side's rank track as last drawn (see hangar.js rankTrack), for the pane to tell a rank
   let refocus = null;    // a selector to focus after the next redraw, where the button pressed is gone (a side chosen, the Shop link)
   let shopCats = null;   // the Shop's categories as this redraw has them (see hangar.js shopCategories)
@@ -232,6 +240,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   dialog.setAttribute('aria-modal', 'true');
   dialog.setAttribute('aria-label', 'Switch side');
   dialog.hidden = true;
+  const savesDialog = el('div', 'side-dialog saves-dialog', box); // Saves: the slots, with Load, Overwrite and New save
+  savesDialog.setAttribute('role', 'dialog');
+  savesDialog.setAttribute('aria-modal', 'true');
+  savesDialog.setAttribute('aria-label', 'Saves');
+  savesDialog.hidden = true;
   const sizes = new ResizeObserver(() => fit());
 
   /** What this tab's preview can't show and why, or null when it can. */
@@ -273,6 +286,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
+      if (saves) {
+        const b = button(actions, 'dock-saves', 'Saves', { act: 'saves' });
+        b.setAttribute('aria-haspopup', 'dialog');
+        b.setAttribute('aria-expanded', String(savesOpen));
+      }
       button(actions, null, 'Reset progress', { act: 'reset' });
     }
     button(foot, 'dock-launch', aboard ? 'Back to the bay' : midRun ? 'Resume' : 'Launch', { act: midRun ? 'resume' : 'launch' });
@@ -385,7 +403,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     dialog.hidden = !switching;
     dialog.replaceChildren();
     for (const part of [head, main, foot]) { // the dock behind the dialog takes no focus and no clicks while it is open
-      if (switching) part.setAttribute('inert', '');
+      if (switching || savesOpen) part.setAttribute('inert', '');
       else part.removeAttribute('inert');
     }
     if (!switching) return;
@@ -406,6 +424,108 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const b = button(card, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
       b.disabled = c.action === null;
     }
+  }
+
+  /** A save's date as the player's own clock writes it. */
+  const whenText = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  /**
+   * The Saves dialog: a New save box and a row per file in the saves folder (name, when, credits, best, side, ships)
+   * with Load and Overwrite, each asking first; the Autosave has Load only, and a file that is not a readable save is
+   * listed as such with nothing to press. The status line is read out as it changes.
+   */
+  function drawSaves() {
+    savesDialog.hidden = !savesOpen;
+    const was = savesDialog.contains(document.activeElement) ? document.activeElement : null; // the redraw must not drop the focus (Esc and the Tab trap live in this dialog)
+    const wasKey = was && (was.dataset.act ? `[data-act="${was.dataset.act}"]${was.dataset.id ? `[data-id="${was.dataset.id}"]` : ''}` : was.classList[0] ? `.${was.classList[0]}` : null);
+    savesDialog.replaceChildren();
+    if (!savesOpen) return;
+    const inner = el('div', 'side-dialog-box', savesDialog);
+    const top = el('div', 'side-dialog-head', inner);
+    el('h3', null, top, 'Saves');
+    button(top, 'side-dialog-close saves-close', 'Close', { act: 'saves-close' });
+    el('p', 'side-dialog-note', inner, 'Kept in the saves folder beside the game, shared by every port. The game also writes the Autosave after each run. Loading replaces your current game; a copy of it is kept first as “Before last load”.');
+    const status = el('p', 'saves-note', inner, savesNote);
+    status.setAttribute('role', 'status');
+    const form = el('div', 'saves-new', inner);
+    const input = el('input', 'saves-name', form);
+    input.type = 'text';
+    input.maxLength = MAX_NAME;
+    input.placeholder = 'Name for a new save';
+    input.value = savesName;
+    input.setAttribute('aria-label', 'Name for a new save');
+    input.addEventListener('input', () => { savesName = input.value; });
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      createSave();
+    });
+    button(form, 'saves-create', 'New save', { act: 'saves-new' }, { disabled: savesBusy });
+    const list = el('ul', 'saves-list', inner);
+    if (savesList === null) el('li', 'saves-empty', list, 'Looking in the saves folder…');
+    else if (!savesList.ok) el('li', 'saves-empty', list, savesList.message);
+    else if (savesList.saves.length === 0) el('li', 'saves-empty', list, 'No saves yet. Name one above to keep this game.');
+    else {
+      for (const sv of savesList.saves) {
+        const row = el('li', 'saves-row', list);
+        if (sv.unreadable) {
+          row.classList.add('unreadable');
+          el('span', 'saves-name-text', row, `${sv.id}.json`);
+          el('span', 'saves-meta', row, `Unreadable: ${sv.message}`);
+          continue;
+        }
+        const info = el('div', 'saves-info', row);
+        el('span', 'saves-name-text', info, sv.name);
+        const side = sv.side && Object.hasOwn(SIDES, sv.side) ? SIDES[sv.side].short : 'no side';
+        el('span', 'saves-meta', info, `${whenText(sv.savedAt)} · Credits ${scoreText(sv.credits)} · Best ${scoreText(sv.best)} · ${side} · ${sv.ships} ${sv.ships === 1 ? 'ship' : 'ships'}`);
+        const acts = el('div', 'saves-actions', row);
+        if (savesAsk?.id === sv.id) {
+          const load = savesAsk.act === 'load';
+          el('span', 'dock-confirm', acts, load ? `Replace your current game with “${sv.name}”?` : `Write your current game over “${sv.name}”?`);
+          button(acts, 'dock-yes saves-yes', 'Yes', { act: 'saves-yes' }, { disabled: savesBusy });
+          button(acts, 'saves-no', 'No', { act: 'saves-no' });
+        } else {
+          button(acts, 'saves-load', 'Load', { act: 'saves-load', id: sv.id, name: sv.name }, { disabled: savesBusy });
+          if (sv.id !== AUTOSAVE_ID) button(acts, 'saves-over', 'Overwrite', { act: 'saves-over', id: sv.id, name: sv.name }, { disabled: savesBusy });
+        }
+      }
+    }
+    if (was) {
+      const back = (wasKey && savesDialog.querySelector(wasKey) && !savesDialog.querySelector(wasKey).disabled ? savesDialog.querySelector(wasKey) : null) ?? savesDialog.querySelector('.saves-close');
+      back.focus({ preventScroll: true });
+      if (back === input) input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+
+  /** Fetch the list again and redraw (kept if the dialog was closed meanwhile). */
+  async function loadSaves() {
+    const r = await saves.list();
+    if (!savesOpen) return;
+    savesList = r;
+    render();
+  }
+
+  /** Run one save action, then say how it went and redraw. */
+  async function saveAction(fn, done) {
+    savesBusy = true;
+    savesAsk = null;
+    render();
+    const r = await fn();
+    savesBusy = false;
+    if (!savesOpen) return;
+    savesNote = r.ok ? done : r.message;
+    if (r.ok) savesName = r.keepName ? savesName : '';
+    render();
+    if (r.ok) loadSaves();
+  }
+
+  function createSave() {
+    if (savesBusy) return;
+    const name = savesName;
+    saveAction(async () => {
+      const r = await saves.create(name);
+      return r.ok ? { ...r } : { ...r, keepName: true };
+    }, 'Saved.');
   }
 
   /** The Shop's category shown: the one chosen, else the first. */
@@ -1018,6 +1138,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     t.draw();
     drawDetail();
     drawDialog();
+    drawSaves();
     drawFoot();
     placePreview();
     body.scrollTop = tabChanged ? 0 : scroll;
@@ -1052,6 +1173,44 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         dialog.querySelector('.side-dialog-close')?.focus();
         break;
+      case 'saves':
+        savesOpen = true;
+        savesList = null;
+        savesNote = '';
+        savesAsk = null;
+        render();
+        savesDialog.querySelector('.saves-close')?.focus();
+        loadSaves();
+        break;
+      case 'saves-close':
+        if (savesBusy) break; // a save is being written or loaded: wait for it
+        savesOpen = false;
+        render();
+        foot.querySelector('.dock-saves')?.focus();
+        break;
+      case 'saves-load':
+      case 'saves-over':
+        savesAsk = { act: d.act === 'saves-load' ? 'load' : 'over', id: d.id, name: d.name };
+        savesNote = '';
+        render();
+        savesDialog.querySelector('.saves-no')?.focus();
+        break;
+      case 'saves-no': {
+        const id = savesAsk?.id;
+        const was = savesAsk?.act;
+        savesAsk = null;
+        render();
+        savesDialog.querySelector(`[data-act="${was === 'load' ? 'saves-load' : 'saves-over'}"][data-id="${id}"]`)?.focus();
+        break;
+      }
+      case 'saves-yes': {
+        const ask = savesAsk;
+        if (!ask || savesBusy) break;
+        if (ask.act === 'load') saveAction(() => saves.load(ask.id), 'Loading…');
+        else saveAction(() => saves.overwrite(ask.id, ask.name), `Saved over “${ask.name}”.`);
+        break;
+      }
+      case 'saves-new': createSave(); break;
       case 'switch-close':
         switching = false;
         render();
@@ -1155,20 +1314,24 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   body.addEventListener('pointerleave', () => lightSheet(null));
   body.addEventListener('focusout', (e) => { if (!body.contains(e.relatedTarget)) lightSheet(null); });
 
-  // Esc closes the Switch side dialog, and only it: the dock stays (main.js would close the dock).
+  // Esc closes the Switch side or Saves dialog, and only it: the dock stays (main.js would close the dock).
   root.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !switching) return;
+    if (e.key !== 'Escape' || !(switching || savesOpen)) return;
     e.stopPropagation();
+    if (savesBusy) return;
+    const wasSaves = savesOpen;
     switching = false;
+    savesOpen = false;
     render();
-    foot.querySelector('.dock-switch')?.focus();
+    foot.querySelector(wasSaves ? '.dock-saves' : '.dock-switch')?.focus();
   });
 
   // Tab and Shift+Tab go round the dialog's buttons while it is open (the dock behind it is inert).
-  dialog.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab' || !switching) return;
-    const live = [...dialog.querySelectorAll('button')].filter((b) => !b.disabled);
+  for (const dlg of [dialog, savesDialog]) dlg.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !(switching || savesOpen)) return;
+    const live = [...dlg.querySelectorAll('button')].filter((b) => !b.disabled);
     const at = live.indexOf(document.activeElement);
+    if (at < 0 && document.activeElement?.tagName === 'INPUT') return; // the name box sits between the buttons: Tab moves on by itself
     const to = e.shiftKey ? (at <= 0 ? live.length - 1 : -1) : at === live.length - 1 ? 0 : -1;
     if (to < 0) return;
     e.preventDefault?.();
@@ -1221,6 +1384,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       tab = t;
       confirming = false;
       switching = false;
+      savesOpen = false;
+      savesBusy = false;
       warSlid = false;
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels

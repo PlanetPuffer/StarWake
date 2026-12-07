@@ -416,6 +416,20 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .side-dialog-head h3 { margin: 0; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); }
 .side-dialog-note { margin: 8px 0 14px; font: 12px var(--font-mono); color: var(--hud-dim); }
 .side-dialog-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+/* The Saves dialog (see dock.js drawSaves): the same frame as Switch side, with a name box and a row per save. */
+.saves-dialog .side-dialog-box { width: min(720px, 100%); }
+.saves-note { min-height: 1.5em; margin: 0 0 10px; font: 12px var(--font-mono); color: var(--accent); }
+.saves-new { display: flex; gap: 10px; margin-bottom: 14px; }
+.saves-name { flex: 1; min-width: 0; padding: 8px 10px; font: 13px var(--font-mono); color: var(--ink); background: var(--void); border: 1px solid var(--accent-dim); }
+.saves-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.saves-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.saves-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border: 1px solid var(--accent-dim); }
+.saves-row.unreadable { opacity: 0.6; }
+.saves-info { display: grid; gap: 2px; min-width: 0; }
+.saves-name-text { font-weight: 600; letter-spacing: 0.06em; color: var(--ink); overflow-wrap: anywhere; }
+.saves-meta { font: 11px var(--font-mono); color: var(--hud-dim); }
+.saves-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.saves-empty { font: 12px var(--font-mono); color: var(--hud-dim); }
 .switch-card .hcard-buy { align-self: start; margin-top: auto; }
 
 /* Shop: the rail of categories beside the one shown, as rows (see dock.js drawShop). */

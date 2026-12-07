@@ -412,3 +412,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - A boss's own fighters keep their side's radar marker.
 - The Tether is to be made tougher, not rarer (done: see the sides design, "The Tether, tougher").
 - The Compact's abilities are to be tuned up if they are still obviously weaker once Bloom space is in.
+
+## Save slots (save-files)
+
+- [ ] Run `node serve.mjs` (any port), open the dock between runs: the foot has a **Saves** button next to Reset progress; it is absent mid-run (pause screen) and in the published single-file build. Make a **New save**, change something (spend credits), **Overwrite** it, then open a second port and **Load** it: the progress matches, and Load and Overwrite each ask first. Look at the dialog's layout in a narrow window, and that Esc closes it. Finish a run and check the **Autosave** row appears with the run's credits.

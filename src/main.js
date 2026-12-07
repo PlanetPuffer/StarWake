@@ -31,7 +31,10 @@ import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
-import { createStorage } from './platform/storage.js';
+import { createStorage, defaultBacking } from './platform/storage.js';
+import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
+import { sanitizeSave } from './platform/savemerge.js';
+import { createSaveClient } from './platform/saveclient.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
 import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
@@ -117,7 +120,11 @@ const DEBUG_KEYS = [
 const panelKeys = () => [...DEBUG_KEYS, [keyText('sound'), 'Sound on / off'], [keyText('tuning'), 'Open / close this panel']];
 
 const canvas = document.getElementById('game');
-const storage = createStorage('starwake');
+// The save slots (the dock's Saves panel) exist only when serve.mjs served this page; the published build has none.
+let changedSinceStart = false; // storage changed after startup: the page has progress worth an autosave when it closes
+let started = false;
+const backing = defaultBacking();
+const storage = createStorage('starwake', backing, { onChange: () => { if (started) changedSinceStart = true; } });
 const tuning = mergeTuning(storage.get('tuning', null));
 setBindings(mergeBindings(storage.get('bindings', null))); // before anything names a key
 let progress = mergeProgress(storage.get('progress', null), randomSeed());
@@ -126,6 +133,7 @@ storage.set('progress', progress); // at once, so a newly rolled ship seed stick
 // read only until 'loadouts' is written, at once).
 let loadouts = mergeLoadouts(storage.get('loadouts', null), storage.get('loadout', null), progress);
 storage.set('loadouts', loadouts);
+started = true;
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 const audio = createAudio(globalThis.AudioContext, { muted: startsMuted(storage) });
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
@@ -153,6 +161,57 @@ function setMode(m) {
 }
 
 const liveRun = () => run !== null && !run.over;
+
+const saveClient = createSaveClient(globalThis, (u, o) => fetch(u, o), (u, body) => navigator.sendBeacon(u, new Blob([body], { type: 'text/plain' })));
+let leaving = false; // a loaded save is about to reload the page: nothing may write over it
+
+/** The game as it stands in storage, as a save named `name`. */
+const currentSave = (name) => buildSave(name, readAll(backing, 'starwake'));
+/** A game with nothing banked yet is not worth an autosave (a fresh port must not overwrite a good one). */
+const worthSaving = (keys) => (keys.progress?.best ?? 0) > 0 || (keys.progress?.credits ?? 0) > 0;
+
+/** Write the Autosave: after each run, and (sendBeacon) when the page closes with progress this page made. */
+function autosave(beacon = false) {
+  if (!saveClient || leaving || !worthSaving(readAll(backing, 'starwake'))) return;
+  const save = currentSave(AUTOSAVE_NAME);
+  if (beacon) saveClient.beaconAutosave(save);
+  else saveClient.write(AUTOSAVE_ID, save);
+}
+
+/** What the dock's Saves panel calls. Saves change only between runs, in the hangar. */
+const saves = saveClient && {
+  list: () => saveClient.list(),
+  async load(id) {
+    const between = () => mode === 'hangar' && !liveRun();
+    if (!between()) return { ok: false, message: 'Saves can be loaded only between runs.' };
+    const r = await saveClient.read(id);
+    if (!r.ok) return r;
+    const { keys } = sanitizeSave(r.save, randomSeed()); // through the same merges as a saved game, so a bad file cannot break the game
+    const current = readAll(backing, 'starwake');
+    if (worthSaving(current)) { // keep the game being replaced, so a Load never destroys progress
+      const kept = await saveClient.write(BACKUP_ID, buildSave(BACKUP_NAME, current));
+      if (!kept.ok) return { ok: false, message: 'Your current game could not be copied first, so nothing was loaded.' };
+    }
+    if (!between()) return { ok: false, message: 'Saves can be loaded only between runs.' }; // a run began while the file was read
+    if (!writeAll(backing, 'starwake', keys)) return { ok: false, message: 'The browser would not store that save.' };
+    leaving = true;
+    location.reload();
+    return { ok: true };
+  },
+  async overwrite(id, name) {
+    if (mode !== 'hangar') return { ok: false, message: 'Saves can be changed only between runs.' };
+    return saveClient.write(id, currentSave(name));
+  },
+  async create(rawName) {
+    if (mode !== 'hangar') return { ok: false, message: 'Saves can be made only between runs.' };
+    const name = cleanName(rawName);
+    const id = slugify(name);
+    if (!id) return { ok: false, message: 'Give the save a name with at least one letter or number.' };
+    if (id === AUTOSAVE_ID || id === BACKUP_ID) return { ok: false, message: 'That name is kept for the game itself. Choose another.' };
+    const r = await saveClient.write(id, currentSave(name), { create: true });
+    return r.exists ? { ok: false, message: 'A save with that name already exists. Use Overwrite on it instead.' } : r;
+  },
+};
 
 function saveProgress() {
   storage.set('progress', progress);
@@ -701,12 +760,13 @@ function launch() {
  * Continue, so a run banked by leaving the page shows it on the next visit.
  */
 function finishRun() {
-  const r = liveRun() ? endRun(run, sim, progress) : null;
+  const r = liveRun() && !leaving ? endRun(run, sim, progress) : null;
   if (!r) return;
   run = r.run;
   progress = r.progress;
   saveProgress();
   storage.set('lastRun', r.summary);
+  autosave();
   if (mode === 'playing' || mode === 'aboard' || mode === 'route') stopPlaying();
   routeScreen.hide(); // pagehide can come on the route screen
   panel.close(); // pagehide can come with the tuning panel or the dock open
@@ -1171,6 +1231,7 @@ const screens = createScreens(document.getElementById('screen'), {
  */
 const dock = createDock(document.getElementById('dock'), {
   tuning,
+  saves,
   onBuy(purchase) {
     const r = buy(progress, purchase);
     if (!r.ok) return;
@@ -1308,6 +1369,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Closing or leaving the page mid-run banks it, as End run does.
 window.addEventListener('pagehide', finishRun);
+window.addEventListener('pagehide', () => { if (changedSinceStart) autosave(true); });
 window.addEventListener('resize', redrawIfStill);
 
 showBackdrop();
