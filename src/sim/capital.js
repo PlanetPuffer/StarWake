@@ -155,23 +155,24 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
     f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));
     f.quaternion.multiply(_home.setFromAxisAngle(NOSE, CRIPPLED_ROLL * dt));
     f.position.addScaledVector(f.velocity, dt);
-  } else {
-    const turn = CAPITAL_TURN * cap.drive * dt;
-    const slow = near.length ? offBody(cap, near, _off) : 1;
-    if (slow < 1) {
-      _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, _off, upOf(f.quaternion, _n))); // its nose (-Z) off the body
-      f.quaternion.rotateTowards(_home, turn);
-    } else if (f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0) {
-      _home.setFromRotationMatrix(_mat.lookAt(f.position, ORIGIN, upOf(f.quaternion, _n))); // its nose (-Z) at the centre
-      f.quaternion.rotateTowards(_home, turn);
-    } else if (toward) {
-      _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
-      f.quaternion.rotateTowards(_home, turn);
-    }
-    f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive * pace * slow);
-    f.position.addScaledVector(f.velocity, dt);
+    holdClear(cap, _was, _wasTurn, before, near);
+    return;
   }
-  holdClear(cap, _was, _wasTurn, before, near);
+  const turn = CAPITAL_TURN * cap.drive * dt;
+  const slow = near.length ? offBody(cap, near, _off) : 1;
+  if (slow < 1) {
+    _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, _off, upOf(f.quaternion, _n))); // its nose (-Z) off the body
+    f.quaternion.rotateTowards(_home, turn);
+  } else if (f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0) {
+    _home.setFromRotationMatrix(_mat.lookAt(f.position, ORIGIN, upOf(f.quaternion, _n))); // its nose (-Z) at the centre
+    f.quaternion.rotateTowards(_home, turn);
+  } else if (toward) {
+    _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
+    f.quaternion.rotateTowards(_home, turn);
+  }
+  f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive * pace * slow);
+  f.position.addScaledVector(f.velocity, dt);
+  holdClear(cap, _was, _wasTurn, before, near, turn); // may swing it either way as far as it may turn, to keep it moving
 }
 
 /**

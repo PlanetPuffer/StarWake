@@ -2,11 +2,18 @@
 // from its solids, not a sphere round it, to each body's `harm` (a planet's surface, a star's heat: see world.js). A
 // capital is placed clear and steers clear (see capital.js); this is the floor neither it nor a section ever passes
 // (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: clear of the bodies").
+import { Quaternion, Vector3 } from 'three';
 import { hullGap } from './boss.js';
+import { forwardOf } from './flight.js';
 
 /** A hull never comes nearer a body's harm than this, crawling, fighting, drifting or broken up. */
 export const CAPITAL_KEEP = 60;
 
+const _moved = new Vector3();
+const _turned = new Quaternion();
+const _q = new Quaternion();
+// the ways holdClear tries turning a hull: about its top, either way, and about its side
+const TURNS = [new Vector3(0, 1, 0), new Vector3(0, -1, 0), new Vector3(1, 0, 0), new Vector3(-1, 0, 0)];
 const _probe = { hull: null, flight: { position: null, quaternion: null } };
 
 /** The bodies of `bodies` a hull `hull` at `position` may come within `within` of (past their harm), into `out`. */
@@ -36,15 +43,35 @@ export function bodyClearance(hull, position, quaternion, bodies) {
 
 /**
  * `ship` (with a hull) has just moved from `position` and turned from `quaternion`, `before` clear of `bodies`: a step
- * that leaves it nearer a body's harm than CAPITAL_KEEP, and nearer than it was, is not taken. It stays where it was,
- * its way stopped, and keeps its new turn only if the turn alone brings it no nearer.
+ * that leaves it nearer a body's harm than CAPITAL_KEEP, and nearer than it was, is not taken whole. In turn it tries
+ * its move without the turn (under way, given a `turn`, the most it may turn this step: as far on along its old
+ * heading; adrift, the same drift), then its move with a turn of that much
+ * either way about its top and its side, so a long hull alongside a body swings whichever end clear rather than
+ * stand; then the same without the move. The first that keeps it no nearer is taken; else it stays as it was, its way
+ * stopped.
  */
-export function holdClear(ship, position, quaternion, before, bodies) {
+export function holdClear(ship, position, quaternion, before, bodies, turn = 0) {
   if (!bodies.length) return;
-  const f = ship.flight;
-  const after = bodyClearance(ship.hull, f.position, f.quaternion, bodies);
-  if (after >= CAPITAL_KEEP || after >= before) return;
-  f.position.copy(position);
-  f.velocity.set(0, 0, 0);
-  if (bodyClearance(ship.hull, f.position, f.quaternion, bodies) < Math.min(before, CAPITAL_KEEP)) f.quaternion.copy(quaternion);
+  const f = ship.flight, floor = Math.min(before, CAPITAL_KEEP);
+  const clear = () => bodyClearance(ship.hull, f.position, f.quaternion, bodies) >= floor;
+  if (clear()) return;
+  _turned.copy(f.quaternion);
+  if (turn > 0) _moved.copy(forwardOf(quaternion, _moved)).multiplyScalar(f.position.distanceTo(position)).add(position); // under way: on along its old heading
+  else _moved.copy(f.position); // adrift: the same drift
+  for (const moving of [true, false]) {
+    f.position.copy(moving ? _moved : position);
+    f.quaternion.copy(moving ? quaternion : _turned);
+    if (clear()) break;
+    let found = false;
+    for (let i = 0; turn > 0 && i < TURNS.length && !found; i++) {
+      f.quaternion.copy(quaternion).multiply(_q.setFromAxisAngle(TURNS[i], turn));
+      found = clear();
+    }
+    if (found) break;
+    if (!moving) { // nothing keeps it clear: it stays as it was
+      f.quaternion.copy(quaternion);
+      f.velocity.set(0, 0, 0);
+    }
+  }
+  if (f.position.equals(position)) f.velocity.set(0, 0, 0);
 }

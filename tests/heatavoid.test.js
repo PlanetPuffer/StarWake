@@ -113,6 +113,7 @@ test("past the arena's edge beyond a star, a ship's turn for home goes round its
     const dart = sim.spawnEnemy('dart', at);
     dart.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), across);
     dart.flight.velocity.copy(across).multiplyScalar(60); // heading on out
+    dart.stun = 1e9; // limp: its own steering (and avoidance) out of it, so only the edge's turn for home flies it
     let deepest = 0, back = false;
     for (let i = 0; i < Math.round(45 / DT); i++) {
       sim.step(DT, { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, fire: false, secondary: false, select: null });

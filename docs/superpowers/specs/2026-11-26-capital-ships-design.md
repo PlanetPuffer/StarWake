@@ -689,28 +689,44 @@ any.
   there nearer than `CAPITAL_CLEAR`, and nearer than it is now, it turns off it, over its fight's heading and the
   edge's turn for the centre: its heading less its part toward the body, and out from it the more the nearer. It slows
   as it closes, to `CAPITAL_SLOWEST` (a quarter) at `CAPITAL_KEEP`. Head on at a planet 400 off its nose it turns about
-  40 degrees and slides past at about 150, without slowing.
+  40 degrees, slowing to between a third and a half of its speed as it turns, and slides past at about 150.
 - **A floor it never passes** (`bodyclear.js holdClear`): a step (a crawl, a turn, a crippled drift or roll) that would
-  leave its hull nearer a body's harm than `CAPITAL_KEEP` (60), and nearer than it was, is not taken: it stays where it
-  was with its way stopped, keeping the turn only if the turn alone brings it no nearer. So a crippled capital's drift
+  leave its hull nearer a body's harm than `CAPITAL_KEEP` (60), and nearer than it was, is not taken whole. Under way
+  it tries instead its crawl on along its old heading without the turn, then that crawl with a turn as far as it may
+  turn this step either way about its top or its side, then the same turns without the crawl; the first that keeps it
+  no nearer is taken, else it stays where it was with its way stopped. The review found the first version (the whole
+  step, else the turn alone, else nothing) froze a capital for good: the edge's turn for the centre swung a 900-long
+  hull's stern toward a planet beside it, and its crawl, along the turned nose, crept nearer too, so every step was
+  refused (27 capitals of the 400 sims within 900 s). Trying the old heading, and a turn either way, keeps a long hull
+  alongside a body moving: it swings whichever end clear. So a crippled capital's drift
   stops short of a planet (it never drifts more than about 60 anyway), and a capital already placed nearer (by hand)
   may only go farther. A broken capital's sections (`capitalbreak.js stepSections`, the fight now hands them the
   bodies) obey the same floor: a section's drift stops short of a body.
 - **`warpCapital` itself is unchanged**: it places a capital exactly where it is told (tests and the debug key's
   caller choose), so a hand-placed capital may lie anywhere; the steering and the floor still apply to it.
 - **Cost:** a capital pays nothing for a body farther than its reach, its look ahead and `CAPITAL_CLEAR` past the
-  body's harm (one distance a body a step); near one, three hull gaps a body a step (its 47 to 65 solids, those whose
+  body's harm (one distance a body a step); near one, four hull gaps a body a step (more on a refused step, at most
+  fourteen) (its 47 to 65 solids, those whose
   extent cannot beat the gap so far skipped). The capital perf tests hold.
 
 **Tests:** `tests/capitalbodies.test.js`: the 400 sims and Shift+H's spot placed clear along their line; flown on
-300 s never within `CAPITAL_KEEP`; head on at a planet it turns off and crawls past; a crippled one's drift and a
-broken one's sections stop short; in the sim a capital warped in heading at a planet turns off it; `clearBroadside`
+300 s never within `CAPITAL_KEEP` (the floor guarantees it, so a second test flies them 900 s and requires that no
+capital under way is ever held still 10 s by a body: it failed on the first floor); head on at a planet it turns off and crawls past; a crippled one's drift and a
+broken one's sections stop short; in the sim a capital warped in heading at a planet turns off it (by more than 20 degrees) and is still under way; `clearBroadside`
 keeps the plain broadside where it is clear and flips the nose before turning the frame.
 
 **Tests moved to open space** *(my call)*: the capital, crippling, fight and landing kits place a capital by hand at
-AT (0, 0, -700) or at ±550 by -900 in arena seed 5, which lies about 300 from a planet's surface (the pair at -900
-inside `CAPITAL_KEEP` already) and heads at it; the new steering turned it, so a straight crawl curved, the approach
+AT (0, 0, -700) or at ±550 by -900 in arena seed 5: AT lies 230 to 300 from a planet's surface, heading at it, and the
+pair's left capital at -550 by -900 had its solids 167 (a Meridian) or 185 (a Bastion) inside that planet on `main`; the new steering turned it, so a straight crawl curved, the approach
 to a bay slid off its mark and the sections' drift stopped. Those kits (`capitalkit.js withParts`, `landingkit.js
 withCarrier`, `capital.test.js withCapital`, `capitalfight.test.js pair`) now clear the sim's bodies first (simkit's
 new `openSpace`, as `arena` already moves its rocks away): what they test is the capital in open space, and nothing
 they pin moved otherwise.
+
+**The review** (a fresh reviewer on the whole diff): (1) the floor froze a capital beside a planet (above): fixed,
+with the 900 s test seen failing first; (2) the motion tests passed by the floor's construction: the 900 s test and
+the in-sim test's turn and motion now pin the steering's effect *(the steering's own share is still pinned only by
+the head-on test)*; (3) the NPC turn-for-home test passed without `homeward` (a ship's avoidance alone saved it): the
+ship is now limp, so only the edge's turn flies it, and it fails without `homeward`; (4) doc claims (the head-on
+slowing, the cost, the open-space spots, simkit's comment): corrected. Not taken: making `offBody` foresee a turn's
+swing (the floor's search now keeps the capital moving, and the turn's loss is a few units).

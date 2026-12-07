@@ -202,4 +202,5 @@ cuts across it; scratch scripts, the test keeps a smaller run):
 **Tests:** `tests/heatavoid.test.js`: every body's harm; a ship heading into the heat is pushed out before it gets
 there and one passing it is not; a planet still pushes only by its surface; enemies chasing you round a star (6 seeds
 of 60 s: on `main` 22% of their time in it and 77 of 78 deaths inside it) under 0.5% and none dying in it, your wing
-likewise; a ship past the edge behind a star, and your autopilot, go round its heat and home.
+likewise; a ship past the edge behind a star (limp, so only the edge's turn flies it: the review found its own
+avoidance alone had passed the test), and your autopilot, go round its heat and home.

@@ -1603,5 +1603,9 @@ it), and add new deferred findings here in the PR that defers them.
 - **A capital turned well off your heading.** Placement keeps a capital as near its old broadside as is clear: its nose
   flipped first, then its frame turned by up to 180 degrees. Near a planet a raid's capital may arrive to your side or
   behind you rather than ahead; if the owner wants it always in view, a nearer distance could be tried before a turn.
+- **Deferred from the review (minor): the look-ahead does not foresee a turn.** A capital's `offBody` compares its hull
+  ahead and now in the same turn, so a turn for the edge or the fight that swings its stern toward a body beside it is
+  caught only by the floor (which now keeps it moving: see the capital ships design). Measuring the turned hull too
+  would let it slow or turn off sooner.
 - **A hand-placed capital.** `warpCapital` still places exactly where told (the tests, and callers that chose a clear
   spot); a capital placed inside a body by hand stays there (it may only move farther out).

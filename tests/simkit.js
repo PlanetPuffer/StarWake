@@ -22,8 +22,9 @@ export function arena(loadout = {}, tuning = {}, seed = 5, options = {}) {
 }
 
 /**
- * `sim` with its big bodies gone (no planet, moon or star to pull, block or steer by), as arena() moves its rocks away:
- * open space for a capital placed by hand, which steers off a body near it (see capital.js stepCapital).
+ * `sim` with its big bodies gone from its list (no planet, moon or star to pull, block or steer by; a star's heat, far
+ * off, still burns), as arena() moves its rocks away: open space for a capital placed by hand, which steers off a body
+ * near it (see capital.js stepCapital).
  */
 export function openSpace(sim) {
   sim.bodies.length = 0;

@@ -97,6 +97,25 @@ test('crawling, fighting and crippled, no capital ever comes within CAPITAL_KEEP
   }
 });
 
+test('flown on 900 s, no capital under way is ever held still by a body: it crawls on past it', () => {
+  // The review's finding: the edge's turn swung a hull's stern toward a planet, the floor refused the whole step, and
+  // the capital froze at CAPITAL_KEEP for good (27 capitals of these 400 sims within 900 s).
+  const v = new Vector3();
+  for (const [kind, make] of Object.entries(SECTORS)) for (const environment of ENVIRONMENTS) for (let seed = 1; seed <= SEEDS; seed++) {
+    const sim = opened(make, seed, environment), caps = sim.capitals;
+    for (const c of caps) c.arrival = 0;
+    const still = new Map(caps.map((c) => [c, 0]));
+    for (let t = 0; t < 900; t += 0.25) {
+      for (const c of caps) {
+        const was = c.flight.position.clone();
+        stepCapital(c, 0.25, sim.plan.arena, fightHeading(c, caps, v), fightPace(c, caps), sim.bodies);
+        still.set(c, c.flight.position.distanceTo(was) < 1e-9 ? still.get(c) + 0.25 : 0);
+        assert.ok(still.get(c) < 10, `${kind} ${environment} ${seed}: ${c.design} held still by a body at ${t} s`);
+      }
+    }
+  }
+});
+
 /** A planet `distance` ahead of a capital at the origin crawling along -Z: the bodies list holds it alone. */
 const planetAhead = (distance, radius = 450) => [{ kind: 'planet', pos: new Vector3(0, 0, -distance), radius, harm: radius }];
 
@@ -153,6 +172,8 @@ test('in the sim, a capital warped in heading at a planet turns off it (the worl
     sim.drainEvents();
     if (i % 30 === 0) assert.ok(clearance(cap, sim.bodies) >= CAPITAL_KEEP - 1e-6, `${clearance(cap, sim.bodies).toFixed(0)} at ${(i * DT).toFixed(1)} s`);
   }
+  assert.ok(forwardOf(cap.flight.quaternion, new Vector3()).angleTo(out) > (20 * Math.PI) / 180, 'turned off it');
+  assert.ok(cap.flight.velocity.length() > 1, 'and still under way');
 });
 
 test('clearBroadside: the plain broadside where it is clear; else its nose flipped or its frame turned, the nearest first', () => {
