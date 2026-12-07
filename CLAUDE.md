@@ -59,6 +59,41 @@ when the way of working changes (edit it in a PR like any other file).
   conflict. Fold them when cutting a release.
 - **Do not poll.** Background agents and `npm test` notify when done.
 
+## Build tools into the codebase
+
+- When a script, check, harness or command is needed a second time (by you, by a build, or across sessions), build it
+  into the repository instead of rewriting it in a scratchpad: `scripts/` for workflow tools, `tests/tools/` for
+  checks run by hand, an `npm run` entry when it is used often. Give it a header comment (what it does, how to run
+  it) and list it under Commands above.
+- A build that writes such a tool in its scratchpad and uses it more than once commits it in its PR (or says in its
+  report that it should be committed).
+- A scratchpad is for one-off work only.
+
+## Keep this file current
+
+- This file is the source of truth for how work is run. When the owner changes the process, approves a new rule, or
+  a repeated mistake shows a rule is missing, update `CLAUDE.md` (and `docs/build-rules.md` for build rules) in a PR
+  in the same session. Do not leave the rule only in chat or local memory: the next session may be on another
+  computer.
+- When a new tool lands, add it to Commands. When a rule here turns out wrong or stale, fix or delete it.
+- Keep it short: a rule a session can follow, not history. Detail belongs in `docs/build-rules.md` or the specs.
+
+## Quality and performance, efficiently
+
+Efficiency never buys a weaker result. Spend less by doing less redundant work, not by checking less.
+
+- **Correctness first:** test-first, the full suite before any PR, the difficulty bands held, and a fresh reviewer
+  for every code PR (Sonnet on small, Opus on full). A cheaper model is fine for a small build; a skipped check is
+  not.
+- **Frame rate:** the game must stay smooth. Anything that adds per-frame work (meshes, particles, shaders,
+  post-processing, per-ship AI) runs the perf tests (`tests/*perf.test.js`, part of `npm test`) and, for a large
+  change, `npm run bench`, and says the result in the PR. Never raise a perf baseline without saying why in the
+  report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
+- **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly
+  what was not checked (a look in the browser, a feel).
+- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round, no repeated
+  re-reading of large files, no polling, tools reused from the repo, and the smallest tier that fits the work.
+
 ## Rules that never bend
 
 - Never loosen a difficulty band the owner set (`tests/curve*.js`, `tests/squadbands.js`). If one cannot hold, stop

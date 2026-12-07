@@ -33,6 +33,13 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - Squad numbers: after changing a mate's numbers (Training, the Wing kit, `MATE_LEVEL`, squadron perks), run
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before the full suite.
 - Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite (`npm test`) before review and after fixes. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
+- Tools: if you write a script or check and use it more than once, commit it (`scripts/` or `tests/tools/`, with a
+  header comment) and add it to `CLAUDE.md`'s Commands. If you hit a rule that is missing or wrong in `CLAUDE.md` or
+  here, fix it in your PR and say so in your report.
+- Performance: anything adding per-frame work (meshes, particles, shaders, post-processing, per-ship AI) must keep
+  the perf tests green; for a large change run `npm run bench` and put the numbers in the PR. Never raise a perf
+  baseline without saying why. Reuse geometry and materials, pool short-lived objects, no allocations in the frame
+  loop.
 - Working agreements: fix from the root, keep scope tight, state assumptions, delete dead code.
 - Before opening the PR: spawn a fresh `general-purpose` subagent on the tier's model to review the whole branch diff, giving it the code and the spec, not your conclusions. Treat findings as claims: verify each, fix confirmed ones with a test that failed first, say which you dismissed and why. Deferred minors go in `docs/backlog.md` under a new section for this PR.
 - Changelog: for anything a player would notice, write `changes/<branch>.md` (see `changes/README.md`); do not edit
