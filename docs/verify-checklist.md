@@ -9,6 +9,54 @@ How to reach things: start a run for a side; the debug keys are listed on the ti
 raid (J cripples it), O a battle-size sector, Y cycle the sector's territory, Shift+Y an Aegis, Shift+U a Tether,
 Shift+' a Reaver.
 
+## Browser pass, 2026-12-06 (partial, by Claude)
+
+A partial pass on main at 9391944 (#199), on a fresh save served on a spare port, in an 800×600 and a 1024×768
+window, driving the debug keys and reading the sim through `window.starwake`. It checked that each flow starts, says
+what the items below expect and throws nothing; it did not judge looks, sound, feel or balance, and the pane was hidden,
+so no frame-rate reading means anything. The items below stay unticked for the owner's eye.
+
+**Seen working (messages, state, no console errors):**
+
+- The side-choice screen on a fresh save; switching sides in the Shop repaints the ship and changes the refit stats.
+- Escort: the arrival line, `ESCORT · 0/3 THROUGH · N%`, attacks from ahead and the right, `FREIGHTER LOST · n LEFT`,
+  `FREIGHTER THROUGH`, `CONVOY LOST · …`, `ESCORT WON · 2/3 THROUGH · …`. Idle, the convoy crossed at about 110 s.
+  With a wing, the first two squadron mates guard it.
+- Defend: the arrival line with `2 ELITE WINGMEN GUARD IT`, `ATTACK n/3 · ON THE STATION`, `STATION AT 50%`,
+  `STATION HELD · CLEAR THE ATTACKERS`, the clear with `2/3 STANDING`.
+- Intercept: the arrival line with `1:15`, `ITS ESCORT` then `ITS REARGUARD`, `COURIER CHARGING ITS JUMP`, both
+  `COURIER ESCAPED` lines and the clear.
+- Fleet battles: both hull bars, the opening's `FIRE TO LAUNCH`, the core's countdown, `BATTLE WON · SECTOR CLEAR`, the
+  break-up; Shift+J's `BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS`, the phase line, `WARP HOLE OPEN · FLY
+  THROUGH TO LEAVE · OR STAY AND FIGHT`; J after it, `MERIDIAN CARRIER CRIPPLED · HALF CLEAR BONUS`. The Meridian
+  against the Bastion as a Compact pilot, the mates (Cirrus, Zephyr) jumping in with you.
+- Capital raids on the Meridian and the Bastion (fighters out and aboard on the HUD, J cripples), Shift+H's Bastion and
+  its bay cue, a landing through bay 1 and the hangar panel (repair, rearm, loadout, launch).
+- Y through every kind: the arrival lines, including `… LAUNCH FROM THE BASTION` with your capital. O's battle arena.
+- L through every biome, the alien world included (veins, spore weather); the squadron follows you down.
+- The Tether: tractor lock, boosting breaks it at exactly 1 s, hull 110 and arms 50. The rider takes a gunboat (it turns
+  Bloom, then is overgrown about 15 s on). Shift+K: `WRECK WAKING · SHOOT THE GROWTH`, the 6 s count, `WRECK WOKEN`.
+- Key rebinding: a swap (`Throttle down swapped to W`), a refused debug key, reset to defaults.
+- The War tab's map, campaign and squadron; the Encounters page bar with pages per side and the Pilots pages.
+
+**Found wrong:**
+
+- [ ] **A paused screen with nothing on it.** Mid-run, twice, the game ended up `paused` with the dock and the pause
+      screen both hidden, and Esc did not bring either back. Once by scripted clicks (pause, Loadout, Encounters, then
+      a page button: the dock vanished on the page click); once after a reload with real clicks (Launch, Esc, the
+      pause menu's Loadout: nothing showed). The exact cause was not pinned down.
+- [ ] At 800 wide: aboard, the `SOUND OFF · M` button covers the score; in a fleet battle the hull bars' labels overlap
+      the sector line; the squadron roster's hull bars overlap its wrapped pilot names; after switching sides the Shop's
+      Compact card sits half off the left edge.
+
+**For the owner:**
+
+- A held defend paid `STATION HELD · 2/3 STANDING · SECTOR CLEAR · +4,567 · −178`: what is the −178?
+- With your ship idle, the station held (it fell to about half) on its two wingmen alone.
+- Not reachable this way: an assisted run leaves the war as it is (campaign.js `bankWar`), so promotions, the
+  summary's war, squadron and map rows, and old mates returning as rivals need a run flown without debug keys.
+- Debug I (invincible) ends with the sector: every rebuild (N, Y, O, Shift+X …) turns it off.
+
 ## Sides
 
 - [ ] The side-choice screen on a fresh save, and switching sides in the Shop's Side section.
