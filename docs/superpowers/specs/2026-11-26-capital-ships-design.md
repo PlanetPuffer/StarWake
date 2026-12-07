@@ -633,9 +633,15 @@ their bands, the forge's ring and crown, mast lamps round their masts' tips, rin
   over the plates). A fore face carries no plates or windows, so the bands across the Bastion's prongs and citadel are
   one layer over it (keeping it drawn within its 900 length's tolerance).
 - **Solids keep their shapes** (they are what it collides as); only the drawing changes: the Meridian's core is drawn
-  a layer short of its top and belly (they are covered by its decks and hub; a broken-up section without them shows it
-  0.5 short, unnoticeable); barrels end inside their muzzles; ring ribs stop a layer short of the rings' faces; masts
+  a layer short of its top, belly and ends (they lie in its decks', hub's and bulkheads' planes; a broken-up section
+  without them shows it 0.5 short, unnoticeable), and its spokes a layer short at their ends (in the spine blocks'
+  planes, seen on a section); barrels end inside their muzzles; ring ribs stop a layer short of the rings' faces; masts
   are 4.2 tall (from 4.5) with their lamps sitting on the tips, inside the 6-unit reach of the hull.
+- **The Bastion's bay doors** (found by the review): sliding open, a door's face stayed in its decks' flank plane, and
+  fully open its ends met the sponson's roof and belly. Each half is now drawn a layer back from its mouth's plane and
+  slides two layers short of its height (`DOOR_LIP`): its outer end clear of the decks' faces, its inner end a layer
+  over the plates of the bay's ceiling or floor, a 1-unit lip left at the mouth's edges. The door's solid, what you
+  hit, is unchanged. The bay's lamp sits a layer further in and lower, inside a shut door and under an open one's lip.
 - **Not changed:** the near plane (global: it would move what every scene clips) and no logarithmic depth buffer (a
   frame cost on every material); no `polygonOffset`, which works per draw call and the hull is one merged draw. Past
   about 2000 the 24-bit buffer can no longer separate a plate from its face, where a plate is a few pixels; recorded
@@ -643,7 +649,9 @@ their bands, the forge's ring and crown, mast lamps round their masts' tips, rin
 - **The renderer's near plane is a named export, `VIEW_NEAR`,** which the test reads.
 
 **Test:** `tests/capitaldepth.test.js` scans each capital's drawn triangles (both designs, both qualities, the lights'
-double-sided ones facing both ways, the doors posed shut) for pairs that face the same way, overlap, differ in colour
-or mesh, lie out in the open (outside the hull's solids) with nothing facing the same way just over them, and requires
-each pair to stand more than the depth resolution at twice the ship's length apart. On `main` it failed on every
-design and quality (1760, 564, 1803 and 724 pairs).
+double-sided ones facing both ways, the doors shut, opening and open) for pairs that face the same way, overlap, differ
+in colour or mesh and lie out in the open (outside the hull's solids, and not the inner face of a closed part flush on
+another surface, hidden by that part's own outer face), and requires each pair to stand more than the depth resolution
+at twice the ship's length apart. A second test does the same for a broken capital's sections: every two touching
+solids drawn alone as a section. On `main` it failed on every
+design and quality (1604, 436, 1717 and 660 pairs).

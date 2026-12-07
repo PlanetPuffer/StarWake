@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
-import { buildCapitalMesh } from '../src/render/capital.js';
+import { buildCapitalMesh, buildSectionMesh, setDoors } from '../src/render/capital.js';
 import { VIEW_NEAR } from '../src/render/renderer.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
@@ -47,20 +47,24 @@ function inside(p, a, b, c) {
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 
-/** Whether a surface facing the same way covers the point `f` a little over `list[j]` (a fitting's face over both of a pair hides them). */
+/**
+ * Whether `list[j]` is the inner face of a closed part flush on another surface, hidden at the point `f` by the part's
+ * own outer face (the same mesh and colour, facing the same way a little over it): a light's block on the hull, seen
+ * from both sides. Another part's face over a pair does not hide it: a plate leaves seams to see through.
+ */
 function covered(list, j, f) {
-  const off = list[j].off;
+  const off = list[j].off, { mesh, color } = list[j];
   for (let k = j + 1; k < list.length && list[k].off < off + 8; k++) {
     const t = list[k];
-    if (t.off > off + 1e-4 && f[0] >= t.lo[0] && f[0] <= t.hi[0] && f[1] >= t.lo[1] && f[1] <= t.hi[1] && inside(f, ...t.flat)) return true;
+    if (t.mesh === mesh && t.color === color && t.off > off + 1e-4 && f[0] >= t.lo[0] && f[0] <= t.hi[0] && f[1] >= t.lo[1] && f[1] <= t.hi[1] && inside(f, ...t.flat)) return true;
   }
   return false;
 }
 
 /**
  * The pairs of the group's triangles that face the same way, overlap, differ (in colour or in mesh) and lie closer
- * than `gap` apart, where they overlap out in the open (outside the plan's hull, nothing over them): each
- * `{ gap, over, under, at }`.
+ * than `gap` apart, where they overlap out in the open (outside the hull of the plan's solids, and not inside a closed
+ * part, see covered): each `{ gap, over, under, at }`.
  */
 function fighting(group, plan, gap) {
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
@@ -101,16 +105,39 @@ function fighting(group, plan, gap) {
   return found;
 }
 
+/** One line for each kind of pair found, the first 30. */
+const report = (found) => {
+  const seen = new Map();
+  for (const f of found) {
+    const key = `${f.over} over ${f.under}, ${f.gap.toFixed(2)} apart`;
+    if (!seen.has(key)) seen.set(key, `${key}, e.g. at ${f.at}`);
+  }
+  return `${found.length} pairs flicker:\n${[...seen.values()].slice(0, 30).join('\n')}`;
+};
+
 for (const plan of [MERIDIAN, BASTION]) for (const quality of ['high', 'low']) {
   test(`the ${plan.name}'s detail at ${quality} quality stands clear of what it covers by more than the depth buffer resolves at twice its length`, () => {
     const need = depthStep(2 * plan.length);
     assert.ok(need > 0.3 && need < 0.5, `the depth buffer resolves ${need.toFixed(2)} at twice its length`);
-    const found = fighting(buildCapitalMesh(plan, quality), plan, need);
-    const seen = new Map(); // one line for each kind
-    for (const f of found) {
-      const key = `${f.over} over ${f.under}, ${f.gap.toFixed(2)} apart`;
-      if (!seen.has(key)) seen.set(key, `${key}, e.g. at ${f.at}`);
+    const group = buildCapitalMesh(plan, quality);
+    for (const open of plan.doors.length ? [0, 0.25, 0.5, 0.75, 1] : [0]) { // its doors shut, sliding open and open
+      setDoors(group, plan.doors.map(() => open));
+      const found = fighting(group, plan, need);
+      assert.equal(found.length, 0, `its doors ${open} open: ${report(found)}`);
     }
-    assert.equal(found.length, 0, `${found.length} pairs flicker:\n${[...seen.values()].slice(0, 30).join('\n')}`);
   });
 }
+
+test("a broken capital's sections, whatever solids each holds, have no two faces in the same plane that differ", () => {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true }), box = (s) => hullOf({ solids: [s] });
+  for (const plan of [MERIDIAN, BASTION]) {
+    const need = depthStep(2 * plan.length), solids = plan.solids;
+    for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) { // each two that touch, alone in a section
+      const a = box(solids[i]), b = box(solids[j]);
+      if (['x', 'y', 'z'].some((k) => a.min[k] > b.max[k] + 0.01 || b.min[k] > a.max[k] + 0.01)) continue;
+      const pair = [solids[i], solids[j]], group = new THREE.Group().add(buildSectionMesh(pair, plan.colors, material, 'low'));
+      const found = fighting(group, { solids: pair }, need);
+      assert.equal(found.length, 0, `the ${plan.name}'s ${pair.map((s) => s.part).join(' and ')}: ${report(found)}`);
+    }
+  }
+});

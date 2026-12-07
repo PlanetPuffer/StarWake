@@ -15,8 +15,8 @@ resolution.
    mouths and rims, the spokes' strip lights under their bands.
 2. Fix each at its cause in `src/render/capital.js`, keeping the hull the very solids it collides as: one layer step
    (`LAYER`, 0.5) for everything laid on a face, each kind of detail a whole number of steps over what it covers; faces
-   of solids wholly covered by another's in the same plane not drawn; fittings that meet end on end stop short or reach
-   past instead of ending in the same plane.
+   of solids covered by another's in the same plane drawn a layer short; fittings that meet end on end stop short or
+   reach past instead of ending in the same plane.
 3. The view's near plane becomes a named export of `renderer.js` so the test reads it rather than a copy. No change to
    the near plane itself, no logarithmic depth buffer (both global, the second with a frame cost).
 4. Full suite, a fresh review, CHANGELOG under [Unreleased], a verify-checklist line, PR (not merged).

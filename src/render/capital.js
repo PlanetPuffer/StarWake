@@ -31,14 +31,17 @@ export const CAPITAL_LAMP_PERIOD = 1.6;
 const LAMP_FLASH = 0.25;             // seconds a flash takes to fade
 // What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
 // tells apart at twice a capital's length, with the view's near plane (1800²/(0.5 · 2²⁴) ≈ 0.39, see renderer.js
-// VIEW_NEAR), so none of it flickers into what it covers wherever along the ship you fly, or seen across a fleet
-// battle (see tests/capitaldepth.test.js). Plates and panel lines (in the seams between plates, never over one) are
+// VIEW_NEAR), so none of it flickers into what it covers out to about 2000 (see tests/capitaldepth.test.js): its far
+// end as you fly along it, a fleet battle's rival at its near flank. Further off a plate cannot be told from its face,
+// but is a few pixels across. Plates and panel lines (in the seams between plates, never over one) are
 // one layer up, windows two, markings three; a light laid on a face stands a layer over whatever is under it.
 const LAYER = 0.5;
 const PLATE = { long: 22, wide: 14, seam: 0.6, proud: LAYER }; // a hull plate's size, the seam either side, its rise
 const PANEL_LINE = { every: 4, half: 0.4, proud: LAYER };      // a dark panel line at every fourth plate seam
 const WINDOW = { half: [0.8, 0.5], proud: 2 * LAYER, every: 4, lit: 0.72 }; // a window's half-sizes, rise, spacing, share lit
 const MARK = 3 * LAYER;              // markings and stripes stand this proud of the hull
+/** How far short of its height a door's halves are drawn sliding open (see setDoors). */
+export const DOOR_LIP = 2 * LAYER;
 const MAST = 4.2;                    // a mast's height, its marker lamp (if it has one) on its tip
 const MOUNT_RISE = 1.6;              // a bigger mount (a terrace battery) stands no taller than this many point-defence mounts
 const _back = new THREE.Vector3();
@@ -122,15 +125,20 @@ function quadBatch() {
   };
 }
 
+/** A spoke's drawn half-length along the ship: a layer short of its solid's, whose ends lie in the planes of the spine blocks' (seen on a broken one's sections). */
+const spokeEnd = (spec) => spec.half[2] - LAYER;
+
 /**
  * The geometries a solid is drawn as, each painted (a main battery's barrels as three gun tubes in their box). The
- * Meridian's core is drawn a layer short of its top and belly: they lie in its decks' and its hub's, drawn over it in
- * the hull's colour (the core's is the bays' dark), and in the same plane the two would flicker into each other.
+ * Meridian's core is drawn a layer short of its top, belly and ends: they lie in the planes of its decks', hub's and
+ * bulkheads' faces, drawn over it in the hull's colour (the core's is the bays' dark), and in the same plane the two
+ * would flicker into each other (on the whole ship, and on a broken one's sections).
  */
 function solidPieces(spec, sides, colors) {
   const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
-  if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2]), color), spec)];
+  if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
+  if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
   if (spec.type === 'cylinder') return [seat(paint(tube(spec.radius, spec.half, sides), color), spec)];
   const { inner, outer, half } = spec;
@@ -287,7 +295,7 @@ function engineAndBayLights(plan, sides, c, out) {
   }
   for (const b of plan.bays) {
     const [x, y, z] = b.center, [hx, hy, hz] = b.half, edge = x + b.open[0] * hx;
-    out.push(paint(block(0.5, 0.4, hz - 2), c.stripe).translate(edge - b.open[0] * 1, y + hy - 2 * LAYER - 0.4, z)); // its lamp, along the top of the opening, under its ceiling's plates
+    out.push(paint(block(0.5, 0.4, hz - 2), c.stripe).translate(edge - b.open[0] * (1 + LAYER), y + hy - 3 * LAYER - 0.4, z)); // its lamp, along the top of the opening, under its ceiling's plates and an open door's lip (inside a door shut)
     out.push(paint(block(LAYER, hy - 3, hz - 3), c.bayGlow).translate(x - b.open[0] * (hx - LAYER), y, z)); // its back wall's glow, dim at the far end of the slot, over any plates
   }
 }
@@ -333,7 +341,7 @@ const MERIDIAN_DETAIL = {
       if (high) for (let k = 0; k < 24; k++) out.push(paint(block(1.5, 1, r.half - LAYER), colors.panel).translate(r.inner - 1.5, 0, 0).rotateZ(((k + 0.5) * Math.PI) / 12).translate(0, 0, r.z));
     }
     if (high) for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
-      for (let x = -s.half[0] + 11; x < s.half[0] - 5; x += 11) out.push(seat(paint(block(0.6, s.half[1] + 2 * LAYER, s.half[2] + 2 * LAYER), colors.panel).translate(x, 0, 0), s)); // over its strip lights
+      for (let x = -s.half[0] + 11; x < s.half[0] - 5; x += 11) out.push(seat(paint(block(0.6, s.half[1] + 2 * LAYER, spokeEnd(s) + 2 * LAYER), colors.panel).translate(x, 0, 0), s)); // over its strip lights
     }
     const engine = engineBands(plan, sides, colors, out), [cx, cy, cz] = engine.center, ey = engine.half[1];
     const bridge = plan.solids.find((s) => s.part === 'bridge'), prow = plan.solids.find((s) => s.part === 'prow');
@@ -355,7 +363,7 @@ const MERIDIAN_DETAIL = {
       for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - LAYER, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
     }
     for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
-      for (const z of [s.half[2] + LAYER / 2, -s.half[2] - LAYER / 2]) out.push(seat(paint(block(s.half[0] - 6, 0.5, LAYER / 2), c.engine).translate(0, 0, z), s));
+      for (const z of [spokeEnd(s) + LAYER / 2, -spokeEnd(s) - LAYER / 2]) out.push(seat(paint(block(s.half[0] - 6, 0.5, LAYER / 2), c.engine).translate(0, 0, z), s));
     }
     return out;
   },
@@ -505,10 +513,13 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   return group;
 }
 
-/** Its bay doors: each door two halves, upper and lower, one instanced mesh. */
+/**
+ * Its bay doors: each door two halves, upper and lower, one instanced mesh. Each is drawn a layer short of its mouth's
+ * plane (see setDoors), so sliding open it passes a layer behind its decks' flanks, not in their plane.
+ */
 function doorMesh(plan) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
+  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;
@@ -519,14 +530,17 @@ const _m4 = new THREE.Matrix4();
 
 /**
  * Pose a capital mesh's bay doors by how far each is open (`shares`, one a door, 0 shut to 1 open): its halves slide
- * apart from the middle of its mouth, the upper up and the lower down, into the decks over and under its bay.
+ * apart from the middle of its mouth, the upper up and the lower down, into the decks over and under its bay. Each is
+ * set a layer back from the mouth's plane and stops two layers short of sliding all the way (its outer end then clear
+ * of the decks' outer faces, its inner end a layer over the plates of the bay's ceiling or floor, a lip at the mouth's
+ * edges): in any of those planes it would flicker into them.
  */
 export function setDoors(group, shares) {
   const mesh = group.userData.doors;
   if (!mesh) return;
   mesh.userData.specs.forEach((d, i) => {
-    const hy = d.half[1], slide = hy * Math.min(1, Math.max(0, shares[i]));
-    for (const [k, side] of [[0, 1], [1, -1]]) mesh.setMatrixAt(2 * i + k, _m4.makeTranslation(d.center[0], d.center[1] + side * (hy / 2 + slide), d.center[2]));
+    const hy = d.half[1], slide = (hy - DOOR_LIP) * Math.min(1, Math.max(0, shares[i])), x = d.center[0] - Math.sign(d.center[0]) * LAYER / 2;
+    for (const [k, side] of [[0, 1], [1, -1]]) mesh.setMatrixAt(2 * i + k, _m4.makeTranslation(x, d.center[1] + side * (hy / 2 + slide), d.center[2]));
   });
   mesh.instanceMatrix.needsUpdate = true;
 }

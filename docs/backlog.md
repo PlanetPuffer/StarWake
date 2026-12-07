@@ -1402,3 +1402,13 @@ it), and add new deferred findings here in the PR that defers them.
   only, `directBattle` should ask that you broke the last part.
 - **The loss's message still says NO CLEAR BONUS** although staying can earn half of one (PR 4's text, kept: leaving
   earns none). Reword it if it misleads in play.
+
+## Capital flicker fix
+
+- **The Meridian's ring running lights cannot be seen** (found by the flicker fix's review; on `main` too): each
+  spans the ring's outer face to a layer over it at the ring's middle, wholly inside the blue stripe round the ring
+  (1.5 proud, 8 wide). Move them clear of the stripe (or the stripe off them) if they are meant to show.
+- **Past about 2000 a capital's plates and windows can shimmer again** against their faces: a 24-bit depth buffer
+  with the near plane at 0.5 cannot separate 0.5 there. A plate is a few pixels across that far off. If it shows on
+  the bench build (a fleet battle's rival seen from your own capital's far side), the remedies are a larger near
+  plane (global) or the skin drawn as its own mesh with `polygonOffset` (a draw call more per capital).
