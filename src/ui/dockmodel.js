@@ -216,9 +216,10 @@ export const SLOT_GROUPS = {
 
 /**
  * What a dock button does, as one string, so the same button can be found again after a redraw: a shop card's button
- * by its card, whatever it does now (buying a ship turns Buy into Fly this), any other by all it says.
+ * by its card and where it is (a row's, or the pane's `at: 'detail'`), whatever it does now (buying a ship turns Buy
+ * into Fly this), any other (a row's chooser among them: it carries `pick`, not `key`) by all it says.
  */
-export const focusKey = (dataset) => dataset.key ?? JSON.stringify(dataset);
+export const focusKey = (dataset) => (dataset.key === undefined ? JSON.stringify(dataset) : dataset.at ? `${dataset.at} ${dataset.key}` : dataset.key);
 
 /** The slot tag a loadout row's hardware carries on the plan (see gen/hardware.js). */
 const slotTag = ({ group, slot }) => (group === 'secondary' || group === 'module' ? `${group}-${slot + 1}` : group);

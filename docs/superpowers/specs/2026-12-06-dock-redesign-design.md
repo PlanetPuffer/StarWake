@@ -69,11 +69,22 @@ All three in one PR (they share the dock's drawing and styles), each its own com
 - **The rank track (my ruling):** the side cards' ladder showed every rank's perks; the track keeps that, a dot a
   button whose rank (perks, a waiting one said to be coming, unlocks) the pane tells.
 - **Loadout:** two columns; the side column is sticky. Each choice shows its numbers from `loadout.js row` (now
-  exported). No better or worse colouring: for many numbers lower is better (cooldowns, lock times), and a colour that
-  guessed wrong would mislead. "Get more in the Shop" opens the Shop on the category for the slot (between runs only).
+  exported), as its description (`aria-describedby`), its name short. No better or worse colouring: for many numbers
+  lower is better (cooldowns, lock times), and a colour that guessed wrong would mislead. "Get more in the Shop" opens
+  the Shop on the category for the slot (between runs only, and only where the category exists).
+- **Dropped (my ruling): the sheet previewing a choice.** The sheet's bars are the ship's (its tracks and refit), not
+  an item's: no choice moves them but a module's perks, so a preview would show nothing for nearly every pick. The
+  choices' own numbers, side by side, are the comparison.
 - **Encounters:** `dockmodel.js encounterRail`; the page buttons keep their class, data and focus behaviour.
 - **Narrow window (820 and under):** the rails become horizontal strips; the Shop's pane keeps the ship alone and the
   detail hides (the rows carry their buttons); the Loadout's columns stack.
 - **Removed:** the side cards' ladder in the Shop, `dockmodel.js titleLine`, the ship name's own view button, the old
   page bar's styles.
+- **The review's fixes:** the Ships row told is always the ship viewed (it drifted after a reopen, a purchase or Fly
+  this); a row's chooser carries `pick`, not `key`, and the pane's buy button `at: 'detail'`, so focus stays on the
+  button pressed after a purchase; Encounters opens on the first page you have met in the rail's order (it opened on
+  your own side's); choosing a side puts the focus on Switch side, and the Shop link on the category it opened; the
+  dialog makes the dock behind it inert and keeps Tab inside it; a rank dot's hover keeps its look; on a narrow window
+  the pane keeps the ship and the row told (a rank's perks were out of reach); the flown ship's Flying reads as a state;
+  pips only for an owned item; the dialog's side names undimmed; `shopCategories` once a redraw; dead styles removed.
 

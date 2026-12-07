@@ -10,6 +10,7 @@ const { mergeLoadouts, startingProgress } = await import('../src/sim/progress.js
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { encounterVariants } = await import('../src/sim/encountervariants.js');
 const { KITS } = await import('../src/sim/kits.js');
+const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
 /** A dock open on `tab` with `defeated` (and `elites`, `sideDefeats`), between runs unless `midRun`; with its parts to hand. */
@@ -387,7 +388,7 @@ function openShop({ side = 'compact', credits = 3000, midRun = false, onBuy = no
   dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab: midRun ? 'loadout' : 'shop' });
   const cat = (id) => root.querySelectorAll('.shop-cat').find((b) => b.dataset.cat === id);
   const rows = () => root.querySelectorAll('.shop-row');
-  const row = (key) => rows().find((r) => r.querySelector('.shop-pick').dataset.key === key);
+  const row = (key) => rows().find((r) => r.querySelector('.shop-pick').dataset.pick === key);
   return { root, dock, cat, rows, row, detail: root.querySelector('.shop-detail') };
 }
 
@@ -396,7 +397,7 @@ test('the Shop opens on your side\'s category: a rail of categories, one pressed
   assert.deepEqual(root.querySelectorAll('.shop-cat').map((b) => b.dataset.cat), ['side', 'ships', 'upgrades', 'weapons', 'defence', 'consumables']);
   assert.equal(cat('side').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(root.querySelectorAll('.shop-group').map((h) => h.textContent), ['Your side', 'Your ship', 'Arsenal']);
-  assert.ok(rows().length > 0 && rows().every((r) => r.querySelector('.shop-pick').dataset.key.startsWith('item:')), 'only gear and abilities');
+  assert.ok(rows().length > 0 && rows().every((r) => r.querySelector('.shop-pick').dataset.pick.startsWith('item:')), 'only gear and abilities');
   assert.ok(root.querySelector('.rank-track'), 'the rank track over them');
   cat('weapons').click();
   assert.equal(cat('weapons').getAttribute('aria-pressed'), 'true');
@@ -409,7 +410,7 @@ test("flying for the Compact the Shop lists none of the Hegemony's gear or abili
   const seen = [];
   for (const b of root.querySelectorAll('.shop-cat')) {
     cat(b.dataset.cat).click();
-    seen.push(...root.querySelectorAll('.shop-pick').map((p) => p.dataset.key));
+    seen.push(...root.querySelectorAll('.shop-pick').map((p) => p.dataset.pick));
   }
   for (const k of ['item:massdriver', 'item:siegemortar', 'item:tractorclamp', 'item:armoursurge']) assert.ok(!seen.includes(k), k);
   for (const k of ['item:beamcarbine', 'item:arcburst']) assert.ok(seen.includes(k), k);
@@ -476,7 +477,7 @@ test("the Loadout's chosen slot shows its choices beside the blueprint, not unde
   assert.deepEqual(choices().map((c) => c.dataset.id), ['pulse', 'scatter', 'rail']);
   assert.deepEqual(choices().map((c) => c.getAttribute('aria-pressed')), ['true', 'false', 'false']);
   assert.ok(choices()[0].querySelector('.choice-fitted'), 'the fitted one says so');
-  for (const c of choices()) assert.ok(c.querySelector('.dock-stats').querySelectorAll('dt').length >= 2, `${c.dataset.id}: its numbers`);
+  for (const c of choices()) assert.ok(c.querySelector('.choice-stats').querySelectorAll('.choice-stat').length >= 2, `${c.dataset.id}: its numbers`);
   assert.ok(root.querySelector('.loadout-main').querySelector('.consumable-kinds'), 'the consumables row stays under the blueprint');
 });
 
@@ -510,3 +511,74 @@ test('flying for a side, the Encounters tab opens on the first side you fight, y
   assert.deepEqual(root.querySelectorAll('.enc-group').map((h) => h.textContent), ['You fight', 'Pilots', 'Big game', 'Your side']);
 });
 
+
+// ---- The redesign's review fixes ----
+
+test("the Ships row pressed is always the ship viewed: after a reopen, a purchase or Fly this, the pane and the sheet agree", () => {
+  const { root, dock, cat } = openShop({ credits: 99999 });
+  cat('ships').click();
+  const pressedShip = () => root.querySelectorAll('.shop-pick').find((p) => p.getAttribute('aria-pressed') === 'true').dataset.pick;
+  root.querySelectorAll('.shop-pick').find((p) => p.dataset.pick === 'ship:interceptor').click();
+  assert.equal(pressedShip(), 'ship:interceptor');
+  const progress = { ...startingProgress(1), side: 'compact', credits: 99999 };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop' });
+  assert.equal(pressedShip(), 'ship:wayfarer', 'reopened: the flown ship is viewed, and pressed');
+  assert.equal(root.querySelector('.shop-detail-name').textContent, 'Wayfarer');
+});
+
+test('focus stays on the button pressed: a row\'s buy, the pane\'s buy, and a row\'s chooser are told apart', () => {
+  assert.notEqual(focusKey({ act: 'card', pick: 'item:pulse' }), focusKey({ act: 'buy', key: 'item:pulse' }));
+  assert.notEqual(focusKey({ act: 'buy', key: 'item:pulse', at: 'detail' }), focusKey({ act: 'buy', key: 'item:pulse' }));
+  assert.equal(focusKey({ act: 'buy', key: 'ship:gunship', at: 'detail' }), focusKey({ act: 'choose', key: 'ship:gunship', at: 'detail' }), 'Buy turning into Fly this in the pane keeps it');
+});
+
+test('the Encounters tab opens on the first side you fight that you have met, not your own side\'s page', () => {
+  const { root } = openDock({ defeated: { dart: 3 }, side: 'compact' });
+  const pressed = root.querySelectorAll('.enc-page-tab').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.page);
+  assert.deepEqual(pressed, ['hegemony']);
+});
+
+test('choosing a side sends the focus back to Switch side; the Shop link puts it on the category it opened', () => {
+  const { root } = openShop();
+  root.querySelector('.dock-switch').click();
+  root.querySelector('.side-dialog').querySelectorAll('.hcard-buy').find((b) => b.dataset.key === 'side:hegemony').click();
+  assert.equal(document.activeElement, root.querySelector('.dock-switch'));
+  const l = openLoadout();
+  l.side().querySelector('.loadout-shop').click();
+  assert.equal(document.activeElement, l.root.querySelector('.shop-cat[aria-pressed="true"]'));
+});
+
+test('while the Switch side dialog is open, the dock behind it is inert, and Tab stays in the dialog', () => {
+  const { root } = openShop();
+  root.querySelector('.dock-switch').click();
+  for (const part of ['.dock-head', '.dock-main', '.dock-foot']) assert.ok(root.querySelector(part).hasAttribute('inert'), part);
+  const dialog = root.querySelector('.side-dialog');
+  const buttons = dialog.querySelectorAll('button').filter((b) => !b.disabled);
+  buttons.at(-1).focus();
+  dialog.dispatch('keydown', { key: 'Tab', shiftKey: false });
+  assert.equal(document.activeElement, buttons[0], 'Tab past the last wraps to the first');
+  buttons[0].focus();
+  dialog.dispatch('keydown', { key: 'Tab', shiftKey: true });
+  assert.equal(document.activeElement, buttons.at(-1), 'Shift+Tab before the first wraps to the last');
+  dialog.querySelector('.side-dialog-close').click();
+  assert.ok(!root.querySelector('.dock-foot').hasAttribute('inert'), 'closed: the dock is live again');
+});
+
+test('a Loadout choice is a button with a short name and its numbers as its description, not a list inside a button', () => {
+  const { choices } = openLoadout();
+  const pulse = choices()[0];
+  assert.equal(pulse.getAttribute('aria-label'), 'Pulse blasters, level 2, fitted');
+  const stats = document.getElementById?.(pulse.getAttribute('aria-describedby')) ?? pulse.querySelector('.choice-stats');
+  assert.ok(stats && stats.querySelectorAll('.choice-stat').length >= 2);
+  assert.equal(pulse.querySelector('dl'), null);
+  assert.match(pulse.querySelector('.choice-fitted').textContent, /^Fitted · Level 2$/);
+});
+
+test("flying for a side with no gear yet, an ability slot offers no Shop link (there is no category to open)", () => {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), side: 'bloom' };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'loadout' });
+  root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'ability').click();
+  assert.equal(root.querySelector('.loadout-side').querySelector('.loadout-shop'), null);
+});

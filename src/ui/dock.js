@@ -22,7 +22,7 @@ import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { addCounts, addSideCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
-import { ENCOUNTER_PAGES, entrySide } from '../sim/encounterpages.js';
+import { entrySide, pageOf } from '../sim/encounterpages.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
@@ -174,6 +174,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let shopPick = null;   // the key of the Shop row chosen (`rank:<n>` a rank on the track), told in the pane; null: the category's first
   let switching = false; // the Switch side dialog is open
   let track = null;      // your side's rank track as last drawn (see hangar.js rankTrack), for the pane to tell a rank
+  let refocus = null;    // a selector to focus after the next redraw, where the button pressed is gone (a side chosen, the Shop link)
+  let shopCats = null;   // the Shop's categories as this redraw has them (see hangar.js shopCategories)
   let preview = null;    // made on first open, so there is a WebGL context only once the dock is used
   let shownKey = '';     // what the preview shows, so a redraw that changes nothing rebuilds nothing
   let look = null;       // { plan, palette } of the ship as it launches
@@ -378,6 +380,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawDialog() {
     dialog.hidden = !switching;
     dialog.replaceChildren();
+    for (const part of [head, main, foot]) { // the dock behind the dialog takes no focus and no clicks while it is open
+      if (switching) part.setAttribute('inert', '');
+      else part.removeAttribute('inert');
+    }
     if (!switching) return;
     const inner = el('div', 'side-dialog-box', dialog);
     const top = el('div', 'side-dialog-head', inner);
@@ -386,7 +392,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'side-dialog-note', inner, 'Free between runs. Everything you own is shared; each side keeps its own standing and ranks.');
     const grid = el('div', 'side-dialog-cards', inner);
     for (const c of switchCards(progress)) {
-      const card = el('div', 'hcard switch-card', grid);
+      const card = el('div', 'hcard switch-card owned', grid); // every side is open to you: none dimmed
       card.classList.toggle('chosen', c.chosen);
       el('span', 'card-name', card, c.name);
       el('span', 'card-blurb', card, c.blurb);
@@ -407,12 +413,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    * that buys it. On your side's, the rank track first. A narrow window's ship sheet as a band, the pane being short.
    */
   function drawShop() {
-    const cats = shopCategories(progress, viewed);
+    const cats = shopCats;
     const cat = categoryOf(cats);
     shopCat = cat.id;
     cards = new Map(cats.flatMap((c) => c.sections.flatMap((s) => s.cards.map((x) => [x.key, x]))));
     const rankPicked = cat.id === 'side' && /^rank:\d+$/.test(shopPick ?? '');
-    if (!rankPicked && !cat.sections.some((s) => s.cards.some((x) => x.key === shopPick))) shopPick = cat.sections[0]?.cards[0]?.key ?? null;
+    if (cat.id === 'ships') shopPick = `ship:${viewed}`; // the ship row told is always the ship viewed (its sheet, its upgrades)
+    else if (!rankPicked && !cat.sections.some((s) => s.cards.some((x) => x.key === shopPick))) shopPick = cat.sections[0]?.cards[0]?.key ?? null;
     const shop = el('div', 'shop', body);
     const rail = el('nav', 'shop-rail', shop);
     rail.setAttribute('aria-label', 'Shop categories');
@@ -445,12 +452,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     row.classList.toggle('owned', c.owned);
     row.classList.toggle('chosen', c.chosen);
     row.classList.toggle('picked', c.key === shopPick);
-    const pick = button(row, 'shop-pick', '', { act: 'card', key: c.key }, { pressed: c.key === shopPick });
+    const pick = button(row, 'shop-pick', '', { act: 'card', pick: c.key }, { pressed: c.key === shopPick });
     pick.setAttribute('aria-controls', detailBox.id);
     el('span', 'card-name', pick, c.name);
     el('span', 'shop-row-line', pick, c.effect ?? c.blurb);
     const lv = el('span', 'shop-row-level', row); // an owned item's level as pips; a locked one's button says so
-    if (c.maxLevel !== null && c.level !== null) {
+    if (c.maxLevel !== null && c.level !== null && c.owned) {
       lv.setAttribute('aria-label', `Level ${c.level} of ${c.maxLevel}`);
       for (let i = 1; i <= c.maxLevel; i++) el('i', i <= c.level ? 'pip on' : 'pip', lv);
     } else if (c.held !== undefined) lv.textContent = `Held ${c.held}`;
@@ -471,7 +478,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     const dots = el('div', 'rank-track-dots', box);
     for (const r of t.ranks) {
       const key = `rank:${r.rank}`;
-      const dot = button(dots, r.earned ? 'rank-dot earned' : 'rank-dot', '', { act: 'card', key }, { pressed: shopPick === key });
+      const dot = button(dots, r.earned ? 'rank-dot earned' : 'rank-dot', '', { act: 'card', pick: key }, { pressed: shopPick === key });
       dot.setAttribute('aria-label', `${r.title} at ${r.at}${r.earned ? ', earned' : ''}`);
       dot.setAttribute('aria-controls', detailBox.id);
       el('span', 'rank-dot-label', dot, `${r.title} ${r.at}`);
@@ -571,6 +578,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
   function drawShopLink(parent, group) {
     if (midRun) return; // the Shop is closed mid-run
+    if (!shopCategories(progress, viewed).some((c) => c.id === SHOP_FOR[group])) return; // a side with no gear yet has no category for its ability
     button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
   }
 
@@ -591,17 +599,22 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     for (const id of ownedIds(progress, group)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
       const fitted = row.id === id;
+      const level = progress.items[id];
       const choice = button(listEl, 'choice', '', { act: 'pick', group, slot: String(slot), id }, { pressed: fitted, disabled: elsewhere >= 0 });
+      choice.setAttribute('aria-label', `${ITEMS[id].name}, level ${level}${fitted ? ', fitted' : ''}`); // short; its numbers describe it
       const top = el('span', 'choice-top', choice);
       el('span', 'card-name', top, ITEMS[id].name);
-      el('span', fitted ? 'choice-fitted' : 'card-level', top, fitted ? 'Fitted' : `Level ${progress.items[id]}`);
+      el('span', fitted ? 'choice-fitted' : 'card-level', top, fitted ? `Fitted · Level ${level}` : `Level ${level}`);
       el('span', 'card-blurb', choice, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
       const line = matchupLine(kindOf(id));
       if (line) el('span', 'card-matchup', choice, line);
-      const stats = el('dl', 'dock-stats', choice);
-      for (const [label, text] of itemRow(group, slot, { id, level: progress.items[id] }, tuning, ship).stats) {
-        el('dt', null, stats, label);
-        el('dd', null, stats, text);
+      const stats = el('span', 'choice-stats', choice);
+      stats.id = `choice-${group}-${slot}-${id}`;
+      choice.setAttribute('aria-describedby', stats.id);
+      for (const [label, text] of itemRow(group, slot, { id, level }, tuning, ship).stats) {
+        const stat = el('span', 'choice-stat', stats);
+        el('span', 'choice-stat-label', stat, label);
+        el('span', 'choice-stat-value', stat, text);
       }
     }
     if (g.emptyFrom !== undefined && slot >= g.emptyFrom) { // a slotted group's later slots, and the ability's
@@ -917,7 +930,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
    */
   function chooseEntry() {
     if (!entry || defeatedCount(entry) === 0) {
-      const first = ENCOUNTER_PAGES.flatMap((p) => p.sections.flatMap((s) => s.ids.map((id) => [p.id, id]))).find(([, id]) => defeatedCount(id) > 0);
+      const order = encounterRail(seen.defeated, progress.side).flatMap((g) => g.pages.map((p) => p.id)); // the sides you fight first
+      const first = order.flatMap((pid) => pageOf(pid).sections.flatMap((s) => s.ids.map((id) => [pid, id]))).find(([, id]) => defeatedCount(id) > 0);
       [entryPage, entry] = first ?? [null, null];
       variant = 0;
       phase = 1;
@@ -933,7 +947,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     box.dataset.tab = tab;
     const t = TABS[tab];
     if (tab === 'encounters') chooseEntry();
-    if (tab === 'shop') shopCat = categoryOf(shopCategories(progress, viewed)).id; // first, so the pane knows it
+    shopCats = tab === 'shop' ? shopCategories(progress, viewed) : null;
+    if (shopCats) shopCat = categoryOf(shopCats).id; // first, so the pane knows it
     pane.hidden = !t.pane;
     caption.textContent = paneCaption(progress, viewed);
     drawPaneNote();
@@ -949,6 +964,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     placePreview();
     body.scrollTop = tabChanged ? 0 : scroll;
     if (focused) [...root.querySelectorAll('button')].find((b) => focusKey(b.dataset) === focused && !b.disabled)?.focus({ preventScroll: true });
+    if (refocus) {
+      root.querySelector(refocus)?.focus({ preventScroll: true });
+      refocus = null;
+    }
   }
 
   root.addEventListener('click', (e) => {
@@ -965,8 +984,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       case 'buy': onBuy(cards.get(d.key).purchase); break;
       case 'perk': onChoosePerk(d.ship, Number(d.rank), d.choice); break;
       case 'side':
-        switching = false; // the dialog closes on the side chosen; the refresh that follows redraws
+        switching = false; // the dialog closes on the side chosen; the refresh that follows redraws, and focuses Switch side
+        refocus = '.dock-switch';
         onChooseSide(d.key.slice('side:'.length));
+        if (refocus) render(); // no refresh came (nothing changed): close the dialog all the same
         break;
       case 'switch':
         switching = true;
@@ -982,6 +1003,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         tab = 'shop';
         shopCat = d.cat;
         shopPick = null;
+        confirming = false;
+        refocus = '.shop-cat[aria-pressed="true"]';
         render();
         break;
       case 'cat':
@@ -990,8 +1013,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       case 'card':
-        shopPick = d.key;
-        if (d.key.startsWith('ship:')) viewed = d.key.slice('ship:'.length); // choosing a ship views it (a rank's key is `rank:<n>`)
+        shopPick = d.pick;
+        if (d.pick.startsWith('ship:')) viewed = d.pick.slice('ship:'.length); // choosing a ship views it (a rank's is `rank:<n>`)
         render();
         break;
       case 'choose':
@@ -1072,6 +1095,17 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     switching = false;
     render();
     foot.querySelector('.dock-switch')?.focus();
+  });
+
+  // Tab and Shift+Tab go round the dialog's buttons while it is open (the dock behind it is inert).
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !switching) return;
+    const live = [...dialog.querySelectorAll('button')].filter((b) => !b.disabled);
+    const at = live.indexOf(document.activeElement);
+    const to = e.shiftKey ? (at <= 0 ? live.length - 1 : -1) : at === live.length - 1 ? 0 : -1;
+    if (to < 0) return;
+    e.preventDefault?.();
+    live[to].focus();
   });
 
   // The arrows, Home and End move between the open tabs, as a tab bar's keys do (see tabStep).
