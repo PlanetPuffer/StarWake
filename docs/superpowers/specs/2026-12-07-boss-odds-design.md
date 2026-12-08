@@ -166,3 +166,84 @@ opening, the surface gate) and a Built section here.
   build stops and reports rather than shrink it further.
 - Rulings made here that the owner may reverse: sector 1 always has a boss; never three boss-less sectors in a row; a
   boss-less sector keeps its supply drop; no pay stands in for the boss.
+
+## Amendment: a boss-less sector measured against its boss sector (the owner's rulings, 2026-12-07)
+
+PR 1's build found §2's sizing could not hold: in some squadron kinds a boss sector's waves already sit at 99.8% of
+the kill-time ceiling at sector 12, so any final wave bigger than today's (even the elite lead alone) broke it, and
+no FINALE_SCALE down to the 1.15 floor held. The owner ruled, in two steps:
+
+1. **A boss-less sector is measured against the boss sector it replaces, boss included,** not against the wave-only
+   attrition and kill-time ceilings. The owner's words: "Yeah measure it. Worst case scenario, it's ok if the final
+   wave bossless is harder. Ultimately difficulty differs between what the player's loadout is. Some might be good
+   for group damage, some might be good for single boss damage." Its band: its time to clear (its waves with the
+   finale, no boss) at most `BOSSLESS_OVER = 1.1` times its boss version's (its waves and its boss), from sector 2
+   (sector 1 always has its boss). A boss sector keeps every band unchanged; a boss-less one keeps every other band
+   (the step within its shape, back into a boss sector, from a boss sector into it, the gunned and upgrades floors,
+   sector 12 above 6, the mix shift, pay, parity).
+2. **Over a fleet battle, a change of kind into a boss-less sector is measured into that sector's boss version** (the
+   owner's option (b)), the boss-less sector held to it by the measure above: on the waves alone the change of kind
+   and the boss's absence stack (24.9% at 1.25 against the kinds band's 23%). Every other step check stands as §2
+   has it. **FINALE_SCALE 1.25** (the owner's pick with (b)).
+
+The model has no boss fire on you, so a boss version's attrition is its waves' alone: the band is the time to clear,
+and a boss-less sector's attrition over its boss sector's waves is reported, not held (see Built).
+
+## Built
+
+PR 1 (`boss-odds`). Rulings are the builder's unless marked as the owner's.
+
+### The draw (`src/sim/run.js`)
+
+- `BOSS_ODDS = 0.5`, `BOSSLESS_MAX = 2`. Each card draws on its own stream (`hashSeed(run.seed, 'boss odds', k,
+  route, index)`, one `chance`), after `keepObjectives` and `offerBattle` (`withBossOdds`), so no other draw on any
+  card shifts (pinned: every card's role, twist, mix, territory and capital match the cards drawn with the streak
+  rule forcing every boss). Every card draws; a raid's, a battle's or an objective's `boss: null` means nothing, as
+  their boss never came. An ordinary card keeps its boss when it is a planet's (PR 1) or the run's `bossless` is at
+  BOSSLESS_MAX.
+- `isOrdinary(x)` (not a capital raid, a battle or an objective) and `bossSector(x)` (ordinary, with a boss), for a
+  card or a run, shared by the route card, the map marker and the run.
+- `run.bossless`: 0 at createRun; advanceRun resets it on a boss sector, a raid or a battle, adds one on a boss-less
+  ordinary sector, leaves it on an objective. Sector 1 keeps its boss (createRun unchanged).
+
+### The final wave (`planWaves` `finale`)
+
+- The last wave `FINALE_SCALE` (1.25) times its size, after the squadron and escort weights (Bloom sizes too, at
+  least 1), and led by a lone elite (`withLoneElite` on `eliteRng.fork('finale')`, or the waves' rng's) when none
+  came, before kits, so it carries one, from sector 1. With the elite twist the finale is the elite wave. Without
+  `finale` every plan is as before (the sectors 1–6 digests pinned).
+- The world plans it for an ordinary boss-less sector that is not a planet's (`sim.finale`). `waveStart` carries
+  `finale: true` on the last wave. Its clear: `payClear(0, null)`, the supply drop (`deliver(supplyKind(), 'boss')`),
+  `openGate()`, no warning, no BOSS_DELAY. As a boss's arrival does, the clear waits while you are aboard your
+  capital (the director's `held`), so the sector never clears and opens its gate with you still in its bay.
+
+### The harness (`tests/curvekit.js`, `curve.test.js`, `squadbands.js`, `tools/squadmix.mjs`)
+
+- `finaleOf(held)` marks a boss-less sector; `sectorWaves`, `wavesOf`, `armedCost` and `sectorCredits` take it (no
+  boss work, no boss pay). `holdsShapes` holds a boss sector to every band and a boss-less one to `overBoss` (its
+  clear over its boss version's, at most `BOSSLESS_OVER`, the owner's) and every other band; `shapesNote` reports
+  both. The squadron files and the curve's own, territory, named-pilot, refit, gear and ability checks run on both.
+- The plans memo is keyed by whether the pilot is a Bloom one, not by pilot (planWaves reads `you` only for that):
+  the doubled memo ran a heap out at 4 GB.
+- A boss-less sector's waves are never less work than its boss sector's, so a step from an ordinary sector into an
+  objective or a raid is bound by the boss shape's, which those checks measure.
+
+### Measured at FINALE_SCALE 1.25
+
+- **Against its boss version** (time to clear, boss included): the most is ×0.456 on the reference curve and ×0.578
+  over every squadron mix; a boss-less sector is about half the work of the boss sector it replaces.
+- **Attrition over the boss version's waves** (reported, not held: no boss fire in the model): up to ×1.18 on the
+  reference (sectors 2–3, where the lead elite joins a small final wave), ×1.08 from sector 7.
+- Over a fleet battle, a change of kind into a boss-less sector on its waves alone: up to 27.2% (Hegemony, a border
+  into Compact space at 8), measured into its boss version (22.3% at most) per the owner's (b).
+- Every other band holds on both shapes: the squadron files' 740 checks, the curve's own. At 1.3 the mix shift (2.4%
+  in a boss-less sector against 2.5%) and pay (a boss-less sector 3 paying 2102 against its boss sector's 2019) did
+  not hold, so 1.25 is also the highest that does.
+
+### What the player reads
+
+- Route card: `BOSS · LEVIATHAN · 450 CREDITS` (`bossPay`), or `NO BOSS · ELITE-LED FINAL WAVE` with its own icon (a
+  star over two chevrons). Map: a boss card's destination carries the boss mark and ` · BOSS` in its tag and label.
+- HUD: the arrival adds `NO BOSS`; the finale starts with `FINAL WAVE · ELITE-LED` (`ELITE FINAL WAVE` with the
+  twist) and reads `FINAL WAVE n/n` (`ELITE FINAL WAVE n/n`); its clear reads `FINAL WAVE DOWN`.
+- Encounters: a boss's places line reads "The boss of about half the sectors from N; the route card says which".

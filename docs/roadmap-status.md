@@ -164,7 +164,8 @@ here in the same PR that changes the queue.
    every band holds; route cards say which sectors have a boss, and a boss sector keeps paying more. Planet sectors
    vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
    surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. PR 1 boss odds, the final
-   wave and the card's marker; PR 2 the planet flow variants. (Bosses arriving off the cursor and quieter side jets
+   wave and the card's marker, built in PR #BOSSPR (FINALE_SCALE 1.25; a boss-less sector measured against its boss
+   version, boss included, the owner's ruling of 2026-12-07); PR 2 the planet flow variants. (Bosses arriving off the cursor and quieter side jets
    are separate, in flight.)
 3. Ground sites PR 2, traceable shields and breakable shields (the owner's 2026-12-07 decision, in the spec's §4)
    (`2026-12-07-ground-sites-design.md`), built in PR #223.
@@ -206,11 +207,6 @@ here in the same PR that changes the queue.
 - **The city look's calls** (`2026-12-07-city-look-design.md`, "Calls for the owner to check"): a palette from the
   seed alone (two cities in a run share one 1 time in 5); traffic not solid, parting round your ship; no render-only
   train; small rooftop detail not solid; no red light in a city; two dusk palettes of five. Confirm before PR 1 builds.
-- **Boss odds: the step into a boss-less sector** (`2026-12-07-boss-odds-design.md` §2). The bands measure a sector's
-  waves, not its boss, so a boss sector into a boss-less one reads as a step up. The spec holds that step to the kinds
-  band (1.23) instead of 1.08; held to 1.08 the final wave could be only about 1% bigger. Confirm before PR 1 builds,
-  with the spec's other rulings (sector 1 always has a boss; never three boss-less sectors in a row; the supply drop
-  kept; no pay in the boss's place; FINALE_SCALE's floor 1.15).
 - **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
   as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
   host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
