@@ -13,9 +13,9 @@ const progress = { ...startingProgress(3), side: 'compact' };
 const theirs = progress.war.campaign.rosters.hegemony, mine = progress.war.campaign.rosters.compact;
 
 test('the nameplate as a pilot warps in, a rival said so; their fall; your downing by name', () => {
-  const ev = { type: 'pilotArrive', role: 'strafer', tier: 'veteran', name: 'Aldrek Ashgrave', callsign: 'ANVIL', rival: false };
-  assert.equal(pilotArriveText(ev), 'ANVIL · ALDREK ASHGRAVE · VETERAN STRAFER');
-  assert.equal(pilotArriveText({ ...ev, rival: true }), 'RIVAL · ANVIL · ALDREK ASHGRAVE · VETERAN STRAFER');
+  const ev = { type: 'pilotArrive', ship: 'gunship', tier: 'veteran', name: 'Aldrek Ashgrave', callsign: 'ANVIL', rival: false };
+  assert.equal(pilotArriveText(ev), 'ANVIL · ALDREK ASHGRAVE · VETERAN GUNSHIP');
+  assert.equal(pilotArriveText({ ...ev, rival: true }), 'RIVAL · ANVIL · ALDREK ASHGRAVE · VETERAN GUNSHIP');
   assert.equal(pilotDownText({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'brokeUp', by: 'you' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BROKE UP');
   assert.equal(pilotDownText({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'burned', by: 'other' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BURNING');
   assert.equal(destroyedText({ by: 'ANVIL' }), 'SHIP DESTROYED · BY ANVIL');
@@ -72,7 +72,7 @@ test("a side's Pilots page: the rival's roster as tiles, a dossier for each; non
   const p = theirs[0], d = dossier(progress, `pilot:${p.id}`);
   assert.equal(d.name, `${p.callsign} · ${fullName(p)}`);
   const lines = Object.fromEntries(d.lines);
-  assert.match(lines.Flies, /^(Rookie|Regular|Veteran) /);
+  assert.match(lines.Flies, /^(Rookie|Regular|Veteran) · (Wayfarer|Interceptor|Gunship|Tendership|Nightjar|Mattock)/); // their player ship (the rival flights design, §4)
   assert.ok(lines.Kit.length > 0);
   assert.equal(lines.Habit, HABITS[p.habit].words);
   assert.match(lines.Record, /^\d+ runs? · \d+ kills? · shot down \d+ times?$/);

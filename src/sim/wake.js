@@ -44,14 +44,14 @@ export const wakesIn = (territory, phase) => bloomIn(territory) && (phase === 'w
  * cannot wake. A ship that woke once never wakes again (`woken`); a fusion that never woke can, once. Never the
  * player, the freighter, a creature, a boss or its parts, a capital or its parts, a fenced ship or a ground target. An
  * enemy wakes as its own role (a shared raider role or a side-unique one); a wingman as its called role (a side
- * fighter's), else, flying a player ship, as a strafer (as a fused wingman pays). Its host is the side that built it:
+ * fighter's), else, flying a player ship, as a strafer (as a fused wingman pays), and so does a named rival. Its host is the side that built it:
  * a fusion's host, a taken ship's side before the rider (see the world's take), else its side.
  */
 export function wakeAs(ship) {
   if (ship.woken || ship.freighter || ship.mount || ship.capital || ship.fenced || ship.grounded || ship.role === 'player') return null;
   const host = ship.fusion ?? ship.taken?.from ?? ship.side;
   if (!HOSTS.has(host)) return null;
-  if (ship.wing) return { role: ship.built?.role ?? 'strafer', host };
+  if (ship.wing || ship.role === 'rival') return { role: ship.built?.role ?? 'strafer', host };
   const stats = ROLE_STATS[ship.role];
   if (!stats || stats.creature || ship.role in BOSS_PHASES) return null;
   return SIDE_ROLES.has(ship.role) || ownSide(ship.role) !== null ? { role: ship.role, host } : null;

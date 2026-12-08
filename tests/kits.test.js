@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { createPrimary } from '../src/sim/guns.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { kitFor } from '../src/sim/pilots.js';
+import { rivalKit } from '../src/sim/pilots.js';
 
 test("the kits: each kit role's roster primary and secondaries", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(KITS)), {
@@ -166,14 +166,12 @@ test('enemy kits draw the new gun from sector 7 only: sectors 1–6 plan as befo
   assert.ok(seen, 'no elite in sector 9 ever carried a Needle gun');
 });
 
-test("a named pilot's kit opens new guns by tier: a rookie's none, a regular's and a veteran's may", () => {
-  const roles = ['dart', 'strafer'], rookie = new Set(), regular = new Set(), veteran = new Set();
-  for (let seed = 0; seed < 200; seed++) {
-    for (const role of roles) {
-      rookie.add(kitFor(seed, role, 'rookie').primary);
-      regular.add(kitFor(seed, role, 'regular').primary);
-      veteran.add(kitFor(seed, role, 'veteran').primary);
-    }
+test("a rival's kit opens new guns by tier: a rookie's none, a regular's and a veteran's may", () => {
+  const rookie = new Set(), regular = new Set(), veteran = new Set();
+  for (let seed = 0; seed < 400; seed++) {
+    rookie.add(rivalKit(seed, 'rookie').primary);
+    regular.add(rivalKit(seed, 'regular').primary);
+    veteran.add(rivalKit(seed, 'veteran').primary);
   }
   assert.ok(!rookie.has('needlegun'));
   assert.ok(regular.has('needlegun') && veteran.has('needlegun'));

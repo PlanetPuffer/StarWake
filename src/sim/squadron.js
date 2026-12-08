@@ -38,15 +38,24 @@ export const flownTier = (tier, floor) => TIERS[Math.max(TIERS.indexOf(tier), TI
 export const mateShip = (p) => SHIP_IDS[createRng(p.seed).fork('ship').int(0, SHIP_IDS.length - 1)];
 
 /**
- * A rival in player ship `shipId` with `kit` (pilots.js rivalKit's) is as tough as a player in that ship at the kit's
- * level (the rival flights design, §4), whatever the sector: `{ hull, shield, regenDelay, regenRate }`, the hull the
- * ship's times its Hull track at that level, the shield the kit's (modules.js shieldFor) times the ship's, and its
- * Plating track at that level where the ship carries one (as progress.js shipStats builds yours).
+ * A rival's hull and shield over a player's in the same ship at the same level, by tier (the rival flights design, §4,
+ * the owner's of 2026-12-08: about 1.5× a rookie rising to about 2.5× a veteran, tuned with dodging doing most of the
+ * work): with their dodging (wing.js DODGE) one rival takes the reference pilot at full upgrades about the owner's time
+ * to kill (a rookie about 12 s, a regular 18, a veteran 25 to 30: tests/rivals.test.js). Dodging alone about doubles
+ * it, so these sit under the owner's first figures.
  */
-export function rivalToughness(shipId, kit, tuning) {
-  const s = SHIPS[shipId], lift = (track) => (trackIds(shipId).includes(track) ? 1 + TRACKS[track].step * (kit.level - MIN_LEVEL) : 1);
+export const RIVAL_TOUGH = Object.freeze({ rookie: 1.3, regular: 1.35, veteran: 1.6 });
+/**
+ * A rival of `tier` in player ship `shipId` with `kit` (pilots.js rivalKit's), whatever the sector: `{ hull, shield,
+ * regenDelay, regenRate }`, RIVAL_TOUGH of the tier times a player's in that ship at the kit's level: the hull the
+ * ship's times its Hull track at that level, the shield the kit's (modules.js shieldFor) times the ship's, and its
+ * Plating track at that level where the ship carries one (as progress.js shipStats builds yours). Its shield refills
+ * at the kit's own rate.
+ */
+export function rivalToughness(shipId, kit, tier, tuning) {
+  const s = SHIPS[shipId], k = RIVAL_TOUGH[tier], lift = (track) => (trackIds(shipId).includes(track) ? 1 + TRACKS[track].step * (kit.level - MIN_LEVEL) : 1);
   const shield = shieldFor({ id: kit.shield, level: kit.level }, tuning);
-  return { hull: tuning.playerHull * s.hull * lift('hull'), shield: shield.capacity * s.shield * lift('plating'), regenDelay: shield.regenDelay, regenRate: shield.regenRate };
+  return { hull: k * tuning.playerHull * s.hull * lift('hull'), shield: k * shield.capacity * s.shield * lift('plating'), regenDelay: shield.regenDelay, regenRate: shield.regenRate };
 }
 
 /** A rookie's kit carries its module from this level bought (a regular's level: see mateKit). */

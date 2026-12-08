@@ -65,6 +65,10 @@ const _fwd = new Vector3();
 const _spot = new Vector3();
 const _bulk = [];
 const _gun = { speed: 0, reach: 0 };
+const _line = new Vector3();
+const _across = new Vector3();
+const _over = new Vector3();
+const _up = new Vector3();
 
 /**
  * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHIP_IDS), look (a seed for
@@ -535,6 +539,7 @@ export function wingControls(w, sim, dt) {
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
   if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
+  if (w.pilot?.dodge) dodgeControls(w, sim, c, dt); // a rival's (see the world's addRival): never yet a mate's or an ace's
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
@@ -543,6 +548,81 @@ function mateControls(w, sim, c) {
   if (w.pilot.breakT > 0) return { ...c, fire: false, aim: null };
   if (w.pilot.habit !== 'jinker' || !chased(w, sim)) return c;
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
+}
+
+// Dodging (the rival flights design, §4, the owner's of 2026-12-08): a named pilot lined up in your sights, or hit,
+// dodges, each by their own traits and in their habit's style. One mechanism for every named pilot (`pilot.dodge`, see
+// createDodge); this PR turns it on for rivals alone: your squadron's mates and the bounty's ace each get it in a build
+// of their own (mates dodging moves the squadron bands).
+
+/**
+ * The dodge's numbers: a pilot is lined up while you have them as your target with your lead within `cone` (radians),
+ * or was hit within `hit` seconds; they start a dodge once lined up for `react` seconds times their reflexes' react
+ * (pilots.js rivalFlying), and on an attack run (firing on their foe) `hold` seconds more times their nerve (a steady
+ * pilot holds the run, a nervous one breaks away early); a dodge lasts `time` seconds times their aggression's press
+ * (a pushy pilot turns back in sooner), then they rest `rest` times press before the next. `rate`: a jink's or a
+ * roll's turns a second (radians).
+ */
+export const DODGE = Object.freeze({ cone: (4 * Math.PI) / 180, hit: 0.5, react: 0.5, hold: 0.6, time: 0.9, rest: 1.5, rate: 4.5, kick: 0.4 });
+/**
+ * The style of a dodge by habit: a jinker jinks (a hard weave, guns still on you), a hunter rolls (a corkscrew about
+ * your line of fire), the rest break hard across it, boosting, holding fire.
+ */
+export const DODGE_STYLE = Object.freeze({ jinker: 'jink', hunter: 'roll', guardian: 'break', grudge: 'break', stubborn: 'break', wingmate: 'break' });
+/** A named pilot's dodge state (`pilot.dodge`): how long lined up, the dodge's time left and the rest after, its side (±1) and count. */
+export const createDodge = () => ({ lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0 });
+
+/**
+ * Named pilot `w`'s controls `c` (changed in place) with their dodge a step on (see DODGE, DODGE_STYLE): out of a
+ * dodge, the time they have been lined up (by you, or a hit) runs, and once it passes their delay a dodge starts, to
+ * the side of your line of fire they draw by turns (each dodge the other way, its first by their ship's id); in one,
+ * the style steers. Draws nothing.
+ */
+export function dodgeControls(w, sim, c, dt) {
+  const d = w.pilot.dodge, fly = w.pilot.fly, p = sim.player;
+  if (d.left <= 0) {
+    d.rest = Math.max(0, d.rest - dt);
+    const aimed = p.alive && p.target === w && p.leadAngle <= DODGE.cone;
+    const hit = sim.time - (w.pilot.hitAt ?? -Infinity) <= DODGE.hit;
+    d.lined = aimed || hit ? d.lined + dt : 0;
+    const delay = DODGE.react * fly.react + (c.fire ? DODGE.hold * w.pilot.traits.nerve : 0);
+    if (d.rest > 0 || d.lined < delay) return c;
+    d.n++;
+    d.sign = (d.n + w.id) % 2 === 0 ? 1 : -1;
+    d.left = DODGE.time * fly.press;
+    d.rest = DODGE.rest * fly.press;
+    d.t = 0;
+    d.lined = 0;
+  }
+  d.left -= dt;
+  d.t += dt;
+  const f = w.flight, style = DODGE_STYLE[w.pilot.habit] ?? 'break';
+  if (style === 'jink') {
+    c.yaw = d.sign * Math.sin(DODGE.rate * d.t);
+    c.pitch = Math.cos(DODGE.rate * d.t * 0.7);
+    c.throttle = 1;
+    c.boost = d.t <= DODGE.kick; // a kick of boost to start it
+    return c;
+  }
+  _line.copy(f.position).sub(p.alive ? p.flight.position : sim.lastSeen); // your line of fire, out to them
+  if (_line.lengthSq() < 1e-6) forwardOf(f.quaternion, _line);
+  _line.normalize();
+  _up.set(0, 1, 0);
+  _across.crossVectors(_line, Math.abs(_line.y) > 0.9 ? _up.set(1, 0, 0) : _up).normalize().multiplyScalar(d.sign);
+  if (style === 'roll') {
+    _over.crossVectors(_line, _across);
+    const a = DODGE.rate * d.t * 0.5;
+    _desired.copy(_across).multiplyScalar(Math.cos(a)).addScaledVector(_over, Math.sin(a)).addScaledVector(_line, 0.3).normalize();
+  } else _desired.copy(_across).addScaledVector(_line, 0.2).normalize();
+  const s = steerFor(w, sim, _desired);
+  c.pitch = s.pitch;
+  c.yaw = s.yaw;
+  c.roll = s.roll;
+  c.throttle = 1;
+  c.boost = true;
+  c.fire = false;
+  c.aim = null;
+  return c;
 }
 
 /**

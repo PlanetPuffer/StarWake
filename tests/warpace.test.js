@@ -1,11 +1,11 @@
-// The war's length (the war design, §1 and §2): a model of plausible runs over the real route cards, the real seating
-// of named pilots and the real banking, to hold a campaign at about six to ten runs at ordinary play, won more often
+// The war's length (the war design, §1 and §2): a model of plausible runs over the real route cards, the real rival
+// flights (the rival flights design, §2) and the real banking, to hold a campaign at about six to ten runs at ordinary play, won more often
 // than not but not always, lost by weak play, early pushes easy and the last stretch to either end resisting, so it
 // resolves slowly rather than flipping.
 //
 // The model: a pilot flying for the Compact launches each run with the line and the rival cast as they stand, picks a
 // card at random at each warp, clears every sector to the last it reaches and dies in that one. In each sector the
-// named pilots seated there (seating.js, on the sector's own planned waves) are met: each is shot down by you with the
+// rival of its flight (seating.js, drawn on the sector's own planned waves) is met: each is shot down by you with the
 // play's odds (broken up a third of the time, else burned), and in the sector you die in, one you did not down may be
 // the one who killed you. Ordinary play reaches sector 4 to 10 (evenly) and downs ORDINARY.downs of the names it
 // meets; weak play sector 1 to 4, downing WEAK.downs.
@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { advanceRun, createRun, endRun, planWaves, routeCards, sectorOptions } from '../src/sim/run.js';
-import { seatPilots } from '../src/sim/seating.js';
+import { drawFlight } from '../src/sim/seating.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { LINE_END, LOSS_PAY, WIN_PAY, castFor, lineFor } from '../src/sim/campaign.js';
 import { TIER_XP, UPGRADE_MAX } from '../src/sim/pilots.js';
@@ -22,25 +22,26 @@ import { runCredits } from './economykit.js';
 
 // A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
 // (unaided the battle is even, and your play tips it: tests/battlemodel.test.js), weak play loses more. Lost, the
-// sector is not cleared but the run goes on (fleet battles PR 4); a battle seats no named pilot (it has no waves).
+// sector is not cleared but the run goes on (fleet battles PR 4); a battle brings no flight (it has no waves).
 const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65 });
 const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35 });
 
-const sim = (cleared, pilotLog, battleOver = null) => ({
+const sim = (cleared, pilotLog, battleOver = null, flight = null) => ({ flight,
   score: 0, kills: 0, cleared, battleOver, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, pilotLog,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
 });
 
-/** The named pilots seated in the run's sector as it stands, as the world seats them (see world.js createSim). */
-function seatedIn(run) {
+/** The run's sector's rival flight as it stands, as the world draws it (see world.js createSim), or null. */
+function flightIn(run) {
   const { seed, sector: s } = sectorOptions(run);
-  if (!s.pilots || s.battle) return [];
+  if (!s.pilots || s.battle || s.capital || ['escort', 'defend', 'intercept'].includes(s.mix?.kind)) return null; // no waves of their own there
   const waves = planWaves(createRng(seed).fork('waves'), s.number, environmentOf(seed), {
     spaceWaves: s.spaceWaves, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory: s.territory, mix: s.mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
+    finale: !s.boss && s.planet !== true,
   });
-  return seatPilots(createRng(seed).fork('pilots'), waves, s.number, s.pilots).flat().filter((g) => g.pilot).map((g) => g.pilot);
+  return drawFlight(createRng(seed).fork('flight'), s.number, waves, s.pilots)?.flight ?? null;
 }
 
 /** What a sector logs of the pilots met in it (world.js `pilotLog`), flown by `play` from `rng`; `died` there or not. */
@@ -62,12 +63,12 @@ function fly(progress, rng, reach, play) {
   let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', progress.side, {}, lineFor(c, progress.side), castFor(c, progress.side));
   const names = new Set();
   const sector = (died) => {
-    const met = seatedIn(run);
+    const flight = flightIn(run), met = flight?.pilots ?? [];
     for (const p of met) names.add(p.id);
     const log = logOf(met, play, rng, died);
-    if (!run.battle || died) return sim(!died, log);
+    if (!run.battle || died) return sim(!died, log, null, flight);
     const won = rng.chance(play.battles);
-    return sim(won, log, won ? 'won' : 'lost');
+    return sim(won, log, won ? 'won' : 'lost', flight);
   };
   while (run.sector < reach) run = advanceRun(run, sector(false), rng.pick(routeCards(run)));
   return { ...endRun(run, sector(true), progress), names: names.size };
@@ -109,11 +110,12 @@ test('at ordinary play a campaign takes about six to ten runs, never resolves in
   assert.ok(won > CAMPAIGNS / 2, `won ${won}`);
 });
 
-test('a run meets one or two named pilots', (t) => {
+test('a rival flight is rare: a run at ordinary play meets fewer than one on the mean, and none in about half (the rival flights design, §2)', (t) => {
   const names = ordinary.flatMap((c) => c.names);
-  const mean = names.reduce((a, b) => a + b, 0) / names.length;
+  const mean = names.reduce((a, b) => a + b, 0) / names.length, none = names.filter((n) => n === 0).length / names.length;
   t.diagnostic(`names met a run at ordinary play: mean ${mean.toFixed(2)}, none in ${names.filter((n) => n === 0).length} of ${names.length} runs, most ${Math.max(...names)}`);
-  assert.ok(mean >= 1 && mean <= 2, `mean ${mean}`);
+  assert.ok(mean >= 0.5 && mean < 1, `mean ${mean}`);
+  assert.ok(none >= 0.3 && none <= 0.6, `none in ${none}`);
 });
 
 test('early pushes are easy and the last stretch resists: a run moves the line less near the end than from the middle', (t) => {

@@ -96,7 +96,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, dockControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createDodge, createMind, dockControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { HURT_SHARE, createRadio } from './radio.js';
@@ -3179,8 +3179,8 @@ export function createSim({
   /**
    * Rival `pilot` (campaign.js castFor's) arrives at `at` facing as `quaternion`, an enemy of the role `rival` of wave
    * `wave` (the rival flights design, §4): in their player ship from their seed (squadron.js mateShip) built as a mate's
-   * is (see pilotShip) in their side's paint, as tough as a player in that ship at their tier's level (squadron.js
-   * rivalToughness: never the enemy hull curve), flying that ship's stock numbers (wing.js wingShip) on the hunting mind
+   * is (see pilotShip) in their side's paint, tougher than a player in that ship at their tier's level by their tier
+   * (squadron.js rivalToughness: never the enemy hull curve), dodging your aim (wing.js dodgeControls), flying that ship's stock numbers (wing.js wingShip) on the hunting mind
    * of a turned wingman (wing.js rivalThink) by their traits on the rival's map (pilots.js rivalFlying) and habit, their
    * kit armed. Logged as met (`sim.pilotLog`), and it warps in, by name. `broke`: they have broken off hurt, `breakT`
    * how long they still fly away; `hurtBy`: the id of the ship that hurt them last.
@@ -3188,13 +3188,13 @@ export function createSim({
   function addRival(pilot, at, quaternion, wave) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
     const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
-    const t = rivalToughness(shipId, pilot.kit, tuning);
+    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning);
     const dmg = createDamageable({ hull: t.hull, shield: t.shield, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
     const params = scaledParams(tuning, wingShip(shipId));
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
       shipId, look, params, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
-      pilot: { ...pilot, fly: rivalFlying(pilot.traits), broke: false, breakT: 0, hurtBy: -1 },
+      pilot: { ...pilot, fly: rivalFlying(pilot.traits), broke: false, breakT: 0, hurtBy: -1, hitAt: -Infinity, dodge: createDodge() }, // dodging: rivals alone, for now (see wing.js)
     });
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };
     pilotShips.set(e.id, e.pilot);
@@ -4411,6 +4411,7 @@ export function createSim({
       ship.attackedAt = sim.time;
     }
     if (ship.pilot && source >= 0 && source !== sim.home?.cap.id) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
+    if (ship.pilot) ship.pilot.hitAt = sim.time; // a rival dodges a hit (see wing.js dodgeControls)
     if (ship !== player && source >= 0 && source !== ship.id && source !== sim.home?.cap.id) { // a guardian rival's charge (see ai.js guardOf): never your capital's turrets either
       const h = (sim.hurtSide[ship.side] ??= { by: -1, of: -1, at: -Infinity });
       h.by = source;
