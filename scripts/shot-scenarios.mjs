@@ -93,6 +93,59 @@ const TARGETS_DOWN = `(() => {
   return 'gate at height ' + Math.round(g.y - s.terrain.surfaceAt(g.x, g.z)) + ' over the ground, ceiling ' + Math.round(s.terrain.ceiling - g.y) + ' above it';
 })()`;
 
+/**
+ * The new primaries (the new primaries design, PR 1): the run's loadout refitted with the Needle gun and the flak
+ * cannon at level 5 (owned, rank 1 with the side) and the sector rebuilt with it, three darts held ahead.
+ */
+const FIT_NEEDLE = `(() => {
+  const p = starwake.progress, side = p.side;
+  p.standing = { ...p.standing, [side]: { points: Math.max(10, p.standing?.[side]?.points ?? 0) } };
+  p.items.needlegun = 5;
+  p.items.flak = 5;
+  const l = starwake.run.loadouts[starwake.run.ship];
+  l.primary = { id: 'needlegun', level: 5 };
+  l.secondaries[0] = { id: 'flak', level: 5 };
+  starwake.jumpToSector(starwake.run.sector) || 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  if (sim.player.primary.id !== 'needlegun') return 'FAIL: primary ' + sim.player.primary.id;
+  return 'fitted ' + sim.player.primary.id + ' + ' + sim.player.secondaries.map((w) => w.id).join(',');
+})()`;
+/**
+ * Three darts in a loose row `ahead` of you, harmless and held where they are (`window.__held`, see HOLD_FOR), you held
+ * where you are, for a gun to be fired at; then `seconds` of play, firing your primary with `fire`, a secondary with `secondary` at the start.
+ */
+const DARTS_AHEAD = (ahead) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion);
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  window.__held = [0, 1, 2].map((i) => {
+    const at = f.position.clone().addScaledVector(fwd, ${ahead}).addScaledVector(right, (i - 1) * 18);
+    const e = sim.spawnEnemy('dart', at.clone());
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    return { e, at };
+  });
+  return 'darts ahead';
+})()`;
+const HOLD_FOR = (seconds, { fire = false, secondary = false } = {}) => `(() => {
+  const f = starwake.sim.player.flight;
+  const hold = () => {
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); }
+    f.position.copy(window.__you.at);
+    f.quaternion.copy(window.__you.facing);
+    f.velocity.set(0, 0, 0);
+  };
+  starwake.input.fire = ${fire};
+  for (let i = 0; i < Math.round(${seconds} * 60); i++) {
+    starwake.input.secondary = ${secondary} && i < 6;
+    hold();
+    starwake.advance(1 / 60);
+  }
+  starwake.input.fire = false;
+  starwake.input.secondary = false;
+  return 'held ${seconds} s';
+})()`;
+
 export const SCENARIOS = {
   title: {
     describe: 'the title screen',
@@ -105,6 +158,22 @@ export const SCENARIOS = {
   flight: {
     describe: 'a run started, invincible, in space',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { settle: 2 }, { shot: 'flight' }],
+  },
+  needle: {
+    describe: 'the Needle gun firing at three darts ahead, then a flak shell bursting among them (level 5 each)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: FIT_NEEDLE },
+      { settle: 1 },
+      { call: DARTS_AHEAD(160) },
+      { call: HOLD_FOR(2) },
+      { call: HOLD_FOR(0.5, { fire: true }) },
+      { shot: 'darts' },
+      { call: HOLD_FOR(1.5) },
+      { call: HOLD_FOR(0.62, { secondary: true }) },
+      { call: `'flak charges ' + starwake.sim.player.secondaries[0].charges` },
+      { shot: 'flak' },
+    ],
   },
   boss: {
     describe: 'waves skipped until the sector boss has arrived',
