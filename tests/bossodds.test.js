@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSS_ODDS, BOSSLESS_MAX, ELITE_SHARE, FINALE_SCALE, WAVE_WEIGHT, advanceRun, bossPool, bossSector, createRun, isOrdinary, planWaves,
+  BOSS_ODDS, BOSSLESS_MAX, ELITE_SHARE, FINALE_PAY, FINALE_SCALE, WAVE_WEIGHT, advanceRun, bossPool, bossSector, createRun, isOrdinary, planWaves,
   routeCards, sectorOptions, waveCount, waveSize,
 } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
@@ -174,8 +174,15 @@ test('a finale is led by an elite from sector 1, kitted, one only where the odds
       assert.ok(leads.length >= 1, `sector ${s} seed ${seed}: no lead`);
       assert.equal(leads.length, Math.max(1, had), `sector ${s} seed ${seed}: one added only where none came`);
       for (const g of leads) assert.ok(Object.hasOwn(KITS, g.role) && g.kit, 'a kit role, carrying its kit');
+      // The lead the finale was given is marked as the finale's (it pays as a plain ship: run.js FINALE_PAY); one the
+      // odds brought is not, and nothing else is.
+      assert.deepEqual(finale.flat().filter((g) => g.finale), had === 0 ? leads : [], `sector ${s} seed ${seed}: the finale's own lead marked`);
     }
   }
+});
+
+test("a boss-less sector's final wave pays a normal wave's worth: FINALE_PAY of its ships' points, one over FINALE_SCALE", () => {
+  assert.equal(FINALE_PAY, 1 / FINALE_SCALE);
 });
 
 test('with the elite twist the finale is the elite wave: ELITE_SHARE of its size, every group elite, no lead', () => {

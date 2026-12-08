@@ -72,7 +72,7 @@ import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
+import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { seatPilots } from './seating.js';
@@ -4303,14 +4303,17 @@ export function createSim({
   /**
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
-   * its POINTS, rounded. A part pays once a place:
+   * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
+   * final wave was given as a plain ship (the boss odds design, Built). A part pays once a place:
    * one in a place already paid (a socket's rebuild, a shard where one fell in an earlier shattering) pays nothing.
    */
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
     if (ship.woken) return Math.round(POINTS[ship.role] * WAKE_SCORE); // a woken wreck, at its share (it never carries a kit)
-    return scale ? Math.round(POINTS[ship.role] * scale) : POINTS[ship.role] * (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+    if (scale) return Math.round(POINTS[ship.role] * scale);
+    const points = POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+    return finale && ship.wave === waves.length - 1 ? Math.round(points * FINALE_PAY) : points;
   }
 
   /**
@@ -7803,6 +7806,7 @@ export function createSim({
     const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
     for (const e of group) {
       e.wave = wave;
+      if (e === lead && next.finale) e.finaleLead = true; // a boss-less sector's final wave's lead (see pointsOf)
       if (e === lead && next.pilot) seatPilot(e, next.pilot);
       else if (next.elite === true || e === lead) makeElite(e);
       else e.elite = false;

@@ -8,16 +8,13 @@ import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU, RIDER_YOU,
 } from '../src/sim/ai.js';
-import { RIDER_FROM, bossPool, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
+import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
-import { bossPay } from '../src/sim/bosspay.js';
 
-/** A boss sector's boss pay in sector `s`, averaged over its pool, as sectorCredits counts it. */
-const bossPoolPay = (s) => bossPool(s).reduce((n, b) => n + bossPay(b, s), 0) / bossPool(s).length;
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
 import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
@@ -687,32 +684,22 @@ const paidSectors = (s) => [1, 5].flatMap((level) => [
     ];
   }),
 ]);
-/** The first sector a boss sector pays more than its boss-less one in every kind (see the todo below). */
-const PAYS_MORE_FROM = 6;
-const paysMore = (t, from, to) => {
-  let most = 0, worst = '';
-  for (let s = from; s <= to; s++) {
+/**
+ * The boss odds design, §3 (the owner's intent: "a boss sector keeps paying more") and Built (the owner's choice of
+ * 2026-12-07, "Pay less for extra ships"): from sector 2, the first that can come boss-less, a boss-less sector pays
+ * less than its boss sector in every kind of ordinary sector, for every pilot. Its final wave pays a normal wave's
+ * worth (run.js FINALE_PAY) and no boss pay, nothing in its place.
+ */
+test(`a boss sector keeps paying more, from sector ${BOSSLESS_FROM}: in every kind of ordinary sector, for every pilot, a boss-less one pays less`, (t) => {
+  for (let s = BOSSLESS_FROM; s <= LAST; s++) {
+    let most = 0, worst = '';
     for (const [what, p, held] of paidSectors(s)) {
       const boss = sectorCredits(s, p, held), none = sectorCredits(s, p, finaleOf(held));
-      if (none / boss > most) [most, worst] = [none / boss, `${what}, sector ${s}: ${Math.round(none)} against ${Math.round(boss)}`];
+      if (none / boss > most) [most, worst] = [none / boss, `${what}: ${Math.round(none)} against ${Math.round(boss)}, ${Math.round(boss - none)} less`];
       assert.ok(none < boss, `${what}, sector ${s}: a boss-less sector ${Math.round(none)} against its boss sector's ${Math.round(boss)}`);
-      assert.ok(none > boss - bossPoolPay(s), `${what}, sector ${s}: its finale's ships pay more than the waves they replace`);
     }
+    t.diagnostic(`sector ${s}: the closest, ×${most.toFixed(3)} (${worst})`);
   }
-  t.diagnostic(`the most a boss-less sector pays of its boss sector: ×${most.toFixed(3)} (${worst})`);
-};
-
-// The boss odds design, §3 (the owner's intent: "a boss sector keeps paying more"): a boss-less sector pays its
-// finale's ships and its lead at their points and no boss pay, nothing in its place.
-test(`a boss sector keeps paying more, from sector ${PAYS_MORE_FROM}: in every kind of ordinary sector, for every pilot, a boss-less one pays less`, (t) => {
-  paysMore(t, PAYS_MORE_FROM, LAST);
-});
-
-// FOR THE OWNER: in sectors 2–5 the boss's pay (about 150 to 300 credits) is less than what a finale at FINALE_SCALE
-// 1.25 adds (its extra ships and its elite lead), so there a boss-less sector can pay up to about 11% more (128 of the
-// kinds above; none at FINALE_SCALE 1, 16 at 1.15, all in sector 2). Kept as a todo until the owner rules.
-test(`a boss sector keeps paying more, sectors 2–${PAYS_MORE_FROM - 1}`, { todo: 'the owner to rule: a boss-less sector there can pay more (see the comment above)' }, (t) => {
-  paysMore(t, 2, PAYS_MORE_FROM - 1);
 });
 
 /**

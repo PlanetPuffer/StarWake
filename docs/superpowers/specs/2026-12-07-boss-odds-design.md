@@ -238,13 +238,22 @@ PR 1 (`boss-odds`). Rulings are the builder's unless marked as the owner's.
   into Compact space at 8), measured into its boss version (22.3% at most) per the owner's (b).
 - Every other band holds on both shapes: the squadron files' 740 checks, the curve's own. At 1.3 the mix shift did
   not (2.4% in a boss-less sector against 2.5%).
-- **Pay, open with the owner.** A boss sector pays more than its boss-less one in every kind of ordinary sector, for
-  every pilot, from sector 6 (the closest ×0.991, a level 5 Compact pilot's squadron defence of 4 at sector 6). In
-  sectors 2–5 the boss's pay (about 150–300 credits) is less than the finale's extra ships and lead pay, so a boss-less
-  sector there can pay up to ×1.109 (a level 5 Compact pilot's squadron defence of 4 at sector 2: 1747 against 1576;
-  128 of the kinds measured). At FINALE_SCALE 1.15 only sector 2 (16 kinds, up to ×1.052); at 1 none. Kept as a todo
-  test (curve.test.js) until the owner rules: accept it, start boss-less sectors later, or size the finale smaller
-  there.
+- **Pay (the owner's choice of 2026-12-07, "Pay less for extra ships"; the boss pay bands untouched).** At first a
+  boss-less sector in sectors 2–5 could pay up to ×1.109 its boss sector (the boss's pay there, about 150–300 credits,
+  under what the final wave's extra ships and lead paid). Now each kill in a boss-less sector's final wave pays
+  `FINALE_PAY` (`1 / FINALE_SCALE`, 0.8) of its points, so the wave pays a normal wave's worth, and the lead the final
+  wave was given pays as a plain ship (`finale: true` on its group, `ship.finaleLead`; world.js `pointsOf`). The ships
+  it adds earn nothing more: a share above nothing left sector 2 within 6 credits (a quarter) or over (a half). Its
+  difficulty and size are unchanged. A boss sector now pays more than its boss-less one in every kind of ordinary
+  sector, for every pilot, from sector 2; the closest by sector (a level 5 pilot's squadron, credits less):
+
+  | Sector | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 10 | 12 | 15 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | Boss-less over boss | ×0.973 (43) | ×0.913 (187) | ×0.920 (316) | ×0.921 (360) | ×0.916 (455) | ×0.898 (579) | ×0.879 (715) | ×0.850 (950) | ×0.822 (1190) | ×0.786 (1542) |
+
+  The squadron-pays-about-what-solo-does check holds on both shapes, and the boss pay bands, the bosses' share of a
+  run and the economy's checks are unchanged (they price boss sectors). A boss-less sector's waves can now pay a
+  little under a boss sector's waves alone (its final wave at 0.8 combos about as a normal one).
 
 ### What the player reads
 

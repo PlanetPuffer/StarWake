@@ -29,7 +29,7 @@ import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
-import { SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from '../src/sim/run.js';
+import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from '../src/sim/run.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BATTERY, BAY, CAPITALS, EMITTER, TURRETS } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
@@ -1133,18 +1133,20 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      for (const groups of planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale })) {
+      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale });
+      for (const [w, groups] of planned.entries()) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
           for (const [role, n, rank] of shipsOf(g)) {
-            pay += n * (POINTS[role] ?? 0) * (rank ? ELITE_POINTS : 1);
+            pay += n * (POINTS[role] ?? 0) * (rank && !g.finale ? ELITE_POINTS : 1); // the finale's lead pays as a plain ship (run.js FINALE_PAY)
             ships += n;
           }
           work += groupCost(g, player.kind, { raiders: raiderSide(territory), env }).soak;
         }
         const kills = Math.max(1, Math.round(mine * ships)), gap = (work * hull) / ships / player.dps;
         const combo = gap < COMBO_WINDOW ? Array.from({ length: kills }, (_, k) => Math.min(COMBO_MAX, k + 1)).reduce((a, b) => a + b, 0) / kills : 1;
-        points += pay * (mine * combo + wings * (isSquadron(mix) ? 1 : WING_SHARE));
+        const share = finale && w === planned.length - 1 ? FINALE_PAY : 1; // a boss-less sector's final wave (run.js FINALE_PAY)
+        points += share * pay * (mine * combo + wings * (isSquadron(mix) ? 1 : WING_SHARE));
       }
     }
   }

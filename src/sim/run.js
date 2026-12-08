@@ -515,6 +515,13 @@ export const BLOOM_BORDER_WEIGHT = 1.05;
  * the boss odds design's §2 starts it at 1.3 and steps it down by 0.05 to a floor of 1.15 until every band holds.
  */
 export const FINALE_SCALE = 1.25;
+/**
+ * What each kill in a boss-less sector's final wave pays, as a share of its points: a normal wave's worth, so the ships
+ * the final wave adds (FINALE_SCALE's extra) earn nothing more, and its lead pays as a plain ship (see world.js
+ * pointsOf). The owner's choice of 2026-12-07, "Pay less for extra ships": so a boss sector pays more than a boss-less
+ * one from sector 2 (the boss odds design, Built). The wave is planned whole, so every ship in it pays this share.
+ */
+export const FINALE_PAY = 1 / FINALE_SCALE;
 
 /**
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
@@ -586,7 +593,9 @@ export function planWaves(rng, s, environment = null, {
       if (shift.secondElite > 0 && eliteRng.chance(shift.secondElite)) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
-  if (finale && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) waves[total - 1] = withLoneElite((eliteRng ?? rng).fork('finale'), waves[total - 1]);
+  if (finale && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
+    waves[total - 1] = withLoneElite((eliteRng ?? rng).fork('finale'), waves[total - 1]).map((g) => (g.lead ? { ...g, finale: true } : g));
+  }
   if (kitRng) {
     waves.forEach((groups, w) => groups.forEach((g, i) => {
       const kit = g.elite || g.ace || g.lead ? planKit(kitRng.fork(`${w} ${i}`), g.role, g.ace === true) : null; // a lead's kit is its alone
