@@ -227,8 +227,8 @@ Each is a full build (Opus), one at a time: they share `run.js`, `world.js`, `se
 - **Sector 1**: a rival in a player-level ship against a stock pilot is a real threat even alone; the floor and
   ceiling are measured there first, and if a lone rookie at sector 1 cannot fit any sensible ceiling the builder stops
   and reports, as with any band.
-- **The bounty ace** is not changed here. The recommendation is to keep it a rogue in a raider hull (so the player
-  ships stay the mark of a roster pilot) and buff it in its own small spec: better flying, a kit that rises with the
+- **The bounty ace** is not changed here. The owner agreed (2026-12-08) to keep it a rogue in a raider hull (so the player
+  ships stay the mark of a roster pilot) and to buff it in its own small spec: better flying, a kit that rises with the
   sector, a bounty to match.
 - **Squadron sectors down to 30%** (your decision, 2026-12-08: today about 42% from sector 3, up to 52% at either end
   of the war line) is a separate tuning build; it is in the queue in `docs/roadmap-status.md`.
