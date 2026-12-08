@@ -166,7 +166,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| PR 1 the Flak cannon retuned, the Needle gun, the harness frame | next (after the city look) |
+| PR 1 the Flak cannon retuned, the Needle gun, the harness frame | built in PR #229 |
 | PR 2 the Arc caster | next (after PR 1) |
 | PR 3 the Ricochet gun | next (after PR 2) |
 | PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (before, between or after PRs 1-3, one at a time) |
