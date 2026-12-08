@@ -209,7 +209,8 @@ focus (the owner may reorder them):
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; awaiting the owner's approval of the spec): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
-  growing past sector 6. Four full PRs, one at a time.
+  growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
+  the carrier does not ram.)
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request, its worktree `StarWake-honest` on branch
     `honest-targets` barely begun): the auto-target picks a boss's or capital's part by angle alone, so it brackets

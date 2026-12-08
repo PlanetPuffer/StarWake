@@ -70,20 +70,19 @@ Read as, and built as *(Ruling)*:
 - A flare can be shot down, and outrun. The flare pool's reserve for the player's own flares stands (`FLARE_RESERVE`):
   the carrier's throws never starve yours, and the cadence is measured with that held.
 
-### The last stand *(Proposal)*
+### The last stand *(Owner: no ram; the rest is a proposal)*
 
-When both hangar bays are down the carrier does not go quiet:
+The owner (2026-12-08): "I dont want it to ram, doesnt make sense as a carrier no?" A carrier fights at arm's length
+through its air wing, so its last stand is that, pushed to the limit. When both hangar bays are down:
 
-- fighters launch from hatches in the hull (new launch points) up to the cap of six out at once, at once, and are
-  topped up to that cap every 6 s after (a bay launches two at a time today, and the carrier keeps no count of
-  fighters held);
-- it turns onto the player and **rams**. In the last stand only it flies on numbers of its own (about 45 where its
-  top speed is 16, with the thrust and turn to reach that in a second and come about in about five, *measure*: on
-  today's numbers a half turn takes 14 s and the ram would threaten nobody). It holds its heading for 4 s at a time
-  with a tell (engines flare, a klaxon, "COLLISION COURSE"), then comes about for another run. Being run down costs
-  about 120 in all (*measure*): the ram's contact and the crash a hull already deals are counted together, not
-  stacked;
-- its hull flak and flares run at their phase 3 pace whatever its hull.
+- **The reserve scrambles**: fighters launch from hatches in the hull (new launch points) up to the cap of six out at
+  once, at once, and are topped up to that cap every 6 s after (a bay launches two at a time today, and the carrier
+  keeps no count of fighters held). The reserve is its best: each launch after the bays fall carries one elite dart
+  in a kit (*measure*).
+- **It opens the range**: where it circles at 445 and closes to 325 today, it turns away and holds 600 from the
+  player, on a top speed of about 30 where it has 16 (*measure*), so its flak, flares and fighters work on a pilot
+  who must come to it.
+- Its hull flak and flares run at their phase 3 pace whatever its hull.
 
 Its armour rule, its hull and its tears are not changed.
 
@@ -126,6 +125,23 @@ bulb.")* The proposal is to make the bulb the weapon.
 - **The stream from phase 2**, not only phase 3, and its damage dealt across the sweep rather than once (about 60
   for a pilot caught for the whole pass, *measure*).
 The lobs, the shoal and the eggs stay as they are.
+
+### Its body, redrawn and larger *(Owner)*
+
+"I feel like we need to improve on the design and sizing of this boss - too small and details are bad compared to
+the carrier/dreadnought."
+
+- **Size**: grown to stand with the carrier and the dreadnought on screen at the fight's distance (*measure*: the
+  builder shows the three side by side with `npm run shot` before and after, and the owner picks from two or three
+  sizes before the PR merges). Its reach, its burst's reach and the distances its attacks are tuned to grow with it.
+- **Detail**, to the standard of those two hulls: the sac as the centrepiece, translucent with veins and a glow that
+  swells with the burst's tell; the plates as an overlapping carapace with seams and scars, not flat tiles; the four
+  glands as distinct lit organs, each plainly joined to its arc of the sac; a maw that opens for the lob and the
+  stream; trailing tendrils that move; egg clusters where it lays from. Original designs only.
+- A larger body is easier to hit, which shortens its kill; the kill-time band is measured before and after and held,
+  by its hull if needed (the one place this spec allows a hull change, and only to keep the kill time where it is).
+- Per-quality budget and the perf tests as for any boss; geometry and materials reused, nothing allocated a frame.
+
 
 ## 4. The ringfort's last phase *(Owner)*
 
@@ -176,10 +192,13 @@ The perf tests are run with 18 live and the result said in the PR.
 
 Each is a full build (Opus), one at a time: they share `ai.js`, `boss.js`, `world.js` and `tests/fightkit.js`.
 
-1. **PR 1, the carrier**: the hull flak, the side flares, the last stand, the carrier fight test.
+1. **PR 1, the carrier**: the hull flak, the side flares, the last stand (the reserve and the range, no ram), the
+   carrier fight test.
 2. **PR 2, the leviathan and clinging acid**: the spit, the wake, the lunge, the nodes; §5's acid.
-3. **PR 3, the ovarch**: the burst, the glands' gaps, the stream, the plates.
-4. **PR 4, the ringfort's last phase, and boss damage past sector 6.**
+3. **PR 3, the ovarch's body**: redrawn and resized (§3), the owner choosing the size from shots; no change to its
+   attacks.
+4. **PR 4, the ovarch's attacks**: the burst, the glands' gaps and marks, the stream from phase 2.
+5. **PR 5, the ringfort's last phase, and boss damage past sector 6.**
 
 Each PR: tells drawn and sounded, the Encounters tab's facts updated, `npm run shot` scenarios for each new attack,
 the perf tests, the fight tests, a "Built" section here.
