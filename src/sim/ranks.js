@@ -67,12 +67,16 @@ const UNSET = { allyElites: 0, aboard: 0, dress: false, routeExtra: 0, squadSlot
 
 const live = RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p) === null));
 
-/** The perks of no rank: every live effect unset. */
-export const NO_PERKS = Object.freeze(Object.fromEntries(live.flatMap((p) => Object.keys(p.effect)).map((k) => [k, UNSET[k]])));
+/**
+ * The perks of no rank: every live effect unset, and `rank` 0. A ship's perks carry the `rank` itself for what opens by
+ * rank alone, outside this table: the new primaries your allies may carry (kits.js gunsAtRank), as the side issues
+ * them what it has issued you.
+ */
+export const NO_PERKS = Object.freeze({ ...Object.fromEntries(live.flatMap((p) => Object.keys(p.effect)).map((k) => [k, UNSET[k]])), rank: 0 });
 
 /** The perks rank `rank` brings (0 to 10): every live part of every rank up to it, a later rank's value replacing an earlier one's. */
 export function rankPerks(rank) {
-  const out = { ...NO_PERKS };
+  const out = { ...NO_PERKS, rank: Math.max(0, Math.min(RANKS.length, rank)) };
   for (const r of RANKS.slice(0, rank)) for (const p of r.parts) if (comingWith(p) === null) Object.assign(out, p.effect);
   return out;
 }

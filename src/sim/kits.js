@@ -1,7 +1,7 @@
 // Kits: what an elite or a bounty's ace carries from the player's own roster (arsenal.js), so it fights as you do, and
 // what an elite wingman carries on your side. Pure planning data and numbers; the world arms a ship with its kit and
 // runs each item through the player's own weapon code.
-import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, atLevel, commonIds, statsFor } from './arsenal.js';
+import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, atLevel, commonIds, statsFor } from './arsenal.js';
 import { primaryShot } from './guns.js';
 
 /**
@@ -19,10 +19,43 @@ export const KITS = Object.freeze({
   shielder: Object.freeze({ primary: [], secondaries: ['emp'] }),
 });
 
+/**
+ * The new primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md: anyone's, each sold from its own rank;
+ * see arsenal.js `rank`), in catalogue order. A kit may carry one once it is open to it (§6, see planKit).
+ */
+export const RANKED_GUNS = Object.freeze(PRIMARY_IDS.filter((id) => ITEMS[id].rank !== undefined && ITEMS[id].side === undefined));
+const freezeRows = (rows) => Object.freeze(Object.fromEntries(Object.entries(rows).map(([role, ids]) => [role, Object.freeze(ids.filter((id) => RANKED_GUNS.includes(id)))])));
+/**
+ * The new guns each kit row that draws a primary may also draw, once open, where the gun suits the ship (§6): a dart
+ * the Needle gun, a strafer the Needle gun and the Arc caster, a gunboat the Ricochet gun, an elite wingman or squadron
+ * mate all three. Only the guns built are listed: each comes in with its PR.
+ */
+export const KIT_NEW_GUNS = freezeRows({
+  dart: ['needlegun'], strafer: ['needlegun', 'arccaster'], gunboat: ['ricochet'], wingman: ['needlegun', 'arccaster', 'ricochet'],
+});
+/** An enemy kit (an elite's, an ace's, a lead's) may draw a new gun from sector 6 + the gun's rank: sectors 1–6 plan as ever. */
+export const KIT_GUN_FROM = Object.freeze(Object.fromEntries(RANKED_GUNS.map((id) => [id, 6 + ITEMS[id].rank])));
+/** A named pilot's kit has no sector (pilots.js kitFor): its tier opens the guns of this rank and below. */
+const TIER_RANK = Object.freeze({ rookie: 0, regular: 3, veteran: 5 });
+/** The new guns open at rank `rank` with the side you fly for: your allies' (the side issues them what it issued you). */
+export const gunsAtRank = (rank) => RANKED_GUNS.filter((id) => ITEMS[id].rank <= rank);
+/** The new guns open to an enemy kit in sector `s`. */
+export const gunsAtSector = (s) => RANKED_GUNS.filter((id) => s >= KIT_GUN_FROM[id]);
+/** The new guns open to a named pilot of `tier`: a rookie none, a regular the Needle gun and the Arc caster, a veteran all. */
+export const gunsAtTier = (tier) => gunsAtRank(TIER_RANK[tier] ?? 0);
+
 const ELITE_LEVEL = 1; // an elite's items are at this level…
 const ACE_LEVEL = 3;   // …and an ace's at this
 
 export const KIT_DPS = 1.25; // a kit primary deals this many times its role's own guns' damage per second
+/** A kit fires these guns at this share of their rate (its damage a second the same: see kitShot): few darts in flight. */
+export const KIT_RATE = Object.freeze({ needlegun: 0.5 });
+/**
+ * A kit gun's damage a second is divided by this where its shots land more than a pulse bolt's: the Needle darts'
+ * landed share over the pulse blasters' against a weaving ship, measured in the sim (tests/elitewaves.test.js), so its
+ * homing lands no more than the budget.
+ */
+export const KIT_HOMING = Object.freeze({ needlegun: 1 });
 /**
  * A kit secondary's damage, as a share of the item's at its level (before the difficulty's, or for a wingman the
  * wing's growth). Only an elite wingman carries the penetrator.
@@ -43,10 +76,11 @@ export const ACE_SHIELDS = Object.freeze(['bulwark', 'nova']);
 /**
  * The ally pool an elite wingman's kit is drawn from, in place of a role's row: any of your primaries, secondaries and
  * shields, and any module but the cloak (a cloaked ally just leaves the fight) and the drone (a drone of a drone);
- * never side gear (arsenal.js `side`), which is yours alone.
+ * never side gear (arsenal.js `side`), which is yours alone. Its primaries are the three roster guns: a new one comes
+ * by the swap, at your rank (see planKit).
  */
 export const ALLY_KIT = Object.freeze({
-  primary: commonIds(PRIMARY_IDS), secondaries: commonIds(SECONDARY_IDS), shields: commonIds(SHIELD_IDS),
+  primary: commonIds(PRIMARY_IDS).filter((id) => !RANKED_GUNS.includes(id)), secondaries: commonIds(SECONDARY_IDS), shields: commonIds(SHIELD_IDS),
   modules: Object.freeze(commonIds(MODULE_IDS).filter((id) => id !== 'cloak' && id !== 'drone')),
 });
 
@@ -55,14 +89,19 @@ export const ALLY_KIT = Object.freeze({
  * or null for a role with no row (a creature, a boss, a part or a ground target). One of each at most: a primary (a
  * gun role's), a secondary and a module (KIT_MODULES). An elite's are at ELITE_LEVEL, with no shield; an `ace`'s at
  * ACE_LEVEL, its secondary from its row widened with the strafer's and the gunboat's, and it carries one of
- * ACE_SHIELDS. A `wingman`'s is all four from ALLY_KIT, at one level drawn evenly from 1 to 5.
+ * ACE_SHIELDS. A `wingman`'s is all four from ALLY_KIT, at one level drawn evenly from 1 to 5. `open`: the new guns
+ * open to it (the caller's: by sector, tier or your rank), of which those its row may draw (KIT_NEW_GUNS) are `k`: then,
+ * after every draw above, two more, a chance of k / (n + k) (n its row's roster guns) that its primary is swapped for
+ * one picked of them, so every gun of the row and its open new guns is about equally likely. With none open, nothing
+ * more is drawn: the kit is the one drawn before the new guns.
  */
-export function planKit(rng, role, ace = false) {
+export function planKit(rng, role, ace = false, open = []) {
   if (role === 'wingman') {
-    return {
+    const kit = {
       primary: rng.pick(ALLY_KIT.primary), secondaries: [rng.pick(ALLY_KIT.secondaries)], module: rng.pick(ALLY_KIT.modules),
       shield: rng.pick(ALLY_KIT.shields), level: rng.int(MIN_LEVEL, MAX_LEVEL),
     };
+    return swapGun(rng, kit, ALLY_KIT.primary.length, role, open);
   }
   if (!Object.hasOwn(KITS, role)) return null;
   const row = KITS[role];
@@ -70,7 +109,16 @@ export function planKit(rng, role, ace = false) {
   const secondary = rng.pick(ace ? aceSecondaries(role) : row.secondaries);
   const module = rng.pick(primary ? KIT_MODULES : KIT_MODULES.filter((id) => id !== 'overdrive'));
   const shield = ace ? rng.pick(ACE_SHIELDS) : null;
-  return { primary, secondaries: [secondary], module, shield, level: ace ? ACE_LEVEL : ELITE_LEVEL };
+  return swapGun(rng, { primary, secondaries: [secondary], module, shield, level: ace ? ACE_LEVEL : ELITE_LEVEL }, row.primary.length, role, open);
+}
+
+/** `kit` with its roster primary (one of `n`) swapped, by planKit's last two draws, for a new gun open to `role`, if any. */
+function swapGun(rng, kit, n, role, open) {
+  const extra = n > 0 ? (KIT_NEW_GUNS[role] ?? []).filter((id) => open.includes(id)) : [];
+  if (extra.length === 0) return kit;
+  const swap = rng.chance(extra.length / (n + extra.length)), gun = rng.pick(extra);
+  if (swap) kit.primary = gun;
+  return kit;
 }
 
 /**
@@ -91,13 +139,13 @@ export function kitLoadout(kit) {
 export const aceSecondaries = (role) => [...new Set([...KITS[role].secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
 
 /**
- * A kit primary's shot this step: the roster gun's (primaryShot), each projectile dealing KIT_DPS times `roleDps` (the
- * role's own bolt damage per second, the difficulty's in it) shared out over the gun's rate and pellets. `rateMul`
- * (an ace's overdrive) fires it that much faster, each shot hitting as hard.
+ * A kit primary's shot this step: the roster gun's (primaryShot) at KIT_RATE of its rate, each projectile dealing
+ * KIT_DPS times `roleDps` (the role's own bolt damage per second, the difficulty's in it) over KIT_HOMING, shared out
+ * over the gun's rate and pellets. `rateMul` (an ace's overdrive) fires it that much faster, each shot hitting as hard.
  */
 export function kitShot(primary, tuning, roleDps, rateMul = 1) {
-  const shot = primaryShot(primary, tuning, { rateMul });
-  shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets;
+  const shot = primaryShot(primary, tuning, { rateMul: rateMul * (KIT_RATE[primary.id] ?? 1) });
+  shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets / (KIT_HOMING[primary.id] ?? 1);
   return shot;
 }
 

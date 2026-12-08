@@ -4,7 +4,7 @@
 // tier, their tier's hull, and their traits and habit on the wing (wing.js). Pure; the world flies them.
 import { createRng } from '../core/rng.js';
 import { PRICES, SHIP_IDS, shipStats } from './progress.js';
-import { planKit } from './kits.js';
+import { gunsAtRank, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
 import { MEDIC_STEP, PILOT_HULL, RECOVERY, SEAT_STEP, TIERS, TIER_XP, UPGRADE_MAX, tierOf, traitsOf, upgradesOf } from './pilots.js';
 import { ELITE_WING_HULL, mateTemper } from './wing.js';
@@ -40,11 +40,12 @@ export const ROOKIE_MODULE_AT = MATE_LEVEL.regular;
  * A mate's kit at `tier` from their `seed`: a wingman's, drawn afresh at each tier as a rival's is. Its arms (its
  * primary and secondary, `arms`) fly at the tier's MATE_LEVEL; its shield and module at `level`, the higher of that and
  * the level `bought` for them (see MATE_TRACKS), at most MAX_LEVEL. A rookie's has no module unless one is bought to
- * ROOKIE_MODULE_AT. (What a kit bought lifts is what lands no more fire: the waves are sized by tier alone, see
- * waveWorth.)
+ * ROOKIE_MODULE_AT. Your `rank` with the side opens the new primaries its gun may be swapped for (kits.js gunsAtRank): the
+ * same draw against a rising threshold, so a mate who took one keeps one as you rise. (What a kit bought lifts is what
+ * lands no more fire: the waves are sized by tier alone, see waveWorth.)
  */
-export function mateKit(seed, tier, bought = MIN_LEVEL) {
-  const kit = planKit(createRng(seed).fork(`wing kit ${tier}`), 'wingman');
+export function mateKit(seed, tier, bought = MIN_LEVEL, rank = 0) {
+  const kit = planKit(createRng(seed).fork(`wing kit ${tier}`), 'wingman', false, gunsAtRank(rank));
   const level = Math.min(MAX_LEVEL, Math.max(MATE_LEVEL[tier], bought));
   return { ...kit, level, arms: MATE_LEVEL[tier], module: tier === 'rookie' && level < ROOKIE_MODULE_AT ? null : kit.module };
 }
@@ -156,7 +157,7 @@ export function buyMate(progress, id, track) {
  * callsign, habit, traits, tier, ship, look, kit, armour, temper }`, their traits now, `tier` the one they fly at (see
  * flownTier: a Grand Marshal's arrive as veterans, their record untouched), their ship and look (the seed of its plan
  * and paint), kit (at the level bought for them, if higher) and temperament on the wing (wing.js mateTemper) from their
- * seed, and the armour level bought for them (see mateArmour). None for a side not at war.
+ * seed (its new primaries open by the rank in `perks`), and the armour level bought for them (see mateArmour). None for a side not at war.
  */
 export function squadronFor(campaign, side, perks) {
   if (!campaign.sides.includes(side)) return [];
@@ -169,7 +170,7 @@ export function squadronFor(campaign, side, perks) {
       const tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p);
       return {
         id: p.id, side, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
-        ship: mateShip(p), look: createRng(p.seed).fork('look').int(0, 0xffffffff), kit: mateKit(p.seed, tier, u.kit), armour: u.armour,
+        ship: mateShip(p), look: createRng(p.seed).fork('look').int(0, 0xffffffff), kit: mateKit(p.seed, tier, u.kit, perks.rank), armour: u.armour,
         temper: mateTemper(createRng(p.seed).fork('temper')),
       };
     });

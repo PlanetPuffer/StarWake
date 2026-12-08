@@ -74,7 +74,7 @@ import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
-import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
+import { gunsAtRank, kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { seatPilots } from './seating.js';
 import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, waveWorth } from './squadron.js';
@@ -2903,7 +2903,7 @@ export function createSim({
    */
   function wingArrival(count, marks = {}, elite = null, kit = null) {
     const room = wingRoom(), regulars = marks.carrier !== undefined && sim.ship.perks.squadTier === 'regular'; // a Colonel's capital launches regulars
-    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.curve ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars);
+    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.curve ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars, gunsAtRank(sim.ship.perks.rank));
     return arrive(specs.map((s) => ({ ...s, kit: kit ?? s.kit, ...marks })));
   }
 

@@ -108,3 +108,11 @@ test("the Needle gun's Loadout rows: fire rate, damage per dart, homing in degre
     'Fire rate': `${st.rate} /s`, 'Damage per dart': String(st.damage), Homing: `${Math.round((st.turn * 180) / Math.PI)}°/s`, Range: String(st.range),
   });
 });
+
+test("the Encounters' elite entry names the new guns its elites may carry and from which sector; the roster chip NDL", async () => {
+  const { encounterFacts } = await import('../src/sim/encounterfacts.js');
+  const { KIT_ABBR } = await import('../src/ui/hud.js');
+  for (const role of ['dart', 'strafer']) assert.match(encounterFacts(role).elite.carries, /from sector 7 a needle gun in place of its guns$/, role);
+  for (const role of ['gunboat', 'sniper', 'frigate']) assert.doesNotMatch(encounterFacts(role).elite.carries, /needle gun/i, role);
+  assert.equal(KIT_ABBR.needlegun, 'NDL');
+});

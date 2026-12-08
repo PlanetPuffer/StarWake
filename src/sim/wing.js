@@ -114,13 +114,14 @@ export const eliteCount = (count) => Math.ceil(count / 2);
  * the plain odds and the lifted ones) keeps the arrival's count, every wingman an elite: the owner's rule, so a rank's
  * elites add to the wing rather than halve it (the rank perks design, "Built"). A forced elite arrival halves.
  * `regulars` (a Colonel's capital's allies, see ranks.js `squadTier`) makes every wingman an elite and keeps the count,
- * the roll still drawn.
+ * the roll still drawn. `open`: the new primaries an elite's kit may take (kits.js gunsAtRank of your rank; see planKit),
+ * whose two draws on the kits' stream shift the kits after it.
  */
-export function planWing(rng, kitRng, count, sector, taken, elite = null, lift = 0, regulars = false) {
+export function planWing(rng, kitRng, count, sector, taken, elite = null, lift = 0, regulars = false, open = []) {
   const roll = rng.next();
   const isElite = regulars || (elite ?? roll < eliteOdds(sector, lift));
   const halved = !regulars && isElite && (elite !== null || roll < eliteOdds(sector));
-  return planArrival(rng, halved ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman') : null }));
+  return planArrival(rng, halved ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman', false, open) : null }));
 }
 
 /** The wing's growth with the sector: half the enemies' (`k`, a difficulty multiplier), so 1 stays 1. */

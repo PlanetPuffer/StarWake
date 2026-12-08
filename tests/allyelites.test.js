@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
-import { ALLY_KIT, KIT_DPS, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
+import { ALLY_KIT, KIT_DPS, RANKED_GUNS, gunsAtRank, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
+import { mateKit } from '../src/sim/squadron.js';
+import { rankPerks } from '../src/sim/ranks.js';
 import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
 import { ION_REGEN, createSim } from '../src/sim/world.js';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
@@ -90,7 +92,9 @@ test('a kit draws only from its own stream: the wing\'s draws are the same whate
 });
 
 test('the ally pool: any primary, secondary and shield of yours but the side gear, any module but the cloak and the drone', () => {
-  assert.deepEqual(ALLY_KIT.primary, commonIds(PRIMARY_IDS));
+  // its primaries stay the three roster guns: a new primary comes by the swap, at your rank (the new primaries design, §6)
+  assert.deepEqual(ALLY_KIT.primary, ['pulse', 'scatter', 'rail']);
+  assert.deepEqual(ALLY_KIT.primary, commonIds(PRIMARY_IDS).filter((id) => !RANKED_GUNS.includes(id)));
   assert.deepEqual(ALLY_KIT.secondaries, commonIds(SECONDARY_IDS));
   assert.deepEqual(ALLY_KIT.shields, commonIds(SHIELD_IDS));
   assert.deepEqual(ALLY_KIT.modules, commonIds(MODULE_IDS).filter((id) => id !== 'cloak' && id !== 'drone'));
@@ -620,4 +624,40 @@ test("the wing's mines and lance beam have a look of their own", async () => {
     assert.notEqual(looks.wing, looks.player);
     assert.notEqual(looks.wing, looks.enemy);
   }
+});
+
+// ---- The new primaries on your allies (docs/superpowers/specs/2026-12-07-new-primaries-design.md §6) ----
+
+test("an elite wingman's kit draws a new gun only at or above its rank with your side: none unaligned or at rank 0", () => {
+  const primaries = (rank) => {
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
+      const specs = planWing(createRng(i).fork('wing'), createRng(i).fork('wing kits'), 2, 8, NONE_TAKEN, true, 0, false, gunsAtRank(rank));
+      for (const s of specs) seen.add(s.kit.primary);
+    }
+    return seen;
+  };
+  assert.ok(!primaries(0).has('needlegun'), 'rank 0 (or unaligned): none');
+  assert.ok(primaries(1).has('needlegun'), 'rank 1: the Needle gun');
+  const plain = (i) => planWing(createRng(i).fork('wing'), createRng(i).fork('wing kits'), 2, 8, NONE_TAKEN, true);
+  for (let i = 0; i < 20; i++) assert.deepEqual(planWing(createRng(i).fork('wing'), createRng(i).fork('wing kits'), 2, 8, NONE_TAKEN, true, 0, false, []), plain(i), 'nothing open: as before');
+  assert.equal(rankPerks(0).rank, 0);
+  assert.equal(rankPerks(1).rank, 1);
+  assert.equal(rankPerks(10).rank, 10);
+});
+
+test("a mate's kit draws a new gun only from your rank 1, and a mate who took one keeps one as your rank rises", () => {
+  let took = 0;
+  for (let seed = 0; seed < 300; seed++) {
+    for (const tier of ['rookie', 'regular', 'veteran']) {
+      assert.deepEqual(mateKit(seed, tier, 1, 0), mateKit(seed, tier), 'rank 0: as before');
+      assert.notEqual(mateKit(seed, tier, 1, 0).primary, 'needlegun');
+      const at = (rank) => mateKit(seed, tier, 1, rank).primary;
+      if (RANKED_GUNS.includes(at(1))) {
+        took++;
+        for (const rank of [3, 5, 10]) assert.ok(RANKED_GUNS.includes(at(rank)), `seed ${seed} ${tier}: lost its new gun at rank ${rank}`);
+      }
+    }
+  }
+  assert.ok(took > 100, `only ${took} took one`);
 });
