@@ -56,6 +56,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .arrow-hidden { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
+.hud-svg .target-mark.blink, .hud-svg .arrow-target.blink { animation: lock-blink 0.4s steps(2, jump-none) infinite; } /* a dome's generator, when its dome is first hit */
 /* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
    both at half strength, labelled shut, until the wave is down. */
 .hud-svg .planet-mark circle { fill: none; stroke: var(--hull); stroke-width: 1.5; }
@@ -207,6 +208,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar .blip.homing { color: var(--danger); filter: drop-shadow(0 0 3px var(--danger)); animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; stroke-width: 1.2; } /* a generator to its shield dome, in the dome's colour (render/domes.js DOME_COLOR) */
 .radar-legend { flex: none; overflow: visible; }
 .radar-legend .legend-glyph { fill: currentColor; }
 .radar-legend text { fill: currentColor; font: 600 9px var(--font-mono); letter-spacing: 0.14em; }

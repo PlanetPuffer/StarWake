@@ -1633,3 +1633,12 @@ it), and add new deferred findings here in the PR that defers them.
 - **A generator's guard near another dome.** The guard steps 42 out from its generator, away from its own dome, but
   only the generator is kept clear of the other domes: over 1200 plans the nearest guard centre came within 6.1 of a
   neighbouring dome's edge (12.2 on main). Cosmetic; checking the guard's spot against the domes would fix it.
+
+## Ground sites PR 2 (shields you can trace, breakable shields), from its review
+
+- **The dome messages' routing is untested.** main.js's first-hit message (`domeTaught`, once a run, your fire only),
+  the generator's blink (hud.js `blinkTarget`, cleared on each sector) and the domeBreak/domeBack/domeDown messages are
+  checked only by their texts and the sim's events (`owner`, `guarding`); the HUD has no DOM test harness to drive
+  them. Worth one if the HUD's routing grows.
+- **A teaching message mid-fight.** SHIELDED_TEXT takes the message slot for 4 s on your first dome hit, over whatever
+  it held (as every message does). If it ever hides a warning that matters, give it the comms feed instead.

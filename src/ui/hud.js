@@ -38,7 +38,7 @@ import { SIDES } from '../sim/sides.js';
 import { encounterFacts, encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
-import { createBlips, radarBlips } from './radarmodel.js';
+import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
@@ -1185,6 +1185,13 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
 export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
+/** The first time you hit a shield dome in a run: the two ways through it (its generator's marker blinks with it). */
+export const SHIELDED_TEXT = 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE';
+/** Seconds a dome's generator's marker blinks after SHIELDED_TEXT. */
+export const GENERATOR_BLINK = 4;
+/** A dome broken by heavy fire, and back up when its generator still stands. */
+export const DOME_BREAK_TEXT = 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS';
+export const DOME_BACK_TEXT = 'SHIELD DOME BACK UP';
 /** What the HUD says as a hostile satellite falls, by role. */
 export const HOSTILE_DOWN = Object.freeze({ relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });
 export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
@@ -1333,6 +1340,8 @@ export function createHud(root) {
   const boost = gauge(gauges, 'BOOST', 'g-boost');
   const radar = createRadar(gauges); // above the gauges, rising with them
   const blips = createBlips();
+  const links = createLinks();
+  let blinkId = null, blinkUntil = -Infinity; // the ship whose objective marker blinks, until this sim time (see blinkTarget)
 
   // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks, and
   // while it is split into shards a thin strip under it that empties as its fuse runs down.
@@ -1588,6 +1597,11 @@ export function createHud(root) {
       msg.classList.add('show');
       msgTimer = seconds;
     },
+    /** Blink ship `id`'s objective marker (or its edge arrow) from sim time `now` for `seconds`. */
+    blinkTarget(id, seconds, now) {
+      blinkId = id;
+      blinkUntil = now + seconds;
+    },
     /** A squadron mate's callout (a `callout` event): a line in the comms feed (see hearCallout), never the message. */
     callout(ev) {
       hearCallout(feed, ev);
@@ -1704,7 +1718,7 @@ export function createHud(root) {
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
-      radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side);
+      radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side, links, radarLinks(sim, me, links));
       const scanning = sim.scan > 0 && p.alive;
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
@@ -1774,6 +1788,8 @@ export function createHud(root) {
       for (const e of sim.enemies) {
         if (!e.objective || !e.alive || !p.alive || marked >= targetMarks.length) continue;
         const { mark, label, arrow } = targetMarks[marked++];
+        const blink = e.id === blinkId && sim.time < blinkUntil;
+        if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
         const seen = onScreen(s, width, height);

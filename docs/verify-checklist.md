@@ -446,6 +446,24 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] The beacons look like a soft glow, not a hard dot, and stay red over the bright desert and the white ice (the
   dish generator's sits over its own purple core and reads fainter there).
 
+## Ground sites PR 2 (shields you can trace, breakable shields)
+
+- [ ] Start a run, `I`, `N` to sector 5 or later, `L` until a city. From normal height, each generator's power line
+  reads as a line on the street, its cyan pulses running into the dome, and the socket where it meets the dome glows.
+  The generator's core and coils read as the dome's colour (screenshots: `docs/mockups/ground-shields/`).
+- [ ] Shoot a dome once: the message "SHIELDED · DESTROY ITS GENERATOR / OR BREAK IT WITH HEAVY FIRE" (two lines),
+  and its generator's marker (or edge arrow) blinks for about 4 s. Once a run only.
+- [ ] Keep firing at the dome with a maxed primary: it brightens and its bands quicken, then breaks within about 4–6 s
+  ("SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS"); a level-1 pulse never breaks it. Its line runs fast while it is
+  down; over its last 2.5 s it flickers back, and it comes up ("SHIELD DOME BACK UP") only once you are out from
+  under it. Does 10 s down feel right?
+- [ ] Shoot a generator: its line flickers and its dome shimmers. Each hit on the dome sends a bright pulse back down
+  the line to the generator, which flashes as it arrives. Kill the generator: the line goes dark out to the dome in
+  0.6 s, then the dome falls and "SHIELD DOME DOWN" follows.
+- [ ] The radar: a faint cyan line from each live generator toward its dome (clipped at the rim), gone with the
+  generator; the generator's square is cyan.
+- [ ] Frame rate in a sector-15 city with five domes (the lines are one mesh; the dome shader does a little more).
+
 ## Decisions recorded 2026-11-27 (no check needed)
 
 - Key labels stay as a US keyboard layout.

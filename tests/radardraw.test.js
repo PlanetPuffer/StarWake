@@ -159,3 +159,22 @@ test('the legend is rewritten when only your side changes: your wing under its n
   frame();
   assert.deepEqual(rows(legend).map((r) => r[0]), ['HEGEMONY', 'ROGUES']);
 });
+
+test('the links are drawn under the blips, clipped at the rim; the slots left over are hidden', () => {
+  const parent = new FakeElement();
+  const radar = createRadar(parent);
+  const root = find(parent, 'radar');
+  const lines = [];
+  const walk = (e) => { if (e.attrs.class === 'radar-link') lines.push(e); e.children.forEach(walk); };
+  walk(root);
+  assert.equal(lines.length, 16);
+  const group = root.children.find((e) => e.attrs['clip-path']);
+  assert.equal(group.attrs['clip-path'], 'url(#radar-rim)');
+  assert.ok(root.children.indexOf(group) < root.children.findIndex((e) => e.attrs.class?.startsWith('blip')), 'the links over the blips');
+  radar.update(createBlips(), 0, 0, null, [{ x1: 0, y1: 0.5, x2: 0.5, y2: 1 }], 1);
+  assert.deepEqual([lines[0].attrs.x1, lines[0].attrs.y1, lines[0].attrs.x2, lines[0].attrs.y2], ['0.0', '-45.0', '45.0', '-90.0']);
+  assert.equal(lines[0].style.display, '');
+  assert.ok(lines.slice(1).every((l) => l.style.display === 'none'));
+  radar.update(createBlips(), 0, 0, null, [], 0);
+  assert.equal(lines[0].style.display, 'none');
+});

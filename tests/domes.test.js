@@ -5,21 +5,28 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { DT, controls, inRun, run } from './simkit.js';
+import { DOME_BREAK, DOME_DOWN, DOME_LEAK, LINE_DRAIN } from '../src/sim/domes.js';
+import { difficulty } from '../src/sim/run.js';
+import { reachOf } from '../src/gen/formations.js';
 
 const cityRun = (sector, seed = 1, opts = {}) => inRun('city', sector, seed, opts);
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Shoots `target` down from just over it, the player looking straight down; the events of those steps. */
+/**
+ * Shoots `target` down from just over it, the player looking straight down, then holds there while a generator's
+ * line drains (LINE_DRAIN), so its dome has fallen; the events of those steps.
+ */
 function shootDown(sim, target, over = 40) {
   target.dmg.shield = 0;
   target.dmg.hull = 1;
   const above = target.flight.position.clone().add(new Vector3(0, over, 0)), events = [];
   sim.player.flight.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-  for (let i = 0; i < 60 && target.alive; i++) {
+  for (let i = 0, after = 0; i < 120 && after <= LINE_DRAIN / DT; i++) {
     sim.player.flight.position.copy(above);
     sim.player.flight.velocity.set(0, 0, 0);
-    sim.step(DT, controls(sim, { aimDir: new Vector3(0, -1, 0), fire: true }));
+    sim.step(DT, controls(sim, { aimDir: new Vector3(0, -1, 0), fire: target.alive }));
     events.push(...sim.drainEvents());
+    if (!target.alive) after++;
   }
   return events;
 }
@@ -79,13 +86,13 @@ function bolt(sim, from, to, owner, damage = 30) {
   sim.projectiles.forEachActive((p) => { if (p.owner === owner && p.pos.equals(from)) slot = p; });
   return slot;
 }
-/** Steps the sim `seconds` with the player held at `at`, the events of those steps. */
-function hold(sim, at, seconds) {
+/** Steps the sim `seconds` with the player held at `at` (and `extra` controls), the events of those steps. */
+function hold(sim, at, seconds, extra = {}) {
   const events = [];
-  for (let i = 0; i < Math.round(seconds / DT); i++) {
+  for (let i = 0; i < Math.max(1, Math.round(seconds / DT)); i++) {
     sim.player.flight.position.copy(at);
     sim.player.flight.velocity.set(0, 0, 0);
-    sim.step(DT, controls(sim));
+    sim.step(DT, controls(sim, extra));
     events.push(...sim.drainEvents());
   }
   return events;
@@ -282,4 +289,151 @@ test("a wingman's missile, like its bolts, stops at a standing dome", () => {
   assert.equal(burst.length, 1);
   assert.ok(Math.abs(burst[0].pos.distanceTo(dome.center) - dome.radius) < 1, 'the missile burst off the surface');
   assert.ok(events.some((e) => e.type === 'domeHit'));
+});
+
+test("a dome breaks at DOME_BREAK times the sector's hull scaling", () => {
+  for (const sector of [5, 9, 15]) for (const dome of cityRun(sector).domes) assert.equal(dome.breakAt, DOME_BREAK * difficulty(sector).hull);
+});
+
+test('a dome stands while its dead generator\'s line drains, then falls, saying so', () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0], gen = generatorOf(sim, dome);
+  gen.dmg.shield = 0;
+  gen.dmg.hull = 1;
+  const events = [];
+  sim.player.flight.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  const above = gen.flight.position.clone().add(new Vector3(0, 40, 0));
+  for (let i = 0; i < 60 && gen.alive; i++) events.push(...hold(sim, above, DT, { aimDir: new Vector3(0, -1, 0), fire: true }));
+  assert.equal(gen.alive, false);
+  assert.ok(dome.up, 'the dome fell with its generator, before its line drained');
+  assert.ok(dome.lost);
+  events.push(...hold(sim, above, LINE_DRAIN + 0.05));
+  assert.equal(dome.up, false);
+  const down = events.filter((e) => e.type === 'domeDown');
+  assert.equal(down.length, 1);
+  assert.equal(down[0].generator, gen.id);
+});
+
+/** A volley of `n` of the player's bolts at `dome` from over it, each of `damage`, held over it `seconds`; the events. */
+function volley(sim, dome, n, damage, seconds = 0.5) {
+  const from = over(dome, 30), target = required(sim, dome).flight.position;
+  for (let i = 0; i < n; i++) bolt(sim, from.clone().add(new Vector3(i * 0.7, 0, 0)), target, 'player', damage);
+  return hold(sim, from.clone().add(new Vector3(0, 30, 0)), seconds);
+}
+
+test('heavy fire breaks a dome: a burst opens it to the next bolt, and the hit names its owner and generator', () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0], target = required(sim, dome), before = hp(target);
+  const first = volley(sim, dome, 2, dome.breakAt * 0.3);
+  const hits = first.filter((e) => e.type === 'domeHit' && flat(e.pos, dome.center) < 2);
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((e) => e.owner === 'player' && e.generator === dome.generator));
+  assert.ok(dome.up, 'six tenths of a burst broke it');
+  assert.equal(hp(target), before);
+  const second = volley(sim, dome, 2, dome.breakAt * 0.3);
+  const broke = second.filter((e) => e.type === 'domeBreak');
+  assert.equal(broke.length, 1);
+  assert.equal(broke[0].generator, dome.generator);
+  assert.equal(dome.up, false);
+  assert.ok(generatorOf(sim, dome).alive, 'its generator stands');
+  volley(sim, dome, 1, 30, 1);
+  assert.ok(hp(target) < before, 'the bolt after the break was stopped');
+});
+
+test("the same damage spread thin never breaks it: the strain leaks", () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  const each = DOME_LEAK * 1.5 * 0.9; // a bolt every 1.5 s, a little under the leak
+  for (let k = 0; k < Math.ceil((2 * dome.breakAt) / each); k++) volley(sim, dome, 1, each, 1.5); // two bursts' worth
+  assert.ok(dome.up);
+});
+
+test("the wing's fire strains a dome too", () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0], from = over(dome, 30);
+  bolt(sim, from, required(sim, dome).flight.position, 'wing', dome.breakAt);
+  const events = hold(sim, from.clone().add(new Vector3(0, 30, 0)), 0.5);
+  assert.ok(events.some((e) => e.type === 'domeBreak' && e.owner === 'wing'));
+});
+
+test('a broken dome comes back after DOME_DOWN, but not over the player under it', () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  volley(sim, dome, 1, dome.breakAt);
+  assert.equal(dome.up, false);
+  const inside = dome.center.clone().add(new Vector3(0, dome.radius * 0.6, 0));
+  assert.ok(!hold(sim, inside, DOME_DOWN + 2).some((e) => e.type === 'domeBack'), 'it came back over the player');
+  assert.equal(dome.up, false);
+  const back = hold(sim, over(dome, 40), 0.2).filter((e) => e.type === 'domeBack');
+  assert.equal(back.length, 1);
+  assert.equal(dome.up, true);
+  assert.equal(dome.strain, 0);
+});
+
+test('a broken dome whose generator dies falls for good once its line drains', () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  volley(sim, dome, 1, dome.breakAt);
+  const events = shootDown(sim, generatorOf(sim, dome), 40);
+  const down = events.filter((e) => e.type === 'domeDown');
+  assert.equal(down.length, 1);
+  assert.equal(down[0].broken, true);
+  assert.ok(!hold(sim, over(dome, 300), DOME_DOWN + 1).some((e) => e.type === 'domeBack'));
+  assert.equal(dome.up, false);
+});
+
+test("the buildings stand clear of each generator's line to its dome (its plaza's and its dome's clearings cover it)", () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = cityRun(11, seed);
+    for (const dome of sim.domes) {
+      const g = generatorOf(sim, dome).flight.position, c = dome.center;
+      const len = flat(g, c);
+      for (const p of sim.props) {
+        // the nearest point of the line to the prop, from the generator to the dome's edge
+        const t = Math.min(len - dome.radius, Math.max(0, ((p.x - g.x) * (c.x - g.x) + (p.z - g.z) * (c.z - g.z)) / len));
+        const x = g.x + ((c.x - g.x) * t) / len, z = g.z + ((c.z - g.z) * t) / len;
+        assert.ok(Math.hypot(p.x - x, p.z - z) >= reachOf(p) + 3, `seed ${seed}: a ${p.kind} over a line`);
+      }
+    }
+  }
+});
+
+test('a dome says whether its target still stands as it falls or comes back, so the HUD never calls a dead target open', () => {
+  const standing = cityRun(8);
+  standing.invincible = true;
+  const first = shootDown(standing, generatorOf(standing, standing.domes[0]), 40).find((e) => e.type === 'domeDown');
+  assert.equal(first.guarding, true);
+
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  volley(sim, dome, 1, dome.breakAt);
+  shootDown(sim, required(sim, dome), 40);
+  const back = hold(sim, over(dome, 300), DOME_DOWN + 0.5).find((e) => e.type === 'domeBack');
+  assert.equal(back.guarding, false, 'back over a dead target');
+  const down = shootDown(sim, generatorOf(sim, dome), 40).find((e) => e.type === 'domeDown');
+  assert.equal(down.guarding, false, 'down over a dead target');
+});
+
+test("a dome coming back puts out your side's fire left under it: a mine resting inside is gone, not lifted onto its skin", () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0];
+  volley(sim, dome, 1, dome.breakAt);
+  const at = dome.center.clone().add(new Vector3(dome.radius * 0.5, 40, 0));
+  const mine = sim.ordnance.spawn({ kind: 'mine', pos: at, vel: new Vector3(), damage: 40, blast: 30, fuse: 1, arm: 0.2, life: 60, owner: 'player' });
+  assert.ok(mine);
+  const enemyMine = sim.ordnance.spawn({ kind: 'mine', pos: at.clone().add(new Vector3(0, 5, 0)), vel: new Vector3(), damage: 40, blast: 30, fuse: 1, arm: 0.2, life: 60, owner: 'enemy' });
+  hold(sim, over(dome, 300), DOME_DOWN + 0.5);
+  assert.ok(dome.up);
+  let yours = 0, theirs = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine') { if (o.owner === 'player') yours++; else theirs++; } });
+  assert.equal(yours, 0, 'your mine was left under (or on) the dome');
+  assert.ok(theirs >= (enemyMine ? 1 : 0), "the enemy's went too");
 });
