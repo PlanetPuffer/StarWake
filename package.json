@@ -6,10 +6,12 @@
     "build": "node build.mjs",
     "test": "node --test \"tests/!(*?perf).test.js\" && node --test --test-concurrency=1 \"tests/*?perf.test.js\"",
     "serve": "node serve.mjs",
-    "bench": "node bench/step.mjs"
+    "bench": "node bench/step.mjs",
+    "shot": "node scripts/shot.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
+    "playwright-core": "1.65.2",
     "three": "0.170.0"
   }
 }

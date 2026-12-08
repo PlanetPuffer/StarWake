@@ -1,0 +1,125 @@
+// The scenarios of `npm run shot -- <name>` (see scripts/shot.mjs): each a short list of steps that sets up a game
+// state and takes PNGs. To add one, add an entry to SCENARIOS below: `describe` is its one line in `--list`, `steps(ctx)`
+// returns the steps, `ctx` being `{ side, seed, sector }` from the command line.
+//
+// A step is one of
+//   { click: selector }            click the first match (waits for it)
+//   { key: 'KeyI' }                press a key by its `code`; 'Shift+KeyJ' with Shift (the game's debug keys, see DEBUG_KEYS in src/main.js)
+//   { key: 'KeyL', until: 'js', max: 12 }  press it again until the page expression is true (at most `max` presses)
+//   { wait: ms }                   real time, for CSS and DOM settling
+//   { call: 'js' }                 run an expression in the page (`window.starwake` is the game's debug handle; await works)
+//   { settle: seconds }            run that much game time in fixed steps and draw one frame (loop paused: the same every run)
+//   { hover: selector }            move the mouse over the first match
+//   { shot: 'name' }               save a PNG, `<out>/<scenario>-<name>.png`
+// `fail` in a `call`'s result string (a thrown error, or a returned string starting "FAIL") stops the run.
+
+import { CITY_FROM } from '../src/gen/scene.js'; // the first sector with a city biome
+
+const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
+
+/**
+ * Launch a run from the dock: the seeded random numbers restart at `seed` in the same breath as the click, and the loop
+ * is paused at once, so the sector's seed and everything after it come from game steps only, not from frame timing.
+ */
+const launchRun = (side, sector) => [
+  { click: '#screen' },
+  { click: SIDE_CHOICE(side) },
+  { wait: 400 },
+  { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'launched'; })()` },
+  ...(sector > 1 ? [{ call: `starwake.jumpToSector(${sector}) || 'FAIL: jumpToSector refused'` }] : []),
+  { settle: 1 },
+];
+
+const invincible = [
+  { key: 'KeyI' },
+  { call: `starwake.sim.invincible ? 'ok' : 'FAIL: not invincible'` },
+];
+
+/** Skip waves until the boss is in the sector, then let it fly in. */
+const BOSS_IN = `(() => {
+  for (let i = 0; i < 40 && !starwake.sim.boss; i++) { starwake.sim.skipWave(); starwake.advance(2); }
+  if (!starwake.sim.boss) return 'FAIL: no boss after 40 skips (phase ' + starwake.sim.phase + ', boss ' + starwake.run.boss + ')';
+  starwake.advance(6);
+  return 'boss ' + starwake.sim.boss.role;
+})()`;
+
+/**
+ * From sector n up, jump to the sector and open its route cards, until the cards hold both a boss line and a boss-less
+ * (final wave) one. The same seed finds the same sector.
+ */
+const ROUTE_WITH_BOTH = (from) => `(() => {
+  const kinds = () => [...document.querySelectorAll('.route-dest')].map((b) => { b.focus(); return [...document.querySelectorAll('.route-detail .route-line')].map((li) => li.dataset.kind); }).flat();
+  for (let n = ${from}; n < ${from} + 60; n++) {
+    starwake.jumpToSector(n);
+    starwake.warpToRoute();
+    const k = kinds();
+    document.activeElement?.blur();
+    if (k.includes('boss') && k.includes('finale')) return 'cards of sector ' + n + ' hold both';
+  }
+  return 'FAIL: no sector with both a boss and a boss-less card';
+})()`;
+
+/** Focus the route destination whose card has a line of `kind`, so its card shows. */
+const FOCUS_CARD = (kind) => `(() => {
+  for (const b of document.querySelectorAll('.route-dest')) {
+    b.focus();
+    if (document.querySelector('.route-detail .route-line[data-kind="${kind}"]')) return 'showing a ${kind} card';
+  }
+  return 'FAIL: no ${kind} card';
+})()`;
+
+export const SCENARIOS = {
+  title: {
+    describe: 'the title screen',
+    steps: () => [{ wait: 600 }, { shot: 'title' }],
+  },
+  dock: {
+    describe: 'the dock (the Shop) for the chosen side',
+    steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
+  },
+  flight: {
+    describe: 'a run started, invincible, in space',
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { settle: 2 }, { shot: 'flight' }],
+  },
+  boss: {
+    describe: 'waves skipped until the sector boss has arrived',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: BOSS_IN },
+      { shot: 'boss' },
+    ],
+  },
+  route: {
+    describe: "the warp tunnel's route screen: the map with its boss marks, a boss card and a boss-less (final wave) card",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: ROUTE_WITH_BOTH(sector) },
+      { settle: 4 },
+      { wait: 1500 },
+      { shot: 'map' },
+      { call: FOCUS_CARD('boss') },
+      { shot: 'boss-card' },
+      { call: FOCUS_CARD('finale') },
+      { shot: 'finale-card' },
+    ],
+  },
+  planet: {
+    describe: 'L: a planet surface (the first biome)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { key: 'KeyL' },
+      { settle: 3 },
+      { shot: 'planet' },
+    ],
+  },
+  city: {
+    describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, CITY_FROM)), ...invincible,
+      { key: 'KeyL' },
+      { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === 'city'`, max: 12 },
+      { settle: 3 },
+      { shot: 'city' },
+    ],
+  },
+};

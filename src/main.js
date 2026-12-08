@@ -1408,6 +1408,22 @@ window.starwake = {
   get mode() { return mode; },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
+  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. Marks the run assisted. */
+  warpToRoute() {
+    if (!liveRun() || (mode !== 'playing' && mode !== 'route')) return false;
+    run.assisted = true;
+    enterRoute();
+    return true;
+  },
+  /** Debug (the screenshot tool): this sector again as sector `n` of the run (its boss from that sector's pool, no twist). Marks the run assisted. */
+  jumpToSector(n) {
+    if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
+    run.assisted = true;
+    const pool = bossPool(n);
+    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null });
+    buildSector();
+    return true;
+  },
   /** Debug: run `seconds` of fixed steps and draw one frame, for checks in a tab that gets no animation frames. */
   advance(seconds) {
     const dt = 1 / 60;
