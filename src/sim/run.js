@@ -995,6 +995,17 @@ const objectivesWon = (run, sim) => run.objectivesWon + (objectiveWon(sim) ? 1 :
 const battlesWon = (run, sim) => (run.battle && sim.cleared && sim.battleOver === 'won' ? addCounts(run.battlesWon, { [run.battle.rival]: 1 }) : run.battlesWon);
 
 /**
+ * The run so far, as the dock's Encounters tab counts it mid-run (banked when the run ends, see endRun): what this run
+ * has destroyed and the fleet battles it has won, in `sim`'s sector.
+ */
+export const runSoFar = (run, sim) => ({
+  defeated: addCounts(run.defeated, sim.defeated),
+  elites: addCounts(run.elites, sim.elites),
+  sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats),
+  battlesWon: battlesWon(run, sim),
+});
+
+/**
  * What a cleared boss sector earns in standing (see masteryGained: its clear and its boss), which a battle won is
  * worth BATTLE_STANDING times.
  */

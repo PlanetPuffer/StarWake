@@ -9,6 +9,8 @@ const { createDock } = await import('../src/ui/dock.js');
 const { mergeLoadouts, startingProgress } = await import('../src/sim/progress.js');
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { encounterVariants } = await import('../src/sim/encountervariants.js');
+const { createRun, runSoFar } = await import('../src/sim/run.js');
+const { aboard: flownAboard, quiet } = await import('./landingkit.js');
 const { KITS } = await import('../src/sim/kits.js');
 const { focusKey } = await import('../src/ui/dockmodel.js');
 
@@ -280,7 +282,7 @@ function openFlying(ship, { aboard = false, carrying = [] } = {}) {
   const base = { ...startingProgress(1), side: 'compact', stock: { decoy: 4 } };
   const progress = { ...base, fleet: { ...base.fleet, gunship: { tracks: base.fleet.wayfarer.tracks, secondarySlots: 2, moduleSlots: 1 } }, items: { ...base.items, scatter: 1 } };
   const loadouts = { wayfarer: { primary: { id: 'pulse', level: 1 } }, gunship: { primary: { id: 'scatter', level: 1 }, secondarySlots: 2 } };
-  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {} } });
+  dock.open({ progress, loadouts, ship, midRun: true, aboard, tab: 'loadout', carrying, run: runSoFar(createRun(1, [], ship, 'compact'), quiet()) });
   return { root, dock, picks };
 }
 
@@ -661,4 +663,22 @@ test('a refused save says why in the dialog and Esc closes only the dialog', asy
   assert.ok(root.querySelector('.saves-dialog').hidden);
   assert.ok(stopped);
   assert.ok(!root.hidden, 'the dock stays');
+});
+
+/** The dock opened as main.js opens it mid-run: on the Loadout tab, aboard a real sim, with the run so far from `runSoFar`. */
+function openMidRun(run, sim) {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), side: 'compact' };
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  return root;
+}
+
+test('the dock opens mid-run on the run so far the run builds, with and without a fleet battle won this run', () => {
+  const { sim } = flownAboard('compact');
+  const run = createRun(1, [], 'wayfarer', 'compact');
+  assert.ok(openMidRun(run, sim).querySelector('.dock-band'), 'a fresh run');
+  const won = { ...run, battlesWon: { hegemony: 2 } };
+  assert.ok(openMidRun(won, sim).querySelector('.dock-band'), 'with battles won');
+  assert.deepEqual(runSoFar(won, sim).battlesWon, { hegemony: 2 }, 'the battles won so far match the run own');
 });

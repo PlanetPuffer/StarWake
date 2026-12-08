@@ -550,3 +550,7 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       of firing to a surface; see the spec's Built: PR 3), or should breaking the dome be the usual way through?
 - [ ] A city from sector 7 (N to advance): about half have one district with rooftop relays, their lines running over
       the roof, down its side and along the street to the dome.
+
+## Dock mid-run (dock-midrun-crash)
+
+- [ ] Land aboard a capital ship, press Loadout in the bay panel: the dock opens on the Loadout tab. Then pause (Esc), press Loadout: the dock opens over the paused game; Back resumes. Try once with a fleet battle won this run.
