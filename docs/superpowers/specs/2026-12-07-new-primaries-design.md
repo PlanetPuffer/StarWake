@@ -1,4 +1,4 @@
-# New primaries: the Arc caster, the Needle gun, the Ricochet gun, and the Flak cannon retuned
+# New primaries: the Arc caster, the Needle gun, the Ricochet gun; the Flak cannon retuned; the Beam carbine redesigned
 
 Builds on `src/sim/arsenal.js` (ITEMS, statsFor, COUNTS), `src/sim/guns.js` (createPrimary, primaryShot, KIND),
 `src/sim/projectiles.js` (the bolt pool), `src/sim/world.js` (firePrimary, aimAtTarget, collideBolts, foesFor,
@@ -22,24 +22,48 @@ pilot and armedCost, `tests/curve.test.js`, `tests/squadbands.js`). The acid spr
 - **The Flak cannon retuned** (approved): fewer, bigger bursts so it stops feeling like a third gun. About 2–3 shells,
   a wider, harder blast, 3–4 s to get each one back, and about the same total damage over a fight.
 - Rejected by the owner, not proposed here: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
+- **The owner's changes on approving this spec** (2026-12-07): "For the new weapons, make it also rank based (more
+  sparsely). Wingmen or enemies that can carry such primaries should also be able to carry it." So each gun unlocks
+  at its own rank, spread out (§0), and the ships whose kits draw a primary may draw the new ones where the gun suits
+  them (§6).
+- **The Beam carbine redesigned** (the owner's, 2026-12-07, approved with the above): its hold-to-focus feels like the
+  Lance. Remove the focus ramp; keep an instant short beam at steady damage; each hit on an enemy's shield returns a
+  slice of that shield damage to your own shield (about 15%), at most a flat amount a second (about 5 at level 1 to 8 at
+  level 5) whatever your shield's size, never past its capacity, never touching its regen delay (§5).
 
 ## 0. What every new primary shares (rulings)
 
-- **Who can buy them: anyone, with no rank.** They are common items like the scatter gun and the rail driver: no
-  `side`, no `rank`. Sold from the start to every pilot, unaligned or flying for any side, under the dock Shop's
-  "Primaries" (`hangar.js` lists `commonIds(PRIMARY_IDS)`, so they appear there with no UI change). Their levels cost
-  what every item's do (`PRICES.level`).
-- **Prices** (`PRICES.unlock`), between the scatter gun (500) and the rail driver (700), below the side primaries
-  (800): **Needle gun 500, Arc caster 600, Ricochet gun 650.**
-- **Catalogue order:** after the rail driver and before the side primaries, so `PRIMARY_IDS` is `pulse, scatter, rail,
-  arccaster, needlegun, ricochet, beamcarbine, massdriver, acidsprayer`. The Shop and the Loadout show them in that
-  order. Ids: `arccaster`, `needlegun`, `ricochet` (`needles` is the Compact's Call Needles).
-- **Nothing else carries them (the default, kept).** No enemy, elite, ace, named pilot, wingman, squadron mate or
-  boss ever flies one. `kits.js` `ALLY_KIT.primary` becomes an explicit list, `['pulse', 'scatter', 'rail']` (the roster
-  primaries a wingman may fly), instead of `commonIds(PRIMARY_IDS)`, so an elite wingman's and a mate's `rng.pick`
-  still chooses from the same three: every seeded kit draw stays as it is. The kit rows (`KITS`) are unchanged.
-  `tests/allyelites.test.js`'s "ALLY_KIT is every common primary" becomes "ALLY_KIT is the three roster primaries, and
-  none of the new ones".
+- **Who can buy them: any side's pilot, each from its own rank.** No `side` (every side's pilot may buy them), but a
+  `rank` each, spread so a pilot earns one at a time, alternating with the side gear:
+
+  | Rank | Title (standing) | Unlocks |
+  |---|---|---|
+  | 1 | Corporal (10) | **Needle gun** (500) |
+  | 2 | Sergeant (30) | the side's primary (Beam carbine, Mass driver, Acid sprayer; 800), as now |
+  | 3 | Lieutenant (60) | **Arc caster** (800) |
+  | 4 | Captain (100) | the side's second item (Refractor, Siege mortar, Spore pod; 1,000), as now |
+  | 5 | Major (150) | **Ricochet gun** (1,000) |
+
+  The side primaries stay at rank 2: a new weapon every rank from 1 to 5, the common guns on the odd ranks and the
+  side gear on the even ones, so no rank brings two weapons. The side abilities keep their rungs.
+- **The rank counted is your rank with the side you fly for** (`standingRank(standingOf(progress, progress.side))`, as
+  the side gear's). An unaligned pilot has no rank, so cannot buy them (every real player picks a side at the start).
+  `progress.js` `gearRefusal` becomes `rankRefusal`: an item with a `rank` and no `side` is refused `'side'` while
+  unaligned and `'rank'` below its rank; side gear is refused as now. **Once bought, a gun is yours to fly and level
+  whatever side you fly for and whatever your rank** (unlike side gear, which is armed only while you fly for its
+  side): its levels are sold to anyone who owns it.
+- **Prices** (`PRICES.unlock`) by rank, as the side gear's are: **Needle gun 500** (the scatter gun's, at rank 1),
+  **Arc caster 800** (the side primaries', at rank 3), **Ricochet gun 1,000** (the rank-4 items', at rank 5). Their
+  levels cost what every item's do (`PRICES.level`).
+- **The Shop shows each locked until its rank**, as the side gear is (`hangar.js` `gearCard`'s way): it stays in the
+  "Primaries" section, its line "Primary · from rank 1 with any side", and its button "Rank 1 first · 500" below its
+  rank or "Fly for a side first · 500" unaligned, the price shown. Each side's ladder (the Ranks page and the "Your
+  side" track, `ladderOf`'s `unlocks`) lists the common gun of each rank beside the side's own items: Corporal "Needle
+  gun", Lieutenant "Arc caster", Major "Ricochet gun".
+- **Catalogue order:** after the rail driver and before the side primaries, in rank order, so `PRIMARY_IDS` is
+  `pulse, scatter, rail, needlegun, arccaster, ricochet, beamcarbine, massdriver, acidsprayer`. The Shop and the Loadout
+  show them in that order. Ids: `needlegun`, `arccaster`, `ricochet` (`needles` is the Compact's Call Needles).
+- **Wingmen and enemies carry them too**, where the gun suits the ship, each gated as the player's is (§6).
 - **They go through the player's own gun path.** Each is a primary in `guns.js` (`KIND` names its projectile look),
   fires from `firePrimary` into the bolt pool (`projectiles.js`) and is hit-tested by `collideBolts` and the shot broad
   phase (`eachMet`) exactly as every bolt is. Overdrive, the Overcharge cell, Siege lock and the gun tracks apply
@@ -275,7 +299,167 @@ instead of four or six): accepted. The ground flak guns and a ringfort's core ca
 numbers and do not change. Seeds whose fights have an elite firing flak replay differently; that is accepted (no plan
 changes: kits are drawn as before).
 
-## 5. The harness
+## 5. The Beam carbine redesigned (`beamcarbine`, the Compact's, rank 2)
+
+### What changes
+
+- **The focus ramp goes.** `focus` and `focusTime` leave the item; `guns.js` loses `focused` and the carbine's branch of
+  `stepPrimary` (`ramp` and `rampTarget` stay for the mass driver's spin). It stays the instant, no-lead short beam:
+  projectile kind `beamlet`, `speed` 4000, `range` 450, energy, from the wings in turn.
+- **Steady damage, set by the bands** (measured below): `rate` 10 → 12, `damage` 8 → 16 (80 and 192 a second, the
+  pulse blasters' exactly). The kill-time band does not allow less (below).
+- **Shield back on a hit** (`world.js`, where `hurt` takes a hit's layers): when your beamlet's hit takes points off an
+  enemy's shield layer (after the matchup's ×1.5 and your lean), `shieldBack` of those points flows into your shield.
+  - **Only shield damage counts.** What lands on hull, flesh or plating gives nothing, so a ship whose shield is down
+    gives nothing; a hit that breaks a shield counts only the part the shield took.
+  - **A flat cap a second** (`shieldBackMost`, not scaled by your shield's capacity, its Plating track or any perk): a
+    bucket that refills at that many points a second up to one second's worth; each gain spends it. A boss's or a
+    pylon-fed shield that keeps coming back cannot be farmed past it.
+  - **Never past capacity, and never touching the regen:** the gain adds to `dmg.shield` up to `dmg.shieldMax` and
+    leaves the regen delay and its timer alone (a hit on you still restarts the delay as now). **A broken shield (0)
+    takes no gain:** it comes back by its own regen, as now, so a break (and a Nova's shockwave) is never skipped. Held
+    off where your shield cannot recharge (an ion storm), as the regen is.
+- **How it stacks** (rulings):
+  - **Repair module:** separate layers (it mends hull); both run.
+  - **Refractor shield:** the carbine refills whatever shield you carry, the refractor too. The bolts a refractor turns
+    back are not carbine hits and give nothing.
+  - **Overdrive, the Overcharge cell, Siege lock:** they raise the damage, so the shield damage and the gain rise with
+    it, up to the same cap; they never raise the cap.
+  - **Beam surge:** each ship its pierced beamlet hurts counts, under the same cap.
+  - **Shield cell:** unchanged (a refill at once); the gain stops at capacity.
+- **Carriers:** none. The carbine is side gear, and no kit carries side gear (`kits.js` `ALLY_KIT` and `KITS`; §6's
+  carriers are the common guns). The gain is written for any shooter with a shield (keyed to the ship that fired,
+  under its own bucket), so it is right if a kit ever carries it.
+
+### The numbers (measured: the bands allow almost no gain)
+
+The model (`curvekit.js`) takes the gain as Regrow's heal is taken: shield points that come back are damage that never
+landed. Per second, `min(shieldBackMost, shieldBack × your damage a second × 1.5 × the share of the fight's work on
+shields, what lands on you)`, cutting the attrition by that over what lands (`dealt`, as `abilityEffect` has it).
+Measured for the Compact pilot in every territory and squadron kind at rank 2:
+
+- **What lands on you** (the model's `dealt`, a moving pilot): about 9–11 a second in sector 3 and 11–13 from sector 6
+  to 15 (rival space 12.6 at sector 12, a border 12.0, open space 12.9). **The owner's cap (5–8 a second) is not well
+  under that: it is 40–65% of it.**
+- **The share of a Compact pilot's fights on shields is small** (6–10% of the work: it fights the Hegemony, whose
+  ships are hull), so at 15% the share, not the cap, sets the gain: about 4 a second at sector 12, **a third of all
+  that lands on you**. It slows the drain and never cancels it, but the model counts that as a third less attrition.
+- **The bands then:** at 15% the Compact's gunned floor falls to 0.50 (floor 0.9) and its stock sector 8 to 2.70
+  (band 3): far too easy. Lowering the damage to pay for it cannot work, because the **kill-time band** is the
+  binding one and the gain does nothing for kill time: the Compact's squadron defence against the Hegemony is at
+  kill time 0.990 of its band with 192 a second (the pulse blasters'), and 186 a second breaks it (1.021).
+- **What holds:** 192 a second and a gain of at most about **0.5%** (`shieldBack` 0.005: gunned floor 0.903, kill
+  time 0.990, stock sector 8 3.30, gain over the pulse blasters ×1.011). That is about 0.1 shield a second at sector
+  12: the bands allow almost none. The squadron sectors with mates (the Compact's tightest gunned floor, 0.913 on the
+  pulse blasters) may allow less; PR 4 finds the share with the squadron flights in.
+- **The ruling:** PR 4 builds the redesign's whole shape (no focus, steady damage at the pulse blasters', the shield
+  gain with its cap, its limits and its look) with **`shieldBack` the largest share that holds every band, squadron
+  flights included (about 0.5% or less)**, and `shieldBackMost` 5 → 8 a second as the owner asked (it never binds at
+  that share). No band is loosened. The gain will hardly be felt at that share: the owner decides before PR 4 builds
+  whether that is wanted (see "For the owner").
+- **Parity** at that share: the carbine ×1.011 over the pulse blasters against the mass driver's ×1.006 (within 5%);
+  with the refractor ×1.015 against the Hegemony's pair ×1.027, every band held but its gunned floor at 0.900, on the
+  floor itself: so 0.5% is the most, and the squadron flights will likely ask less. The Bloom's parity rule (within 5% of the
+  Compact's or the Hegemony's same piece) is unchanged in effect.
+
+### Loadout, Shop, look, saves
+
+- **Loadout rows** (`SHOWN.beamcarbine`): Fire rate, Damage, Range, Shield back (percent of the shield damage it
+  deals), Shield back at most (/s). `Focused` and `Focus time` and `numbersOf`'s `fullDamage` for it go.
+- **Blurb:** "A short beam that strikes the instant it fires, with no lead to give. What it burns off an enemy's shield
+  flows back into yours, a little at a time."
+- **Look and sound:** when shield flows back, a thin azure thread runs back along the beam from the hit to your ship
+  for a moment, and your shield's shimmer brightens once (an event `shieldBack` `{ id, from }`, at most four a second a
+  ship); the HUD's shield bar glows azure while it fills. A soft rising tone, at most four a second.
+- **Saves:** levels are saved as numbers only (`progress.js cleanLevel`) and loadouts as an id and a level, so nothing
+  saved holds the focus: an old save loads unchanged, the carbine at the level it had. The tuning panel never held the
+  focus. Nothing to migrate; a test loads a save from before.
+- **Tests:** the focus tests (`tests/guns.test.js`, `tests/sidegear*.test.js`) are replaced: no ramp on the carbine;
+  the gain only from shield damage, at the share, never past capacity, never on a broken shield, never moving the regen
+  delay, never past the cap a second against a shield that keeps coming back (a boss's or a pylon's), with Overdrive
+  and Beam surge under the cap; the model test for the gain; an old save.
+
+## 6. Wingmen and enemies (rulings)
+
+### Who draws them
+
+Every kit that draws a primary may now draw a new gun that suits its ship, once the gun is open to it. Kits with no
+primary (sniper, frigate, minelayer, rammer, shielder) are unchanged.
+
+| Kit | Draws a primary from (today) | May also draw (once open) | Why |
+|---|---|---|---|
+| Dart (elite, ace, named pilot) | pulse | Needle gun | a light, quick fighter: light darts that find a weaving target |
+| Strafer (elite, ace, named pilot) | pulse, scatter | Needle gun, Arc caster | it closes on its prey, where the arc's short reach and its leaps work |
+| Gunboat (elite, ace, named pilot) | rail, pulse | Ricochet gun | a heavy gun platform: heavy slugs at range |
+| Elite wingman, squadron mate (`wingman`) | pulse, scatter, rail | all three | they fly your ships and your gear |
+
+### The gates
+
+- **Allies at your rank:** an elite wingman's or a squadron mate's kit may draw a gun whose rank you hold with the
+  side you fly for (rank 1 the Needle gun, 3 the Arc caster, 5 the Ricochet gun): the side issues its pilots what it
+  has issued you. Unaligned (no rank), none.
+- **Enemies at a sector matching the gun's rank:** sector `6 + rank`. **Needle gun from sector 7, Arc caster from 9,
+  Ricochet gun from 11** (`kits.js` `KIT_GUN_FROM`), for elites, aces and leads (`run.js planWaves`, which knows the
+  sector). From sector 7 so sectors 1–6 plan exactly as now (their plan digests stay pinned, `tests/curve.test.js`),
+  then a gun every two sectors as the ladder gives one every two ranks.
+- **Named pilots by tier** (their kit is drawn once per tier and flown in every sector they meet you, `pilots.js
+  kitFor`, so it has no sector): a rookie none, a regular the Needle gun and the Arc caster, a veteran all three. The
+  one place the gate is not a sector; a rookie stays as now.
+- The Encounters' elite entry (`encounterfacts.js`, `carries`) names the new guns with their sectors ("from sector 7,
+  a dart or strafer may carry a Needle gun…"), and the roster cards' kit chips gain `NDL`, `ARC` and `RICO`
+  (`hud.js KIT_ABBR`).
+
+### The draw (determinism)
+
+- `planKit(rng, role, ace, open)` takes `open`, the new guns open to this kit (the caller's: `run.js` by sector,
+  `pilots.js` by tier, `wing.js` and `squadron.js` by your rank), filtered to the kit's row above.
+- **The first draw is today's:** the primary is picked from the roster row exactly as now. Then, only when `open`
+  holds `k > 0` guns for this row (`n` the row's roster guns), two more draws on the same stream, after every draw
+  the kit makes today: `rng.chance(k / (n + k))` swaps the roster gun for `rng.pick(open)`. Over many kits every gun of
+  the row and its open new guns is about equally likely, as a single pick would make them.
+- **What changes in seeded draws:**
+  - Below every gate (sectors 1–6, a rookie pilot, a rank-0 or unaligned pilot's allies) nothing is drawn and nothing
+    changes: kits and plans byte for byte as now.
+  - Enemy kits in sectors 7 and on, and named regulars' and veterans' kits: their roster pick is the same; some now
+    swap to a new gun. Each such kit has its own fork (`kitRng.fork(w i)`, a pilot's `kit <tier>`), so no
+    other draw shifts.
+  - Squadron mates (`mateKit`, their own fork per tier): the same, by your rank. The swap is monotone in your rank (the
+    same `chance` draw against a rising threshold), so a mate who took a new gun at rank 1 keeps one when you reach 3
+    and 5, though which one may change as more open.
+  - Elite wingmen draw from the wing's shared kit stream (`wing.js planWing`'s `kitRng`): at rank 1 and up, a wingman's
+    two extra draws shift the kits of the wingmen after it in that run. Accepted (deterministic; seeds replay
+    differently).
+  - Tests re-pinned on purpose (each PR lists the ones it moves): `tests/kits.test.js` (the rows, a kit's draw order,
+    the swap); `tests/allyelites.test.js` (ALLY_KIT stays the three roster guns; the swap by rank); any pinned elite
+    or pilot kit past the gates in `tests/elitewaves.test.js`, `tests/pilotbudget.test.js`, `tests/pilots*.test.js`,
+    `tests/squadron*.test.js`, `tests/wing.test.js` and `tests/hudnames.test.js`. The sectors 1–6 plan digests do not
+    move; if one does, the gate is wrong.
+
+### How they aim and fire
+
+They fire through the kit's existing path (`kitGun`, `fireEnemy`/`fireWing`, `fireKit`, `spawnKitBolt`): aimed at
+the lead for the gun's speed along the ship's barrel with its spread, as every kit gun is today, and hit-tested by
+`collideBolts` for any owner. So the leaps and the bounces work for any shooter with no new code path and no new
+per-frame work beyond each shot's own:
+
+- **Needle gun:** `spawnKitBolt` stores the shooter's current target ship on the dart (an enemy's quarry ship, as
+  `ai.js` picks it; a wingman's `mind.foe`), and the pool steers it as it steers yours. To keep live darts few, a kit
+  fires it at half the gun's rate (`KIT_RATE.needlegun` 0.5; damage is shared out by `kitShot` anyway, so this changes
+  nothing else): at most about 7 darts in flight per carrier.
+- **Arc caster:** the leaps go to the nearest foes of the shooter (`foesFor(owner, side)`): an enemy's from you to your
+  wingmen, the freighter or a rival side's ships; a wingman's among its enemies. Never to its own side.
+- **Ricochet gun:** bounces off ships, rocks and the ground to the shooter's foes in the cone, as yours do. No rail
+  glint (the rail driver's tell is for one slow shot; this fires 2–3 a second).
+- **Damage held to the kit budget.** `kitShot` gives every kit gun `KIT_DPS` times its role's damage a second, shared
+  over its rate and pellets. It now also divides by the gun's follow-on factor (the model's leaps or bounces, §7), so a
+  kit arc or ricochet deals its budget across all it reaches, not more; and for the Needle gun by `KIT_HOMING`, the
+  darts' landed share over a pulse bolt's against a weaving ship (measured in PR 1's sim test, then fixed), so its
+  homing lands no more than the budget.
+- **Looks:** each new projectile has its enemy look (the enemy colour, as every enemy bolt) and its wing look (the ally
+  colour), so you can tell whose it is. The shot and bounce sounds play for enemy and wing shots as the other kit
+  guns' do.
+
+## 7. The harness
 
 ### How a primary is costed today
 
@@ -296,27 +480,37 @@ PR 1": "hold it on every primary or state it for the pulse only").
   counted (the model has no rocks).
 - **The Needle gun's homing:** not modelled. The model takes every gun's shots as landing, so the darts' forgiveness
   earns nothing there; its damage a second is its whole worth.
-- `pilot` multiplies its `dps` by the primary's follow-on factor (1 for every other gun). `CHAIN_FINDS` and
-  `BOUNCE_FINDS` are the model's assumptions, as `CATCHES.sporepod` is, not measurements: each PR's sim test checks
+- `pilot` multiplies its `dps` by the primary's follow-on factor (1 for every other gun): `guns.js followOn(id, stats)`
+  with `CHAIN_FINDS` and `BOUNCE_FINDS` beside it, in the sim's code because `kitShot` divides a kit gun's damage by
+  the same factor (§6). They are the model's assumptions, as `CATCHES.sporepod` is, not measurements: each PR's sim test checks
   that a chain and a bounce land in a seeded pack and never on a lone ship, records the measured share of leaps and
   bounces landing as a diagnostic, and adds a backlog line.
 
 ### The bands (rulings)
 
-Measured with the numbers above (the model at sector 12 and to 15, against the reference, at rank 0, in every
-territory and squadron kind curve.test.js holds for each pilot; band figures as shares of their band, 1 the band):
+Each gun is measured **at the rank that sells it**, as side gear is (`curvekit.js rankFor` reads its `rank`): the
+Needle gun at rank 1, the Arc caster at 3, the Ricochet gun at 5, with those ranks' perks (the lift to your wingmen's
+elite odds from rank 1; a Colonel's regulars only from rank 6, so none of the three meets them). Only the three
+playable sides' pilots are measured: an unaligned pilot cannot buy them. Measured with the numbers above (the model at
+sector 12 and to 15, against the reference, in every territory and squadron kind curve.test.js holds for each pilot;
+band figures as shares of their band, 1 the band; the gunned floor as a multiple of the reference, 0.9 the floor):
 
-| Pilot | Arc caster | Needle gun | Ricochet gun |
+| Pilot | Needle gun (rank 1) | Arc caster (rank 3) | Ricochet gun (rank 5) |
 |---|---|---|---|
-| Unaligned | holds: worst kill time 0.991, gunned 0.947 | holds: kill time 0.990, gunned 0.908 | holds: kill time 0.989, gunned 0.906 |
-| Compact | holds: kill time 0.990, gunned 0.912 | gunned 0.807 (floor 0.9) | gunned 0.805 |
-| Hegemony | holds: kill time 0.940, gunned 0.972 | holds: attrition 0.999, gunned 0.920 | holds: attrition 0.997, gunned 0.919 |
-| Bloom | holds: attrition 0.994, gunned 0.956 | attrition 1.173 in Compact space | attrition 1.171 in Compact space |
+| Compact | gunned 0.807 (outside the floor) | holds: kill time 0.987, gunned 0.912 | gunned 0.805 (outside the floor) |
+| Hegemony | holds: attrition 0.996, gunned 0.920 | holds: kill time 0.940, gunned 0.972 | holds: attrition 0.994, gunned 0.919 |
+| Bloom | attrition 1.173 in Compact space (outside) | holds: attrition 0.994, gunned 0.956 | attrition 1.171 in Compact space (outside) |
+
+With squadron mates flying (`squadbands.js`'s mates, every count of places, with and without your capital), the
+Hegemony on a kinetic gun of these numbers is at worst attrition 0.996 (three rookies), kill time 0.990, gunned 1.029;
+the Compact's squadron flights on the pulse blasters, which the Arc caster matches, at worst kill time 0.998 and
+gunned 0.913. **No band moved or failed for any pilot the ruling holds;** the rank perks move the figures by under
+0.3% (the Needle gun's Hegemony ceiling 0.999 at rank 0, 0.996 at rank 1).
 
 - **The Arc caster holds every band for every pilot in every territory.** It is energy, the pulse blasters' kind, and
-  costs the model what they do (a gain of ×1.004 for every pilot). It must: the pulse blasters sit near two bands at
-  once (the Bloom's ceiling in Hegemony space at 0.998, the Compact's gunned floor at 0.916), so an energy primary that
-  holds both is within about a percent of their damage a second as the model counts it.
+  costs the model what they do (a gain of ×1.004). It must: the pulse blasters sit near two bands at once (the Bloom's
+  ceiling in Hegemony space at 0.998, the Compact's squadron kill time at 0.998 and gunned floor at 0.913), so an
+  energy primary that holds them all is within about a percent of their damage a second as the model counts it.
 - **No kinetic primary holds every band for every pilot, with any numbers.** Measured: one kinetic gun cannot hold both
   the Bloom's ceiling in Compact space (kinetic into shields, ×0.75, and a Bloom pilot's waves bring no creatures to
   be strong on) and the Compact's gunned floor against the Hegemony and the Bloom (kinetic on armour ×1.25 and
@@ -324,19 +518,41 @@ territory and squadron kind curve.test.js holds for each pilot; band figures as 
   way round. The scatter gun and the rail driver are outside the same bands today (the Compact's gunned floor 0.741 on
   the scatter; the Bloom's Compact-space ceiling 1.078 and 1.293 on the two).
 - **So the ruling for the kinetic two:**
-  - **Every band, in every territory, for the unaligned pilot and the Hegemony** (the side whose refit leans kinetic),
-    as side gear is held for its side. Measured above: both hold, with the Hegemony's squadron defence against the
-    Compact the tightest ceiling (0.996–0.999 with rookie mates) and the unaligned gunned floor the tightest floor
-    (0.906–0.908).
+  - **Every band, in every territory and squadron sector, for the Hegemony** (the side whose refit leans kinetic), as
+    side gear is held for its side. Both hold, the Hegemony's squadron defence against the Compact the tightest
+    ceiling.
   - **For the Compact and the Bloom, never further outside a band than the common kinetic guns already sold:** in
-    every territory, each band figure between the scatter gun's and the rail driver's for that pilot (no ceiling above
-    the worse of the two, no floor below the lower). The new guns' damage a second sits between those two guns' (216
-    and 180 at level 5), so this holds by construction; the test keeps it so. This is not a band loosened: these
-    pilots on these kinds were never held to the bands. It is flagged for the owner below.
-- **Expect it tight.** The kinetic window is narrow: level 5's damage a second as the model counts it between about
-  197.5 and 200 (with level 1 about 0.42 of it). At 195.8 the Hegemony's ceiling breaks (1.012); at 201.6 the
-  unaligned floor does (0.893). The arc's is about −0.2% to +1.3% around the pulse blasters'. The builder tunes within
+    every territory, each band figure between the scatter gun's and the rail driver's for that pilot at the same rank
+    (no ceiling above the worse of the two, no floor below the lower). The new guns' damage a second sits between those
+    two guns' (216 and 180 at level 5), so this holds by construction; the test keeps it so. This is not a band
+    loosened: these pilots on these kinds were never held to the bands. It is flagged for the owner below.
+  - If the owner wants every band held for them instead, no number of the gun's can do it; the smallest change is a
+    gate, not a number: sell the kinetic two to the Hegemony only (side gear). That is not what the owner asked for, so
+    it is not the ruling.
+- **Expect it tight.** For the kinetic two, level 5's damage a second as the model counts it between about 197 and
+  203 (level 1 about 0.42 of it): below, the Hegemony's ceiling breaks (1.012 at 195.8); above, its gunned floor goes
+  under 0.9 near 203. The Arc caster's is about −0.2% to +1.3% around the pulse blasters'. The builder tunes within
   these windows (rate and damage; the leaps, bounces and shares are the design's) with the tool below.
+
+### The carriers in the models (rulings)
+
+- **Elites, aces and named pilots** are costed by budget, not by gun: `ELITE_THREAT` (1.75) and `PILOT_THREAT`, held by
+  `tests/elitewaves.test.js` and `tests/pilotbudget.test.js` in the sim. `kitShot` already gives every kit gun the same
+  damage a second; with the follow-on factor and `KIT_HOMING` (§6) a new gun deals the same budget. Those two tests
+  now draw new guns where their kits pass the gates (sector 12's elites; regular and veteran pilots) and must hold. A
+  new test fires each new gun from an elite at a weaving player beside two wingmen and checks the damage landed on
+  you and your wing together is within 10% of the same elite on the pulse blasters: it sets `KIT_HOMING` and checks the
+  follow-on normalisation. The curve's threat model is unchanged (the kinds are the ones kits deal today: energy and
+  kinetic).
+- **Elite wingmen and squadron mates** are costed by their measured landed fire (`curvekit.js ELITE_WING_FIRE`,
+  `MATE_FIRE`) and presence (`WING_PRESENCE`, `MATE_PRESENCE`). PR 1 re-measures them with every new gun open (your rank
+  5, the measurement's squadron attack of three, sectors 4, 8 and 12), as they were measured. If a figure moves past
+  its measuring test's tolerance, the fix is in the kit (the follow-on normalisation, `KIT_HOMING`), so allies land what
+  they did; the bands and the wave sizes are not touched. Then `node tests/tools/squadmix.mjs <side> [0|1]` for each
+  playable side, with and without a capital, before the full suite (`docs/build-rules.md`'s rule for mates' numbers).
+- **Your squadron's band flights** (`squadbands.js flightsOf`): each side's `PRIMARY_FITS` at its gun's rank, beside
+  its gear, so every count of places and mix of mates is measured with the gun (the mates' own kits stay modelled as
+  `MATE_FIRE`).
 
 ### Parity (rulings)
 
@@ -354,24 +570,23 @@ territory and squadron kind curve.test.js holds for each pilot; band figures as 
 
 ### Where it lives
 
-- `tests/curvekit.js`: `PRIMARY_FITS`, the new primaries held to every band, by pilot (`unaligned`: all three;
-  `compact` and `bloom`: the arc caster; `hegemony`: all three), and `PRIMARY_ENVELOPE`, those held between the
-  scatter gun and the rail driver (`compact` and `bloom`: the needle gun and the ricochet gun). `CHAIN_FINDS`,
-  `BOUNCE_FINDS` and the follow-on factor in `pilot`.
-- `tests/curve.test.js`: a band test per pilot and primary in `PRIMARY_FITS` in every territory (as the `GEAR_FITS`
-  loop, at rank 0, the rank that sells them), the envelope test, the parity tests above, and a model test (the
-  factors, a needle gun costed as its raw damage a second).
-- `tests/squadbands.js` `flightsOf`: each side's `PRIMARY_FITS` at rank 0 beside its gear, so the squadron sectors with
-  mates flying hold them too (the Hegemony's tightest ceiling is here). About three more flights a side's squadron
-  test; say the suite's time in the PR.
+- `tests/curvekit.js`: `PRIMARY_FITS`, the new primaries held to every band, by side (`compact` and `bloom`: the Arc
+  caster; `hegemony`: all three), and `PRIMARY_ENVELOPE`, those held between the scatter gun and the rail driver
+  (`compact` and `bloom`: the Needle gun and the Ricochet gun). `CHAIN_FINDS`, `BOUNCE_FINDS` and the follow-on factor
+  in `pilot` (exported, as `kits.js kitShot` divides by the same factor: one number, in `guns.js`, read by both).
+- `tests/curve.test.js`: a band test per side and primary in `PRIMARY_FITS` in every territory at the gun's rank (as the
+  `GEAR_FITS` loop: `liftFor` and `regularsAt` of `rankFor`), the envelope test at the same rank, the parity tests
+  above, and a model test (the factors; a needle gun costed as its raw damage a second).
+- `tests/squadbands.js` `flightsOf`: each side's `PRIMARY_FITS` at its rank beside its gear. About three more flights
+  in the Hegemony's squadron tests and one in the others'; say the suite's time in the PR.
 - `tests/tools/primaries.mjs` (PR 1 commits it, modelled on `bloomgear.mjs`, and lists it in CLAUDE.md's Commands):
-  each new primary for each pilot, its worst figure on each band over every territory and where, its gain over the
-  pulse blasters, and the envelope check, with item numbers overridable in memory. A prototype was used to write this
-  spec.
+  each new primary for each playable side at its rank, its worst figure on each band over every territory and where,
+  its gain over the pulse blasters, and the envelope check, with item numbers overridable in memory. A prototype was
+  used to write this spec.
 - Escorts, intercepts, defends, capital raids and fleet battles stay measured on the pulse blasters only, as side gear
   is.
 
-## 6. Tests each PR adds (beyond the harness)
+## 8. Tests each PR adds (beyond the harness)
 
 - `tests/arsenal.test.js`: the item's numbers at levels 1 and 5 pinned, `PRIMARY_IDS`' order, the new COUNTS.
 - `tests/primariessim.test.js` (new, shared by the three PRs), in the sim with seeded arenas:
@@ -384,48 +599,94 @@ territory and squadron kind curve.test.js holds for each pilot; band figures as 
     bounce; it never hits a ship twice.
   - Each: two runs of one seed give the same events; nothing on your side is hurt; a mirror plate turns it back
     with no leaps, homing or bounce.
-- `tests/allyelites.test.js` and `tests/kits.test.js`: no kit, ally or enemy, ever carries a new primary.
-- `tests/loadout.test.js` / the dock tests: its Loadout rows; the Shop card and price; an unaligned pilot can buy it.
+- `tests/kits.test.js`: the rows (§6's table); `planKit`'s first draw unchanged and the swap drawn last, only with a
+  gun open (a kit with nothing open is byte for byte today's); over many seeds each gun of a row and its open guns
+  about equally likely; `KIT_GUN_FROM` (7, 9, 11); a named pilot's open guns by tier; `kitShot` dividing by the
+  follow-on factor and `KIT_HOMING`, and `KIT_RATE.needlegun`.
+- `tests/allyelites.test.js`: `ALLY_KIT.primary` stays the three roster guns; an elite wingman's and a mate's kit
+  draws a new gun only at or above its rank with your side (none unaligned or at rank 0); a mate's swap is kept as your
+  rank rises; an elite wingman's Needle darts steer to its foe, its arc leaps and its slug bounces among its enemies,
+  never onto you or your wing.
+- `tests/elitewaves.test.js`, `tests/pilotbudget.test.js`: the budgets hold with the new guns drawn; the new
+  weaving-player test (§7) for each gun.
+- The sectors 1–6 plan digests (`tests/curve.test.js`) unmoved; the tests re-pinned on purpose listed in each PR (§6).
+- The Encounters' elite entry names the guns and their sectors; the roster chips' `NDL`, `ARC`, `RICO`.
+- `tests/progress*.test.js` / the dock tests: each gun refused `'side'` unaligned and `'rank'` below its rank, sold at
+  it, kept and levellable after a side switch; the Shop card's line and button; the ladder's `unlocks` naming it; its
+  Loadout rows.
 - `tests/weapons.test.js`, `tests/arsenal.test.js`: the flak's new numbers (PR 1).
 - The perf tests (`tests/*perf.test.js`) green in each PR; each PR states its per-frame cost (above) in its body.
 
-## 7. PR plan
+## 9. PR plan
 
-One build at a time, in this order: they all touch `arsenal.js`, `guns.js`, `world.js` (`collideBolts`),
-`projectiles.js`, `tests/curvekit.js`, `tests/curve.test.js`, `tests/squadbands.js`, `ui/loadout.js`,
-`render/effects.js`, `audio/audio.js`, `main.js` and `progress.js`. Each is **full tier** (new content that moves the
-harness), each with a changelog fragment, verify-checklist lines and a "Built" section here.
+One build at a time, in this order: they all touch `arsenal.js`, `guns.js`, `kits.js`, `world.js` (`collideBolts`,
+`fireKit`), `projectiles.js`, `run.js`, `tests/curvekit.js`, `tests/curve.test.js`, `tests/squadbands.js`,
+`ui/loadout.js`, `render/effects.js`, `audio/audio.js`, `main.js` and `progress.js`. Each is **full tier** (new content
+that moves the harness), each with a changelog fragment, verify-checklist lines and a "Built" section here.
 
-1. **PR 1: the Flak cannon retuned, the Needle gun, and the harness frame.** The flak's numbers (§4) and the kit
-   budgets; `ALLY_KIT.primary` made explicit; the Needle gun (§2: the pool's `target`, `targetId` and `turn`, the
-   shared turn helper); `PRIMARY_FITS`, `PRIMARY_ENVELOPE`, the parity lists, `flightsOf`, the model test and
-   `tests/tools/primaries.mjs`. First because its mechanic is the smallest and it sets up everything the next two
-   reuse.
-2. **PR 2: the Arc caster** (§1): `nearestFoe` in `broadphase.js`, the leaps in `collideBolts`, the `arc` event and its
-   pooled line, `CHAIN_FINDS`.
-3. **PR 3: the Ricochet gun** (§3): the bounce off ships, rocks and the ground (the stop path of `collideBolts`), the
-   cone search on `nearestFoe`, the `ricochet` event, `BOUNCE_FINDS`. Last because it changes where a bolt stops, the
-   most shared path.
+1. **PR 1: the Flak cannon retuned, the Needle gun, the rank gate and the carriers' frame.** The flak's numbers (§4)
+   and the kit budgets; the rank gate for common items (`rankRefusal`, the Shop card, the ladder's `unlocks`); the
+   Needle gun (§2: the pool's `target`, `targetId` and `turn`, the shared turn helper) for you and for its carriers
+   (§6: the rows, `planKit`'s `open` and swap, `KIT_GUN_FROM`, the tier gate, `KIT_RATE`, `KIT_HOMING`, the enemy and
+   wing looks, the Encounters line and chips); the re-measured `ELITE_WING_FIRE` and `MATE_FIRE` and squadmix;
+   `PRIMARY_FITS`, `PRIMARY_ENVELOPE`, the parity lists, `flightsOf`, the model test and `tests/tools/primaries.mjs`.
+   First because its mechanic is the smallest and it sets up everything the next two reuse.
+2. **PR 2: the Arc caster** (§1), rank 3: `nearestFoe` in `broadphase.js`, the leaps in `collideBolts` for any owner,
+   the `arc` event and its pooled line, `followOn` and `CHAIN_FINDS`; added to the strafer's and the wingman's rows
+   from sector 9 and rank 3.
+3. **PR 3: the Ricochet gun** (§3), rank 5: the bounce off ships, rocks and the ground (the stop path of
+   `collideBolts`), the cone search on `nearestFoe`, the `ricochet` event, `BOUNCE_FINDS`; added to the gunboat's and
+   the wingman's rows from sector 11 and rank 5. Last because it changes where a bolt stops, the most shared path.
+
+4. **PR 4: the Beam carbine redesigned** (§5), its own PR: it touches the carbine's own paths (`guns.js` focus,
+   `world.js`'s hurt path, `ui/loadout.js`, the shield look) and the harness's gain term, not the new guns'. It may build
+   before, between or after PRs 1–3, but **only after the owner's answer on the gain's size** (below).
+
+Each PR adds its gun to the rows only when the gun exists, so a kit never draws a gun not yet built.
 
 Semver: each a minor bump (new gear).
 
 ## For the owner
 
-- **The bands and the kinetic guns** (§5): no kinetic primary, with any numbers, holds every band for every pilot.
-  The ruling holds the Needle and Ricochet guns to every band for an unaligned and a Hegemony pilot, and for a Compact
-  or a Bloom pilot to "no further outside a band than the scatter gun and the rail driver already are". It is the
-  same open question as the backlog's "Sides, PR 1" note (should the bands hold on every primary?). If the answer is
-  yes, the curve itself needs retuning first; that would be its own spec.
+- **The Beam carbine's shield gain cannot be the size you asked for without loosening a band** (§5). The model's
+  incoming damage on a moving pilot is 11–13 a second from sector 6, so 5–8 a second is not "well under" it; at 15% of
+  shield damage the gain is a third of what lands on you, and the Compact's gunned floor falls from 0.9 to 0.50.
+  Lower damage cannot pay for it: the Compact's kill-time band is already at 0.990 on the pulse blasters' damage.
+  What holds is the redesign's shape with a gain of about 0.5% (0.1 a second): hardly felt. Removing the focus ramp
+  alone holds (the carbine at the pulse blasters' 192 a second). Choose before PR 4: build it at the share that holds
+  (the spec's ruling), or decide the band question for it (the Compact's gunned floor and stock sector 8), or drop the
+  gain and ship the ramp's removal alone.
+- **The bands and the kinetic guns** (§7): no kinetic primary, with any numbers, holds every band for every pilot.
+  The ruling holds the Needle and Ricochet guns to every band for a Hegemony pilot (at their ranks, in every
+  territory and squadron sector), and for a Compact or a Bloom pilot to "no further outside a band than the scatter
+  gun and the rail driver already are". It is the same open question as the backlog's "Sides, PR 1" note (should the
+  bands hold on every primary?). If the answer is yes, the only change that holds them is selling the kinetic two to
+  the Hegemony alone, or retuning the curve itself in its own spec.
+- **Ranks** (§0): Needle gun at Corporal (1), Arc caster at Lieutenant (3), Ricochet gun at Major (5), the side's
+  primary (2) and second item (4) between them, so each rank from 1 to 5 brings one weapon. Priced by rank: 500, 800,
+  1,000. Counted with the side you fly for, so an unaligned pilot cannot buy them; once bought they stay yours on any
+  side.
+- **Carriers** (§6): darts the Needle gun; strafers the Needle gun and the Arc caster; gunboats the Ricochet gun; elite
+  wingmen and squadron mates all three. Enemies from sector 7, 9 and 11; allies from your rank 1, 3 and 5; named
+  pilots by tier (regulars the first two, veterans all three), since their kit has no sector. An enemy Arc caster's
+  leaps reach your wingmen; an enemy Ricochet gun's bounce can come off a rock at you.
+- **What it costs in replays:** sectors 1–6 plan exactly as now. Past sector 7, a regular or veteran named pilot, and
+  your allies from rank 1, some kits now fly a new gun; an elite wingman's swap shifts the wingmen kits after it in
+  that run. Deterministic, but old seeds replay differently there. The tests pinned on those draws are re-pinned on
+  purpose, each PR listing them.
+- **A mate may change gun as you rank up:** a mate who took a new gun keeps one, but which one may change when the
+  next opens (the side reissues). If the owner would rather a mate's gun never change, the gate can be read from the
+  rank when the mate joined; that costs a saved field on the mate.
 - **"Lower damage" on the Needle gun is per dart, not per second.** The model counts every gun's shots as landing,
-  so it cannot see the needle's forgiving aim; with any less damage a second than about 1.03 times the pulse
-  blasters', the Hegemony's ceiling against the Compact breaks. Each dart hits for about three-quarters of a pulse
-  bolt; it fires faster. In play it will land more of its damage than the pulse blasters do, so it may feel the
-  strongest of the three: a feel check is in the verify checklist.
+  so it cannot see the needle's forgiving aim; with less damage a second than about 1.03 times the pulse blasters',
+  the Hegemony's ceiling against the Compact breaks. Each dart hits for about three-quarters of a pulse bolt; it fires
+  faster. In play it will land more of its damage than the pulse blasters do, so it may feel the strongest of the
+  three: a feel check is in the verify checklist.
 - **The leaps and bounces are counted by assumption** (`CHAIN_FINDS` 0.6, `BOUNCE_FINDS` 0.5), as the spore pod's
-  catches are. If play shows the Arc caster or the Ricochet gun much stronger or weaker than the pulse blasters, those
-  two numbers (and the guns' damage with them) are where to look.
+  catches are, and the same numbers hold enemy and ally arcs and ricochets to their damage budget. If play shows the
+  Arc caster or the Ricochet gun much stronger or weaker than the pulse blasters, those two numbers (and the guns'
+  damage with them) are where to look.
 - **The flak's "same total damage"** is read as the same on each ship caught; the wider blast catches more of a pack
   by design. Enemy elites and your elite wingmen fire it too, so they also fire fewer, bigger shells.
 - **Names:** "Needle" is now a ship perk (rail pierce), the Compact's Call Needles, the needlefin and the Needle gun.
   Kept as you named it; the id is `needlegun`.
-- Nobody else carries the new guns (no wingman, mate, elite or enemy), as you asked by default.
