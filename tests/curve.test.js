@@ -586,7 +586,7 @@ test('no wall into the first border: from any kind of sector before it, at most 
 // A battle is at BATTLE_FROM on the curve at least: a run's first is at the route's own number, and two are never
 // running, so each later one stands a sector further up the curve than the one before it.
 test('over a fleet battle, the sector after it is at most a step above the one before it: a step of one kind, or between kinds', (t) => {
-  let most = 0, across = 0, worst = '';
+  let most = 0, across = 0, worst = '', wavesOnly = 0, wavesWorst = '';
   for (const side of SIDE_IDS) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
     const maxed = pilot(5, 1, side), kinds = territoriesOf(side), memo = new Map();
     const attrition = (s, held, waves = sectorWaves(s, { held }), boss = held.finale ? 0 : at(s).boss) => {
@@ -611,8 +611,21 @@ test('over a fleet battle, the sector after it is at most a step above the one b
         }
         between(held, finaleOf(held), attrition(s, finaleOf(held))); // a boss sector into a boss-less one: a change of kind
       }
-      for (const before of kinds.filter((h) => flown(was, h))) { // from a boss sector, the more taxing shape before (see holdsShapes), into either shape after
-        for (const after of kinds.filter((h) => flown(s, h))) for (const into of [after, finaleOf(after)]) between(before, into, attrition(s, into));
+      // From a boss sector, the more taxing shape before (see holdsShapes), into another kind after. Into a boss-less
+      // one, the step is measured into that sector's boss version, the boss-less one held to it (overBoss, at most
+      // BOSSLESS_OVER): the owner's ruling of 2026-12-07 (the boss odds design's amendment), as on the waves alone
+      // the change of kind and the boss's absence stack (24.9% at FINALE_SCALE 1.25). That waves-only step is
+      // reported below.
+      for (const before of kinds.filter((h) => flown(was, h))) {
+        for (const after of kinds.filter((h) => flown(s, h))) {
+          between(before, after, attrition(s, after));
+          const fin = attrition(s, finaleOf(after)) / attrition(was, before);
+          if (fin > wavesOnly) [wavesOnly, wavesWorst] = [fin, `${side}, battle at ${b}: ${label(before)} into ${label(finaleOf(after))}`];
+        }
+      }
+      for (const after of kinds.filter((h) => flown(s, h))) {
+        const over = overBoss({ maxed: cost(s, maxed, { waves: sectorWaves(s, { held: after }), boss: at(s).boss }) }, { maxed: cost(s, maxed, { waves: sectorWaves(s, { held: finaleOf(after) }), boss: 0 }) }).killTime;
+        assert.ok(over <= BOSSLESS_OVER, `${side}, after a battle at ${b}: ${label(finaleOf(after))}, its clear ×${over.toFixed(3)} its boss sector's`);
       }
       for (const held of escortsOf(side)) between({ ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
       for (const held of defendsOf(side)) {
@@ -622,6 +635,7 @@ test('over a fleet battle, the sector after it is at most a step above the one b
     }
   }
   t.diagnostic(`the most over a battle, one kind: ${((most - 1) * 100).toFixed(1)}% up; between kinds: ${((across - 1) * 100).toFixed(1)}% (${worst})`);
+  t.diagnostic(`between kinds into a boss-less sector on its waves alone (measured into its boss version): ${((wavesOnly - 1) * 100).toFixed(1)}% (${wavesWorst})`);
 });
 
 test('the sectors measured are every kind each pilot can meet', () => {

@@ -212,7 +212,9 @@ export const overBoss = (of, fin) => ({
  * place of the attrition and kill-time ceilings, and holds every
  * other band; a step within a shape is held to BANDS.step. From a boss sector into a boss-less one is a change of kind
  * the card names (BANDS.kinds, the owner's ruling of 2026-12-07: on the waves alone it reads as a step up, in play a
- * step down); from a boss-less one into a boss sector is held to BANDS.step. A boss-less sector's waves are never less
+ * step down); from a boss-less one into a boss sector is held to BANDS.step. Over a fleet battle, a change of kind
+ * into a boss-less sector is measured into its boss version (the owner's ruling of 2026-12-07; see curve.test.js).
+ * A boss-less sector's waves are never less
  * work than its boss sector's, so a step from an ordinary sector into any other kind (an objective, a capital raid) is
  * bound by the boss shape's, which the other kinds' checks measure.
  */

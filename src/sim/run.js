@@ -514,7 +514,7 @@ export const BLOOM_BORDER_WEIGHT = 1.05;
  * A boss-less ordinary sector's last wave is this many times its size, and led by an elite (see planWaves `finale`):
  * the boss odds design's §2 starts it at 1.3 and steps it down by 0.05 to a floor of 1.15 until every band holds.
  */
-export const FINALE_SCALE = 1.15;
+export const FINALE_SCALE = 1.25;
 
 /**
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
