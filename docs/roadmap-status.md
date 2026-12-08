@@ -143,7 +143,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Ground sites PR 1: readable targets | merged #221 |
 | Ground sites PR 2: traceable and breakable shields | merged #223 |
 | Ground sites PR 3: the six layouts | merged #230 |
-| Ground sites PR 4: moving targets (convoys, trains, the migrating brood) | built (branch `ground-sites-4`), PR open for review |
+| Ground sites PR 4: moving targets (convoys, trains, the migrating brood) | built in PR #237 (open for review) |
 
 ### Small builds, tooling and fixes
 
@@ -211,7 +211,7 @@ focus (the owner may reorder them):
   tuning build on Opus (it moves `tests/squadbands.js`); no band is loosened.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
-   not yet). Built, its PR open for review (branch `ground-sites-4`); every vehicle pinned killable as it drives, and one
+   not yet). Built in PR #237 (open for review); every vehicle pinned killable as it drives, and one
    not shot reaches its shelter and leaves the objective.
 2. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a

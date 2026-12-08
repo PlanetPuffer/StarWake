@@ -412,7 +412,7 @@ PR #230, branch `site-layouts`. What was built, and every ruling:
 
 ## Built: PR 4, moving targets (§3)
 
-Branch `ground-sites-4`. What was built, and every ruling (no countdown objectives, as the owner said):
+PR #237, branch `ground-sites-4`. What was built, and every ruling (no countdown objectives, as the owner said):
 
 - **Odds** (`gen/convoys.js` `convoyKind`). From sector 5 (the sector's place on the curve, as every surface number),
   CONVOY_ODDS 1/3 of surfaces roll a convoy, from their own stream (`ground convoy`: the escort mission's is
