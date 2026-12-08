@@ -220,18 +220,23 @@ test('RIVAL_THREAT: what one rival lands a second on the reference pilot, by tie
 
 const SEEKER_KIT = Object.freeze({ primary: 'pulse', secondaries: ['seeker'], module: 'flares', shield: 'standard', level: 3 });
 
+/** The missiles of `e`'s that left this step (a pooled slot is new once it was not active the step before): their targets. */
+const launchedNow = (sim, e, was) => {
+  const out = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === e.id && !was.has(o)) out.push({ target: o.target }); });
+  return out;
+};
+const activeNow = (sim) => {
+  const set = new Set();
+  sim.ordnance.forEachActive((o) => set.add(o));
+  return set;
+};
+
 /**
  * An arena with you far behind (`far`), a wingman held `gap` straight ahead of a ship of yours' nose-on foe: a rival
  * carrying a seeker (or, with `elite`, a plain elite dart armed with the same kit), facing the wingman. Stepped
  * `seconds` with both held in place; the missiles launched and at whom.
  */
-/** The targets of `e`'s missiles in flight now (the pool is reused: read them as they launch). */
-const target = (sim, e) => {
-  const out = [];
-  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === e.id && o.life > 0) out.push({ target: o.target }); });
-  return out.slice(-1);
-};
-
 function atWingman({ gap = 250, elite = false, seconds = 4, far = 3000 } = {}) {
   const sim = arena();
   const you = sim.player.flight.position;
@@ -253,8 +258,10 @@ function atWingman({ gap = 250, elite = false, seconds = 4, far = 3000 } = {}) {
       s.flight.velocity.set(0, 0, 0);
     }
     e.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, 0, -1)); // nose on the wingman
+    const was = activeNow(sim);
     sim.step(DT, controls(sim));
-    for (const ev of sim.drainEvents()) if (ev.type === 'missile' && ev.owner === 'enemy') launched.push(...target(sim, e)); // a pooled missile's target is read as it leaves
+    sim.drainEvents();
+    launched.push(...launchedNow(sim, e, was)); // a pooled missile's target is read as it leaves
   }
   return { sim, e, w, launched };
 }
@@ -273,8 +280,9 @@ test('out of the seeker\'s reach a rival holds it', () => {
   assert.ok(e.kit.secondaries.every((s) => s.phase === 'idle'));
 });
 
-test('an ordinary elite still fires its kit only at you: a wingman nose-on, you far off, it holds', () => {
-  const { launched } = atWingman({ elite: true });
+test('an ordinary elite still fires its kit only at you: a wingman nose-on, its quarry, you far off, it holds', () => {
+  const { e, w, launched } = atWingman({ elite: true });
+  assert.equal(e.ai.quarry, w, 'the set-up: it goes for the wingman');
   assert.equal(launched.length, 0);
 });
 
@@ -294,4 +302,41 @@ test("a wingman with flares throws them at a rival's seeker homing on it, as you
   }
   assert.ok(events.some((ev) => ev.type === 'missile' && ev.owner === 'enemy'), 'the set-up: the rival fired at it');
   assert.ok(events.some((ev) => ev.type === 'flares' && ev.id === w.id), 'the wingman threw its flares');
+});
+
+test("a rival's EMP reaches the wing: a wingman in it loses its shield as you would; an elite's touches no wingman", () => {
+  const empKit = { ...SEEKER_KIT, secondaries: ['emp'] };
+  for (const elite of [false, true]) {
+    const sim = arena();
+    const [w] = landed(sim.callWing({ elite: false }));
+    const at = sim.player.flight.position.clone().add(new Vector3(0, 0, -3000));
+    const e = elite ? sim.spawnEnemy('dart', at.clone(), undefined, undefined, { side: 'hegemony' }) : sim.spawnRival(rivalOf({ tier: 'regular', kit: { ...empKit } }), at.clone());
+    if (elite) sim.armKit(e, { ...empKit });
+    e.arrival = 0;
+    let hit = false;
+    for (let i = 0; i < 8 / DT && !hit; i++) {
+      w.flight.position.copy(at).add(new Vector3(0, 0, -20));
+      w.flight.velocity.set(0, 0, 0);
+      e.flight.position.copy(at);
+      sim.step(DT, controls(sim));
+      hit = sim.drainEvents().some((ev) => ev.type === 'emp' && ev.owner === 'enemy');
+    }
+    if (elite) {
+      assert.equal(hit, false, 'an elite never turns its EMP on a wingman');
+      continue;
+    }
+    assert.ok(hit, 'the rival pulsed at the wingman');
+    assert.equal(w.dmg.shield, 0, 'its shield gone');
+  }
+});
+
+test("a rival turned from you to a wingman lets go of what its kit held on you: no lock on you lingers, nor its warning", () => {
+  const { sim, e, w } = atWingman({ seconds: 0.2, gap: 250 });
+  const s = e.kit.secondaries[0];
+  Object.assign(s, { phase: 'locking', lockT: 0.1 });
+  e.kit.prey = sim.player; // as if it had been on you
+  sim.step(DT, controls(sim));
+  assert.equal(e.mind.foe, w);
+  assert.ok(!sim.lockingPlayer.includes(e), 'no warning on you');
+  assert.ok(s.phase === 'idle' || s.target !== sim.player, 'the lock on you let go');
 });

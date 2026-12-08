@@ -4827,7 +4827,7 @@ export function createSim({
       primary: kit.primary ? createPrimary(kit.primary, arms) : null,
       secondaries: kit.secondaries.map((id, slot) => createSecondary(id, arms, slot, slowLock(kitSecondaryStats(id, arms, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
-      ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
+      ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0, prey: undefined, // prey: a rival's kit's last (see stepEnemyKits)
     };
     if (!e.wing && e.role !== 'rival' && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's and a rival's are built from its kit's (see addWingman, addRival)
     kitGun(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
@@ -4960,8 +4960,8 @@ export function createSim({
 
   /**
    * What kitted enemy `e`'s kit is turned on this step: a rival's (the owner's of 2026-12-08), what they fight (wing.js
-   * rivalThink: you or a ship of your side, while it shows and has arrived; null with none); any other's, you, while
-   * you are alive and seen. An elite's and an ace's stay on you (the bounty ace's own build decides its).
+   * rivalThink: you, a ship of your side, or what else their quarry is, a decoy or another side's ship, while it shows
+   * and has arrived; null with none); any other's, you, while you are alive and seen. An elite's and an ace's stay on you (the bounty ace's own build decides its).
    */
   function kitPreyOf(e) {
     if (e.role !== 'rival') return player.alive && !player.unseen ? player : null;
@@ -4987,6 +4987,10 @@ export function createSim({
       if (!e.alive || !kit || arriving(e)) continue;
       kit.cool = Math.max(0, kit.cool - dt);
       const prey = kitPreyOf(e), onYou = prey === player;
+      if (e.role === 'rival' && kit.prey !== prey) { // a rival turned on another: what its kit held on the last one lets go
+        if (kit.prey !== undefined) for (const s of kit.secondaries) resetSecondary(s);
+        kit.prey = prey;
+      }
       const able = prey !== null && !e.friendly && !(e.stun > 0) && !(e.pilot?.breakT > 0); // a named pilot breaking off hurt holds their kit; one on your side (your rider's) turns none of it on you
       stepKitModule(e, able ? prey : null, dt);
       for (const s of kit.secondaries) {
@@ -5004,8 +5008,8 @@ export function createSim({
         } else if (s.id === 'emp') {
           if (kit.empWind > 0 && !able) kit.empWind = 0; // stunned, or the prey unseen: called off, its charge kept
           if (kit.empWind > 0) held = (kit.empWind -= dt) <= 0;
-          else if (free && s.charges > 0 && !(e.stun > 0) && !e.friendly && missileOn(e, () => s.stats.radius) && !(prey?.alive && shipGap(prey, e.flight.position, 0) <= s.stats.radius)) {
-            held = answered = true; // a missile of yours inside its reach, and its prey outside it: a pulse at once wipes it
+          else if (free && s.charges > 0 && !(e.stun > 0) && !e.friendly && missileOn(e, () => s.stats.radius) && !(player.alive && shipGap(player, e.flight.position, 0) <= s.stats.radius)) {
+            held = answered = true; // your missile inside its reach, and you outside it: a pulse at once wipes it
           } else {
             kit.empNear = able && shipGap(prey, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
             if (kit.empNear >= EMP_DWELL && free && s.charges > 0) {
@@ -8835,7 +8839,9 @@ export function createSim({
    * EMP from `shooter`. Yours, or an elite wingman's: enemies in the radius (any part of a boss's hull) lose their
    * shields (back a regen delay after the stun) and drift, except the boss, which is too big to; their bolts vanish.
    * An enemy's: the player in it loses the shield (back a regen delay on), and its lock, paint or charge, and your
-   * side's shots in the radius (yours and the wing's) vanish; it never stuns the player's controls, nor touches a wingman.
+   * side's shots in the radius (yours and the wing's) vanish; it never stuns the player's controls, nor touches a
+   * wingman, but for a rival's (the owner's of 2026-12-08: their kit fights your wing): the ships of your wing in it lose
+   * their shields as you do.
    */
   function pulse(shooter, st) {
     const c = shooter.flight.position, owner = ownerOf(shooter);
@@ -8844,6 +8850,13 @@ export function createSim({
         player.dmg.shield = 0;
         player.dmg.regenTimer = Math.max(player.dmg.regenTimer, player.dmg.regenDelay);
         cancelHolds();
+      }
+      if (shooter.role === 'rival') {
+        for (const w of sim.wing) {
+          if (!w.alive || w.side !== player.side || shipGap(w, c, 0) > st.radius) continue;
+          w.dmg.shield = 0;
+          w.dmg.regenTimer = Math.max(w.dmg.regenTimer, w.dmg.regenDelay);
+        }
       }
       sim.projectiles.forEachActive((b) => { if (b.owner !== 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b); });
       sim.ordnance.forEachActive((o) => { if (o.owner !== 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o); });

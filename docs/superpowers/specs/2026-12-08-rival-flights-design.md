@@ -127,7 +127,8 @@ being like a squad."
 - **Their kit at what they fight** *(Owner, 2026-12-08: "Rivals missiles and secondaries should be able to fight the
   wingmen")*: a rival's secondaries and module turn on whatever they fight, you or a wingman or a mate alike, by the same
   rules and scaling as an elite's at you (a seeker or swarm locks it within its reach and cone, flak bursts by it, mines
-  are sown across its path, an EMP reaches it). Only a lock on you warns you. Rivals only: an ordinary elite's and an
+  are sown across its path, an EMP reaches it: a wingman in a rival's pulse loses its shield as you do). Only a lock
+  on you warns you; turning from one prey to another, what their kit held lets go. Rivals only: an ordinary elite's and an
   ace's kit stay on you (the bounty ace's own build decides its). A wingman or mate carrying flares throws them at a
   rival's seeker homing on them, as you do (the wing's flares already answered any homing missile on them).
 - **What it is in the sim**: an enemy of a new role, `rival`. Its speed, turn and boost come from its ship's `SHIPS`
