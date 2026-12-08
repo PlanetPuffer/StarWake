@@ -153,9 +153,9 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| PR 1 the side-only ship rule, the ship order (V), the Shepherd (Compact drone carrier) | next |
-| PR 2 the Shepherd's perks (Big pack or Hardened; Guard or Hunt; Swarm or Quick bays) | next (after PR 1) |
-| PR 3 the Ironclad (Hegemony turret ship) | next (after PR 1) |
+| PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | next |
+| PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next (after PR 1) |
+| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside) | next (after PR 1) |
 | The Bloom's side ship | later; not designed |
 
 ## Next
@@ -203,22 +203,22 @@ here in the same PR that changes the queue.
 10. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
 11. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
-12. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07): two player ships, each
-   flown only while you fly for its side (kept when you switch, locked until you switch back), sold from rank 3 with
-   that side: the Compact's **Shepherd**, a drone carrier whose pack of six drones attacks what you fire at (tap the
-   ship order to send them onto one enemy, hold it to call them home), and the Hegemony's **Ironclad**, whose flank
-   turrets fire on their own off your nose, with a full broadside on the ship order. The Bloom's is planned later. PR 1
-   the side-only rule and the Shepherd; PR 2 its smarter perks (guard or hunt); PR 3 the Ironclad. Placed here by the
-   coordinating session; the owner may reorder it.
+12. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07, amended on review): two
+   player ships, each flown only while you fly for its side (kept when you switch, locked until you switch back),
+   sold from rank 3 with that side for 3,000 credits, with no new key: the Compact's **Shepherd**, a drone carrier
+   whose pack of six drones attacks what you fire at and comes home when you stop, growing smarter through its perks
+   until it fights like a squad wingman; and the Hegemony's **Ironclad**, whose flank turrets fire on their own off
+   your nose and whose flanks each load a broadside that fires itself as an enemy passes alongside. The Bloom's is
+   planned later. PR 1 the side-only rule and the Shepherd; PR 2 its smarter perks; PR 3 the Ironclad. Placed here by
+   the coordinating session; the owner may reorder it.
 13. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 
-- **Side ships: the calls** (`2026-12-07-side-ships-design.md`, "For the owner"). The ship order is on V (X stays the
-  side ability). Parity is held against each side's best ship that holds every band (the Compact's Wayfarer, the
-  Hegemony's Nightjar), because the model, which sees hull, shield and gun but not speed or traits, rates the Gunship
-  ×1.81 and by it four of the six existing ships break a band (never measured before). Nobody but you flies them.
-  Confirm before PR 1 builds.
+- **The six ships against the bands** (`2026-12-07-side-ships-design.md` §10, Parity). The owner accepted parity for
+  the side ships against each side's best band-holding ship. Still open: the model sees hull, shield and gun but not
+  speed, turn or traits, so it rates the Gunship ×1.81 and by it four of the six existing ships break a band (never
+  measured before). Measure them, or teach the model speed and turn? Later, no build waits on it.
 - **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
   as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
   host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
