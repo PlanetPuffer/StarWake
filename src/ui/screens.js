@@ -54,7 +54,6 @@ export function summaryRows(s) {
   if (s.fromRescues > 0) rows.push(['From rescues', signedText(s.fromRescues)]);
   if (s.fromWar > 0) rows.push(['From the war', signedText(s.fromWar)]);
   if (s.spent > 0) rows.push(['Warp shop', signedText(-s.spent)]);
-  if (s.assisted) rows.push(['Assisted run', 'no best score']);
   for (const m of s.mastery) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
   const st = s.standing;
   if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `Promoted to ${RANK_TITLES[st.rank]} · ${st.points} standing` : standingText(st.points)}`]);

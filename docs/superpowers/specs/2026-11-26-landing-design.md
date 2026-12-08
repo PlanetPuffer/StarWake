@@ -255,7 +255,7 @@ from the capital's plan, never fixed in the code or the tests, so a resized carr
   later sector it comes at full hull. The run's `ship` changes, the hangar's selected ship does not.
 - **Mastery by sector:** `run.mastery` holds what the sectors behind credited, per ship. At each sector's end
   (`advanceRun`) and at `endRun`, what the run has earned and not yet credited goes to `run.ship`, the ship flying as
-  the sector ended. An assisted run credits none. Standing is the run's total, as before. The summary's `mastery` is a
+  the sector ended. Standing is the run's total, as before. The summary's `mastery` is a
   list, a line per ship that gained, in the order they gained; a saved summary with the old single line reads back as
   a list of one.
 - **Left alone:** a Rearm with an empty wallet is still free (the owner's open question from PR 1).

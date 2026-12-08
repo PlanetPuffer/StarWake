@@ -17,7 +17,7 @@ import { mapSummary, warTabView } from '../src/ui/frontmapmodel.js';
 const NO_TALLY = Object.freeze({ rivalCleared: 0, borderCleared: 0, frontLost: 0 });
 const mateOf = (p) => ({ id: p.id, given: p.given, family: p.family, callsign: p.callsign });
 /** A run flown for `side` from `line`, launched with `mates` (pilots), banked at sector 6. */
-const runFor = (side, mates = [], seed = 3, line = 0) => ({ side, assisted: false, sector: 6, seed, war: { line, squadron: mates.map(mateOf) } });
+const runFor = (side, mates = [], seed = 3, line = 0) => ({ side, sector: 6, seed, war: { line, squadron: mates.map(mateOf) } });
 
 /** Settle a Compact run launched with `squadron` (ids) and `met`, from seed `seed`. */
 function settle(c, { squadron, met = {}, seed = 1 }) {

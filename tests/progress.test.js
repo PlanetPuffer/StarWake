@@ -302,7 +302,7 @@ test('a save from a page closed mid-run survives the update', () => {
   };
   const lastRun = {
     score: 13000, best: 13000, newBest: true, sector: 3, sectorsCleared: 2, kills: 40, credits: 2450, fromScore: 1300,
-    fromSectors: 200, fromChips: 950, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false,
+    fromSectors: 200, fromChips: 950, fromTwists: 0, fromRescues: 0, spent: 0,
   };
   const legacy = { ...LEGACY, primary: { id: 'scatter', level: 2 }, secondarySlots: 2 };
   const p = mergeProgress(structuredClone(banked), 1);

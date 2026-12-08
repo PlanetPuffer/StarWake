@@ -76,8 +76,10 @@ Four choices were put to the owner; each record says what was picked and why.
   after this lands: a screen with the two playable sides, their look and a line on how they fight. The choice is free
   and changeable in the hangar at any time between runs.
 - **Earning standing.** At the end of a run, the side flown gains standing the way the ship flown gains mastery
-  (`masteryGained`: sectors cleared plus bosses downed), plus one point per front-line sector cleared. Assisted runs
-  earn none. Ranks at fixed point thresholds (builder sets them; mastery's are 10/30/60), five ranks per side.
+  (`masteryGained`: sectors cleared plus bosses downed), plus one point per front-line sector cleared. *(Amended, owner, 2026-12-08: there is no
+  "assisted run". A run that pressed debug keys earns standing, mastery, a best score and its war shift as any other,
+  because the debug keys exist to test the whole system, ranks and perks included; real players have no assist and no
+  debug keys.)* Ranks at fixed point thresholds (builder sets them; mastery's are 10/30/60), five ranks per side.
 - **Refits.** `shipStats` applies the flown side's refit on top of the ship record and its perks:
   - Compact: +15% shield, −5% hull; energy weapons +10%.
   - Hegemony: +15% hull, −5% speed; kinetic and explosive weapons +10%.
@@ -330,7 +332,7 @@ the generator is given a side.
     `patch`; `emitter` joins the thrusters' appendages, so
     no turning jet sits on one.
 - **Seeing them now:** debug key **Y** cycles the side that builds this sector's newly spawned raiders (none,
-  Compact, Hegemony, rogues), through `sim.raiderSide`, and marks the run assisted. Sides in the sim (§2/§3) should
+  Compact, Hegemony, rogues), through `sim.raiderSide`. Sides in the sim (§2/§3) should
   set `sim.raiderSide` (or its per-wave successor) from who holds the sector, and keep the key as an override; it
   removes nothing. (PR 2 removed the key and `sim.raiderSide`: each raider wears its own side's look; see "Built: PR 2".)
 
@@ -569,7 +571,7 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   wing of four meets up to 13 at once (`MAX_FIELD`, which the HUD's edge arrows and the elites' wind-up rings are
   sized for). Tuned against the wing as measured in the sim (see the harness below): a wing of two sits between the
   kill-time ceiling and the gunned floor, so it needs the field more than the waves. Wing kills pay full points, no combo. +1 standing per front line cleared
-  (`frontsCleared` on the run; none for an assisted run).
+  (`frontsCleared` on the run).
 - **Front-line credits against a solo sector's** (the harness's credit model, sectors 3–12, both playable sides, the
   front line against the same pilot's rival space): with refits ×1.05–1.11, stock ×0.97–1.03. The wing takes some kills you would have
   chained into a combo, and the bigger waves make up for it. The test holds it within 0.8–1.2.

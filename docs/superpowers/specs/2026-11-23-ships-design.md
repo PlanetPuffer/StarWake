@@ -260,7 +260,8 @@ Each reads apart from the other five from the chase camera; `tests/hardware.test
 
 - **Earning** *(My call)*: when a run is banked (`endRun`), the ship it was launched in gains 1 mastery per sector
   cleared and 1 per boss downed (the run's `defeated` of the bosses). A cleared sector has always downed its boss, so
-  it is worth 2; a boss you die after is worth 1. **Assisted runs earn none**, so the debug keys cannot farm it. The
+  it is worth 2; a boss you die after is worth 1. *(Amended, owner, 2026-12-08: there is no assisted run; a run that pressed debug keys earns mastery as any other,
+  so ranks and perks can be tested.)* The
   run summary shows the mastery gained and any rank reached.
 - **Ranks** at 10, 30 and 60 mastery *(My call: a run clearing 3–5 sectors earns 6–10)*. The hangar's bar fills
   toward the next rank.
@@ -485,7 +486,7 @@ Still the designer's calls:
 9. A new ship starts at track level 1 with only its base slots open.
 10. Each ship keeps its own loadout, consumables included.
 11. Unlock prices (1800 / 2200 / 2600) and boss milestones in place of "reach sector N".
-12. Mastery earning (1 per sector cleared, 1 per boss), none on assisted runs, and ranks at 10 / 30 / 60.
+12. Mastery earning (1 per sector cleared, 1 per boss), and ranks at 10 / 30 / 60.
 13. The perk table, and a new rank fitting its first perk until you choose.
 14. Mastery starts at zero for existing saves.
 15. Reset progress keeps mastery and perk choices, and clears the consumables stock.

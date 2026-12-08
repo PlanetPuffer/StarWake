@@ -319,7 +319,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
+    over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} },
@@ -437,7 +437,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.equal(r.summary.credits, 345 + 200 + 75);
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
-    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0, assisted: false,
+    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0,
     mastery: [{ ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }], standing: null, war: null,
   });
   assert.equal(r.progress.credits, 720);
@@ -453,13 +453,17 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.equal(cleared.summary.sectorsCleared, 1, 'a sector cleared before the run ended counts');
 });
 
-test('an assisted run pays credits but sets no best', () => {
-  const r = endRun({ ...createRun(1), assisted: true }, sectorSim({ score: 9000, cleared: false, chips: 0 }), startingProgress(1));
-  assert.equal(r.progress.credits, 900);
-  assert.equal(r.progress.best, 0);
-  assert.equal(r.summary.newBest, false);
-  assert.equal(r.summary.best, 0);
-  assert.equal(r.summary.assisted, true);
+test('a run has no assisted flag: a run that used debug keys banks a best score, mastery and standing as any run does (owner, 2026-12-08)', () => {
+  const run = createRun(1, [], 'wayfarer', 'compact');
+  assert.equal('assisted' in run, false);
+  const sim = sectorSim({ score: 9000, cleared: true, defeated: { carrier: 1 }, chips: 0 });
+  const r = endRun(run, sim, startingProgress(1));
+  assert.equal(r.progress.best, 9000);
+  assert.equal(r.summary.newBest, true);
+  assert.equal('assisted' in r.summary, false);
+  assert.deepEqual(r.progress.mastery, { wayfarer: { points: 2, perks: [] } });
+  assert.equal(r.progress.standing.compact.points, 2);
+  assert.equal(masteryGained(run, sim), 2);
 });
 
 test('a run records the ship it was launched in', () => {
@@ -509,8 +513,6 @@ test("each sector's mastery goes to the ship flying when it ended; the summary h
   ]);
   assert.equal(masteryGained(third, sectorSim({ cleared: false, defeated: { carrier: 1 } })), 5, 'the whole run earned 5…');
   assert.equal(r.progress.standing.compact.points, 5, '…and its side as much standing, as before');
-  const assisted = endRun({ ...third, assisted: true }, sectorSim({ cleared: false }), progress);
-  assert.deepEqual([assisted.progress.mastery, assisted.summary.mastery], [progress.mastery, []], 'an assisted run credits no ship');
 });
 
 test('a run records the side it was launched for, none unless given', () => {
@@ -530,11 +532,8 @@ test('a banked run gives its side standing as it gives its ship mastery: 1 per s
   assert.deepEqual(first.summary.standing, { side: 'compact', gained: 1, points: 1, rank: 0, reached: false });
 });
 
-test('an assisted run, an empty run or a run with no side earns no standing and shows no line', () => {
+test('an empty run or a run with no side earns no standing and shows no line', () => {
   const progress = { ...startingProgress(1), standing: { compact: { points: 3 } } };
-  const assisted = endRun({ ...createRun(1, [], 'wayfarer', 'compact'), assisted: true }, sectorSim({ cleared: true }), progress);
-  assert.equal(assisted.progress.standing, progress.standing);
-  assert.equal(assisted.summary.standing, null);
   const empty = endRun(createRun(1, [], 'wayfarer', 'compact'), sectorSim({ cleared: false }), progress);
   assert.equal(empty.summary.standing, null);
   const sideless = endRun(createRun(1), sectorSim({ cleared: true }), progress); // launched before sides: banked by pagehide
@@ -558,11 +557,9 @@ test('a boss you die after is worth 1 mastery', () => {
   assert.deepEqual(r.progress.mastery, { wayfarer: { points: 1, perks: [] } });
 });
 
-test('an assisted run, an empty run or an unknown ship earns no mastery', () => {
+test('an empty run or an unknown ship earns no mastery', () => {
   const progress = { ...startingProgress(1), mastery: { wayfarer: { points: 3 } } };
   const sim = sectorSim({ cleared: true, defeated: { carrier: 1 } });
-  assert.equal(masteryGained({ ...createRun(1), assisted: true }, sim), 0);
-  assert.deepEqual(endRun({ ...createRun(1), assisted: true }, sim, progress).progress.mastery, progress.mastery, 'assisted');
   assert.deepEqual(endRun(createRun(1), sectorSim({ cleared: false }), progress).progress.mastery, progress.mastery, 'nothing cleared, no boss');
   assert.deepEqual(endRun(createRun(1, [], 'nope'), sim, progress).progress.mastery, progress.mastery, 'no such ship');
   assert.deepEqual(endRun(createRun(1, [], 'toString'), sim, progress).progress.mastery, progress.mastery, 'no such ship');
@@ -577,8 +574,7 @@ test('a banked run keeps the perks chosen and fits the first perk of a rank it r
   const on = endRun(createRun(1), sim, r.progress);
   assert.deepEqual(on.summary.mastery, [{ ship: 'wayfarer', gained: 2, points: 33, rank: 2, reached: false }]);
   assert.deepEqual(on.progress.mastery.wayfarer.perks, ['b', 'a']);
-  assert.deepEqual(endRun({ ...createRun(1), assisted: true }, sim, progress).summary.mastery, [], 'an assisted run earns none');
-  assert.deepEqual(endRun(createRun(1), sectorSim({ cleared: false }), progress).summary.mastery, [], 'nor an empty one');
+  assert.deepEqual(endRun(createRun(1), sectorSim({ cleared: false }), progress).summary.mastery, [], 'an empty run earns none');
 });
 
 test("a saved summary keeps its mastery lines, repaired, a line saved before ships changed mid-run read as one; else none", () => {
@@ -603,9 +599,9 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   const r = endRun(createRun(7), sectorSim(), startingProgress(1));
   assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(r.summary))), r.summary, 'a real summary comes back as it was');
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
-  assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: 1 }), {
+  assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: true }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0, assisted: false, mastery: [], standing: null, war: null,
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0, mastery: [], standing: null, war: null,
   });
 });
 

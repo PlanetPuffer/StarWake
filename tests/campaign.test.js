@@ -91,7 +91,7 @@ test('the last stretch to either end resists: the same push moves the line less 
   assert.equal(shiftOf(-95, tally({ frontLost: 20 }), 8).to, -LINE_END);
 });
 
-const fakeRun = (over) => ({ side: 'compact', assisted: false, sector: 8, war: { line: 0, ...tally({}) }, ...over });
+const fakeRun = (over) => ({ side: 'compact', sector: 8, war: { line: 0, ...tally({}) }, ...over });
 
 test('banking a run for a side at war moves the line from that side\'s view and counts the run', () => {
   const war = newWar(3);
@@ -119,10 +119,10 @@ test('banking a run for a side at war moves the line from that side\'s view and 
   assert.equal(war.campaign.line, 0, 'the war passed in is unchanged');
 });
 
-test('an assisted run, an unaligned run, a run not at war or launched with no line moves nothing and is not counted', () => {
+test('an unaligned run, a run not at war or launched with no line moves nothing and is not counted', () => {
   const war = newWar(3);
   const t = tally({ rivalCleared: 4 });
-  for (const run of [fakeRun({ assisted: true }), fakeRun({ side: null }), fakeRun({ side: 'bloom' }), fakeRun({ war: { line: null, ...t } })]) {
+  for (const run of [fakeRun({ side: null }), fakeRun({ side: 'bloom' }), fakeRun({ war: { line: null, ...t } })]) {
     const r = bankWar(war, run, { ...t });
     assert.equal(r.war, war, JSON.stringify(run));
     assert.equal(r.line, null);

@@ -225,7 +225,7 @@ with only its first slots open. Beside the cards, the ship sheet shows the
 viewed ship's role, traits and eight numbers against the fleet (with its
 chosen perks), and each track card says what its next level does. Under the
 sheet is the ship's **mastery**. A ship earns 1 for each sector it clears and
-1 for each boss it downs (none in an assisted run). At 10, 30 and 60 mastery
+1 for each boss it downs. At 10, 30 and 60 mastery
 it reaches a rank, and each rank offers two perks, each with an upside and a
 downside. For example, the Gunship chooses between **Ablative** (+15% shield,
 but the shield waits 1 s longer to recharge) and **Quick seals** (the shield
@@ -323,11 +323,10 @@ environment type, `T` rebuild this sector with the next twist (then none), `Y` r
 carry (what is left banks with the run), `Shift+B` call a beacon wing without
 spending a beacon, `Shift+V` an elite one, `Shift+G` bring a distress call now. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
-**New seed** rolls a random one), marks the run assisted: it can't set a
-best score, and the summary says so. `P` toggles a frame probe under the FPS
+**New seed** rolls a random one), changes nothing about what a run earns:
+a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe under the FPS
 (the worst recent frame split into sim, scene, draw, GPU and browser time,
-which includes idle time until the next vsync); it
-changes nothing in the fight, so it leaves the run unassisted.
+which includes idle time until the next vsync).
 
 ## Develop
 

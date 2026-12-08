@@ -291,3 +291,7 @@ Shift+H warps in your side's capital, the Meridian or the Bastion (fly into a ba
 sector as a full fleet battle against your first rival (flying for a side). Shift+Z rebuilds the sector as a capital
 raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
 rest (`DEBUG_KEYS` in `src/main.js`).
+
+There is no "assisted run" (owner, 2026-12-08): pressing a debug key leaves a run earning its best score, mastery,
+standing and war shift as any other, so ranks and perks can be tested in full. Real players have no assist and no
+debug keys.

@@ -156,7 +156,7 @@ minutes". *(Owner)*
 The test prints its table (sector, work, threat, kill time and attrition for both players), so the PR can show it.
 
 **Wall-clock check in play:** the harness has no clock. The builder plays sectors 6, 9 and 12 in a maxed Wayfarer
-(credits from Shift+C, sectors from N; the run is marked assisted, which is fine for a test) and records each clear's
+(credits from Shift+C, sectors from N) and records each clear's
 time in the PR. The target is **2–4 minutes** a sector, boss included. *(Owner: "a few minutes"; My call: 2–4.)*
 
 ### What the model says

@@ -700,7 +700,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
   const opening = rng.pick(OPENING);
   return entering({
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false,
+    over: false,
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
@@ -952,13 +952,10 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
 
 /**
  * The mastery the run earns its ship if it ends now in `sim`'s sector: 1 for each sector cleared and 1 for each boss
- * downed (a cleared boss sector has downed its boss, so it is worth 2; a boss-less one, or a boss you die after, 1). An
- * assisted run earns none, so the debug keys can't farm it.
+ * downed (a cleared boss sector has downed its boss, so it is worth 2; a boss-less one, or a boss you die after, 1). A
+ * run that used debug keys earns it as any other does: the owner tests ranks and perks with them (2026-12-08).
  */
-export const masteryGained = (run, sim) => (run.assisted ? 0 : masteryEarned(run, sim));
-
-/** The mastery the run has earned if it ends now in `sim`'s sector (see masteryGained), assisted or not. */
-function masteryEarned(run, sim) {
+export function masteryGained(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
   const bosses = [...Object.keys(BOSS_FROM), ...Object.values(CAPITALS)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
@@ -1015,10 +1012,10 @@ const SECTOR_STANDING = 2;
  * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each
  * squadron sector cleared (the sides design, §1, and the sector mix) and each objective sector won (the objective
  * sectors design), and for each fleet battle won what makes it BATTLE_STANDING times a cleared sector's (the fleet
- * battles design, §6: its clear and its rival capital are in masteryGained). None for an assisted run.
+ * battles design, §6: its clear and its rival capital are in masteryGained).
  */
-const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim)
-  + (BATTLE_STANDING - 1) * SECTOR_STANDING * Object.values(battlesWon(run, sim)).reduce((n, k) => n + k, 0));
+const standingGained = (run, sim) => masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim)
+  + (BATTLE_STANDING - 1) * SECTOR_STANDING * Object.values(battlesWon(run, sim)).reduce((n, k) => n + k, 0);
 
 /**
  * The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js),
@@ -1044,7 +1041,7 @@ export const warReport = (run, sim, progress) => bankWar(progress.war, run, tall
  * credited goes to the ship flying now (`run.ship`), the one that was flying when the sector ended.
  */
 function creditMastery(run, sim) {
-  const owed = masteryEarned(run, sim) - Object.values(run.mastery).reduce((n, p) => n + p, 0);
+  const owed = masteryGained(run, sim) - Object.values(run.mastery).reduce((n, p) => n + p, 0);
   const had = Object.hasOwn(run.mastery, run.ship) ? run.mastery[run.ship] : 0;
   return owed > 0 ? { ...run.mastery, [run.ship]: had + owed } : run.mastery;
 }
@@ -1088,10 +1085,9 @@ function masteryLine(mastery, ship, gained) {
 
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
- * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
+ * earned); the best score rises when it is beaten; what the run defeated is added to the record; the
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); each sector's
- * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery), none
- * for an assisted run; and the side it was launched for gains as much standing as all its ships (masteryGained: the
+ * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery); and the side it was launched for gains as much standing as all its ships (masteryGained: the
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport), and a campaign it ends pays its credits
  * (`fromWar`) and standing. Null when the run was already banked.
@@ -1102,9 +1098,9 @@ export function endRun(run, sim, progress) {
   const e = earnings(run, sim);
   const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side));
   const credits = net(e) + war.pay.credits;
-  const newBest = !run.assisted && score > progress.best;
+  const newBest = score > progress.best;
   const best = newBest ? score : progress.best;
-  const gains = run.assisted ? [] : Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
+  const gains = Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
   const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
   const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
@@ -1122,7 +1118,7 @@ export function endRun(run, sim, progress) {
     },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
-      kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits, assisted: run.assisted,
+      kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
@@ -1168,7 +1164,7 @@ export function mergeSummary(saved) {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    fromRescues: n('fromRescues'), spent: n('spent'), fromWar: n('fromWar'), assisted: saved.assisted === true,
+    fromRescues: n('fromRescues'), spent: n('spent'), fromWar: n('fromWar'),
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),

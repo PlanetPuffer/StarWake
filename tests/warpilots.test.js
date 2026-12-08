@@ -12,7 +12,7 @@ import { SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 
 const NO_TALLY = Object.freeze({ rivalCleared: 0, borderCleared: 0, frontLost: 0 });
-const run = (side = 'compact', extra = {}) => ({ side, assisted: false, sector: 4, seed: 5, war: { line: 0 }, ...extra });
+const run = (side = 'compact', extra = {}) => ({ side, sector: 4, seed: 5, war: { line: 0 }, ...extra });
 const war = (seed = 3) => newWar(seed);
 const rival = (w) => w.campaign.rosters.hegemony;
 const ours = (w) => w.campaign.rosters.compact;
@@ -207,8 +207,6 @@ test('the pilots push in every banked run whatever its length, and the summary l
   assert.deepEqual(keys, ['ourPilots', 'theirPilots']);
   const push = out.line.reasons.reduce((n, r) => n + r.move, 0);
   assert.ok(Math.abs(out.line.to - Math.round(push)) <= 1, `${push} → ${out.line.to}`);
-  assert.equal(bankWar(w, run('compact', { assisted: true }), NO_TALLY, {}).line, null, 'an assisted run settles nothing');
-  assert.deepEqual(bankWar(w, run('compact', { assisted: true }), NO_TALLY, {}).war, w);
 });
 
 test("a new front: a fresh cast on each side but for up to CARRY_VETERANS veterans carried over, no name reused", () => {
