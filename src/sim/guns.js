@@ -3,7 +3,7 @@
 import { ITEMS, statsFor } from './arsenal.js';
 import { kindOf } from './matchups.js';
 
-const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
+const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', needlegun: 'needle', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
 /**
  * The kind of the burn an acid sprayer's droplet leaves on what it hurts (its `burn` a second for its `burnTime`, see
  * the world's sprayBurn): untyped, the acid eating in whatever the hull is, where the droplets themselves are acid.
@@ -17,7 +17,7 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
 
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
- * per pull, cone half-angle (degrees) and its look never change, so they are set here; the ships each one may hit
+ * per pull, cone half-angle (degrees), its look and a Needle dart's homing never change, so they are set here; the ships each one may hit
  * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
  * focused or the mass driver spun up (see stepPrimary), on `rampTarget` (the carbine's: a ship id, or null).
  */
@@ -25,7 +25,10 @@ export function createPrimary(id, level) {
   const st = statsFor(id, level);
   return {
     id, level, stats: st, ramp: 0, rampTarget: null,
-    shot: { period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id) },
+    shot: {
+      period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
+      turn: st.turn ?? 0, seek: (st.seekCone ?? 0) * DEG, // a Needle dart's homing (see projectiles.js); 0 for any other gun
+    },
   };
 }
 

@@ -26,7 +26,7 @@ const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
   'flak', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
-  'flares', 'breach', 'spray', 'spores', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+  'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -528,6 +528,12 @@ function buildSound(ctx, every) {
       const t = ctx.currentTime;
       burst(t, 0.07, 0.05, 'bandpass', 2200, 900);
       tone('sawtooth', 520, 260, t, 0.06, 0.015);
+    },
+    /** The Needle gun: a fast, light, high tick, softer than the pulse blasters, as it fires sixteen a second. */
+    needle() {
+      const t = ctx.currentTime, f = 3200 * (1 + (Math.random() - 0.5) * 0.06);
+      tone('triangle', f, f * 0.6, t, 0.035, 0.018);
+      burst(t, 0.015, 0.02, 'highpass', 7500, 4000);
     },
     /** A spore pod's cloud breaking open: a soft, breathy puff under a low wobble; `gain` its falloff. */
     spores(gain = 1) {

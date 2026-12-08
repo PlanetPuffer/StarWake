@@ -4,12 +4,11 @@
 // fusing and damage.
 import { Vector3 } from 'three';
 import { leadTarget, targetable } from './ai.js';
+import { turnToward } from './steer.js';
 
 export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of its speed each second
 
 const _want = new Vector3();
-const _dir = new Vector3();
-const _axis = new Vector3();
 const _line = new Vector3();
 const Z0 = new Vector3();
 
@@ -73,22 +72,7 @@ export function createOrdnance(max = 160) {
 
   /** `s` turns its velocity toward the point `at` by at most turnRate·dt, at its speed. */
   function turnFor(s, at, dt) {
-    _want.copy(at).sub(s.pos);
-    if (_want.lengthSq() < 1e-9) return;
-    _want.normalize();
-    _dir.copy(s.vel).normalize();
-    const angle = _dir.angleTo(_want);
-    const maxTurn = s.turnRate * dt;
-    if (angle <= maxTurn) _dir.copy(_want);
-    else {
-      _axis.crossVectors(_dir, _want);
-      if (_axis.lengthSq() < 1e-12) { // dead behind: any axis square to the heading will do
-        _axis.set(_dir.y, -_dir.x, 0);
-        if (_axis.lengthSq() < 1e-12) _axis.set(0, _dir.z, -_dir.y);
-      }
-      _dir.applyAxisAngle(_axis.normalize(), maxTurn);
-    }
-    s.vel.copy(_dir).multiplyScalar(s.speed);
+    turnToward(s.vel, s.pos, at, s.turnRate * dt, s.speed);
   }
 
   const api = {

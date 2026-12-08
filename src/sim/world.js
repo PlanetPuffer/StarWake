@@ -5714,12 +5714,16 @@ export function createSim({
     emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: from.clone(), dir: aim.clone() });
   }
 
-  /** One of a kit primary's projectiles, `owner`'s, from `pos` along `dir`. */
+  /**
+   * One of a kit primary's projectiles, `owner`'s, from `pos` along `dir`. A Needle dart carries the ship its shooter is
+   * on: a wingman's foe (see wing.js foeOf), an enemy's prey (ai.js preyShip: its side quarry, else you).
+   */
   function spawnKitBolt(ship, pos, dir, shot, owner) {
     _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
+    const target = shot.turn > 0 ? (ship.wing ? foeOf(ship) : preyShip(ship, sim)) : null;
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship),
+      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek,
     });
   }
 
@@ -6641,11 +6645,12 @@ export function createSim({
     }
   }
 
+  /** One of your primary's shots from `pos` along `dir`: a Needle dart carries your target as the aim has it (see aimAtTarget). */
   function spawnPlayerBolt(pos, dir, shot) {
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind,
+      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek,
     });
   }
 
