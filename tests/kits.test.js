@@ -188,3 +188,18 @@ test('a kit fires the Needle gun at half its rate (KIT_RATE), at its damage budg
   assert.ok(Math.abs(own.damage * rate * KIT_HOMING.needlegun - KIT_DPS * 20) < 1e-9);
   assert.ok(Math.abs(pulse.damage / pulse.period - KIT_DPS * 20) < 1e-9, 'every other gun as before');
 });
+
+test("the homing's cut falls with the shooter's stray: an enemy's in full, none for an elite wingman, a mate's between", () => {
+  assert.equal(KIT_HOMING.needlegun, 4.5, 'measured: tests/elitewaves.test.js');
+  const dps = (stray) => { const s = kitShot(createPrimary('needlegun', 1), TUNING_DEFAULTS, 20, 1, stray); return s.damage / s.period; };
+  assert.ok(Math.abs(dps(0) - KIT_DPS * 20) < 1e-9, 'an elite wingman: no cut');
+  assert.ok(Math.abs(dps(1) * KIT_HOMING.needlegun - KIT_DPS * 20) < 1e-9, "an enemy's full cut");
+  assert.ok(Math.abs(dps(3) - dps(1)) < 1e-9 && Math.abs(dps(-1) - dps(0)) < 1e-9, 'kept to 0-1');
+  let last = Infinity;
+  for (const stray of [0.1, 0.24, 0.48, 0.64, 0.8]) {
+    assert.ok(dps(stray) < last && dps(stray) > dps(1), `${stray}`);
+    last = dps(stray);
+  }
+  const pulse = kitShot(createPrimary('pulse', 1), TUNING_DEFAULTS, 20, 1, 0);
+  assert.ok(Math.abs(pulse.damage / pulse.period - KIT_DPS * 20) < 1e-9, 'a gun with no homing has no cut at any stray');
+});
