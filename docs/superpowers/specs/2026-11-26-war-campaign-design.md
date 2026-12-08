@@ -363,7 +363,8 @@ My rulings, as the builder, are marked as such.
   - Kit: a rookie carries an elite's kit without its module, a regular an elite's, and a veteran an ace's (with an
     ace's flare throws). Each tier's kit is drawn from the pilot's own seed, so it rises with the tier.
   - The harness gains rookie rows. No band was loosened.
-- **Meeting rivals** (`src/sim/seating.js`, the `'pilots'` fork). From sector 4 (`ELITE_FROM`), in their side's
+- **Meeting rivals** (*replaced by the rival flights, 2026-12-08: see `2026-12-08-rival-flights-design.md`*;
+  `src/sim/seating.js`, the `'pilots'` fork). From sector 4 (`ELITE_FROM`), in their side's
   sectors and not on a surface:
   - a lone elite of a pilot's role may become that pilot, at `PILOT_ODDS` = 0.45;
   - a pilot with a history with you, and not met yet this run, takes the place of plain ships of their side as tough
@@ -386,9 +387,11 @@ My rulings, as the builder, are marked as such.
   - recovery counts down;
   - each rival met adds their kills;
   - a downed pilot rolls to live at `SURVIVE` (burned 0.6, broke up 0.25) + 0.35 × nerve. A survivor is out 1–3
-    runs, and the dead are replaced at once by a fresh rookie.
+    runs, and the dead are replaced at once by a fresh rookie. (*Since the rival flights, PR 1:* recovery is unchanged;
+    the owner asked for a rival you shoot down to count for more in the war, built as a push on the line, `MOVES.rivalDowned`
+    = 12, not as a longer recovery, which moved the war too little: see the rival flights design, §5 and its Built section.)
   - Your side's pilots fight elsewhere on the front: each one flying is downed at `RECKONING` = 0.1 a run, by
-    burning or breaking up evenly. A pilot recovering through the run is spared.
+    burning or breaking up evenly. A pilot recovering through the run is spared. (*0.14 since the rival flights, PR 1.*)
   - The rival's pilots are downed only by you.
   - XP: 1 a run flown, 1 for meeting you and living, 1 a kill, 2 for a kill of you.
   - The news (`killed`, `downed`, `promoted`, `joined`) goes to the summary's Pilots row.
@@ -398,7 +401,7 @@ My rulings, as the builder, are marked as such.
   rookies arrive as regulars. The squadron perks wait for PR 3 (*since built*).
 - **The pilots push the line** (`pilotReasons`, two reasons in `shiftOf`: `ourPilots` and `theirPilots`). Each
   side's active pilots push for it at `TIER_PUSH` (rookie 0.5, regular 1, veteran 1.5) × `PILOT_PUSH` = 3 a banked
-  run, whatever the run's length.
+  run, whatever the run's length. (*2.5 since the rival flights, PR 1, with `MOVES.rivalDowned`.*)
   - *(Ruling)* **The spec's "the defender's pilots count for more near home" is dropped.** It held weak play near
     the middle forever, and the line's own resistance near either end already slows a push.
 - **The pace model, re-run** (`tests/warpace.test.js`). It now seats the real cast through `planWaves` and

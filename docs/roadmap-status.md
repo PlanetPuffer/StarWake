@@ -202,6 +202,12 @@ focus (the owner may reorder them):
 - **Rival flights** (`2026-12-08-rival-flights-design.md`; the owner approved the spec on 2026-12-08): the enemy's
   named pilots fly player ships with a player's kit and arrive as a flight of 1 to 5, at random in ordinary sectors
   (1 in 15 at sector 1, rising to 30%), the wave not shrunk, with a band of its own. Three full PRs, one at a time.
+  **PR 1 built** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
+  the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
+  tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
+  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** follows in a build of its
+  own (it moves the squadron bands), and **for the bounty ace** in the ace's buff below (the owner wants it for every
+  named pilot).
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (fixed at level 3 today) and a bounty to match. Needs a small spec, then a small build on
