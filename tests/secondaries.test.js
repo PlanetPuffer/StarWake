@@ -343,7 +343,7 @@ test('cancelHolds drops every hold (a pause), so the release after it fires noth
 
 test('a sector arms the loadout with full charges, and slots past the open count are not armed', () => {
   const next = mergeLoadout({ secondarySlots: 2, secondaries: [{ id: 'emp', level: 3 }, { id: 'flak', level: 5 }, null] });
-  assert.deepEqual(createSim({ seed: 2, loadout: next }).player.secondaries.map((s) => [s.id, s.level, s.charges]), [['emp', 3, 1], ['flak', 5, 6]]);
+  assert.deepEqual(createSim({ seed: 2, loadout: next }).player.secondaries.map((s) => [s.id, s.level, s.charges]), [['emp', 3, 1], ['flak', 5, 3]]);
   const one = mergeLoadout({ secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 5 }, null] });
   assert.deepEqual(createSim({ seed: 2, loadout: one }).player.secondaries.map((s) => s.id), ['seeker']);
 });

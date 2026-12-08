@@ -170,21 +170,21 @@ test('flak, mines and EMP fire on press, once per press', () => {
 });
 
 test('charges refill one at a time at the recharge rate and never exceed the maximum', () => {
-  const s = createSecondary('flak', 1); // 4 charges, 2.5 s each
-  assert.equal(s.charges, 4);
-  for (let i = 0; i < 3; i++) spendCharge(s);
+  const s = createSecondary('flak', 5); // 3 charges, 3 s each (the new primaries design, §4)
+  assert.equal(s.charges, 3);
+  for (let i = 0; i < 2; i++) spendCharge(s);
   assert.equal(s.charges, 1);
   release(s);
-  for (let i = 0; i < Math.round(2.4 / DT); i++) release(s);
+  for (let i = 0; i < Math.round(2.9 / DT); i++) release(s);
   assert.equal(s.charges, 1);
   for (let i = 0; i < Math.round(0.2 / DT); i++) release(s);
-  assert.equal(s.charges, 2, 'one charge after 2.5 s');
+  assert.equal(s.charges, 2, 'one charge after 3 s');
   for (let i = 0; i < Math.round(20 / DT); i++) release(s);
-  assert.equal(s.charges, 4);
+  assert.equal(s.charges, 3);
   assert.equal(s.rechargeT, 0, 'no credit builds up while full');
   spendCharge(s);
   for (let i = 0; i < Math.round(1 / DT); i++) release(s);
-  assert.equal(s.charges, 3, 'a fresh spend from full starts the recharge from zero');
+  assert.equal(s.charges, 2, 'a fresh spend from full starts the recharge from zero');
 });
 
 test('nothing fires at zero charges, and spending never goes below zero', () => {
