@@ -13,6 +13,7 @@ const model = (over = {}) => ({
   repair: { label: 'Repair · 120 cr', disabled: false },
   rearm: { label: 'Rearm · 60 cr', price: 60, disabled: false },
   strip: { enemies: 5, allies: 2 },
+  timeLeft: 30,
   ships: [],
   ...over,
 });
@@ -120,4 +121,34 @@ test('aboard, the centre messages still show (a boss inbound, the gate open) whi
   const hides = (cls) => rule.split('{')[0].split(',').map((s) => s.trim()).filter((s) => s.endsWith(cls));
   assert.ok(hides('.hud-svg').length > 0, 'the aim overlay hidden out of flight');
   assert.deepEqual(hides('.message'), ['body:not([data-mode="playing"]):not([data-mode="aboard"]) .message']);
+});
+
+test('the panel shows the bay clock, in whole seconds rounded up, kept current by update', () => {
+  const { root, bay } = openBay();
+  const clock = root.querySelector('.bay-clock');
+  assert.match(clock.textContent, /30 s/);
+  bay.update(model({ timeLeft: 12.2 }));
+  assert.match(clock.textContent, /13 s/);
+  bay.update(model({ timeLeft: 0.01 }));
+  assert.match(clock.textContent, /1 s/);
+});
+
+test('the dock aboard shows the same clock, set from outside and not lost to a redraw', async () => {
+  const { createDock } = await import('../src/ui/dock.js');
+  const { startingProgress } = await import('../src/sim/progress.js');
+  const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
+  const noop = () => {};
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), side: 'compact' };
+  dock.open({ progress, loadouts: {}, midRun: true, aboard: true, tab: 'loadout', carrying: [], run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {} } });
+  const clock = () => root.querySelector('.bay-clock');
+  assert.equal(clock().hidden, true, 'nothing until it is told');
+  dock.setClock(17.5);
+  assert.equal(clock().hidden, false);
+  assert.match(clock().textContent, /18 s/);
+  dock.refresh(progress, {});
+  assert.match(clock().textContent, /18 s/, 'a redraw keeps it');
+  dock.setClock(null);
+  assert.equal(clock().hidden, true);
 });

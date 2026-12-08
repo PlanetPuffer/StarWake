@@ -1,11 +1,12 @@
 // The bay panel: the dock aboard your side's capital (see the landing design), in the dock's look, set to one side so
 // the view out of the bay shows behind it while the fight goes on. Repair and Rearm with their prices, Loadout (the
 // dock's Loadout tab, for a refit), a card per other ship you own to change to, the fight's strip (the enemies left,
-// your allies out, and in a fleet battle both capitals' hull bars), the credits, and Launch; closing it launches too. It is built once and
+// your allies out, and in a fleet battle both capitals' hull bars), the credits, and Launch; closing it launches too, and so does its clock running out (landing.js BAY_TIME). It is built once and
 // updated in place every frame from landing.js bayModel, so a button keeps its focus. Esc is main.js's: it pauses, as
 // it does in flight.
 import { scoreText } from './hud.js';
 import { SIDES } from '../sim/sides.js';
+import { clockText } from './dockmodel.js';
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -45,6 +46,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onLaunch
   el('h2', null, head, 'Hangar bay');
   const close = button(head, 'bay-close', '×', 'close');
   close.setAttribute('aria-label', 'Close the dock and launch');
+  const clock = el('div', 'bay-clock', box); // the bay's clock: the time before it launches you (not read out each second)
   const strip = el('div', 'bay-strip', box);
   strip.setAttribute('aria-live', 'polite');
   const jobs = el('div', 'bay-jobs', box);
@@ -75,6 +77,8 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onLaunch
    */
   function update(model) {
     const onCard = ships.contains(document.activeElement);
+    const time = clockText(model.timeLeft);
+    if (clock.textContent !== time) clock.textContent = time;
     const line = stripText(model.strip);
     if (strip.textContent !== line) strip.textContent = line;
     repair.textContent = model.repair.label;

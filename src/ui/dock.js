@@ -33,7 +33,7 @@ import { encounterVariants } from '../sim/encountervariants.js';
 import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
-  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
+  SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
@@ -208,6 +208,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   box.setAttribute('aria-label', 'Dock');
   const head = el('div', 'dock-head', box);
   el('h2', null, head, 'Dock');
+  const clock = el('div', 'bay-clock', head); // aboard: the bay's clock (see main.js), kept by setClock across redraws
+  clock.hidden = true;
   const tabBar = el('div', 'dock-tabs', head);
   tabBar.setAttribute('role', 'tablist');
   const main = el('div', 'dock-main', box);
@@ -1407,8 +1409,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       draft = armedLoadout(p, l[flown] ?? null, flown);
       render();
     },
+    /** Aboard, the bay's clock: `seconds` left on it (landing.js bayModel's timeLeft), or null for none shown. */
+    setClock(seconds) {
+      clock.hidden = seconds === null;
+      if (seconds !== null) clock.textContent = clockText(seconds);
+    },
     close() {
       root.hidden = true;
+      clock.hidden = true;
       preview?.stop();
       preview?.clear(); // a show is disposed of, not left waiting; the next open draws afresh
       shownKey = '';

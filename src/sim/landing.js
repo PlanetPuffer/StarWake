@@ -33,6 +33,14 @@ const EASE_LEAST = 2;  // the glide's ease (see glideAlong) at the least, so it 
 const EASE_MOST = 12;  // …and at the most
 export const FLING_SPEED = 110; // a launch flings you out of the bay at this against the capital…
 export const LAUNCH_GUARD = 2;   // …and nothing can hurt you for this long
+/** How long a landing lasts aboard, in sim time (so never while paused) from the moment you are on the deck: then the bay launches you. */
+export const BAY_TIME = 30;
+
+/** The seconds left on `sim`'s bay clock: all of BAY_TIME unless aboard (a fleet battle's opening has its own clock, see the world's stepOpening). */
+export const bayLeft = (sim) => {
+  const l = sim.player.landing;
+  return l?.phase === 'aboard' ? Math.max(0, BAY_TIME - l.aboardT) : BAY_TIME;
+};
 
 /** Rearm's flat price, before the scaling (see landingFactor). */
 export const REARM_PRICE = 60;
@@ -219,7 +227,8 @@ function repairLabel(q) {
  * for each other ship you own (`ships`: its `id`, its `label` with its price, see swapQuote, and whether it is
  * `disabled`), in the fleet's order; and the fight's `strip`: the `enemies` left (a host's parts counted with it), your
  * `allies` out (the wing, a distress call's freighter and your side's fleet ships), and in a fleet battle both hull
- * bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull` share; null with no battle).
+ * bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull` share; null with no battle); and the
+ * `timeLeft` on the bay's clock, in seconds (see BAY_TIME).
  */
 export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
@@ -228,6 +237,7 @@ export function bayModel(run, sim, progress) {
     wallet: spendable(run, sim, progress),
     repair: { price: q.toFull, disabled: q.missing === 0 || q.points === 0, label: repairLabel(q) },
     rearm: { price, disabled: fullyArmed, label: rearmLabel(rearmPrice(sim), price, fullyArmed) },
+    timeLeft: bayLeft(sim),
     ships: SHIP_IDS.filter((id) => id !== sim.ship.id && ownsShip(progress, id)).map((id) => {
       const quote = swapQuote(run, sim, progress, id);
       return { id, label: swapLabel(id, quote), disabled: quote.reason !== null };

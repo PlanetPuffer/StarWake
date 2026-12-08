@@ -106,7 +106,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -119,7 +119,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'pilotArrive', 'pilotDown',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -5076,7 +5076,7 @@ export function createSim({
     const facing = (b) => _slotOpen.fromArray(b.open).applyQuaternion(cap.flight.quaternion).dot(toward);
     const bay = cap.plan.bays.reduce((best, b) => (facing(b) > facing(best) ? b : best));
     const from = deckLocal(bay, player.radius, new Vector3(), _dockTurn);
-    player.landing = { cap, bay, phase: 'aboard', t: GLIDE_TIME, from, ease: 1, turn: _dockTurn.clone(), swapped: false };
+    player.landing = { cap, bay, phase: 'aboard', t: GLIDE_TIME, aboardT: 0, from, ease: 1, turn: _dockTurn.clone(), swapped: false };
     cancelHolds();
     sim.opening = { phase: 'warp', t: 0, held: true }; // `held`: a skip button down, as one may be from the sector before
     stepLanding(0); // on the deck now, not a step on
@@ -7121,7 +7121,7 @@ export function createSim({
       }
       const from = toLocal(cap, f.position, new Vector3());
       const ease = glideEase(rel.length(), from.distanceTo(deckLocal(bay, player.radius, _dock, _dockTurn)));
-      player.landing = { cap, bay, phase: 'glide', t: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()), swapped: false }; // swapped: the ship changed on this landing
+      player.landing = { cap, bay, phase: 'glide', t: 0, aboardT: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()), swapped: false }; // swapped: the ship changed on this landing
       sim.landings++;
       cancelHolds();
       for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only
@@ -7157,6 +7157,11 @@ export function createSim({
     f.quaternion.copy(cap.flight.quaternion).multiply(_glide.copy(l.turn).slerp(_dockTurn, glideShare(l.t)));
     if (l.phase === 'aboard') f.velocity.copy(cap.flight.velocity);
     else f.velocity.copy(f.position).sub(_prevPos).divideScalar(dt);
+    if (l.phase === 'aboard' && !sim.opening && (l.aboardT += dt) >= BAY_TIME - 1e-9) { // the bay's clock (a fleet battle's opening has its own, see stepOpening)
+      emit({ type: 'bayClear', capital: cap.id });
+      flingOut(false); // launched as Launch launches you
+      return;
+    }
     if (l.phase === 'glide' && l.t >= GLIDE_TIME) {
       l.phase = 'aboard';
       emit({ type: 'landed', capital: cap.id });
