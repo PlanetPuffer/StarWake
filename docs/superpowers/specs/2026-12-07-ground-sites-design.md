@@ -288,7 +288,7 @@ broken dome flickering back, its charge at the socket; `line-dark`, a dead gener
 
 ## Built: PR 3, the six layouts (§2)
 
-Branch `site-layouts`. What was built, and every ruling:
+PR #230, branch `site-layouts`. What was built, and every ruling:
 
 - **Layouts by biome** (`gen/sites.js` `LAYOUTS`, `layoutsOf`). Fortified base: rocky, ice, desert, lava. Ridge
   battery: rocky, ice, desert, alien. Canyon run: rocky, desert, lava, alien. Spread outpost: rocky, ice, desert, lava,
