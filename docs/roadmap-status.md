@@ -102,7 +102,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 4 the front map on the warp screen, the hangar's War tab | merged #186 |
 | PR 5 switching sides in a campaign | merged #194 |
 | Squad voices: your squadron talks; the guardian habit replaces the opener (`2026-12-07-squad-voices-design.md`) | merged #206 |
-| Squadron upgrades: the War tab's Squadron page; training, wing kit, armour, ejection seat and field medic bought for a mate (`2026-12-07-squadron-upgrades-design.md`) | building (this PR) |
+| Squadron upgrades: the War tab's Squadron page; training, wing kit, armour, ejection seat and field medic bought for a mate (`2026-12-07-squadron-upgrades-design.md`) | merged #209 |
 
 ### The wing (`2026-11-23-allies-design.md`)
 
@@ -132,6 +132,28 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Pages by side, side copy, counts by side; the old one-look raider designs deleted | merged #190 |
 | The skimmer's entry (on the Bloom's page as a creature) | merged #190 (the rider too) |
 | The Pilots page per side (a `pilots` page after each side at war's roster) | merged #190 |
+
+### Boss odds and ground sites (`2026-12-07-boss-odds-design.md`, `2026-12-07-ground-sites-design.md`)
+
+| Piece | State |
+|---|---|
+| Boss odds PR 1: a boss in about half the sectors, an elite-led final wave otherwise, the card's marker | merged #225 |
+| Boss odds PR 2: the planet flow variants | next (building) |
+| A boss arrives in view but off the cursor | merged #219 |
+| Ground sites PR 1: readable targets | merged #221 |
+| Ground sites PR 2: traceable and breakable shields | merged #223 |
+| Ground sites PR 3: the six layouts | next (building) |
+| Ground sites PR 4: moving targets | next (after PR 3) |
+
+### Small builds, tooling and fixes
+
+| Piece | State |
+|---|---|
+| Quieter side jets | merged #218 |
+| HUD names | merged #220 |
+| Capitals clear of the bodies, pilots clear of a star's heat | merged #216 |
+| No black square when a missile lands | merged #213 |
+| Headless screenshots (`npm run shot`) | built in this PR |
 
 ### The city look (`2026-12-07-city-look-design.md`)
 
@@ -163,22 +185,15 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 The owner's approved queue, in order (2026-12-07). Builds start from the top as slots free up; record a new decision
 here in the same PR that changes the queue.
 
-1. **Building now** (each has a PR or a worktree; check `gh pr list` and `git worktree list`): the Bloom's gear
-   (creature expansion PR 5); the black square on missile hits; capital ships clearing planets and ships steering
-   clear of a star's heat; HUD names (a named ship shows its name, not its kit; the left column's mates tidier; named
-   enemies listed on the right with kit and health) also fixing the backlog's wrong line that mates do not fly in
-   fleet battles, built in PR #220; ground sites PR 1, readable targets, built in PR #221.
-2. **Boss odds** (`2026-12-07-boss-odds-design.md`; the owner's decisions of 2026-12-07): a boss in about half of
-   ordinary sectors (`BOSS_ODDS = 0.5`, "for now"), the rest ending on a bigger final wave led by an elite, sized so
-   every band holds; route cards say which sectors have a boss, and a boss sector keeps paying more. Planet sectors
-   vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
-   surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. PR 1 boss odds, the final
-   wave and the card's marker, built in PR #225 (FINALE_SCALE 1.25; a boss-less sector measured against its boss
-   version, boss included, the owner's ruling of 2026-12-07); PR 2 the planet flow variants. (Bosses arriving off the cursor and quieter side jets
-   are separate, in flight.)
-3. Ground sites PR 2, traceable shields and breakable shields (the owner's 2026-12-07 decision, in the spec's §4)
-   (`2026-12-07-ground-sites-design.md`), built in PR #223.
-4. Ground sites PR 3, the six layouts.
+1. **Tooling, built in this PR:** a headless screenshot command, `npm run shot -- <scenario>`, so a build checks a look
+   without the shared browser (see `CLAUDE.md`; scenarios in `scripts/shot-scenarios.mjs`, add one when a build needs a
+   new view).
+2. **Building now** (each has a PR or a worktree; check `gh pr list` and `git worktree list`): new primaries PR 1,
+   boss odds PR 2, ground sites PR 3, and the screenshot tool (item 1).
+3. **Boss odds PR 2** (`2026-12-07-boss-odds-design.md`; PR 1 is merged as #225): the planet flow variants. Planet
+   sectors vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
+   surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged.
+4. Ground sites PR 3, the six layouts (`2026-12-07-ground-sites-design.md`; PRs 1 and 2 are merged as #221 and #223).
 5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
 6. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
@@ -211,7 +226,6 @@ here in the same PR that changes the queue.
    your nose and whose flanks each load a broadside that fires itself as an enemy passes alongside. The Bloom's is
    planned later. PR 1 the side-only rule and the Shepherd; PR 2 its smarter perks; PR 3 the Ironclad. Placed here by
    the coordinating session; the owner may reorder it.
-13. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 

@@ -498,3 +498,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 - [ ] A boss reached in a run (the sector's boss timer; the Shift+9 etc. debug keys still place one 350 dead ahead on purpose) arrives in view but off your cursor, to a different side each
       time, never dead ahead; the warning, the warp-in flash and the arrival message are as before.
+
+## Screenshot tool (shot-tool)
+
+- [ ] On Windows, run `npm run shot -- route --seed 7` (Chrome in Program Files, or `CHROME` set): three PNGs in `shots/`, not blank. The route screen's lower detail card runs past the bottom edge at 1280x720; check it in a real window.

@@ -28,7 +28,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - First push of a branch: `git push -q -u origin <branch>`.
 - gh: always its own Bash command, `GH_TOKEN=$(gh auth token --user PlanetPuffer) gh ...`. Never combine gh with a heredoc or a push in one command. Never switch or touch the global gh account. PR bodies via `--body-file <scratchpad file>` (on Windows, `"$(cygpath -w <file>)"`).
 - Never commit `.claude/launch.json`.
-- Browser: do not open, reload or touch any browser tab on ports 5173, 5182 or 5183, never use the preview tool's start-by-name, and never change saved tuning, quality or loadout storage there. A browser check is optional; if you do one, build and serve your own build on the port your brief names.
+- Browser: do not open, reload or touch any browser tab on ports 5173, 5182 or 5183, never use the preview tool's start-by-name, and never change saved tuning, quality or loadout storage there. To check a look, first use `npm run shot -- <scenario>` (headless, its own port, PNGs in `shots/`; see `CLAUDE.md`), and add a scenario to `scripts/shot-scenarios.mjs` when yours is missing; read the PNGs. The shared browser is for what a still cannot show (feel, motion). A browser check is optional; if you do one, build and serve your own build on the port your brief names.
 - Determinism: the sim is seeded via `createRng(seed).fork(label)`; keep it deterministic. Seeds from before the sides project may replay differently; that is accepted.
 - Squad numbers: after changing a mate's numbers (Training, the Wing kit, `MATE_LEVEL`, squadron perks), run
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before the full suite.
