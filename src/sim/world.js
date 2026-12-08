@@ -4310,10 +4310,11 @@ export function createSim({
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
-    if (ship.woken) return Math.round(POINTS[ship.role] * WAKE_SCORE); // a woken wreck, at its share (it never carries a kit)
     if (scale) return Math.round(POINTS[ship.role] * scale);
-    const points = POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
-    return finale && ship.wave === waves.length - 1 ? Math.round(points * FINALE_PAY) : points;
+    const points = ship.woken
+      ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
+      : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+    return Math.round(finale && ship.wave === waves.length - 1 ? points * FINALE_PAY : points);
   }
 
   /**

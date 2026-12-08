@@ -243,7 +243,8 @@ PR 1 (`boss-odds`). Rulings are the builder's unless marked as the owner's.
   under what the final wave's extra ships and lead paid). Now each kill in a boss-less sector's final wave pays
   `FINALE_PAY` (`1 / FINALE_SCALE`, 0.8) of its points, so the wave pays a normal wave's worth, and the lead the final
   wave was given pays as a plain ship (`finale: true` on its group, `ship.finaleLead`; world.js `pointsOf`). The ships
-  it adds earn nothing more: a share above nothing left sector 2 within 6 credits (a quarter) or over (a half). Its
+  it adds earn nothing more: paid a share of their own (the rest at full), a quarter left sector 2's closest within 6
+  credits and a half put it 31 over. A lead the odds brought pays its elite points at FINALE_PAY. Its
   difficulty and size are unchanged. A boss sector now pays more than its boss-less one in every kind of ordinary
   sector, for every pilot, from sector 2; the closest by sector (a level 5 pilot's squadron, credits less):
 

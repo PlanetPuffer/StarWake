@@ -556,8 +556,9 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * A boss-less ordinary sector (`finale`, the boss odds design §2) ends on a bigger final wave: its last wave is
  * FINALE_SCALE times its size (after the squadron's and an escort's weights; in Bloom space, its swung size), and led
  * by an elite from sector 1: one is added (withLoneElite, on a fork of its own: `eliteRng`'s, else the waves' own)
- * where the odds brought none, before the kits are drawn, so it carries one. With the elite twist the final wave is
- * the elite wave, ELITE_SHARE of its finale's size, every group elite and no lead. Without `finale` a plan is as ever.
+ * where the odds brought none, before the kits are drawn, so it carries one; that lead's group is marked `finale: true`
+ * (it pays as a plain ship, see FINALE_PAY). With the elite twist the final wave is the elite wave, ELITE_SHARE of its
+ * finale's size, every group elite and no lead. Without `finale` a plan is as ever.
  */
 export function planWaves(rng, s, environment = null, {
   planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
