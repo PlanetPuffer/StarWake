@@ -19,8 +19,7 @@ import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor 
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
-import { addCounts, addSideCounts } from './sim/encounters.js';
-import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
+import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -701,13 +700,10 @@ function rearmInBay() {
   bay.update(bayModel(run, sim, progress));
 }
 
-/** What the dock's Encounters tab counts mid-run: what this run has destroyed so far (banked when the run ends). */
-const soFar = () => ({ defeated: addCounts(run.defeated, sim.defeated), elites: addCounts(run.elites, sim.elites), sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats) });
-
 /** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
 function openBayLoadout() {
-  bay.close();
-  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: soFar() });
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  bay.close(); // after the dock opens, so a failed open leaves the bay panel up, not the ship stranded
 }
 
 /** From the dock aboard, back to the bay panel. */
@@ -1326,8 +1322,8 @@ const dock = createDock(document.getElementById('dock'), {
  */
 function openLoadout() {
   if (mode !== 'paused') return;
-  screens.hide();
-  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: landed(), tab: 'loadout', carrying: sim.player.consumables, run: soFar() });
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: landed(), tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  screens.hide(); // after the dock opens, so a failed open leaves the pause screen up
 }
 screens.setQuality(gfx.quality);
 const soundToggle = createSoundToggle([...document.querySelectorAll('.sound-toggle')], () => setMuted(!audio.muted));
