@@ -607,3 +607,6 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       one drags.
 - [ ] The war: a rival you shoot down now moves the front line (a `rival shot down` line in the war summary).
 - [ ] The War tab's pilot dossier: `Flies` reads tier · ship (Veteran · Gunship), and the kit is the rival kit.
+- [ ] A rival's kit at your wing: in a squadron sector with a rival flight, watch a rival fighting one of your wingmen or
+      mates. Their missiles and flak should go for that wingman (no lock warning for you), and a wingman carrying flares
+      should throw them.

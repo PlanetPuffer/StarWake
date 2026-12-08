@@ -335,7 +335,7 @@ export const SURVIVE_NERVE = 0.35;
 /**
  * Your side's pilots fight elsewhere on the front: each one flying is downed with these odds a banked run. The rival's
  * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH
- * and campaign.js MOVES.rivalDowned; 0.1 before the rival flights).
+ * and campaign.js MOVES.rivalDowned; 0.1 before the rival flights, and again 0.11 with them).
  */
 export const RECKONING = 0.11;
 

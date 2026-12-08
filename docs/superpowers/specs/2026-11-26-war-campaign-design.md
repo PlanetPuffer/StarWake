@@ -387,11 +387,11 @@ My rulings, as the builder, are marked as such.
   - recovery counts down;
   - each rival met adds their kills;
   - a downed pilot rolls to live at `SURVIVE` (burned 0.6, broke up 0.25) + 0.35 × nerve. A survivor is out 1–3
-    runs, and the dead are replaced at once by a fresh rookie. (*Since the rival flights, PR 1:* recovery is unchanged;
-    the owner asked for a rival you shoot down to count for more in the war, built as a push on the line, `MOVES.rivalDowned`
-    = 11, not as a longer recovery, which moved the war too little: see the rival flights design, §5 and its Built section.)
+    runs, and the dead are replaced at once by a fresh rookie. (*Since the rival flights, PR 1 (the owner, 2026-12-08: a
+    rival shot down counts for more in the war):* a rival you shoot down who lives is out 5 to 7 runs (`RIVAL_RECOVERY`),
+    and moves the line `MOVES.rivalDowned` = 6; see the rival flights design, §5 and its Built section.)
   - Your side's pilots fight elsewhere on the front: each one flying is downed at `RECKONING` = 0.1 a run, by
-    burning or breaking up evenly. A pilot recovering through the run is spared. (*0.14 since the rival flights, PR 1.*)
+    burning or breaking up evenly. A pilot recovering through the run is spared. (*0.11 since the rival flights, PR 1.*)
   - The rival's pilots are downed only by you.
   - XP: 1 a run flown, 1 for meeting you and living, 1 a kill, 2 for a kill of you.
   - The news (`killed`, `downed`, `promoted`, `joined`) goes to the summary's Pilots row.

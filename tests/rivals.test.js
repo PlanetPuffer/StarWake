@@ -15,7 +15,7 @@ import { GUARD_TIME, pickQuarry } from '../src/sim/ai.js';
 import { DODGE, DODGE_STYLE, createDodge, dodgeControls } from '../src/sim/wing.js';
 import { RIVAL_FLOOR, RIVAL_SEEDS, RIVAL_THREAT } from './curvekit.js';
 import { TIER_TRAIT, duel, rivalOf } from './rivalkit.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 test("a rival's kit: a mate's rule from the ally pool less the lance and the penetrator, at their tier's level, a rookie's with no module", () => {
   assert.deepEqual(RIVAL_KIT.secondaries, ALLY_KIT.secondaries.filter((id) => id !== 'lance' && id !== 'penetrator'));
@@ -214,4 +214,84 @@ test('RIVAL_THREAT: what one rival lands a second on the reference pilot, by tie
     t.diagnostic(`${tier}: ${dealt.toFixed(2)} a second (term ${RIVAL_THREAT[tier]})`);
     assert.ok(Math.abs(dealt / RIVAL_THREAT[tier] - 1) <= 0.25, `${tier}: ${dealt}`);
   }
+});
+
+// ---- A rival's kit at what they fight (the owner, 2026-12-08): rivals only ----
+
+const SEEKER_KIT = Object.freeze({ primary: 'pulse', secondaries: ['seeker'], module: 'flares', shield: 'standard', level: 3 });
+
+/**
+ * An arena with you far behind (`far`), a wingman held `gap` straight ahead of a ship of yours' nose-on foe: a rival
+ * carrying a seeker (or, with `elite`, a plain elite dart armed with the same kit), facing the wingman. Stepped
+ * `seconds` with both held in place; the missiles launched and at whom.
+ */
+/** The targets of `e`'s missiles in flight now (the pool is reused: read them as they launch). */
+const target = (sim, e) => {
+  const out = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === e.id && o.life > 0) out.push({ target: o.target }); });
+  return out.slice(-1);
+};
+
+function atWingman({ gap = 250, elite = false, seconds = 4, far = 3000 } = {}) {
+  const sim = arena();
+  const you = sim.player.flight.position;
+  const [w] = landed(sim.callWing({ elite: false }));
+  const at = you.clone().add(new Vector3(0, 0, -far));
+  const e = elite
+    ? sim.spawnEnemy('dart', at.clone(), undefined, undefined, { side: 'hegemony' })
+    : sim.spawnRival(rivalOf({ tier: 'regular', kit: { ...SEEKER_KIT } }), at.clone());
+  if (elite) {
+    sim.makeElite(e);
+    sim.armKit(e, { ...SEEKER_KIT });
+  }
+  e.arrival = 0;
+  const wAt = at.clone().add(new Vector3(0, 0, -gap));
+  const launched = [];
+  for (let i = 0; i < seconds / DT; i++) {
+    for (const [s, p] of [[e, at], [w, wAt]]) {
+      s.flight.position.copy(p);
+      s.flight.velocity.set(0, 0, 0);
+    }
+    e.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, 0, -1)); // nose on the wingman
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) if (ev.type === 'missile' && ev.owner === 'enemy') launched.push(...target(sim, e)); // a pooled missile's target is read as it leaves
+  }
+  return { sim, e, w, launched };
+}
+
+test("a rival fighting a wingman fires their seeker at the wingman, not at you", () => {
+  const { e, w, launched } = atWingman();
+  assert.equal(e.mind.foe, w, 'the set-up: they fight the wingman');
+  assert.ok(launched.length > 0, 'it fired');
+  assert.ok(launched.every((o) => o.target === w), `at the wingman: ${launched.map((o) => o.target?.role ?? o.target).join(', ')}`);
+});
+
+test('out of the seeker\'s reach a rival holds it', () => {
+  const { e, w, launched } = atWingman({ gap: 1200 });
+  assert.equal(e.mind.foe, w);
+  assert.equal(launched.length, 0);
+  assert.ok(e.kit.secondaries.every((s) => s.phase === 'idle'));
+});
+
+test('an ordinary elite still fires its kit only at you: a wingman nose-on, you far off, it holds', () => {
+  const { launched } = atWingman({ elite: true });
+  assert.equal(launched.length, 0);
+});
+
+test("a wingman with flares throws them at a rival's seeker homing on it, as you can", () => {
+  const sim = arena();
+  const [w] = landed(sim.callWing({ elite: true }));
+  sim.armKit(w, { ...SEEKER_KIT, secondaries: [], module: 'flares' });
+  const e = sim.spawnRival(rivalOf({ tier: 'regular', kit: { ...SEEKER_KIT } }), w.flight.position.clone().add(new Vector3(0, 0, -300)));
+  e.arrival = 0;
+  const events = [];
+  for (let i = 0; i < 8 / DT && !events.some((ev) => ev.type === 'flares' && ev.id === w.id); i++) {
+    w.flight.position.copy(e.flight.position).add(new Vector3(0, 0, -300));
+    w.flight.velocity.set(0, 0, 0);
+    e.ai.quarry = w;
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  assert.ok(events.some((ev) => ev.type === 'missile' && ev.owner === 'enemy'), 'the set-up: the rival fired at it');
+  assert.ok(events.some((ev) => ev.type === 'flares' && ev.id === w.id), 'the wingman threw its flares');
 });

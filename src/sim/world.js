@@ -4956,25 +4956,39 @@ export function createSim({
   }
 
   const kitTarget = [player]; // what a kit swarm may paint, or a frigate's swarm fire at
+  const _kitPrey = [null]; // a rival's swarm's: what they fight (see kitPreyOf)
 
   /**
-   * Each kitted enemy's secondaries this step, the player their only target, each by its rule. A seeker or swarm
-   * holds its lock or paint while the player stays within SEEK_RANGE and SEEK_CONE, and lets go once it is ready; a
-   * player leaving the cone resets it (a let-go lock would fire straight ahead). Flak fires at a player within
-   * FLAK_RANGE and FLAK_CONE, a mine drops for one within MINE_BEHIND behind, and an EMP winds up for EMP_WIND once the
-   * player has been within EMP_IN of its radius for EMP_DWELL. Nothing locks or fires at an unseen player, nor from a
-   * stunned ship. Elites fire one item per KIT_GAP between them; an ace waits only on its own.
+   * What kitted enemy `e`'s kit is turned on this step: a rival's (the owner's of 2026-12-08), what they fight (wing.js
+   * rivalThink: you or a ship of your side, while it shows and has arrived; null with none); any other's, you, while
+   * you are alive and seen. An elite's and an ace's stay on you (the bounty ace's own build decides its).
+   */
+  function kitPreyOf(e) {
+    if (e.role !== 'rival') return player.alive && !player.unseen ? player : null;
+    const foe = e.mind.foe;
+    if (foe === player) return player.alive && !player.unseen ? player : null;
+    return foe?.alive && !foe.hidden && !arriving(foe) ? foe : null;
+  }
+
+  /**
+   * Each kitted enemy's secondaries this step, each by its rule, at its prey (see kitPreyOf: you, or for a rival what
+   * they fight, a wingman or a mate alike). A seeker or swarm holds its lock or paint while the prey stays within
+   * SEEK_RANGE and SEEK_CONE, and lets go once it is ready; a prey leaving the cone resets it (a let-go lock would fire
+   * straight ahead). Flak fires at a prey within FLAK_RANGE and FLAK_CONE, a mine drops for one within MINE_BEHIND
+   * behind, and an EMP winds up for EMP_WIND once the prey has been within EMP_IN of its radius for EMP_DWELL. Nothing
+   * locks or fires at an unseen player, nor from a stunned ship. Only a lock on you warns you (and your Lock slow slows
+   * it). Elites fire one item per KIT_GAP between them; an ace waits only on its own.
    */
   function stepEnemyKits(dt) {
     sim.kitGap = Math.max(0, sim.kitGap - dt);
     sim.lockingPlayer.length = 0;
-    const seen = player.alive && !player.unseen;
     for (const e of sim.enemies) {
       const kit = e.kit;
       if (!e.alive || !kit || arriving(e)) continue;
       kit.cool = Math.max(0, kit.cool - dt);
-      const able = seen && !e.friendly && !(e.stun > 0) && !(e.pilot?.breakT > 0); // a named pilot breaking off hurt holds their kit; one on your side (your rider's) turns none of it on you
-      stepKitModule(e, able ? player : null, dt);
+      const prey = kitPreyOf(e), onYou = prey === player;
+      const able = prey !== null && !e.friendly && !(e.stun > 0) && !(e.pilot?.breakT > 0); // a named pilot breaking off hurt holds their kit; one on your side (your rider's) turns none of it on you
+      stepKitModule(e, able ? prey : null, dt);
       for (const s of kit.secondaries) {
         if (ACT_ITEMS[e.role]?.includes(s.id)) {
           stepSecondary(s, { held: false, target: null, candidates: NONE }, dt); // it recharges; its act fires it
@@ -4983,17 +4997,17 @@ export function createSim({
         const free = kitFree(e);
         let held = false, answered = false;
         if (s.use === 'lock' || s.use === 'paint') {
-          const rule = able && inSight(e, player, SEEK_RANGE, SEEK_CONE);
+          const rule = able && inSight(e, prey, SEEK_RANGE, SEEK_CONE);
           if (s.phase !== 'idle' && !rule) resetSecondary(s);
           const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0);
           held = rule && (s.phase !== 'idle' || (free && s.charges > 0)) && !(ready && free);
         } else if (s.id === 'emp') {
-          if (kit.empWind > 0 && !able) kit.empWind = 0; // stunned, or the player unseen: called off, its charge kept
+          if (kit.empWind > 0 && !able) kit.empWind = 0; // stunned, or the prey unseen: called off, its charge kept
           if (kit.empWind > 0) held = (kit.empWind -= dt) <= 0;
-          else if (free && s.charges > 0 && !(e.stun > 0) && !e.friendly && missileOn(e, () => s.stats.radius) && !(player.alive && shipGap(player, e.flight.position, 0) <= s.stats.radius)) {
-            held = answered = true; // your missile inside its reach, and you outside it: a pulse at once wipes it
+          else if (free && s.charges > 0 && !(e.stun > 0) && !e.friendly && missileOn(e, () => s.stats.radius) && !(prey?.alive && shipGap(prey, e.flight.position, 0) <= s.stats.radius)) {
+            held = answered = true; // a missile of yours inside its reach, and its prey outside it: a pulse at once wipes it
           } else {
-            kit.empNear = able && shipGap(player, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
+            kit.empNear = able && shipGap(prey, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
             if (kit.empNear >= EMP_DWELL && free && s.charges > 0) {
               kit.empNear = 0;
               kit.empWind = EMP_WIND;
@@ -5001,12 +5015,13 @@ export function createSim({
               emit({ type: 'empWind', id: e.id, radius: s.stats.radius, wind: EMP_WIND });
             }
           }
-        } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, player, FLAK_RANGE, FLAK_CONE);
-        else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, player, MINE_BEHIND, 90, true);
+        } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, prey, FLAK_RANGE, FLAK_CONE);
+        else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, prey, MINE_BEHIND, 90, true);
         const before = s.phase;
-        const shot = stepSecondary(s, { held, target: player, candidates: kitTarget, slow: sim.ship.lockSlow }, dt);
-        if (before === 'idle' && (s.phase === 'locking' || s.phase === 'painting')) emit({ type: 'lockWarn', id: e.id });
-        if (s.phase !== 'idle' && sim.lockingPlayer.at(-1) !== e) sim.lockingPlayer.push(e);
+        _kitPrey[0] = prey;
+        const shot = stepSecondary(s, { held, target: onYou ? player : prey, candidates: onYou ? kitTarget : _kitPrey, slow: onYou ? sim.ship.lockSlow : 1 }, dt);
+        if (onYou && before === 'idle' && (s.phase === 'locking' || s.phase === 'painting')) emit({ type: 'lockWarn', id: e.id });
+        if (onYou && s.phase !== 'idle' && sim.lockingPlayer.at(-1) !== e) sim.lockingPlayer.push(e);
         if (shot && fireSecondary(e, s.stats, shot)) {
           spendCharge(s);
           if (s.id !== 'emp' || answered) kitFired(e); // a wound-up EMP's gap ran from its wind-up

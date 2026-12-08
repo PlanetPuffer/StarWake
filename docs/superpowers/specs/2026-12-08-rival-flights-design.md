@@ -124,6 +124,12 @@ being like a squad."
   dodging alone about doubles the time to kill.
 - **Consumables**: what kitted enemies already use, used as a player would: flares against a homing missile, a repair
   at half hull, overdrive. No new consumable AI; a rival does not carry beacons, decoys or the rest.
+- **Their kit at what they fight** *(Owner, 2026-12-08: "Rivals missiles and secondaries should be able to fight the
+  wingmen")*: a rival's secondaries and module turn on whatever they fight, you or a wingman or a mate alike, by the same
+  rules and scaling as an elite's at you (a seeker or swarm locks it within its reach and cone, flak bursts by it, mines
+  are sown across its path, an EMP reaches it). Only a lock on you warns you. Rivals only: an ordinary elite's and an
+  ace's kit stay on you (the bounty ace's own build decides its). A wingman or mate carrying flares throws them at a
+  rival's seeker homing on them, as you do (the wing's flares already answered any homing missile on them).
 - **What it is in the sim**: an enemy of a new role, `rival`. Its speed, turn and boost come from its ship's `SHIPS`
   row, as a wingman's do (`wingShip`); it is steered by the hunting mind a turned wingman already flies with
   (`wing.js turnedThink`, "you first" among its quarry), made to serve an enemy; its points and wave weight are the
@@ -165,10 +171,12 @@ three runs and returns in a new ship, the dead are replaced at once by a rookie 
   tier rise as now, so a rival who keeps surviving you becomes a veteran in a better-kitted ship.
 - Recovery stays counted in runs, as your squadron's is, one to three for either side.
 - **A rival shot down counts for more in the war** *(Owner, 2026-12-08: a rival shot down counts for more in the war;
-  the terms are rulings)*: each rival you shoot down moves the line `MOVES.rivalDowned` (11, at the run's weight: just under a fleet battle won, still the largest move) for
-  your side. Rivals are rare and hard now, so each one downed matters; it speeds the war for a pilot who wins duels and
-  does nothing for one who does not. The owner asked first for "out for longer" (a rival you shot down recovering for
-  more runs): it moved the war too little (see §8) and is not built. See §8 for the measured grid.
+  the terms are rulings)*: each rival you shoot down moves the line `MOVES.rivalDowned` for your side, and if they live
+  they are out longer than one to three runs (`pilots.js RIVAL_RECOVERY`, five to seven). Rivals are rare and hard now,
+  so each one downed matters; it speeds the war for a pilot who wins duels and does nothing for one who does not.
+  - *(Owner, 2026-12-08, on PR #239)* "I feel the rival kill is too big of a deal, fleet battle 12 is good, rival kill
+    make it 6": `MOVES.rivalDowned` is 6, a fleet battle stays 12. With the push halved the longer recovery comes back
+    in, and `PILOT_PUSH` and `RECKONING` move the least that holds the war's pace (§8, the Built section's grid).
 
 ## 6. The size of the fight *(Owner: "Adjust the size of the fight accordingly")*
 
@@ -278,7 +286,9 @@ What was built:
   kit fires on it); dodging `wing.js dodgeControls` (`DODGE`, `DODGE_STYLE`). `POINTS.rival` = 165 (× ELITE_POINTS:
   what a named pilot paid on the mean over the roles they flew). The nameplate names their ship. The war's Pilots
   dossier shows the tier and player ship, and the rival kit.
-- **The war**: `MOVES.rivalDowned` = 11 a rival you shoot down (just under a fleet battle's 12, which stays the largest move); `PILOT_PUSH` 3 → 2.5; `RECKONING` 0.1 → 0.14.
+- **The war**: `MOVES.rivalDowned` = 6 a rival you shoot down (the owner's on PR #239; 11 as first opened), a rival you
+  shoot down out 5 to 7 runs if they live (`RIVAL_RECOVERY`), `PILOT_PUSH` 3 → 2.5, `RECKONING` 0.1 → 0.11.
+- **A rival's kit at what they fight** (the owner's on PR #239): `world.js kitPreyOf`, rivals only.
 
 Measured (tests/rivals.test.js; one rival against the reference pilot at full upgrades on a maxed rail driver, weaving,
 the aim assist on the lead; 48 seeds of ship, kit and habit; every trait at the tier's mean on a fresh cast: rookie 0.45,
@@ -314,9 +324,29 @@ and least): main before the flights 9.57 / 28 / 6.02 and 4. With flights and not
 | 2.5 | 0.14 | 12 | – | 9.43 | 28 | 6.32 / 4 |
 | **2.5** | **0.14** | **11** | – | **9.64** | **28** | **6.40 / 4** |
 
-Built: the last row, one new term (11, not 12, so a fleet battle stays the largest move of all, as the fleet battles
-design has it). With PR 3's +0.2 to a rival's survival modelled the 12 row gave 9.42 / 28 / 6.33 and 4, no change:
-rivals are rare, so their survival barely moves the war; the headroom under 10 runs is about a third of a run.
+PR #239 opened on the last row (11). The owner then ruled the push to 6 (2026-12-08); with it, tried:
+
+| rivalDowned | Recovery (you shot them down) | PILOT_PUSH | RECKONING | Ordinary | Weak lost | Bought mean / least | Fails |
+|---|---|---|---|---|---|---|---|
+| 6 | 1–3 | 2.5 | 0.14 | 10.94 | 28 | 6.80 / 4 | ordinary |
+| 6 | 3–5 | 2.5 | 0.14 | 10.68 | 28 | 6.67 / 4 | ordinary |
+| 6 | 4–6 | 2.5 | 0.14 | 10.43 | 28 | 6.68 / 4 | ordinary |
+| 6 | 3–5 | 3 | 0.1 | 10.02 | 24 | 6.07 / 3 | ordinary, bought least |
+| 6 | 3–5 | 2.5 | 0.12 | 10.15 | 23 | 6.53 / 4 | ordinary |
+| 6 | 4–6 | 2.5 | 0.12 | 10.01 | 23 | 6.52 / 4 | ordinary |
+| 6 | 4–6 | 2.7 | 0.12 | 10.09 | 25 | 6.42 / 4 | ordinary |
+| 6 | 4–6 | 2.5 | 0.11 | 9.90 | 19 | 6.48 / 4 | holds |
+| 6 | 4–6 | 2.5 | 0.1 | 9.78 | 16 | 6.39 / 4 | holds, weak thin |
+| 6 | 4–6 | 3 | 0.1 | 9.80 | 23 | 6.07 / 3 | bought least |
+| 6 | 4–6 | 2.7 | 0.1 | 9.70 | 19 | 6.23 / 3 | bought least |
+| 6 | 5–7 | 2.5 | 0.12 | 9.92 | 23 | 6.47 / 4 | holds |
+| 6 | 5–7 | 3 | 0.1 | 9.59 | 22 | 6.05 / 3 | bought least |
+| 6 | 5–7 | 2.7 | 0.1 | 9.58 | 18 | 6.22 / 3 | bought least |
+| 6 | 5–7 | 2.5 | 0.1 | 9.61 | 16 | 6.35 / 4 | holds, weak thin |
+| **6** | **5–7** | **2.5** | **0.11** | **9.77** | **19** | **6.43 / 4** | **holds (built)** |
+
+Built: the last row. With PR 3's +0.2 to a rival's survival modelled on it: 9.76 / 19 / 6.39 and 4, no change. The
+headroom under 10 runs is about a quarter of a run.
 
 Rulings:
 
@@ -334,6 +364,6 @@ Rulings:
 - A stun limps a rival; a fused one flies erratically, its mind at the fusion's pace, as any fusion.
 - "Under fire" is a hit by a shot (yours, your wing's, any ship's), not a rock's or the heat's; most dodges start on a
   hit, since the reference pilot rarely holds a rival lined up long enough for the lined-up trigger alone.
-- A rival's kit secondaries fire at you, as every enemy kit's do (`stepEnemyKits`); their guns fire only on what they
-  fight.
+- A rival's kit (secondaries and module) turns on what they fight (`kitPreyOf`), you or a ship of your side; only a
+  lock on you warns, and your ship's lock slow slows only a lock on you.
 - `kits.js TIER_RANK` stays unexported: `gunsAtTier` (exported) is all a rival's kit needs.
