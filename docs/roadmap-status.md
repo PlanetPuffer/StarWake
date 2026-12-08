@@ -191,6 +191,25 @@ since the queue was set: boss odds PRs 1 and 2 (#225, #228), bosses off the curs
 (#221, #223, #230), quieter jets (#218), new primaries PR 1 (#229), the screenshot tool (#227), and the specs for the
 new primaries (#224), the city look (#222) and the side ships (#226).
 
+Merged on 2026-12-08, from the owner's play: the mid-run dock crash (#232: the bay's Loadout and the pause screen's
+Loadout and Encounters threw since #197), no assisted runs (#233: the owner tests ranks and perks with the debug keys,
+so a run that used them earns as any other), and the bay clock (#234: a landing lasts 30 seconds, then the bay launches
+you; this reverses the landing spec's "nothing limits how long you stay").
+
+Added by the owner on 2026-12-08, placed first by the coordinating session because they are the owner's current
+focus (the owner may reorder them):
+
+- **Rival flights** (`2026-12-08-rival-flights-design.md`; the owner approved the spec on 2026-12-08): the enemy's
+  named pilots fly player ships with a player's kit and arrive as a flight of 1 to 5, at random in ordinary sectors
+  (1 in 15 at sector 1, rising to 30%), the wave not shrunk, with a band of its own. Three full PRs, one at a time.
+- **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
+  raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
+  that rises with the sector (fixed at level 3 today) and a bounty to match. Needs a small spec, then a small build on
+  Opus (it touches balance).
+- **Squadron sectors down to 30%** (the owner: "We need to tune it down a bit. Like 30%"; today about 42% a sector
+  from sector 3, up to 52% at either end of the war line, because `SECTOR_MIX.squadron` 0.3 is lifted by 1.4). A small
+  tuning build on Opus (it moves `tests/squadbands.js`); no band is loosened.
+
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). Keep every required target killable: a boss-less planet sector now ends only when its targets are down.
 2. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
