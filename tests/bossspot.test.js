@@ -53,8 +53,13 @@ test('the same seed brings the boss to the same spot, and it still announces its
 
 test('with no room in the cone, the old fallbacks still find a spot', () => {
   const sim = arena({}, {}, 3);
-  sim.player.flight.position.set(sim.plan.arena - 100, 0, 0); // standing at the boundary: the cone has no room inside it
+  const f = sim.player.flight;
+  f.position.set(sim.plan.arena - 50, 0, 0);
+  f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // nose along +x, out through the boundary
+  assert.ok(forwardOf(f.quaternion, new Vector3()).x > 0.99);
   const boss = sim.spawnBoss();
   assert.ok(boss, 'a boss still arrives');
-  assert.ok(boss.flight.position.length() < sim.player.flight.position.length(), 'toward the centre');
+  const off = boss.flight.position.clone().sub(f.position);
+  assert.ok(boss.flight.position.length() < sim.plan.arena - 300, 'inside the boundary');
+  assert.ok(off.x < 0, 'behind the nose, where the cone had no room');
 });
