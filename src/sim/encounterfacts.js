@@ -8,6 +8,7 @@ import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
+import { CONVOY_FROM } from '../gen/convoys.js';
 import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
@@ -191,6 +192,18 @@ const ENTRIES = {
     name: 'Hatching sac', description: 'A clutch of swollen egg sacs on an alien world, standing where a hive would. It sends spores at you while you are within reach.',
     tip: 'Kinetic weapons tear it. Its crown swells before each spore: thin them out or keep moving.',
   },
+  truck: {
+    name: 'Armoured truck', description: 'One of a convoy on a planet surface: a short column of trucks driving a road from one site to shelter by another, slowing on its slopes and bends. Each truck is one of the targets you are sent down for, and the last carries a flak gun on its back. A truck that reaches the shelter has escaped: it is off your targets, and pays nothing.',
+    tip: 'Its road is drawn on the ground: follow it to cut the column off before the shelter. Explosives crack armour.',
+  },
+  railcar: {
+    name: 'Armoured rail car', description: "A train's car, on a rail laid along a city's avenues or across a desert, driving to shelter at the line's end. Each car is one of the targets you are sent down for, and the last carries a flak gun on its roof. A car that reaches the shelter has escaped: it is off your targets, and pays nothing.",
+    tip: 'Follow the rail to catch the train before its shelter. Explosives crack armour.',
+  },
+  crawler: {
+    name: 'Crawling sac', description: 'One of a migrating brood on an alien world: a slow line of crawling sacs following a root-vein trail to a burrow by a new nest. Each sac is one of the targets you are sent down for, and a spitter rides the last. A sac that reaches the burrow has escaped: it is off your targets, and pays nothing.',
+    tip: 'The trail glows on the ground: follow it to the line before the burrow. Kinetic weapons tear it.',
+  },
   tank: {
     name: 'Fuel tank', description: 'Stands in a row with others. It goes up when shot, and its blast sets off the next.',
     tip: 'Hit one end of a row and let the chain do the rest, from a distance: the blast hurts you too.',
@@ -321,6 +334,13 @@ function placesFrom(list) {
 
 const planetSectors = (test) => sectorsWhere((s) => s >= PLANET_FROM && test(s));
 
+/** Where a convoy's vehicles drive (see gen/convoys.js): about one surface in three has a convoy. */
+const CONVOY_PLACES = {
+  truck: { text: 'Convoys on rocky, icy, desert and lava worlds, about one surface in three' },
+  railcar: { text: "A city's train, about one city in three, and half of a desert's convoys" },
+  crawler: { text: 'Migrating broods on alien worlds, about one surface in three', from: BLOOM_MET_FROM },
+};
+
 /**
  * Where a ground role or structure stands: as a surface's target (targetKinds; where creatures live, if only there),
  * on guard at the sites (GUARD_FROM), and in the sites' layouts; a biome's own creature (GROUND_CREATURES) where the role
@@ -341,6 +361,9 @@ function groundPlaces(id) {
   }
   if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
   if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
+  if (id === 'flak') list.push({ from: Math.max(PLANET_FROM, CONVOY_FROM), text: 'Convoys on planet surfaces, riding the last vehicle' });
+  const convoy = CONVOY_PLACES[id];
+  if (convoy) list.push({ from: Math.max(PLANET_FROM, CONVOY_FROM, convoy.from ?? 0), text: convoy.text });
   // The layouts it stands in (one line naming them all), and the nests: those same shapes dressed on living ground.
   const kindsOf = (l) => [...l.groups.map(([kind]) => kind), ...(l.walls ? ['wall'] : [])];
   const layouts = Object.values(LAYOUTS).filter((l) => kindsOf(l).includes(id)).map((l, k) => (k ? l.name.toLowerCase() : l.name));

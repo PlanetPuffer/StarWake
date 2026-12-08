@@ -86,13 +86,15 @@ const unlocked = (sector) => Object.keys(GUARD_FROM).filter((role) => sector >= 
  * pad `{ x, z, radius, rim, level }` for createTerrain, `stand` the target's (see planStand; the sim stands it on the
  * levelled ground, the target on its top) and a generator's guard `{ role, x, z }` or null. Fewer when the arena has no
  * room for more. The stands are drawn from their own stream, so the districts stand where they would without them.
+ * `count` (districtCount's, unless a convoy takes one district's place: see gen/convoys.js) is how many it plans; the
+ * first of them stand where they would among more.
  */
-export function planDistricts(terrain, seed, { sector, start }) {
+export function planDistricts(terrain, seed, { sector, start, count = districtCount(sector) }) {
   const r = createRng(seed).fork('districts'), s = createRng(seed).fork('district stands');
   const out = [];
   const roles = unlocked(sector);
   const pad = (x, z, size) => ({ x, z, ...size, level: terrain.heightAt(x, z) });
-  for (let n = districtCount(sector), t = 0; out.length < n && t < TRIES * n; t++) {
+  for (let n = count, t = 0; out.length < n && t < TRIES * n; t++) {
     const dome = r.range(...DOME_RADIUS), x = r.range(-(ARENA - dome), ARENA - dome), z = r.range(-(ARENA - dome), ARENA - dome);
     const a = r.range(0, Math.PI * 2), d = dome + r.range(...GENERATOR);
     const gx = x + Math.cos(a) * d, gz = z + Math.sin(a) * d;
@@ -138,3 +140,21 @@ function placeRelays(districts, n, sector, pad) {
     d.relays.push({ x, z, stand, edge, pad: pad(x, z, GENERATOR_PAD) });
   }
 }
+
+const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
+const PLAZA = 60;              // …and this far from a generator (which, with the dome's clearing, keeps them off its line too)…
+const ROOF_CLEAR = 12;         // …and this past a rooftop relay's roof, and LINE_CLEAR from its line along the street
+const LINE_CLEAR = 10;
+/**
+ * What a city's district keeps clear of its buildings (and its landmark): its dome, its generator's plaza, and each
+ * rooftop relay's roof (the relay's stand stands there instead) and its line, from the roof's edge to the dome.
+ */
+export const districtClear = (d) => [
+  { x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA },
+  ...d.relays.flatMap((relay) => {
+    const to = { x: d.x + (relay.edge.x - d.x) * (d.dome / Math.hypot(relay.edge.x - d.x, relay.edge.z - d.z)), z: d.z + (relay.edge.z - d.z) * (d.dome / Math.hypot(relay.edge.x - d.x, relay.edge.z - d.z)) };
+    const n = Math.max(1, Math.ceil(Math.hypot(to.x - relay.edge.x, to.z - relay.edge.z) / LINE_CLEAR));
+    return [{ x: relay.x, z: relay.z, r: relay.stand.reach + ROOF_CLEAR },
+      ...Array.from({ length: n + 1 }, (_, i) => ({ x: relay.edge.x + ((to.x - relay.edge.x) * i) / n, z: relay.edge.z + ((to.z - relay.edge.z) * i) / n, r: LINE_CLEAR }))];
+  }),
+];

@@ -1250,6 +1250,8 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
+/** A convoy's first vehicle in its shelter (said once a surface): a brood's on an alien world, a convoy's anywhere else. */
+export const escapedText = (kind) => (kind === 'brood' ? 'BROOD ESCAPED' : 'CONVOY ESCAPED');
 export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
 /** The first time you hit a shield dome in a run: the two ways through it (its generator's marker blinks with it). */
 export const SHIELDED_TEXT = 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE';

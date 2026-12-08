@@ -51,6 +51,7 @@ export const BUZZ_CONTACT = Object.freeze({ damage: 6, shove: 20, rest: 0.3 });
 // The flak gun and the hive, and the alien world's creatures that stand in their places with their numbers: a rooted
 // spitter where a flak gun would stand, a hatching sac (`eggsac`) where a hive would (see gen/sites.js GROUND_CREATURES).
 const FLAK_STATS = { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS };
+const CONVOY_STATS = { class: 'armoured', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS };
 const HIVE_STATS = { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, sends: 'spore', flight: FLIGHT_DEFAULTS };
 export const AIM_TIME = 1.6;   // a sniper aims this long before it fires…
 const LOCK_TIME = 0.35;        // …the last of it locked: the aim stops following the player
@@ -341,6 +342,11 @@ export const ROLE_STATS = {
   mortar: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
+  // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, and the alien world's crawling sac.
+  // The world drives each along its road (see sim/convoys.js); none fires (a flak gun rides the last).
+  truck: CONVOY_STATS,
+  railcar: CONVOY_STATS,
+  crawler: { ...CONVOY_STATS, class: 'creature', creature: true },
   // A hive `sends` its spores at you while it stands (see the world's brood act).
   hive: HIVE_STATS,
   eggsac: HIVE_STATS,
@@ -2763,6 +2769,7 @@ const BEHAVIOURS = {
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
+  truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);
     return HOLD;

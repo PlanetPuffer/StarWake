@@ -272,8 +272,11 @@ test('ground with room for one site holds only the targets one site can: three, 
 // ---- Structures in the sim ----
 
 test('in a run, every required target stands at its site and counts, and the optional guards around them do not', () => {
-  for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
+  // Surfaces with no convoy (whose vehicles take three of the roles' places: see convoysim.test.js); lava 4 and desert 5
+  // were these surfaces' seeds before the convoys came, and both now have one.
+  for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 6], ['desert', 6]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
+    assert.equal(sim.convoy, null, where);
     const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay);
     assert.equal(sim.sites.length, 3, where);
     assert.equal(required.length, 6, where);

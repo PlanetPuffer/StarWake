@@ -16,18 +16,18 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 51, in seven sections, each once', () => {
+test('the encounters are 54, in seven sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 51);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 51);
+  assert.equal(ENCOUNTER_IDS.length, 54);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 54);
   assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
   assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion']);
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
   assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
-  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'spitter', 'eggsac', 'tank', 'pod', 'mast', 'silo']);
+  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'spitter', 'eggsac', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });
@@ -265,7 +265,8 @@ test('where they are found', () => {
 
 test('a Found line names its first sector once, up front, and a later place its own', () => {
   const line = (id) => foundLine(encounterFacts(id));
-  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard from sector 4');
+  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard from sector 4 · Convoys on planet surfaces, riding the last vehicle from sector 5');
+  assert.equal(line('truck'), 'From sector 5: Convoys on rocky, icy, desert and lava worlds, about one surface in three');
   assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard');
   assert.equal(line('dart'), 'Every environment · Elites from sector 4');
   for (const id of ENCOUNTER_IDS) {

@@ -236,6 +236,60 @@ const KILL_A_RELAY = `(() => {
   return 'relay ' + id + (e.alive ? ' FAIL: still standing' : ' down') + ', ' + dome.sources.filter((s) => !s.lost).length + ' left';
 })()`;
 
+/**
+ * Sector `from` on up to 40 seeds of its own, each seed's surfaces (L through its biomes) until one has a convoy (`biome`
+ * its biome, or any but `not`): the same seed finds the same one.
+ */
+const FIND_CONVOY = (from, { biome = null, not = null } = {}) => `(() => {
+  const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
+  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'};
+  const seen = [];
+  for (let n = ${from}; n < ${from} + 40; n++) {
+    starwake.jumpToSector(${from}, { sectorSeed: n * 7919 }); // a seed of its own each time round
+    for (let k = 0; k < 8; k++) {
+      L();
+      if (fits()) return starwake.sim.convoy.plan.kind + ' on ' + starwake.sim.terrain.plan.biome + ' at sector ${from}, try ' + n;
+      seen.push((starwake.sim.terrain?.plan.biome ?? 'space') + (starwake.sim.convoy ? '+' : ''));
+    }
+  }
+  return 'FAIL: no convoy in 40 seeds: ' + seen.slice(0, 40).join(' ');
+})()`;
+
+/** Look at the convoy's lead vehicle still on its road from `back` behind it and `up` over it, the column ahead. */
+const LOOK_AT_COLUMN = (back, up) => `(() => {
+  const c = starwake.sim.convoy, e = c.ships.find((s) => s.alive);
+  if (!e) return 'FAIL: no vehicle on the road';
+  const p = e.flight.position, v = e.flight.velocity.clone().setY(0).normalize();
+  const at = { x: p.x - v.x * 25, y: p.y, z: p.z - v.z * 25 };
+  const eye = { x: p.x - v.x * ${back} + v.z * 20, y: p.y + ${up}, z: p.z - v.z * ${back} - v.x * 20 };
+  return c.plan.kind + ': ' + ${LOOK('eye', 'at')};
+})()`;
+
+/** Look along the convoy's road at its `pick` (a page expression over `c`, the convoy, giving { x, z, dx, dz }), from `far` off and `up` over. */
+const LOOK_ALONG_ROAD = (pick, far, up) => `(() => {
+  const c = starwake.sim.convoy, sim = starwake.sim, q = ${pick};
+  if (!q) return 'none here';
+  const y = q.y ?? sim.terrain.surfaceAt(q.x, q.z), at = { x: q.x, y, z: q.z };
+  const eye = { x: q.x - q.dx * ${far} + q.dz * ${far} * 0.4, y: y + ${up}, z: q.z - q.dz * ${far} - q.dx * ${far} * 0.4 };
+  return ${LOOK('eye', 'at')};
+})()`;
+/** The convoy's shelter's door, and the way in. */
+const SHELTER_DOOR = `(() => { const s = c.plan.shelter; return { x: s.door.x, z: s.door.z, dx: Math.cos(s.yaw), dz: Math.sin(s.yaw) }; })()`;
+/** The middle of the convoy's first bridge, and the road's way there; null with none. */
+const FIRST_BRIDGE = `(() => {
+  const pts = c.plan.points, i = pts.findIndex((p) => p.y !== undefined);
+  if (i < 0) return null;
+  let j = i; while (pts[j + 1]?.y !== undefined) j++;
+  const m = Math.floor((i + j) / 2), a = pts[m], b = pts[m + 1] ?? a, d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: a.x, z: a.z, y: a.y, dx: (b.x - a.x) / d, dz: (b.z - a.z) / d };
+})()`;
+const CONVOY_SHOTS = [
+  { settle: 6 },
+  { call: LOOK_AT_COLUMN(70, 35) }, { shot: 'column' },
+  { call: LOOK_AT_COLUMN(160, 140) }, { shot: 'road' },
+  { call: LOOK_ALONG_ROAD(SHELTER_DOOR, 120, 60) }, { shot: 'shelter' },
+];
+
 /** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
 const SURFACE = (biome, test = 'true') => [
   { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === '${biome}' && ((sim) => ${test})(starwake.sim)`, max: 14 },
@@ -342,6 +396,19 @@ export const SCENARIOS = {
         { settle: 1 },
         ...[0, 1, 2].flatMap((i) => [{ call: LOOK_AT_SITE(`sites[${i}]`) }, { shot: `${biome}-${i}` }]),
       ]),
+    ],
+  },
+  convoy: {
+    describe: "a convoy (moving targets): trucks, a city's train and an alien brood, each driving its road (from behind, from over it), its shelter; a bridge (sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible,
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: 'alien' }) },
+      ...CONVOY_SHOTS.map((s) => (s.shot ? { shot: `alien-${s.shot}` } : s)),
+      { call: FIND_CONVOY(Math.max(sector, 9), { not: 'brood' }) },
+      ...CONVOY_SHOTS.map((s) => (s.shot ? { shot: `ground-${s.shot}` } : s)),
+      { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 90, 40) }, { shot: 'ground-bridge' },
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: 'city' }) },
+      ...CONVOY_SHOTS.map((s) => (s.shot ? { shot: `city-${s.shot}` } : s)),
     ],
   },
   network: {
