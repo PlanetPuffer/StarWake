@@ -169,7 +169,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
   let loadouts = null;   // every owned ship's loadout (the saved ones between runs, the run's mid-run); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
-  let run = null;  // mid-run, what the run has destroyed so far ({ defeated, elites, sideDefeats }), banked only when it ends
+  let run = null;  // mid-run, the run so far (run.js runSoFar: { defeated, elites, sideDefeats, battlesWon }), banked only when it ends
   let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
