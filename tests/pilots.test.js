@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HABITS, NAMES, ROSTER_SIZE, TIER_XP, TRAIT_IDS, fullName, habitsFor, kitOf, rivalKit, TIER_LEVEL, makePilot, mergePilot, mergeRoster,
-  newRoster, pilotFlying, tierOf, traitsOf,
+  newRoster, pilotFlying, tierOf, traitsOf, RECOVERY_MAX,
 } from '../src/sim/pilots.js';
 import { KITS } from '../src/sim/kits.js';
 import { ACE_NAMES } from '../src/sim/world.js';
@@ -142,7 +142,7 @@ test('a saved pilot is repaired field by field; one with no id, name or kit role
   assert.equal(broken.traits.accuracy, 1);
   assert.ok(broken.traits.aggression >= 0 && broken.traits.aggression <= 1);
   assert.equal(broken.xp, 0);
-  assert.equal(broken.out, 3);
+  assert.equal(broken.out, RECOVERY_MAX); // the most a pilot is out: a rival you shot down (RIVAL_RECOVERY)
   assert.equal(broken.seed, p.seed);
   assert.equal(mergePilot({ ...p, seed: -1 }, 'compact').seed, mergePilot({ ...p, seed: 'x' }, 'compact').seed, 'a lost seed comes from the id');
   assert.ok(habitsFor(p.role).includes(broken.habit));

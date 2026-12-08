@@ -7,7 +7,7 @@ import {
   CARRY_VETERANS, MOVES, PILOT_PUSH, TIER_PUSH,
   bankWar, castFor, mergeWar, newWar, nextCampaign, pilotReasons,
 } from '../src/sim/campaign.js';
-import { RECKONING, ROSTER_SIZE, TIER_XP, fullName, tierOf } from '../src/sim/pilots.js';
+import { RECKONING, RECOVERY, RIVAL_RECOVERY, ROSTER_SIZE, TIER_XP, fullName, tierOf } from '../src/sim/pilots.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 
@@ -71,7 +71,7 @@ test("the cast a run meets: the rival's pilots not recovering, each at their tie
   assert.equal(castFor(w.campaign, 'compact')[0].rival, true, 'one who downed you is your rival');
 });
 
-test('a rival you downed is out one to three runs if they live, or gone and replaced by a fresh rookie at once', () => {
+test('a rival you downed is out RIVAL_RECOVERY runs if they live (the owner, 2026-12-08), or gone and replaced by a fresh rookie at once', () => {
   let lived = 0, died = 0;
   for (let seed = 0; seed < 60; seed++) {
     const w = war(seed);
@@ -82,7 +82,7 @@ test('a rival you downed is out one to three runs if they live, or gone and repl
     const after = r.find((q) => q.id === p.id);
     if (after) {
       lived++;
-      assert.ok(after.out >= 1 && after.out <= 3, `out ${after.out}`);
+      assert.ok(after.out >= RIVAL_RECOVERY[0] && after.out <= RIVAL_RECOVERY[1], `out ${after.out}`);
       assert.equal(after.record.downed, 1);
       assert.equal(after.record.you.downed, 1);
     } else {
@@ -94,6 +94,19 @@ test('a rival you downed is out one to three runs if they live, or gone and repl
     }
   }
   assert.ok(lived > 0 && died > 0, `${lived} lived, ${died} died`);
+});
+
+test('a rival downed by anyone else is out the ordinary RECOVERY runs if they live', () => {
+  let lived = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const w = war(seed), p = rival(w)[3];
+    const after = rival(bankWar(w, run('compact', { seed }), NO_TALLY, { [p.id]: { downed: { how: 'burned', by: 'other' }, killedYou: false, kills: 0 } }).war).find((q) => q.id === p.id);
+    if (!after) continue;
+    lived++;
+    assert.ok(after.out >= RECOVERY[0] && after.out <= RECOVERY[1], `out ${after.out}`);
+  }
+  assert.ok(lived > 0);
+  assert.ok(RIVAL_RECOVERY[0] > RECOVERY[1], 'out for longer, every time');
 });
 
 test('nerve and how they died weigh the roll: a ship that burns spares its pilot more often than one that breaks up', () => {

@@ -264,8 +264,15 @@ const whole = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Ma
 /** The longest a saved given name, family name or callsign may be. */
 export const NAME_MAX = 40;
 const named = (s) => typeof s === 'string' && s.length > 0 && s.length <= NAME_MAX;
+/** A downed pilot who lives is out this many runs recovering (drawn evenly), then returns in a new ship (see settlePilots)… */
+export const RECOVERY = Object.freeze([1, 3]);
+/**
+ * …but a rival you shot down, this many (the rival flights design, §5: the owner's of 2026-12-08, a rival shot down
+ * counts for more in the war, with campaign.js MOVES.rivalDowned). Measured in tests/warpace.test.js.
+ */
+export const RIVAL_RECOVERY = Object.freeze([5, 7]);
 /** The most runs a downed pilot is out recovering (see campaign.js). */
-export const RECOVERY_MAX = 3;
+export const RECOVERY_MAX = Math.max(RECOVERY[1], RIVAL_RECOVERY[1]);
 
 /**
  * A saved pilot of `side`, repaired field by field, or null with no id, no name or callsign, or no kit role: its seed
@@ -321,17 +328,16 @@ export const KILL_XP = 1;
 export const YOU_XP = 2;
 /**
  * A downed pilot lives on these odds by how their ship was lost (one that burns, or one that breaks up at once), and
- * SURVIVE_NERVE more at a nerve of 1. A survivor is out RECOVERY runs (drawn evenly), then returns in a new ship.
+ * SURVIVE_NERVE more at a nerve of 1. A survivor is out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down).
  */
 export const SURVIVE = Object.freeze({ burned: 0.6, brokeUp: 0.25 });
 export const SURVIVE_NERVE = 0.35;
-export const RECOVERY = Object.freeze([1, RECOVERY_MAX]);
 /**
  * Your side's pilots fight elsewhere on the front: each one flying is downed with these odds a banked run. The rival's
  * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH
  * and campaign.js MOVES.rivalDowned; 0.1 before the rival flights).
  */
-export const RECKONING = 0.14;
+export const RECKONING = 0.11;
 
 /**
  * What a run has met (`{ [id]: { downed, killedYou, kills } }`, see settlePilots) with a sector's or leg's log `log`
@@ -383,11 +389,11 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       if (p.out > 0) p.out--;
       else flew.add(p.id);
     }
-    const lose = (p, how) => {
+    const lose = (p, how, byYou = false) => {
       p.record.downed++;
       const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you
       if (lives(rng, how, traitsOf(p), u.seat)) {
-        p.out = Math.max(1, rng.int(...RECOVERY) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
+        p.out = Math.max(1, rng.int(...(s === rival && byYou ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;
       }
@@ -405,7 +411,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         p.record.you.kills += m.killedYou ? 1 : 0;
         p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0);
         if (m.downed?.by === 'you') p.record.you.downed++;
-        if (m.downed) lose(p, m.downed.how);
+        if (m.downed) lose(p, m.downed.how, m.downed.by === 'you');
         else p.xp += MET_XP;
       } else if (s === side && flew.has(p.id) && !mate && rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
     }

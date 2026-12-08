@@ -48,7 +48,7 @@ export const LINE_END = 100;
 export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
   capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
-  rivalDowned: 11,
+  rivalDowned: 6,
 });
 /** The rivals of `met` (a run's, see pilots.js settlePilots) you shot down: the `rivalDowned` a run banks. */
 const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you').length;
