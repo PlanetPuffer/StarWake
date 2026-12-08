@@ -279,7 +279,7 @@ test('in a run, every required target stands at its site and counts, and the opt
     const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay);
     assert.equal(sim.sites.length, 3, where);
     assert.equal(required.length, 6, where);
-    assert.deepEqual(sim.objective, { total: 6, left: 6, done: false }, where);
+    assert.deepEqual(sim.objective, { total: 6, left: 6, done: false, escaped: 0, bonus: 0, deduction: 0 }, where);
     for (const t of sim.sites.flatMap((s) => s.targets)) {
       assert.ok(required.some((e) => e.role === t.role && flatDist(e.flight.position, t) < 1e-6), `${where}: no ${t.role} at its spot`);
     }

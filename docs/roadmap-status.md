@@ -252,10 +252,10 @@ New from the 2026-12-08 builds (none blocks the queue):
 - **Boss-less planet surfaces have no way out but their targets** (#228; `docs/backlog.md`). Every required target is
   tested killable (#230), and the convoys' moving ones too (ground sites PR 4: a vehicle not shot escapes and leaves the
   objective), so nothing traps you today. Add a valve (a gate after a long while), or keep it?
-- **Convoys as built** (ground sites PR 4, the spec's Built: PR 4): a rocky world finds a road for only about a third of
-  its convoy rolls (one surface in nine has a convoy), an ocean none; an escaped convoy still lets the surface pay its
-  full bonus; a pilot with perfect aim lets none escape (it pressures a held-up pilot). Raise rocky's, or the
-  pressure?
+- **Convoys as built** (ground sites PR 4, the spec's Built: PR 4). Decided 2026-12-08: rocky's rarer convoys (one
+  surface in nine) accepted; an escape costs its share of the surface bonus and the flawless bonus ("Escape cost
+  more"; the share is a ruling, the spec lists it); the vehicles painted in dark colours. Still open: a pilot with
+  perfect aim lets none escape (it pressures a held-up pilot). Raise the pressure?
 - **Two planet-flow rulings to confirm** (#228, the spec's Built section): a card whose twist is fought in space never
   goes straight down; straight down starts you facing along the planet's limb, not at it.
 - **Needle-gun elites against still targets** (#229 review; `docs/backlog.md`): an elite's darts land about ×2.5

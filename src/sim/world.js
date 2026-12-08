@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { RAIDER_FINISH, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { RAIDER_FINISH, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -1213,17 +1213,17 @@ export function createSim({
      * from its look, held there; with `objective` (the default) the surface's objective counts it. `required`, as a
      * surface's plan stands its required targets, it stands TARGET_GROW its role's size (a city's share in a city) and
      * is hit out to TARGET_HIT of what is drawn (its radius, which every hit test reads, past its plan's). On a `floor`
-     * (a district's stand's top) it stands upright at that height. Ground targets do not count toward MAX_ENEMIES.
-     * Null off a surface.
+     * (a district's stand's top) it stands upright at that height. `paint`, its palette in place of its look's (a
+     * convoy's, see placeConvoy). Ground targets do not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, floor = null } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, floor = null, paint = null } = {}) {
       if (!terrain) return null;
       const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
         .multiply(new Quaternion().setFromUnitVectors(UP, up));
       const grow = required ? TARGET_GROW[terrain.plan.biome === 'city' ? 'city' : 'ground'] : 1;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
-      const e = addEnemy(role, at, heading, look, { fenced: true, grow }); // a ground site fights only you
+      const e = addEnemy(role, at, heading, look, { fenced: true, grow, paint }); // a ground site fights only you
       if (required) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
@@ -1674,7 +1674,7 @@ export function createSim({
       m.flight.position.y += m.radius * MIMIC_BURIED;
       m.flight.velocity.set(0, 0, 0);
     }
-    sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
+    sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false, escaped: 0, bonus: 0, deduction: 0 } : null;
     const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null, ship.side).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
@@ -1746,8 +1746,10 @@ export function createSim({
   function placeConvoy(plan) {
     sim.clearings.push(...plan.clear);
     const spec = CONVOYS[plan.kind], looks = createRng(seed).fork('convoy looks'), [at] = plan.points;
-    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true }));
-    const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false });
+    // One paint for the column and its gun (see palettes.js convoyPaint); a brood keeps its flesh.
+    const paint = plan.kind === 'brood' ? null : convoyPaint(createRng(seed).fork('convoy paint'), raiders);
+    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint && { ...paint } }));
+    const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: paint && { ...paint } });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
     for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
     poseConvoy();
@@ -1808,7 +1810,8 @@ export function createSim({
 
   /**
    * A convoy's vehicle reaches its shelter: it is safe, gone from the field, and paying nothing, the objective one
-   * target fewer (finished only by the targets left, see objectiveDone). "CONVOY ESCAPED" is said for the first.
+   * target fewer (finished only by the targets left, see objectiveDone), its share of the surface bonus forfeit (`cost`)
+   * and the sector no longer flawless (the owner, 2026-12-08: "Escape cost more"). The first is said as the convoy's.
    */
   function escape(ship) {
     ship.alive = false;
@@ -1816,7 +1819,10 @@ export function createSim({
     emit({ type: 'despawn', id: ship.id });
     const o = sim.objective;
     o.left--;
-    emit({ type: 'vehicleEscaped', role: ship.role, kind: sim.convoy.plan.kind, first: !sim.convoy.said, left: o.left, total: o.total, pos: ship.flight.position.clone() });
+    o.escaped++;
+    sim.flawless = false;
+    const cost = Math.round((SURFACE_BONUS * sim.sector) / o.total);
+    emit({ type: 'vehicleEscaped', role: ship.role, kind: sim.convoy.plan.kind, first: !sim.convoy.said, left: o.left, total: o.total, cost, pos: ship.flight.position.clone() });
     sim.convoy.said = true;
     if (o.left === 0) objectiveDone();
   }
@@ -4189,12 +4195,17 @@ export function createSim({
     if (o.left === 0) objectiveDone();
   }
 
-  /** The surface's last target is down or escaped (see escape): the objective is done, and pays SURFACE_BONUS × the sector. */
+  /**
+   * The surface's last target is down or escaped (see escape): the objective is done, and pays SURFACE_BONUS × the
+   * sector less the share its escaped vehicles took (`deduction`: escaped ÷ its targets at the start, rounded).
+   */
   function objectiveDone() {
-    sim.objective.done = true;
-    const bonus = SURFACE_BONUS * sim.sector;
-    sim.score += bonus;
-    emit({ type: 'objectiveDone', bonus });
+    const o = sim.objective, whole = SURFACE_BONUS * sim.sector;
+    o.done = true;
+    o.deduction = Math.round((whole * o.escaped) / o.total);
+    o.bonus = whole - o.deduction;
+    sim.score += o.bonus;
+    emit({ type: 'objectiveDone', bonus: o.bonus, deduction: o.deduction });
   }
 
   /**
@@ -8342,7 +8353,7 @@ export function createSim({
    * (see findGateSpot), as a boss-less sector's final wave clears (see clearWave). There is no orbit to climb to.
    */
   function clearSurface() {
-    payClear(0, null, null, { surface: sim.objective ? SURFACE_BONUS * sim.sector : 0 }); // the bonus said again: the clear's line replaces the targets' (see targetDown)
+    payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
     deliver(supplyKind(), 'boss');
     openGate();
   }

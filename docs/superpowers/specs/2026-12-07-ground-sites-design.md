@@ -127,8 +127,11 @@ Semver: minor each.
 - Which biomes get which layouts.
 - Convoys from sector 5, about one surface in three; escaped vehicles pay nothing.
 - Convoys as built (see Built: PR 4): a rocky world finds a road for only about a third of its rolls (one surface in
-  nine), an ocean none; a convoy that escapes still lets the surface pay its full bonus; no perfect pilot lets one
-  escape (it pressures a held-up pilot); bridge decks are not solid.
+  nine), an ocean none *(Owner, 2026-12-08: accepted as it is)*; no perfect pilot lets one escape (it pressures a
+  held-up pilot); bridge decks are not solid.
+- **What an escape costs** *(Owner, 2026-12-08: "Escape cost more"; the amount is a ruling)*: each escaped vehicle
+  takes `1 ÷ the surface's required targets at the start` of its bonus (SURFACE_BONUS × the sector), rounded, so a
+  whole three-truck convoy on a six-target surface halves it; and a surface with any escape is not flawless.
 - The "SHIELDED · DESTROY ITS GENERATOR / OR BREAK IT WITH HEAVY FIRE" hint, once a run.
 - Breakable shields: a burst of 300 × the hull scaling, leaking 85 a second, down 10 s (see Built: PR 2).
 
@@ -430,6 +433,13 @@ PR #237, branch `ground-sites-4`. What was built, and every ruling (no countdown
   (the sites are planned with the rest, so on a convoy surface they stand differently: sites may move on any seed); in a
   city a train of **2 cars** (CITY_CARS) in place of one district (its target and its generator), the districts planned
   one fewer (`planDistricts`' new `count`, the first ones standing where they did).
+- **Paint** *(Owner, 2026-12-08: "They are dark, maybe add some other dark colors to it that isnt black or grey")*:
+  a column and its gun wear one paint (`palettes.js` `convoyPaint`, its own stream `convoy paint`), deep and dark but
+  clearly a colour (saturation at least 0.5, lightness 0.2–0.3), with a light trim and warm-white lamps: the holder
+  side's where it has one (the Compact's navy `#1d3a6e` with ivory, the Hegemony's oxblood `#5c1a20` with bronze),
+  else rust `#7a3417`, bottle green `#184e2a`, deep teal `#125560` or plum `#54184e`. A brood keeps its flesh (its
+  creature palettes, none near black). Materials are built once a vehicle as it spawns, as every ship's are (render/
+  ships.js `materialsFor`); nothing a frame.
 - **The vehicles** (roles `truck`, `railcar`, `crawler`; `sim/ai.js`, `gen/shipplan.js`): hull 180, no shield,
   armoured (the crawler a creature), 300 points each, sized 7–8.5 (rail car 8–9) and grown as every required target
   (1.6, 2 in a city), hit 1.15 times their look, a beacon on each. A truck is a hauler or a tanker; a rail car a box or
@@ -457,10 +467,17 @@ PR #237, branch `ground-sites-4`. What was built, and every ruling (no countdown
   4**, so the lead always moves. Each keeps its gap behind the one ahead (trucks 12, crawlers 10); a train's cars are
   coupled 3 apart, and a car whose car ahead is down drives on free. The road's heights and the ground's normals along
   it are taken once, so a vehicle's pose looks at no ground in the frame. The column sets off as the surface starts.
-- **Escape** (`world.js` `escape`): the vehicle is gone (`despawn`), pays nothing, and the objective is one fewer; the
-  first says "CONVOY ESCAPED" ("BROOD ESCAPED" on the alien world) unless it was the last target. *Ruling:* when the
-  last target left escapes, the objective is done and pays its bonus as when the last falls (the spec's "finished only
-  by the targets left"): a convoy costs its vehicles' points, not the bonus.
+- **Escape** (`world.js` `escape`): the vehicle is gone (`despawn`), pays nothing, and the objective is one fewer.
+  *(Owner, 2026-12-08: "Escape cost more"; the amount is a ruling.)* Each escape also takes its share of the surface
+  bonus, `escaped ÷ the surface's required targets at the start` (the objective's `total`), deducted at the one place
+  the bonus is paid (`objectiveDone`: `deduction = round(SURFACE_BONUS × sector × escaped ÷ total)`, `bonus` the
+  rest, both kept on `sim.objective` and sent with `objectiveDone`); and the sector is no longer flawless (the flag
+  carries to the orbit leg). Sector 9, six targets: the bonus is 3,600, each escape costs 600, a whole three-truck
+  convoy 1,800 (half). Said in the objective sectors' style: each escape "CONVOY ESCAPED · −600 BONUS" (the first;
+  "BROOD ESCAPED" on the alien world; "ANOTHER ESCAPED" after), unless it was the last target, whose cost the
+  objective's line says ("GROUND TARGETS DESTROYED · +1,800 · −1,800 ESCAPED"); a boss-less surface's clear line adds
+  it as the escort's lost freighters do ("GROUND TARGETS DOWN · SECTOR CLEAR · +3,000 · −600"). An escape as the last
+  target finishes the objective with its cost taken.
 - **Every required target killable.** A road never leaves the arena, runs only on dry ground or a bridge, keeps out of
   every site and every dome, and a vehicle on it is under the open sky; it never stalls (MIN_SPEED), and one that is not
   shot reaches its shelter and leaves the objective, so a boss-less surface always ends. Pinned: `tests/convoys.test.js`

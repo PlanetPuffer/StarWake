@@ -95,6 +95,24 @@ const PALETTES = {
 
 /** A raider's finish: clean paint, its engines burning bright. A side's raiders wear it too (see sidepaints.js). */
 export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
+/**
+ * A convoy's paints (gen/convoys.js; the owner, 2026-12-08: dark, "but not black or grey"): deep, dark hues that read
+ * as coloured vehicles on sand, snow, rock and a city's streets, each with a light trim. The holder side's own where
+ * it has one (the Compact's navy and ivory, the Hegemony's oxblood and bronze), else one of the rest.
+ */
+const CONVOY_PAINTS = {
+  compact: [{ body: 0x1d3a6e, accent: 0xcfc6ae, dark: 0x0f1a30 }],  // navy, ivory
+  hegemony: [{ body: 0x5c1a20, accent: 0xb88a42, dark: 0x2a0b0e }], // oxblood, bronze
+  other: [
+    { body: 0x7a3417, accent: 0xd0b080, dark: 0x341508 },  // rust, sand
+    { body: 0x184e2a, accent: 0xc9b27a, dark: 0x0a2412 },  // bottle green, khaki
+    { body: 0x125560, accent: 0xd8c8a0, dark: 0x08262b },  // deep teal, cream
+    { body: 0x54184e, accent: 0xc8a0b8, dark: 0x240a22 },  // plum, rose
+  ],
+};
+const CONVOY_LIGHTS = 0xfff0d8; // its lamps and screens: warm white, clear of every type colour
+/** A convoy's paint for holder `side`, picked by `rng` (one for the whole column, its gun too). */
+export const convoyPaint = (rng, side) => ({ ...rng.pick(CONVOY_PAINTS[side] ?? CONVOY_PAINTS.other), glow: CONVOY_LIGHTS, ...RAIDER_FINISH });
 const FINISH = {
   raider: RAIDER_FINISH,
   creature: { finish: 'flesh', glare: 0.4 },

@@ -400,7 +400,7 @@ function route(ev) {
       break;
     case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
     case 'targetDown': if (ev.left > 0) hud.message(targetDownText(ev.left), DOME_NOTE_DELAY); break;
-    case 'vehicleEscaped': if (ev.first && ev.left > 0) hud.message(escapedText(ev.kind), 2.5); break; // the last one's says the objective's line
+    case 'vehicleEscaped': if (ev.left > 0) hud.message(escapedText(ev), 2.5); break; // the last one's cost is said in the objective's line
     case 'domeHit':
       audio.hit(true, falloff(ev.pos) * 0.5);
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
@@ -423,7 +423,7 @@ function route(ev) {
       if (ev.guarding) after(DOME_NOTE_DELAY - LINE_DRAIN, () => hud.message(DOME_DOWN_TEXT, 2.5)); // as its generator's target-down message ends: its line drained meanwhile
       break;
     case 'objectiveDone':
-      hud.message(objectiveText(ev.bonus), 3);
+      hud.message(objectiveText(ev.bonus, ev.deduction), 3);
       audio.gateChime();
       break;
     case 'descent': hud.message('DESCEND · DESTROY THE GROUND TARGETS', 3); break;

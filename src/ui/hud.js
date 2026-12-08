@@ -1101,7 +1101,8 @@ export function clearText(ev) {
   const what = ev.battle === 'won' ? `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`
     : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : ev.role ? `${BOSS_NAMES[ev.role]} DOWN`
       : ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave, or a boss-less planet sector's surface
-  return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss + (ev.surface ?? 0))}${ev.flawless ? ' · FLAWLESS' : ''}`;
+  const cost = ev.surfaceCost > 0 ? ` · −${scoreText(ev.surfaceCost)}` : ''; // what a convoy's escapes took off the surface bonus
+  return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss + (ev.surface ?? 0))}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
 
 /**
@@ -1250,8 +1251,11 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
-/** A convoy's first vehicle in its shelter (said once a surface): a brood's on an alien world, a convoy's anywhere else. */
-export const escapedText = (kind) => (kind === 'brood' ? 'BROOD ESCAPED' : 'CONVOY ESCAPED');
+/**
+ * A convoy's vehicle in its shelter, with the share of the surface bonus it took (`cost`): the first said as the
+ * convoy's (a brood's on an alien world), each after as another.
+ */
+export const escapedText = ({ kind, first, cost }) => `${!first ? 'ANOTHER' : kind === 'brood' ? 'BROOD' : 'CONVOY'} ESCAPED · −${scoreText(cost)} BONUS`;
 export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
 /** The first time you hit a shield dome in a run: the two ways through it (its generator's marker blinks with it). */
 export const SHIELDED_TEXT = 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE';
@@ -1287,7 +1291,7 @@ export const DOME_BREAK_TEXT = 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS';
 export const DOME_BACK_TEXT = 'SHIELD DOME BACK UP';
 /** What the HUD says as a hostile satellite falls, by role. */
 export const HOSTILE_DOWN = Object.freeze({ relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });
-export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
+export const objectiveText = (bonus, deduction = 0) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}${deduction > 0 ? ` · −${scoreText(deduction)} ESCAPED` : ''}`;
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
 

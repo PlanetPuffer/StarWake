@@ -35,7 +35,7 @@ test("a city's objective is its generators and its domed targets: 6 at sector 5,
   for (const seed of [1, 2, 3]) {
     for (const [sector, n] of [[5, 6], [8, 8], [11, 10], [15, 10]]) {
       const sim = cityRun(sector, seed), where = `seed ${seed} sector ${sector}`;
-      assert.deepEqual(sim.objective, { total: n, left: n, done: false }, where);
+      assert.deepEqual(sim.objective, { total: n, left: n, done: false, escaped: 0, bonus: 0, deduction: 0 }, where);
       assert.equal(sim.domes.length, n / 2, where);
       assert.equal(sim.sites.length, 0, `${where}: a city has no sites`);
       const required = sim.enemies.filter((e) => e.objective);

@@ -560,7 +560,10 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       a burrow. Does the road read on each biome's ground, so you can see where it goes and cut it off? Do the vehicles
       ride their road well over bumps, up slopes, round bends and over bridges (no sinking, floating or jitter), and do
       the bridges (decks on piers, not solid: you can fly through one) look right? Does a vehicle entering its shelter
-      vanish cleanly, and does the HUD say CONVOY ESCAPED (BROOD ESCAPED) once?
+      vanish cleanly? Do the columns read as coloured vehicles (navy, oxblood, rust, bottle green, teal, plum), not black
+      blocks, on each ground?
+- [ ] Let a vehicle escape: the HUD says "CONVOY ESCAPED · −600 BONUS" (sector 9, six targets), the objective's line
+      and a boss-less surface's clear line show the cost, and the sector is not flawless. Is the cost right?
 - [ ] Is the pressure right? The column sets off at once and takes 1–3 minutes to its shelter (trucks 14 a second on
       the flat, the train 18, the brood 9); clearing a surface with a convoy takes a pilot with perfect aim about a
       minute. Should it be faster, or wait until you are near?

@@ -3,11 +3,12 @@
 // surface has no way out but its targets).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
 import { CONVOYS, ROAD_STEP, convoyKind } from '../src/gen/convoys.js';
 import { groundRole } from '../src/gen/sites.js';
 import { inRun, flatDist, high, settle } from './simkit.js';
+import { SURFACE_BONUS } from '../src/sim/world.js';
 
 const SECTOR = 9;
 /** A run's surface of `biome` at SECTOR with a convoy: the first seed from `from` whose roll and road come up. */
@@ -123,4 +124,92 @@ test('a convoy drives the same way every time from the same seed', () => {
   settle(a, 300, high(a));
   settle(b, 300, high(b));
   assert.deepEqual(a.convoy.ships.map((e) => e.flight.position.toArray()), b.convoy.ships.map((e) => e.flight.position.toArray()));
+});
+
+// The owner, 2026-12-08: "Escape cost more". Each escape takes its share of the surface bonus (escaped ÷ the
+// surface's required targets at the start), and a surface with an escape is not flawless.
+/** Every required target of `sim` but `keep` down (any dome over one first dropped by its sources). */
+function downAllBut(sim, keep) {
+  for (const e of sim.enemies.filter((x) => x.objective && x.alive && !keep.includes(x))) {
+    for (const d of sim.domes) {
+      if (!d.up || flatDist(d.center, e.flight.position) > d.radius) continue;
+      for (const s of d.sources.filter((x) => !x.lost)) drop(sim, sim.enemies.find((x) => x.id === s.id));
+      settle(sim, 60, high(sim));
+    }
+    if (e.alive) drop(sim, e);
+  }
+}
+/** The convoy's vehicles `which` (indices, lead first: the order holds on the road) set just short of the door; the events after. */
+function escapeSome(sim, which) {
+  const { drive } = sim.convoy;
+  which.forEach((k, n) => { drive.vehicles[k].s = drive.length - 30 - 40 * n; });
+  return settle(sim, 900, high(sim));
+}
+
+test('no escape: the surface pays its whole bonus, and stays flawless as it was', () => {
+  const sim = convoyRun('rocky');
+  sim.invincible = true;
+  downAllBut(sim, []);
+  const done = sim.objective;
+  assert.ok(done.done && done.deduction === 0 && done.bonus === SURFACE_BONUS * SECTOR);
+  assert.ok(sim.flawless);
+});
+
+test('one escape takes its share off the bonus, said as it escapes and as the objective is done; no longer flawless', () => {
+  const sim = convoyRun('rocky'), { ships } = sim.convoy, total = sim.objective.total, full = SURFACE_BONUS * SECTOR;
+  sim.invincible = true;
+  const escaped = escapeSome(sim, [0]).filter((ev) => ev.type === 'vehicleEscaped');
+  assert.equal(escaped.length, 1);
+  assert.equal(escaped[0].cost, Math.round(full / total));
+  assert.equal(sim.flawless, false);
+  const events = [];
+  for (const e of sim.enemies.filter((x) => x.objective && x.alive)) {
+    for (const d of sim.domes) {
+      if (!d.up || flatDist(d.center, e.flight.position) > d.radius) continue;
+      for (const s of d.sources.filter((x) => !x.lost)) events.push(...drop(sim, sim.enemies.find((x) => x.id === s.id)));
+      events.push(...settle(sim, 60, high(sim)));
+    }
+    events.push(...drop(sim, e));
+  }
+  const done = events.find((ev) => ev.type === 'objectiveDone');
+  assert.equal(done.deduction, Math.round(full / total));
+  assert.equal(done.bonus, full - done.deduction);
+  assert.deepEqual([sim.objective.bonus, sim.objective.deduction], [done.bonus, done.deduction]);
+});
+
+test('the whole convoy escaping takes its share of the bonus: three of six halve it', () => {
+  const sim = convoyRun('ice'), { ships } = sim.convoy, full = SURFACE_BONUS * SECTOR;
+  assert.equal(sim.objective.total, 6);
+  sim.invincible = true;
+  escapeSome(sim, ships.map((_, k) => k));
+  downAllBut(sim, []);
+  assert.ok(sim.objective.done);
+  assert.deepEqual([sim.objective.deduction, sim.objective.bonus], [full / 2, full / 2]);
+});
+
+test('an escape as the last target finishes the objective with its cost taken', () => {
+  const sim = convoyRun('lava'), { ships } = sim.convoy, total = sim.objective.total, full = SURFACE_BONUS * SECTOR;
+  sim.invincible = true;
+  downAllBut(sim, [ships.at(-1)]);
+  const events = escapeSome(sim, [ships.length - 1]);
+  const done = events.find((ev) => ev.type === 'objectiveDone');
+  assert.ok(done && sim.objective.done);
+  assert.deepEqual([done.deduction, done.bonus], [Math.round(full / total), full - Math.round(full / total)]);
+});
+
+test('a column and its gun wear one dark paint that is clearly a colour, never black or grey; a brood keeps its flesh', () => {
+  const hsl = (hex) => new Color(hex).getHSL({}, 'srgb'); // as painted
+  for (const biome of ['rocky', 'desert', 'city', 'alien']) {
+    const sim = convoyRun(biome), { ships, gun } = sim.convoy;
+    const bodies = new Set([...ships, gun].map((e) => e.palette.body));
+    if (biome === 'alien') {
+      assert.ok(ships.every((e) => e.palette.finish === 'flesh'), 'a brood is flesh');
+      for (const e of ships) assert.ok(hsl(e.palette.body).l > 0.08, `${biome}: a near-black sac`);
+      continue;
+    }
+    assert.equal(bodies.size, 1, `${biome}: one paint for the column`);
+    const { s, l } = hsl([...bodies][0]);
+    assert.ok(s >= 0.45 && l >= 0.08 && l <= 0.35, `${biome}: body s ${s.toFixed(2)} l ${l.toFixed(2)}`);
+    assert.ok(hsl(ships[0].palette.accent).l > 0.5, `${biome}: no light trim`);
+  }
 });
