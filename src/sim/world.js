@@ -1821,7 +1821,7 @@ export function createSim({
     o.left--;
     o.escaped++;
     sim.flawless = false;
-    const cost = Math.round((SURFACE_BONUS * sim.sector) / o.total);
+    const cost = escapedShare(o.escaped) - escapedShare(o.escaped - 1); // so the costs said add up to what is taken
     emit({ type: 'vehicleEscaped', role: ship.role, kind: sim.convoy.plan.kind, first: !sim.convoy.said, left: o.left, total: o.total, cost, pos: ship.flight.position.clone() });
     sim.convoy.said = true;
     if (o.left === 0) objectiveDone();
@@ -4186,7 +4186,7 @@ export function createSim({
 
   /**
    * A ground target is down, by whatever destroyed it: one fewer left, and with the last the objective is done and
-   * pays SURFACE_BONUS × the sector.
+   * pays its bonus (see objectiveDone).
    */
   function targetDown(ship) {
     const o = sim.objective;
@@ -4195,15 +4195,18 @@ export function createSim({
     if (o.left === 0) objectiveDone();
   }
 
+  /** What `n` escaped vehicles take off the surface bonus: their share of its targets at the start, rounded. */
+  const escapedShare = (n) => Math.round((SURFACE_BONUS * sim.sector * n) / sim.objective.total);
+
   /**
    * The surface's last target is down or escaped (see escape): the objective is done, and pays SURFACE_BONUS × the
    * sector less the share its escaped vehicles took (`deduction`: escaped ÷ its targets at the start, rounded).
    */
   function objectiveDone() {
-    const o = sim.objective, whole = SURFACE_BONUS * sim.sector;
+    const o = sim.objective;
     o.done = true;
-    o.deduction = Math.round((whole * o.escaped) / o.total);
-    o.bonus = whole - o.deduction;
+    o.deduction = escapedShare(o.escaped);
+    o.bonus = SURFACE_BONUS * sim.sector - o.deduction;
     sim.score += o.bonus;
     emit({ type: 'objectiveDone', bonus: o.bonus, deduction: o.deduction });
   }

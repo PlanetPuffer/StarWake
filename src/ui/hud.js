@@ -1078,7 +1078,7 @@ export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' 
  * an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost); a defend's held
  * (with what of the station stands, when not all) or lost, and its deduction likewise; an intercept's courier down or
  * escaped, and its deduction; a boss-less sector's final wave, or a boss-less planet sector's surface (its targets'
- * `surface` bonus in the sum, as the clear's line replaces theirs).
+ * `surface` bonus in the sum, as the clear's line replaces theirs, less what a convoy's escapes took: `surfaceCost`).
  */
 export function clearText(ev) {
   if (ev.objective?.kind === 'intercept') {

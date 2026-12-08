@@ -100,9 +100,9 @@ export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
  * as coloured vehicles on sand, snow, rock and a city's streets, each with a light trim. The holder side's own where
  * it has one (the Compact's navy and ivory, the Hegemony's oxblood and bronze), else one of the rest.
  */
-const CONVOY_PAINTS = {
+export const CONVOY_PAINTS = {
   compact: [{ body: 0x1d3a6e, accent: 0xcfc6ae, dark: 0x0f1a30 }],  // navy, ivory
-  hegemony: [{ body: 0x5c1a20, accent: 0xb88a42, dark: 0x2a0b0e }], // oxblood, bronze
+  hegemony: [{ body: 0x5c1a20, accent: 0xc89a52, dark: 0x2a0b0e }], // oxblood, bronze
   other: [
     { body: 0x7a3417, accent: 0xd0b080, dark: 0x341508 },  // rust, sand
     { body: 0x184e2a, accent: 0xc9b27a, dark: 0x0a2412 },  // bottle green, khaki

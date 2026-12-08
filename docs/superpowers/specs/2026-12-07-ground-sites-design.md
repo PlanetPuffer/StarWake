@@ -473,7 +473,8 @@ PR #237, branch `ground-sites-4`. What was built, and every ruling (no countdown
   the bonus is paid (`objectiveDone`: `deduction = round(SURFACE_BONUS × sector × escaped ÷ total)`, `bonus` the
   rest, both kept on `sim.objective` and sent with `objectiveDone`); and the sector is no longer flawless (the flag
   carries to the orbit leg). Sector 9, six targets: the bonus is 3,600, each escape costs 600, a whole three-truck
-  convoy 1,800 (half). Said in the objective sectors' style: each escape "CONVOY ESCAPED · −600 BONUS" (the first;
+  convoy 1,800 (half). Each escape's cost as said is the step in that rounded share, so the costs said add up to what
+  is taken (sector 7, six targets: 467, 466, 467 of 2,800). Said in the objective sectors' style: each escape "CONVOY ESCAPED · −600 BONUS" (the first;
   "BROOD ESCAPED" on the alien world; "ANOTHER ESCAPED" after), unless it was the last target, whose cost the
   objective's line says ("GROUND TARGETS DESTROYED · +1,800 · −1,800 ESCAPED"); a boss-less surface's clear line adds
   it as the escort's lost freighters do ("GROUND TARGETS DOWN · SECTOR CLEAR · +3,000 · −600"). An escape as the last
