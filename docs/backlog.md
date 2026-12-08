@@ -1659,3 +1659,23 @@ it), and add new deferred findings here in the PR that defers them.
   killed would hold the run on the surface until the ship dies. The review found no such target (ground targets are
   fenced, every dome falls with its generator), but ground sites PR 3 (layouts) and PR 4 (moving targets) should keep
   every required target killable, or the owner may want a valve (a gate after a long while, say). For the owner.
+
+## New primaries PR 1 (the Needle gun, the flak retuned, the carriers' frame), from its build
+
+- **The homing cuts are fitted, not derived.** `KIT_HOMING` (4.2) is measured on an elite dart and strafer at a player
+  weaving one way (±0.3 rad, half throttle); `KIT_HOMING_ALLY` (6.8 × stray²) on an elite wingman against a pack of
+  raiders 500 ahead. A pilot who weaves harder, or a fight at other ranges, lands the darts' homing differently. A
+  named rival pilot takes the enemies' figure though their aim strays up to 1.8 times as far (the pilot budgets hold).
+  Re-measure both if the AI's aim, the dart's `turn`/`seekCone` or `KIT_RATE` change.
+- **Ally fire was re-measured by gun, with stand-in pilots.** ELITE_WING_FIRE and MATE_FIRE were checked in a squadron
+  attack with every wingman on one gun at a time and a stand-in pilot of one accuracy (all four traits at it), not with
+  a fresh roster's mates at their own traits and habits as MATE_FIRE was first measured. The scratch tools were not
+  committed; a committed ally-fire tool would make this a one-liner next time (the Arc caster's and the Ricochet
+  gun's PRs re-measure both).
+- **`KIT_SCALE.flak` 0.3 was set on a still player** (the elitewaves/pilotbudget budget shape). Against a pack, the
+  wider blast lands more of a kit's flak on your wingmen too; not measured.
+- **`tests/tools/primaries.mjs`'s envelope line takes the worst over all territories;** curve.test.js checks each
+  territory. A gun can read "inside" in the tool and fail one territory in the test.
+- **The Bloom on the Needle gun breaks its kill-time ceiling (1.046) in the Compact–Hegemony border,** beside the
+  attrition ceiling in Compact space the spec names (1.173); both inside the scatter gun's and rail driver's envelope,
+  as ruled. The open question is the backlog's "Sides, PR 1": should the bands hold on every primary?

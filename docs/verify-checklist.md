@@ -522,3 +522,17 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 ## Screenshot tool (shot-tool)
 
 - [ ] On Windows, run `npm run shot -- route --seed 7` (Chrome in Program Files, or `CHROME` set): three PNGs in `shots/`, not blank. The route screen's lower detail card runs past the bottom edge at 1280x720; check it in a real window.
+
+## New primaries PR 1 (the Needle gun, the flak retuned)
+
+- [ ] Shop, flying for a side below rank 1: the Needle gun sits in Primaries after the rail driver, locked as side gear
+      looks ("Primary · from rank 1 with any side", "Rank 1 first · 500"). To reach rank 1 on a fresh save, pick a
+      side, then in the console `starwake.progress.standing = { <side>: { points: 10 } }` and press Shift+C (it saves
+      and refreshes the dock). The Ranks page lists "Needle gun" at Corporal on every side's ladder.
+- [ ] Fly the Needle gun: a fast stream of thin silver darts with a light high tick. Fire just off a weaving dart or
+      strafer with it under your sights: do near misses curve in and land, "a little" and never a lock-on? Does the
+      sound sit softer than the pulse blasters' at 16 a second?
+- [ ] From sector 7, an elite dart or strafer on the Needle gun (the roster card's `NDL`): its darts in the enemy colour,
+      curving a little onto you. An elite wingman's on it (your rank 1 and up) in the ally colour.
+- [ ] The flak cannon: two or three heavy shells, each burst visibly wider; with a pack bunched up, one shell catches
+      several. Does the 3–4 s recharge feel like a weapon to save for a pack rather than a nuisance?

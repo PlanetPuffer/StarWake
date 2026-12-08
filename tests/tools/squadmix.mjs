@@ -9,7 +9,7 @@
 // Prints the case count, the failures (first 12) and the worst value seen for each band. A squadron sector is checked
 // on both its shapes, with its boss and boss-less, the boss-less one against the boss sector it replaces (the boss odds
 // design, §2 and its amendment; see curvekit.js holdsShapes): `overAtt` and `overKt` the most it comes out over it.
-import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, BOSSLESS_FROM, finaleOf, holdsBands, holdsShapes, interceptWaves, overBoss, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, BOSSLESS_FROM, finaleOf, holdsBands, holdsShapes, interceptWaves, overBoss, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { RANK_TITLES, SIDE_IDS } from '../../src/sim/sides.js';
 import { rankPerks } from '../../src/sim/ranks.js';
@@ -32,6 +32,7 @@ const regularsAt = (rank) => capital && rankPerks(rank).squadTier === 'regular';
 const flights = [
   ...ranksBy(capital).map((rank) => ({ primary: 'pulse', fit: {}, rank, regulars: regularsAt(rank) })),
   ...GEAR_FITS[side].map(([primary, fit]) => { const rank = rankFor([primary, fit.shield, fit.secondary]); return { primary, fit, rank, regulars: regularsAt(rank) }; }),
+  ...(PRIMARY_FITS[side] ?? []).map((primary) => { const rank = rankFor([primary]); return { primary, fit: {}, rank, regulars: regularsAt(rank) }; }),
   ...abilitiesOf(side).map((ability) => ({ primary: 'pulse', fit: { ability }, rank: rankFor([ability]), regulars: false })),
 ];
 const fails = [];
