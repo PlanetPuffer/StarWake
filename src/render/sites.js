@@ -1,10 +1,10 @@
-// Sites on screen: every site's paving in one flat-shaded, vertex-coloured mesh, drawn in front of the levelled ground
-// it lies on, and each site's standing structures merged into one more (one draw a site), rebuilt without a structure
-// when it goes down. A structure's shape is built from its kind, sized to cover the spheres the sim meets it with (see
+// Sites on screen: every site's paving (a disc on each of its pads) in one flat-shaded, vertex-coloured mesh, drawn in
+// front of the levelled ground it lies on; every spread outpost's links (trenches, roads, pipes, or on living ground
+// glowing root-veins) in one more; and each site's standing structures merged into one more (one draw a site), rebuilt
+// without a structure when it goes down. A structure's shape is built from its kind, sized to cover the spheres the sim meets it with (see
 // gen/sites.js structureSpheres), and painted as a built thing, not in the ground's colours.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAD_RADIUS } from '../gen/sites.js';
 import { hash } from './props.js';
 import { radialFog } from './fog.js';
 
@@ -17,7 +17,16 @@ const PAINT = {
   tank: [0xb8532c, 0xe6dcc0], pod: [0x7a4a8c, 0xb8d45a], mast: [0x8e949c, 0xd03a2a], silo: [0xb3ada0, 0x4a4e55],
   wall: [0x878275, 0x5c5850], bunker: [0x6a665a, 0x3c3a34], spire: [0xd6ccb0, 0xa89c80],
 };
-const PAVING = { outpost: 0x55534e, camp: 0x5e5446, nest: 0x3e3040 };
+/** A site's paving by its layout (a nest's whatever its shape). */
+const PAVING = { base: 0x55534e, ridge: 0x5a564e, canyon: 0x5e5446, spread: 0x58564f, network: 0x4f5458, islands: 0x5a5650, camp: 0x5e5446, nest: 0x3e3040 };
+/** A spread outpost's links by biome: their colour, half-width and lift over the ground; `glow` drawn unlit (a vein). */
+const LINKS = {
+  rocky: { color: 0x2c2a26, half: 2.4, lift: 0.35 }, ice: { color: 0x39434c, half: 2.4, lift: 0.35 }, // cable trenches
+  desert: { color: 0x6a5e4c, half: 3.4, lift: 0.3 },                                                 // a track
+  lava: { color: 0x7c7a74, half: 1.3, lift: 1.4 }, ocean: { color: 0x7c7a74, half: 1.3, lift: 1.4 },   // pipes
+  alien: { color: 0x7be0c8, half: 1.4, lift: 0.4, glow: true },                                     // root-veins
+};
+const LINK_STEP = 4; // a link follows the ground in samples this far apart
 
 const cylinder = (top, bottom, height, sides) => new THREE.CylinderGeometry(top, bottom, height, sides).translate(0, height / 2, 0);
 const dome = (radius, height, sides) => new THREE.SphereGeometry(radius, sides, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, height / radius, 1);
@@ -73,16 +82,46 @@ export function sitesGeometry({ kind, x, y, z, yaw }) {
   return merged;
 }
 
-/** Every one of `sites`' paving as one geometry; `ground` is the ground's low colour. */
+/** Every one of `sites`' paving as one geometry, a disc on each pad; `ground` is the ground's low colour. */
 function pavingGeometry(sites, ground) {
-  const parts = sites.map((site) => paint(
-    new THREE.CircleGeometry(PAD_RADIUS - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(site.x, site.pad.level + PAD_LIFT, site.z),
-    new THREE.Color(PAVING[site.kind]).lerp(ground, PAD_BLEND),
-  ));
+  const parts = sites.flatMap((site) => site.pads.map((pad) => paint(
+    new THREE.CircleGeometry(pad.radius - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z),
+    new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND),
+  )));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
   return merged;
+}
+
+/**
+ * Every link of `sites` (each `[a, b]` on the ground) as one ribbon geometry following `terrain`'s surface, in `style`
+ * (see LINKS); null with none.
+ */
+export function linksGeometry(sites, terrain, style) {
+  const position = [], color = [], index = [], c = new THREE.Color(style.color);
+  for (const [a, b] of sites.flatMap((site) => site.links)) {
+    const len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(len / LINK_STEP));
+    const sx = -(b.z - a.z) / len, sz = (b.x - a.x) / len, base = position.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
+      for (const side of [-1, 1]) {
+        const px = x + sx * style.half * side, pz = z + sz * style.half * side;
+        position.push(px, terrain.surfaceAt(px, pz) + style.lift, pz);
+        const shade = 1 + SHADE * (hash(px, 0, pz) * 2 - 1);
+        color.push(c.r * shade, c.g * shade, c.b * shade);
+      }
+      if (i < n) index.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
+    }
+  }
+  if (!index.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
 }
 
 /** A site's `standing` structures as one geometry: an empty one once none stands. */
@@ -111,7 +150,18 @@ export function createSites(sim, root) {
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
   const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i)), material));
+  if (paving) paving.name = 'sitePaving';
+  for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
+  const style = LINKS[sim.terrain.plan.biome] ?? LINKS.rocky, linkGeometry = linksGeometry(sim.sites, sim.terrain, style);
+  const linkMaterial = linkGeometry && radialFog(style.glow
+    ? new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+    : new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const links = linkGeometry ? new THREE.Mesh(linkGeometry, linkMaterial) : null;
+  if (links) {
+    links.name = 'siteLinks';
+    root.add(links);
+  }
   const stale = new Set(); // sites with a structure down since the last sync
   return {
     remove(id) {
@@ -126,12 +176,13 @@ export function createSites(sim, root) {
       stale.clear();
     },
     dispose() {
-      for (const mesh of paving ? [paving, ...meshes] : []) {
+      for (const mesh of [...(paving ? [paving, ...meshes] : []), ...(links ? [links] : [])]) {
         root.remove(mesh);
         mesh.geometry.dispose();
       }
       pavingMaterial.dispose();
       material.dispose();
+      linkMaterial?.dispose();
     },
   };
 }

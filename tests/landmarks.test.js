@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { PAD_RADIUS, PAD_RIM, planSites } from '../src/gen/sites.js';
+import { planSites } from '../src/gen/sites.js';
 import { Vector3 } from 'three';
 import { LANDMARKS, planLandmark } from '../src/gen/landmarks.js';
 import { SPOT_CLEAR, createSim } from '../src/sim/world.js';
@@ -14,7 +14,7 @@ const START = { x: 0, z: 0 };
 function surface(biome, seed, run = true) {
   const plan = planSurface(seed, biome);
   const sites = run ? planSites(createTerrain(plan), seed, { roles: ROLES, sector: 6, start: START }) : [];
-  return { terrain: createTerrain(plan, sites.map((s) => s.pad)), sites };
+  return { terrain: createTerrain(plan, sites.flatMap((s) => s.pads)), sites };
 }
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 50]; // 50: a rocky wreck whose stern once ended off the ground
 const flat = (a, x, z) => Math.hypot(a[0] - x, a[2] - z);
@@ -49,9 +49,9 @@ test('the landmark keeps clear of every site and of the start', () => {
     assert.ok(sites.length > 0, `${biome} seed ${seed}: no sites`);
     const l = planLandmark(terrain, seed, { start: START, sites });
     for (const s of l.spheres) {
-      for (const site of sites) {
-        const gap = flat(s.pos, site.x, site.z) - s.radius;
-        assert.ok(gap >= PAD_RADIUS + PAD_RIM + 55, `${biome} seed ${seed}: ${gap.toFixed(0)} from a site's centre`);
+      for (const c of sites.flatMap((site) => site.clear)) { // a site's pads with their rims, its dome, its links and lines
+        const gap = flat(s.pos, c.x, c.z) - s.radius - c.r;
+        assert.ok(gap >= 55, `${biome} seed ${seed}: ${gap.toFixed(0)} from a site`);
       }
       assert.ok(flat(s.pos, START.x, START.z) - s.radius >= 500, `${biome} seed ${seed}: in the start's clearing`);
     }
@@ -109,7 +109,7 @@ test("a wreck's broken-off stern lies beside its bow, never through it", () => {
 test('a surface with no room for its landmark has none, as one with no room for a site has fewer', () => {
   const { terrain } = surface('desert', 3, false);
   const everywhere = []; // a site every 150 units: nowhere is clear of them all
-  for (let x = -2000; x <= 2000; x += 150) for (let z = -2000; z <= 2000; z += 150) everywhere.push({ x, z });
+  for (let x = -2000; x <= 2000; x += 150) for (let z = -2000; z <= 2000; z += 150) everywhere.push({ x, z, clear: [{ x, z, r: 20 }] });
   assert.equal(planLandmark(terrain, 3, { start: START, sites: everywhere }), null);
 });
 

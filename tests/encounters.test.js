@@ -12,7 +12,7 @@ import { targetKinds } from '../src/sim/world.js';
 import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
-import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
+import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStructures } from './simkit.js';
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
@@ -113,9 +113,9 @@ test('a player kill and a structure brought down are defeats', () => {
   assert.equal(dart.alive, false);
   assert.deepEqual(sim.defeated, { dart: 1 });
 
-  const surface = inRun('rocky', 6, 1);
+  const surface = openRun(['silo']);
   surface.invincible = true;
-  const silo = surface.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(surface, 'silo')[0];
   shoot(surface, topOf(silo).add(new Vector3(0, 60, 0)), topOf(silo), { damage: 1e6, hold: high(surface) });
   assert.equal(silo.alive, false);
   assert.equal(surface.defeated.silo, 1);

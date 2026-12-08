@@ -98,10 +98,10 @@ export function radarBlips(sim, me, incoming, out) {
   return n;
 }
 
-/** Whether ship `e` is a generator powering one of `sim`'s domes. */
+/** Whether ship `e` is a generator (or a relay) powering one of `sim`'s domes. */
 function powers(sim, e) {
   if (e.role !== 'generator' || !sim.domes) return false;
-  for (const d of sim.domes) if (d.generator === e.id) return true;
+  for (const d of sim.domes) for (const s of d.sources) if (s.id === e.id) return true;
   return false;
 }
 
@@ -111,21 +111,23 @@ export function createLinks() {
 }
 
 /**
- * Fill `out` (createLinks') with a link from each live generator to the centre of the dome it powers, round `me` as
- * radarBlips lays the blips, and return how many: none while the player is destroyed, none for a dome whose generator
- * is gone. The drawing clips them at the rim.
+ * Fill `out` (createLinks') with a link from each live source (a generator, a relay) to the centre of the dome it
+ * powers, round `me` as radarBlips lays the blips, and return how many: none while the player is destroyed, none from
+ * a source that is gone. The drawing clips them at the rim.
  */
 export function radarLinks(sim, me, out) {
   if (!sim.player.alive || !sim.domes) return 0;
   _inv.copy(me.quaternion).invert();
   let n = 0;
   for (const d of sim.domes) {
-    if (d.lost || !d.from || n >= out.length) continue;
-    const l = out[n++];
-    _rel.copy(d.from).sub(me.position).applyQuaternion(_inv);
-    l.x1 = _rel.x / RADAR_RANGE; l.y1 = -_rel.z / RADAR_RANGE;
-    _rel.copy(d.center).sub(me.position).applyQuaternion(_inv);
-    l.x2 = _rel.x / RADAR_RANGE; l.y2 = -_rel.z / RADAR_RANGE;
+    for (const s of d.sources) {
+      if (s.lost || !s.from || n >= out.length) continue;
+      const l = out[n++];
+      _rel.copy(s.from).sub(me.position).applyQuaternion(_inv);
+      l.x1 = _rel.x / RADAR_RANGE; l.y1 = -_rel.z / RADAR_RANGE;
+      _rel.copy(d.center).sub(me.position).applyQuaternion(_inv);
+      l.x2 = _rel.x / RADAR_RANGE; l.y2 = -_rel.z / RADAR_RANGE;
+    }
   }
   return n;
 }

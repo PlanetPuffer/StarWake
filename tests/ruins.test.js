@@ -90,7 +90,7 @@ test('the sites and the landmark stand exactly where they would without the ruin
       const x = ((k * 97) % 4000) - 2000, z = ((k * 61) % 4000) - 2000;
       assert.equal(ground.heightAt(x, z), without.heightAt(x, z), `${where}: the sites' ground at (${x}, ${z})`);
     }
-    const levelled = createTerrain(plan, sim.sites.map((s) => s.pad));
+    const levelled = createTerrain(plan, sim.sites.flatMap((s) => s.pads));
     assert.deepEqual(sim.landmark, planLandmark(levelled, seed, { start: { x: 0, z: 0 }, sites: sim.sites }), `${where}: the landmark moved`);
     assert.equal(roles.length, sim.objective.total, where);
   }
@@ -241,7 +241,7 @@ test('planning the ruins is cheap: a few thousand height samples', () => {
   for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 10)) {
     const plan = planSurface(seed, biome), raw = createTerrain(plan);
     const sites = planSites(raw, seed, { roles: ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'], sector: 6, start: { x: 0, z: 0 } });
-    const t = createTerrain(plan, sites.map((s) => s.pad)), landmark = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites });
+    const t = createTerrain(plan, sites.flatMap((s) => s.pads)), landmark = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites });
     let samples = 0;
     const counted = { ...t, heightAt: (x, z) => { samples++; return t.heightAt(x, z); }, liquidAt: (x, z) => { samples++; return t.liquidAt(x, z); }, surfaceAt: (x, z) => { samples++; return t.surfaceAt(x, z); } };
     planRuins(counted, plan.overlay, { start: { x: 0, z: 0 }, sites, landmark });
@@ -253,7 +253,7 @@ test('planning the ruins is cheap: a few thousand height samples', () => {
 test("the ruins cost a height sample little: under half a pad test more than the ground without them (see workkit.js)", () => {
   for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 3)) {
     const sim = inRun(biome, 6, seed), { plan, pads } = sim.terrain, tally = { n: 0 };
-    const sites = sim.sites.map((s) => s.pad), count = () => tally.n;
+    const sites = sim.sites.flatMap((s) => s.pads), count = () => tally.n;
     const without = perSample(createTerrain({ ...plan, overlay: null }, counted(sites, 'x', tally)).heightAt, count);
     const extra = perSample(createTerrain(plan, counted(pads, 'x', tally)).heightAt, count) - without;
     assert.ok(pads.length > sites.length, `${biome} seed ${seed}: no ruin pads`);

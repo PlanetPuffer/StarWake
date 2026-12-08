@@ -40,11 +40,14 @@ test("a city's objective is its generators and its domed targets: 6 at sector 5,
       assert.equal(sim.sites.length, 0, `${where}: a city has no sites`);
       const required = sim.enemies.filter((e) => e.objective);
       for (const dome of sim.domes) {
-        const gen = sim.enemies.find((e) => e.id === dome.generator);
+        const gen = sim.enemies.find((e) => e.id === dome.sources[0].id);
         assert.equal(gen.role, 'generator');
         assert.ok(gen.objective);
         assert.ok(flat(gen.flight.position, dome.center) > dome.radius, `${where}: a generator under its dome`);
         assert.equal(required.filter((e) => e.role !== 'generator' && flat(e.flight.position, dome.center) < dome.radius).length, 1, `${where}: a dome without its one target`);
+        for (const relay of dome.sources.slice(1).map((s) => sim.enemies.find((e) => e.id === s.id))) {
+          assert.ok(relay.relay && !relay.objective && relay.role === 'generator', `${where}: a relay that counts`);
+        }
       }
       for (const p of sim.props) {
         for (const dome of sim.domes) assert.ok(flat(p, dome.center) >= dome.radius, `${where}: a ${p.kind} under a dome`);
@@ -57,7 +60,7 @@ test('a dome falls when its generator dies, and only its own', () => {
   const sim = cityRun(8);
   sim.invincible = true;
   const [first, ...rest] = sim.domes;
-  const gen = sim.enemies.find((e) => e.id === first.generator);
+  const gen = sim.enemies.find((e) => e.id === first.sources[0].id);
   const events = shootDown(sim, gen);
   assert.equal(first.up, false);
   assert.ok(rest.every((d) => d.up));
@@ -67,16 +70,18 @@ test('a dome falls when its generator dies, and only its own', () => {
   assert.equal(sim.objective.left, sim.objective.total - 1);
 });
 
-test('a city outside a run, or a wild surface, has no domes', () => {
+test("a city outside a run has no domes, and a wild surface only its shield networks'", () => {
   assert.equal(createSim({ seed: 1, surface: { biome: 'city' } }).domes.length, 0);
-  const wild = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0 } });
-  assert.equal(wild.domes.length, 0);
-  assert.ok(wild.sites.length > 0);
+  for (const seed of [1, 2, 3, 4]) {
+    const wild = createSim({ seed, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    assert.ok(wild.sites.length > 0);
+    assert.equal(wild.domes.length, wild.sites.filter((s) => s.kind === 'network').length, `seed ${seed}`);
+  }
 });
 
 const hp = (e) => e.dmg.shield + e.dmg.hull;
 const required = (sim, dome) => sim.enemies.find((e) => e.objective && e.role !== 'generator' && flat(e.flight.position, dome.center) < dome.radius);
-const generatorOf = (sim, dome) => sim.enemies.find((e) => e.id === dome.generator);
+const generatorOf = (sim, dome) => sim.enemies.find((e) => e.id === dome.sources[0].id);
 /** A point `out` past the surface of `dome`, straight up over its centre. */
 const over = (dome, out) => dome.center.clone().add(new Vector3(0, dome.radius + out, 0));
 /** Fires a bolt of `owner` from `from` at `to`; the bolt's slot. */
@@ -312,7 +317,7 @@ test('a dome stands while its dead generator\'s line drains, then falls, saying 
   assert.equal(dome.up, false);
   const down = events.filter((e) => e.type === 'domeDown');
   assert.equal(down.length, 1);
-  assert.equal(down[0].generator, gen.id);
+  assert.deepEqual(down[0].sources, [gen.id]);
 });
 
 /** A volley of `n` of the player's bolts at `dome` from over it, each of `damage`, held over it `seconds`; the events. */
@@ -322,20 +327,20 @@ function volley(sim, dome, n, damage, seconds = 0.5) {
   return hold(sim, from.clone().add(new Vector3(0, 30, 0)), seconds);
 }
 
-test('heavy fire breaks a dome: a burst opens it to the next bolt, and the hit names its owner and generator', () => {
+test('heavy fire breaks a dome: a burst opens it to the next bolt, and the hit names its owner and its standing sources', () => {
   const sim = cityRun(8);
   sim.invincible = true;
   const dome = sim.domes[0], target = required(sim, dome), before = hp(target);
   const first = volley(sim, dome, 2, dome.breakAt * 0.3);
   const hits = first.filter((e) => e.type === 'domeHit' && flat(e.pos, dome.center) < 2);
   assert.equal(hits.length, 2);
-  assert.ok(hits.every((e) => e.owner === 'player' && e.generator === dome.generator));
+  assert.ok(hits.every((e) => e.owner === 'player' && e.sources.length === 1 && e.sources[0] === dome.sources[0].id));
   assert.ok(dome.up, 'six tenths of a burst broke it');
   assert.equal(hp(target), before);
   const second = volley(sim, dome, 2, dome.breakAt * 0.3);
   const broke = second.filter((e) => e.type === 'domeBreak');
   assert.equal(broke.length, 1);
-  assert.equal(broke[0].generator, dome.generator);
+  assert.deepEqual(broke[0].sources, [dome.sources[0].id]);
   assert.equal(dome.up, false);
   assert.ok(generatorOf(sim, dome).alive, 'its generator stands');
   volley(sim, dome, 1, 30, 1);
@@ -402,6 +407,27 @@ test("the buildings stand clear of each generator's line to its dome (its plaza'
       }
     }
   }
+});
+
+test("the buildings stand clear of each rooftop relay's roof and of its line along the street to its dome", () => {
+  let relays = 0;
+  for (const seed of [2, 3, 4, 8]) {
+    const sim = cityRun(11, seed);
+    for (const dome of sim.domes) {
+      for (const { roof, id } of dome.sources.filter((s) => s.roof)) {
+        relays++;
+        const relay = sim.enemies.find((e) => e.id === id), g = roof.edge, c = dome.center, len = flat(g, c);
+        assert.ok(Math.abs(relay.flight.position.y - relay.plan.foot + 0.5 - roof.top) < 2, `seed ${seed}: a relay off its roof`);
+        assert.ok(sim.stands.some((st) => Math.abs(st.y + st.top - roof.top) < 1e-6 && flat(st, relay.flight.position) < 1e-6), `seed ${seed}: no roof under a relay`);
+        for (const p of sim.props) {
+          const t = Math.min(len - dome.radius, Math.max(0, ((p.x - g.x) * (c.x - g.x) + (p.z - g.z) * (c.z - g.z)) / len));
+          const x = g.x + ((c.x - g.x) * t) / len, z = g.z + ((c.z - g.z) * t) / len;
+          assert.ok(Math.hypot(p.x - x, p.z - z) >= reachOf(p) + 3, `seed ${seed}: a ${p.kind} over a relay's line`);
+        }
+      }
+    }
+  }
+  assert.ok(relays >= 4, `only ${relays} relays met`);
 });
 
 test('a dome says whether its target still stands as it falls or comes back, so the HUD never calls a dead target open', () => {

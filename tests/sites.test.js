@@ -1,13 +1,16 @@
-// Surface sites: where the required targets stand, the pieces round them, and (in the sim) the structures.
+// Surface sites: the six layouts (the ground sites design, §2), where the required targets stand in them, the pieces
+// and guards round them, and (in the sim) the structures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
-import { GUARD_FROM, PAD_RADIUS, STRUCTURES, TARGET_GAP, TARGET_GROW, groundRole, planSites, structureSpheres } from '../src/gen/sites.js';
+import {
+  APPROACH_REACH, GUARD_FROM, LAYOUTS, PAD_RADIUS, STRUCTURES, TARGET_GAP, TARGET_GROW, groundRole, inApproach, layoutsOf, planSites, structureSpheres,
+} from '../src/gen/sites.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { COMBO_WINDOW } from '../src/sim/world.js';
 import { statsFor } from '../src/sim/arsenal.js';
-import { DT, controls, flatDist, high, inRun, settle, shoot, topOf } from './simkit.js';
+import { DT, controls, flatDist, high, inRun, openRun, openStructures, settle, shoot, topOf } from './simkit.js';
 
 const raw = (biome, seed) => createTerrain(planSurface(seed, biome));
 const ROLES = {
@@ -15,19 +18,61 @@ const ROLES = {
   5: ['generator', 'flak', 'hive', 'generator', 'flak'],
   6: ['generator', 'generator', 'generator', 'generator', 'generator', 'generator'],
 };
-const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-// Everything standing in a site but its walls, as circles; the walls stand on their own ring outside these.
+const OPEN_GROUND = BIOMES.filter((b) => b !== 'city');
+const plan = (biome, seed, n = 5, sector = 6) => planSites(raw(biome, seed), seed, { roles: ROLES[n], sector, start: { x: 0, z: 0 } });
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// Everything standing in a site but its walls, as circles; the walls are kept apart below.
 const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.guards.map((g) => ({ ...g, r: 10 }))];
 const walls = (site) => site.pieces.filter((p) => p.kind === 'wall');
+// Each site's planned surfaces, memoized: [biome, seed, sites].
+const SURFACES = OPEN_GROUND.flatMap((biome) => Array.from({ length: 12 }, (_, i) => [biome, i + 1, plan(biome, i + 1, 5, 10)]));
 
 test('the same terrain, seed and roles give the same sites', () => {
-  const t = raw('rocky', 3), opts = { roles: ROLES[5], sector: 6, start: { x: 0, z: 0 } };
-  assert.deepEqual(planSites(t, 3, opts), planSites(t, 3, opts));
+  for (const biome of OPEN_GROUND) {
+    const t = raw(biome, 3), opts = { roles: ROLES[5], sector: 6, start: { x: 0, z: 0 } };
+    assert.deepEqual(planSites(t, 3, opts), planSites(t, 3, opts), biome);
+  }
+});
+
+test('the layouts by biome: as the design has them, the alien world nests in three of their shapes', () => {
+  assert.deepEqual(layoutsOf('rocky'), ['base', 'ridge', 'canyon', 'spread', 'network']);
+  assert.deepEqual(layoutsOf('ice'), ['base', 'ridge', 'spread', 'network']);
+  assert.deepEqual(layoutsOf('desert'), ['base', 'ridge', 'canyon', 'spread', 'network']);
+  assert.deepEqual(layoutsOf('lava'), ['base', 'canyon', 'spread', 'islands']);
+  assert.deepEqual(layoutsOf('ocean'), ['spread', 'islands']);
+  assert.deepEqual(layoutsOf('alien'), ['ridge', 'canyon', 'spread']);
+  assert.deepEqual(layoutsOf('city'), [], 'a city has districts');
+  assert.equal(Object.keys(LAYOUTS).length, 7, 'six layouts and the open camp');
+});
+
+test('each surface draws its sites from its own layouts (a camp only where they leave no room), and every layout stands on some surface of each of its biomes', () => {
+  const seen = {};
+  for (const [biome, seed, sites] of SURFACES) {
+    for (const s of sites) {
+      assert.ok(layoutsOf(biome).includes(s.kind) || s.kind === 'camp', `${biome} seed ${seed}: a ${s.kind}`);
+      (seen[biome] ??= new Set()).add(s.kind);
+      assert.equal(s.nest, biome === 'alien' || s.targets.some((t) => t.role === 'hive' || t.role === 'eggsac'), `${biome} seed ${seed}: dressed wrong`);
+    }
+  }
+  // Every layout somewhere on its biomes but the lava's canyon: its lava fills its lows (see the Built section).
+  for (const biome of OPEN_GROUND) for (const kind of layoutsOf(biome)) if (!(biome === 'lava' && kind === 'canyon')) assert.ok(seen[biome].has(kind), `no ${kind} on ${biome}`);
+});
+
+test('a surface repeats a layout only where its biome has too few, or the ground too little room for the rest', () => {
+  let repeats = 0, surfaces = 0;
+  for (const [biome, seed, sites] of SURFACES) {
+    const kinds = sites.map((s) => s.kind).filter((k) => k !== 'camp');
+    surfaces++;
+    if (new Set(kinds).size === kinds.length) continue;
+    repeats++;
+    assert.ok(layoutsOf(biome).length < 5, `${biome} seed ${seed}: ${kinds} repeats with five layouts to draw from`);
+  }
+  assert.ok(repeats <= surfaces / 4, `${repeats} of ${surfaces} surfaces repeat a layout`);
 });
 
 test('two sites hold up to four targets and three hold more, every role once, one to three in each', () => {
   for (const biome of BIOMES) for (const seed of [1, 2, 3]) for (const n of [4, 5, 6]) {
-    const sites = planSites(raw(biome, seed), seed, { roles: ROLES[n], sector: 6, start: { x: 0, z: 0 } });
+    const sites = plan(biome, seed, n);
     const where = `${biome} seed ${seed}, ${n} targets`;
     assert.equal(sites.length, n <= 4 ? 2 : 3, where);
     assert.deepEqual(sites.flatMap((s) => s.targets.map((t) => t.role)).sort(), ROLES[n].map((r) => groundRole(biome, r)).sort(), where); // a biome's creatures in their roles' places
@@ -35,77 +80,120 @@ test('two sites hold up to four targets and three hold more, every role once, on
   }
 });
 
-test('sites stand apart, clear of the start, inside the field, on ground that a pad levels dry', () => {
-  const SLACK = 15; // the ground may rise this much over a pad's limit between the points it is judged on
-  for (const biome of BIOMES) for (const seed of [1, 2, 3, 4, 18, 28, 58]) {
-    const t = raw(biome, seed), liquid = t.plan.liquid;
-    const sites = planSites(t, seed, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } });
-    const padded = createTerrain(t.plan, sites.map((s) => s.pad));
-    assert.equal(sites.length, 3, `${biome} seed ${seed}`);
+test('every pad stands level and dry, inside the field and clear of the start; sites keep apart', () => {
+  for (const [biome, seed, sites] of SURFACES) {
+    const t = raw(biome, seed), padded = createTerrain(t.plan, sites.flatMap((s) => s.pads)), liquid = t.plan.liquid;
     for (const [i, s] of sites.entries()) {
-      const where = `${biome} seed ${seed} site ${i}`;
-      assert.ok(Math.hypot(s.x, s.z) <= 1400 && Math.hypot(s.x, s.z) >= 500, where);
-      for (const o of sites.slice(i + 1)) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) >= 250, `${where}: too near another`);
-      assert.deepEqual([s.pad.x, s.pad.z, s.pad.radius], [s.x, s.z, PAD_RADIUS]);
-      if (liquid) assert.ok(s.pad.level >= liquid.level + 3, `${where}: the pad is at the water`);
-      // Judged on points of its own, between any the planner might use: 11 rings of 60, half a step round.
-      let lo = Infinity, hi = -Infinity;
-      for (let i = 0; i <= 11; i++) for (let k = 0; k < (i ? 60 : 1); k++) {
-        const a = ((k + 0.5) / 60) * Math.PI * 2, r = (PAD_RADIUS * i) / 11, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
-        assert.equal(padded.liquidAt(x, z), null, `${where}: liquid on the pad`);
-        assert.ok(Math.abs(padded.heightAt(x, z) - s.pad.level) < 1e-9, `${where}: the pad is not level`);
-        lo = Math.min(lo, t.heightAt(x, z)); hi = Math.max(hi, t.heightAt(x, z));
-      }
-      assert.ok(hi - lo <= 90 + SLACK, `${where}: the ground under the pad varies ${(hi - lo).toFixed(0)}`);
-      if (liquid) assert.ok(hi >= liquid.level + 3, `${where}: the pad stands on no shore`);
-    }
-  }
-});
-
-test('the targets are open: nothing within 40 of one, and nothing in the approach', () => {
-  for (const biome of BIOMES) for (const seed of [1, 2, 3]) for (const n of [4, 5, 6]) {
-    for (const s of planSites(raw(biome, seed), seed, { roles: ROLES[n], sector: 10, start: { x: 0, z: 0 } })) {
       const where = `${biome} seed ${seed} ${s.kind}`;
-      for (const p of every(s)) {
-        for (const t of s.targets) assert.ok(Math.hypot(p.x - t.x, p.z - t.z) >= 40 + p.r, `${where}: a ${p.kind ?? 'flak'} ${Math.hypot(p.x - t.x, p.z - t.z).toFixed(0)} from a target`);
-        const off = angleOff(Math.atan2(p.z - s.z, p.x - s.x), s.approach), half = Math.asin(Math.min(1, p.r / Math.hypot(p.x - s.x, p.z - s.z)));
-        assert.ok(off - half >= (35 * Math.PI) / 180, `${where}: a ${p.kind ?? 'flak'} in the approach`);
-      }
-      for (const [i, a] of every(s).entries()) {
-        for (const b of every(s).slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= a.r + b.r, `${where}: a ${a.kind ?? 'flak'} and a ${b.kind ?? 'flak'} overlap`);
-        assert.ok(Math.hypot(a.x - s.x, a.z - s.z) + a.r <= 95 - 4.5, `${where}: a ${a.kind ?? 'flak'} stands in the walls`);
-      }
-      for (const w of walls(s)) { // a wall's ends stay out of the approach too
-        for (const end of [-1, 1]) {
-          const x = w.x + Math.cos(w.yaw) * STRUCTURES.wall.radius * end, z = w.z + Math.sin(w.yaw) * STRUCTURES.wall.radius * end;
-          assert.ok(angleOff(Math.atan2(z - s.z, x - s.x), s.approach) >= (35 * Math.PI) / 180 - 1e-9, `${where}: a wall in the approach`);
+      for (const p of s.pads) {
+        assert.ok(Math.hypot(p.x, p.z) + p.radius <= 1450, `${where}: a pad out of the field`);
+        assert.ok(Math.hypot(p.x, p.z) - p.radius >= 440, `${where}: a pad on the start`);
+        if (liquid) assert.ok(p.level >= liquid.level + 3, `${where}: a pad at the liquid`);
+        // A courtyard's or a target's level to its edge; a guard's or a piece's under it (a neighbour's rim may reach its edge).
+        const stands = p.radius === PAD_RADIUS || s.targets.some((t) => flat(t, p) < 1e-6) ? 1 : 0.5;
+        for (let k = 0; k <= 12; k++) {
+          const r = (p.radius * stands * (k % 4)) / 3, a = k * 0.9, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+          assert.equal(padded.liquidAt(x, z), null, `${where}: liquid on a pad`);
+          assert.ok(Math.abs(padded.heightAt(x, z) - p.level) < 1e-6, `${where}: a pad not level`);
         }
       }
-      for (const [i, a] of s.targets.entries()) { // side by side across the approach, so none hides another along it
-        for (const b of s.targets.slice(i + 1)) assert.ok(angleOff(Math.atan2(b.z - a.z, b.x - a.x), s.approach + Math.PI / 2) < 1e-6 || angleOff(Math.atan2(b.z - a.z, b.x - a.x), s.approach - Math.PI / 2) < 1e-6, where);
+      for (const o of sites.slice(i + 1)) { // their pads and domes apart (a camp, only where nothing else fits, nearer), their lines off each other
+        const big = (site) => site.clear.filter((c) => c.r > 10);
+        const gap = Math.min(...big(s).flatMap((a) => big(o).map((b) => flat(a, b) - a.r - b.r)));
+        assert.ok(gap >= (s.kind === 'camp' || o.kind === 'camp' ? -40 : 160) - 1e-6, `${where}: ${gap.toFixed(0)} from a ${o.kind}`);
+        assert.ok(Math.min(...s.clear.flatMap((a) => o.clear.map((b) => flat(a, b) - a.r - b.r))) >= 0, `${where}: on a ${o.kind}'s line`);
       }
     }
   }
 });
 
-test('a site is a nest round hives (every site of an alien world), a camp round generators on rock, sand or lava, else an outpost', () => {
-  for (const biome of BIOMES) {
-    for (const s of planSites(raw(biome, 2), 2, { roles: ROLES[5], sector: 6, start: { x: 0, z: 0 } })) {
-      const roles = s.targets.map((t) => t.role);
-      const kind = biome === 'alien' || roles.includes('hive') ? 'nest' : ['rocky', 'desert', 'lava'].includes(biome) && roles.every((r) => r === 'generator') ? 'camp' : 'outpost';
-      assert.equal(s.kind, kind, `${biome}: ${roles}`);
-      const kinds = new Set(s.pieces.map((p) => p.kind));
-      if (s.kind === 'nest') assert.ok(kinds.has('spire') && kinds.has('pod') && !kinds.has('wall'));
-      if (s.kind === 'camp') assert.ok(kinds.has('silo') && kinds.has('tank') && kinds.has('mast') && !kinds.has('wall'));
-      if (s.kind === 'outpost') assert.ok(kinds.has('wall') && kinds.has('tank') && kinds.has('bunker'));
+test('the targets are open: nothing within 40 of one, nothing in its approach, and its approach a clear shot', () => {
+  for (const [biome, seed, sites] of SURFACES) {
+    const t = createTerrain(raw(biome, seed).plan, sites.flatMap((s) => s.pads)); // the ground as its pads level it
+    for (const s of sites) {
+      const where = `${biome} seed ${seed} ${s.kind}`;
+      for (const target of s.targets) {
+        for (const p of every(s)) {
+          assert.ok(flat(p, target) >= 40 + p.r, `${where}: a ${p.kind ?? 'guard'} ${flat(p, target).toFixed(0)} from a target`);
+          assert.ok(!inApproach(target, p, p.r), `${where}: a ${p.kind ?? 'guard'} in a target's approach`);
+        }
+        for (const w of walls(s)) assert.ok(flat(w, target) >= 40, `${where}: a wall on a target`);
+        for (const o of s.targets) if (o !== target) {
+          assert.ok(flat(o, target) >= TARGET_GAP - 1e-6, `${where}: targets crowd`);
+          assert.ok(!inApproach(target, o, 20), `${where}: a target in another's approach`);
+        }
+        // the ground under the shot from APPROACH_REACH out, 25 over the surface there, to 6 over its pad
+        const sx = target.x + Math.cos(target.approach) * APPROACH_REACH, sz = target.z + Math.sin(target.approach) * APPROACH_REACH;
+        const y0 = Math.max(target.level, t.surfaceAt(sx, sz)) + 25, y1 = target.level + 6;
+        for (let k = 0.1; k < 0.75; k += 0.05) {
+          const x = sx + (target.x - sx) * k, z = sz + (target.z - sz) * k;
+          assert.ok(t.surfaceAt(x, z) < y0 + (y1 - y0) * k, `${where}: the ground over a target's approach`);
+        }
+      }
+      for (const [i, a] of every(s).entries()) for (const b of every(s).slice(i + 1)) assert.ok(flat(a, b) >= a.r + b.r, `${where}: a ${a.kind ?? 'guard'} and a ${b.kind ?? 'guard'} overlap`);
     }
   }
+});
+
+test('each layout has its shape: a ridge stands high, a canyon low, a spread outpost wide, islands by the liquid', () => {
+  const t = (biome, seed) => raw(biome, seed);
+  const met = new Set();
+  for (const [biome, seed, sites] of SURFACES) {
+    const terrain = t(biome, seed);
+    for (const s of sites) {
+      const where = `${biome} seed ${seed} ${s.kind}`;
+      met.add(s.kind);
+      // Across some way, 60 out either side: a ledge over the ground on both (a ridge) or well over it on one (a cliff's
+      // edge); a floor under walls on both (looser than the planner's own test, which turns with the feature).
+      const across = (target) => Array.from({ length: 16 }, (_, k) => {
+        const a = (k / 16) * Math.PI, h = terrain.heightAt(target.x, target.z);
+        return [1, -1].map((side) => h - terrain.heightAt(target.x - Math.sin(a) * 60 * side, target.z + Math.cos(a) * 60 * side));
+      });
+      if (s.kind === 'ridge') for (const target of s.targets) {
+        assert.ok(across(target).some(([a, b]) => Math.min(a, b) >= 10 || (Math.max(a, b) >= 30 && Math.min(a, b) >= -10)), `${where}: a ledge on no ridge`);
+      }
+      if (s.kind === 'canyon') for (const target of s.targets) {
+        assert.ok(across(target).some(([a, b]) => Math.max(a, b) <= -10), `${where}: a floor without walls`);
+      }
+      if (s.kind === 'spread') {
+        const nodes = s.links.flat();
+        assert.ok(s.links.length >= 3 && s.links.length <= 5, `${where}: ${s.links.length + 1} emplacements`);
+        const across = Math.max(...nodes.flatMap((a) => nodes.map((b) => flat(a, b))));
+        assert.ok(across >= 300 && across <= 640, `${where}: ${across.toFixed(0)} across`);
+      }
+      if (s.kind === 'islands') for (const target of s.targets) {
+        const wet = Array.from({ length: 8 }, (_, k) => terrain.heightAt(target.x + Math.cos(k * 0.785) * 80, target.z + Math.sin(k * 0.785) * 80)).filter((h) => h < terrain.plan.liquid.level);
+        assert.ok(wet.length >= 2, `${where}: a target on no island or shelf`);
+      }
+      if (s.kind === 'base' && !s.nest) {
+        assert.ok(walls(s).length >= 6, `${where}: ${walls(s).length} walls`);
+        for (const w of walls(s)) {
+          const off = Math.abs(Math.atan2(Math.sin(Math.atan2(w.z - s.z, w.x - s.x) - s.approach), Math.cos(Math.atan2(w.z - s.z, w.x - s.x) - s.approach)));
+          assert.ok(off > 0.3, `${where}: a wall across the gate`);
+        }
+      }
+      if (s.kind === 'network') {
+        assert.ok(s.dome.relays.length >= 2 && s.dome.relays.length <= 3, where);
+        for (const target of s.targets) assert.ok(flat(target, s.dome) + 30 <= s.dome.radius, `${where}: a target out from under its dome`);
+        for (const r of s.dome.relays) {
+          const out = flat(r, s.dome) - s.dome.radius;
+          assert.ok(out >= 120 && out <= 230, `${where}: a relay ${out.toFixed(0)} off its dome`);
+        }
+        for (const g of s.guards) assert.ok(flat(g, s.dome) < s.dome.radius - 10 || flat(g, s.dome) > s.dome.radius + 10, `${where}: a guard on the dome's skin`);
+      }
+    }
+  }
+  assert.deepEqual([...met].sort(), ['base', 'camp', 'canyon', 'islands', 'network', 'ridge', 'spread'].filter((k) => met.has(k) || k !== 'camp'));
 });
 
 test('optional flak: none before sector 4, one a site from sector 4, two from sector 9', () => {
-  const t = raw('ice', 5);
-  for (const [sector, each] of [[2, 0], [3, 0], [4, 1], [8, 1], [9, 2], [14, 2]]) {
-    for (const s of planSites(t, 5, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) assert.equal(s.guards.filter((g) => g.role === 'flak').length, each, `sector ${sector}`);
+  for (const [biome, seed] of [['ice', 5], ['rocky', 2], ['desert', 3], ['alien', 4]]) {
+    const t = raw(biome, seed);
+    for (const [sector, each] of [[2, 0], [3, 0], [4, 1], [8, 1], [9, 2], [14, 2]]) {
+      for (const s of planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) {
+        assert.equal(s.guards.filter((g) => g.role === groundRole(biome, 'flak')).length, each, `${biome} seed ${seed} sector ${sector} ${s.kind}`);
+      }
+    }
   }
 });
 
@@ -126,13 +214,13 @@ test('sites stand guards only from their sectors, at most three a site, and ever
 });
 
 test('guards never displace targets, pieces or flak', () => {
-  const t = raw('ice', 5);
-  for (let seed = 1; seed <= 6; seed++) {
-    const plan = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
-    const early = plan(4), late = plan(7);
+  for (const biome of ['ice', 'rocky', 'desert', 'alien', 'lava']) for (let seed = 1; seed <= 4; seed++) {
+    const t = raw(biome, seed);
+    const at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
+    const early = at(4), late = at(7), flak = groundRole(biome, 'flak');
     assert.deepEqual(late.map((s) => s.targets), early.map((s) => s.targets));
     assert.deepEqual(late.map((s) => s.pieces), early.map((s) => s.pieces));
-    assert.deepEqual(late.map((s) => s.guards.filter((g) => g.role === 'flak')), early.map((s) => s.guards.filter((g) => g.role === 'flak')));
+    assert.deepEqual(late.map((s) => s.guards.filter((g) => g.role === flak)), early.map((s) => s.guards.filter((g) => g.role === flak)));
   }
 });
 
@@ -175,7 +263,7 @@ test('ground with room for one site holds only the targets one site can: three, 
 test('in a run, every required target stands at its site and counts, and the optional guards around them do not', () => {
   for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
-    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective);
+    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay);
     assert.equal(sim.sites.length, 3, where);
     assert.equal(required.length, 6, where);
     assert.deepEqual(sim.objective, { total: 6, left: 6, done: false }, where);
@@ -189,13 +277,14 @@ test('in a run, every required target stands at its site and counts, and the opt
   }
 });
 
-test("each site's ground is its pad, its structures stand on it, and their spheres are in the obstacle grid", () => {
+test("each site's ground is its pads, its structures stand on it, and their spheres are in the obstacle grid", () => {
   const sim = inRun('rocky', 6, 2);
-  assert.ok(sim.structures.length > 20);
+  assert.ok(sim.structures.length > 15);
   for (const site of sim.sites) {
-    for (let k = 0; k < 16; k++) {
-      const x = site.x + Math.cos((k / 16) * Math.PI * 2) * PAD_RADIUS, z = site.z + Math.sin((k / 16) * Math.PI * 2) * PAD_RADIUS;
-      assert.ok(Math.abs(sim.terrain.heightAt(x, z) - site.pad.level) < 1e-9, 'the sim stands on unlevelled ground');
+    for (const pad of site.pads) for (let k = 0; k < 16; k++) {
+      const reach = pad.radius === PAD_RADIUS || site.targets.some((t) => flatDist(t, pad) < 1e-6) ? pad.radius : pad.radius / 2; // see above
+      const x = pad.x + Math.cos((k / 16) * Math.PI * 2) * reach, z = pad.z + Math.sin((k / 16) * Math.PI * 2) * reach;
+      assert.ok(Math.abs(sim.terrain.heightAt(x, z) - pad.level) < 1e-9, 'the sim stands on unlevelled ground');
     }
   }
   for (const s of sim.structures) {
@@ -208,10 +297,12 @@ test("each site's ground is its pad, its structures stand on it, and their spher
   }
 });
 
+const open = openStructures, standing = openRun;
+
 test('a player bolt wears a silo down; it pays its points times the combo and keeps the combo running, never raising it', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = standing(['silo']);
   sim.invincible = true;
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const [silo] = open(sim, 'silo');
   const above = topOf(silo).add(new Vector3(0, 60, 0)), hold = high(sim), kills = sim.kills;
   shoot(sim, above, topOf(silo), { damage: 120, hold });
   shoot(sim, above, topOf(silo), { damage: 120, hold });
@@ -258,10 +349,14 @@ test('an enemy bolt stops on a tank and leaves it whole', () => {
 });
 
 test('a tank shot down sets off the rest of its row, and its blast hurts the player and a target in range, which counts', () => {
-  const sim = inRun('rocky', 6, 1);
-  const tanks = sim.structures.filter((s) => s.kind === 'tank');
-  const row = tanks.filter((t) => Math.abs(t.yaw - tanks[0].yaw) < 1e-9 && flatDist(t, tanks[0]) < 50);
-  assert.ok(row.length >= 3);
+  // A rocky run (seed 1 on) with a row of three tanks out from under its domes.
+  const rowOf = (tanks) => tanks.filter((t) => Math.abs(t.yaw - tanks[0].yaw) < 1e-9 && flatDist(t, tanks[0]) < 50);
+  let sim = null;
+  for (let seed = 1; !sim; seed++) {
+    const run = inRun('rocky', 6, seed), tanks = openStructures(run, 'tank');
+    if (tanks.length && rowOf(tanks).length >= 3) sim = run;
+  }
+  const row = rowOf(openStructures(sim, 'tank'));
   const end = row.reduce((a, t) => (flatDist(t, row[0]) > flatDist(a, row[0]) ? t : a), row[0]);
   // The player hovers over the far end of the row; a target stands beside the near end.
   const hold = topOf(end).add(new Vector3(0, 12, 0));
@@ -293,9 +388,9 @@ test('cover never breaks, and stops the bolts that meet it', () => {
 });
 
 test("the player's flak, missiles and lance damage structures; the enemies' flak does not", () => {
-  const sim = inRun('rocky', 6, 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
+  const sim = standing(['silo', 'mast'], 2, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
   sim.invincible = true;
-  const [mastA, mastB] = sim.structures.filter((s) => s.kind === 'mast');
+  const [mastA, mastB] = open(sim, 'mast');
   const shell = (owner, at) => sim.ordnance.spawn({ kind: 'flak', pos: at, vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner });
   shell('enemy', new Vector3(mastA.x + 4, mastA.y + 30, mastA.z));
   settle(sim, 2, high(sim));
@@ -303,7 +398,7 @@ test("the player's flak, missiles and lance damage structures; the enemies' flak
   shell('player', new Vector3(mastB.x + 4, mastB.y + 30, mastB.z));
   settle(sim, 2, high(sim));
   assert.ok(mastB.hp < mastB.hpMax, "the player's flak burst missed a mast");
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const [silo] = open(sim, 'silo');
   silo.hp = silo.hpMax = 5000; // tough enough to outlive a missile and the lance, so the hurt reads off its hp
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player' });
   settle(sim, 20, high(sim));
@@ -325,10 +420,11 @@ test("the player's flak, missiles and lance damage structures; the enemies' flak
   assert.equal(silo.hp, silo.hpMax - 40 - statsFor('lance', 1).damage, 'the lance hurt the silo other than once');
 });
 
-test('every required target can be hit from straight above it and along its open approach', () => {
-  for (const biome of BIOMES) for (const seed of [1, 2]) {
+test('every required target can be hit from straight above it and along its open approach (its dome down)', () => {
+  for (const biome of BIOMES) for (const seed of [1, 2, 3]) {
     const sim = inRun(biome, 10, seed);
     sim.invincible = true;
+    for (const d of sim.domes) Object.assign(d, { up: false, lost: true, fall: 0 });
     for (const site of sim.sites) {
       for (const t of site.targets) {
         const e = sim.enemies.find((x) => x.objective && flatDist(x.flight.position, t) < 1e-6), p = e.flight.position;
@@ -336,9 +432,9 @@ test('every required target can be hit from straight above it and along its open
         e.dmg.hull = e.dmg.hullMax = 1e9;
         const fromAbove = shoot(sim, p.clone().add(new Vector3(0, 250, 0)), p, { hold: high(sim) });
         assert.ok(fromAbove.some((ev) => ev.type === 'hit' && ev.targetId === e.id), `${where} out of reach from above`);
-        const out = new Vector3(Math.cos(site.approach), 0, Math.sin(site.approach));
+        const out = new Vector3(Math.cos(t.approach), 0, Math.sin(t.approach));
         const start = new Vector3(t.x, 0, t.z).addScaledVector(out, 130);
-        start.y = Math.max(site.pad.level, sim.terrain.surfaceAt(start.x, start.z)) + 25;
+        start.y = Math.max(t.level, sim.terrain.surfaceAt(start.x, start.z)) + 25;
         const along = shoot(sim, start, p, { hold: high(sim) });
         assert.ok(along.some((ev) => ev.type === 'hit' && ev.targetId === e.id), `${where} out of reach along the approach`);
       }
@@ -346,13 +442,19 @@ test('every required target can be hit from straight above it and along its open
   }
 });
 
-test('mimics lie away from the sites, and props keep off the pads', () => {
-  for (const seed of [1, 2, 3, 4]) {
+test("mimics lie away from the sites, and props keep off the pads, the trenches and the networks' lines", () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     const sim = inRun('desert', 4, seed);
     for (const m of sim.enemies.filter((e) => e.role === 'mimic')) {
-      for (const s of sim.sites) assert.ok(flatDist(m.flight.position, s) >= 350, `seed ${seed}: a mimic in a site`);
+      for (const c of sim.sites.flatMap((s) => s.clear)) assert.ok(flatDist(m.flight.position, c) >= c.r + 200, `seed ${seed}: a mimic in a site`);
     }
-    for (const p of sim.props) for (const s of sim.sites) assert.ok(flatDist(p, s) >= PAD_RADIUS + 45, `seed ${seed}: a ${p.kind} on a pad`);
+    for (const p of sim.props) for (const s of sim.sites) {
+      for (const pad of s.pads) assert.ok(flatDist(p, pad) >= pad.radius + pad.rim, `seed ${seed}: a ${p.kind} on a pad`);
+      for (const [a, b] of [...s.links, ...(s.dome?.relays.map((r) => [r, s.dome]) ?? [])]) {
+        const len = flatDist(a, b), k = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (len * len)));
+        assert.ok(Math.hypot(p.x - a.x - (b.x - a.x) * k, p.z - a.z - (b.z - a.z) * k) >= 8, `seed ${seed}: a ${p.kind} on a trench or a line`);
+      }
+    }
   }
 });
 
@@ -399,16 +501,18 @@ test('two of the biggest hives grown to TARGET_GROW stand clear of each other si
   assert.ok(TARGET_GAP >= 2 * ROLE_RADIUS.hive[1] * TARGET_GROW.ground, `${TARGET_GAP} apart`);
 });
 
-test('the grown targets leave the sites where they stood: their centres keep their clearance from the start', () => {
-  // Pinned from main before the targets grew (the ground sites design, §1), on seeds whose sites stand near it.
-  const before = {
-    'ocean 1': [[-537, 89], [-1166, -435], [1007, 894]], 'rocky 4': [[230, 501], [-725, -1139], [-1099, -467]],
-    'ice 9': [[-523, -170], [-1151, 405], [-182, 706]], 'desert 11': [[969, 292], [516, -616], [-141, 530]],
-    'lava 16': [[290, 456], [-292, 1150], [-1096, -530]], 'alien 21': [[397, -367], [-1305, 277], [-646, -567]],
+test('the layouts are pinned: the same seed stands the same kinds of site in the same places', () => {
+  // Pinned when the layouts came (ground sites PR 3): each site's kind and centre, rounded, on one seed a biome.
+  const pins = {
+    'rocky 4': [['ridge', 107, 922], ['base', -691, -1140], ['network', -1116, -619]],
+    'ice 9': [['spread', -198, 1212], ['base', -526, -203], ['network', 714, -101]],
+    'desert 11': [['base', 684, -697], ['network', -83, -686], ['spread', 325, 556]],
+    'lava 16': [['islands', -1376, -160], ['spread', -555, -789], ['base', 682, -1121]],
+    'ocean 1': [['spread', -962, -426], ['islands', -541, -925], ['camp', 1001, 895]],
+    'alien 21': [['spread', 391, -862], ['canyon', 653, 399], ['ridge', 454, 908]],
   };
-  for (const [key, spots] of Object.entries(before)) {
+  for (const [key, want] of Object.entries(pins)) {
     const [biome, seed] = [key.split(' ')[0], Number(key.split(' ')[1])];
-    const sites = planSites(raw(biome, seed), seed, { roles: ROLES[5], sector: 6, start: { x: 0, z: 0 } });
-    assert.deepEqual(sites.map((s) => [Math.round(s.x), Math.round(s.z)]), spots, key);
+    assert.deepEqual(plan(biome, seed).map((s) => [s.kind, Math.round(s.x), Math.round(s.z)]), want, key);
   }
 });

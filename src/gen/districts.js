@@ -2,7 +2,9 @@
 // pads level it), so the sim and the view always agree. Each district is a one-way shield dome over its centre, with
 // its target up on a stand (a roof, a raised plaza or a tower top, so it is fought from a normal height) and a few
 // optional guards round it under the dome, and the generator that powers it on a plaza just outside, where the player
-// can always reach it. A city in a run has districts in place of sites.
+// can always reach it. From NETWORK_FROM a city may make one district a shield network (the ground sites design, §2):
+// one or two relays on rooftops just outside its dome power it with its generator. A city in a run has districts in
+// place of sites.
 import { createRng } from '../core/rng.js';
 import { CITY_FROM } from './scene.js';
 import { GUARD_FROM } from './sites.js';
@@ -26,6 +28,15 @@ const TARGETS = ['flak', 'battery', 'beamtower'];
 /** The stands a district's target stands on, with their odds (see planStand). */
 const STANDS = [['roof', 0.4], ['plaza', 0.25], ['tower', 0.35]];
 const TOWER_SEAT = 2.5; // a target on a tower stands this far down into its domed roof, so its base's rim meets it
+export const NETWORK_FROM = 7; // from this sector a city may make one district a shield network…
+const NETWORK_ODDS = 0.5;      // …this often,
+const RELAYS = [1, 2];         // …with this many relays besides its generator…
+export const MAX_CITY_RELAYS = RELAYS[1];
+const RELAY_OUT = [60, 140];   // …each on a roof this far out past its dome,
+const RELAY_TURN = 1.1;        // this far round it from its generator and from each other (radians),
+const RELAY_GAP = 80;          // this far from every generator, RELAY_APART from each other,
+const RELAY_APART = 120;
+const RELAY_LINE = 20;         // and its line, from its roof's edge to its dome, this clear of every other dome
 
 /**
  * A district's stand at (x, z), from `s`: a building of the city's shapes (see gen/city.js), solid as one, with its
@@ -45,6 +56,22 @@ function planStand(s, x, z) {
   const plaza = kind === 'plaza', depth = plaza ? s.range(48, 56) : s.range(40, 46), size = plaza ? s.range(46, 54) : s.range(38, 48);
   const height = plaza ? depth / 2 + s.range(4, 10) : s.range(40, 60);
   return { kind, shape: 'block', x, z, size, depth, height, top: height, yaw: s.range(0, Math.PI), reach: size };
+}
+
+/**
+ * A rooftop relay's roof at (x, z), from `s`: a slab block of the city's shapes 32–48 high, `top` over its foot, as a
+ * roof stand (see planStand).
+ */
+function roofStand(s, x, z) {
+  const depth = s.range(30, 36), size = s.range(22, 28), height = s.range(32, 48);
+  return { kind: 'roof', shape: 'block', x, z, size, depth, height, top: height, yaw: s.range(0, Math.PI), reach: size };
+}
+
+/** Where a line from `stand`'s centre toward (tx, tz) leaves its top: the edge of its block (half `size` along its yaw, half `depth` across). */
+function roofEdge(stand, tx, tz) {
+  const a = Math.atan2(tz - stand.z, tx - stand.x), c = Math.cos(a - stand.yaw), s = Math.sin(a - stand.yaw);
+  const d = Math.min(Math.abs(c) > 1e-9 ? stand.size / Math.abs(c) : Infinity, Math.abs(s) > 1e-9 ? stand.depth / 2 / Math.abs(s) : Infinity);
+  return { x: stand.x + Math.cos(a) * d, z: stand.z + Math.sin(a) * d };
 }
 
 /** How many districts a city has at `sector`: 3 from CITY_FROM, one more every 3 sectors, up to 5. */
@@ -81,7 +108,33 @@ export function planDistricts(terrain, seed, { sector, start }) {
       if ([target, ...guards].every((o) => flat(g, o) >= GUARD_SPACING)) guards.push(g);
     }
     const guard = roles.length ? { role: r.pick(roles), x: gx + Math.cos(a) * GENERATOR_GUARD, z: gz + Math.sin(a) * GENERATOR_GUARD } : null;
-    out.push({ x, z, dome, pad: pad(x, z, TARGET_PAD), stand, target, guards, generator: { x: gx, z: gz, pad: pad(gx, gz, GENERATOR_PAD), guard } });
+    out.push({ x, z, dome, pad: pad(x, z, TARGET_PAD), stand, target, guards, generator: { x: gx, z: gz, pad: pad(gx, gz, GENERATOR_PAD), guard }, relays: [] });
   }
+  placeRelays(out, createRng(seed).fork('district relays'), sector, pad);
   return out;
+}
+
+/**
+ * From NETWORK_FROM, NETWORK_ODDS of the time, one of `districts` a shield network: RELAYS relays, each `{ x, z, stand,
+ * edge, pad }` on a roof (see roofStand) RELAY_OUT past its dome, `edge` where its line leaves the roof toward the dome.
+ * Drawn from `n`, their own stream, so the districts stand where they would without them.
+ */
+function placeRelays(districts, n, sector, pad) {
+  if (sector < NETWORK_FROM || !districts.length || !n.chance(NETWORK_ODDS)) return;
+  const d = districts[n.int(0, districts.length - 1)], want = n.int(...RELAYS), from = Math.atan2(d.generator.z - d.z, d.generator.x - d.x);
+  const turns = [from];
+  for (let t = 0; t < 80 && d.relays.length < want; t++) {
+    const a = from + n.range(RELAY_TURN, Math.PI * 2 - RELAY_TURN), out = d.dome + n.range(...RELAY_OUT);
+    const x = d.x + Math.cos(a) * out, z = d.z + Math.sin(a) * out, here = { x, z };
+    if (Math.max(Math.abs(x), Math.abs(z)) > GENERATOR_ARENA) continue;
+    if (turns.some((o) => Math.abs(Math.atan2(Math.sin(a - o), Math.cos(a - o))) < RELAY_TURN)) continue;
+    if (districts.some((o) => flat(here, o) <= o.dome + GENERATOR_GAP || flat(here, o.generator) < RELAY_GAP)) continue;
+    if (d.relays.some((o) => flat(here, o) < RELAY_APART)) continue;
+    const stand = roofStand(n, x, z), edge = roofEdge(stand, d.x, d.z);
+    const crosses = districts.some((o) => o !== d && Array.from({ length: 21 }, (_, i) => ({ x: edge.x + ((d.x - edge.x) * i) / 20, z: edge.z + ((d.z - edge.z) * i) / 20 }))
+      .some((p) => flat(p, d) >= d.dome && flat(p, o) <= o.dome + RELAY_LINE));
+    if (crosses) continue;
+    turns.push(a);
+    d.relays.push({ x, z, stand, edge, pad: pad(x, z, GENERATOR_PAD) });
+  }
 }

@@ -52,10 +52,14 @@ test('with no wing, a surface\'s fliers pull up exactly as before', () => {
   // their hive, generators and guns stand 1.6 times their size (their muzzles elsewhere, so their shots and spread
   // draws on the sim's stream fall elsewhere) and the third site fits one more piece, so the groups drawn after
   // differ: a gunboat, a sniper and a minelayer in place of the two frigates. The mimics lie where they did.
+  // Re-pinned when the six layouts came (the ground sites design, §2): this surface's sites are now a fortified base, a
+  // spread outpost and a shield network (with its relays), standing elsewhere with other pieces and guards, so the
+  // mimics lie elsewhere (they keep off the sites) and the draws after them differ: a strafer and three darts in place of
+  // the gunboat, the sniper and the minelayer.
   assert.deepEqual(flying(sim), [
-    ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['gunboat', -204.85, 372.758, -751.023],
-    ['sniper', -89.939, 347.775, -867.385], ['spore', 15.533, 279.986, -743.48], ['spore', 101.354, 177.356, -692.728],
-    ['minelayer', -63.9, 444.955, -1313.175],
+    ['mimic', 752.026, 43.897, 446.895], ['mimic', -148.857, 42.77, 491.875], ['strafer', -23.621, 423.129, -832.498],
+    ['dart', 8.408, 379.546, -870.623], ['dart', -55.998, 395.449, -869.266], ['dart', -50.471, 390.595, -843.907],
+    ['spore', 222.136, 165.87, -693.69],
   ]);
 });
 

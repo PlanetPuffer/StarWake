@@ -8,7 +8,7 @@ import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { BOSS_ARMOR } from '../src/sim/boss.js';
 import { Vector3 } from 'three';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -285,15 +285,15 @@ test("a kinetic bolt on a leviathan's segment hurts the head as a creature", () 
 });
 
 test('a structure takes its class entry from a missile, a bolt and a blast', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = openRun(['silo', 'mast']);
   sim.invincible = true;
   const hold = high(sim);
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(sim, 'silo')[0];
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
   settle(sim, 20, hold);
   close(silo.hpMax - silo.hp, 40 * 1.5);
 
-  const mast = sim.structures.find((s) => s.kind === 'mast');
+  const mast = openStructures(sim, 'mast')[0];
   const burst = (damageKind) => {
     const before = mast.hp;
     sim.ordnance.spawn({ kind: 'flak', pos: new Vector3(mast.x + 4, mast.y + 30, mast.z), vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner: 'player', damageKind });
@@ -316,14 +316,14 @@ test('a structure takes its class entry from a missile, a bolt and a blast', () 
 });
 
 test('an explosive hit on a structure reads strong, by a missile and by a blast; an energy beam reads plain', () => {
-  const sim = inRun('rocky', 6, 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
+  const sim = openRun(['silo', 'mast'], 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
   sim.invincible = true;
   const hold = high(sim);
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(sim, 'silo')[0];
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
   const struck = settle(sim, 20, hold).filter((v) => v.type === 'hit' && v.targetId === null);
   assert.deepEqual(struck.map((v) => v.effect), ['strong'], 'the missile on the silo');
-  const mast = sim.structures.find((s) => s.kind === 'mast');
+  const mast = openStructures(sim, 'mast')[0];
   sim.ordnance.spawn({ kind: 'flak', pos: new Vector3(mast.x + 4, mast.y + 30, mast.z), vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner: 'player', damageKind: 'explosive' });
   const burst = settle(sim, 2, hold).filter((v) => v.type === 'hit' && v.targetId === null);
   assert.ok(burst.length > 0 && burst.every((v) => v.effect === 'strong'), 'the burst on the mast');

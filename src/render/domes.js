@@ -1,9 +1,11 @@
-// A city's shield domes and the power lines that feed them (the ground sites design, §4). Each dome is a translucent
-// shell, brightest at its rim, with a bright socket where its generator's line meets it; the line is a glowing conduit
-// along the ground from the generator to the socket, energy pulses running down it toward the dome, and the generator
-// wears the dome's colour, its core pulsing as each pulse leaves it. The player's fire stopping at a dome sends a ripple
-// across it from where it hit and a pulse back along the line to the generator, pointing the way; a shot on the
-// generator makes its line flicker and its dome shimmer. Heavy fire brightens a dome as its strain builds, then breaks
+// The shield domes and the power lines that feed them (the ground sites design, §2 and §4): a city's districts' and a
+// shield network's. Each dome is a translucent shell, brightest at its rim, with a bright socket where each of its
+// sources' lines meets it; a line is a glowing conduit along the ground from its source (a generator, a relay) to the
+// socket, over the roof and down for a relay on a roof, energy pulses running down it toward the dome, and the source
+// wears the dome's colour, its core pulsing as each pulse leaves it. A dome with several sources dims a step for each
+// one lost, its line going dark, and falls with the last. The player's fire stopping at a dome sends a ripple
+// across it from where it hit and a pulse back along each live line to its source, pointing the way; a shot on a
+// source makes its line flicker and its dome shimmer. Heavy fire brightens a dome as its strain builds, then breaks
 // it: it flares and is gone, its line running fast and its energy gathering at the socket while it is down, until it
 // flickers back over its charge and stands again. When its generator dies the line goes dark from the generator out to
 // the dome, then the dome flares and shrinks away.
@@ -24,7 +26,9 @@ const RIPPLE_SPEED = 70;        // …spreading this fast…
 const RIPPLE_WIDTH = 6;         // …this wide
 export const COLLAPSE = 1.5;    // seconds a falling dome takes to go
 export const SHATTER = 0.5;     // seconds a broken dome takes to go
-export const MAX_LINES = 16;    // lines drawn: a city's five domes' generators, with room for relays (§2)
+export const MAX_LINES = 16;    // lines drawn: a city's five domes' generators and a network's relays
+export const MAX_SOCKETS = 3;   // sockets drawn on a dome (sim/domes.js: a dome has at most MAX_RELAYS sources)
+const LOST_DIM = 0.55;          // a dome with sources lost glows down to 1 − this of itself, a step each
 export const FLOW_SPEED = 60;   // a line's pulses run this fast toward the dome…
 export const FLOW_SPACING = 24; // …this far apart
 const BROKEN_FLOW = 2.2;        // …this many times as fast while its dome is down, recharging it
@@ -78,11 +82,11 @@ export function flowPulse(along, clock) {
 }
 
 /**
- * How far out from its generator a dome's line of `length` is dark: none (NOT_DARK, clear of the shader's soft edge)
- * while it is powered, then out to the dome over LINE_DRAIN.
+ * How far out from its source a line of `length` is dark (`source` one of a dome's sources): none (NOT_DARK, clear of
+ * the shader's soft edge) while it stands, then out to the dome over LINE_DRAIN.
  */
 const NOT_DARK = -10;
-export const darkTo = (dome, length) => (dome.lost ? length * (1 - dome.fall / LINE_DRAIN) + (dome.fall > 0 ? 0 : 4) : NOT_DARK);
+export const darkTo = (source, length) => (source.lost ? length * (1 - source.fall / LINE_DRAIN) + (source.fall > 0 ? 0 : 4) : NOT_DARK);
 
 /** Where a pulse sent back from the socket of a line of `length` is, `age` seconds on: its distance along, −1 once home. */
 export const backAt = (age, length) => {
@@ -94,30 +98,51 @@ export const backAt = (age, length) => {
 export const chargeShows = (charge, time) => charge > 0 && fract(time * (5 + 9 * charge)) < 0.12 + 0.78 * charge;
 
 /**
- * The lines of `sim`'s domes, from each dome's generator (`dome.from`) along the ground to its socket, where the line
- * meets the dome's edge: `[{ dome, from, socket, length, positions, lines }]` (null for a dome with no `from`),
- * `positions` its ribbon's vertices (two per sample, either side of its middle) and `lines` its per-vertex (along,
- * side, index).
+ * The lines of `sim`'s domes, one for each source (up to MAX_LINES) from where it stands (`source.from`) to its socket,
+ * where the line meets the dome's edge toward it: along the ground, or for a source on a roof (`source.roof`, `{ top,
+ * edge }`) over the roof to its edge, down its side and on along the ground. `[{ dome, source, slot, socket, length,
+ * positions, lines }]`, `slot` its socket's on its dome, `positions` its ribbon's vertices (two per sample, either side
+ * of its middle) and `lines` its per-vertex (along, side, index).
  */
 export function planLines(sim) {
-  return sim.domes.slice(0, MAX_LINES).map((dome, index) => {
-    if (!dome.from) return null; // powered from nowhere drawn
-    const from = dome.from, c = dome.center;
-    const dir = new THREE.Vector3(c.x - from.x, 0, c.z - from.z);
-    const length = Math.max(0, dir.length() - dome.radius);
-    dir.normalize();
-    const socket = new THREE.Vector3(c.x - dir.x * dome.radius, 0, c.z - dir.z * dome.radius);
-    socket.y = sim.terrain.surfaceAt(socket.x, socket.z) + SOCKET_RISE;
-    const n = Math.max(1, Math.ceil(length / LINE_STEP)), positions = [], lines = [];
-    for (let i = 0; i <= n; i++) {
-      const along = (length * i) / n, x = from.x + dir.x * along, z = from.z + dir.z * along, y = sim.terrain.surfaceAt(x, z) + LINE_LIFT;
-      for (const side of [-1, 1]) {
-        positions.push(x - dir.z * LINE_WIDTH * side, y, z + dir.x * LINE_WIDTH * side);
-        lines.push(along, side, index);
-      }
+  const out = [];
+  for (const dome of sim.domes) {
+    dome.sources.slice(0, MAX_SOCKETS).forEach((source, slot) => {
+      if (source.from && out.length < MAX_LINES) out.push(planLine(sim, dome, source, slot, out.length));
+    });
+  }
+  return out;
+}
+
+function planLine(sim, dome, source, slot, index) {
+  const c = dome.center, from = source.from, roof = source.roof;
+  const ground = roof ? roof.edge : from; // where the line comes down to the ground
+  const dir = new THREE.Vector3(c.x - ground.x, 0, c.z - ground.z);
+  const run = Math.max(0, dir.length() - dome.radius);
+  dir.normalize();
+  const socket = new THREE.Vector3(c.x - dir.x * dome.radius, 0, c.z - dir.z * dome.radius);
+  socket.y = sim.terrain.surfaceAt(socket.x, socket.z) + SOCKET_RISE;
+  const positions = [], lines = [];
+  let along = 0, last = null;
+  const put = (x, y, z) => {
+    if (last) along += Math.hypot(x - last[0], z - last[2]) || Math.abs(y - last[1]); // across the ground, or down the roof's side
+    last = [x, y, z];
+    for (const side of [-1, 1]) {
+      positions.push(x - dir.z * LINE_WIDTH * side, y, z + dir.x * LINE_WIDTH * side);
+      lines.push(along, side, index);
     }
-    return { dome, from, socket, length, positions, lines };
-  });
+  };
+  if (roof) { // over the roof to its edge, then down its side
+    const top = roof.top + LINE_LIFT, over = Math.hypot(roof.edge.x - from.x, roof.edge.z - from.z);
+    const n = Math.max(1, Math.ceil(over / LINE_STEP));
+    for (let i = 0; i <= n; i++) put(from.x + ((roof.edge.x - from.x) * i) / n, top, from.z + ((roof.edge.z - from.z) * i) / n);
+  }
+  const n = Math.max(1, Math.ceil(run / LINE_STEP));
+  for (let i = 0; i <= n; i++) {
+    const x = ground.x + dir.x * ((run * i) / n), z = ground.z + dir.z * ((run * i) / n);
+    put(x, sim.terrain.surfaceAt(x, z) + LINE_LIFT, z);
+  }
+  return { dome, source, slot, socket, length: along, positions, lines };
 }
 
 const lineVertex = /* glsl */ `
@@ -174,7 +199,7 @@ const domeFragment = /* glsl */ `
   uniform float uTime;
   uniform float uStrain;  // 0–1 toward breaking
   uniform float uShimmer; // a shot on its generator, fading
-  uniform vec4 uSocket;   // xyz: where its line meets it; w: its brightness
+  uniform vec4 uSockets[${MAX_SOCKETS}]; // xyz: where each source's line meets it; w: its brightness (0: none)
   uniform vec4 uRipples[${MAX_RIPPLES}]; // xyz: where it hit; w: its age (over ${RIPPLE_LIFE.toFixed(2)} is none)
   varying vec3 vWorld;
   varying vec3 vNormal;
@@ -185,8 +210,10 @@ const domeFragment = /* glsl */ `
     float bands = 0.5 + 0.5 * sin(vWorld.y * 0.35 - uTime * (1.6 + 6.0 * uStrain)); // a slow shimmer climbing the shell, quickening under strain
     float a = 0.04 + 0.5 * rim + (0.03 + 0.12 * uStrain) * bands;
     a += uShimmer * 0.22 * (0.5 + 0.5 * sin(vWorld.y * 1.3 + vWorld.x * 0.4 + uTime * 25.0));
-    float s = distance(vWorld, uSocket.xyz) / ${SOCKET_SIZE.toFixed(1)};
-    a += uSocket.w * exp(-s * s);
+    for (int i = 0; i < ${MAX_SOCKETS}; i++) {
+      float s = distance(vWorld, uSockets[i].xyz) / ${SOCKET_SIZE.toFixed(1)};
+      a += uSockets[i].w * exp(-s * s);
+    }
     for (int i = 0; i < ${MAX_RIPPLES}; i++) {
       vec4 r = uRipples[i];
       if (r.w >= ${RIPPLE_LIFE.toFixed(2)}) continue;
@@ -198,43 +225,45 @@ const domeFragment = /* glsl */ `
 `;
 
 /**
- * The domes of `sim` and their lines, drawn in `root`; `meshOf(ship)` is a ship's mesh (or null), for the generators'
+ * The domes of `sim` and their lines, drawn in `root`; `meshOf(ship)` is a ship's mesh (or null), for the sources'
  * glow. `hit(ev)` for a `domeHit`, `broke(ev)` a `domeBreak`, `back(ev)` a `domeBack`, `down(ev)` a `domeDown`,
- * `struck(ev)` any `hit` (one on a generator flickers its line), `palette(ship)` a generator's palette in its dome's
+ * `struck(ev)` any `hit` (one on a dome's source flickers its line), `palette(ship)` a source's palette in its dome's
  * colour (its own for any other ship), `update(dt, time)` each frame, `dispose()` to free them.
  */
 export function createDomes(sim, root, meshOf = () => null) {
   const geometry = new THREE.SphereGeometry(1, 64, 32); // whole, as the sim's dome is: the ground hides what is under it
-  const plans = planLines(sim), drawn = plans.filter(Boolean);
-  const shells = sim.domes.map((dome, i) => {
-    const plan = plans[i] ?? null;
+  const plans = planLines(sim);
+  // Each line's state: its flow's clock, a shot's flicker, a pulse sent home and its arrival's flash.
+  const lineState = plans.map((plan, i) => ({ plan, i, ship: sim.enemies.find((e) => e.id === plan.source.id) ?? null, clock: 0, flicker: 0, back: null, home: 0 }));
+  const shells = sim.domes.map((dome) => {
     const material = new THREE.ShaderMaterial({
       vertexShader: domeVertex, fragmentShader: domeFragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide, toneMapped: false,
       uniforms: {
         uColor: { value: COLOR }, uGlow: { value: 1 }, uTime: { value: 0 }, uStrain: { value: 0 }, uShimmer: { value: 0 },
-        uSocket: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+        uSockets: { value: Array.from({ length: MAX_SOCKETS }, () => new THREE.Vector4(0, -1e4, 0, 0)) },
         uRipples: { value: Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, 0, RIPPLE_LIFE)) },
       },
     });
-    if (plan) material.uniforms.uSocket.value.set(plan.socket.x, plan.socket.y, plan.socket.z, 0);
+    const lines = lineState.filter((l) => l.plan.dome === dome);
+    for (const l of lines) material.uniforms.uSockets.value[l.plan.slot].set(l.plan.socket.x, l.plan.socket.y, l.plan.socket.z, 0);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(dome.center);
     mesh.scale.setScalar(dome.radius);
     mesh.renderOrder = 2; // over the ground's own transparents
     mesh.visible = dome.up; // a view built after it fell
     root.add(mesh);
-    const gen = sim.enemies.find((e) => e.id === dome.generator) ?? null;
-    return { dome, mesh, plan, gen, ripples: [], fall: null, shatter: null, flash: 0, shimmer: 0, flicker: 0, clock: 0, back: null, home: 0 };
+    return { dome, mesh, lines, ripples: [], fall: null, shatter: null, flash: 0, shimmer: 0 };
   });
   const shellAt = (center) => shells.find((s) => s.dome.center.distanceTo(center) < 1e-6);
-  const byGenerator = new Map(shells.filter((s) => s.gen).map((s) => [s.gen.id, s]));
+  const bySource = new Map(); // a source's id: its line and its dome's shell
+  for (const s of shells) for (const l of s.lines) bySource.set(l.plan.source.id, { shell: s, line: l });
 
   // Every line in one ribbon, its pulses and states in its shader.
   const lineGeometry = new THREE.BufferGeometry();
-  const positions = drawn.flatMap((p) => p.positions), lines = drawn.flatMap((p) => p.lines), index = [];
+  const positions = plans.flatMap((p) => p.positions), lines = plans.flatMap((p) => p.lines), index = [];
   let base = 0;
-  for (const p of drawn) {
+  for (const p of plans) {
     const n = p.positions.length / 6 - 1;
     for (let i = 0; i < n; i++) {
       const a = base + i * 2;
@@ -248,52 +277,54 @@ export function createDomes(sim, root, meshOf = () => null) {
   const flow = Array.from({ length: MAX_LINES }, () => new THREE.Vector4(0, -1, -1, 0));
   const look = Array.from({ length: MAX_LINES }, () => new THREE.Vector4(1, 0, 0, 0));
   const lineMaterial = radialFog(new THREE.ShaderMaterial({
-    vertexShader: lineVertex, fragmentShader: lineFragment, fog: true, toneMapped: false,
+    vertexShader: lineVertex, fragmentShader: lineFragment, fog: true, toneMapped: false, side: THREE.DoubleSide, // down a roof's side, seen from either
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, // over the street it lies on
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uColor: { value: COLOR }, uTrench: { value: TRENCH }, uFlow: { value: flow }, uLook: { value: look } },
   }));
   const lineMesh = new THREE.Mesh(lineGeometry, lineMaterial);
   lineMesh.name = 'domeLines';
-  lineMesh.frustumCulled = false; // spread over the city: its bounds would hold nearly everything anyway
+  lineMesh.frustumCulled = false; // spread over the surface: its bounds would hold nearly everything anyway
   root.add(lineMesh);
 
-  /** One shell's line and generator this frame. */
-  function drawLine(s, i, dt) {
-    const { dome, plan } = s;
+  /** One line and its source this frame, its dome `dome`. */
+  function drawLine(l, dome, dt) {
+    const { plan, i } = l, source = plan.source;
     const broken = !dome.up && !dome.lost, charge = chargeOf(dome);
-    s.clock += dt * (broken ? BROKEN_FLOW : 1);
-    s.flicker = Math.max(0, s.flicker - dt * FLICKER_FADE);
-    s.home = Math.max(0, s.home - dt * 4);
+    l.clock += dt * (broken ? BROKEN_FLOW : 1);
+    l.flicker = Math.max(0, l.flicker - dt * FLICKER_FADE);
+    l.home = Math.max(0, l.home - dt * 4);
     let back = -1;
-    if (s.back !== null) {
-      s.back += dt;
-      back = backAt(s.back, plan.length);
-      if (back < 0) { s.back = null; s.home = 1; } // home: the generator flashes
+    if (l.back !== null) {
+      l.back += dt;
+      back = backAt(l.back, plan.length);
+      if (back < 0) { l.back = null; l.home = 1; } // home: the source flashes
     }
-    flow[i].set(s.clock, darkTo(dome, plan.length), back, s.flicker);
-    look[i].set(dome.lost ? 0.6 : broken ? 1.3 : 1, broken ? charge : 0, plan.length, 0);
-    s.mesh.material.uniforms.uSocket.value.w = dome.lost ? 0 : 0.5 + 1.2 * flowPulse(plan.length, s.clock) + 1.5 * charge;
-    const mesh = s.gen?.alive ? meshOf(s.gen) : null;
+    flow[i].set(l.clock, darkTo(source, plan.length), back, l.flicker);
+    look[i].set(source.lost ? 0.6 : broken ? 1.3 : 1, broken && !source.lost ? charge : 0, plan.length, 0);
+    const socket = source.lost ? 0 : 0.5 + 1.2 * flowPulse(plan.length, l.clock) + 1.5 * charge;
+    l.shellSockets[plan.slot].w = socket;
+    const mesh = l.ship?.alive ? meshOf(l.ship) : null;
     if (!mesh) return;
-    const beat = flowPulse(0, s.clock), flick = s.flicker > 0 && Math.sin(s.clock * 140) > 0 ? 1 - 0.7 * s.flicker : 1;
-    mesh.userData.setGlow(((broken ? 0.4 : 0.12) + 0.6 * beat + 1.2 * s.home) * flick);
+    const beat = flowPulse(0, l.clock), flick = l.flicker > 0 && Math.sin(l.clock * 140) > 0 ? 1 - 0.7 * l.flicker : 1;
+    mesh.userData.setGlow(((broken ? 0.4 : 0.12) + 0.6 * beat + 1.2 * l.home) * flick);
   }
+  for (const s of shells) for (const l of s.lines) l.shellSockets = s.mesh.material.uniforms.uSockets.value;
 
   return {
     palette(ship) {
-      return byGenerator.has(ship.id) ? { ...ship.palette, glow: DOME_COLOR, accent: ACCENT } : ship.palette;
+      return bySource.has(ship.id) ? { ...ship.palette, glow: DOME_COLOR, accent: ACCENT } : ship.palette;
     },
     hit(ev) {
       const s = shellAt(ev.center);
       if (!s || s.fall !== null) return;
       addRipple(s.ripples, ev.pos);
-      if (s.plan && s.back === null) s.back = 0; // one pulse home at a time: under steady fire, a train of them
+      for (const l of s.lines) if (!l.plan.source.lost && l.back === null) l.back = 0; // one pulse home a line at a time: under steady fire, a train of them
     },
     struck(ev) {
-      const s = byGenerator.get(ev.targetId);
-      if (!s || s.dome.lost) return;
-      s.flicker = 1;
-      s.shimmer = 1;
+      const at = bySource.get(ev.targetId);
+      if (!at || at.line.plan.source.lost) return;
+      at.line.flicker = 1;
+      at.shell.shimmer = 1;
     },
     broke(ev) {
       const s = shellAt(ev.center);
@@ -310,10 +341,9 @@ export function createDomes(sim, root, meshOf = () => null) {
       if (s && s.fall === null && !ev.broken) s.fall = 0; // a broken one is already gone
     },
     update(dt, time) {
-      for (let i = 0; i < shells.length; i++) {
-        const s = shells[i];
-        if (s.plan) drawLine(s, i, dt);
+      for (const s of shells) {
         const { dome, mesh } = s, u = mesh.material.uniforms;
+        for (const l of s.lines) drawLine(l, dome, dt);
         s.shimmer = Math.max(0, s.shimmer - dt * SHIMMER_FADE);
         s.flash = Math.max(0, s.flash - dt * FLASH_FADE);
         let glow = 1, scale = 1, shown = true;
@@ -325,11 +355,11 @@ export function createDomes(sim, root, meshOf = () => null) {
           s.shatter += dt;
           const c = shatter(s.shatter);
           if (c) { glow = c.glow; scale = c.scale; } else { s.shatter = null; shown = false; }
-        } else if (dome.up) glow = 1 + (dome.lost ? 0 : STRAIN_GLOW * (dome.strain / dome.breakAt)) + 1.5 * s.flash; // a draining one strains no more
+        } else if (dome.up) glow = (1 + (dome.lost ? 0 : STRAIN_GLOW * (dome.strain / dome.breakAt)) + 1.5 * s.flash) * dimOf(dome); // a draining one strains no more
         else if (!dome.lost) {
           const charge = chargeOf(dome);
           shown = chargeShows(charge, time);
-          glow = 0.5 + 0.7 * charge;
+          glow = (0.5 + 0.7 * charge) * dimOf(dome);
         } else shown = false;
         mesh.visible = shown;
         if (!shown) continue;
@@ -358,4 +388,11 @@ export function createDomes(sim, root, meshOf = () => null) {
       geometry.dispose();
     },
   };
+}
+
+/** How bright `dome` glows for its sources lost: a step down for each of several, none for its last (it falls with it). */
+function dimOf(dome) {
+  let lost = 0;
+  for (const s of dome.sources) if (s.lost) lost++;
+  return lost === 0 || lost === dome.sources.length ? 1 : 1 - (LOST_DIM * lost) / (dome.sources.length - 1);
 }

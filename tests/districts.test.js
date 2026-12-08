@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 import { GUARD_FROM } from '../src/gen/sites.js';
-import { DOME_RADIUS, planDistricts } from '../src/gen/districts.js';
+import { DOME_RADIUS, NETWORK_FROM, planDistricts } from '../src/gen/districts.js';
 
 const city = (seed) => createTerrain(planSurface(seed, 'city'));
 const plan = (seed, sector) => planDistricts(city(seed), seed, { sector, start: { x: 0, z: 0 } });
@@ -92,4 +92,50 @@ test('the stands leave the districts where they stood: their domes, targets and 
     [-693, -1001, 168, 'beamtower', -946, -982], [432, 621, 163, 'battery', 669, 562], [825, 170, 237, 'flak', 1098, 68],
     [661, 1450, 241, 'battery', 955, 1452], [-1125, 1049, 212, 'battery', -1420, 1070],
   ]);
+});
+
+test('from NETWORK_FROM a city may make one district a shield network: one or two relays on rooftops just outside its dome', () => {
+  let networks = 0, cities = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    for (const sector of [5, NETWORK_FROM - 1, NETWORK_FROM, 11]) {
+      const ds = plan(seed, sector), where = `seed ${seed} sector ${sector}`, withRelays = ds.filter((d) => d.relays.length);
+      if (sector < NETWORK_FROM) { assert.equal(withRelays.length, 0, where); continue; }
+      cities++;
+      assert.ok(withRelays.length <= 1, `${where}: more than one network`);
+      if (!withRelays.length) continue;
+      networks++;
+      const d = withRelays[0];
+      assert.ok(d.relays.length >= 1 && d.relays.length <= 2, where);
+      for (const [k, relay] of d.relays.entries()) {
+        const out = flat(relay, d) - d.dome;
+        assert.ok(out >= 60 && out <= 140, `${where}: a relay ${out.toFixed(0)} off its dome`);
+        assert.ok(Math.max(Math.abs(relay.x), Math.abs(relay.z)) <= 1800, `${where}: a relay past the arena`);
+        assert.equal(relay.stand.kind, 'roof', where);
+        assert.ok(relay.stand.top >= 30 && relay.stand.top <= 50, `${where}: a roof ${relay.stand.top.toFixed(0)} high`);
+        assert.ok(Math.abs(flat(relay.edge, relay) - flat(relay, d) + flat(relay.edge, d)) < 1e-6, `${where}: its roof's edge is not on the way to its dome`);
+        for (const o of ds) {
+          assert.ok(flat(relay, o) > o.dome + 40, `${where}: a relay under a dome`);
+          assert.ok(flat(relay, o.generator) >= 80, `${where}: a relay crowds a generator`);
+          // its line, from its roof's edge to its dome, crosses no other dome
+          if (o !== d) for (let i = 0; i <= 20; i++) {
+            const e = { x: relay.edge.x + ((d.x - relay.edge.x) * i) / 20, z: relay.edge.z + ((d.z - relay.edge.z) * i) / 20 };
+            if (flat(e, d) >= d.dome) assert.ok(flat(e, o) > o.dome + 20, `${where}: a relay's line crosses another dome`);
+          }
+        }
+        for (const other of d.relays.slice(k + 1)) assert.ok(flat(relay, other) >= 120, `${where}: relays crowd`);
+      }
+    }
+  }
+  assert.ok(networks >= cities * 0.3 && networks <= cities * 0.7, `${networks} networks in ${cities} cities`);
+});
+
+test("the relays leave a city's districts as they were: their domes and generators pinned from before them", () => {
+  const before = {
+    1: [[1491, 1090, 1587, 1322], [-586, 76, -343, 35], [1061, -1211, 853, -1371], [-1432, -967, -1725, -1018], [615, -1460, 854, -1313]],
+    2: [[881, 550, 593, 594], [-760, 681, -684, 425], [-328, -854, -504, -639], [458, -542, 583, -300], [1459, -139, 1697, 35]],
+    3: [[-747, -153, -492, -200], [871, -142, 689, -38], [-1439, -282, -1711, -208], [-387, 884, -335, 1165], [1091, -718, 1316, -928]],
+  };
+  for (const [seed, spots] of Object.entries(before)) {
+    assert.deepEqual(plan(Number(seed), 11).map((d) => [d.x, d.z, d.generator.x, d.generator.z].map(Math.round)), spots, `seed ${seed}`);
+  }
 });

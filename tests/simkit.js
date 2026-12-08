@@ -87,6 +87,15 @@ export const inRun = (biome, n, seed = 1, { environment = 'belt', loadout, ship 
   ...(ship ? { ship } : {}),
 });
 export const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Structures of `kind` standing in `sim` out from under every dome (where a shot at one would stop at the dome). */
+export const openStructures = (sim, kind) => sim.structures.filter((s) => s.kind === kind && sim.domes.every((d) => Math.hypot(s.x - d.center.x, s.z - d.center.z) > d.radius + 20));
+/** A rocky run at sector 6 (seed 1 on) standing `kinds` (`count` of each) out from under its domes. */
+export function openRun(kinds, count = 1, opts) {
+  for (let seed = 1; ; seed++) {
+    const sim = inRun('rocky', 6, seed, opts);
+    if (kinds.every((k) => openStructures(sim, k).length >= count)) return sim;
+  }
+}
 export const topOf = (s) => new Vector3(s.x, s.y + STRUCTURES[s.kind].height, s.z);
 
 /** Step the sim `steps` times with the player held still at `hold` (if given); every event. */

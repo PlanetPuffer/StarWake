@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from '../src/sim/breach.js';
 import { BOSS_ARMOR, GUARD_TEAR } from '../src/sim/boss.js';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -209,9 +209,9 @@ test("a segment's hit reaches a breached head boosted", () => {
 });
 
 test('a breached structure takes the factor from every player hit', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = openRun(['silo']);
   sim.invincible = true;
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(sim, 'silo')[0];
   applyBreach(silo.breach, FACTOR, 10, true);
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
   settle(sim, 20, high(sim));

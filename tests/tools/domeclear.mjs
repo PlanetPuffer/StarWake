@@ -84,7 +84,7 @@ function wait(sim, at, seconds) {
 /** One district's measures for `loadout`: { breakT, through, gen, clearGen, clearBreak }. */
 function measure(sector, seed, k, loadout) {
   const parts = (sim) => {
-    const dome = sim.domes[k], gen = sim.enemies.find((e) => e.id === dome.generator);
+    const dome = sim.domes[k], gen = sim.enemies.find((e) => e.id === dome.sources[0].id);
     const target = sim.enemies.find((e) => e.objective && e.role !== 'generator' && flat(e.flight.position, dome.center) < dome.radius);
     return { dome, gen, target };
   };

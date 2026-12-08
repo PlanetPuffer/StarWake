@@ -536,3 +536,17 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       curving a little onto you. An elite wingman's on it (your rank 1 and up) in the ally colour.
 - [ ] The flak cannon: two or three heavy shells, each burst visibly wider; with a pack bunched up, one shell catches
       several. Does the 3–4 s recharge feel like a weapon to save for a pack rather than a nuisance?
+
+## Six kinds of ground site (site-layouts)
+
+- [ ] Press L on a surface to cycle biomes (I for invincible) and fly over each site, or look at the screenshots in
+      `docs/mockups/site-layouts/`: a **fortified base** (walls on an uneven outline, a gate with two bunkers, the
+      targets off centre), a **ridge battery** (guns on ledges along a ridge or a cliff edge), a **canyon run** (targets
+      down a gully's floor), a **spread outpost** (4–6 small emplacements joined by trenches, roads or pipes), a **shield
+      network** (a dome over the targets, two or three marked relays outside it, each with its line; destroy them one by
+      one: the dome dims a step each, and drops with the last), **islands** on an ocean and **shelves** on lava, and an
+      alien world's **nests** (spires and pods joined by glowing root-veins). Does each read as its kind from attack
+      height, and can every target be shot from its way in? Is a network's relay hunt a fair price (it adds about 10 s
+      of firing to a surface; see the spec's Built: PR 3), or should breaking the dome be the usual way through?
+- [ ] A city from sector 7 (N to advance): about half have one district with rooftop relays, their lines running over
+      the roof, down its side and along the street to the dome.

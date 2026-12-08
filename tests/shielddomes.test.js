@@ -1,12 +1,12 @@
 // A shield dome's state (sim/domes.js): the strain heavy fire puts on it, its break, its return, and its fall for
-// good once its generator dies.
+// good once its generator (its one source) dies; several sources: domesources.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { DOME_BREAK, DOME_CHARGE, DOME_DOWN, DOME_LEAK, LINE_DRAIN, chargeOf, createDome, powerLost, stepDome, strainDome } from '../src/sim/domes.js';
 
 const DT = 1 / 60;
-const dome = (hull = 1) => createDome(new Vector3(), 200, 7, hull);
+const dome = (hull = 1) => createDome(new Vector3(), 200, [{ id: 7, from: new Vector3(300, 0, 0) }], hull);
 /** Step `d` for `seconds`, `occupied` throughout; the events it gave. */
 function hold(d, seconds, occupied = false) {
   const out = [];
@@ -19,7 +19,7 @@ function hold(d, seconds, occupied = false) {
 
 test('a dome stands with no strain, breaking at DOME_BREAK times the sector\'s hull scaling', () => {
   const d = dome();
-  assert.deepEqual({ up: d.up, strain: d.strain, lost: d.lost, down: d.down, generator: d.generator }, { up: true, strain: 0, lost: false, down: 0, generator: 7 });
+  assert.deepEqual({ up: d.up, strain: d.strain, lost: d.lost, down: d.down, sources: d.sources.map((x) => x.id) }, { up: true, strain: 0, lost: false, down: 0, sources: [7] });
   assert.equal(d.breakAt, DOME_BREAK);
   assert.equal(dome(1.6).breakAt, DOME_BREAK * 1.6);
 });
@@ -90,7 +90,7 @@ test("its generator dying drains the line for LINE_DRAIN, then drops it for good
   for (const broken of [false, true]) {
     const d = dome();
     if (broken) strainDome(d, DOME_BREAK);
-    powerLost(d);
+    assert.equal(powerLost(d, 7), true);
     assert.equal(d.lost, true);
     assert.equal(d.up, !broken, 'a standing dome stands while its line drains');
     assert.equal(strainDome(d, 1e6), false, 'a draining dome broke');
@@ -100,7 +100,7 @@ test("its generator dying drains the line for LINE_DRAIN, then drops it for good
     assert.equal(d.up, false);
     assert.deepEqual(hold(d, DOME_DOWN + 1), [], 'a lost dome came back');
     assert.equal(chargeOf(d), 0, 'a lost dome charges');
-    powerLost(d);
+    assert.equal(powerLost(d, 7), false);
     assert.deepEqual(hold(d, 1), [], 'lost twice fell twice');
   }
 });

@@ -259,7 +259,7 @@ test('vents stand clear of the sites, the landmark and every solid, and the prop
   for (let seed = 1; seed <= 12; seed++) {
     const sim = createSim({ seed, environment: 'belt', surface: { biome: 'lava' }, sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0 } });
     for (const v of sim.hazards.vents) {
-      for (const s of sim.sites) assert.ok(Math.hypot(v.x - s.x, v.z - s.z) >= s.pad.radius + GEYSER.radius, `seed ${seed}: a vent on a site`);
+      for (const s of sim.sites) for (const c of s.clear) assert.ok(Math.hypot(v.x - c.x, v.z - c.z) >= c.r + GEYSER.radius, `seed ${seed}: a vent on a site`);
       const near = sim.obstacleGrid.query(new Vector3(v.x, v.y + GEYSER.height / 2, v.z), GEYSER.height, []);
       for (const o of near) {
         if (!o.alive || o.pos.y + o.radius < v.y || o.pos.y - o.radius > v.y + GEYSER.height) continue;
