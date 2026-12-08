@@ -22,7 +22,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/domeclear.mjs ['<overrides>']`: breakable shield domes, the time to break one and to clear a
   district with and without breaking it, by sector and loadout (see that file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]`: headless
-  screenshots of a game state (title, dock, flight, boss, route, planet, planet-down, planet-waves, surface-gate, city)
+  screenshots of a game state (title, dock, flight, needle, boss, route, planet, planet-down, planet-waves, surface-gate, city)
   into the gitignored `shots/`, from the installed Chrome (`CHROME` overrides it), on its own port (5290 up, never the
   owner's); `-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser.
