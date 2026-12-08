@@ -37,7 +37,7 @@ export const KIT_NEW_GUNS = freezeRows({
 /** An enemy kit (an elite's, an ace's, a lead's) may draw a new gun from sector 6 + the gun's rank: sectors 1–6 plan as ever. */
 export const KIT_GUN_FROM = Object.freeze(Object.fromEntries(RANKED_GUNS.map((id) => [id, 6 + ITEMS[id].rank])));
 /** A named pilot's kit has no sector (pilots.js rivalKit): its tier opens the guns of this rank and below. */
-export const TIER_RANK = Object.freeze({ rookie: 0, regular: 3, veteran: 5 });
+const TIER_RANK = Object.freeze({ rookie: 0, regular: 3, veteran: 5 });
 /** The new guns open at rank `rank` with the side you fly for: your allies' (the side issues them what it issued you). */
 export const gunsAtRank = (rank) => RANKED_GUNS.filter((id) => ITEMS[id].rank <= rank);
 /** The new guns open to an enemy kit in sector `s`. */

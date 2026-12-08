@@ -9,7 +9,7 @@ Spec: `docs/superpowers/specs/2026-12-08-rival-flights-design.md` §10 item 1 (�
    - `pilots.js`: `TIER_LEVEL` (rookie 1, regular 3, veteran 5; squadron.js `MATE_LEVEL` is it), `rivalKit(seed, tier)`
      on its own fork (`rival kit <tier>`), `rivalToughness(shipId, kit, tuning)` (the player's formula: SHIPS hull ×
      the Hull track at the tier's level, the kit's shield × SHIPS shield × Plating where the ship carries it),
-     `rivalFlying(traits)` (a trait of 0.5 flies as a plain elite). `PILOT_HULL`, `kitFor`/`kitOf` go (MATE_HULL keeps
+     `rivalFlying(traits)` (a trait of 0.5 flies as a plain elite). `PILOT_HULL` and `kitFor` go (`kitOf` is the rival kit now) (MATE_HULL keeps
      its numbers in squadron.js).
    - `campaign.js castFor`: each pilot with `ship` (`mateShip`), `look`, the rival kit.
 2. **The flight** (`seating.js` rewritten; `tests/flights.test.js`): `flightChance(s)`, `drawFlight(rng, s, pilots,
@@ -22,6 +22,7 @@ Spec: `docs/superpowers/specs/2026-12-08-rival-flights-design.md` §10 item 1 (�
    (`RIVAL_FIRE`). The field's room +1 for a flight. Old seating paths deleted (`seatPilot`, ai.js `pilotControls`
    and the traits in the role behaviours, the tests built on them).
 4. **Harness**: `curvekit.js` loses `cast`, `PILOT_THREAT`, the pilot ranks; gains the rival's toughness and threat by
-   ship and tier and the floor (`tests/rivalfloor.test.js`, measured in the sim). `curve.test.js` roster cases go.
-   `warpace.test.js` re-measured with flights; retune `PILOT_PUSH` / `RECKONING` only if it fails.
+   ship and tier and the floor (`tests/rivals.test.js`, measured in the sim, `tests/rivalkit.js` its duel). `curve.test.js` roster cases go.
+   `warpace.test.js` re-measured with flights; retune `PILOT_PUSH` / `RECKONING` only if it fails (it did: the owner ruled a rival shot down counts for more, `MOVES.rivalDowned`).
+   Dodging (the owner, 2026-12-08): `wing.js dodgeControls`, rivals only; toughness by tier `RIVAL_TOUGH`.
 5. Perf tests, full suite, fresh Opus review, Built section, roadmap row, verify-checklist, `changes/rival-flights-1.md`.

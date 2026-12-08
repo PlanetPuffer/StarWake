@@ -75,6 +75,15 @@ test('a rival with a score to settle forces one flight a run, from ELITE_FROM, a
   }
 });
 
-test('drawn on the sector\'s own stream: the same flight for the same seed, whatever else is drawn', () => {
-  for (let seed = 0; seed < 40; seed++) assert.deepEqual(draw(seed, 9, none), draw(seed, 9, none));
+test("drawn on the sector's own stream: the same flight for the same seed, however much the sim's other streams have drawn; two draws, flight or none", () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const before = draw(seed, 9, none);
+    for (const label of ['waves', 'elites', 'kits', 'wave sides']) createRng(seed).fork(label).next();
+    assert.deepEqual(draw(seed, 9, none), before);
+    const rng = createRng(seed).fork('flight'), twice = createRng(seed).fork('flight');
+    drawFlight(rng, 9, plan(seed, 9), none);
+    twice.next();
+    twice.next();
+    assert.equal(rng.next(), twice.next());
+  }
 });

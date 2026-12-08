@@ -944,7 +944,7 @@ export const pilotDownText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCa
 /** The message as your ship is destroyed (a playerDestroyed event), naming the pilot who did it, if one did. */
 export const destroyedText = (ev) => (ev.by ? `SHIP DESTROYED · BY ${ev.by}` : 'SHIP DESTROYED');
 
-/** The most named pilots marked at once: a sector seats no more (seating.js MAX_NAMED). */
+/** The most named pilots marked at once: as many as the old seating's most a sector; a rival flight is one in PR 1 (seating.js; flights of five come in PR 2). */
 export const PILOT_MARKS = 2;
 
 /** The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred), at most PILOT_MARKS. */

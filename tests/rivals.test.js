@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { ALLY_KIT, RIVAL_KIT } from '../src/sim/kits.js';
 import { MIN_LEVEL } from '../src/sim/arsenal.js';
 import { TIER_LEVEL, TIERS, rivalFlying, rivalKit } from '../src/sim/pilots.js';
-import { RIVAL_TOUGH, rivalToughness } from '../src/sim/squadron.js';
+import { RIVAL_TOUGH, mateShip, rivalToughness } from '../src/sim/squadron.js';
 import { SHIPS, SHIP_IDS, TRACKS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { shieldFor } from '../src/sim/modules.js';
@@ -68,7 +68,7 @@ test("a rival's flying map: a trait of 0.5 flies as a plain elite, above it bett
 function lined(traits, habit = 'stubborn') {
   const sim = arena();
   const f = sim.player.flight;
-  const e = sim.spawnRival({ ...rivalOf({ tier: 'regular', ship: 'wayfarer', kit: rivalKit(1, 'regular'), habit }), traits }, f.position.clone().add(new Vector3(0, 0, -250)));
+  const e = sim.spawnRival({ ...rivalOf({ tier: 'regular', kit: rivalKit(1, 'regular'), habit }), traits }, f.position.clone().add(new Vector3(0, 0, -250)));
   e.arrival = 0;
   return { sim, e };
 }
@@ -145,7 +145,7 @@ test("the style is the habit's: a jinker weaves with their guns on you, the rest
   assert.ok(Math.abs(nose.dot(line)) < 0.5, `its nose swung across your line (${nose.dot(line).toFixed(2)})`);
 });
 
-test('a dodge is the same for the same seed, and a mate does not dodge (the owner: theirs is its own build)', () => {
+test('a dodge is the same for the same seed', () => {
   const a = lined(T(0.7), 'hunter'), b = lined(T(0.7), 'hunter');
   for (let i = 0; i < 200; i++) {
     for (const { sim, e } of [a, b]) {
@@ -157,6 +157,10 @@ test('a dodge is the same for the same seed, and a mate does not dodge (the owne
   assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0 });
 });
 
+test("the floor's seeds fly every one of the six ships", () => {
+  assert.deepEqual(new Set(SEEDS.map((s) => mateShip({ seed: s }))), new Set(SHIP_IDS));
+});
+
 // ---- Habits: who a rival goes for (ai.js pickQuarry, read by wing.js rivalThink) ----
 
 test('a grudge-holder hunts whoever hurt them last; a hunter comes for you over a nearer ship; a guardian answers a hurt wingmate', () => {
@@ -166,7 +170,7 @@ test('a grudge-holder hunts whoever hurt them last; a hunter comes for you over 
   const mate = sim.spawnEnemy('dart', at.clone().add(new Vector3(0, 200, 0)), undefined, undefined, { side: 'hegemony' });
   for (const s of [rogue, mate]) s.arrival = 0;
   const of = (habit, set = () => {}) => {
-    const e = sim.spawnRival(rivalOf({ tier: 'regular', ship: 'wayfarer', kit: rivalKit(2, 'regular'), habit }), at.clone());
+    const e = sim.spawnRival(rivalOf({ tier: 'regular', kit: rivalKit(2, 'regular'), habit }), at.clone());
     e.arrival = 0;
     set(e);
     const q = pickQuarry(e, sim);
@@ -186,8 +190,8 @@ test('a grudge-holder hunts whoever hurt them last; a hunter comes for you over 
 
 const SEEDS = Array.from({ length: RIVAL_SEEDS }, (_, i) => i + 1);
 const HABITS = ['stubborn', 'jinker', 'hunter', 'guardian'];
-/** Seed `s`'s rival of `tier`: its ship, kit and habit by the seed, its traits the tier's (rivalkit.js TIER_TRAIT). */
-const seeded = (tier, s, trait) => rivalOf({ tier, ship: SHIP_IDS[s % SHIP_IDS.length], kit: rivalKit(s * 7, tier), seed: s, habit: HABITS[s % HABITS.length], trait });
+/** Seed `s`'s rival of `tier`: its ship (squadron.js mateShip), kit and habit by the seed, its traits the tier's (rivalkit.js TIER_TRAIT). */
+const seeded = (tier, s, trait) => rivalOf({ tier, kit: rivalKit(s * 7, tier), seed: s, habit: HABITS[s % HABITS.length], trait });
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 

@@ -10,6 +10,8 @@ import { forwardOf } from '../src/sim/flight.js';
 import { think } from '../src/sim/wing.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, arena, controls, inRun, landed, run } from './simkit.js';
+import { rivalOf } from './rivalkit.js';
+import { rivalKit } from '../src/sim/pilots.js';
 
 /** Hold ship `s` at `pos`, at rest, facing -z. */
 const hold = (s, [x, y, z]) => {
@@ -107,7 +109,8 @@ test('over a surface it is held above the ground', () => {
 test('every role that takes a quarry within 800 of it goes for it, whatever the distances, and the rest stay on you', () => {
   for (const role of QUARRY_ROLES) {
     const sim = decoyArena();
-    const e = hold(sim.spawnEnemy(role, new Vector3(0, 0, -100)), [0, 0, -100]); // 100 from you, 750 from it
+    const at = new Vector3(0, 0, -100), ship = role === 'rival' ? sim.spawnRival(rivalOf({ tier: 'regular', kit: rivalKit(1, 'regular') }), at) : sim.spawnEnemy(role, at);
+    const e = hold(ship, [0, 0, -100]); // 100 from you, 750 from it
     const keep = thrown(sim, [0, 0, 650]);
     run(sim, DT, keep());
     assert.equal(sideQuarry(e, sim), sim.decoy, role);

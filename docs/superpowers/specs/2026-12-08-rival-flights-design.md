@@ -165,7 +165,7 @@ three runs and returns in a new ship, the dead are replaced at once by a rookie 
   tier rise as now, so a rival who keeps surviving you becomes a veteran in a better-kitted ship.
 - Recovery stays counted in runs, as your squadron's is, one to three for either side.
 - **A rival shot down counts for more in the war** *(Owner, 2026-12-08: a rival shot down counts for more in the war;
-  the terms are rulings)*: each rival you shoot down moves the line `MOVES.rivalDowned` (12, at the run's weight) for
+  the terms are rulings)*: each rival you shoot down moves the line `MOVES.rivalDowned` (11, at the run's weight: just under a fleet battle won, still the largest move) for
   your side. Rivals are rare and hard now, so each one downed matters; it speeds the war for a pilot who wins duels and
   does nothing for one who does not. The owner asked first for "out for longer" (a rival you shot down recovering for
   more runs): it moved the war too little (see §8) and is not built. See §8 for the measured grid.
@@ -278,7 +278,7 @@ What was built:
   kit fires on it); dodging `wing.js dodgeControls` (`DODGE`, `DODGE_STYLE`). `POINTS.rival` = 165 (× ELITE_POINTS:
   what a named pilot paid on the mean over the roles they flew). The nameplate names their ship. The war's Pilots
   dossier shows the tier and player ship, and the rival kit.
-- **The war**: `MOVES.rivalDowned` = 12 a rival you shoot down; `PILOT_PUSH` 3 → 2.5; `RECKONING` 0.1 → 0.14.
+- **The war**: `MOVES.rivalDowned` = 11 a rival you shoot down (just under a fleet battle's 12, which stays the largest move); `PILOT_PUSH` 3 → 2.5; `RECKONING` 0.1 → 0.14.
 
 Measured (tests/rivals.test.js; one rival against the reference pilot at full upgrades on a maxed rail driver, weaving,
 the aim assist on the lead; 48 seeds of ship, kit and habit; every trait at the tier's mean on a fresh cast: rookie 0.45,
@@ -311,10 +311,12 @@ and least): main before the flights 9.57 / 28 / 6.02 and 4. With flights and not
 | 3 | 0.1 | 10 | – | 9.66 | 24 | 5.90 / 3 |
 | 3 | 0.12 | 12 (one a run) | 3–5 runs | 9.65 | 28 | 5.89 / 3 |
 | 2.5 | 0.14 | 12 (one a run) | 3–5 runs | 9.75 | 25 | 6.36 / 4 |
-| **2.5** | **0.14** | **12** | – | **9.43** | **28** | **6.32 / 4** |
+| 2.5 | 0.14 | 12 | – | 9.43 | 28 | 6.32 / 4 |
+| **2.5** | **0.14** | **11** | – | **9.64** | **28** | **6.40 / 4** |
 
-Built: the last row, one new term. With PR 3's +0.2 to a rival's survival modelled the same row gives 9.42 / 28 / 6.33
-and 4: rivals are rare, so their survival barely moves the war; the headroom under 10 runs is about half a run.
+Built: the last row, one new term (11, not 12, so a fleet battle stays the largest move of all, as the fleet battles
+design has it). With PR 3's +0.2 to a rival's survival modelled the 12 row gave 9.42 / 28 / 6.33 and 4, no change:
+rivals are rare, so their survival barely moves the war; the headroom under 10 runs is about a third of a run.
 
 Rulings:
 
@@ -322,11 +324,16 @@ Rulings:
 - A sector a flight may come to holds an ordinary group of the rival side; elsewhere nothing is drawn.
 - A rival with a score to settle is picked first in any flight, also a chance flight before sector 4.
 - The forced flight counts as flown once its sector has been flown.
-- On the rival map nerve breaks a rival off only below 0.5 (`breakAt` up to a quarter of their hull at 0).
+- On the rival map nerve breaks a rival off only below 0.5 (`breakAt` up to half their hull at a nerve of 0).
 - A rival fires only on what they fight. With no foe (you cloaked or down) they fly to where you were last seen.
 - A rival's kit damage keeps the enemy kit rule's difficulty growth; their hull and shield do not grow.
 - A rival's shield is their kit's (a bulwark's or a nova's as an ace's), never rescaled again by `bulwarkShield`.
 - A rival's wreck wakes as a strafer, as a wingman's player ship does, carrying no pilot or kit.
 - The floor and threat are measured at each tier's mean traits (the owner asked for the measure as before; at 0.5 the
   medians are a little longer, above).
-- A stun limps a rival; a fused one flies erratically, as any fusion.
+- A stun limps a rival; a fused one flies erratically, its mind at the fusion's pace, as any fusion.
+- "Under fire" is a hit by a shot (yours, your wing's, any ship's), not a rock's or the heat's; most dodges start on a
+  hit, since the reference pilot rarely holds a rival lined up long enough for the lined-up trigger alone.
+- A rival's kit secondaries fire at you, as every enemy kit's do (`stepEnemyKits`); their guns fire only on what they
+  fight.
+- `kits.js TIER_RANK` stays unexported: `gunsAtTier` (exported) is all a rival's kit needs.

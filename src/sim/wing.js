@@ -69,6 +69,7 @@ const _line = new Vector3();
 const _across = new Vector3();
 const _over = new Vector3();
 const _up = new Vector3();
+const _seek = new Vector3();
 
 /**
  * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHIP_IDS), look (a seed for
@@ -614,7 +615,7 @@ export function dodgeControls(w, sim, c, dt) {
     const a = DODGE.rate * d.t * 0.5;
     _desired.copy(_across).multiplyScalar(Math.cos(a)).addScaledVector(_over, Math.sin(a)).addScaledVector(_line, 0.3).normalize();
   } else _desired.copy(_across).addScaledVector(_line, 0.2).normalize();
-  const s = steerFor(w, sim, _desired);
+  const s = steerFor(w, sim, _seek.copy(_desired)); // its own: steerFor writes into _desired
   c.pitch = s.pitch;
   c.yaw = s.yaw;
   c.roll = s.roll;
@@ -632,13 +633,20 @@ export function dodgeControls(w, sim, c, dt) {
 function chased(w, sim) {
   const f = w.flight;
   forwardOf(f.quaternion, _fwd);
-  const behind = (s) => {
-    _b.copy(s.flight.position).sub(f.position);
-    const d = _b.length();
-    return d > 1e-6 && d < JINK_RANGE && -_fwd.dot(_b) >= d * JINK_CONE;
-  };
-  if (w.role === 'rival') return (sim.player.alive && behind(sim.player)) || sim.wing.some((o) => o.alive && behind(o));
-  return sim.enemies.some((e) => fair(e) && behind(e));
+  if (w.role !== 'rival') {
+    for (const e of sim.enemies) if (fair(e) && behind(f, e)) return true;
+    return false;
+  }
+  if (sim.player.alive && behind(f, sim.player)) return true;
+  for (const o of sim.wing) if (o.alive && behind(f, o)) return true;
+  return false;
+}
+
+/** Ship `s` sits within JINK_RANGE and JINK_CONE of straight behind flight `f` (its forward in `_fwd`). */
+function behind(f, s) {
+  _b.copy(s.flight.position).sub(f.position);
+  const d = _b.length();
+  return d > 1e-6 && d < JINK_RANGE && -_fwd.dot(_b) >= d * JINK_CONE;
 }
 
 /** A wingmate rival pulls toward the nearest live, showing ship of their side within ALLY_RANGE, beyond MATE_GAP, at MATE_PULL: into `out`. */

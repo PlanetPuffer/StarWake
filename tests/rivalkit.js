@@ -15,9 +15,12 @@ export const MAXED_SHIP = Object.freeze(shipStats({ ship: 'wayfarer', shipSeed: 
  * veteran's 12 to 16, and on from there), rounded.
  */
 export const TIER_TRAIT = Object.freeze({ rookie: 0.45, regular: 0.6, veteran: 0.8 });
-/** A rival of `tier` in `ship` with `kit`, `habit` and every trait at `trait` (TIER_TRAIT's by default), as castFor gives them. */
-export const rivalOf = ({ tier, ship, kit, trait = TIER_TRAIT[tier], habit = 'stubborn', seed = 1 }) => ({
-  id: 'rv', seed, side: 'hegemony', given: 'Test', family: 'Rival', callsign: 'TEST', habit, tier, kit, rival: false, ship,
+/**
+ * A rival of `tier` with `kit`, `habit` and every trait at `trait` (TIER_TRAIT's by default), as castFor gives them:
+ * their player ship is their `seed`'s (squadron.js mateShip).
+ */
+export const rivalOf = ({ tier, kit, trait = TIER_TRAIT[tier], habit = 'stubborn', seed = 1 }) => ({
+  id: 'rv', seed, side: 'hegemony', given: 'Test', family: 'Rival', callsign: 'TEST', habit, tier, kit, rival: false,
   traits: { accuracy: trait, aggression: trait, nerve: trait, reflexes: trait },
 });
 

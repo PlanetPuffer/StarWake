@@ -31,9 +31,10 @@ export const LINE_END = 100;
  * - `rivalDowned`: a named rival you shot down (the rival flights design, §8: the owner's of 2026-12-08, a rival shot
  *   down counts for more in the war), banked from what the run met rather than sector by sector (see bankWar). Rivals
  *   are rare since the flights (seating.js), so this is what speeds a war for a pilot who wins their duels and does
- *   nothing for one who does not: at 12, with PILOT_PUSH 2.5 and RECKONING 0.14 (from 3 and 0.1), ordinary play
- *   resolves a campaign in a mean of 9.43 runs (median 9), weak play loses 28 of 30, and a roster with everything bought
- *   takes 6.32 on the mean, 4 at least (tests/warpace.test.js; 12.16 runs on the mean with flights and no such step).
+ *   nothing for one who does not: at 11 (under a fleet battle won, still the largest move), with PILOT_PUSH 2.5 and
+ *   RECKONING 0.14 (from 3 and 0.1), ordinary play resolves a campaign in a mean of 9.64 runs (median 9), weak play
+ *   loses 28 of 30, and a roster with everything bought takes 6.40 on the mean, 4 at least (tests/warpace.test.js;
+ *   12.16 runs on the mean with flights and no such step).
  * The rest are not on the route yet, so they are 0 until their sectors land (the war design, §1), when the campaign's
  * length is tuned again: a raid on the rival's capital (the capital ships project) and a sector left through a warp
  * hole. With the battles at ±12 a campaign keeps its length: ordinary play resolves one in a mean of 9.72 runs, median
@@ -47,7 +48,7 @@ export const LINE_END = 100;
 export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
   capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
-  rivalDowned: 12,
+  rivalDowned: 11,
 });
 /** The rivals of `met` (a run's, see pilots.js settlePilots) you shot down: the `rivalDowned` a run banks. */
 const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you').length;

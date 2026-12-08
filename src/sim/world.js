@@ -814,7 +814,7 @@ export function createSim({
   const winged = wingOf(mix) > 0;
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
-  const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see seatPilot), kept after they fall
+  const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see addRival), kept after they fall
   const mateShips = new Map(); // a squadron mate's ship's id: their wingman (see seatMate), kept after they fall
   const mateFlying = new Map(); // a squadron mate's id: their pilot's state this sector (`w.pilot`, see seatMate)
   // A fleet battle's sector (see battle.js): the rival side whose capital and fleet fight yours, or null. It replaces
@@ -1020,7 +1020,7 @@ export function createSim({
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
     acePaid: 0,         // of those, the ace's
-    pilotLog: {},       // { [id]: { downed: null | { how, by }, killedYou, kills } }: each named pilot met here (see seatPilot), `kills` of your wing
+    pilotLog: {},       // { [id]: { downed: null | { how, by }, killedYou, kills } }: each named pilot met here (see addRival, seatMate), `kills` of your wing
     hurtYou: { by: -1, at: -Infinity }, // the ship that last shot you and when (a guardian mate's charge, see wing.js), shield or not
     hurtSide: {},       // { [side]: { by, of, at } }: the ship that last hurt one of a side's (`of`), and when (a guardian rival's, see ai.js)
     radio: createRadio(createRng(seed).fork('radio')), // your squadron's voices (see callout): its own stream, read by nothing in the fight
@@ -4411,7 +4411,7 @@ export function createSim({
       ship.attackedAt = sim.time;
     }
     if (ship.pilot && source >= 0 && source !== sim.home?.cap.id) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
-    if (ship.pilot) ship.pilot.hitAt = sim.time; // a rival dodges a hit (see wing.js dodgeControls)
+    if (ship.pilot && (by !== null || source >= 0)) ship.pilot.hitAt = sim.time; // a rival dodges a shot's hit, yours or a ship's, not a rock's or the heat's (see wing.js dodgeControls)
     if (ship !== player && source >= 0 && source !== ship.id && source !== sim.home?.cap.id) { // a guardian rival's charge (see ai.js guardOf): never your capital's turrets either
       const h = (sim.hurtSide[ship.side] ??= { by: -1, of: -1, at: -Infinity });
       h.by = source;
@@ -8097,7 +8097,8 @@ export function createSim({
       const head = group[0].flight, ahead = forwardOf(head.quaternion, new Vector3());
       for (const p of next.flight) {
         const at = head.position.clone().addScaledVector(ahead, FLIGHT_AHEAD);
-        addRival(p, isClearSpawn(at) ? at : head.position.clone().addScaledVector(rightOf(head.quaternion, new Vector3()), FLIGHT_AHEAD), head.quaternion.clone(), wave);
+        const beside = head.position.clone().addScaledVector(rightOf(head.quaternion, new Vector3()), FLIGHT_AHEAD);
+        addRival(p, isClearSpawn(at) ? at : isClearSpawn(beside) ? beside : head.position.clone(), head.quaternion.clone(), wave); // ahead, else beside, else where it spawned
       }
       next.flight = null;
     }
@@ -9203,8 +9204,9 @@ export function createSim({
    */
   function rivalControls(e, dt) {
     if (e.stun > 0) return STUNNED;
-    rivalThink(e, sim, dt);
-    const c = wingControls(e, sim, dt);
+    const clock = e.erratic ? dt * e.erratic.pace : dt; // a fusion's mind at its pace, as aiControls runs one
+    rivalThink(e, sim, clock);
+    const c = wingControls(e, sim, clock);
     return e.erratic ? erraticControls(e.erratic, c, dt) : c;
   }
 

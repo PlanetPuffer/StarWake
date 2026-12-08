@@ -2050,7 +2050,7 @@ function pulser(ship, sim, dt) {
  * drone flies (a dart, a strafer or a shield drone would leave it behind, out of its wave's reach).
  */
 const escortable = (e, ship) => e !== ship && e.alive && !e.hidden && !e.mount && !e.grounded && e.role !== 'pulsedrone' && !ROLE_STATS[e.role].moored
-  && ROLE_STATS[e.role].flight.maxSpeed <= ROLE_STATS[ship.role].flight.maxSpeed;
+  && flightOf(e).maxSpeed <= ROLE_STATS[ship.role].flight.maxSpeed;
 
 /** A missile not of the enemies' side (the player's or a wingman's) within `reach` of `pos`. */
 function missileNear(sim, pos, reach) {

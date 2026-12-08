@@ -380,30 +380,28 @@ test('a wingman held for good becomes a fusion of your side, lost to the Bloom, 
  */
 function pilotRidden(seconds) {
   const [pilot] = castFor(newWar(4).campaign, 'compact');
-  {
-    const sim = field();
-    sim.invincible = true;
-    const e = sim.spawnRival(pilot, sim.player.flight.position.clone().add(new Vector3(0, 0, -600)));
-    for (let i = 0; i < 10 / DT && e.arrival > 0; i++) run(sim, DT, () => controls(sim));
-    e.dmg.hull = e.dmg.hullMax = 4000;
-    const at = e.flight.position.clone();
-    const hold = () => {
-      sim.player.flight.position.copy(at).add(new Vector3(0, 0, 3000));
-      sim.player.flight.velocity.set(0, 0, 0);
-      if (e.alive) {
-        e.flight.position.copy(at);
-        e.flight.velocity.set(0, 0, 0);
-      }
-      return controls(sim);
-    };
-    const rider = facingAcross(sim.spawnEnemy('rider', at.clone().add(new Vector3(0, 0, 15)))); // at rest, nose on them
-    rider.flight.velocity.set(0, 0, 0);
-    const events = [];
-    for (let t = 0; t < 3 && !rider.latch; t += DT) events.push(...run(sim, DT, hold));
-    assert.equal(rider.latch?.host, e, 'it latched on the named pilot');
-    events.push(...run(sim, seconds, hold));
-    return { sim, e, p: e.pilot, rider, events, hold };
-  }
+  const sim = field();
+  sim.invincible = true;
+  const e = sim.spawnRival(pilot, sim.player.flight.position.clone().add(new Vector3(0, 0, -600)));
+  for (let i = 0; i < 10 / DT && e.arrival > 0; i++) run(sim, DT, () => controls(sim));
+  e.dmg.hull = e.dmg.hullMax = 4000;
+  const at = e.flight.position.clone();
+  const hold = () => {
+    sim.player.flight.position.copy(at).add(new Vector3(0, 0, 3000));
+    sim.player.flight.velocity.set(0, 0, 0);
+    if (e.alive) {
+      e.flight.position.copy(at);
+      e.flight.velocity.set(0, 0, 0);
+    }
+    return controls(sim);
+  };
+  const rider = facingAcross(sim.spawnEnemy('rider', at.clone().add(new Vector3(0, 0, 15)))); // at rest, nose on them
+  rider.flight.velocity.set(0, 0, 0);
+  const events = [];
+  for (let t = 0; t < 3 && !rider.latch; t += DT) events.push(...run(sim, DT, hold));
+  assert.equal(rider.latch?.host, e, 'it latched on the named pilot');
+  events.push(...run(sim, seconds, hold));
+  return { sim, e, p: e.pilot, rider, events, hold };
 }
 
 test("a ship of your side's fleet a rider turns is fair game for your fire, and yours again once freed", () => {
