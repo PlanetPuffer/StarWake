@@ -4588,13 +4588,13 @@ export function createSim({
 
   /**
    * The shot a kit primary fires this step (see kitShot; an overdrive runs it faster), or null for a ship without one:
-   * KIT_DPS times its own guns' damage a second, an enemy role's or a plain wingman's. Its aim strays (kitShot's `stray`)
-   * as an enemy's does, an elite wingman's not at all, a mate's by their accuracy (see fireWing).
+   * KIT_DPS times its own guns' damage a second, an enemy role's or a plain wingman's. An ally's aim strays (kitShot's
+   * `stray`): an elite wingman's not at all, a mate's by their accuracy (see fireWing); an enemy's is null.
    */
   function kitGun(e) {
     if (!e.kit?.primary) return null;
     const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e)) / ROLE_STATS[e.role].fireInterval;
-    const stray = e.wing ? (e.pilot ? e.pilot.fly.spread - 1 : 0) : 1;
+    const stray = e.wing ? (e.pilot ? e.pilot.fly.spread - 1 : 0) : null;
     return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray);
   }
 

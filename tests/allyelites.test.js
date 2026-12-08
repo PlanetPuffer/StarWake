@@ -7,6 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KIT_DPS, RANKED_GUNS, gunsAtRank, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
 import { mateKit } from '../src/sim/squadron.js';
+import { pilotFlying } from '../src/sim/pilots.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
 import { ION_REGEN, createSim } from '../src/sim/world.js';
@@ -660,4 +661,38 @@ test("a mate's kit draws a new gun only from your rank 1, and a mate who took on
     }
   }
   assert.ok(took > 100, `only ${took} took one`);
+});
+
+/**
+ * The damage a second an elite wingman on `primary` (its kit's gun only) lands on a pack of a dart, a strafer and a
+ * gunboat with huge hulls 500 ahead, over `seconds`; flown by a pilot of `accuracy` (all four traits at it), or none.
+ */
+function wingLands(primary, seed, accuracy = null, seconds = 60) {
+  const sim = arena({}, {}, seed);
+  const f = sim.player.flight, ahead = new Vector3(0, 0, -1).applyQuaternion(f.quaternion), right = new Vector3(1, 0, 0).applyQuaternion(f.quaternion);
+  const foes = ['dart', 'strafer', 'gunboat'].map((r, i) => landed(sim.spawnEnemy(r, f.position.clone().addScaledVector(ahead, 500).addScaledVector(right, (i - 1) * 120))));
+  for (const e of foes) { e.dmg.hull = e.dmg.hullMax = 1e7; e.dmg.shield = e.dmg.shieldMax = 0; }
+  const [w] = landed(sim.callWing({ kit: { primary, secondaries: ['mines'], module: 'repair', shield: 'standard', level: 3 } }));
+  w.dmg.hull = w.dmg.hullMax = 1e7;
+  w.kit.secondaries.length = 0;
+  if (accuracy !== null) {
+    const traits = { accuracy, aggression: accuracy, nerve: 1, reflexes: accuracy };
+    w.pilot = { id: 'm', habit: 'stubborn', traits, fly: pilotFlying(traits), broke: false, breakT: 0, hurtBy: -1 };
+  }
+  for (let i = 0; i < Math.round(seconds / DT); i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  return foes.reduce((n, e) => n + 1e7 - e.dmg.hull, 0) / seconds;
+}
+
+test("an ally on the Needle gun lands what it would on the pulse blasters, whatever its aim (kitShot's stray, KIT_HOMING_ALLY)", (t) => {
+  const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+  let mine = 0, pulse = 0;
+  for (const accuracy of [null, 0.7, 0.4, 0.15]) {
+    let n = 0, p = 0;
+    for (const s of seeds) { n += wingLands('needlegun', s, accuracy); p += wingLands('pulse', s, accuracy); }
+    t.diagnostic(`${accuracy === null ? 'an elite wingman' : `a pilot of accuracy ${accuracy}`}: ×${(n / p).toFixed(3)} the pulse blasters'`);
+    assert.ok(Math.abs(n / p - 1) <= 0.2, `accuracy ${accuracy}: ×${(n / p).toFixed(3)}`);
+    mine += n / p;
+    pulse += 1;
+  }
+  assert.ok(Math.abs(mine / pulse - 1) <= 0.1, `over the accuracies: ×${(mine / pulse).toFixed(3)}`);
 });

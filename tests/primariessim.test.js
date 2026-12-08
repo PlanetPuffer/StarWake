@@ -153,3 +153,31 @@ test("the Needle gun's look: thin silver darts, the enemy's and the wing's in th
   assert.deepEqual(enemy.scale, mine.scale);
   assert.ok(muzzleColor('player', 'needlegun').r > 0.9 && muzzleColor('player', 'needlegun').b > 0.9, 'a white flash');
 });
+
+test("a wingman's darts hit as hard as its kit's budget allows by its pilot's aim: an elite's uncut, a mate's cut by their stray", async () => {
+  const { pilotFlying } = await import('../src/sim/pilots.js');
+  const { KIT_HOMING_ALLY } = await import('../src/sim/kits.js');
+  const dartOf = (accuracy) => {
+    const sim = arena();
+    const e = landed(sim.spawnEnemy('gunboat', sim.player.flight.position.clone().add(new Vector3(0, 0, -250))));
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    const [w] = landed(sim.callWing({ kit: KIT }));
+    if (accuracy !== null) {
+      const traits = { accuracy, aggression: 1, nerve: 1, reflexes: 1 };
+      w.pilot = { id: 'm', habit: 'stubborn', traits, fly: pilotFlying(traits), broke: false, breakT: 0, hurtBy: -1 };
+    }
+    let damage = null;
+    for (let i = 0; i < 600 && damage === null; i++) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      sim.projectiles.forEachActive((s) => { if (s.kind === 'needle' && s.owner === 'wing' && damage === null) damage = s.damage; });
+    }
+    assert.ok(damage !== null, `no dart at accuracy ${accuracy}`);
+    return damage;
+  };
+  const elite = dartOf(null);
+  assert.ok(Math.abs(dartOf(1) - elite) < 1e-9, 'a pilot of perfect aim: no cut');
+  const stray = pilotFlying({ accuracy: 0.4, aggression: 1, nerve: 1, reflexes: 1 }).spread - 1;
+  assert.ok(Math.abs(dartOf(0.4) * (1 + KIT_HOMING_ALLY.needlegun * stray ** 2) - elite) < 1e-9);
+});

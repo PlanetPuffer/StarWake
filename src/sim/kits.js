@@ -51,20 +51,20 @@ export const KIT_DPS = 1.25; // a kit primary deals this many times its role's o
 /** A kit fires these guns at this share of their rate (its damage a second the same: see kitShot): few darts in flight. */
 export const KIT_RATE = Object.freeze({ needlegun: 0.5 });
 /**
- * A Needle dart curves onto its target, so the spread a shooter's aim strays by (an enemy's, a mate's) no longer makes
- * it miss: its homing lands more of a kit's damage the more its shooter strays. A kit gun's damage a second is divided
- * by this at an enemy's full spread (the darts' landed share over the pulse blasters' from an elite at a weaving player
- * beside two wingmen, measured in the sim: tests/elitewaves.test.js), and by 1 + (KIT_HOMING - 1) × the shooter's
- * share of that spread below it, to HOMING_CURVE (see kitShot): an elite wingman, which never strays, lands what its pulse blasters do
- * with no cut, and a mate by their accuracy. So its homing lands no more than the budget.
+ * A Needle dart curves onto its target, so the spread a shooter's aim strays by no longer makes it miss: its homing
+ * lands more of a kit's damage the more its shooter strays. An enemy's kit gun's damage a second is divided by this:
+ * the darts' landed share over the pulse blasters' from an elite at a weaving player beside two wingmen, measured in
+ * the sim (tests/elitewaves.test.js), so its homing lands no more than the budget.
  */
-export const KIT_HOMING = Object.freeze({ needlegun: 4.5 });
+export const KIT_HOMING = Object.freeze({ needlegun: 4.2 });
 /**
- * How the homing's cut falls below an enemy's full spread: by the stray's share to this power. Measured on an elite
- * wingman of each accuracy against a pack of raiders (the darts' landed fire over the pulse blasters' by the stray:
- * ×0.97 at none, ×1.46 at 0.24, ×2.67 at 0.48, ×3.43 at 0.64), fitted over the accuracies the named pilots fly at.
+ * An ally's (an elite wingman's, a mate's) is divided by 1 + this × the share of an enemy's spread its aim strays by,
+ * squared (see kitShot): an elite wingman, which never strays, lands what its pulse blasters do with no cut, and a mate
+ * by their accuracy. Measured on an elite wingman flown at each accuracy against a pack of raiders, 120 seeds of 60 s
+ * (the darts' landed fire over the pulse blasters' with no cut: ×1.17 at a stray of 0.08, ×1.29 at 0.2, ×1.74 at 0.32,
+ * ×2.34 at 0.44, ×3.10 at 0.56, ×3.98 at 0.68; tests/allyelites.test.js).
  */
-const HOMING_CURVE = 1.3;
+export const KIT_HOMING_ALLY = Object.freeze({ needlegun: 6.8 });
 /**
  * A kit secondary's damage, as a share of the item's at its level (before the difficulty's, or for a wingman the
  * wing's growth). Only an elite wingman carries the penetrator. The flak cannon's is lower since its retune (the new
@@ -152,13 +152,13 @@ export const aceSecondaries = (role) => [...new Set([...KITS[role].secondaries, 
 /**
  * A kit primary's shot this step: the roster gun's (primaryShot) at KIT_RATE of its rate, each projectile dealing
  * KIT_DPS times `roleDps` (the role's own bolt damage per second, the difficulty's in it) shared out over the gun's rate
- * and pellets, over its homing's cut (KIT_HOMING) at `stray`, the shooter's aim spread as a share of an enemy's (1 an
- * enemy's, 0 an elite wingman's; kept to 0–1). `rateMul` (an ace's overdrive) fires it that much faster, each shot
- * hitting as hard.
+ * and pellets, over its homing's cut: an enemy's KIT_HOMING (`stray` null), an ally's by `stray`, the share of an
+ * enemy's aim spread its own strays by (0 an elite wingman's; kept to 0–1; see KIT_HOMING_ALLY). `rateMul` (an ace's
+ * overdrive) fires it that much faster, each shot hitting as hard.
  */
-export function kitShot(primary, tuning, roleDps, rateMul = 1, stray = 1) {
+export function kitShot(primary, tuning, roleDps, rateMul = 1, stray = null) {
   const shot = primaryShot(primary, tuning, { rateMul: rateMul * (KIT_RATE[primary.id] ?? 1) });
-  const cut = 1 + ((KIT_HOMING[primary.id] ?? 1) - 1) * Math.min(1, Math.max(0, stray)) ** HOMING_CURVE;
+  const cut = stray === null ? (KIT_HOMING[primary.id] ?? 1) : 1 + (KIT_HOMING_ALLY[primary.id] ?? 0) * Math.min(1, Math.max(0, stray)) ** 2;
   shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets / cut;
   return shot;
 }
