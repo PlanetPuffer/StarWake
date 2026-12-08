@@ -1,0 +1,217 @@
+# Boss offence: the carrier, the leviathan, the ovarch, the ringfort, and bosses past sector 6
+
+Designed 2026-12-08 from the owner's play. Builds on `2026-11-20-carrier-boss-design.md`,
+`2026-11-24-bosses-rework-design.md` (the leviathan, the ringfort, the ovarch and the per-boss fight bands) and the
+boss code in `src/sim/boss.js`, `ai.js` and `world.js`. The owner's decisions are marked *(Owner)*; the coordinating
+session's proposals, for the owner to approve by approving this spec, are marked *(Proposal)*; everything else is a
+ruling *(Ruling)*. Numbers marked *measure* are set by the builder in the fight tests (§6).
+
+It **replaces three rulings of `2026-11-24-bosses-rework-design.md`**, which each PR amends there: "The carrier. It
+doesn't change"; "The ringfort's mines. Phase 3's shell of mines stays as it is"; and boss damage holding at sector
+6's 1.3.
+
+## Intent
+
+*(Owner, 2026-12-08)*
+
+- "Ovarch and Leviathon both feels very weak in terms of its attacks." "Right now ovarch just feels like a big bulb."
+- "Carrier - once I down all the things marked on it, nothing happens? It just floats around letting me shoot it to
+  death."
+- "I feel the ringfort needs a small buff, when its on its last phase, make it throw out more mines that are also
+  bigger and faster."
+
+What was found (2026-12-08, on main after #237; read from the code and the existing fight tests, not from play):
+
+- **The carrier's only weapons are its parts**: four turrets and two hangar bays. Stripped, it has no attack and no
+  last phase; it circles at speed 16. Its bays are its armour, so with both down it takes 2.5 times the damage and
+  has lost 24% of its hull to their tears. Phase 3 closes to 325 and announces "ALL GUNS" with no guns left. It is the
+  only boss with no fight test.
+- **The ovarch and the leviathan have no heavy hit.** The ovarch's largest is a 32 stream once in 6 s, in phase 3
+  only; the leviathan's bite is 34 to 39. A stock shield starts refilling 3 s after its last hit, and most of their
+  hits are further apart than that. Everything they throw is slow and can be shot down. Their parts (nodes, plates,
+  glands) change nothing when they die.
+- A pilot who does not dodge loses, a minute: about 500 hull to the Ironmaw, 215 to the dreadnought, 177 to the
+  ovarch (27 in its first phase) and 69 to the leviathan. All pass their band, which only asks for 40.
+- **Boss attack damage stops growing at sector 6** (`difficulty().damage` reaches 1.3 and holds) while boss hulls
+  grow on to 2.5 times and the player's ship keeps upgrading: past sector 6 every boss is longer to kill and no more
+  dangerous.
+
+Goals: every boss dangerous for the whole fight, most of all when it is nearly dead; a clear tell on every heavy
+hit, so a pilot who reads it is safe; parts that matter. Non-goals: more hull or armour on any boss (that moves the
+owner's kill-time band), new bosses, any change to ordinary enemies. Anti-goal, from the carrier's own spec: "a
+damage sponge".
+
+## 1. The carrier
+
+### A weapon of its own *(Owner: "Yeah give it a weapon"; the weapon is a proposal)*
+
+**Hull flak.** Four flak mounts on the carrier's own hull (new points on its plan, drawn as guns; not parts and not
+destroyable) fire shells that burst beside the player out to 600, as the ringfort's core flak does, with one thing
+that is new: a warning ring drawn in the scene where the shell will burst, 0.8 s before it does, then the blast. One
+shell every 2.5 s in phase 1, 2 s in phase 2, 1.5 s in phase 3, each about 30 at sector 1 (*measure*). A pilot who
+keeps moving across the line takes none; one who sits still to shoot takes every shell.
+
+### Side flares *(Owner)*
+
+"Make it also occasionally throw out flares on its sides that target nearby missiles, and therefore us, (like how
+our flares behave?) and target only near enemies, that way we are kept away from it."
+
+Read as, and built as *(Ruling)*:
+
+- From launchers along both flanks (new points on its plan; an elite's flares leave its tail today) the carrier
+  throws a spread of flares, every 8 s in phases 1 and 2 and every 5 s in phase 3 (*measure*), on the side the threat
+  is on.
+- They are the flares enemy elites already throw, by the same rules: a flare flies to a missile homing on the
+  carrier and spends it, so the carrier defends itself against seekers and swarms; and a flare strikes a ship it
+  meets, once, and is gone (about 15, *measure*).
+- What is new is the leash: a flare seeks only an enemy of the carrier within 250 of its hull (the player, a wingman,
+  a mate, a called fighter) and lives 3 s. Beyond 250 they seek nothing: they keep you off the hull, they do not
+  chase you across the sector.
+- A flare can be shot down, and outrun. The flare pool's reserve for the player's own flares stands (`FLARE_RESERVE`):
+  the carrier's throws never starve yours, and the cadence is measured with that held.
+
+### The last stand *(Owner: no ram; the rest is a proposal)*
+
+The owner (2026-12-08): "I dont want it to ram, doesnt make sense as a carrier no?" A carrier fights at arm's length
+through its air wing, so its last stand is that, pushed to the limit. When both hangar bays are down:
+
+- **The reserve scrambles**: fighters launch from hatches in the hull (new launch points) up to the cap of six out at
+  once, at once, and are topped up to that cap every 6 s after (a bay launches two at a time today, and the carrier
+  keeps no count of fighters held). The reserve is its best: each launch after the bays fall carries one elite dart
+  in a kit (*measure*).
+- **It opens the range**: where it circles at 445 and closes to 325 today, it turns away and holds 600 from the
+  player, on a top speed of about 30 where it has 16 (*measure*), so its flak, flares and fighters work on a pilot
+  who must come to it.
+- Its hull flak and flares run at their phase 3 pace whatever its hull.
+
+Its armour rule, its hull and its tears are not changed.
+
+## 2. The leviathan
+
+- **The spit, heavier** *(Owner: "make the acid spray damage more, like the 3-4 acid bubbles")*: four large globs
+  where there are five small ones, each about twice today's damage (15 to about 30 at sector 3, *measure*), faster
+  (80 to about 130), each bursting into an acid cloud where it lands or is shot.
+- **The wake, poisonous** *(Owner: "I see a green mist trail behind it, make it poisonous too?")*: the trail already
+  burns (about 13 a second inside it) but reads as dressing. It becomes acid that clings (§5), is drawn thicker, and
+  the HUD says ACID while it is on you.
+- **The heavy hit: the lunge** *(Proposal)*. The bite today is whatever its charge runs into, with no wind-up. The
+  charge stays as the approach; the bite becomes a lunge at the end of it: within about 150 the leviathan stops,
+  coils, and its jaws light for 1 s with a rising tone, then it strikes in a straight line, the one it held when the
+  tell began, at three times its charge speed for up to a second. The lunge is a move of its own with its own speed,
+  not steered flight (its thrust could not reach that speed in time). A hit is about 110 at sector 3 (*measure*:
+  enough to break a stock shield and bite hull) and shoves as now. Turning across its line during the tell clears
+  it.
+- **Its nodes matter** *(Proposal)*: each of its four nodes lost shortens its charge and spit cooldowns by a tenth;
+  with all four down it is in a frenzy, and lunges twice in a row.
+
+## 3. The ovarch
+
+*(Owner: "what do you propose we do for the hit for ovarch and leviathan? Right now ovarch just feels like a big
+bulb.")* The proposal is to make the bulb the weapon.
+
+- **The heavy hit: the burst** *(Proposal)*. The sac swells and brightens for about 2 s with a rising tone and a
+  warning, then bursts a ring of acid outward in every direction, a wall moving at about 220 out to about 420.
+  Crossing it is about 100 at sector 6 (*measure*), and it leaves you in clinging acid (§5). It is dodged by being
+  beyond its reach, by putting a rock between you and it, or through a gap (below). Every 14 s in phase 1, 11 s in
+  phase 2, 9 s in phase 3 (*measure*). **It must always be escapable with no gap at all**: the tell, the wall's
+  speed and its reach are set so a pilot at the fight's usual distance (260) who boosts straight out when the tell
+  begins is clear, and the ace's band (§6) proves it.
+- **Its glands shape the burst** *(Proposal)*: the ring is four arcs, each fed by the gland nearest it (two on its
+  back, two on its flanks). With a gland dead its arc is a gap in the wall: break a gland, and that side is a way
+  through. A gland sits under a plate until the plate is broken or, in phase 3, shed, and a covered gland is not
+  marked today; here a covered gland wears a dim mark from the start ("under its plate"), so the way to a gap is
+  readable in every phase: break the plate, then the gland. A gland is still a guard, so opening gaps also strips its
+  armour and tears its hull as now: the pilot who works the glands is rewarded twice.
+- **The stream from phase 2**, not only phase 3, and its damage dealt across the sweep rather than once (about 60
+  for a pilot caught for the whole pass, *measure*).
+The lobs, the shoal and the eggs stay as they are.
+
+### Its body, redrawn and larger *(Owner)*
+
+"I feel like we need to improve on the design and sizing of this boss - too small and details are bad compared to
+the carrier/dreadnought."
+
+- **Size**: grown to stand with the carrier and the dreadnought on screen at the fight's distance (*measure*: the
+  builder shows the three side by side with `npm run shot` before and after, and the owner picks from two or three
+  sizes before the PR merges). Its reach, its burst's reach and the distances its attacks are tuned to grow with it.
+- **Detail**, to the standard of those two hulls: the sac as the centrepiece, translucent with veins and a glow that
+  swells with the burst's tell; the plates as an overlapping carapace with seams and scars, not flat tiles; the four
+  glands as distinct lit organs, each plainly joined to its arc of the sac; a maw that opens for the lob and the
+  stream; trailing tendrils that move; egg clusters where it lays from. Original designs only.
+- A larger body is easier to hit, which shortens its kill; the kill-time band is measured before and after and held,
+  by its hull if needed (the one place this spec allows a hull change, and only to keep the kill time where it is).
+- Per-quality budget and the perf tests as for any boss; geometry and materials reused, nothing allocated a frame.
+
+
+## 4. The ringfort's last phase *(Owner)*
+
+"When its on its last phase, make it throw out more mines that are also bigger and faster."
+
+In phase 3 only:
+
+- **More**: up to 18 of its own live where the limit is 12 (`FORT_MINES`), in shells of 9 where a shell is 6
+  (`FORT_SOW`); a shell still comes every 8 s.
+- **Bigger**: half as large again in body, trigger reach and blast radius, on mine numbers of the ringfort's own
+  (the shared enemy mine, which minelayers, mortars and tenders also lay, is not changed); a mine's damage is not
+  changed.
+- **Faster** *(Ruling on "faster")*: a mine reaches its place in half the time; and, new for these mines only, a
+  mine at rest **creeps** toward the nearest enemy ship within three times its trigger reach, slowly (about 12,
+  *measure*), so a field closes in on a pilot who lingers. No other mine moves once it rests.
+
+The perf tests are run with 18 live and the result said in the PR.
+
+## 5. Acid that clings, and bosses past sector 6 *(Proposal)*
+
+- **Clinging acid.** The leviathan's wake and spit clouds, and the ovarch's burst, lobs' clouds and stream, leave
+  the player in acid for 3 s after leaving them: it burns on at a third of the cloud's rate, and **the shield does
+  not start refilling while it clings**. This is what stops a stock shield soaking the creature bosses. It is built as
+  damage dealt each step through the player's existing drain, which already holds the refill off; no second timer.
+  Clouds and the stream touch only the player today and that stands: wingmen are not given the cling, so the
+  squadron's bands do not move. The ordinary creatures' acid is not changed.
+- **Boss damage keeps growing.** Past sector 6 a boss's own attacks (the host and its parts, not its fighters and not
+  ordinary enemies) gain 0.04 a sector, added to today's 1.3, to a cap of 1.8 (reached at sector 19; *measure*).
+  `difficulty()` is not changed, so the wave bands do not move. Boss attacks read the damage scale at about twenty
+  places today; they are brought to one function ("this boss's damage scale") and the growth lives there.
+
+## 6. The harness and the bands
+
+- `tests/curvekit.js` models no boss fire, so none of this moves the owner's attrition, kill-time or step bands; the
+  builder confirms it by running them. No boss gains hull or armour.
+- The per-boss fight tests (`tests/*fight.test.js` on `tests/fightkit.js`) hold today: a pilot who does not dodge
+  loses at least 40 hull a minute averaged over the phases, and an ace at most 10. *(Proposal)* for the four bosses
+  here: **at least 150 a minute averaged and at least 60 in every phase** for the pilot who does not dodge, and **at
+  most 15 for the ace**, so every heavy hit is truly avoidable. The other bosses' bands are not changed, nor are
+  the bands these four already hold for their other pilots (the ovarch's far pilot at 25, the leviathan's
+  follower): the burst does not reach a pilot at 500, by design.
+- **A carrier fight test is written** (`tests/carrierfight.test.js`), with one more case no boss has today: with
+  every part down the pilot who does not dodge still loses at least 60 a minute.
+- Past sector 6: each boss's fight is measured at sectors 6, 10 and 14 and the hull lost a minute rises with the
+  sector.
+
+## 7. PR plan *(Ruling)*
+
+Each is a full build (Opus), one at a time: they share `ai.js`, `boss.js`, `world.js` and `tests/fightkit.js`.
+
+1. **PR 1, the carrier**: the hull flak, the side flares, the last stand (the reserve and the range, no ram), the
+   carrier fight test.
+2. **PR 2, the leviathan and clinging acid**: the spit, the wake, the lunge, the nodes; §5's acid.
+3. **PR 3, the ovarch's body**: redrawn and resized (§3), the owner choosing the size from shots; no change to its
+   attacks.
+4. **PR 4, the ovarch's attacks**: the burst, the glands' gaps and marks, the stream from phase 2.
+5. **PR 5, the ringfort's last phase, and boss damage past sector 6.**
+
+Each PR: tells drawn and sounded, the Encounters tab's facts updated, `npm run shot` scenarios for each new attack,
+the perf tests, the fight tests, a "Built" section here.
+
+## For the owner
+
+- **The side flares** (§1) are built as flares that spend missiles homing on the carrier and strike ships within
+  250 of its hull. Say if you meant something else by "target only near enemies".
+- **The ringfort's "faster" mines** (§4) arrive sooner and then creep toward a ship that lingers near them. Mines do
+  not move at all once they rest today, so the creep is new; say if you only wanted them thrown out faster.
+- **Working the ovarch's glands also kills it sooner** (§3), since each gland is armour and a tear in its hull. That
+  is left as the reward for doing it.
+- **The numbers** are starting points; each PR reports what it measured.
+- **The fight bands** (§6) are new floors for these four bosses; they are yours to set.
+- **The Needle gun** is not changed: its edge on the carrier is the kinetic bonus against armour, which every kinetic
+  gun has.

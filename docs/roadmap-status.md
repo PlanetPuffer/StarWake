@@ -206,6 +206,27 @@ focus (the owner may reorder them):
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (fixed at level 3 today) and a bounty to match. Needs a small spec, then a small build on
   Opus (it touches balance).
+- **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
+  a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
+  acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
+  growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
+  the carrier does not ram.)
+- **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
+  - *Honest targeting on big enemies* (full; paused at the owner's request, its worktree `StarWake-honest` on branch
+    `honest-targets` barely begun): the auto-target picks a boss's or capital's part by angle alone, so it brackets
+    parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,
+    behind a shut door, jammed). Fix: only what the weapon can reach, immune parts skipped, the bracket saying why.
+  - *The ground radar readable*: #221 grew and marked only required targets; the radar (an optional guard that
+    speeds reinforcements and tightens ground fire) is half a generator's size with no beacon or mark. Give it the
+    same growth, hit area, beacon and a HUD mark. The owner (2026-12-08): scale the other ground guards with it (flak, battery,
+    mortar, beam tower, point defence), a little under the required targets so those stay the largest.
+  - *Capital ships' parts visible*: turrets, bays, emitters and engines wear the hull's own colour with no rim light.
+    Give them a palette of their own, the bosses' rim light and a glowing tip. The owner (2026-12-08) also wants
+    capital and boss parts scaled up where it helps: a full build, since bigger parts are easier to hit and that
+    moves kill times; it measures the boss and capital bands before and after and stops if one cannot hold.
+  - *The main batteries fire the broadsides* (full): broadsides leave four bare spots on the flank while the six main
+    battery models are static and unused. The owner chose the better level: the batteries become moving mounts that
+    swing to the rival capital and recoil as they fire, the shells leaving their barrels.
 - **Squadron sectors down to 30%** (the owner: "We need to tune it down a bit. Like 30%"; today about 42% a sector
   from sector 3, up to 52% at either end of the war line, because `SECTOR_MIX.squadron` 0.3 is lifted by 1.4). A small
   tuning build on Opus (it moves `tests/squadbands.js`); no band is loosened.
