@@ -20,7 +20,7 @@ import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts, addSideCounts } from './sim/encounters.js';
-import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
+import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -1415,12 +1415,16 @@ window.starwake = {
     enterRoute();
     return true;
   },
-  /** Debug (the screenshot tool): this sector again as sector `n` of the run (its boss from that sector's pool, no twist). Marks the run assisted. */
-  jumpToSector(n) {
+  /**
+   * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss from that sector's pool, no twist),
+   * with `changes` over that (`{ planet: true, spaceWaves: 0 }` a straight-down planet sector, `{ boss: null }` a
+   * boss-less one). Marks the run assisted.
+   */
+  jumpToSector(n, changes = {}) {
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
     run.assisted = true;
     const pool = bossPool(n);
-    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null });
+    run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
     buildSector();
     return true;
   },

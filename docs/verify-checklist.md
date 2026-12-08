@@ -500,7 +500,9 @@ Checked in a browser by the builder (2026-12-07, port 5210, through `window.star
 (arrival `SECTOR n · PLANET SECTOR · DESCEND`, the planet filling the side of the view, the dive), a two-wave
 boss-less sector (both waves, the dive, the ceiling turning the ship back, the last target down clearing it, the gate
 ring over an alien surface, the warp, the sector counted cleared), a one-wave boss sector (L down, the climb, the orbit
-boss) and L on a boss-less ordinary sector (its surface ends it). Not looked at:
+boss) and L on a boss-less ordinary sector (its surface ends it). After the rebase on #227, `npm run shot -- planet-down`,
+`-- planet-waves` and `-- surface-gate` (new scenarios, `--sector 6 --seed 42`) gave the straight-down arrival, the
+3-wave arrival line and the gate ring over the ground with GATE OPEN. Not looked at:
 
 - [ ] The route screen over a few warps with a planet card: its planet line ends `· STRAIGHT DOWN` or
       `· n WAVE(S), THEN DOWN`; a boss-less planet card's last line reads `NO BOSS · ENDS ON THE SURFACE` with its own

@@ -106,7 +106,8 @@ async function main() {
     return 1;
   }
   if (opts.list) {
-    for (const [name, s] of Object.entries(SCENARIOS)) console.log(`${name.padEnd(8)} ${s.describe}`);
+    const width = Math.max(...Object.keys(SCENARIOS).map((n) => n.length));
+    for (const [name, s] of Object.entries(SCENARIOS)) console.log(`${name.padEnd(width)} ${s.describe}`);
     return 0;
   }
   const scenario = SCENARIOS[opts.scenario];

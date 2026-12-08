@@ -68,6 +68,31 @@ const FOCUS_CARD = (kind) => `(() => {
   return 'FAIL: no ${kind} card';
 })()`;
 
+/** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
+const JUMP = (n, changes, check) => `(() => {
+  if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
+  return ${check} ? 'sector ${n}, ${changes.replace(/'/g, '')}' : 'FAIL: ' + starwake.sim.phase + ', ' + starwake.sim.waveTotal + ' waves';
+})()`;
+
+/** On a surface: a shot from above at every ground target the objective counts, until the gate opens (a boss-less sector's end). */
+const TARGETS_DOWN = `(() => {
+  const s = starwake.sim;
+  if (!s.objective) return 'FAIL: no ground targets';
+  for (let i = 0; i < 80 && !s.gate; i++) {
+    for (const e of s.enemies) {
+      if (!e.alive || !e.objective) continue;
+      const pos = e.flight.position.clone(); pos.y += e.radius + 3;
+      s.projectiles.spawn({ pos, vel: pos.clone().set(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    }
+    starwake.advance(0.25);
+  }
+  if (!s.gate) return 'FAIL: no gate (phase ' + s.phase + ', ' + JSON.stringify(s.objective) + ')';
+  const g = s.gate.pos, p = s.player.flight.position;
+  const dir = g.clone().sub(p).normalize();
+  s.player.flight.quaternion.setFromUnitVectors(dir.clone().set(0, 0, -1), dir);
+  return 'gate at height ' + Math.round(g.y - s.terrain.surfaceAt(g.x, g.z)) + ' over the ground, ceiling ' + Math.round(s.terrain.ceiling - g.y) + ' above it';
+})()`;
+
 export const SCENARIOS = {
   title: {
     describe: 'the title screen',
@@ -110,6 +135,37 @@ export const SCENARIOS = {
       { key: 'KeyL' },
       { settle: 3 },
       { shot: 'planet' },
+    ],
+  },
+  'planet-down': {
+    describe: 'a straight-down planet sector (its boss kept): it opens in orbit, the descent open at once',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: JUMP(sector, '{ planet: true, spaceWaves: 0 }', `starwake.sim.phase === 'descend'`) },
+      { settle: 2 },
+      { shot: 'arrival' },
+    ],
+  },
+  'planet-waves': {
+    describe: 'a planet sector of 3 space waves (its boss kept): the arrival line, the descent shut until they are down',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 4)), ...invincible, // 3 waves need a sector of 4 (the cap: an ordinary sector's less one)
+      { call: JUMP(Math.max(sector, 4), '{ planet: true, spaceWaves: 3 }', 'starwake.sim.waveTotal === 3') },
+      { settle: 2 },
+      { shot: 'arrival' },
+    ],
+  },
+  'surface-gate': {
+    describe: "a boss-less sector's surface (L): the ground targets down, the sector clear, its gate open over the ground",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: JUMP(sector, '{ boss: null }', 'starwake.run.boss === null') },
+      { key: 'KeyL' },
+      { settle: 1 },
+      { shot: 'surface' },
+      { call: TARGETS_DOWN },
+      { settle: 2 },
+      { shot: 'gate' },
     ],
   },
   city: {
