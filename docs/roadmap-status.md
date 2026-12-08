@@ -164,7 +164,7 @@ here in the same PR that changes the queue.
    every band holds; route cards say which sectors have a boss, and a boss sector keeps paying more. Planet sectors
    vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
    surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. PR 1 boss odds, the final
-   wave and the card's marker, built in PR #BOSSPR (FINALE_SCALE 1.25; a boss-less sector measured against its boss
+   wave and the card's marker, built in PR #225 (FINALE_SCALE 1.25; a boss-less sector measured against its boss
    version, boss included, the owner's ruling of 2026-12-07); PR 2 the planet flow variants. (Bosses arriving off the cursor and quieter side jets
    are separate, in flight.)
 3. Ground sites PR 2, traceable shields and breakable shields (the owner's 2026-12-07 decision, in the spec's §4)
