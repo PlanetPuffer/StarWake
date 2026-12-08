@@ -484,7 +484,7 @@ Branch `ground-sites-4`. What was built, and every ruling (no countdown objectiv
   band moved. `tests/tools/siteclear.mjs` now flies between targets at 80 (time passing, so a convoy drives on) and
   measures convoys: on the first six convoy surfaces a biome (sectors 5 and 9), a pilot with perfect aim (pulse L3, the
   fliers cleared) taking the nearest target each time lets **none** escape, nor one taking the convoy first; the
-  surface clears in a median 43–64 s (sector 5) and 51–81 s (sector 9), and a convoy drives 600–2000 at 9–18. So the
+  surface clears in a median 44–57 s (sector 5) and 51–101 s (sector 9, the city's the longest), and a convoy drives 600–2000 at 9–18. So the
   convoy escapes only from a pilot held up for a minute or more (by fliers, the relay hunt, a dome): it is a pressure,
   not a race a good pilot loses.
 - **Per-frame cost.** A step with a convoy driving against the same surface with it held still: within the noise
