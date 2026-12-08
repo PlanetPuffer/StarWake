@@ -5,7 +5,7 @@
 // rises a tier is re-kitted from the same seed. Pure data; the campaign (campaign.js) holds the rosters and settles
 // them when a run is banked, the world (world.js) flies a seated pilot by `pilotFlying`.
 import { createRng, hashSeed } from '../core/rng.js';
-import { KITS, planKit } from './kits.js';
+import { KITS, gunsAtTier, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
 
 export const ROSTER_SIZE = 8;
@@ -118,10 +118,11 @@ export const fullName = (p) => `${p.given} ${p.family}`;
 
 /**
  * A pilot's kit at `tier`, from their own seed: a rookie's is an elite's without its module (a base kit), a regular's
- * an elite's (kits.js planKit), a veteran's an ace's. Drawn afresh at each tier, so it rises with them.
+ * an elite's (kits.js planKit), a veteran's an ace's, each with the new guns its tier opens (kits.js gunsAtTier). Drawn
+ * afresh at each tier, so it rises with them.
  */
 export function kitFor(seed, role, tier) {
-  const kit = planKit(createRng(seed).fork(`kit ${tier}`), role, tier === 'veteran');
+  const kit = planKit(createRng(seed).fork(`kit ${tier}`), role, tier === 'veteran', gunsAtTier(tier));
   return tier === 'rookie' ? { ...kit, module: null } : kit;
 }
 /** A pilot's kit now: their tier's (see kitFor). */

@@ -201,7 +201,7 @@ test('the Encounters tab names the weapons of each kind of damage, so a weakness
   const kinds = damageKinds();
   assert.deepEqual(kinds.map((k) => k.kind), WEAPON_KINDS);
   assert.deepEqual(kinds.map((k) => k.name), ['Energy', 'Kinetic', 'Explosive', 'Acid']);
-  assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Mass driver', 'Penetration missile', 'Ram prow', 'Call Talons']);
+  assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Needle gun', 'Mass driver', 'Penetration missile', 'Ram prow', 'Call Talons']);
   assert.deepEqual(kinds.find((k) => k.kind === 'acid').weapons, ['Acid sprayer', 'Acid spit'], "the Bloom's: its sprayer and its spit (its spore pod's cloud has no one kind)");
   const dealing = Object.values(ITEMS).filter((item) => item.damageKind).map((item) => item.name).sort();
   assert.deepEqual(kinds.flatMap((k) => k.weapons).sort(), dealing);

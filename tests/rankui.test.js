@@ -25,7 +25,7 @@ test("the Shop's side card lists every rank: its title, threshold and perk, what
   assert.equal(card.ranks[0].at, 10);
   assert.equal(card.ranks[9].at, 400);
   const unlocked = (rank) => card.ranks[rank - 1].unlocks;
-  const names = (rank) => Object.values(ITEMS).filter((i) => i.side === 'compact' && i.rank === rank).map((i) => i.name);
+  const names = (rank) => Object.values(ITEMS).filter((i) => (i.side ?? 'compact') === 'compact' && i.rank === rank).map((i) => i.name); // its own, and the common guns (the new primaries)
   for (let r = 1; r <= 10; r++) assert.deepEqual(unlocked(r), names(r), `rank ${r}`);
   assert.ok(unlocked(1).includes('Arc burst') && unlocked(2).includes('Beam carbine'));
   assert.deepEqual(card.ranks[0].perks, [{ text: 'Your wingmen are more often elites.', coming: null }]);

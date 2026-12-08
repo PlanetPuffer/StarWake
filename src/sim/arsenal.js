@@ -15,7 +15,9 @@ export const MAX_LEVEL = 5;
 //          building to `overcharge` times the shot over `overchargeTime` more, then holding there until released
 //   click  fire on press
 // `side` and `rank`: side gear (see the sides design, §6), sold only while you fly for that side (sides.js PLAYABLE_SIDES)
-// from that standing rank, and armed only while you fly for it (see progress.js usable). Every other item is anyone's.
+// from that standing rank, and armed only while you fly for it (see progress.js usable). A `rank` with no `side` (the
+// new primaries): anyone's, sold from that rank with the side you fly for and kept on any side once bought (see
+// progress.js rankRefusal). Every other item is anyone's.
 // The side abilities (kind 'ability', the sides design §5) carry them too: each side's ladder, a rung opened a rank.
 export const ITEMS = {
   pulse: {
@@ -38,6 +40,15 @@ export const ITEMS = {
     base: { speed: 1400, range: 1400 },
     l1: { rate: 1.4, damage: 55, pierce: 2 },
     l5: { rate: 2, damage: 90, pierce: 4 },
+  },
+  // The new primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md): anyone's, each from its own `rank`
+  // with the side you fly for (see progress.js rankRefusal), after the rail driver in rank order.
+  needlegun: {
+    kind: 'primary', damageKind: 'kinetic', rank: 1, name: 'Needle gun',
+    blurb: 'A fast stream of light darts that curve a little toward the enemy under your sights, so a near miss still lands. Each dart hits lightly.',
+    base: { speed: 480, range: 420, seekCone: 25 }, // seekCone: degrees off a dart's heading it still curves toward its target
+    l1: { rate: 12, damage: 6.9, turn: 0.6 },        // turn: radians a second a dart may curve
+    l5: { rate: 16, damage: 12.4, turn: 0.9 },
   },
   beamcarbine: {
     kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
@@ -90,10 +101,10 @@ export const ITEMS = {
   },
   flak: {
     kind: 'secondary', damageKind: 'explosive', use: 'click', name: 'Flak cannon',
-    blurb: 'A shell that bursts beside the first enemy it passes, hurting all inside the burst.',
-    base: { blast: 30, fuse: 12, speed: 260, range: 400 },
-    l1: { damage: 30, charges: 4, recharge: 2.5 },
-    l5: { damage: 55, charges: 6, recharge: 1.5 },
+    blurb: 'A heavy shell that bursts beside the first enemy it passes, in a wide blast that hurts all inside. Few shells, slow to come back: save them for a pack.',
+    base: { blast: 42, fuse: 15, speed: 260, range: 400 }, // retuned (the new primaries design, §4): fewer, bigger shells
+    l1: { damage: 48, charges: 2, recharge: 4 },
+    l5: { damage: 110, charges: 3, recharge: 3 },
   },
   mines: {
     kind: 'secondary', damageKind: 'explosive', use: 'click', name: 'Mine dropper',

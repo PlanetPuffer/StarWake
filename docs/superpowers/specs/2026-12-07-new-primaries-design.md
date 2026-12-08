@@ -740,3 +740,119 @@ Semver: each a minor bump (new gear).
   by design. Enemy elites and your elite wingmen fire it too, so they also fire fewer, bigger shells.
 - **Names:** "Needle" is now a ship perk (rail pierce), the Compact's Call Needles, the needlefin and the Needle gun.
   Kept as you named it; the id is `needlegun`.
+
+## Built: PR 1 (`primaries-1`; the Flak cannon retuned, the Needle gun, the rank gate, the carriers' frame, the harness)
+
+Rulings are the builder's unless marked as the owner's. Plan: `docs/superpowers/plans/2026-12-07-primaries-1.md`.
+
+### The catalogue and the rank gate (`arsenal.js`, `progress.js`, `hangar.js`, `loadout.js`)
+
+- `needlegun` at the spec's numbers (§2), after the rail driver; `rank: 1` and no `side`. The flak's numbers as §4,
+  its blurb as written. The flak's damage a second is within 6.2% of before at level 3 (levels 2–4 interpolate damage
+  and recharge apart; §4 said "within 6%"): `tests/arsenal.test.js` holds levels 2–4 to 6.5%, 1 and 5 exact.
+- `rankRefusal(progress, id, owned)` replaces `gearRefusal`: an item with a `rank` and no `side` is refused `'side'`
+  unaligned and `'rank'` below its rank with the side flown, on unlock; once owned (a level) nothing is refused. Side
+  gear as before.
+- The Shop: a ranked common item uses the side gear's card (`gearCard`) in Primaries: "Primary · from rank 1 with any
+  side", "Rank 1 first · 500", or "Fly for a side first · 500" unaligned. `ladderOf`'s `unlocks` lists every item of
+  the rank that is the side's or has no side, in catalogue order (so the common gun first: Corporal reads "Needle gun,
+  Tractor clamp, Armour surge").
+- Loadout rows: Fire rate, Damage per dart, Homing (°/s from `turn`), Range.
+
+### The dart (`steer.js`, `projectiles.js`, `world.js`, `reflect.js`, the look and sound)
+
+- `steer.js`: `turnToward(vel, from, at, maxTurn, speed)` and `offHeading(vel, from, at)` with module scratch vectors;
+  `ordnance.js turnFor` now uses `turnToward` (its own rotation removed; its tests unchanged).
+- A pool slot gains `target`, `targetId`, `turn`, `seek` (`seekCone` in radians). `spawn` keeps a target only with
+  `turn > 0`. Each step a dart with a target steers toward its position by at most `turn × dt` at its own speed while
+  the same ship (`id` checked) is `targetable`, seen, and within `seek` of its heading; otherwise the target is dropped
+  for good. A kill or `reflectBolt` clears it. No allocation.
+- Targets: yours `player.target` (the aim's); an enemy's `preyShip`; a wingman's `foeOf` (only for a gun with `turn`).
+- Look: `LOOKS.needle` (0.5 × 0.5 × 8; yours silver with a faint mint, the enemy's and the wing's in their bolt
+  colours), `MUZZLE.needlegun` white. Sound: `audio.needle`, a high triangle tick and a short high-passed burst.
+
+### The carriers' frame (`kits.js`, `run.js`, `pilots.js`, `wing.js`, `squadron.js`, `ranks.js`)
+
+- `KIT_NEW_GUNS` (dart, strafer: the Needle gun; gunboat: none yet; wingman: the Needle gun), filtered to guns in the
+  catalogue, so later PRs add rows and not code. `KIT_GUN_FROM` (sector `6 + rank`), `gunsAtSector`, `gunsAtRank`,
+  `gunsAtTier` (rookie none; regular to rank 3; veteran all). `planKit(rng, role, ace, open)` draws the swap last
+  (`chance(k/(n+k))` then `pick`, both drawn whenever `k > 0`).
+- Your rank reaches the wing as `perks.rank` (`ranks.js NO_PERKS.rank` 0, `rankPerks` sets it): `wingArrival` passes
+  `gunsAtRank(perks.rank)` to `planWing`; `squadronFor` and the Squadron page pass it to `mateKit`.
+- `ALLY_KIT.primary` stays the three roster guns (the ranked ones are drawn only through `open`).
+- **`KIT_RATE.needlegun` 0.5** as ruled. **`KIT_HOMING.needlegun` 4.2:** measured by the new
+  `tests/elitewaves.test.js` test (an elite dart and strafer, guns only, at a player weaving ±0.3 rad at half throttle
+  beside two plain wingmen, 60 s, 60 seeds, less the same seed with its guns doing nothing): ×4.0 (dart) and ×4.4
+  (strafer) the pulse blasters' landed share, so 4.2 lands ×0.97–1.03 of the pulse blasters (the test: within 10%).
+- **Allies are cut by their aim, not by KIT_HOMING (builder's ruling).** The homing's gain is what it wins back from a
+  shooter's aim spread, and an elite wingman has none (×1.00 uncut), so one enemy figure would have cut allies' darts
+  to a quarter. `kitShot(primary, tuning, roleDps, rateMul, stray)`: `stray` null (an enemy) divides by `KIT_HOMING`;
+  a number (an ally: 0 an elite wingman, `pilot.fly.spread − 1` a mate) by `1 + KIT_HOMING_ALLY × stray²`,
+  `KIT_HOMING_ALLY.needlegun` 6.8, fitted on an elite wingman flown at accuracies 0.15–1 against a pack of raiders
+  (120 seeds of 60 s; the raw gain ×1.17 to ×3.98). With it an ally lands ×0.96–1.12 of the pulse blasters at every
+  accuracy (`tests/allyelites.test.js`: each within 20%, over the accuracies within 10%: ×1.005, ×1.055, ×1.004,
+  ×0.987). A named rival pilot is an enemy and takes `KIT_HOMING` (its wider spread gains a little more; the pilot
+  budgets hold).
+- **`KIT_SCALE.flak` 0.5 → 0.3.** A kit fires flak when its enemy is dead ahead, not on its recharge, so the retune's
+  bigger, wider shells landed 1.65 times as much on a still player at 0.5 and broke `tests/pilotbudget.test.js` (a
+  veteran dart at 3.07 against 3). At 0.3 an elite's flak lands as on main (0.20 a second).
+- `ELITE_WING_FIRE` and `MATE_FIRE` re-measured as §7 says: a squadron attack of three forced elite, both navies,
+  sectors 4, 8 and 12, 90 s of the wave phase, the pilot invincible and still. With the guns closed the wing lands
+  ×1.765 a plain wingman's (30 seeds; the figure is 1.75). Paired by gun (each seed flown once with every wingman on
+  each roster gun and once on the Needle gun, 12 seeds a side and sector), the Needle gun lands ×1.03 the roster
+  three's average for an elite wingman and ×1.03, ×1.05 and ×1.00 for pilots of accuracy 0.7, 0.4 and 0.15 (the
+  roster guns themselves span ×0.58 to ×1.47). Drawn a quarter of the time, it moves the wing's and the mates' fire by
+  at most about 1%: both figures stand, and nothing in the kit needed changing. (An unpaired run, the guns as drawn,
+  read 0.91×; by gun it was the seeds' draws, more rail drivers with the guns closed: per wingman over 60 fresh seeds
+  the Needle gun landed 7.14 a second against the pulse blasters' 7.42 and the roster average's 7.42.)
+- squadmix (`tests/tools/squadmix.mjs`, which now flies each side's `PRIMARY_FITS` too): the Compact and the Hegemony,
+  with and without a capital, no failing case (the Hegemony's 2,640 without its capital); the closest are on main's
+  own fits (the Hegemony's attrition 1.497 of 1.5 on the mass driver with three rookies).
+- Encounters: a dart's and a strafer's elite line ends "; from sector 7 a needle gun in place of its guns". Roster
+  chip `NDL`.
+
+### The harness (`tests/curvekit.js`, `tests/curve.test.js`, `tests/squadbands.js`, `tests/tools/primaries.mjs`)
+
+- `PRIMARY_FITS` (`hegemony: ['needlegun']`; the Compact's and the Bloom's empty until the Arc caster) and
+  `PRIMARY_ENVELOPE` (`compact`, `bloom`: the Needle gun). curve.test.js: a band test per fit at its rank (rank 1's
+  lift) in every territory, both shapes; an envelope test per territory comparing every band figure (attrition and
+  kill time against their bands, the steps within and between shapes, the boss-less clear, the gunned and upgrades
+  floors on both shapes) with the worse of the scatter gun's and the rail driver's at the same rank; the refit
+  parity lists from the catalogue (every common energy primary for the Compact, every common kinetic one for the
+  Hegemony, every common one for the Bloom); "worth something" for each fit (×0.95–1.05); a model test (the Needle gun
+  at its raw damage a second). `flightsOf` adds each side's `PRIMARY_FITS` at its rank (one more flight in the
+  Hegemony's squadron tests).
+- The sides' gear parity on the new primaries (the Compact on the Arc caster against the Hegemony on the Needle gun)
+  needs the Arc caster: PR 2 adds it.
+- **Band margins, the Needle gun at the spec's numbers (no tuning needed):** Hegemony, held: attrition 0.996 of its
+  band (a squadron's defence of two against the Compact with your Bastion), kill time 0.983, gunned floor 0.920×
+  (a border), step 1.071 (against 1.08), boss-less clear ×0.58 at most; gain ×1.028 (×1.022 boss-less). With
+  squadron mates: attrition 0.996, kill time 0.990, gunned 1.029. Compact (envelope): attrition 0.897, kill time
+  0.959, gunned 0.807× (outside the 0.9 floor, as the scatter gun's 0.741×), inside the envelope in every territory.
+  Bloom (envelope): attrition 1.173 in Compact space and kill time 1.046 in the Compact–Hegemony border (outside,
+  as the rail driver's 1.293 and 1.153), inside the envelope in every territory. Refit parity: Hegemony ×1.097 on
+  the Needle gun against the Compact's ×1.116; the Bloom ×1.088.
+- `tests/tools/primaries.mjs` (from the spec's prototypes): each ranked common primary for each playable side at its
+  rank, the worst of each figure and where, both shapes, its gain, the envelope, `--squad` for the mates.
+
+### Tests re-pinned on purpose
+
+No seeded kit or plan moved: no pinned elite, pilot, mate or wing kit in the suite lies past a gate, and the sectors
+1–6 plan digests (`tests/curve.test.js`) are unchanged. Re-pinned for the new numbers and the new item:
+
+- `tests/arsenal.test.js`: the flak's numbers and `PRIMARY_IDS` (the Needle gun after the rail driver).
+- `tests/weapons.test.js` (the recharge test, now on the flak at level 5: 3 charges, 3 s) and
+  `tests/secondaries.test.js` (a level-5 flak arms 3 charges, not 6).
+- `tests/elites.test.js`: `KIT_SCALE.flak` 0.3.
+- `tests/allyelites.test.js`: `ALLY_KIT.primary` is the three roster guns (not every common primary).
+- `tests/elitewaves.test.js`: the kit budget test draws sector 12's kits (the new guns open).
+- `tests/matchups.test.js`, `tests/dock.test.js`, `tests/hangar.test.js`: the Needle gun is kinetic, in the dock's
+  kinetic list and with its matchup line.
+- `tests/rankui.test.js`: a rank's unlocks include the common gun of that rank.
+- `tests/audio.test.js`: the `needle` sound.
+
+### Notes
+
+- The enemy gate's "sector 7" is `planWaves`' sector, which is the curve's place (`sector.curve`, behind the sector
+  number after a fleet battle), as every other gate there; it never opens a gun early. The Encounters line and the
+  changelog say "sector 7" as the other gates' lines do.

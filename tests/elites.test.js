@@ -58,7 +58,7 @@ test("a kit primary deals KIT_DPS times its role's damage per second, whatever t
 });
 
 test("a kit secondary's numbers: scaled damage, one charge (two for an ace), slower locks and paints", () => {
-  assert.deepEqual({ ...KIT_SCALE }, { seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.125, flak: 0.5, mines: 0.4 });
+  assert.deepEqual({ ...KIT_SCALE }, { seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.125, flak: 0.3, mines: 0.4 }); // flak 0.3 since its retune (the new primaries design, §4)
   const seeker = kitSecondaryStats('seeker', 1, false, 1.5);
   near(seeker.damage, 45 * 0.8 * 1.5);
   assert.equal(seeker.charges, 1);

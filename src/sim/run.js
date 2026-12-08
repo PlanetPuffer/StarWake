@@ -10,7 +10,7 @@ import { PLAYABLE_SIDES, SIDE_IDS, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
-import { KITS, planKit } from './kits.js';
+import { KITS, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
@@ -640,7 +640,7 @@ export function planWaves(rng, s, environment = null, {
   }
   if (kitRng) {
     waves.forEach((groups, w) => groups.forEach((g, i) => {
-      const kit = g.elite || g.ace || g.lead ? planKit(kitRng.fork(`${w} ${i}`), g.role, g.ace === true) : null; // a lead's kit is its alone
+      const kit = g.elite || g.ace || g.lead ? planKit(kitRng.fork(`${w} ${i}`), g.role, g.ace === true, gunsAtSector(s)) : null; // a lead's kit is its alone; the new guns by sector
       if (kit) g.kit = kit;
     }));
   }

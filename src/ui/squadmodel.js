@@ -126,7 +126,7 @@ export function warPages(progress) {
 export function mateLines(progress, p) {
   const { campaign } = progress.war;
   if (!campaign.sides.includes(progress.side) || !campaign.rosters[progress.side].some((x) => x.id === p.id)) return [];
-  const tier = flownTier(tierOf(p.xp), shipStats(progress).perks.mates), u = upgradesOf(p), kit = mateKit(p.seed, tier, u.kit);
+  const { perks } = shipStats(progress), tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p), kit = mateKit(p.seed, tier, u.kit, perks.rank);
   const items = [kit.primary, ...kit.secondaries, kit.module, kit.shield].filter(Boolean).map((id) => ITEMS[id].name);
   return [
     ['With your wing', `${cap(tier)} in a ${SHIPS[mateShip(p)].name}`],

@@ -12,7 +12,7 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -20,7 +20,7 @@ import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
-import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
+import { ITEMS, PRIMARY_IDS, abilitiesOf, statsFor } from '../src/sim/arsenal.js';
 import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
 import { LINE_END, castFor, newWar } from '../src/sim/campaign.js';
@@ -751,8 +751,11 @@ function refitGain(side, primary, held = null, finale = false) {
 }
 
 // Neither side strictly better (the design's anti-goal): each measured on the primaries its refit leans to, the
-// Compact's energy pulse blasters and the Hegemony's kinetic scatter gun and rail driver, its refit's gain over the
-// same ship unaligned within 5% of the other side's.
+// Compact's energy ones (the pulse blasters; the new primaries design's Arc caster) and the Hegemony's kinetic ones
+// (the scatter gun, the rail driver; the new primaries design's Needle gun and Ricochet gun), its refit's gain over the
+// same ship unaligned within 5% of the Compact's on the pulse blasters.
+/** The primaries sold to every side (no side's own): the stock three and the new primaries design's, in the catalogue. */
+const COMMON_PRIMARIES = PRIMARY_IDS.filter((id) => ITEMS[id].side === undefined);
 // Every parity check below runs on both shapes of sector (the boss odds design, §2): its boss sector and its boss-less one.
 const SHAPE_NAMES = [[false, 'in a boss sector'], [true, 'in a boss-less sector']];
 
@@ -761,7 +764,12 @@ for (const [finale, shape] of SHAPE_NAMES) test(`neither side's refit is worth m
   // Over the sector mix (each kind at its odds in sector 12, a squadron's wing at three): the edge that stands, for the record.
   const mixed = (side, primary) => sectorOdds(side, 0).reduce((n, [held, p]) => n + p * refitGain(side, primary, held, finale), 0);
   t.diagnostic(`over the sector mix: Compact on pulse ×${mixed('compact', 'pulse').toFixed(3)}, Hegemony on scatter ×${mixed('hegemony', 'scatter').toFixed(3)}`);
-  for (const primary of ['scatter', 'rail']) {
+  for (const primary of COMMON_PRIMARIES.filter((id) => ITEMS[id].damageKind === 'energy' && id !== 'pulse')) {
+    const own = refitGain('compact', primary, null, finale);
+    t.diagnostic(`Compact on ${primary} ×${own.toFixed(3)}`);
+    assert.ok(Math.abs(own / compact - 1) <= 0.05, `Compact on ${primary} ×${own.toFixed(3)} against its ×${compact.toFixed(3)} on the pulse`);
+  }
+  for (const primary of COMMON_PRIMARIES.filter((id) => ITEMS[id].damageKind === 'kinetic')) {
     const hegemony = refitGain('hegemony', primary, null, finale);
     t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Hegemony on ${primary} ×${hegemony.toFixed(3)}`);
     assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `Hegemony on ${primary} ×${hegemony.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
@@ -769,10 +777,10 @@ for (const [finale, shape] of SHAPE_NAMES) test(`neither side's refit is worth m
 });
 
 // The Bloom (the creature expansion, §5; PR 4a) has no kind of its own to lean to (its edge is on shields), so its refit
-// is measured on the Compact's pulse blasters and the Hegemony's scatter gun alike, each against the Compact's on pulse.
+// is measured on every common primary alike (the new primaries design, §7), each against the Compact's on pulse.
 for (const [finale, shape] of SHAPE_NAMES) test(`the Bloom's refit is worth about what the Compact's is, ${shape}: within 5%, on either side's weapons`, (t) => {
   const compact = refitGain('compact', 'pulse', null, finale);
-  for (const primary of ['pulse', 'scatter']) {
+  for (const primary of COMMON_PRIMARIES) {
     const bloom = refitGain('bloom', primary, null, finale);
     t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Bloom on ${primary} ×${bloom.toFixed(3)}`);
     assert.ok(Math.abs(bloom / compact - 1) <= 0.05, `Bloom on ${primary} ×${bloom.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
@@ -802,6 +810,70 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
       }
     });
   }
+}
+
+// The new common primaries (the new primaries design, §7), each flown at the rank that sells it (rankFor, as side gear
+// is: the lift to the wing's elite odds of liftFor, and regularsAt), only by the playable sides (an unaligned pilot
+// cannot buy them). Those in PRIMARY_FITS hold every band in every territory the side meets, both shapes of sector.
+/** A pilot flying for `side` on `primary` at its rank, in each territory it meets: its rows as holdsShapes takes them. */
+function primaryRows(side, primary) {
+  const rank = rankFor([primary]), lift = rankPerks(rank).allyElites, regulars = regularsAt(rank);
+  const stock = pilot(1, 1, side, primary), maxed = pilot(5, 1, side, primary), gunned = pilot(5, 5, side, primary);
+  return territoriesOf(side).map((held) => {
+    const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
+    return { held, of: shaped(held), fin: shaped(finaleOf(held)), g: armedCost(12, gunned, held, lift, regulars), gf: armedCost(12, gunned, finaleOf(held), lift, regulars) };
+  });
+}
+
+for (const [side, ids] of Object.entries(PRIMARY_FITS)) for (const primary of ids) {
+  test(`the bands hold for the ${SIDES[side].short} on the ${ITEMS[primary].name} at rank ${rankFor([primary])}, in every territory, its boss sectors and its boss-less ones`, (t) => {
+    for (const { held, of, fin, g, gf } of primaryRows(side, primary)) {
+      t.diagnostic(`${named(held)}: ${shapesNote(of, g, fin, gf, ref)}`);
+      holdsShapes(of, g, fin, gf, ref, firstOf(held));
+    }
+  });
+}
+
+/**
+ * A pilot's figures in a territory against every band (see holdsShapes), as rows `{ held, of, fin, g, gf }` of
+ * primaryRows: the ceilings (each a share of its band, the steps and the boss-less clear as ratios) and the floors.
+ */
+function bandFigures({ held, of, fin, g, gf }) {
+  const most = (rows, k) => Math.max(...rows.map((r) => r.maxed[k] / ref[k] / (r.s <= BANDS.clear.last ? BANDS.clear[k] : BANDS.deep[k])));
+  const from = Math.max(7, firstOf(held) + 1), steps = { step: 0, into: 0, back: 0 };
+  for (let s = from; s <= LAST; s++) {
+    steps.step = Math.max(steps.step, of[s - 1].maxed.attrition / of[s - 2].maxed.attrition, fin[s - 1].maxed.attrition / fin[s - 2].maxed.attrition);
+    steps.into = Math.max(steps.into, fin[s - 1].maxed.attrition / of[s - 2].maxed.attrition);
+    steps.back = Math.max(steps.back, of[s - 1].maxed.attrition / fin[s - 2].maxed.attrition);
+  }
+  return {
+    ceilings: { attrition: most(of, 'attrition'), killTime: most(of, 'killTime'), clear: mostOverBoss(of, fin).killTime, ...steps },
+    floors: { gunned: g.attrition / ref.attrition, finGunned: gf.attrition / ref.attrition, upgrades: of[7].stock.attrition / ref.attrition, finUpgrades: fin[7].stock.attrition / ref.attrition },
+  };
+}
+
+// Those in PRIMARY_ENVELOPE (the kinetic new primaries for the Compact and the Bloom, which no kinetic gun's numbers can
+// hold to every band: the design's ruling) are never further outside a band than the common kinetic guns already sold:
+// in every territory, at the gun's rank, each band figure no worse than the worse of the scatter gun's and the rail
+// driver's for that pilot (no ceiling above the higher of the two, no floor below the lower).
+for (const [side, ids] of Object.entries(PRIMARY_ENVELOPE)) for (const primary of ids) {
+  test(`the ${ITEMS[primary].name} for the ${SIDES[side].short} at rank ${rankFor([primary])} is never further outside a band than the scatter gun or the rail driver, in every territory`, (t) => {
+    const rank = rankFor([primary]), rowsOf = (gun) => {
+      const lift = rankPerks(rank).allyElites, regulars = regularsAt(rank);
+      const stock = pilot(1, 1, side, gun), maxed = pilot(5, 1, side, gun), gunned = pilot(5, 5, side, gun);
+      return territoriesOf(side).map((held) => {
+        const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
+        return bandFigures({ held, of: shaped(held), fin: shaped(finaleOf(held)), g: armedCost(12, gunned, held, lift, regulars), gf: armedCost(12, gunned, finaleOf(held), lift, regulars) });
+      });
+    };
+    const mine = rowsOf(primary), scatter = rowsOf('scatter'), rail = rowsOf('rail');
+    territoriesOf(side).forEach((held, i) => {
+      const m = mine[i], a = scatter[i], b = rail[i];
+      t.diagnostic(`${named(held)}: ${Object.entries({ ...m.ceilings, ...m.floors }).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ')}`);
+      for (const [k, v] of Object.entries(m.ceilings)) assert.ok(v <= Math.max(a.ceilings[k], b.ceilings[k]) + 1e-9, `${named(held)}: ${k} ${v.toFixed(3)} past the scatter gun's ${a.ceilings[k].toFixed(3)} and the rail driver's ${b.ceilings[k].toFixed(3)}`);
+      for (const [k, v] of Object.entries(m.floors)) assert.ok(v >= Math.min(a.floors[k], b.floors[k]) - 1e-9, `${named(held)}: ${k} ${v.toFixed(3)} under the scatter gun's ${a.floors[k].toFixed(3)} and the rail driver's ${b.floors[k].toFixed(3)}`);
+    });
+  });
 }
 
 /** The curve's own sector, boss-less with `finale` (see curvekit.js finaleOf), as armedCost takes it. */
@@ -842,6 +914,24 @@ for (const [finale, shape] of SHAPE_NAMES) test(`the Bloom's gear is worth about
     assert.ok(bloom > 1, `${what} is worth something`);
     assert.ok([compact, hegemony].some((navy) => Math.abs(bloom / navy - 1) <= 0.05), `${what}: Bloom ×${bloom.toFixed(3)} against ×${compact.toFixed(3)} and ×${hegemony.toFixed(3)}`);
   }
+});
+
+// Worth something, never a must-buy (the new primaries design, §7): each new primary held to every band, over the
+// pulse blasters for the side it is held for, between ×0.95 and ×1.05 in sector 12 (the side primaries sit at ×0.99–1.01).
+for (const [finale, shape] of SHAPE_NAMES) test(`each new primary held to the bands is worth something and never a must-buy, ${shape}: ×0.95 to ×1.05 over the pulse blasters`, (t) => {
+  for (const [side, ids] of Object.entries(PRIMARY_FITS)) for (const primary of ids) {
+    const gain = gearGain(side, primary, {}, finale);
+    t.diagnostic(`${SIDES[side].short} on the ${ITEMS[primary].name}: ×${gain.toFixed(3)}`);
+    assert.ok(gain >= 0.95 && gain <= 1.05, `${side} ${primary} ×${gain.toFixed(3)}`);
+  }
+});
+
+test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
+  const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
+  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  assert.equal(needle.kind, 'kinetic');
+  assert.ok(Math.abs(needle.dps / raw('needlegun') - scatter.dps / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
+  assert.equal(needle.ramp, null);
 });
 
 test("the model counts the acid sprayer's burn, untyped, beside its droplets, and the spore pod's cloud as acid on a shield and untyped below", () => {

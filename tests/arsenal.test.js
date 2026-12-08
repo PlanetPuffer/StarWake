@@ -13,7 +13,8 @@ const SPEC = {
     { chargeTime: 1.2, overchargeTime: 1.5, overcharge: 2, damage: 360, charges: 1, recharge: 8 },
     { chargeTime: 0.7, overchargeTime: 1, overcharge: 2, damage: 660, charges: 1, recharge: 5 },
   ],
-  flak: [{ damage: 30, blast: 30, fuse: 12, charges: 4, recharge: 2.5, range: 400 }, { damage: 55, charges: 6, recharge: 1.5 }],
+  // the new primaries design, §4: fewer, bigger shells, a wider blast, slower back, the same damage a second on a ship caught
+  flak: [{ damage: 48, blast: 42, fuse: 15, charges: 2, recharge: 4, range: 400, speed: 260 }, { damage: 110, charges: 3, recharge: 3 }],
   mines: [{ damage: 60, blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, charges: 3, recharge: 4 }, { damage: 110, charges: 5, recharge: 2.5 }],
   emp: [{ radius: 150, stun: 2, charges: 1, recharge: 18 }, { radius: 250, stun: 4, charges: 1, recharge: 11 }],
   // docs/superpowers/specs/2026-11-20-flares-and-penetration-design.md
@@ -42,6 +43,8 @@ const SPEC_II = {
   pulse: [{ rate: 8, damage: 10 }, { rate: 12, damage: 16 }],
   scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300 }, { rate: 3, damage: 9 }],
   rail: [{ rate: 1.4, damage: 55, pierce: 2 }, { rate: 2, damage: 90, pierce: 4 }],
+  // docs/superpowers/specs/2026-12-07-new-primaries-design.md §2
+  needlegun: [{ rate: 12, damage: 6.9, turn: 0.6, speed: 480, range: 420, seekCone: 25 }, { rate: 16, damage: 12.4, turn: 0.9 }],
   standard: [{ capacity: 50, regenDelay: 3, regenRate: 15 }, { capacity: 80, regenRate: 22 }],
   rapid: [{ capacity: 35, regenDelay: 1.2, regenRate: 25 }, { capacity: 55, regenRate: 35 }],
   bulwark: [{ capacity: 90, regenDelay: 5, regenRate: 10 }, { capacity: 140, regenRate: 15 }],
@@ -62,7 +65,7 @@ test("every primary, shield and module's level 1 and level 5 stats match the spe
 });
 
 test('the id lists hold every item of their kind once, in catalogue order', () => {
-  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'beamcarbine', 'massdriver', 'acidsprayer']);
+  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'needlegun', 'beamcarbine', 'massdriver', 'acidsprayer']);
   assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova', 'refractor']);
   assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone', 'flares']);
   assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp', 'siegemortar', 'sporepod']);
@@ -105,4 +108,27 @@ test('the bosses, their parts (not an Ironmaw\'s flying shock machines), a capit
   const big = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'prism', 'ironmaw', 'capacitor', 'gear', 'scrap', 'turret', 'hangar', 'vent', 'broadside', 'node', 'pylon', 'plate', 'gland', 'maelstrom', 'clamp', 'reflector', 'shard', 'generator', 'flak', 'hive', 'spitter', 'eggsac', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'pdturret', 'terracegun', 'bay', 'engine', 'emitter'];
   for (const role of Object.keys(ROLE_STATS)) assert.equal(ROLE_STATS[role].big === true, big.includes(role), role);
   for (const kind of Object.keys(STRUCTURES)) assert.equal(STRUCTURES[kind].big === true, kind === 'silo', kind);
+});
+
+test("the flak cannon's retune keeps its damage a second on a ship caught: a shell a recharge, as before (the new primaries design, §4)", () => {
+  const before = { 1: 30 / 2.5, 5: 55 / 1.5 };
+  for (const level of [1, 5]) {
+    const st = statsFor('flak', level);
+    assert.ok(Math.abs(st.damage / st.recharge - before[level]) / before[level] < 1e-3, `level ${level}: ${st.damage / st.recharge}`);
+  }
+  for (const level of [2, 3, 4]) { // damage and recharge interpolate apart: within about 6% (6.2% at level 3)
+    const st = statsFor('flak', level), was = (30 + (55 - 30) * (level - 1) / 4) / (2.5 - (level - 1) / 4);
+    assert.ok(Math.abs(st.damage / st.recharge / was - 1) <= 0.065, `level ${level}: ${(st.damage / st.recharge).toFixed(2)} against ${was.toFixed(2)}`);
+  }
+});
+
+test("the Needle gun: kinetic, any side's from rank 1, the pulse blasters' damage a second in lighter darts (the new primaries design, §2)", () => {
+  const n = ITEMS.needlegun;
+  assert.equal(n.kind, 'primary');
+  assert.equal(n.damageKind, 'kinetic');
+  assert.equal(n.side, undefined);
+  assert.equal(n.rank, 1);
+  const dps = (id, l) => statsFor(id, l).rate * statsFor(id, l).damage;
+  assert.ok(Math.abs(dps('needlegun', 1) - 82.8) < 1e-9 && Math.abs(dps('needlegun', 5) - 198.4) < 1e-9);
+  assert.ok(statsFor('needlegun', 5).damage < statsFor('pulse', 5).damage, 'each dart lighter than a pulse bolt');
 });

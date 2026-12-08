@@ -5,17 +5,17 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { CURVE_TOP, ELITE_FROM, advanceRun, createRun, eliteOdds, endRun, foldLeg, mixShift, planWaves } from '../src/sim/run.js';
-import { KITS, planKit } from '../src/sim/kits.js';
+import { KITS, KIT_NEW_GUNS, gunsAtSector, planKit } from '../src/sim/kits.js';
 import { ownSide } from '../src/sim/sides.js';
 import { Vector3 } from 'three';
-import { forwardOf } from '../src/sim/flight.js';
+import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { ENCOUNTER_SECTIONS, mergeElites } from '../src/sim/encounters.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { eliteText, waveText } from '../src/ui/hud.js';
 import { eliteBadge, foundLine } from '../src/ui/dockmodel.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const ENVS = ENVIRONMENTS;
 const lone = (waves) => waves.map((w) => w.filter((g) => g.lead));
@@ -310,7 +310,51 @@ test("a lone elite's damage per second stays within the budget of about 1.5 time
   assert.ok(mean((s) => dealtBy('gunboat', rail, s)) <= 1.5 * plainBoat, 'a rail gunboat out of budget');
   for (const role of ['dart', 'strafer', 'gunboat', 'sniper', 'frigate']) {
     const plain = mean((s) => dealtBy(role, null, s));
-    const kitted = mean((s) => dealtBy(role, planKit(createRng(s * 13 + 1), role), s));
+    const kitted = mean((s) => dealtBy(role, planKit(createRng(s * 13 + 1), role, false, gunsAtSector(12)), s)); // sector 12's: the new guns open
     assert.ok(kitted <= 1.75 * plain, `${role}: ${kitted.toFixed(2)} against ${plain.toFixed(2)}`);
+  }
+});
+
+/**
+ * The damage an elite `role` on `primary` (its kit's gun only) lands a second on a weaving player and their two plain
+ * wingmen over `seconds`, all with huge hulls, less what the same seed lands with its guns doing nothing (its rams and
+ * the wave's): so only its gun's. The player weaves across their heading at throttle 0.5.
+ */
+function landedOnYou(role, primary, seed, seconds = 60) {
+  const gun = (enemyBoltDamage) => {
+    const sim = arena({}, enemyBoltDamage === undefined ? {} : { enemyBoltDamage }, seed);
+    sim.invincible = false;
+    const d = sim.player.dmg, f = sim.player.flight;
+    d.hull = d.hullMax = 1e7;
+    d.shield = d.shieldMax = 0;
+    const wing = landed(sim.callWing({ elite: false }));
+    for (const w of wing) { w.dmg.hull = w.dmg.hullMax = 1e7; w.dmg.shield = w.dmg.shieldMax = 0; }
+    const e = landed(sim.spawnEnemy(role, f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), 400)));
+    e.elite = true;
+    sim.armKit(e, { primary, secondaries: [], module: null, shield: null, level: 1 });
+    e.dmg.hull = e.dmg.hullMax = 1e7;
+    const aim = new Vector3(), right = new Vector3(), up = new Vector3();
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      const t = i * DT;
+      forwardOf(f.quaternion, aim).addScaledVector(rightOf(f.quaternion, right), 0.3 * Math.sin(t * 1.3 + seed))
+        .addScaledVector(upOf(f.quaternion, up), 0.15 * Math.sin(t * 0.7 + 2 * seed)).normalize();
+      sim.step(DT, controls(sim, { aimDir: aim, throttle: 0.5 }));
+      sim.drainEvents();
+    }
+    return (1e7 - d.hull + wing.reduce((n, w) => n + 1e7 - w.dmg.hull, 0)) / seconds;
+  };
+  return gun() - gun(0);
+}
+
+test("an elite on a new gun lands on a weaving you and your wing within 10% of the same elite on the pulse blasters (KIT_HOMING)", (t) => {
+  const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
+  const guns = [...new Set(Object.values(KIT_NEW_GUNS).flat())];
+  assert.ok(guns.includes('needlegun'));
+  for (const gun of guns) {
+    const roles = Object.keys(KIT_NEW_GUNS).filter((r) => r in KITS && KIT_NEW_GUNS[r].includes(gun));
+    let mine = 0, pulse = 0;
+    for (const role of roles) for (const s of seeds) { mine += landedOnYou(role, gun, s); pulse += landedOnYou(role, 'pulse', s); }
+    t.diagnostic(`${gun} (${roles}): ×${(mine / pulse).toFixed(3)} the pulse blasters'`);
+    assert.ok(Math.abs(mine / pulse - 1) <= 0.1, `${gun} (${roles}): ×${(mine / pulse).toFixed(3)} the pulse blasters'`);
   }
 });

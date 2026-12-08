@@ -71,7 +71,7 @@ test("an item's card says what it is strong and weak against, from the matchups"
   const sections = hangarSections(startingProgress(1));
   const lines = Object.fromEntries(['Primaries', 'Secondaries', 'Shields', 'Modules'].flatMap((t) => sections.find((s) => s.title === t).cards.map((c) => [c.key, c.matchup])));
   assert.deepEqual(lines, {
-    'item:pulse': 'Strong vs shields, light ships', 'item:scatter': 'Strong vs armour, creatures · Weak vs shields', 'item:rail': 'Strong vs armour, creatures · Weak vs shields',
+    'item:pulse': 'Strong vs shields, light ships', 'item:scatter': 'Strong vs armour, creatures · Weak vs shields', 'item:rail': 'Strong vs armour, creatures · Weak vs shields', 'item:needlegun': 'Strong vs armour, creatures · Weak vs shields',
     'item:seeker': 'Strong vs armour, structures · Weak vs light ships', 'item:penetrator': 'Strong vs armour, creatures · Weak vs shields', 'item:swarm': 'Strong vs armour, structures · Weak vs light ships', 'item:lance': 'Strong vs shields, light ships', 'item:flak': 'Strong vs armour, structures · Weak vs light ships', 'item:mines': 'Strong vs armour, structures · Weak vs light ships', 'item:emp': null,
     'item:standard': null, 'item:rapid': null, 'item:bulwark': null, 'item:nova': 'Strong vs shields, light ships',
     'item:cloak': null, 'item:repair': null, 'item:overdrive': null, 'item:drone': 'Strong vs shields, light ships', 'item:flares': null,

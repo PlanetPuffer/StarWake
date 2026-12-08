@@ -26,14 +26,14 @@ const LOCKED = Object.freeze({ owned: false, purchase: null, price: null, afford
 /**
  * Side `id`'s ladder as its card lists it: each rank's `rank`, `title`, the standing it is reached `at`, whether you
  * have `earned` it, its perk's parts (`text`, and the system it is `coming` with, null when it is in) and the names of
- * the side's items it `unlocks` (its gear and abilities of that rank).
+ * the items it `unlocks` (the side's gear and abilities of that rank, and the common gun sold from it: the new primaries).
  */
 function ladderOf(progress, id) {
   const held = standingRank(standingOf(progress, id));
   return RANKS.map(({ rank, title, at, parts }) => ({
     rank, title, at, earned: rank <= held,
     perks: parts.map((p) => ({ text: p.text, coming: comingWith(p) })),
-    unlocks: Object.values(ITEMS).filter((i) => i.side === id && i.rank === rank).map((i) => i.name),
+    unlocks: Object.values(ITEMS).filter((i) => (i.side ?? id) === id && i.rank === rank).map((i) => i.name),
   }));
 }
 
@@ -109,18 +109,19 @@ function itemCard(progress, id) {
 const KIND_NAMES = { primary: 'Primary', secondary: 'Secondary', shield: 'Shield', module: 'Module', ability: 'Side ability' };
 
 /**
- * A side gear or side ability card: an item's card, with what it is and the rank it is sold from (`effect`). Off its side it says to fly
- * for it, and below its rank which rank it waits for, each with the price it will cost (as a ship waiting on its
+ * A side gear, side ability or ranked common item's card (a new primary: any side's): an item's card, with what it is
+ * and the rank it is sold from (`effect`). Off its side (unaligned, for a common one) it says to fly for it, and below
+ * its rank which rank it waits for, each with the price it will cost (as a ship waiting on its
  * milestone shows its price).
  */
 function gearCard(progress, id) {
   const { side, rank, kind } = ITEMS[id];
-  const card = { ...itemCard(progress, id), effect: `${KIND_NAMES[kind]} · from rank ${rank} with the ${SIDES[side].short}` };
+  const card = { ...itemCard(progress, id), effect: `${KIND_NAMES[kind]} · from rank ${rank} with ${side ? `the ${SIDES[side].short}` : 'any side'}` };
   const purchase = card.owned ? { kind: 'level', id } : { kind: 'unlock', id };
   const reason = refusalOf(progress, purchase);
   if (reason !== 'side' && reason !== 'rank') return card;
   const price = card.owned ? null : PRICES.unlock[id]; // what it will cost, shown while it waits (its levels' price shows once on sale)
-  const wait = reason === 'side' ? `Fly for the ${SIDES[side].short}` : `Rank ${rank} first`;
+  const wait = reason === 'side' ? (side ? `Fly for the ${SIDES[side].short}` : 'Fly for a side first') : `Rank ${rank} first`;
   return { ...card, price, label: price === null ? wait : `${wait} · ${price}` };
 }
 
@@ -169,7 +170,7 @@ function slotCards(progress, ship) {
  * unless another is being viewed), and say whose in their titles.
  */
 export function hangarSections(progress, viewed = progress.ship) {
-  const items = (ids) => commonIds(ids).map((id) => itemCard(progress, id));
+  const items = (ids) => commonIds(ids).map((id) => (ITEMS[id].rank === undefined ? itemCard(progress, id) : gearCard(progress, id)));
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Side', cards: PLAYABLE_SIDES.map((id) => sideCard(progress, id)) },

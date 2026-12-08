@@ -74,7 +74,7 @@ import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
-import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
+import { gunsAtRank, kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { seatPilots } from './seating.js';
 import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, waveWorth } from './squadron.js';
@@ -2903,7 +2903,7 @@ export function createSim({
    */
   function wingArrival(count, marks = {}, elite = null, kit = null) {
     const room = wingRoom(), regulars = marks.carrier !== undefined && sim.ship.perks.squadTier === 'regular'; // a Colonel's capital launches regulars
-    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.curve ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars);
+    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.curve ?? 1, takenByWing(), elite, sim.ship.perks.allyElites, regulars, gunsAtRank(sim.ship.perks.rank));
     return arrive(specs.map((s) => ({ ...s, kit: kit ?? s.kit, ...marks })));
   }
 
@@ -4588,12 +4588,14 @@ export function createSim({
 
   /**
    * The shot a kit primary fires this step (see kitShot; an overdrive runs it faster), or null for a ship without one:
-   * KIT_DPS times its own guns' damage a second, an enemy role's or a plain wingman's.
+   * KIT_DPS times its own guns' damage a second, an enemy role's or a plain wingman's. An ally's aim strays (kitShot's
+   * `stray`): an elite wingman's not at all, a mate's by their accuracy (see fireWing); an enemy's is null.
    */
   function kitGun(e) {
     if (!e.kit?.primary) return null;
     const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e)) / ROLE_STATS[e.role].fireInterval;
-    return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1);
+    const stray = e.wing ? (e.pilot ? e.pilot.fly.spread - 1 : 0) : null;
+    return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray);
   }
 
   /**
@@ -5714,12 +5716,16 @@ export function createSim({
     emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: from.clone(), dir: aim.clone() });
   }
 
-  /** One of a kit primary's projectiles, `owner`'s, from `pos` along `dir`. */
+  /**
+   * One of a kit primary's projectiles, `owner`'s, from `pos` along `dir`. A Needle dart carries the ship its shooter is
+   * on: a wingman's foe (see wing.js foeOf), an enemy's prey (ai.js preyShip: its side quarry, else you).
+   */
   function spawnKitBolt(ship, pos, dir, shot, owner) {
     _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
+    const target = shot.turn > 0 ? (ship.wing ? foeOf(ship) : preyShip(ship, sim)) : null;
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship),
+      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek,
     });
   }
 
@@ -6641,11 +6647,12 @@ export function createSim({
     }
   }
 
+  /** One of your primary's shots from `pos` along `dir`: a Needle dart carries your target as the aim has it (see aimAtTarget). */
   function spawnPlayerBolt(pos, dir, shot) {
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind,
+      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek,
     });
   }
 

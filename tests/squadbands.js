@@ -7,8 +7,8 @@
 // a full squadron of mixed tiers, each also with everything bought, and the mixes found closest to a band (squadron
 // upgrades; see squadsOf; the mates' room rounds up, so no count is bracketed by others), on every flight curve.test.js holds them for: its own pilot on the pulse blasters at each rank it tells
 // apart (the lift to the wing's elite odds, and with your capital a Colonel's launching the anonymous rest as regulars;
-// a Grand Marshal's veterans are among these cases), and each side gear's fit and each side ability at the rank that
-// sells it (see flightsOf). None is curve.test.js's own. An escort and an intercept that bring a wing and a defend
+// a Grand Marshal's veterans are among these cases), and each side gear's fit, each new primary held to the bands and
+// each side ability at the rank that sells it (see flightsOf). None is curve.test.js's own. An escort and an intercept that bring a wing and a defend
 // (objectives.js), the first two of the squadron flying each, hold them too (the pilot on the pulse blasters, as
 // curve.test.js holds theirs), with the step in a step between kinds: into an escort or an intercept from a solo
 // sector of its space, into a defend from a squadron's defence of the fewest places or the most, the same mates
@@ -19,7 +19,7 @@
 // sector is bound by the boss shape's (a boss-less sector is never less work).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
 import { abilitiesOf } from '../src/sim/arsenal.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -64,7 +64,8 @@ const ranksBy = (capital) => Array.from({ length: RANK_TITLES.length }, (_, r) =
   || rankPerks(r).allyElites !== rankPerks(r - 1).allyElites || (capital && rankPerks(r).squadTier !== rankPerks(r - 1).squadTier));
 /**
  * Every flight curve.test.js holds the bands for in a squadron sector, `{ primary, fit, rank, regulars }`: the pulse
- * blasters at each rank told apart, each side gear's fit at the rank that sells it, and each side ability at its rank
+ * blasters at each rank told apart, each side gear's fit and each new primary held to the bands (curvekit.js
+ * PRIMARY_FITS) at the rank that sells it, and each side ability at its rank
  * on the stock fit; with your capital, a Colonel's and above launching the anonymous rest as regulars, but for the
  * abilities (curve.test.js holds those at the plain wing).
  */
@@ -75,6 +76,10 @@ const flightsOf = (side, capital) => {
     ...GEAR_FITS[side].map(([primary, fit]) => {
       const rank = rankFor([primary, fit.shield, fit.secondary]);
       return { primary, fit, rank, regulars: regularsAt(rank) };
+    }),
+    ...PRIMARY_FITS[side].map((primary) => {
+      const rank = rankFor([primary]);
+      return { primary, fit: {}, rank, regulars: regularsAt(rank) };
     }),
     ...abilitiesOf(side).map((ability) => ({ primary: 'pulse', fit: { ability }, rank: rankFor([ability]), regulars: false })),
   ];

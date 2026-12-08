@@ -1,8 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACE_SHIELDS, KITS, KIT_MODULES, planKit } from '../src/sim/kits.js';
+import { ACE_SHIELDS, ALLY_KIT, KITS, KIT_DPS, KIT_GUN_FROM, KIT_HOMING, KIT_HOMING_ALLY, KIT_MODULES, KIT_NEW_GUNS, KIT_RATE, RANKED_GUNS, gunsAtRank, gunsAtSector, gunsAtTier, kitShot, planKit } from '../src/sim/kits.js';
 import { planWaves } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
+import { ITEMS } from '../src/sim/arsenal.js';
+import { createPrimary } from '../src/sim/guns.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { kitFor } from '../src/sim/pilots.js';
 
 test("the kits: each kit role's roster primary and secondaries", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(KITS)), {
@@ -90,4 +94,116 @@ test('a kit is drawn primary, secondary, module, then an ace\'s shield', () => {
   const elite = planKit(c, 'frigate');
   const s = d.pick(KITS.frigate.secondaries);
   assert.deepEqual(elite, { primary: null, secondaries: [s], module: d.pick(KIT_MODULES.filter((id) => id !== 'overdrive')), shield: null, level: 1 });
+});
+
+// The new primaries carried by the AI (docs/superpowers/specs/2026-12-07-new-primaries-design.md §6): each kit row that
+// draws a primary may draw a new gun that suits its ship once the gun is open to it, the swap drawn last.
+
+test('the new guns each kit row may draw (§6), only those built: the Needle gun for darts, strafers and wingmen', () => {
+  assert.deepEqual(RANKED_GUNS, ['needlegun']);
+  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun'], gunboat: [], wingman: ['needlegun'] });
+  for (const role of ['sniper', 'frigate', 'minelayer', 'rammer', 'shielder']) assert.equal(KIT_NEW_GUNS[role], undefined, `${role} has no primary`);
+  for (const ids of Object.values(KIT_NEW_GUNS)) for (const id of ids) assert.ok(RANKED_GUNS.includes(id));
+});
+
+test('the gates: enemies from sector 6 + the gun\'s rank, allies at your rank, named pilots by tier', () => {
+  assert.deepEqual({ ...KIT_GUN_FROM }, { needlegun: 7 });
+  for (const id of RANKED_GUNS) assert.equal(KIT_GUN_FROM[id], 6 + ITEMS[id].rank);
+  for (let s = 1; s <= 6; s++) assert.deepEqual(gunsAtSector(s), [], `sector ${s}`);
+  assert.deepEqual(gunsAtSector(7), ['needlegun']);
+  assert.deepEqual(gunsAtSector(15), RANKED_GUNS);
+  assert.deepEqual(gunsAtRank(0), []);
+  assert.deepEqual(gunsAtRank(1), ['needlegun']);
+  assert.deepEqual(gunsAtRank(10), RANKED_GUNS);
+  assert.deepEqual(gunsAtTier('rookie'), []);
+  assert.deepEqual(gunsAtTier('regular'), RANKED_GUNS.filter((id) => ITEMS[id].rank <= 3), 'the Needle gun and the Arc caster');
+  assert.deepEqual(gunsAtTier('veteran'), RANKED_GUNS);
+});
+
+test('with nothing open a kit is drawn byte for byte as before; with a gun open its first draws are the same and the swap comes last', () => {
+  for (const role of [...Object.keys(KITS), 'wingman']) {
+    for (let seed = 0; seed < 50; seed++) {
+      for (const ace of role === 'wingman' ? [false] : [false, true]) {
+        assert.deepEqual(planKit(createRng(seed), role, ace, []), planKit(createRng(seed), role, ace), `${role} ${seed}: nothing open`);
+        const a = createRng(seed), b = createRng(seed);
+        const plain = planKit(a, role, ace), open = planKit(b, role, ace, ['needlegun']);
+        const row = role === 'wingman' ? ALLY_KIT.primary : KITS[role].primary;
+        const extra = KIT_NEW_GUNS[role] ?? [];
+        assert.deepEqual({ ...open, primary: plain.primary }, plain, `${role} ${seed}: only the primary may change`);
+        if (row.length === 0 || extra.length === 0) { assert.deepEqual(open, plain); assert.equal(a.next(), b.next(), 'no draw'); continue; }
+        assert.ok(open.primary === plain.primary || extra.includes(open.primary), `${role}: ${open.primary}`);
+        const c = createRng(seed);
+        planKit(c, role, ace);
+        const swap = c.chance(extra.length / (row.length + extra.length)), gun = c.pick(extra);
+        assert.equal(open.primary, swap ? gun : plain.primary, `${role} ${seed}: the swap`);
+        assert.equal(b.next(), c.next(), 'two draws after the kit\'s own');
+      }
+    }
+  }
+});
+
+test('over many kits every gun of a row and its open new guns is about equally likely', () => {
+  for (const role of ['dart', 'strafer', 'wingman']) {
+    const row = role === 'wingman' ? ALLY_KIT.primary : KITS[role].primary, guns = [...row, ...KIT_NEW_GUNS[role]];
+    const rng = createRng(21), seen = Object.fromEntries(guns.map((id) => [id, 0])), N = 6000;
+    for (let i = 0; i < N; i++) seen[planKit(rng, role, false, RANKED_GUNS).primary]++;
+    for (const id of guns) assert.ok(Math.abs(seen[id] / N - 1 / guns.length) < 0.025, `${role} ${id}: ${(seen[id] / N).toFixed(3)}`);
+  }
+});
+
+test('a gun opens only for a kit whose row lists it: a gunboat never draws the Needle gun', () => {
+  const rng = createRng(3);
+  for (let i = 0; i < 300; i++) assert.ok(['rail', 'pulse'].includes(planKit(rng, 'gunboat', false, RANKED_GUNS).primary), 'a gunboat took the Needle gun');
+});
+
+test('enemy kits draw the new gun from sector 7 only: sectors 1–6 plan as before', () => {
+  const kits = (s) => planWaves(createRng(7), s, 'belt', { twist: 'elite', kitRng: createRng(70) }).flat().filter((g) => g.kit).map((g) => g.kit.primary);
+  for (let s = 1; s <= 6; s++) assert.ok(!kits(s).includes('needlegun'), `sector ${s}`);
+  let seen = false;
+  for (let seed = 0; seed < 40 && !seen; seed++) {
+    seen = planWaves(createRng(seed), 9, 'belt', { twist: 'elite', kitRng: createRng(seed + 100) }).flat().some((g) => g.kit?.primary === 'needlegun');
+  }
+  assert.ok(seen, 'no elite in sector 9 ever carried a Needle gun');
+});
+
+test("a named pilot's kit opens new guns by tier: a rookie's none, a regular's and a veteran's may", () => {
+  const roles = ['dart', 'strafer'], rookie = new Set(), regular = new Set(), veteran = new Set();
+  for (let seed = 0; seed < 200; seed++) {
+    for (const role of roles) {
+      rookie.add(kitFor(seed, role, 'rookie').primary);
+      regular.add(kitFor(seed, role, 'regular').primary);
+      veteran.add(kitFor(seed, role, 'veteran').primary);
+    }
+  }
+  assert.ok(!rookie.has('needlegun'));
+  assert.ok(regular.has('needlegun') && veteran.has('needlegun'));
+});
+
+test('a kit fires the Needle gun at half its rate (KIT_RATE), at its damage budget over KIT_HOMING', () => {
+  assert.deepEqual({ ...KIT_RATE }, { needlegun: 0.5 });
+  assert.ok(KIT_HOMING.needlegun >= 1, 'its homing lands more, never less');
+  const own = kitShot(createPrimary('needlegun', 1), TUNING_DEFAULTS, 20), pulse = kitShot(createPrimary('pulse', 1), TUNING_DEFAULTS, 20);
+  const rate = 1 / own.period, gun = ITEMS.needlegun.l1.rate;
+  assert.ok(Math.abs(rate - gun * KIT_RATE.needlegun) < 1e-9, `${rate} a second`);
+  assert.ok(Math.abs(own.damage * rate * KIT_HOMING.needlegun - KIT_DPS * 20) < 1e-9);
+  assert.ok(Math.abs(pulse.damage / pulse.period - KIT_DPS * 20) < 1e-9, 'every other gun as before');
+});
+
+test("the homing's cut: an enemy's KIT_HOMING; an ally's by its stray, none for an elite wingman, a mate's growing with it", () => {
+  assert.equal(KIT_HOMING.needlegun, 4.2, 'measured: tests/elitewaves.test.js');
+  assert.equal(KIT_HOMING_ALLY.needlegun, 6.8, 'measured: tests/allyelites.test.js');
+  const dps = (stray) => { const s = kitShot(createPrimary('needlegun', 1), TUNING_DEFAULTS, 20, 1, stray); return s.damage / s.period; };
+  assert.ok(Math.abs(dps(null) * KIT_HOMING.needlegun - KIT_DPS * 20) < 1e-9, "an enemy's: KIT_HOMING");
+  assert.ok(Math.abs(dps(0) - KIT_DPS * 20) < 1e-9, 'an elite wingman: no cut');
+  assert.ok(Math.abs(dps(0.5) * (1 + KIT_HOMING_ALLY.needlegun * 0.25) - KIT_DPS * 20) < 1e-9, "a mate's: 1 + KIT_HOMING_ALLY x its stray squared");
+  assert.ok(Math.abs(dps(3) - dps(1)) < 1e-9 && Math.abs(dps(-1) - dps(0)) < 1e-9, 'kept to 0-1');
+  let last = Infinity;
+  for (const stray of [0.1, 0.24, 0.48, 0.64, 0.8]) {
+    assert.ok(dps(stray) < last, `${stray}`);
+    last = dps(stray);
+  }
+  for (const stray of [null, 0, 0.5]) {
+    const pulse = kitShot(createPrimary('pulse', 1), TUNING_DEFAULTS, 20, 1, stray);
+    assert.ok(Math.abs(pulse.damage / pulse.period - KIT_DPS * 20) < 1e-9, `a gun with no homing has no cut (${stray})`);
+  }
 });

@@ -157,7 +157,16 @@ export const GEAR_FITS = Object.freeze({
   hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
   bloom: [['acidsprayer', {}], ['pulse', { secondary: 'sporepod' }], ['acidsprayer', { secondary: 'sporepod' }]], // the creature expansion, PR 5
 });
-/** The lowest rank that sells every side item among `ids` (items; the stock ones have no rank): side gear is bought by rank. */
+/**
+ * The new common primaries (the new primaries design, §7), each measured at the rank that sells it (rankFor): those held
+ * to every band flying for a side, by side (the Hegemony on the kinetic Needle gun, the side its refit leans to;
+ * the Arc caster joins the Compact's and the Bloom's in its PR), and those held instead between the scatter gun and the
+ * rail driver, the common kinetic guns already sold (no band figure past the worse of the two: the design's ruling,
+ * "No kinetic primary holds every band for every pilot, with any numbers").
+ */
+export const PRIMARY_FITS = Object.freeze({ compact: [], hegemony: ['needlegun'], bloom: [] });
+export const PRIMARY_ENVELOPE = Object.freeze({ compact: ['needlegun'], hegemony: [], bloom: ['needlegun'] });
+/** The lowest rank that sells every item among `ids` (the stock ones have no rank): side gear and the new primaries are bought by rank. */
 export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0));
 
 /**
