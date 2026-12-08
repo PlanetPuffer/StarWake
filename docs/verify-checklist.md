@@ -554,3 +554,14 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 ## Dock mid-run (dock-midrun-crash)
 
 - [ ] Land aboard a capital ship, press Loadout in the bay panel: the dock opens on the Loadout tab. Then pause (Esc), press Loadout: the dock opens over the paused game; Back resumes. Try once with a fleet battle won this run.
+
+## Bay clock (bay-timer)
+
+- [ ] Land on your capital (Shift+H's carrier): the bay panel shows "Bay clears you out in 30 s" and counts down once a
+      second. Open Loadout: the same countdown shows in the dock's header. Does it read clearly, and is 30 s enough to
+      repair, rearm and refit without feeling rushed?
+- [ ] Let it run out in the bay panel and, again, in the Loadout: you are flung out as with Launch, the panel closes,
+      `THE BAY CLEARED YOU OUT · LAUNCHED` shows, a refit made beforehand is still fitted. Pause (Esc) while aboard and
+      wait: the clock must not move.
+- [ ] A fleet battle's opening (Shift+X-style battle sector) still launches you by itself after about 1.5 s with no
+      bay panel.

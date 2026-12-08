@@ -83,8 +83,11 @@ fight now to come back stronger, or stay.
 
 ### 4. Time
 
-- Nothing limits how long you stay, and nothing needs to: your allies are fighting without you, enemies are not being
-  killed, and in a fleet battle your capital is taking damage you are not there to stop. The strip aboard shows it.
+- **A landing lasts 30 seconds (the owner's decision, 2026-12-08; it reverses this design's first "nothing limits how
+  long you stay").** So that nobody can sit a sector out in the bay, and as a fail-safe: counted in sim time from the
+  moment you are on the deck (it stops while the game is paused and runs while you refit in the Loadout), then the bay
+  launches you as Launch does. Your allies are fighting without you, enemies are not being killed, and in a fleet
+  battle your capital is taking damage you are not there to stop; the strip aboard shows it.
 - **Enemies while you are aboard (my call).** You count as unseen, as when cloaked: the boss and the roles that only
   ever go for you hunt where they last saw you, the bay's mouth, and are driven off by the capital's turrets; the roles
   that take a quarry go on fighting your allies. Nothing new is taught to any role.
@@ -264,3 +267,29 @@ from the capital's plan, never fixed in the code or the tests, so a resized carr
   150 cr, the card then "changed on this landing"), launched, the pause screen's Loadout showing the Gunship, N to the
   next sector still in the Gunship, End run with the hangar's selected ship still the Wayfarer. The aboard kind change
   and the summary's per-ship lines are covered by the tests only. Frame rate was not measured.
+
+### The bay clock (bay-timer)
+
+The owner's decision of 2026-12-08: "make it so its timed when sitting in the bay (also acts as a fail safe), so the user
+cant sit a sector out", "Timer, lets say 30s". This reverses §4's first "nothing limits how long you stay".
+
+- **`BAY_TIME = 30`** in `landing.js`, beside GLIDE_TIME and LAUNCH_GUARD. A landing object carries `aboardT`, the sim
+  seconds spent in phase `aboard`, advanced in the world's `stepLanding` (so it stops with the sim's step while paused and
+  runs while the dock's aboard Loadout is open); the glide does not count, and each landing starts at 0. At 30 s the
+  sim emits `bayClear` and calls `flingOut(false)`: **the same path as Launch** (the fling, LAUNCH_GUARD, the `launch`
+  event with `forced: false`). Ruling: not the "capital fell" throw-out (`forced: true`), which is for a capital that
+  can no longer hold you and says so in its message; this is an ordinary launch the bay does for you.
+- **`bayModel` carries `timeLeft`** (seconds, from `bayLeft(sim)`), shown by the bay panel (`.bay-clock`) and by the
+  dock aboard (`dock.setClock`, set by main.js each frame), both worded by `clockText` in `dockmodel.js`.
+- **main.js** handles `bayClear` as it handles the capital's fall minus the message: the bay panel or the dock over it
+  closes, flight resumes, `THE BAY CLEARED YOU OUT · LAUNCHED` shows. A refit made aboard is already fitted in the sim
+  and stays.
+- **The fleet battle's opening** (`OPENING_BAY`) is unchanged: the clock does not run while `sim.opening` is set, the
+  opening's own launch at `OPENING_BAY` ends the landing, and no bay panel opens for it.
+- **Re-landing is no way round it, with no new rule.** A landing is free, but the launch flings you out at FLING_SPEED
+  (110), above LAND_SPEED (100), so you must turn and slow to land again, and every landing in a sector raises the
+  repair, rearm and ship-change prices by VISIT_STEP (half the base price more per extra landing, `landingFactor`); a sector cannot
+  clear while you are aboard. Each landing does get its own 30 s, so the clock bounds one stay, not the time spent
+  hopping in and out.
+- **Not built:** the clock is not shown on the pause screen's Loadout (it is frozen there); the pause screen's dock
+  opened while landed shows no clock.

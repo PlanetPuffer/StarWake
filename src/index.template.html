@@ -370,6 +370,9 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 #landing-bay .dock-box { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); display: block; height: auto; }
 .bay-box .dock-head { justify-content: space-between; align-items: center; }
 .bay-close { margin: 0 0 10px; padding: 2px 10px; font-size: 18px; }
+.bay-clock { padding: 12px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
+.dock-head .bay-clock { padding: 0 12px 10px 0; }
+.bay-clock[hidden] { display: none; }
 .bay-strip { padding: 12px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
 .bay-jobs { display: grid; gap: 8px; padding: 12px 20px 4px; }
 .bay-job { text-align: left; padding: 12px 14px; }

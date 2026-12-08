@@ -36,7 +36,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, BAY_CLEARED_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { LINE_DRAIN } from './sim/domes.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -321,6 +321,7 @@ function route(ev) {
     case 'landing': hud.message('LANDING', GLIDE_TIME); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) thrownOut(); break;
+    case 'bayClear': bayCleared(); break;
     case 'bayRefused': hud.message('TOO FAST TO LAND', 1.5); break;
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'sectorClear': hud.message(clearText(ev), GATE_NOTE_DELAY); break;
@@ -564,7 +565,11 @@ function frame(dt, alpha, interval = null) {
   const incoming = incomingMissiles(sim);
   if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
-  if (mode === 'aboard') bay.update(bayModel(run, sim, progress));
+  if (mode === 'aboard') {
+    const model = bayModel(run, sim, progress);
+    bay.update(model);
+    if (dock.isOpen) dock.setClock(model.timeLeft);
+  }
   hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
@@ -668,6 +673,17 @@ function enterBay() {
 /** Thrown out of the bay by the capital breaking up (see world.js flingOut): flying again, the panel closed if it was open. */
 function thrownOut() {
   hud.message(THROWN_OUT_TEXT, 2.5);
+  leaveBay();
+}
+
+/** The bay's clock ran out (see landing.js BAY_TIME): the sim has launched you as Launch does; flying again, whatever panel was open closed, a refit kept. */
+function bayCleared() {
+  hud.message(BAY_CLEARED_TEXT, 2.5);
+  leaveBay();
+}
+
+/** Out of the bay by the sim's doing, not the player's Launch: flying again, the bay panel or the dock over it closed. */
+function leaveBay() {
   if (mode !== 'aboard') return; // still gliding in: flying already
   bay.close();
   if (dock.isOpen) dock.close(); // refitting when it came
