@@ -187,8 +187,7 @@ test("a city's streets stop short of its plazas: every levelled pad, and the lan
 
 test("the streets shader reads as many plots as a city can have: a city of the most districts and rooftop relays fills them, its landmark's foot included", async () => {
   const { createSim } = await import('../src/sim/world.js');
-  // Seed 2: seed 4's city has had a convoy since ground sites PR 4, its train in place of a district.
-  const sim = createSim({ seed: 2, sector: { number: 40, boss: 'carrier' }, surface: { biome: 'city' } });
+  const sim = createSim({ seed: 4, sector: { number: 40, boss: 'carrier' }, surface: { biome: 'city' } });
   assert.ok(sim.landmark, 'no landmark in a run city');
   const used = detailUniforms(sim.terrain, sim.landmark).uPlots.value.filter((v) => v.z > 0).length;
   assert.equal(used, PLOTS, `a city of the most districts has ${used} plots for PLOTS ${PLOTS}`);

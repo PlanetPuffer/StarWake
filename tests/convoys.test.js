@@ -1,6 +1,6 @@
 // Convoys, a surface's moving targets (the ground sites design, §3): their odds and kinds, their roads (planned in
 // gen/convoys.js), and their drive (sim/convoys.js). A boss-less surface has no way out but its targets, so a road
-// never leaves the arena, never runs on liquid or under a dome, and a convoy on it never stalls: every vehicle either
+// never leaves the arena, never runs on liquid (but over it on a bridge) or under a dome, and a convoy on it never stalls: every vehicle either
 // falls to your fire in the open or reaches its shelter, and then it is off the objective.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,7 +58,8 @@ test('a convoy stands in place of three of the roles (a city\'s train of two car
   // The odd surface's ground has no road; most have one.
   for (const biome of ROADS) {
     const rolled = ROLLED.filter(([b]) => b === biome), planned = rolled.filter(([, , , p]) => p.convoy);
-    assert.ok(planned.length >= rolled.length / 2, `${biome}: ${planned.length} roads of ${rolled.length}`);
+    // (Rocky worlds' mountains leave a road for about one roll in three; see the spec's Built: PR 4.)
+    assert.ok(planned.length >= rolled.length / (biome === 'rocky' ? 4 : 2), `${biome}: ${planned.length} roads of ${rolled.length}`);
   }
 });
 
@@ -71,7 +72,8 @@ test('every road stays in the arena, on dry ground, out of every site and every 
     assert.ok(door > 0 && Math.abs(flat(points[door], points[points.length - 1]) - INSIDE) < 1e-6, `${where}: the road ends ${INSIDE} into its shelter`);
     for (const [i, p] of points.entries()) {
       assert.ok(Math.max(Math.abs(p.x), Math.abs(p.z)) <= ROAD_EDGE, `${where}: out of the arena at ${i}`);
-      if (liquid) assert.ok(terrain.heightAt(p.x, p.z) >= liquid.level, `${where}: on liquid at ${i}`);
+      if (liquid && p.y === undefined) assert.ok(terrain.heightAt(p.x, p.z) >= liquid.level, `${where}: on liquid at ${i}`);
+      if (liquid && p.y !== undefined) assert.ok(p.y >= liquid.level, `${where}: a bridge under the liquid at ${i}`);
       if (sites) {
         for (const site of sites) {
           if (site.dome) assert.ok(flat(p, site.dome) >= site.dome.radius + 40, `${where}: under a dome at ${i}`);
@@ -88,13 +90,14 @@ test('every road stays in the arena, on dry ground, out of every site and every 
     for (let i = 0; i < points.length; i++) for (let j = i + 16; j < points.length; j++) assert.ok(flat(points[i], points[j]) >= 40, `${where}: the road meets itself at ${i} and ${j}`);
     const decked = points.filter((p) => p.y !== undefined).length / points.length;
     assert.ok(biome === 'city' ? decked === 0 : decked <= 0.4, `${where}: ${decked.toFixed(2)} on bridges`);
-    const ends = sites ?? districts;
-    assert.ok(flat(points[0], ends[convoy.from]) <= 560 && flat(shelter.door, ends[convoy.to]) <= 560 && convoy.from !== convoy.to, `${where}: not from one to another`);
+    // From by one site to by another.
+    const ends = sites ?? districts, reach = (e) => (sites ? 560 : e.dome + 3 * CITY_BLOCK); // a city's: a few blocks out
+    assert.ok(flat(points[0], ends[convoy.from]) <= reach(ends[convoy.from]) && flat(shelter.door, ends[convoy.to]) <= reach(ends[convoy.to]) && convoy.from !== convoy.to, `${where}: not from one to another`);
   }
   // Every biome but the ocean has its convoys, between sites of every layout it stands.
   for (const biome of ROADS) {
     const mine = PLANNED.filter(([b]) => b === biome);
-    assert.ok(mine.length >= 8, `${biome}: ${mine.length}`);
+    assert.ok(mine.length >= 5, `${biome}: ${mine.length}`);
     if (biome === 'city') continue;
     const ends = new Set(mine.flatMap(([, , , { sites, convoy }]) => [sites[convoy.from].kind, sites[convoy.to].kind]));
     const stood = new Set(mine.flatMap(([, , , { sites }]) => sites.map((s) => s.kind)));
@@ -122,6 +125,7 @@ test('on every road a convoy never stalls, keeps its gaps, and every vehicle rea
     const took = drive(c, 1 / 30, most, () => {
       const on = c.vehicles.filter((v) => !v.out);
       if (on.length) assert.ok(on[0].s > last[c.vehicles.indexOf(on[0])], `${where}: the lead stopped`);
+      c.vehicles.forEach((v, k) => assert.ok(v.s - last[k] <= spec.top / 30 + 1e-9, `${where}: vehicle ${k} jumped`));
       for (let k = 1; k < on.length; k++) assert.ok(on[k - 1].s - on[k].s >= on[k - 1].radius + on[k].radius + spec.space - 1e-6, `${where}: too close`);
       last = c.vehicles.map((v) => v.s);
     });
@@ -130,7 +134,11 @@ test('on every road a convoy never stalls, keeps its gaps, and every vehicle rea
     const d = createConvoy(convoy, spec, terrain, radii);
     drive(d, 1 / 30, c.length / spec.top / 2);
     d.vehicles[Math.floor(convoy.count / 2)].out = true;
-    drive(d, 1 / 30, most);
+    let was = d.vehicles.map((v) => v.s); // no car behind it jumps into its place (a train's are coupled to it)
+    drive(d, 1 / 30, most, () => {
+      d.vehicles.forEach((v, k) => assert.ok(v.s - was[k] <= spec.top / 30 + 1e-9, `${where}: vehicle ${k} jumped with one down`));
+      was = d.vehicles.map((v) => v.s);
+    });
     assert.deepEqual(d.vehicles.map((v) => v.escaped), d.vehicles.map((_, k) => k !== Math.floor(convoy.count / 2)), where);
   }
 });

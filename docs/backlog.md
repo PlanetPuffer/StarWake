@@ -1694,3 +1694,15 @@ it), and add new deferred findings here in the PR that defers them.
 - **The Bloom on the Needle gun breaks its kill-time ceiling (1.046) in the Compact–Hegemony border,** beside the
   attrition ceiling in Compact space the spec names (1.173); both inside the scatter gun's and rail driver's envelope,
   as ruled. The open question is the backlog's "Sides, PR 1": should the bands hold on every primary?
+
+## Ground sites PR 4 (moving targets), from its review
+
+- **A convoy's road search is slow where no road fits.** `gen/convoys.js` `openRoad` tries up to every site pair × 40
+  shelter spots, an A* each: about 0.1 s a surface on average, up to about 0.4 s (a desert) as the surface's sim is
+  made, against 3–19 ms without a convoy. Cap the searches a pair, or prune spots by the road they would need.
+- **Bridge decks are planned on the ground before the pads level it.** A deck ending in a pad's rim would show a step to
+  the road. None seen: the pads keep off the road, and the ruins keep SITE_GAP off its clearing.
+- **Rocky worlds rarely find a road** (about a third of their rolls): the shelter's ground (relief 35 under 52 by 32)
+  and the road's length (600–2000) reject most tries. Turning the shelter and longer roads did not help; a shelter cut
+  into a slope (a tunnel mouth) might.
+

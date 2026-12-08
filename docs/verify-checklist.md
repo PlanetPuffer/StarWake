@@ -551,6 +551,20 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 - [ ] A city from sector 7 (N to advance): about half have one district with rooftop relays, their lines running over
       the roof, down its side and along the street to the dome.
 
+## Moving targets (ground-sites-4)
+
+- [ ] From sector 5 (N to advance, L to cycle biomes, I invincible), find a surface with a convoy (or look at
+      `docs/mockups/ground-sites-4/`, or `npm run shot -- convoy --gpu`): a column of three armoured trucks (one with a
+      flak gun on its back) driving a track toward a hangar, on rocky, ice, lava or desert ground; a desert's or a city's
+      train on its rail (two cars in a city, along the avenues); an alien brood of crawling sacs along a glowing trail to
+      a burrow. Does the road read on each biome's ground, so you can see where it goes and cut it off? Do the vehicles
+      ride their road well over bumps, up slopes, round bends and over bridges (no sinking, floating or jitter), and do
+      the bridges (decks on piers, not solid: you can fly through one) look right? Does a vehicle entering its shelter
+      vanish cleanly, and does the HUD say CONVOY ESCAPED (BROOD ESCAPED) once?
+- [ ] Is the pressure right? The column sets off at once and takes 1–3 minutes to its shelter (trucks 14 a second on
+      the flat, the train 18, the brood 9); clearing a surface with a convoy takes a pilot with perfect aim about a
+      minute. Should it be faster, or wait until you are near?
+
 ## Dock mid-run (dock-midrun-crash)
 
 - [ ] Land aboard a capital ship, press Loadout in the bay panel: the dock opens on the Loadout tab. Then pause (Esc), press Loadout: the dock opens over the paused game; Back resumes. Try once with a fleet battle won this run.

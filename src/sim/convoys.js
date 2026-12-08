@@ -71,18 +71,19 @@ function limitAt(c, s) {
 
 /**
  * `c`'s vehicles still on the road (not `out`) driven `dt`, lead first: each speeds up to the limit where it is, held
- * its gap behind the one ahead (a coupled one at it, as the one ahead goes); one reaching the road's end is `escaped`
- * (and `out`).
+ * its gap behind the one ahead (a coupled one at it, as the car just ahead goes, and free once that car is gone);
+ * one reaching the road's end is `escaped` (and `out`).
  */
 export function stepConvoy(c, dt) {
   let ahead = null;
-  for (const v of c.vehicles) {
+  for (let k = 0; k < c.vehicles.length; k++) {
+    const v = c.vehicles[k];
     if (v.out) continue;
     v.v = Math.min(limitAt(c, v.s), v.v + ACCEL * dt);
     let s = v.s + v.v * dt;
     if (ahead) {
       const most = ahead.s - (ahead.radius + v.radius + c.space);
-      if (c.coupled) {
+      if (c.coupled && ahead === c.vehicles[k - 1]) { // coupled to the car just ahead; one whose car ahead is gone drives on free
         s = Math.max(v.s, most);
         v.v = ahead.v;
       } else if (s > most) {

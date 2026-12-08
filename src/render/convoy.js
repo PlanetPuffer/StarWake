@@ -30,9 +30,10 @@ const PAINT = {
   burrow: { body: 0x4a3550, frame: 0x8a5a7a, door: 0x07050a },
 };
 
+const WAY_SPAN = 3; // a road's way at a point is taken across this many points each side, so a sharp turn's inside corners never cross
 /** The road's way at each of `points` (a unit, along it). */
 const waysOf = (points) => points.map((p, i) => {
-  const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const a = points[Math.max(0, i - WAY_SPAN)], b = points[Math.min(points.length - 1, i + WAY_SPAN)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return { x: (b.x - a.x) / d, z: (b.z - a.z) / d };
 });
 

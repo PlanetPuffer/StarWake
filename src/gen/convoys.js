@@ -6,7 +6,7 @@
 // targets (CONVOY_VEHICLES of its roles; a city's train, CITY_CARS cars, in place of one district's target and
 // generator), so the objective counts as many. Where no road fits, the surface has no convoy and keeps its fixed targets.
 //
-// A road never leaves the arena (ROAD_EDGE), never runs on liquid, keeps out of every site's clearing and every dome
+// A road never leaves the arena (ROAD_EDGE), never runs on liquid (it may cross it on a bridge), keeps out of every site's clearing and every dome
 // (DOME_GAP past it), so a vehicle on it is always in the open, under the sky, where your fire can reach it.
 import { createRng } from '../core/rng.js';
 import { CITY_BLOCK } from './city.js';
@@ -70,13 +70,13 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const unit = (a, b) => { const d = flat(a, b) || 1; return { x: (b.x - a.x) / d, z: (b.z - a.z) / d }; };
 
 /**
- * The kind of convoy a surface of `biome` at `sector` has for `seed` (its own stream, `convoy`), or null: from
- * CONVOY_FROM, CONVOY_ODDS of surfaces but an ocean's; trucks, a desert's train half the time, a city's train, the alien
- * world's brood.
+ * The kind of convoy a surface of `biome` at `sector` has for `seed`, or null: from CONVOY_FROM, CONVOY_ODDS of
+ * surfaces but an ocean's (its own stream, `ground convoy`); trucks, a desert's train half the time, a city's train,
+ * the alien world's brood.
  */
 export function convoyKind(seed, sector, biome) {
   if (sector < CONVOY_FROM || biome === 'ocean') return null; // an ocean's sites stand on islands: no road joins them
-  const r = createRng(seed).fork('convoy');
+  const r = createRng(seed).fork('ground convoy'); // (an escort's convoy draws from 'convoy')
   if (!r.chance(CONVOY_ODDS)) return null;
   if (biome === 'city') return 'train';
   if (biome === 'alien') return 'brood';
@@ -180,7 +180,7 @@ function openRoad(terrain, seed, kind, sites) {
     let tried = 0;
     for (const c of near(sites[b])) {
       if (tried >= ENDS) break;
-      if (!nodeOpen(c.i, c.j) || from.some((f) => f.i === c.i && f.j === c.j)) continue;
+      if (!nodeOpen(c.i, c.j) || from.some((f) => f.i === c.i && f.j === c.j) || flat(sites[a], c) > ROUTE[1] + NEAR) continue; // too far for a road from by the first site
       tried++;
       const dir = unit(sites[a], c), shelter = shelterAt(terrain, spec.shelter, c, dir, passes);
       if (!shelter) continue;

@@ -25,7 +25,7 @@ import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, l
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { spheresOf } from '../gen/formations.js';
-import { districtClear, planDistricts } from '../gen/districts.js';
+import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
 import { gravityAt } from './gravity.js';
