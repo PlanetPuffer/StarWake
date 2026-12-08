@@ -14,6 +14,7 @@ const seconds = (v) => `${round2(v)} s`;
 const perSecond = (v) => `${round2(v)} /s`;
 const times = (v) => `×${round2(v)}`;
 const percent = (v) => `${Math.round(v * 100)}%`;
+const degreesPerSecond = (v) => `${Math.round((v * 180) / Math.PI)}°/s`; // from radians a second
 
 /** The numbers each item shows, in order: [key into its numbers (see numbersOf), label, format]. */
 const CHARGES = [['charges', 'Charges', round2], ['recharge', 'Recharge', seconds]];
@@ -23,6 +24,7 @@ const SHOWN = {
   pulse: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2]],
   scatter: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per pellet', round2], ['pellets', 'Pellets', round2], ['range', 'Range', round2]],
   rail: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['pierce', 'Pierces', round2]],
+  needlegun: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per dart', round2], ['turn', 'Homing', degreesPerSecond], ['range', 'Range', round2]],
   beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['fullDamage', 'Focused', round2], ['focusTime', 'Focus time', seconds], ['range', 'Range', round2]],
   massdriver: [['rate', 'Fire rate', perSecond], ['openRate', 'Opening rate', perSecond], ['damage', 'Damage', round2], ['spinUp', 'Spin-up', seconds], ['range', 'Range', round2]],
   acidsprayer: [

@@ -156,6 +156,8 @@ export const PRICES = {
   level: [120, 250, 450, 750],
   unlock: {
     scatter: 500, rail: 700,
+    // The new primaries (anyone's, each from its rank with the side you fly for): priced by rank as the side gear is.
+    needlegun: 500,
     swarm: 400, flak: 400, mines: 400, emp: 500, lance: 600,
     rapid: 400, bulwark: 500, nova: 700,
     repair: 400, overdrive: 500, drone: 600, flares: 450,
@@ -447,12 +449,12 @@ function quote(progress, purchase) {
     const level = progress.items[id];
     if (level === undefined) return { reason: 'locked' };
     if (level >= MAX_LEVEL) return { reason: 'max' };
-    return gearRefusal(progress, id) ?? { price: PRICES.level[level - 1] };
+    return rankRefusal(progress, id, true) ?? { price: PRICES.level[level - 1] };
   }
   if (kind === 'unlock') {
     if (!LEVELLED_IDS.includes(id)) return { reason: 'unknown' };
     if (progress.items[id] !== undefined) return { reason: 'owned' };
-    return gearRefusal(progress, id) ?? { price: PRICES.unlock[id] };
+    return rankRefusal(progress, id, false) ?? { price: PRICES.unlock[id] };
   }
   if (kind === 'slot') {
     if (!Object.hasOwn(SLOT_FIELD, group)) return { reason: 'unknown' };
@@ -471,14 +473,16 @@ function quote(progress, purchase) {
 }
 
 /**
- * Why side gear `id` is not on sale now: `'side'` while you fly for another side or none, `'rank'` below its rank with
- * its side; null when it is on sale, as every other item always is. Its levels are sold on the same terms.
+ * Why item `id` is not on sale now, or null when it is. Side gear: `'side'` while you fly for another side or none,
+ * `'rank'` below its rank with its side; its levels on the same terms. A ranked item with no side (the new primaries):
+ * `'side'` unaligned and `'rank'` below its rank with the side you fly for, but only to unlock it (`owned` false): once
+ * bought it is yours on any side, its levels sold to anyone who owns it. Every other item is always on sale.
  */
-function gearRefusal(progress, id) {
+function rankRefusal(progress, id, owned) {
   const { side, rank } = ITEMS[id];
-  if (side === undefined) return null;
-  if (progress.side !== side) return { reason: 'side' };
-  return standingRank(standingOf(progress, side)) < rank ? { reason: 'rank' } : null;
+  if (rank === undefined || (side === undefined && owned)) return null;
+  if (side === undefined ? !progress.side : progress.side !== side) return { reason: 'side' };
+  return standingRank(standingOf(progress, progress.side)) < rank ? { reason: 'rank' } : null;
 }
 
 /**
