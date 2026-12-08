@@ -152,3 +152,27 @@ test('the convoy and the station are labelled in view and out of it, and nothing
   assert.deepEqual(shown(root, '.objective-label').map((el) => el.textContent), ['FREIGHTER 1 300', 'FREIGHTER 2 300']);
   assert.equal(shown(root, '.arrow-ally').length, 2);
 });
+
+test('three bunched freighters have their labels stacked, in lane order, none overlapping', async () => {
+  const { root, draw } = await hudFor();
+  const sim = escortSim();
+  run(sim, 4, () => controls(sim));
+  sim.player.flight.position.set(0, 0, 0);
+  const boxes = () => shown(root, '.freighter-mark').map((m) => {
+    const [x, y] = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(m.getAttribute('transform')).slice(1).map(Number);
+    const text = m.children[0].textContent;
+    return { text, x, y: y + Number(m.children[0].getAttribute('y')), w: text.length * 8.6 + 4 };
+  });
+  for (const spread of [0, 3, 12]) { // all but on top of one another on screen
+    sim.freighters.forEach((f, i) => f.flight.position.set((i - 1) * spread, 0, -200 - i));
+    draw(sim);
+    const b = boxes();
+    assert.equal(b.length, 3);
+    assert.deepEqual(b.map((x) => x.text.slice(0, 11)), ['FREIGHTER 1', 'FREIGHTER 2', 'FREIGHTER 3']);
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+      const clear = Math.abs(b[i].x - b[j].x) * 2 >= b[i].w + b[j].w || Math.abs(b[i].y - b[j].y) >= 18; // a line and its outline apart
+      assert.ok(clear, `labels ${i + 1} and ${j + 1} overlap at spread ${spread}`);
+    }
+    assert.ok(b[0].y <= b[1].y && b[1].y <= b[2].y); // later lanes step down, never up
+  }
+});

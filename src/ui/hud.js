@@ -364,9 +364,25 @@ export function labelAlpha(distance) {
 
 /** A label's width a character and its height, in pixels: the names' bold 12 px mono with its letter spacing. */
 const LABEL_CHAR = 8.6, LABEL_HEIGHT = 14;
+/** The baseline-to-baseline step of stacked labels (stackedY): a line's height with room for its outline. */
+const LABEL_STACK = 18;
 
 /** The screen box of a name `text` centred at `x` over baseline `y`, for declutter. */
 export const labelBox = (text, x, y) => ({ x, y, w: text.length * LABEL_CHAR + 4, h: LABEL_HEIGHT });
+
+/**
+ * Where a label `w` wide centred at `x` over baseline `y` goes so it covers none of the `n` already placed (`xs`, `ys`,
+ * `ws`: centre, baseline and width of each): down a line at a time past each it would overlap. Allocates nothing.
+ */
+export function stackedY(xs, ys, ws, n, x, y, w) {
+  for (let again = true; again;) {
+    again = false;
+    for (let j = 0; j < n; j++) {
+      if (Math.abs(xs[j] - x) * 2 < ws[j] + w && Math.abs(ys[j] - y) < LABEL_STACK) { y = ys[j] + LABEL_STACK; again = true; }
+    }
+  }
+  return y;
+}
 
 /**
  * Which of the names in `boxes` (labelBox's, in priority order: the nearest ship first) are drawn: each one whose box
@@ -1406,7 +1422,6 @@ export function createHud(root) {
       arrowLabel: svg('text', { class: courier ? 'objective-label courier' : 'objective-label' }, overlay),
     };
     if (courier) {
-      m.label.setAttribute('y', COURIER_LABEL_Y);
       svg('circle', { r: COURIER_RING }, mark);
       svg('path', { d: COURIER_TICKS }, mark);
     } else {
@@ -1419,6 +1434,7 @@ export function createHud(root) {
   const courierMark = objectiveMark(true);
   const allyMarks = Array.from({ length: CONVOY_SIZE + 1 }, () => objectiveMark(false)); // a convoy's freighters, or a station
   const objectives = [];
+  const placedX = new Float64Array(CONVOY_SIZE + 2), placedY = new Float64Array(CONVOY_SIZE + 2), placedW = new Float64Array(CONVOY_SIZE + 2); // the in-view labels so far
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -1984,7 +2000,7 @@ export function createHud(root) {
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
       // The objective ships: a mark with their name and distance in view, an edge arrow with the same label out of it.
-      let allied = 0, courierDrawn = false;
+      let allied = 0, courierDrawn = false, placed = 0;
       for (let i = 0, n = p.alive ? objectiveShips(sim, objectives) : 0; i < n; i++) {
         const o = objectives[i], isCourier = o === sim.courier;
         if (!isCourier && allied >= allyMarks.length) continue;
@@ -2002,6 +2018,7 @@ export function createHud(root) {
         m.arrow.style.display = m.arrowLabel.style.display = oSeen ? 'none' : '';
         if (oSeen) {
           m.mark.setAttribute('transform', `translate(${os.x},${os.y})`);
+          let base = COURIER_LABEL_Y;
           if (!isCourier) {
             const half = bracketSize(at.distanceTo(camera.position)) / 2 + 8;
             m.corners.setAttribute('d', freighterBox(half));
@@ -2009,9 +2026,12 @@ export function createHud(root) {
             m.hull.setAttribute('x', -half); m.hull.setAttribute('y', half + 5);
             m.track.setAttribute('width', 2 * half);
             m.hull.setAttribute('width', 2 * half * (o.dmg.hull / o.dmg.hullMax));
-            m.label.setAttribute('y', half + 22);
-            named(m.label, m.label.textContent, os.x, os.y + half + 22, dist); // a freighter's name gives way to a nearer name it would cover; the courier's never does
+            base = half + 22;
           }
+          const w = m.label.textContent.length * LABEL_CHAR + 4; // labels never overlap: a later one in the list (lane order) steps down a line
+          const y = stackedY(placedX, placedY, placedW, placed, os.x, os.y + base, w);
+          placedX[placed] = os.x; placedY[placed] = y; placedW[placed++] = w;
+          m.label.setAttribute('y', y - os.y);
         } else {
           edgeArrow(m.arrow, os, cx, cy);
           const inward = isCourier ? 30 : 24, wide = 46; // the label sits inside the arrow, clear of the edge it is pinned to
