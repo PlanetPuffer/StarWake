@@ -146,6 +146,71 @@ const HOLD_FOR = (seconds, { fire = false, secondary = false } = {}) => `(() => 
   return 'held ${seconds} s';
 })()`;
 
+
+/**
+ * Look down at a spot from `eye` (page expressions giving { x, y, z }): the ship held out of the picture behind the
+ * camera for half a second of game time (the fliers cleared away), then the camera put at `eye`, looking at `at`, and
+ * the frame drawn again; the HUD hidden, its markers being placed for the chase camera.
+ */
+const LOOK = (eye, at) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, e = ${eye}, c = ${at};
+  const eyeV = cam.position.clone().set(e.x, e.y, e.z), atV = cam.position.clone().set(c.x, c.y, c.z);
+  const back = eyeV.clone().sub(atV).setLength(150).add(eyeV);
+  for (let k = 0; k < 30; k++) {
+    sim.player.flight.position.copy(back);
+    sim.player.flight.velocity.set(0, 0, 0);
+    for (const x of sim.enemies) if (x.alive && !x.grounded) x.alive = false;
+    sw.advance(1 / 60);
+  }
+  cam.position.copy(eyeV);
+  cam.up.set(0, 1, 0);
+  cam.lookAt(atV);
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  document.getElementById('hud').style.visibility = 'hidden';
+  return 'looking from ' + [e.x, e.y, e.z].map(Math.round) + ' at ' + [c.x, c.y, c.z].map(Math.round);
+})()`;
+
+/** The middle of site `pick` (a page expression over `sites`) and how far its parts spread, or null. */
+const SITE_VIEW = (pick, far, up) => {
+  const site = `(() => {
+    const sim = starwake.sim, sites = sim.sites, site = ${pick};
+    if (!site) return null;
+    const pts = [...site.targets, ...site.pieces, ...site.guards, ...(site.dome ? site.dome.relays : [])];
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cz = pts.reduce((a, p) => a + p.z, 0) / pts.length;
+    const span = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz)));
+    const dist = Math.max(200, span * 1.9) * ${far}, a = site.approach ?? 0, y = sim.terrain.surfaceAt(cx, cz);
+    return { site, at: { x: cx, y, z: cz }, eye: { x: cx + Math.cos(a) * dist, y: y + dist * ${up}, z: cz + Math.sin(a) * dist } };
+  })()`;
+  return site;
+};
+
+/** Look at site `pick` (a page expression over `sites`) from its way in, the whole of it in view. */
+const LOOK_AT_SITE = (pick, { far = 1, up = 0.75 } = {}) => `(() => {
+  const v = ${SITE_VIEW(pick, far, up)};
+  if (!v) return 'no such site on this ' + starwake.sim.terrain.plan.biome + ' surface';
+  const said = ${LOOK('v.eye', 'v.at')};
+  return v.site.kind + (v.site.nest ? ' (nest)' : '') + ': ' + said;
+})()`;
+
+/** A player bolt dropped straight onto the next standing relay of the first dome with relays: it falls. */
+const KILL_A_RELAY = `(() => {
+  const sim = starwake.sim, dome = sim.domes.find((d) => d.sources.length > 1);
+  if (!dome) return 'FAIL: no dome with relays';
+  const id = dome.sources.find((s) => !s.lost)?.id, e = sim.enemies.find((x) => x.id === id);
+  if (!e) return 'FAIL: no standing source';
+  const p = e.flight.position, from = p.clone().set(p.x, p.y + 30, p.z);
+  sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -600, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
+  starwake.advance(0.2);
+  return 'relay ' + id + (e.alive ? ' FAIL: still standing' : ' down') + ', ' + dome.sources.filter((s) => !s.lost).length + ' left';
+})()`;
+
+/** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
+const SURFACE = (biome, test = 'true') => [
+  { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === '${biome}' && ((sim) => ${test})(starwake.sim)`, max: 14 },
+];
+const OPEN_BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'];
+
 export const SCENARIOS = {
   title: {
     describe: 'the title screen',
@@ -235,6 +300,45 @@ export const SCENARIOS = {
       { call: TARGETS_DOWN },
       { settle: 2 },
       { shot: 'gate' },
+    ],
+  },
+  sites: {
+    describe: "every open biome's sites (the six layouts and the alien nests), each from its way in (sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible,
+      ...OPEN_BIOMES.flatMap((biome) => [
+        ...SURFACE(biome),
+        { settle: 1 },
+        ...[0, 1, 2].flatMap((i) => [{ call: LOOK_AT_SITE(`sites[${i}]`) }, { shot: `${biome}-${i}` }]),
+      ]),
+    ],
+  },
+  network: {
+    describe: 'a shield network: its dome and relays, then its relays shot down one by one until it falls (sector 9 up)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible,
+      { key: 'KeyL', until: `starwake.sim.sites?.some((s) => s.kind === 'network')`, max: 14 },
+      { settle: 1 },
+      { call: LOOK_AT_SITE(`sites.find((s) => s.kind === 'network')`, { far: 0.9, up: 0.6 }) },
+      { shot: 'whole' },
+      { call: KILL_A_RELAY }, { call: LOOK_AT_SITE(`sites.find((s) => s.kind === 'network')`, { far: 0.9, up: 0.6 }) }, { shot: 'one-down' },
+      { call: KILL_A_RELAY }, { call: LOOK_AT_SITE(`sites.find((s) => s.kind === 'network')`, { far: 0.9, up: 0.6 }) }, { shot: 'two-down' },
+    ],
+  },
+  citynetwork: {
+    describe: "a city with a shield network: a district's rooftop relays and their lines over the roofs (sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible,
+      ...SURFACE('city'),
+      { call: `starwake.sim.domes.some((d) => d.sources.length > 1) ? 'a network' : 'FAIL: no network in this city: try another --seed'` },
+      { settle: 1 },
+      { call: `(() => {
+        const d = starwake.sim.domes.find((x) => x.sources.length > 1), relays = d.sources.slice(1).map((s) => s.from);
+        const at = { x: (d.center.x + relays.reduce((a, p) => a + p.x, 0)) / (relays.length + 1), y: d.center.y, z: (d.center.z + relays.reduce((a, p) => a + p.z, 0)) / (relays.length + 1) };
+        const eye = { x: at.x + 230, y: at.y + 260, z: at.z + 230 };
+        return relays.length + ' rooftop relays: ' + ${LOOK('eye', 'at')};
+      })()` },
+      { shot: 'relays' },
     ],
   },
   city: {

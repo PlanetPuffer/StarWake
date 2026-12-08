@@ -346,8 +346,8 @@ test('an explosive hit on a structure reads strong, by a missile and by a blast;
 test("a tank's blast is explosive to an enemy and untyped to the player", () => {
   let playerLoss = [];
   const scenario = (strip) => () => { // strip: the blast's kind taken away, for the untyped baseline
-    const sim = inRun('rocky', 6, 1);
-    const tanks = sim.structures.filter((s) => s.kind === 'tank');
+    const sim = openRun(['tank']);
+    const tanks = openStructures(sim, 'tank');
     const near = tanks.filter((t) => Math.hypot(t.x - tanks[0].x, t.z - tanks[0].z) < 50);
     const target = sim.spawnGround('generator', tanks[0].x + 12, tanks[0].z, 3);
     target.dmg.shield = target.dmg.shieldMax = 0;

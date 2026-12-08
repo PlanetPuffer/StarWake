@@ -10,7 +10,7 @@ import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { BOSS_CLEAR_SHARE, bossPay } from '../src/sim/bosspay.js';
 import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
-import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf } from './simkit.js';
+import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf, openRun, openStructures } from './simkit.js';
 import { solidContact } from '../src/sim/boss.js';
 import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
@@ -235,8 +235,8 @@ test('your drone\'s bolts pass through a wingman between it and its target', () 
 });
 
 test('a fuel tank you set off hurts you and never a wingman beside it', () => {
-  const sim = inRun('rocky', 6, 1);
-  const tank = sim.structures.find((s) => s.kind === 'tank');
+  const sim = openRun(['tank']);
+  const tank = openStructures(sim, 'tank')[0];
   const [w] = sim.callWing({ elite: false });
   const p = sim.player.dmg;
   p.shield = p.shieldMax = 0;

@@ -126,10 +126,10 @@ test('a hit that kills breaches nothing', () => {
 });
 
 test('cover, rocks and a fallen structure are not breached', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = openRun(['tank', 'bunker']);
   sim.invincible = true;
-  const wall = sim.structures.find((s) => s.kind === 'wall' || s.kind === 'bunker');
-  const tank = sim.structures.find((s) => s.kind === 'tank');
+  const wall = openStructures(sim, 'wall')[0] ?? openStructures(sim, 'bunker')[0];
+  const tank = openStructures(sim, 'tank')[0];
   shoot(sim, topOf(tank).add(new Vector3(0, 40, 0)), topOf(tank), { damage: 100, hold: high(sim) });
   assert.equal(tank.alive, false, 'the tank stood');
   dropOn(sim, topOf(wall));

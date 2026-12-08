@@ -140,8 +140,8 @@ test('every player damage path is multiplied on a breached target', () => {
 
 /** A tank shot by the player beside a breached-or-not generator and the player: the generator, and the player's loss. */
 function tankBlast(prep) {
-  const sim = inRun('rocky', 6, 1);
-  const tanks = sim.structures.filter((s) => s.kind === 'tank');
+  const sim = openRun(['tank']);
+  const tanks = openStructures(sim, 'tank');
   const near = tanks.filter((t) => Math.hypot(t.x - tanks[0].x, t.z - tanks[0].z) < 50);
   const target = sim.spawnGround('generator', tanks[0].x + 12, tanks[0].z, 3);
   target.dmg.shield = target.dmg.shieldMax = 0;
