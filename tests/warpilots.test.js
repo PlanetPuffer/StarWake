@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CARRY_VETERANS, PILOT_PUSH, TIER_PUSH,
+  CARRY_VETERANS, MOVES, PILOT_PUSH, TIER_PUSH,
   bankWar, castFor, mergeWar, newWar, nextCampaign, pilotReasons,
 } from '../src/sim/campaign.js';
 import { RECKONING, ROSTER_SIZE, TIER_XP, fullName, tierOf } from '../src/sim/pilots.js';
@@ -207,6 +207,18 @@ test('the pilots push in every banked run whatever its length, and the summary l
   assert.deepEqual(keys, ['ourPilots', 'theirPilots']);
   const push = out.line.reasons.reduce((n, r) => n + r.move, 0);
   assert.ok(Math.abs(out.line.to - Math.round(push)) <= 1, `${push} → ${out.line.to}`);
+});
+
+test("a rival you shot down moves the line MOVES.rivalDowned more, at the run's weight; one downed by anyone else, or met and alive, none", () => {
+  const w = war(), [a, b, c] = castFor(w.campaign, 'compact');
+  const met = {
+    [a.id]: { downed: { how: 'burned', by: 'you' }, killedYou: false, kills: 0 }, [b.id]: { downed: { how: 'burned', by: 'other' }, killedYou: false, kills: 0 },
+    [c.id]: { downed: null, killedYou: false, kills: 0 },
+  };
+  const out = bankWar(w, run('compact', { sector: 4 }), NO_TALLY, met);
+  assert.deepEqual(out.line.reasons.find((r) => r.key === 'rivalDowned'), { key: 'rivalDowned', count: 1, move: MOVES.rivalDowned });
+  assert.ok(MOVES.rivalDowned > MOVES.rivalCleared, 'a rival shot down counts for more than a sector cleared (the owner, 2026-12-08)');
+  assert.ok(!bankWar(w, run('compact', { sector: 4 }), NO_TALLY, {}).line.reasons.some((r) => r.key === 'rivalDowned'));
 });
 
 test("a new front: a fresh cast on each side but for up to CARRY_VETERANS veterans carried over, no name reused", () => {

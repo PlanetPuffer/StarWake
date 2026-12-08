@@ -328,9 +328,10 @@ export const SURVIVE_NERVE = 0.35;
 export const RECOVERY = Object.freeze([1, RECOVERY_MAX]);
 /**
  * Your side's pilots fight elsewhere on the front: each one flying is downed with these odds a banked run. The rival's
- * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH).
+ * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH
+ * and campaign.js MOVES.rivalDowned; 0.1 before the rival flights).
  */
-export const RECKONING = 0.1;
+export const RECKONING = 0.14;
 
 /**
  * What a run has met (`{ [id]: { downed, killedYou, kills } }`, see settlePilots) with a sector's or leg's log `log`

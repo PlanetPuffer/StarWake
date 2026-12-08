@@ -43,6 +43,7 @@ const MOVERS = {
   fleetWon: ['fleet battle won', 'fleet battles won'],
   fleetLost: ['fleet battle lost', 'fleet battles lost'],
   warpHole: ['sector left by a warp hole', 'sectors left by a warp hole'],
+  rivalDowned: ['rival shot down', 'rivals shot down'],
   ourPilots: ['pilot of yours', 'pilots of yours'],
   theirPilots: ['rival pilot', 'rival pilots'],
 };
