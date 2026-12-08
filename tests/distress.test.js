@@ -56,15 +56,16 @@ function trace(seed, number, environment, twist) {
   return { phase: sim.phase, ships: live.length, sum: Math.round(sum * 100) / 100, shots: types.shot ?? 0, spawns: types.spawn, next: sim.rng.next() };
 }
 
-const PINNED = [ // re-pinned when part hosting went to any ship (the small machines design): a boss's parts now mount as it spawns, before it draws its fighters' look
+const PINNED = [ // re-pinned when a boss came to arrive off the nose (it now draws its spot from the sim's stream)
+  // re-pinned when part hosting went to any ship (the small machines design): a boss's parts now mount as it spawns, before it draws its fighters' look
   // seeds 21 to 27 re-pinned when raiders came to wear their side's look (the sides design, §2 and §4): their guns and
   // hulls sit differently; and again when a sector no one holds came to be the rogues' (territory, §3), in their hulls
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1143.12, shots: 123, spawns: 33, next: 0.8659477336332202 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4126.96, shots: 117, spawns: 37, next: 0.84791305125691 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1606.77, shots: 93, spawns: 44, next: 0.03987290593795478 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 3057.86, shots: 85, spawns: 53, next: 0.1723090943414718 }],
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: 2443.58, shots: 122, spawns: 33, next: 0.3465395364910364 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -1015.91, shots: 114, spawns: 38, next: 0.055404053535312414 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 6072.98, shots: 101, spawns: 44, next: 0.5267896428704262 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: -3528.34, shots: 97, spawns: 50, next: 0.3735702133271843 }],
   // re-pinned when the sides came to fight each other (the sides design, §2): its nebula's creatures and raiders trade fire
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 255.78, shots: 101, spawns: 57, next: 0.22651446261443198 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -1934.71, shots: 111, spawns: 57, next: 0.3484164369292557 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {
