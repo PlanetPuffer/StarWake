@@ -595,15 +595,15 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## Rival flights PR 1 (rival-flights-1)
 
-- A rival flight: with a war on and sector 4 or later in the rival's space, a rival with a score to settle arrives at
-  the head of a group in the middle wave (or press N to step sectors; chance flights are 1 in 15 at sector 1). Check
-  the nameplate (`RIVAL · CALLSIGN · NAME · TIER SHIP`), that they fly one of the six player ships in the Hegemony's or
-  the Compact's paint with a personal marking, and that the wave around them is no smaller.
-- Their dodging: line one up in your sights and watch them react. A jinker weaves and keeps firing, a hunter
-  corkscrews around your line of fire, the rest break hard across it. A quick pilot dodges sooner, a pushy one turns
-  back in sooner. Say whether it reads as a pilot dodging, and whether a fight feels about 12 s for a rookie, 18 for a
-  regular, 25 to 30 for a veteran with a maxed rail driver.
-- The long tail: some regular and veteran duels ran past a minute in the harness (5 and 13 of 48). Feel whether a long
-  one drags.
-- The war: a rival you shoot down now moves the front line (a `rival shot down` line in the war summary).
-- The War tab's pilot dossier: `Flies` reads tier · ship (Veteran · Gunship), and the kit is the rival kit.
+- [ ] A rival flight: with a war on and sector 4 or later in the rival's space, a rival with a score to settle arrives at
+      the head of a group in the middle wave (or press N to step sectors; chance flights are 1 in 15 at sector 1). Check
+      the nameplate (`RIVAL · CALLSIGN · NAME · TIER SHIP`), that they fly one of the six player ships in the Hegemony's or
+      the Compact's paint with a personal marking, and that the wave around them is no smaller.
+- [ ] Their dodging: line one up in your sights and watch them react. A jinker weaves and keeps firing, a hunter
+      corkscrews around your line of fire, the rest break hard across it. A quick pilot dodges sooner, a pushy one turns
+      back in sooner. Say whether it reads as a pilot dodging, and whether a fight feels about 12 s for a rookie, 18 for a
+      regular, 25 to 30 for a veteran with a maxed rail driver.
+- [ ] The long tail: some regular and veteran duels ran past a minute in the harness (5 and 13 of 48). Feel whether a long
+      one drags.
+- [ ] The war: a rival you shoot down now moves the front line (a `rival shot down` line in the war summary).
+- [ ] The War tab's pilot dossier: `Flies` reads tier · ship (Veteran · Gunship), and the kit is the rival kit.
