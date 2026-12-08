@@ -1412,7 +1412,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     /** Aboard, the bay's clock: `seconds` left on it (landing.js bayModel's timeLeft), or null for none shown. */
     setClock(seconds) {
       clock.hidden = seconds === null;
-      if (seconds !== null) clock.textContent = clockText(seconds);
+      const text = seconds === null ? '' : clockText(seconds);
+      if (clock.textContent !== text) clock.textContent = text;
     },
     close() {
       root.hidden = true;

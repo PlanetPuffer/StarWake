@@ -288,7 +288,7 @@ cant sit a sector out", "Timer, lets say 30s". This reverses §4's first "nothin
   opening's own launch at `OPENING_BAY` ends the landing, and no bay panel opens for it.
 - **Re-landing is no way round it, with no new rule.** A landing is free, but the launch flings you out at FLING_SPEED
   (110), above LAND_SPEED (100), so you must turn and slow to land again, and every landing in a sector raises the
-  repair, rearm and ship-change prices by VISIT_STEP (half as much again each time, `landingFactor`); a sector cannot
+  repair, rearm and ship-change prices by VISIT_STEP (half the base price more per extra landing, `landingFactor`); a sector cannot
   clear while you are aboard. Each landing does get its own 30 s, so the clock bounds one stay, not the time spent
   hopping in and out.
 - **Not built:** the clock is not shown on the pause screen's Loadout (it is frozen there); the pause screen's dock

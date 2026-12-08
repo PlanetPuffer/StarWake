@@ -6,9 +6,10 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { BAY_TIME, LAUNCH_GUARD, bayModel } from '../src/sim/landing.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { CORE_HP, CORE_WINDOW } from '../src/sim/capitalfight.js';
 import { DT, controls, run } from './simkit.js';
 import { battleSector, fly } from './battlekit.js';
-import { aboard, approach, flyIn, typed } from './landingkit.js';
+import { aboard, approach, flyIn, quiet, typed, withCarrier } from './landingkit.js';
 
 const progress = startingProgress(1);
 const left = (sim) => bayModel({}, sim, progress).timeLeft;
@@ -83,4 +84,23 @@ test('the fleet battle\'s opening keeps its own clock: no bay clock runs in it, 
   assert.equal(clear, 0);
   assert.ok(launchedAt !== null && launchedAt < 20, 'the opening launched you');
   assert.equal(sim.opening, null);
+});
+
+test('the glide does not count: the clock is whole until you are on the deck', () => {
+  const sim = quiet();
+  const cap = withCarrier(sim);
+  approach(sim, cap, 20);
+  run(sim, 1.5, () => controls(sim));
+  assert.equal(sim.player.landing?.phase, 'glide');
+  assert.equal(left(sim), BAY_TIME);
+  assert.equal(sim.player.landing.aboardT, 0);
+});
+
+test('your capital falling on the step the clock runs out throws you out as the fall does, with no bay clearing', () => {
+  const { sim, cap } = aboard();
+  run(sim, BAY_TIME - 1.5, () => controls(sim));
+  cap.core = { hp: CORE_HP, left: CORE_WINDOW, foe: -1 };
+  const events = run(sim, 2, () => controls(sim));
+  assert.deepEqual(typed(events, 'launch').map((e) => e.forced), [true]);
+  assert.equal(typed(events, 'bayClear').length, 0);
 });
