@@ -128,7 +128,7 @@ test('the courier has its marker in view and its arrow out of view, at any range
     assert.equal(shown(root, '.courier-mark').length, 0);
     assert.equal(shown(root, '.arrow-courier').length, 1);
     assert.equal(root.querySelector('.objective-label.courier').textContent, `COURIER ${far}`);
-    assert.equal(root.querySelectorAll('.arrow-boss').filter((el) => el.style.display !== 'none').length, 0); // no enemy arrow on top of it
+    assert.equal(shown(root, '.arrow').filter((el) => !/arrow-(courier|ally)/.test(el.className)).length, 0); // no enemy arrow on top of it, even within ARROW_RANGE
   }
   Object.assign(sim.mission, { done: true, won: true }); // down (or jumped): decided, and the sim lets go of it
   sim.courier = null;

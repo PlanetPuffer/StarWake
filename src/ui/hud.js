@@ -1406,6 +1406,7 @@ export function createHud(root) {
       arrowLabel: svg('text', { class: courier ? 'objective-label courier' : 'objective-label' }, overlay),
     };
     if (courier) {
+      m.label.setAttribute('y', COURIER_LABEL_Y);
       svg('circle', { r: COURIER_RING }, mark);
       svg('path', { d: COURIER_TICKS }, mark);
     } else {
@@ -2001,14 +2002,11 @@ export function createHud(root) {
         m.arrow.style.display = m.arrowLabel.style.display = oSeen ? 'none' : '';
         if (oSeen) {
           m.mark.setAttribute('transform', `translate(${os.x},${os.y})`);
-          if (isCourier) m.label.setAttribute('y', COURIER_LABEL_Y);
-          else {
+          if (!isCourier) {
             const half = bracketSize(at.distanceTo(camera.position)) / 2 + 8;
             m.corners.setAttribute('d', freighterBox(half));
-            for (const bar of [m.track, m.hull]) {
-              bar.setAttribute('x', -half);
-              bar.setAttribute('y', half + 5);
-            }
+            m.track.setAttribute('x', -half); m.track.setAttribute('y', half + 5);
+            m.hull.setAttribute('x', -half); m.hull.setAttribute('y', half + 5);
             m.track.setAttribute('width', 2 * half);
             m.hull.setAttribute('width', 2 * half * (o.dmg.hull / o.dmg.hullMax));
             m.label.setAttribute('y', half + 22);

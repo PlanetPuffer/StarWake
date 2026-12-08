@@ -620,3 +620,4 @@ and distance (`objectiveLabel`), out of view an edge arrow of its own class with
 - Names are the roster's own (`objectiveName`): COURIER, FREIGHTER, FREIGHTER 1 to 3, STATION. A freighter's in-view
   label goes through the names' declutter (a nearer name it would cover hides it); the courier's never does.
 - Not changed, by scope: how visible ships are in a nebula in the scene itself, and the radar's diamond.
+- A running scan no longer rings the courier as it does other enemies: its own mark is always on it.
