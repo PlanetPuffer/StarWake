@@ -8,7 +8,7 @@ import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPE_DAMAGE, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU, RIDER_YOU,
 } from '../src/sim/ai.js';
-import { RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
+import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
@@ -356,6 +356,40 @@ for (const side of PILOTS) {
     }
   }
 }
+
+// A planet sector's space leg (the boss odds design, §4, PR 2): its card's 0–3 space waves, capped at the sector's
+// waves less one. Planet sectors are not in the bands (their surface is ground sites' to tune); the cap keeps their
+// space work under an ordinary sector's of the same number. Measured against the boss sector's waves alone, boss left
+// out (the lighter of an ordinary sector's two shapes: a boss-less one's waves are never less work, see above), for
+// every pilot in every kind of sector a planet card can be (never with your capital: yourcapital.js), stock and maxed:
+// its kill time and attrition at most the ordinary sector's. A wave count over the cap is the cap, so every count to
+// it is measured.
+test('a planet sector\'s space waves are less work than an ordinary sector\'s of the same number, every count to the cap, for every pilot', (t) => {
+  let most = { killTime: 0, attrition: 0 };
+  for (const side of PILOTS) {
+    const pilots = [pilot(1, 1, side), pilot(5, 1, side)];
+    for (const held of [null, ...territoriesOf(side).filter((h) => !h.mix.capital)]) {
+      for (let s = PLANET_FROM; s <= LAST; s++) {
+        const ordinary = sectorWaves(s, { held, you: side });
+        for (let n = 1; n < waveCount(s); n++) {
+          const space = sectorWaves(s, { held: { ...(held ?? {}), spaceWaves: n }, you: side, keep: false }); // one-off shapes, not memoized (the heap)
+          for (const p of pilots) {
+            const a = cost(s, p, { waves: space, boss: 0 }), b = cost(s, p, { waves: ordinary, boss: 0 });
+            const kt = a.killTime / b.killTime, at = a.attrition / b.attrition;
+            const where = `${side ?? 'unaligned'} in ${held ? named(held) : 'the reference'}, sector ${s}, ${n} waves`;
+            assert.ok(kt < 1, `${where}: kill time ×${kt.toFixed(3)}`);
+            assert.ok(at < 1, `${where}: attrition ×${at.toFixed(3)}`);
+            if (n === waveCount(s) - 1) {
+              if (kt > most.killTime) most = { ...most, killTime: kt, kt: where };
+              if (at > most.attrition) most = { ...most, attrition: at, at: where };
+            }
+          }
+        }
+      }
+    }
+  }
+  t.diagnostic(`at the cap, the most of an ordinary sector's waves: kill time ×${most.killTime.toFixed(3)} (${most.kt}), attrition ×${most.attrition.toFixed(3)} (${most.at})`);
+});
 
 // A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2" and "Built: PR 3", and
 // curvekit.js raidCost) is a solo sector in a rival's space held by a side with a capital ship, the one its pilot meets

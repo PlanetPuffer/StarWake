@@ -32,6 +32,17 @@ test('a boss-less card says it has no boss and ends on an elite-led final wave',
   assert.deepEqual(cardLines(card(0, { boss: null, twist: 'ion' }), 5).map((l) => l.kind), ['territory', 'environment', 'finale', 'twist', 'reward']);
 });
 
+// §4 and §5 (PR 2): a planet card says how it opens, and a boss-less one that it ends on the surface.
+test("a planet card's line says its opening: straight down, or its waves first; a boss-less one ends on the surface", () => {
+  const planet = (over) => cardLines(card(0, { planet: true, biome: 'jungle', ...over }), 6);
+  assert.deepEqual(planet({ spaceWaves: 0 })[2], { kind: 'planet', text: 'PLANET · JUNGLE · STRAIGHT DOWN' });
+  assert.deepEqual(planet({ spaceWaves: 1 })[2], { kind: 'planet', text: 'PLANET · JUNGLE · 1 WAVE, THEN DOWN' });
+  assert.deepEqual(planet({ spaceWaves: 2 })[2], { kind: 'planet', text: 'PLANET · JUNGLE · 2 WAVES, THEN DOWN' });
+  assert.deepEqual(planet({ spaceWaves: undefined })[2], { kind: 'planet', text: 'PLANET · JUNGLE' }, 'a card drawn without its flow');
+  assert.deepEqual(planet({ spaceWaves: 3, boss: null }).at(-1), { kind: 'surface', text: 'NO BOSS · ENDS ON THE SURFACE' });
+  assert.equal(planet({ spaceWaves: 3, boss: 'carrier' }).at(-1).kind, 'boss');
+});
+
 test('no card can be chosen until the cards have faded in', () => {
   assert.equal(ROUTE_DELAY, 1.5);
   const cards = [card(0), card(1)];

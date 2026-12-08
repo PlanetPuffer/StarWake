@@ -58,6 +58,21 @@ const TWIST_ODDS = 1 / 2; // …with these odds
 export const BOSS_ODDS = 0.5;
 /** At most this many boss-less ordinary sectors in a row: past them every ordinary card of the next draw has its boss. */
 export const BOSSLESS_MAX = 2;
+/**
+ * A planet sector's flow (the boss odds design, §4), drawn on its card's boss odds stream after its boss: it opens in
+ * orbit and goes straight down with these odds (no space waves)…
+ */
+export const PLANET_STRAIGHT_DOWN = 0.25;
+/** …else it flies this many space waves first, with these odds, capped at an ordinary sector's waves less one. */
+export const PLANET_WAVES = Object.freeze({ 1: 0.5, 2: 0.3, 3: 0.2 });
+/**
+ * The twists that need a space wave to happen in (an elite wave, a bounty's ace, an ambush's first wave, a salvage
+ * field's drift, which comes only in waves and breathers): a planet card with one never opens straight down, but flies
+ * its drawn waves, and nor does one with an ion storm and no boss (the storm is a space leg's: with a boss it storms
+ * the orbit leg; without, only the waves). The builder's ruling, PR 2: so the card's twist is met, and its reward
+ * earned, not paid for a sector that never played it.
+ */
+export const WAVE_TWISTS = Object.freeze(['elite', 'bounty', 'ambush', 'salvage']);
 
 /**
  * Whether a card or a run's sector (`{ mix, capital, battle }`) is an ordinary sector, a solo or a squadron one: not an
@@ -81,12 +96,13 @@ const SOLO_AT = Symbol('solo territory');
 
 /**
  * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
- * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
+ * `{ index, sectorSeed, environment, planet, biome, boss, spaceWaves }`. Drawn from the run seed, the sector number and the route
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss, drawn from the pool of the next sector's place on the curve (see curveAfter: a
  * fleet battle holds the curve), as a capital raid's opening is; the rest goes by the sector number. About half have
  * none (`boss` null: see withBossOdds, drawn last on streams of their own). From PLANET_FROM
  * each card is a planet sector with PLANET_ODDS, never after a planet sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
+ * and `spaceWaves` its flow (see planetFlow; null on a card that is not a planet's)
  * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `mix` (solo or a squadron's attack or defence, see sectormix.js) and `territory` (who holds it,
@@ -141,22 +157,44 @@ export function routeCards(run, perks = NO_PERKS) {
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return withBossOdds(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count));
+  return withBossOdds(run, k, route, level, offerBattle(run, k, route, keepObjectives(run, k, cards), count));
 }
 
 /**
- * `cards` (sector `k`'s, drawn for `run` along `route`) with the boss odds drawn (the boss odds design, §1): each card,
- * whatever its mix, draws whether it has a boss with BOSS_ODDS, the first draw of a stream of its own (by its index),
- * so no other draw on any card shifts; one drawn without carries `boss: null`. An ordinary card (see isOrdinary) keeps
- * its boss all the same when it is a planet's (PR 1: a planet sector always ends on its orbit boss) or when the run has
- * flown BOSSLESS_MAX boss-less ordinary sectors in a row (`run.bossless`). Only an ordinary card's boss ever comes.
+ * `cards` (sector `k`'s, drawn for `run` along `route`, its curve place `level`) with the boss odds drawn (the boss odds
+ * design, §1): each card, whatever its mix, draws whether it has a boss with BOSS_ODDS, the first draw of a stream of
+ * its own (by its index), so no other draw on any card shifts; one drawn without carries `boss: null`. An ordinary
+ * card (see isOrdinary) keeps its boss all the same when the run has flown BOSSLESS_MAX boss-less ordinary sectors in a
+ * row (`run.bossless`). Only an ordinary card's boss ever comes; a planet card's boss-less sector ends on its surface.
+ * Then a planet card's flow (§4), `spaceWaves`, on the same stream (null on any other card): see planetFlow.
  */
-function withBossOdds(run, k, route, cards) {
+function withBossOdds(run, k, route, level, cards) {
   const due = (run.bossless ?? 0) >= BOSSLESS_MAX;
   return cards.map((c) => {
-    const drawn = createRng(hashSeed(run.seed, 'boss odds', k, route, c.index)).chance(BOSS_ODDS);
-    return drawn || (isOrdinary(c) && (c.planet || due)) ? c : { ...c, boss: null };
+    const r = createRng(hashSeed(run.seed, 'boss odds', k, route, c.index));
+    const drawn = r.chance(BOSS_ODDS);
+    const boss = drawn || (isOrdinary(c) && due) ? c.boss : null;
+    return { ...c, boss, spaceWaves: c.planet ? planetFlow(r, level, c.twist, boss) : null };
   });
+}
+
+/**
+ * A planet card's space waves before its descent (the boss odds design, §4), from `r` (its boss odds stream, after the
+ * boss): 0, straight down from orbit, with PLANET_STRAIGHT_DOWN, else a count from PLANET_WAVES, capped at sector
+ * `level`'s waves less one so its space never outweighs an ordinary sector's (a count over the cap is the cap). Both
+ * draws are always made, so the stream never shifts. A `twist` of WAVE_TWISTS, or an ion storm with no `boss`, never
+ * goes straight down.
+ */
+function planetFlow(r, level, twist, boss) {
+  const down = r.chance(PLANET_STRAIGHT_DOWN), u = r.next();
+  let n = 0, sum = 0;
+  for (const [count, p] of Object.entries(PLANET_WAVES)) {
+    sum += p;
+    n = Number(count);
+    if (u < sum) break;
+  }
+  const spaced = WAVE_TWISTS.includes(twist) || (twist === 'ion' && !boss); // met only in the sector's space
+  return down && !spaced ? 0 : Math.min(n, waveCount(level) - 1);
 }
 
 /**
@@ -216,8 +254,11 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   };
 }
 
-/** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4; one before the descent in a planet sector. */
-export const waveCount = (s, { planet = false } = {}) => (planet ? 1 : s === 1 ? 2 : s <= 3 ? 3 : 4);
+/**
+ * 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4; in a planet sector its `spaceWaves` before the descent (its
+ * card's flow, see planetFlow; null for an ordinary sector).
+ */
+export const waveCount = (s, { spaceWaves = null } = {}) => spaceWaves ?? (s === 1 ? 2 : s <= 3 ? 3 : 4);
 
 /** Enemies in wave `w` (0-based) of sector `s`: from CURVE_TOP on, the same as there. */
 export const waveSize = (s, w) => Math.round(4 + 1.2 * (Math.min(s, CURVE_TOP) - 1) + 1.5 * w);
@@ -524,7 +565,7 @@ export const FINALE_SCALE = 1.25;
 export const FINALE_PAY = 1 / FINALE_SCALE;
 
 /**
- * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
+ * Every wave of sector `s` (in `environment`; a planet sector's `spaceWaves` before its descent, see waveCount) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
  * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave. With `eliteRng` (its own
@@ -561,13 +602,13 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * finale's size, every group elite and no lead. Without `finale` a plan is as ever.
  */
 export function planWaves(rng, s, environment = null, {
-  planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
+  spaceWaves = null, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
   reaverRng = null, weight = 1, veterans = 0, you = null, finale = false,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
   const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
-  const total = waveCount(s, { planet });
+  const total = waveCount(s, { spaceWaves });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
   const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1);
@@ -583,7 +624,7 @@ export function planWaves(rng, s, environment = null, {
     const clumped = bloom ? groups.map((g, i) => (i > 0 && clumps.chance(CLUMP_ODDS) ? { ...g, clump: true } : g)) : groups;
     waves.push(elite ? clumped.map((g) => ({ ...g, elite: true })) : clumped);
   }
-  if (twist === 'bounty') {
+  if (twist === 'bounty' && total > 0) {
     const role = ACE_ROLES.find((r) => roles.some(([m, p]) => m === r && p > 0));
     waves[Math.floor(total / 2)].push({ role, count: 1, ace: true });
   }
@@ -623,7 +664,7 @@ export function planWaves(rng, s, environment = null, {
   }
   if (you === 'bloom' && !refill) for (const [w, groups] of waves.entries()) waves[w] = groups.filter((g) => !CREATURE_ROLES.has(g.role)); // a Bloom pilot's creatures
   const open = territory?.kind === 'open';
-  if (raidRng && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
+  if (raidRng && total > 0 && s >= RAID_FROM && raidRng.chance(open ? OPEN_RAID_ODDS : RAID_ODDS)) {
     const reaver = reaverRng && s >= REAVER_FROM && reaverRng.chance(open ? REAVER_OPEN_ODDS : REAVER_ODDS);
     const raid = reaver ? [{ role: 'reaver', count: 1 }] : planWave(raidRng, roleMix(s), RAID_SIZE);
     waves[Math.floor(total / 2)].push(...raid.map((g) => ({ ...g, side: 'rogue', raid: true })));
@@ -666,6 +707,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     elites: {},   // of those, the kitted ships, by role
     sideDefeats: {}, // of those, the shared types' by side (see encounters.js)
     planet: false, // this sector centres on a planet
+    spaceWaves: null, // a planet sector's space waves before its descent (its card's flow; 0: straight down), else null
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
     sectorSeed: seedFor(opening, hashSeed(seed, 'sector', 1)), // the seed every leg of this sector is built from
@@ -740,6 +782,7 @@ export function advanceRun(run, sim, card) {
     ...run,
     mastery: creditMastery(run, sim),
     planet: card.planet,
+    spaceWaves: card.spaceWaves ?? null,
     boss: card.boss,
     bossless: bosslessAfter(run, card),
     twist: card.twist,
@@ -862,6 +905,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital, battle: run.battle,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
+      spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed),
     },

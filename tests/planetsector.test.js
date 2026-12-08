@@ -9,14 +9,15 @@ import { advanceRun, createRun, foldLeg, routeCards, sectorOptions } from '../sr
 import { DT, controls } from './simkit.js';
 
 const SECTOR = 3;
-/** The first run seed whose route can go to a planet sector 3, and that sector's card. */
-const { SEED, CARD } = (() => {
+/** The first run seed whose route can go to a planet sector 3 with (or without) a boss, and that sector's card. */
+const planetCard = (boss) => {
   for (let seed = 1; seed < 1000; seed++) {
-    const card = routeCards({ ...createRun(seed), sector: SECTOR - 1 }).find((c) => c.planet);
+    const card = routeCards({ ...createRun(seed), sector: SECTOR - 1 }).find((c) => c.planet && Boolean(c.boss) === boss);
     if (card) return { SEED: seed, CARD: card };
   }
-  throw new Error('no planet card for sector 3 in 1000 seeds');
-})();
+  throw new Error('no such planet card for sector 3 in 1000 seeds');
+};
+const { SEED, CARD } = planetCard(true);
 
 const build = (run) => {
   const sim = createSim(sectorOptions(run));
@@ -73,13 +74,16 @@ function throughGate(sim) {
   return fly(sim, { seconds: 2, fight: false, done: has('warp'), each: () => f.velocity.copy(normal).multiplyScalar(60) });
 }
 
-/** The space leg: its wave cleared by the player, then the dive; the run going down, and the leg's kills. */
+/** The space leg: its waves cleared by the player (or none, straight down), then the dive; the run going down, and the leg's kills. */
 function spaceLeg(run) {
   const sim = build(run);
-  assert.equal(sim.phase, 'arrive');
-  fly(sim, { done: () => sim.phase === 'descend', hold: new Vector3() });
-  assert.equal(sim.phase, 'descend', 'the wave never cleared');
-  assert.ok(sim.kills > 0 && sim.score > 0, 'the wave scored nothing');
+  assert.equal(sim.waveTotal, run.spaceWaves ?? 1);
+  if (sim.waveTotal > 0) {
+    assert.equal(sim.phase, 'arrive');
+    fly(sim, { seconds: 90 * sim.waveTotal, done: () => sim.phase === 'descend', hold: new Vector3() });
+    assert.equal(sim.phase, 'descend', 'the waves never cleared');
+    assert.ok(sim.kills > 0 && sim.score > 0, 'the waves scored nothing');
+  } else assert.equal(sim.phase, 'descend', 'straight down: the descent open from the start');
   sim.player.dmg.hull = 70;
   const entries = dive(sim).filter((e) => e.type === 'atmosphere');
   assert.deepEqual(entries.map((e) => e.entering), [true]);
@@ -104,9 +108,9 @@ function orbitLeg(run, hull) {
   return { sim, next: advanceRun(run, sim, routeCards(run)[0]) };
 }
 
-/** The run arriving in sector 3 by its planet card. */
-const arriving = () => ({
-  ...createRun(SEED), sector: SECTOR, planet: true, sectorSeed: CARD.sectorSeed, boss: CARD.boss, route: [CARD.index],
+/** The run arriving in sector 3 by its planet card (one space wave unless `spaceWaves` says otherwise). */
+const arriving = ({ seed = SEED, card = CARD, spaceWaves = 1 } = {}) => ({
+  ...createRun(seed), sector: SECTOR, planet: true, sectorSeed: card.sectorSeed, boss: card.boss, route: [card.index], spaceWaves,
 });
 
 test('a planet sector flown leg by leg: every leg scores into the run, the hull crosses each leg unrepaired, and the sector counts as cleared', () => {
@@ -154,5 +158,42 @@ test('leaving the surface with its targets standing still brings the boss, keeps
   run = foldLeg(run, surface, 'orbit');
   const { sim: orbit, next } = orbitLeg(run, surface.player.dmg.hull);
   assert.ok(orbit.score > run.score, 'the boss paid nothing');
+  assert.equal(next.sectorsCleared, 1);
+});
+
+// The boss odds design, §4 (PR 2): a boss-less planet sector ends on its surface, its gate over the ground.
+test('a boss-less planet sector flown leg by leg, two space waves then its surface: its last target down clears it and its gate warps the run on', () => {
+  const { SEED: seed, CARD: card } = planetCard(false);
+  let run = arriving({ seed, card, spaceWaves: 2 });
+  const space = spaceLeg(run);
+  run = space.run;
+  const surface = build(run);
+  assert.ok(surface.terrain && surface.endsOnSurface);
+  const events = fly(surface, { done: () => surface.gate !== null, hold: surface.startPoint.clone() });
+  const done = events.find((e) => e.type === 'objectiveDone'), clear = events.find((e) => e.type === 'sectorClear');
+  assert.ok(done && clear, 'the surface never cleared');
+  assert.equal(done.bonus, SURFACE_BONUS * SECTOR);
+  assert.equal(clear.boss, 0);
+  assert.ok(!events.some((e) => e.type === 'atmosphere' || e.type === 'bossWarning'), 'no climb, no boss');
+  assert.ok(surface.cleared);
+  assert.ok(has('warp')(throughGate(surface)), 'never warped');
+  const next = advanceRun(run, surface, routeCards(run)[0]);
+  assert.equal(next.sectorsCleared, 1);
+  assert.equal(next.kills, space.sim.kills + surface.kills, 'kills miscounted across the legs');
+  assert.equal(next.score, surface.score);
+  assert.equal(next.sector, SECTOR + 1);
+  assert.equal(next.planet, false, 'two planet sectors in a row');
+});
+
+test('straight down from orbit: no space waves, the dive at once, then the surface and (with a boss) the climb and the orbit boss', () => {
+  let run = arriving({ spaceWaves: 0 });
+  const space = spaceLeg(run);
+  assert.equal(space.sim.kills, 0);
+  run = space.run;
+  const surface = build(run);
+  assert.ok(surface.terrain && !surface.endsOnSurface);
+  assert.deepEqual(climbOut(surface).filter((e) => e.type === 'atmosphere').map((e) => e.entering), [false]);
+  run = foldLeg(run, surface, 'orbit');
+  const { next } = orbitLeg(run, surface.player.dmg.hull);
   assert.equal(next.sectorsCleared, 1);
 });

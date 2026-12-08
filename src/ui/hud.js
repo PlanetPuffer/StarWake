@@ -652,12 +652,15 @@ export function placeLabel(sim) {
 }
 
 /**
- * The message a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface, and
- * a boss-less sector (the boss odds design, §5) that it has no boss. A
+ * The message a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface (its
+ * waves first, or straight down), and a boss-less sector (the boss odds design, §5) that it has no boss: a boss-less
+ * planet sector's surface that the sector ends there. A
  * twist's note (twistNote) is its second line, so it is read before the first wave starts and says itself.
  */
 export function arrivalText(sim) {
-  const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}${sim.finale ? ' · NO BOSS' : ''}`;
+  const n = sim.waveTotal, how = n === 0 ? 'DESCEND' : n === 1 ? 'CLEAR THE WAVE, THEN DESCEND' : `CLEAR ${n} WAVES, THEN DESCEND`;
+  const boss = sim.finale || sim.endsOnSurface ? ` · NO BOSS${sim.terrain && sim.endsOnSurface ? ' · THE SECTOR ENDS HERE' : ''}` : '';
+  const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? `PLANET SECTOR · ${how}` : placeLabel(sim)}${boss}`;
   return [line, squadronNote(sim), escortNote(sim), defendNote(sim), interceptNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
 }
 
@@ -948,11 +951,12 @@ export const RAID_TEXT = 'ROGUE RAID · A BOUNTY ON EVERY ROGUE';
 /** The warning as a Reaver jumps in with a raid (a reaverArrive event): what it does, and its bounty. */
 export const reaverText = (ev) => `REAVER · STRIPPING WRECKS · BOUNTY ${ev.credits}`;
 
-/** The descent planet's label until its wave is down. */
-export const DESCENT_SHUT = 'OPENS AFTER THE WAVE';
+/** The descent planet's label until the `total` waves of the space leg are down. */
+export const descentShut = (total) => (total > 1 ? 'OPENS AFTER THE WAVES' : 'OPENS AFTER THE WAVE');
 
 /**
- * The descent planet's marker on a planet sector's space leg: shut from arrival until the wave is down, then open;
+ * The descent planet's marker on a planet sector's space leg: shut from arrival until the waves are down (open from
+ * the start straight down), then open;
  * null on any other sector or leg, and once the ship is destroyed.
  */
 export function descentMark(sim) {
@@ -969,7 +973,8 @@ export function runLabel(sim) {
  * sector's last says it is the final wave), and on a planet
  * sector's space leg says the descent follows; on a surface it is the height over the ground (or water) below. On a
  * planet sector's surface leg it says to climb once the targets are down, and warns near the ceiling while they stand
- * that climbing leaves anyway.
+ * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
+ * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
 export function phaseLabel(sim) {
   switch (sim.phase) {
@@ -1003,7 +1008,9 @@ export function phaseLabel(sim) {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
       const alt = `ALT ${Math.round(y - sim.terrain.surfaceAt(x, z))}`;
-      if (sim.stage === 'surface') {
+      if (sim.stage === 'surface' && sim.endsOnSurface) {
+        if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
+      } else if (sim.stage === 'surface') {
         if (!o || o.done) return `CLIMB TO ORBIT · ${alt}`;
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';
       }
@@ -1022,7 +1029,8 @@ export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' 
  * (and whether you finished it, for the bonus), or its escort won (with how many through) or lost, and what it paid;
  * an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost); a defend's held
  * (with what of the station stands, when not all) or lost, and its deduction likewise; an intercept's courier down or
- * escaped, and its deduction.
+ * escaped, and its deduction; a boss-less sector's final wave, or a boss-less planet sector's surface (its targets'
+ * `surface` bonus in the sum, as the clear's line replaces theirs).
  */
 export function clearText(ev) {
   if (ev.objective?.kind === 'intercept') {
@@ -1043,8 +1051,9 @@ export function clearText(ev) {
   }
   if (ev.battle === 'lost') return `${CAPITAL_NAMES[ev.role]} CRIPPLED · HALF CLEAR BONUS · +${scoreText(ev.bonus + ev.boss)}`; // your capital fallen: a sector not cleared
   const what = ev.battle === 'won' ? `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`
-    : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : ev.role ? `${BOSS_NAMES[ev.role]} DOWN` : 'FINAL WAVE DOWN'; // no role: a boss-less sector's final wave
-  return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
+    : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : ev.role ? `${BOSS_NAMES[ev.role]} DOWN`
+      : ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave, or a boss-less planet sector's surface
+  return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss + (ev.surface ?? 0))}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
 
 /**
@@ -1787,7 +1796,7 @@ export function createHud(root) {
       planetArrow.classList.toggle('shut', mark?.open === false);
       if (planetSeen) {
         planetMark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
-        planetLabel.textContent = mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : DESCENT_SHUT;
+        planetLabel.textContent = mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal);
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
       // Each standing objective target: a marker with its distance while it is in view, an edge arrow while it is not.

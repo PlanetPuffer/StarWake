@@ -823,12 +823,18 @@ export function createSim({
     : null;
   const courierRoute = interception ? clearRoute(interception.heading, COURIER_ROUTE) : null;
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
-  // elite (see run.js planWaves `finale`), and clears on it. A planet sector (PR 1) always has its boss.
+  // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
+  // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
   const finale = Boolean(sector) && !sector.boss && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const endsOnSurface = sector?.planet === true && !sector.boss;
+  // A planet sector's space waves before its descent (its card's flow, see run.js planetFlow; one where none is
+  // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
+  const spaceWaves = sector?.planet === true ? sector.spaceWaves ?? 1 : null;
+  const straightDown = (stage ?? 'space') === 'space' && !terrain && spaceWaves === 0;
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception
     ? planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
       finale,
-      planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+      spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
       reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
     })
@@ -950,8 +956,9 @@ export function createSim({
     stage, // the leg of a planet sector (space, surface, orbit), or null
     twist, // the sector's twist in play (see twists.js), or null
     finale, // a boss-less ordinary sector: its last wave is its finale, and clears it (see createSim); read only
+    endsOnSurface, // a boss-less planet sector, every leg of it: its surface ends it (see clearSurface); read only
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
-    phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : sector ? 'arrive' : 'free',
+    phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : straightDown ? 'descend' : sector ? 'arrive' : 'free',
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
     waveIndex: 0,
     waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : interception ? interception.attacks.length : waves.length,
@@ -1517,6 +1524,7 @@ export function createSim({
   if (terrain && !bare) placeProps();
   placeHostile();
   if (stage === 'orbit') enterOrbit();
+  else if (straightDown) openStraightDown();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
   const homeDesign = stage === null && !terrain ? capitalOf(mix) : null; // your side's capital: never a planet's leg
@@ -1537,11 +1545,46 @@ export function createSim({
   }
 
   /**
-   * The orbit leg: the player just outside the planet's atmosphere on the arena's side, climbing away; the boss
-   * warned. The start is the first spot of ORBIT_TILTS clear of rocks and hulks by CLEAR_RADIUS and inside the arena
-   * (straight out always is), else the clearest of them.
+   * The orbit leg: the player just outside the planet's atmosphere on the arena's side (see orbitSpot), climbing away;
+   * the boss warned.
    */
   function enterOrbit() {
+    const { p, dir } = orbitSpot();
+    setFlying(p, dir);
+    emit({ type: 'bossWarning', role: sector.boss });
+  }
+
+  /**
+   * A planet sector straight down from orbit (no space waves, the boss odds design §4): the player at the orbit leg's
+   * spot (see orbitSpot), facing along the planet's limb (level, and toward the arena's middle rather than away), so
+   * the planet fills one side and a turn takes you down; the descent is open from the start (`descend`). Facing it
+   * outright would dive in before the arrival is read; facing away, as the orbit leg does after a climb, would put it
+   * behind you (the builder's ruling).
+   */
+  function openStraightDown() {
+    const { p, dir } = orbitSpot();
+    const along = new Vector3().crossVectors(dir, UP);
+    if (along.lengthSq() < 1e-6) along.set(1, 0, 0).addScaledVector(dir, -dir.x); // straight over or under the planet
+    along.normalize();
+    if (along.dot(p) > 0) along.negate(); // toward the arena's middle
+    setFlying(p, along);
+  }
+
+  /** The player at `p`, heading along `dir` at the speed its throttle holds. */
+  function setFlying(p, dir) {
+    const f = player.flight;
+    f.position.copy(p);
+    lookRotation(f.position, _v.copy(f.position).add(dir), f.quaternion);
+    f.velocity.copy(dir).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * f.throttle);
+  }
+
+  /**
+   * Where a planet sector's orbit begins (the orbit leg, and a straight-down opening): just outside the descent
+   * planet's atmosphere on the arena's side, `{ p, dir }` with `dir` out from the planet. The spot is the first of
+   * ORBIT_TILTS clear of rocks and hulks by CLEAR_RADIUS and inside the arena (straight out always is), else the
+   * clearest of them.
+   */
+  function orbitSpot() {
     const planet = plan.planets[plan.descent], center = new Vector3(...planet.pos);
     const out = center.clone().negate().normalize();
     const side = new Vector3().crossVectors(out, Math.abs(out.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
@@ -1557,12 +1600,7 @@ export function createSim({
         if (room >= CLEAR_RADIUS) break search;
       }
     }
-    const f = player.flight;
-    f.position.copy(best.p);
-    out.copy(best.dir);
-    lookRotation(f.position, _v.copy(f.position).add(out), f.quaternion);
-    f.velocity.copy(out).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * f.throttle);
-    emit({ type: 'bossWarning', role: sector.boss });
+    return best;
   }
 
   /**
@@ -6962,7 +7000,7 @@ export function createSim({
 
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface'); // a surface leg is left by its ceiling
+    const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
     // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
     if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
@@ -7679,15 +7717,15 @@ export function createSim({
    * The sector is cleared, its boss of `role` down (null: a boss-less sector's final wave, or a fleet battle won) or its
    * objective settled: the sector-clear bonus, the flawless bonus when the hull took no damage, and `boss`, the boss
    * pay's clear share (see bosspay.js), the objective's bonus, or 0 with no boss; `objective`, an objective sector's
-   * result (see directEscort), or null.
+   * result (see directEscort), or null; `more`, what else the event says (a surface's clear: its `surface` bonus).
    */
-  function payClear(boss, role, objective = null) {
+  function payClear(boss, role, objective = null, more = null) {
     const n = sim.sector;
     const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
     sim.score += bonus + boss;
     sim.cleared = true;
     const won = battle ? { battle: battle.over, finished: battle.theirs.cap.finishedBy === 'player' } : { battle: null }; // a fleet battle won, finished by you or not
-    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, ...won, ...(objective ? { objective } : {}) });
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss, role, ...won, ...(objective ? { objective } : {}), ...more });
     if (!objective && !sim.enemies.some(flyingFoe)) callout('clear', sim.radio.pick(voices())); // the last of them down: an objective's end, a capital's or a battle's may leave some
   }
 
@@ -7738,7 +7776,8 @@ export function createSim({
   function direct(dt) {
     if (!player.alive) return;
     if (sim.phase === 'surface') {
-      if (stage === 'surface' && player.flight.position.y > terrain.ceiling) leaveLeg(false);
+      if (stage === 'surface' && endsOnSurface && (!sim.objective || sim.objective.done)) clearSurface();
+      else if (stage === 'surface' && !endsOnSurface && player.flight.position.y > terrain.ceiling) leaveLeg(false);
       else directSurface(dt);
       return;
     }
@@ -8149,6 +8188,17 @@ export function createSim({
     return _v.length() < planet.radius * ATMOSPHERE_SHELL && f.velocity.dot(_v) > 0;
   }
 
+  /**
+   * A boss-less planet sector's surface (the boss odds design, §4) is cleared, its last ground target down after the
+   * surface bonus, or none planned: the clear with no boss pay, the supply drop and a gate in the air over the ground
+   * (see findGateSpot), as a boss-less sector's final wave clears (see clearWave). There is no orbit to climb to.
+   */
+  function clearSurface() {
+    payClear(0, null, null, { surface: sim.objective ? SURFACE_BONUS * sim.sector : 0 }); // the bonus said again: the clear's line replaces the targets' (see targetDown)
+    deliver(supplyKind(), 'boss');
+    openGate();
+  }
+
   /** This leg of a planet sector is over: down into the atmosphere (`entering`) or up out of it. */
   function leaveLeg(entering) {
     sim.phase = 'leaving';
@@ -8176,8 +8226,11 @@ export function createSim({
    * heat. It fits where this is 0 or more.
    */
   function gateRoom(p) {
-    let room = plan.arena - GATE_EDGE - p.length();
     const reach = GATE_RADIUS + GATE_CLEAR;
+    // On a surface: inside the square by GATE_EDGE, and its ring clear of the ground and under the ceiling by its margin.
+    let room = terrain
+      ? Math.min(SURFACE.half - GATE_EDGE - Math.max(Math.abs(p.x), Math.abs(p.z)), p.y - terrain.surfaceAt(p.x, p.z) - reach, terrain.ceiling - reach - p.y)
+      : plan.arena - GATE_EDGE - p.length();
     _near.length = 0;
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
@@ -8219,7 +8272,10 @@ export function createSim({
     }
     let nearest = null;
     for (let i = 0; i < GATE_TRIES; i++) {
-      randomUnit(rng, _c).multiplyScalar((plan.arena - GATE_EDGE) * Math.cbrt(rng.next())); // even over the zone's volume
+      if (terrain) { // over the square, from the ground to the ceiling
+        const x = rng.range(-1, 1) * (SURFACE.half - GATE_EDGE), z = rng.range(-1, 1) * (SURFACE.half - GATE_EDGE);
+        _c.set(x, rng.range(terrain.surfaceAt(x, z), terrain.ceiling), z);
+      } else randomUnit(rng, _c).multiplyScalar((plan.arena - GATE_EDGE) * Math.cbrt(rng.next())); // even over the zone's volume
       if (fits(_c) && (nearest === null || _c.distanceToSquared(f.position) < nearest.distanceToSquared(f.position))) {
         nearest = _c.clone();
       }

@@ -494,6 +494,26 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
 - [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
 
+## Planet flow (planet-flow)
+
+Checked in a browser by the builder (2026-12-07, port 5210, through `window.starwake`): a straight-down boss sector
+(arrival `SECTOR n · PLANET SECTOR · DESCEND`, the planet filling the side of the view, the dive), a two-wave
+boss-less sector (both waves, the dive, the ceiling turning the ship back, the last target down clearing it, the gate
+ring over an alien surface, the warp, the sector counted cleared), a one-wave boss sector (L down, the climb, the orbit
+boss) and L on a boss-less ordinary sector (its surface ends it). After the rebase on #227, `npm run shot -- planet-down`,
+`-- planet-waves` and `-- surface-gate` (new scenarios, `--sector 6 --seed 42`) gave the straight-down arrival, the
+3-wave arrival line and the gate ring over the ground with GATE OPEN. Not looked at:
+
+- [ ] The route screen over a few warps with a planet card: its planet line ends `· STRAIGHT DOWN` or
+      `· n WAVE(S), THEN DOWN`; a boss-less planet card's last line reads `NO BOSS · ENDS ON THE SURFACE` with its own
+      icon (a ring over a ridge). Does the icon read at a glance beside the boss diamond and the final-wave star?
+- [ ] A straight-down sector by hand (take a `STRAIGHT DOWN` card): you arrive beside the planet, not facing it; is the
+      turn down obvious, and does the squadron's wing come down with you?
+- [ ] A two- or three-wave planet sector: the descent marker reads `OPENS AFTER THE WAVES` until the last is down.
+- [ ] A boss-less planet surface by hand: climbing to the ceiling, the phase line warns `CEILING · IT TURNS YOU BACK`
+      and the ship is turned back down (`LEAVING THE SECTOR — TURNING BACK`); once the last target falls, the clear, the
+      supply drop and the gate in the air ahead, under the fog; is it easy to find in thick fog (the gate marker)?
+
 ## Boss arrival spot
 
 - [ ] A boss reached in a run (the sector's boss timer; the Shift+9 etc. debug keys still place one 350 dead ahead on purpose) arrives in view but off your cursor, to a different side each
