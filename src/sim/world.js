@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { RAIDER_FINISH, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { RAIDER_FINISH, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -21,9 +21,11 @@ import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from '
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, livingGround, planSites, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, structureSpheres } from '../gen/sites.js';
+import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
+import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { spheresOf } from '../gen/formations.js';
-import { planDistricts } from '../gen/districts.js';
+import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
 import { gravityAt } from './gravity.js';
@@ -124,7 +126,7 @@ export const EVENT_TYPES = [
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
@@ -171,6 +173,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
+  truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
@@ -330,23 +333,6 @@ const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
-const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
-const PLAZA = 60;              // …and this far from a generator (which, with the dome's clearing, keeps them off its line too)…
-const ROOF_CLEAR = 12;         // …and this past a rooftop relay's roof, and LINE_CLEAR from its line along the street
-const LINE_CLEAR = 10;
-/**
- * What a city's district keeps clear of its buildings (and its landmark): its dome, its generator's plaza, and each
- * rooftop relay's roof (the relay's stand stands there instead) and its line, from the roof's edge to the dome.
- */
-const districtClear = (d) => [
-  { x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA },
-  ...d.relays.flatMap((relay) => {
-    const to = { x: d.x + (relay.edge.x - d.x) * (d.dome / Math.hypot(relay.edge.x - d.x, relay.edge.z - d.z)), z: d.z + (relay.edge.z - d.z) * (d.dome / Math.hypot(relay.edge.x - d.x, relay.edge.z - d.z)) };
-    const n = Math.max(1, Math.ceil(Math.hypot(to.x - relay.edge.x, to.z - relay.edge.z) / LINE_CLEAR));
-    return [{ x: relay.x, z: relay.z, r: relay.stand.reach + ROOF_CLEAR },
-      ...Array.from({ length: n + 1 }, (_, i) => ({ x: relay.edge.x + ((to.x - relay.edge.x) * i) / n, z: relay.edge.z + ((to.z - relay.edge.z) * i) / n, r: LINE_CLEAR }))];
-  }),
-];
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
@@ -485,6 +471,7 @@ const LAVA_DPS = 60;           // touching lava burns this per second on top
 const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
 const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
 const GROUND_SINK = 0.4;       // a ground target's base sits this far into the ground, so a slope shows no gap under it
+const _pose = { x: 0, z: 0, y: 0, dx: 0, dz: 1, nx: 0, ny: 1, nz: 0 }, _poseFwd = new Vector3(), _poseRight = new Vector3(), _poseBack = new Vector3(), _poseBasis = new Matrix4(); // a convoy's (see poseConvoy)
 /** A surface's required ground target is hit out to this share of its drawn radius, a little past its look (see spawnGround). */
 export const TARGET_HIT = 1.15;
 const STAND_SINK = 1;          // a district's stand's foot sits this far under the levelled ground, as a building's does
@@ -658,20 +645,26 @@ export function createSim({
   const groundRng = surface && sector ? createRng(seed).fork('ground') : null;
   const ground = groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
-  // A city in a run has districts (see gen/districts.js) in place of sites.
-  const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : [];
-  const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } }) : [];
-  const pads = [...sites.flatMap((s) => s.pads), ...districts.flatMap((d) => [d.pad, d.generator.pad, ...d.relays.map((relay) => relay.pad)])];
+  // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
+  // gen/convoys.js), its vehicles in place of some of its fixed targets, its road between two of them.
+  const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
+  const districts = city?.districts ?? [];
+  const open = ground && !districts.length ? planConvoySites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } }) : null;
+  const sites = open?.sites ?? [];
+  const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
+  const pads = [
+    ...sites.flatMap((s) => s.pads), ...districts.flatMap((d) => [d.pad, d.generator.pad, ...d.relays.map((relay) => relay.pad)]), ...(convoyPlan?.pads ?? []),
+  ];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = surface ? createTerrain(surfacePlan, pads) : null;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare ? planLandmark(levelled, seed, {
-    start: { x: 0, z: 0 }, sites, clear: districts.flatMap(districtClear),
+    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(convoyPlan?.clear ?? [])],
   }) : null;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
   const ruins = levelled && !bare && surfacePlan.overlay?.kind === 'ruins'
-    ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark })
+    ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark, clear: convoyPlan?.clear ?? [] })
     : null;
   const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
   // A twist plays out in space, never in a fleet battle nor an objective sector (whose card never has one, see
@@ -991,6 +984,7 @@ export function createSim({
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
@@ -1219,17 +1213,17 @@ export function createSim({
      * from its look, held there; with `objective` (the default) the surface's objective counts it. `required`, as a
      * surface's plan stands its required targets, it stands TARGET_GROW its role's size (a city's share in a city) and
      * is hit out to TARGET_HIT of what is drawn (its radius, which every hit test reads, past its plan's). On a `floor`
-     * (a district's stand's top) it stands upright at that height. Ground targets do not count toward MAX_ENEMIES.
-     * Null off a surface.
+     * (a district's stand's top) it stands upright at that height. `paint`, its palette in place of its look's (a
+     * convoy's, see placeConvoy). Ground targets do not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, floor = null } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, floor = null, paint = null } = {}) {
       if (!terrain) return null;
       const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
         .multiply(new Quaternion().setFromUnitVectors(UP, up));
       const grow = required ? TARGET_GROW[terrain.plan.biome === 'city' ? 'city' : 'ground'] : 1;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
-      const e = addEnemy(role, at, heading, look, { fenced: true, grow }); // a ground site fights only you
+      const e = addEnemy(role, at, heading, look, { fenced: true, grow, paint }); // a ground site fights only you
       if (required) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
@@ -1671,6 +1665,7 @@ export function createSim({
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
     targets.push(...placeDistricts(r));
     placeStructures();
+    if (convoyPlan) targets.push(...placeConvoy(convoyPlan));
     const spots = groundSpots(r, ground.mimics);
     for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });
     for (const [x, z] of spots) {
@@ -1679,7 +1674,7 @@ export function createSim({
       m.flight.position.y += m.radius * MIMIC_BURIED;
       m.flight.velocity.set(0, 0, 0);
     }
-    sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
+    sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false, escaped: 0, bonus: 0, deduction: 0 } : null;
     const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null, ship.side).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
@@ -1740,6 +1735,96 @@ export function createSim({
       sim.domes.push({ ...createDome(new Vector3(d.x, d.pad.level, d.z), d.dome, sources, sim.difficulty.hull), targets: [target.id] });
     }
     return required;
+  }
+
+  /**
+   * A surface's convoy (see gen/convoys.js; the ground sites design, §3): its vehicles, required targets, lined up on
+   * its road from its start (the last at it), and a flak gun (its biome's) riding the last, optional; its shelter solid
+   * where it stands, and its road and shelter kept clear of the props and mimics. Its own stream draws their looks, so
+   * nothing else is drawn differently for it. Returns the vehicles.
+   */
+  function placeConvoy(plan) {
+    sim.clearings.push(...plan.clear);
+    const spec = CONVOYS[plan.kind], looks = createRng(seed).fork('convoy looks'), [at] = plan.points;
+    // One paint for the column and its gun (see palettes.js convoyPaint); a brood keeps its flesh.
+    const paint = plan.kind === 'brood' ? null : convoyPaint(createRng(seed).fork('convoy paint'), raiders);
+    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint && { ...paint } }));
+    const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: paint && { ...paint } });
+    sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
+    for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
+    poseConvoy();
+    return ships;
+  }
+
+  /**
+   * The convoy driven a step (see sim/convoys.js): a vehicle down is off its road, one reaching its shelter escapes
+   * (see escape); the gun falls with its vehicle, or goes into the shelter with it; then each is posed on the road.
+   */
+  function driveConvoy(dt) {
+    const { drive, ships, gun } = sim.convoy;
+    for (let k = 0; k < ships.length; k++) if (!ships[k].alive) drive.vehicles[k].out = true;
+    stepConvoy(drive, dt);
+    for (let k = 0; k < ships.length; k++) if (drive.vehicles[k].escaped && ships[k].alive) escape(ships[k]);
+    const carrier = ships[ships.length - 1];
+    if (gun.alive && !carrier.alive) {
+      if (carrier.escaped) {
+        gun.alive = false;
+        emit({ type: 'despawn', id: gun.id });
+      } else destroy(gun, null); // it falls with its vehicle, unscored
+    }
+    poseConvoy();
+  }
+
+  /**
+   * Each vehicle of the convoy still on its road where its drive has it: on the road there, upright on its slope (the
+   * mean of the ground's normals under its front and back, straight up on a bridge's deck; see sim/convoys.js poseAt);
+   * nose along the road, moving at its speed; the gun on its carrier's deck, turned and moving with it.
+   */
+  function poseConvoy() {
+    const { drive, ships, gun } = sim.convoy;
+    for (let k = 0; k < ships.length; k++) {
+      const e = ships[k], v = drive.vehicles[k];
+      if (!e.alive) continue;
+      const reach = e.plan.radius * 0.6;
+      poseAt(drive, Math.min(drive.length, v.s + reach), _pose);
+      e.up.set(_pose.nx, _pose.ny, _pose.nz);
+      poseAt(drive, Math.max(0, v.s - reach), _pose);
+      e.up.x += _pose.nx; e.up.y += _pose.ny; e.up.z += _pose.nz;
+      e.up.normalize();
+      poseAt(drive, v.s, _pose);
+      _poseFwd.set(_pose.dx, 0, _pose.dz);
+      _poseFwd.addScaledVector(e.up, -_poseFwd.dot(e.up)).normalize();
+      _poseRight.crossVectors(_poseFwd, e.up);
+      _poseBack.copy(_poseFwd).negate();
+      e.flight.quaternion.setFromRotationMatrix(_poseBasis.makeBasis(_poseRight, e.up, _poseBack));
+      e.flight.position.set(_pose.x, _pose.y, _pose.z).addScaledVector(e.up, e.plan.foot - GROUND_SINK);
+      e.flight.velocity.copy(_poseFwd).multiplyScalar(v.v);
+    }
+    const carrier = ships[ships.length - 1];
+    if (!gun.alive || !carrier.alive) return;
+    gun.up.copy(carrier.up);
+    gun.flight.quaternion.copy(carrier.flight.quaternion);
+    gun.flight.position.copy(carrier.flight.position).addScaledVector(carrier.up, carrier.plan.deck + gun.plan.foot - GROUND_SINK);
+    gun.flight.velocity.copy(carrier.flight.velocity);
+  }
+
+  /**
+   * A convoy's vehicle reaches its shelter: it is safe, gone from the field, and paying nothing, the objective one
+   * target fewer (finished only by the targets left, see objectiveDone), its share of the surface bonus forfeit (`cost`)
+   * and the sector no longer flawless (the owner, 2026-12-08: "Escape cost more"). The first is said as the convoy's.
+   */
+  function escape(ship) {
+    ship.alive = false;
+    ship.escaped = true;
+    emit({ type: 'despawn', id: ship.id });
+    const o = sim.objective;
+    o.left--;
+    o.escaped++;
+    sim.flawless = false;
+    const cost = escapedShare(o.escaped) - escapedShare(o.escaped - 1); // so the costs said add up to what is taken
+    emit({ type: 'vehicleEscaped', role: ship.role, kind: sim.convoy.plan.kind, first: !sim.convoy.said, left: o.left, total: o.total, cost, pos: ship.flight.position.clone() });
+    sim.convoy.said = true;
+    if (o.left === 0) objectiveDone();
   }
 
   /** The sites' pieces as structures, each on its pad, its spheres solid in the obstacle grid (built by placeProps). */
@@ -4101,17 +4186,29 @@ export function createSim({
 
   /**
    * A ground target is down, by whatever destroyed it: one fewer left, and with the last the objective is done and
-   * pays SURFACE_BONUS × the sector.
+   * pays its bonus (see objectiveDone).
    */
   function targetDown(ship) {
     const o = sim.objective;
     o.left--;
     emit({ type: 'targetDown', role: ship.role, left: o.left, total: o.total, pos: ship.flight.position.clone() });
-    if (o.left > 0) return;
+    if (o.left === 0) objectiveDone();
+  }
+
+  /** What `n` escaped vehicles take off the surface bonus: their share of its targets at the start, rounded. */
+  const escapedShare = (n) => Math.round((SURFACE_BONUS * sim.sector * n) / sim.objective.total);
+
+  /**
+   * The surface's last target is down or escaped (see escape): the objective is done, and pays SURFACE_BONUS × the
+   * sector less the share its escaped vehicles took (`deduction`: escaped ÷ its targets at the start, rounded).
+   */
+  function objectiveDone() {
+    const o = sim.objective;
     o.done = true;
-    const bonus = SURFACE_BONUS * sim.sector;
-    sim.score += bonus;
-    emit({ type: 'objectiveDone', bonus });
+    o.deduction = escapedShare(o.escaped);
+    o.bonus = SURFACE_BONUS * sim.sector - o.deduction;
+    sim.score += o.bonus;
+    emit({ type: 'objectiveDone', bonus: o.bonus, deduction: o.deduction });
   }
 
   /**
@@ -8259,7 +8356,7 @@ export function createSim({
    * (see findGateSpot), as a boss-less sector's final wave clears (see clearWave). There is no orbit to climb to.
    */
   function clearSurface() {
-    payClear(0, null, null, { surface: sim.objective ? SURFACE_BONUS * sim.sector : 0 }); // the bonus said again: the clear's line replaces the targets' (see targetDown)
+    payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
     deliver(supplyKind(), 'boss');
     openGate();
   }
@@ -9123,6 +9220,7 @@ export function createSim({
       keepInside(w, dt);
     });
     stepFreighters(dt);
+    if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);

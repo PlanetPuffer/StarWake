@@ -143,7 +143,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Ground sites PR 1: readable targets | merged #221 |
 | Ground sites PR 2: traceable and breakable shields | merged #223 |
 | Ground sites PR 3: the six layouts | merged #230 |
-| Ground sites PR 4: moving targets | next |
+| Ground sites PR 4: moving targets (convoys, trains, the migrating brood) | built in PR #237 (open for review) |
 
 ### Small builds, tooling and fixes
 
@@ -211,7 +211,8 @@ focus (the owner may reorder them):
   tuning build on Opus (it moves `tests/squadbands.js`); no band is loosened.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
-   not yet). Keep every required target killable: a boss-less planet sector now ends only when its targets are down.
+   not yet). Built in PR #237 (open for review); every vehicle pinned killable as it drives, and one
+   not shot reaches its shelter and leaves the objective.
 2. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
    spaceport), new shapes (needle spires, twin towers with skybridges, stepped towers, an elevated rail the city train
@@ -249,7 +250,12 @@ focus (the owner may reorder them):
 New from the 2026-12-08 builds (none blocks the queue):
 
 - **Boss-less planet surfaces have no way out but their targets** (#228; `docs/backlog.md`). Every required target is
-  tested killable (#230), so nothing traps you today. Add a valve (a gate after a long while), or keep it?
+  tested killable (#230), and the convoys' moving ones too (ground sites PR 4: a vehicle not shot escapes and leaves the
+  objective), so nothing traps you today. Add a valve (a gate after a long while), or keep it?
+- **Convoys as built** (ground sites PR 4, the spec's Built: PR 4). Decided 2026-12-08: rocky's rarer convoys (one
+  surface in nine) accepted; an escape costs its share of the surface bonus and the flawless bonus ("Escape cost
+  more"; the share is a ruling, the spec lists it); the vehicles painted in dark colours. Still open: a pilot with
+  perfect aim lets none escape (it pressures a held-up pilot). Raise the pressure?
 - **Two planet-flow rulings to confirm** (#228, the spec's Built section): a card whose twist is fought in space never
   goes straight down; straight down starts you facing along the planet's limb, not at it.
 - **Needle-gun elites against still targets** (#229 review; `docs/backlog.md`): an elite's darts land about ×2.5

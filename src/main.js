@@ -36,7 +36,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, BAY_CLEARED_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, BAY_CLEARED_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escapedText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { LINE_DRAIN } from './sim/domes.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -400,6 +400,7 @@ function route(ev) {
       break;
     case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
     case 'targetDown': if (ev.left > 0) hud.message(targetDownText(ev.left), DOME_NOTE_DELAY); break;
+    case 'vehicleEscaped': if (ev.left > 0) hud.message(escapedText(ev), 2.5); break; // the last one's cost is said in the objective's line
     case 'domeHit':
       audio.hit(true, falloff(ev.pos) * 0.5);
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
@@ -422,7 +423,7 @@ function route(ev) {
       if (ev.guarding) after(DOME_NOTE_DELAY - LINE_DRAIN, () => hud.message(DOME_DOWN_TEXT, 2.5)); // as its generator's target-down message ends: its line drained meanwhile
       break;
     case 'objectiveDone':
-      hud.message(objectiveText(ev.bonus), 3);
+      hud.message(objectiveText(ev.bonus, ev.deduction), 3);
       audio.gateChime();
       break;
     case 'descent': hud.message('DESCEND · DESTROY THE GROUND TARGETS', 3); break;

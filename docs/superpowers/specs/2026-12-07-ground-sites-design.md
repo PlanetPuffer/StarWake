@@ -126,6 +126,12 @@ Semver: minor each.
 - Targets 1.5–2× bigger with a hit area 1.15× their look.
 - Which biomes get which layouts.
 - Convoys from sector 5, about one surface in three; escaped vehicles pay nothing.
+- Convoys as built (see Built: PR 4): a rocky world finds a road for only about a third of its rolls (one surface in
+  nine), an ocean none *(Owner, 2026-12-08: accepted as it is)*; no perfect pilot lets one escape (it pressures a
+  held-up pilot); bridge decks are not solid.
+- **What an escape costs** *(Owner, 2026-12-08: "Escape cost more"; the amount is a ruling)*: each escaped vehicle
+  takes `1 ÷ the surface's required targets at the start` of its bonus (SURFACE_BONUS × the sector), rounded, so a
+  whole three-truck convoy on a six-target surface halves it; and a surface with any escape is not flawless.
 - The "SHIELDED · DESTROY ITS GENERATOR / OR BREAK IT WITH HEAVY FIRE" hint, once a run.
 - Breakable shields: a burst of 300 × the hull scaling, leaking 85 a second, down 10 s (see Built: PR 2).
 
@@ -406,3 +412,105 @@ PR #230, branch `site-layouts`. What was built, and every ruling:
   WebGL timed out on a surface): `docs/mockups/site-layouts/` (`base`, `canyon`, `spread`, `network`, `ridge-nest` (a
   desert ridge round a hive), `islands`, `alien-spread-nest`, `city-rooftop-relays`). The page's console was clean but
   for the tool's own blocked web fonts.
+
+## Built: PR 4, moving targets (§3)
+
+PR #237, branch `ground-sites-4`. What was built, and every ruling (no countdown objectives, as the owner said):
+
+- **Odds** (`gen/convoys.js` `convoyKind`). From sector 5 (the sector's place on the curve, as every surface number),
+  CONVOY_ODDS 1/3 of surfaces roll a convoy, from their own stream (`ground convoy`: the escort mission's is
+  `convoy`), never two. *Rulings:* an **ocean** has none (its sites stand on islands; no road joins them). Where the
+  roll comes up but **no road fits**, the surface keeps its fixed targets and has no convoy (the roll is not drawn
+  again). Measured at sector 9, seeds 1–60, the share of rolls that found a road: ice, desert, lava and city about
+  85–95%, the alien world about 70%, **rocky about one in three** (its mountains: the shelter's ground and road length
+  reject most tries; turning the shelter and longer roads did not help). So a rocky world has a convoy about one surface
+  in nine, the rest about one in four. The owner may want rocky's raised (see Calls for the owner).
+- **Kinds.** Trucks (rocky, ice, lava, and a desert half the time), a **train** (a desert half the time, every city's),
+  the alien world's **migrating brood** of crawling sacs. *Ruling:* the desert's rail lies on the same ground a track
+  does (grade 0.3): its dunes leave no gentler line (a 0.2 grade found none over 20 seeds).
+- **In place of fixed targets.** *Ruling:* the vehicles stand in for fixed required targets one for one, so the
+  objective's count is unchanged: on open ground a column of **3** (CONVOY_VEHICLES) in place of the last three roles
+  (the sites are planned with the rest, so on a convoy surface they stand differently: sites may move on any seed); in a
+  city a train of **2 cars** (CITY_CARS) in place of one district (its target and its generator), the districts planned
+  one fewer (`planDistricts`' new `count`, the first ones standing where they did).
+- **Paint** *(Owner, 2026-12-08: "They are dark, maybe add some other dark colors to it that isnt black or grey")*:
+  a column and its gun wear one paint (`palettes.js` `convoyPaint`, its own stream `convoy paint`), deep and dark but
+  clearly a colour (saturation at least 0.5, lightness 0.2–0.3), with a light trim and warm-white lamps: the holder
+  side's where it has one (the Compact's navy `#1d3a6e` with ivory, the Hegemony's oxblood `#5c1a20` with bronze),
+  else rust `#7a3417`, bottle green `#184e2a`, deep teal `#125560` or plum `#54184e`. A brood keeps its flesh (its
+  creature palettes, none near black). Materials are built once a vehicle as it spawns, as every ship's are (render/
+  ships.js `materialsFor`); nothing a frame.
+- **The vehicles** (roles `truck`, `railcar`, `crawler`; `sim/ai.js`, `gen/shipplan.js`): hull 180, no shield,
+  armoured (the crawler a creature), 300 points each, sized 7–8.5 (rail car 8–9) and grown as every required target
+  (1.6, 2 in a city), hit 1.15 times their look, a beacon on each. A truck is a hauler or a tanker; a rail car a box or
+  a tank car; a crawler long or humped. The world drives them (their AI holds). **The flak gun** (a spitter on the alien
+  world) rides the column's last vehicle on its `deck`: optional (not in the objective), paying as a flak gun when shot;
+  it falls with its vehicle unscored, and goes into the shelter with it.
+- **The road** (`openRoad`): an A* over a 40 grid inside 1800 each way, its nodes dry and 20 out of every site's
+  clearing, every point 40 out of every dome; a step climbing no more than the kind's grade (trucks 0.4, train 0.3,
+  brood 0.45) to its half step and on, costing more the steeper. It may start from any open node near the first site
+  (the nearer the cheaper) and runs straight 40 into its shelter's door by the second; 600–2000 long, smoothed
+  (Chaikin), points 5 apart. **Bridges** *(ruling)*: the grid crosses a canyon or crevasse on a straight bridge of 1–3
+  steps (level within the grade, the surface 15 or more under it, costing 8 times its length so the road keeps to the
+  ground where it can), and a narrower gap the grid missed (20 deep, up to 120 across) is bridged after; a road runs on
+  bridges for at most 40% of it, never doubles back within 40 of itself, and climbs no more than twice its grade over
+  any 20. Bridges may cross liquid (a lava channel). Ice roads cross many crevasses: about a third of an ice road is
+  bridges. *Ruling:* a deck is drawn but not solid (a ship flies through it; the piers too).
+- **A city's train** (`cityRail`): along the avenues' middles, 30 out of every district's clearing (40 from every
+  dome), turning corners on curves 16 back, a turn costing 200 of avenue, to a terminal 20 past its last crossing.
+  At street level: the city look's PR 1 lifts it onto its viaduct (`2026-12-07-city-look-design.md` §5).
+- **The shelter** *(ruling)*: a **hangar** (32 wide, 52 long, 20 high; a dark door in a yellow frame) on a pad levelled
+  under it, or on living ground a **burrow** (a mound with a dark mouth); solid (spheres in the obstacle grid). A
+  vehicle is in it, **escaped**, 14 past the door.
+- **The drive** (`sim/convoys.js`, pure): trucks 14 on the flat, the train 18, the brood 9; slower on a slope (top /
+  (1 + 2.5 × grade)) and a bend (no more than 3 sideways), braking at 4 ahead of either, picking up at 3, **never under
+  4**, so the lead always moves. Each keeps its gap behind the one ahead (trucks 12, crawlers 10); a train's cars are
+  coupled 3 apart, and a car whose car ahead is down drives on free. The road's heights and the ground's normals along
+  it are taken once, so a vehicle's pose looks at no ground in the frame. The column sets off as the surface starts.
+- **Escape** (`world.js` `escape`): the vehicle is gone (`despawn`), pays nothing, and the objective is one fewer.
+  *(Owner, 2026-12-08: "Escape cost more"; the amount is a ruling.)* Each escape also takes its share of the surface
+  bonus, `escaped ÷ the surface's required targets at the start` (the objective's `total`), deducted at the one place
+  the bonus is paid (`objectiveDone`: `deduction = round(SURFACE_BONUS × sector × escaped ÷ total)`, `bonus` the
+  rest, both kept on `sim.objective` and sent with `objectiveDone`); and the sector is no longer flawless (the flag
+  carries to the orbit leg). Sector 9, six targets: the bonus is 3,600, each escape costs 600, a whole three-truck
+  convoy 1,800 (half). Each escape's cost as said is the step in that rounded share, so the costs said add up to what
+  is taken (sector 7, six targets: 467, 466, 467 of 2,800). Said in the objective sectors' style: each escape "CONVOY ESCAPED · −600 BONUS" (the first;
+  "BROOD ESCAPED" on the alien world; "ANOTHER ESCAPED" after), unless it was the last target, whose cost the
+  objective's line says ("GROUND TARGETS DESTROYED · +1,800 · −1,800 ESCAPED"); a boss-less surface's clear line adds
+  it as the escort's lost freighters do ("GROUND TARGETS DOWN · SECTOR CLEAR · +3,000 · −600"). An escape as the last
+  target finishes the objective with its cost taken.
+- **Every required target killable.** A road never leaves the arena, runs only on dry ground or a bridge, keeps out of
+  every site and every dome, and a vehicle on it is under the open sky; it never stalls (MIN_SPEED), and one that is not
+  shot reaches its shelter and leaves the objective, so a boss-less surface always ends. Pinned: `tests/convoys.test.js`
+  plans every rolled surface of seeds 1–60 a biome (but the ocean) at sector 9 and checks every road (in the arena, dry
+  or bridged, out of every site clearing and dome, from by one site to by another, never meeting itself, at most 40%
+  bridges, a city's on its avenues) and that every layout that stood on those surfaces has a road by it; then drives
+  each road's convoy (every limit at least MIN_SPEED, the lead never stops, the gaps hold, no vehicle jumps, every one
+  in its shelter in time, the rest going on when one is down). `tests/convoysim.test.js` drops a bolt from over each
+  vehicle as it drives, five seconds apart, on three convoys a biome, and every one dies; and an escape pays nothing,
+  is said once, and the targets left finish the objective. `tests/sites.test.js`' killable pin covers convoy surfaces
+  among its seeds too.
+- **Placed with the rest.** The shelter's pad is levelled with the sites'; the landmark, ruins (`planRuins`' new
+  `clear`), props, hazards and mimics keep off the road and the shelter (`convoy.clear`); `districtClear` moved to
+  `gen/districts.js` to be shared.
+- **On screen** (`render/convoy.js`): two meshes built once: the road (a track and its ruts in a colour standing out
+  from each biome's ground; a rail's two rails; a glowing root-vein trail, unlit) and what stands (a rail's sleepers,
+  each bridge's deck and piers, the shelter).
+- **Determinism.** Streams `ground convoy`, `convoy road <kind>`, `convoy rail`, `convoy looks`; nothing else draws
+  differently for a convoy. A same-seed replay test pins it. Re-pinned: none (the pinned seeds have no convoy; checked).
+- **The harness.** `tests/curvekit.js` has no surface model, and a convoy counts as the targets it replaces, so no
+  band moved. `tests/tools/siteclear.mjs` now flies between targets at 80 (time passing, so a convoy drives on) and
+  measures convoys: on the first six convoy surfaces a biome (sectors 5 and 9), a pilot with perfect aim (pulse L3, the
+  fliers cleared) taking the nearest target each time lets **none** escape, nor one taking the convoy first; the
+  surface clears in a median 44–57 s (sector 5) and 51–101 s (sector 9, the city's the longest), and a convoy drives 600–2000 at 9–18. So the
+  convoy escapes only from a pilot held up for a minute or more (by fliers, the relay hunt, a dome): it is a pressure,
+  not a race a good pilot loses.
+- **Per-frame cost.** A step with a convoy driving against the same surface with it held still: within the noise
+  (0.22 against 0.20 ms on rocky, 0.13/0.11 desert, 0.12/0.13 city, 0.11/0.11 alien); nothing allocated in the step
+  (its poses on module scratch). The view adds two static meshes.
+- **Review** (a fresh Opus reviewer): fixed a train's rear car jumping forward 29 in a step when a middle car fell (now
+  uncoupled, a test that no vehicle jumps); the roll's stream sharing the escort's `convoy` label; a test claiming no
+  road point on liquid where bridges may cross it; a dead import; a crow-flies check before a road's search. Recorded
+  here: rocky's low road rate, the bonus on an escape. Deferred to the backlog: the planner's cost on a surface with no
+  road (up to about 0.4 s as the surface is made), and bridge decks planned on the ground before the pads level it.
+- Screenshots (`npm run shot -- convoy --gpu --seed 7`, the new scenario): `docs/mockups/ground-sites-4/` (`ground-*` a desert's trucks, `city-*` a city's train, `alien-*` a brood: each `column` from behind, `road` from over it, `shelter` its hangar or burrow). The seed's surfaces had no bridge in view; bridges are unseen in a shot.

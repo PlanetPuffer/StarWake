@@ -41,6 +41,8 @@ export const ROLE_RADIUS = {
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
+  // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
+  truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
   freighter: [9.5, 10.5], // the distress call's allied freighter
@@ -1357,6 +1359,73 @@ function eggsacDesign(r) {
 }
 
 export const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
+const ACROSS = [0, Math.PI / 2, 0]; // a cylinder laid across (a wheel's axle)
+
+/**
+ * An armoured truck (a convoy's, see gen/convoys.js): a cab over a chassis on three pairs of wheels, its load behind
+ * under armour plate (a box) or in a tank, a lit windscreen. Its `deck` is the top of its load, where a flak gun rides.
+ */
+function truckDesign(r) {
+  const tanker = r.chance(0.5);
+  const parts = [
+    part('chassis', 'box', [3, 0.6, 8.4], [0, 0.9, 0], { material: 'dark' }),
+    part('cab', 'chamfer', [2.9, 1.8, 2.2], [0, 2.1, -3], { taper: [0.85, 0.8] }),
+    part('screen', 'box', [2.2, 0.35, 0.05], [0, 2.5, -4.12], { material: 'glow' }),
+  ];
+  for (const z of [-2.8, 0.2, 2.8]) parts.push(part('wheel', 'cylinder', [1.5, 1.5, 0.6], [1.45, 0.75, z], { rot: ACROSS, mirror: true, material: 'dark' }));
+  if (tanker) {
+    parts.push(part('load', 'cylinder', [2.6, 2.6, 4.8], [0, 2.5, 1.4]));
+    for (const z of [0, 2.8]) parts.push(part('band', 'ring', [2.7, 2.7, 0.25], [0, 2.5, z], { material: 'accent' }));
+  } else {
+    parts.push(part('load', 'chamfer', [3.1, 1.6, 5.2], [0, 2, 1.3], { taper: [0.9, 0.9] }));
+    parts.push(part('band', 'box', [3.15, 0.25, 5], [0, 2.2, 1.3], { material: 'accent' }));
+  }
+  const foot = sink(parts, [], 1.2);
+  return { design: tanker ? 'tanker' : 'hauler', parts, engines: [], guns: [], foot, deck: (tanker ? 3.8 : 2.8) - foot };
+}
+
+/**
+ * A train's armoured rail car (a convoy's, see gen/convoys.js): a long body on two bogies, a ridge along its roof and
+ * couplers at its ends; a box car or a tank car. Its `deck` is its roof, where a flak gun rides.
+ */
+function railcarDesign(r) {
+  const tank = r.chance(0.4);
+  const parts = [];
+  for (const z of [-3.3, 3.3]) {
+    parts.push(part('bogie', 'box', [2.6, 0.7, 2.4], [0, 0.7, z], { material: 'dark' }));
+    for (const dz of [-0.7, 0.7]) parts.push(part('wheel', 'cylinder', [1, 1, 0.4], [1.1, 0.5, z + dz], { rot: ACROSS, mirror: true, material: 'dark' }));
+  }
+  for (const z of [-5.2, 5.2]) parts.push(part('coupler', 'box', [0.6, 0.4, 0.6], [0, 1, z], { material: 'dark' }));
+  if (tank) {
+    parts.push(part('body', 'cylinder', [2.9, 2.9, 9.4], [0, 2.5, 0]));
+    parts.push(part('walk', 'box', [1.2, 0.2, 9], [0, 4, 0], { material: 'dark' }));
+  } else {
+    parts.push(part('body', 'chamfer', [3, 2.6, 10], [0, 2.3, 0], { taper: [0.92, 0.9] }));
+    parts.push(part('ridge', 'box', [1.4, 0.4, 9], [0, 3.75, 0], { material: 'dark' }));
+  }
+  parts.push(part('band', 'box', [3.05, 0.3, 9.6], [0, 1.6, 0], { material: 'accent' }));
+  parts.push(part('lamp', 'box', [0.05, 0.3, 6], [1.53, 2.7, 0], { mirror: true, material: 'glow' }));
+  const foot = sink(parts, [], 1);
+  return { design: tank ? 'tank car' : 'box car', parts, engines: [], guns: [], foot, deck: 4.1 - foot };
+}
+
+/**
+ * A crawling sac (an alien world's convoy, its migrating brood: see gen/convoys.js): a long swollen sac and a hump on
+ * four pairs of jointed legs, lit from within along its back, a blunt head with a glowing eye. Its `deck` is its back.
+ */
+function crawlerDesign(r) {
+  const humped = r.chance(0.5);
+  const parts = [
+    part('hull', 'sphere', [3.4, 2.4, 7], [0, 1.7, 0.2]),
+    part('head', 'sphere', [1.8, 1.4, 1.8], [0, 1.4, -3.4]),
+    eye(0.5, [0, 1.6, -4.25]),
+  ];
+  if (humped) parts.push(part('hull', 'sphere', [2.6, 2, 3], [0, 2.6, 1.2]));
+  for (const z of [-2.2, -0.7, 0.8, 2.3]) parts.push(part('leg', 'box', [0.25, 1.4, 0.25], [1.7, 0.6, z], { rot: [0, 0, -0.5], mirror: true, material: 'accent' }));
+  for (const z of [-1.6, 0.2, 2]) parts.push(spot(0.5, [0, humped && z > 1 ? 3.5 : 2.85, z]));
+  const foot = sink(parts, [], 0.8);
+  return { design: humped ? 'humped' : 'long', parts, engines: [], guns: [], foot, deck: (humped ? 3.4 : 2.8) - foot };
+}
 
 /**
  * A missile battery: a squat housing on a ring, its launcher (three rails side by side, each with a glowing strip
@@ -2398,6 +2467,7 @@ const DESIGNS = {
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
+  truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
@@ -2416,7 +2486,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * faces, with whatever else the mount carries; see createMount); a Reaver's, `slots` (mounts it fills as it goes: its
  * plates, see the world's stepStrips); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
- * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); an Ironmaw's, `maw` (the point between its
+ * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its sac swells from); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
@@ -2435,7 +2505,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, maw, pivots } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2472,6 +2542,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(emitter && { emitter: scale3(emitter, s) }),
     ...(body && { body, nodes }),
     ...(foot !== undefined && { foot: foot * s }),
+    ...(deck !== undefined && { deck: deck * s }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
     ...(maw && { maw: scale3(maw, s) }),

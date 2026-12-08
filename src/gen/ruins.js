@@ -97,19 +97,19 @@ function centred(pieces) {
 
 /**
  * The ruins of a surface (`terrain`, levelled round its `sites`) for its ruins `overlay` (see planOverlay), `start`
- * its start ({ x, z }) and `landmark` its landmark or null:
+ * its start ({ x, z }), `landmark` its landmark or null and `clear` ([{ x, z, r }]) more it keeps clear of (a convoy's):
  * `{ x, z, radius, pieces, pads }`, `pads` ({ x, z, radius, rim, level }) for createTerrain, one under each group of
  * `pieces` (each a column or slab with its `y` and `spheres`, as formations.js makes them). Of the centres tried in the
  * ring round the start whose whole cluster keeps clear, the first whose ground holds at least RUINS' least pieces;
  * null when none does, and the surface has no ruins.
  */
-export function planRuins(terrain, overlay, { start, sites, landmark }) {
+export function planRuins(terrain, overlay, { start, sites, landmark, clear = [] }) {
   const r = createRng(overlay.layout), { radius } = overlay;
   const sea = terrain.plan.biome === 'ocean' ? terrain.plan.liquid.level : null;
   let best = null;
   for (let c = 0, laid = 0; c < CENTRES && laid < LAYOUTS; c++) {
     const a = r.range(0, Math.PI * 2), d = r.range(...RING), x = start.x + Math.cos(a) * d, z = start.z + Math.sin(a) * d;
-    if (Math.max(Math.abs(x), Math.abs(z)) + radius > EDGE || !clearOf({ x, z, r: radius }, start, sites, landmark)) continue;
+    if (Math.max(Math.abs(x), Math.abs(z)) + radius > EDGE || !clearOf({ x, z, r: radius }, start, sites, landmark, clear)) continue;
     if (sea === null ? terrain.liquidAt(x, z) : !inShallows(terrain.heightAt(x, z), sea)) continue; // a dry biome's on dry ground, an ocean's by a shore
     laid++;
     const ruins = layOut(terrain, r, { x, z, radius }, overlay, sea);
@@ -119,10 +119,10 @@ export function planRuins(terrain, overlay, { start, sites, landmark }) {
   return best && best.pieces.length >= RUINS.pieces[0] ? best : null;
 }
 
-/** Whether the circle `c` ({ x, z, r }) keeps clear of the start, every site and the landmark. */
-function clearOf(c, start, sites, landmark) {
+/** Whether the circle `c` ({ x, z, r }) keeps clear of the start, every site, the landmark and `clear` (a convoy's road and shelter). */
+function clearOf(c, start, sites, landmark, clear) {
   return Math.hypot(c.x - start.x, c.z - start.z) - c.r >= START_GAP
-    && sites.every((s) => s.clear.every((k) => Math.hypot(c.x - k.x, c.z - k.z) - c.r >= k.r + SITE_GAP))
+    && [...sites.flatMap((s) => s.clear), ...clear].every((k) => Math.hypot(c.x - k.x, c.z - k.z) - c.r >= k.r + SITE_GAP)
     && (!landmark || Math.hypot(c.x - landmark.x, c.z - landmark.z) - c.r >= landmark.reach + LANDMARK_GAP);
 }
 

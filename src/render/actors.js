@@ -32,6 +32,7 @@ import { ROCK_LOOKS } from './asteroids.js';
 import { surgeShare } from '../sim/wells.js';
 import { abilityLines, createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
+import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
 
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
@@ -264,6 +265,7 @@ export function createActors(sim, root) {
   group.name = 'actors';
   root.add(group);
   const sites = sim.terrain ? createSites(sim, group) : null;
+  const convoy = sim.terrain ? createConvoyView(sim, group) : null;
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const thrusters = createThrusters(group);
@@ -603,6 +605,7 @@ export function createActors(sim, root) {
       fins.dispose();
       turrets.dispose();
       sites?.dispose();
+      convoy?.dispose();
       domes?.dispose();
       ordnance.dispose();
       cloud.dispose();

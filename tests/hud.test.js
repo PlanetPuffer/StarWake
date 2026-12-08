@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearText, lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, descentShut, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { clearText, escapedText, lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, descentShut, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
@@ -185,6 +185,10 @@ test('ground target markers show their distance; the messages count down and pay
   assert.equal(targetDownText(3), 'TARGET DESTROYED · 3 LEFT');
   assert.equal(targetDownText(1), 'TARGET DESTROYED · 1 LEFT');
   assert.equal(objectiveText(1200), 'GROUND TARGETS DESTROYED · +1,200');
+  assert.equal(objectiveText(2400, 1200), 'GROUND TARGETS DESTROYED · +2,400 · −1,200 ESCAPED'); // a convoy's escapes' share
+  assert.equal(escapedText({ kind: 'trucks', first: true, cost: 600 }), 'CONVOY ESCAPED · −600 BONUS');
+  assert.equal(escapedText({ kind: 'brood', first: true, cost: 600 }), 'BROOD ESCAPED · −600 BONUS');
+  assert.equal(escapedText({ kind: 'train', first: false, cost: 450 }), 'ANOTHER ESCAPED · −450 BONUS');
 });
 
 test('on a surface the run label names the biome, not the space environment', () => {
@@ -335,6 +339,7 @@ test("a boss-less sector says NO BOSS on arrival, and its final wave says itself
   // A boss-less planet sector's surface (the boss odds design, §4): its ground targets, the surface bonus in the sum.
   assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 2400, flawless: false }), 'GROUND TARGETS DOWN · SECTOR CLEAR · +3,600');
   assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 0, flawless: true }), 'SURFACE CLEAR · SECTOR CLEAR · +1,200 · FLAWLESS');
+  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 1800, surfaceCost: 600, flawless: false }), 'GROUND TARGETS DOWN · SECTOR CLEAR · +3,000 · −600');
 });
 
 test("a twisted sector's arrival says what its twist does on a second line, inside the arrival", () => {

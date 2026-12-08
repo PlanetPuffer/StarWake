@@ -17,7 +17,7 @@ test('a wild surface in a run has 4 to 6 ground targets by sector, on dry, level
     const sim = surfaceRun(biome, sector, seed);
     const targets = targetsOf(sim), where = `${biome} seed ${seed} sector ${sector}`;
     assert.equal(targets.length, count, where);
-    assert.deepEqual(sim.objective, { total: count, left: count, done: false }, where);
+    assert.deepEqual(sim.objective, { total: count, left: count, done: false, escaped: 0, bonus: 0, deduction: 0 }, where);
     for (const [i, t] of targets.entries()) {
       const p = t.flight.position, ground = sim.terrain.surfaceAt(p.x, p.z);
       assert.equal(sim.terrain.liquidAt(p.x, p.z), null, `${where}: a target in the liquid`);
@@ -93,7 +93,7 @@ test('each target down is counted; the last pays the surface bonus once, even wh
   assert.equal(done.length, 1);
   assert.equal(done[0].bonus, SURFACE_BONUS * 4);
   assert.equal(sim.score, before + SURFACE_BONUS * 4);
-  assert.deepEqual(sim.objective, { total, left: 0, done: true });
+  assert.deepEqual(sim.objective, { total, left: 0, done: true, escaped: 0, bonus: SURFACE_BONUS * 4, deduction: 0 });
 });
 
 test('a surface outside a run has no targets, and space has no objective', () => {

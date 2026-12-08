@@ -90,9 +90,10 @@ test('the sites and the landmark stand exactly where they would without the ruin
       const x = ((k * 97) % 4000) - 2000, z = ((k * 61) % 4000) - 2000;
       assert.equal(ground.heightAt(x, z), without.heightAt(x, z), `${where}: the sites' ground at (${x}, ${z})`);
     }
-    const levelled = createTerrain(plan, sim.sites.flatMap((s) => s.pads));
-    assert.deepEqual(sim.landmark, planLandmark(levelled, seed, { start: { x: 0, z: 0 }, sites: sim.sites }), `${where}: the landmark moved`);
-    assert.equal(roles.length, sim.objective.total, where);
+    const convoy = sim.convoy?.plan; // a convoy's shelter is levelled with the sites, and the landmark keeps off its road
+    const levelled = createTerrain(plan, [...sim.sites.flatMap((s) => s.pads), ...(convoy?.pads ?? [])]);
+    assert.deepEqual(sim.landmark, planLandmark(levelled, seed, { start: { x: 0, z: 0 }, sites: sim.sites, clear: convoy?.clear ?? [] }), `${where}: the landmark moved`);
+    assert.equal(roles.length + (convoy?.count ?? 0), sim.objective.total, where);
   }
 });
 
@@ -141,7 +142,7 @@ test('in a run with ruins every target stands on dry, level ground, as many as t
     const sim = inRun(biome, 7, seed), where = `${biome} seed ${seed}`;
     const targets = sim.enemies.filter((e) => e.alive && e.objective);
     assert.equal(targets.length, 6, where);
-    for (const e of targets) {
+    for (const e of targets.filter((t) => !sim.convoy?.ships.includes(t))) { // a convoy's vehicles drive its road (see convoys.test.js)
       const p = e.flight.position;
       assert.equal(sim.terrain.liquidAt(p.x, p.z), null, `${where}: a target in the liquid`);
       assert.ok(sim.terrain.normalAt(p.x, p.z, n).y >= 0.85, `${where}: a target on a slope`);
