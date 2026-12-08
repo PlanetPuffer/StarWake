@@ -64,9 +64,9 @@ export function dangerous(e) {
 
 /**
  * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
- * you, and an intercept's courier, which you must find.
+ * you. An intercept's courier has its own mark at any range (see objectiveShips).
  */
-export const arrowRange = (e) => (e.role === 'barbshell' || e.role === 'courier' ? Infinity : ARROW_RANGE);
+export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
@@ -364,9 +364,25 @@ export function labelAlpha(distance) {
 
 /** A label's width a character and its height, in pixels: the names' bold 12 px mono with its letter spacing. */
 const LABEL_CHAR = 8.6, LABEL_HEIGHT = 14;
+/** The baseline-to-baseline step of stacked labels (stackedY): a line's height with room for its outline. */
+const LABEL_STACK = 18;
 
 /** The screen box of a name `text` centred at `x` over baseline `y`, for declutter. */
 export const labelBox = (text, x, y) => ({ x, y, w: text.length * LABEL_CHAR + 4, h: LABEL_HEIGHT });
+
+/**
+ * Where a label `w` wide centred at `x` over baseline `y` goes so it covers none of the `n` already placed (`xs`, `ys`,
+ * `ws`: centre, baseline and width of each): down a line at a time past each it would overlap. Allocates nothing.
+ */
+export function stackedY(xs, ys, ws, n, x, y, w) {
+  for (let again = true; again;) {
+    again = false;
+    for (let j = 0; j < n; j++) {
+      if (Math.abs(xs[j] - x) * 2 < ws[j] + w && Math.abs(ys[j] - y) < LABEL_STACK) { y = ys[j] + LABEL_STACK; again = true; }
+    }
+  }
+  return y;
+}
 
 /**
  * Which of the names in `boxes` (labelBox's, in priority order: the nearest ship first) are drawn: each one whose box
@@ -385,6 +401,32 @@ export function declutter(boxes) {
 export const FREIGHTER_NAME = 'FREIGHTER';
 /** The roster's name for a defend's station. */
 export const STATION_NAME = 'STATION';
+/** The name on an intercept's courier's mark. */
+export const COURIER_NAME = 'COURIER';
+const CONVOY_NAMES = Object.freeze(Array.from({ length: CONVOY_SIZE }, (_, i) => `${FREIGHTER_NAME} ${i + 1}`));
+
+/**
+ * Fill `out` with the ships that have an objective mark, in the order they are drawn, and return how many: an
+ * intercept's courier while it flies, each live freighter (a distress call's, or an escort's convoy), then a defend's
+ * standing station. Allocates nothing but the pushes into `out` (the HUD asks every frame).
+ */
+export function objectiveShips(sim, out) {
+  out.length = 0;
+  if (sim.courier?.alive) out.push(sim.courier);
+  for (const f of sim.freighters) if (f.alive) out.push(f);
+  if (sim.station?.alive) out.push(sim.station);
+  return out.length;
+}
+
+/** What ship `s`, one of objectiveShips, is called: the roster's name for it, a convoy's numbered by its lane. */
+export function objectiveName(sim, s) {
+  if (s === sim.courier) return COURIER_NAME;
+  if (s === sim.station) return STATION_NAME;
+  return s.convoy === undefined ? FREIGHTER_NAME : CONVOY_NAMES[s.convoy];
+}
+
+/** An objective mark's label: the ship's name and its distance from you in whole units. */
+export const objectiveLabel = (name, distance) => `${name} ${Math.round(distance)}`;
 
 /**
  * The roster: one row per live wingman, in the wing's order, then each live freighter: its id, callsign (a distress
@@ -406,10 +448,10 @@ export function rosterRows(sim) {
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
   for (const f of sim.freighters) {
     if (!f.alive) continue;
-    if (f.convoy === undefined) rows.push(row(f, FREIGHTER_NAME, `${Math.ceil(f.left)} S`));
-    else rows.push(row(f, `${FREIGHTER_NAME} ${f.convoy + 1}`, `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
+    if (f.convoy === undefined) rows.push(row(f, objectiveName(sim, f), `${Math.ceil(f.left)} S`));
+    else rows.push(row(f, objectiveName(sim, f), `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
   }
-  if (sim.station?.alive) rows.push(row(sim.station, STATION_NAME, sim.mission.done ? null : `${Math.ceil(sim.mission.left)} S`));
+  if (sim.station?.alive) rows.push(row(sim.station, objectiveName(sim, sim.station), sim.mission.done ? null : `${Math.ceil(sim.mission.left)} S`));
   return rows;
 }
 
@@ -583,6 +625,10 @@ export function scanMark(e) {
   return e.hidden ? 'hidden' : 'shown';
 }
 
+const COURIER_RING = 18; // px: an intercept's courier's mark is a ring this big with a tick at each quarter…
+const COURIER_TICKS = 'M0-24V-34M0 24V34M-24 0H-34M24 0H34';
+const COURIER_LABEL_Y = 52; // …its label under it…
+const COURIER_ARROW = '0,-18 13,13 0,6 -13,13'; // …and its edge arrow half as big again as an enemy's
 const ACE_LABEL_Y = 28; // an ace's name sits this far under its marker (and its kit line under that)
 
 /** Screen size of a target's bracket at this distance from the camera. */
@@ -1243,6 +1289,9 @@ export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreTex
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
 
+/** Where edgeArrow last put an arrow, and the unit direction it points out from the screen centre (for a label beside it). */
+const edgeAt = { x: 0, y: 0, cos: 0, sin: 0 };
+
 /** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge. */
 function edgeArrow(arrow, s, cx, cy) {
   let dx = s.x - cx, dy = s.y - cy;
@@ -1250,7 +1299,9 @@ function edgeArrow(arrow, s, cx, cy) {
   const ang = Math.atan2(dy, dx);
   const rx = cx - 40, ry = cy - 40;
   const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
-  arrow.setAttribute('transform', `translate(${cx + Math.cos(ang) * k},${cy + Math.sin(ang) * k}) rotate(${(ang * 180) / Math.PI + 90})`);
+  edgeAt.cos = Math.cos(ang); edgeAt.sin = Math.sin(ang);
+  edgeAt.x = cx + edgeAt.cos * k; edgeAt.y = cy + edgeAt.sin * k;
+  arrow.setAttribute('transform', `translate(${edgeAt.x},${edgeAt.y}) rotate(${(ang * 180) / Math.PI + 90})`);
 }
 
 const tinted = new WeakMap();
@@ -1359,16 +1410,31 @@ export function createHud(root) {
     label.style.opacity = labelAlpha(distance).toFixed(2);
     named(label, text, x, y, distance);
   };
-  // Each freighter (a distress call's, or an escort's convoy) and a defend's station: an open azure box with its hull bar in view, an azure
-  // edge arrow out of it at any range.
-  const freighterMarks = Array.from({ length: CONVOY_SIZE }, () => {
-    const mark = svg('g', { class: 'freighter-mark' }, overlay);
-    return {
-      mark, corners: svg('path', {}, mark),
-      track: svg('rect', { class: 'freighter-track', height: 3 }, mark), hull: svg('rect', { class: 'freighter-hull', height: 3 }, mark),
-      arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-11 8,8 0,4 -8,8' }, overlay),
+  // The objective ships (see objectiveShips), each one mark with its name and distance: in view a mark on the ship, out
+  // of it an edge arrow at any range with the same label beside it. A courier's is a red ring with four ticks and a
+  // larger arrow; a freighter's or a station's an open azure box with its hull bar and an azure arrow.
+  const objectiveMark = (courier) => {
+    const mark = svg('g', { class: courier ? 'courier-mark' : 'freighter-mark' }, overlay);
+    const m = {
+      mark, name: '', distance: -1,
+      label: svg('text', {}, mark),
+      arrow: svg('polygon', { class: courier ? 'arrow arrow-courier' : 'arrow arrow-ally', points: courier ? COURIER_ARROW : '0,-11 8,8 0,4 -8,8' }, overlay),
+      arrowLabel: svg('text', { class: courier ? 'objective-label courier' : 'objective-label' }, overlay),
     };
-  });
+    if (courier) {
+      svg('circle', { r: COURIER_RING }, mark);
+      svg('path', { d: COURIER_TICKS }, mark);
+    } else {
+      m.corners = svg('path', {}, mark);
+      m.track = svg('rect', { class: 'freighter-track', height: 3 }, mark);
+      m.hull = svg('rect', { class: 'freighter-hull', height: 3 }, mark);
+    }
+    return m;
+  };
+  const courierMark = objectiveMark(true);
+  const allyMarks = Array.from({ length: CONVOY_SIZE + 1 }, () => objectiveMark(false)); // a convoy's freighters, or a station
+  const objectives = [];
+  const placedX = new Float64Array(CONVOY_SIZE + 2), placedY = new Float64Array(CONVOY_SIZE + 2), placedW = new Float64Array(CONVOY_SIZE + 2); // the in-view labels so far
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -1768,7 +1834,7 @@ export function createHud(root) {
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
         const scan = scanning ? scanMark(e) : null;
-        if ((!scan && (riding(e) || e.grounded || e.hidden)) || shown >= arrows.length) continue;
+        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden)) || shown >= arrows.length) continue; // the courier has its own mark
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -1778,7 +1844,7 @@ export function createHud(root) {
           arrow.style.display = '';
           tint(arrow, markOf(e, sim));
           arrow.classList.toggle('arrow-danger', dangerous(e));
-          arrow.classList.toggle('arrow-boss', e === sim.boss || e === sim.courier); // an intercept's courier is marked as a boss is
+          arrow.classList.toggle('arrow-boss', e === sim.boss);
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';
@@ -1933,33 +1999,52 @@ export function createHud(root) {
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
+      // The objective ships: a mark with their name and distance in view, an edge arrow with the same label out of it.
+      let allied = 0, courierDrawn = false, placed = 0;
+      for (let i = 0, n = p.alive ? objectiveShips(sim, objectives) : 0; i < n; i++) {
+        const o = objectives[i], isCourier = o === sim.courier;
+        if (!isCourier && allied >= allyMarks.length) continue;
+        const m = isCourier ? courierMark : allyMarks[allied++];
+        courierDrawn ||= isCourier;
+        const at = view.poseOf(o).position;
+        const os = projectToScreen(at, camera, width, height);
+        const oSeen = onScreen(os, width, height);
+        const dist = at.distanceTo(me.position), name = objectiveName(sim, o), away = Math.round(dist);
+        if (m.name !== name || m.distance !== away) {
+          m.name = name; m.distance = away;
+          m.label.textContent = m.arrowLabel.textContent = objectiveLabel(name, away);
+        }
+        m.mark.style.display = oSeen ? '' : 'none';
+        m.arrow.style.display = m.arrowLabel.style.display = oSeen ? 'none' : '';
+        if (oSeen) {
+          m.mark.setAttribute('transform', `translate(${os.x},${os.y})`);
+          let base = COURIER_LABEL_Y;
+          if (!isCourier) {
+            const half = bracketSize(at.distanceTo(camera.position)) / 2 + 8;
+            m.corners.setAttribute('d', freighterBox(half));
+            m.track.setAttribute('x', -half); m.track.setAttribute('y', half + 5);
+            m.hull.setAttribute('x', -half); m.hull.setAttribute('y', half + 5);
+            m.track.setAttribute('width', 2 * half);
+            m.hull.setAttribute('width', 2 * half * (o.dmg.hull / o.dmg.hullMax));
+            base = half + 22;
+          }
+          const w = m.label.textContent.length * LABEL_CHAR + 4; // labels never overlap: a later one in the list (lane order) steps down a line
+          const y = stackedY(placedX, placedY, placedW, placed, os.x, os.y + base, w);
+          placedX[placed] = os.x; placedY[placed] = y; placedW[placed++] = w;
+          m.label.setAttribute('y', y - os.y);
+        } else {
+          edgeArrow(m.arrow, os, cx, cy);
+          const inward = isCourier ? 30 : 24, wide = 46; // the label sits inside the arrow, clear of the edge it is pinned to
+          m.arrowLabel.setAttribute('x', edgeAt.x - edgeAt.cos * (inward + wide * Math.abs(edgeAt.cos)));
+          m.arrowLabel.setAttribute('y', edgeAt.y - edgeAt.sin * inward + 4);
+        }
+      }
+      if (!courierDrawn) courierMark.mark.style.display = courierMark.arrow.style.display = courierMark.arrowLabel.style.display = 'none';
+      for (let i = allied; i < allyMarks.length; i++) allyMarks[i].mark.style.display = allyMarks[i].arrow.style.display = allyMarks[i].arrowLabel.style.display = 'none';
+
       // The names over ships, nearest first: one that would overlap a nearer one's hides (its mark stays).
       names.sort((a, b) => a.distance - b.distance);
       declutter(names.map((n) => n.box)).forEach((shown, i) => { names[i].label.style.display = shown ? '' : 'none'; });
-
-      let freighted = 0;
-      for (let i = 0, n = sim.freighters.length + (sim.station ? 1 : 0); i < n; i++) {
-        const f = sim.freighters[i] ?? sim.station; // a defend's station boxed as a freighter is, after them
-        if (!f.alive || !p.alive || freighted >= freighterMarks.length) continue;
-        const { mark, corners, track, hull, arrow } = freighterMarks[freighted++];
-        const fAt = view.poseOf(f).position;
-        const fs = projectToScreen(fAt, camera, width, height);
-        const fSeen = onScreen(fs, width, height);
-        mark.style.display = fSeen ? '' : 'none';
-        arrow.style.display = fSeen ? 'none' : '';
-        if (fSeen) {
-          const half = bracketSize(fAt.distanceTo(camera.position)) / 2 + 8;
-          mark.setAttribute('transform', `translate(${fs.x},${fs.y})`);
-          corners.setAttribute('d', freighterBox(half));
-          for (const bar of [track, hull]) {
-            bar.setAttribute('x', -half);
-            bar.setAttribute('y', half + 5);
-          }
-          track.setAttribute('width', 2 * half);
-          hull.setAttribute('width', 2 * half * (f.dmg.hull / f.dmg.hullMax));
-        } else edgeArrow(arrow, fs, cx, cy);
-      }
-      for (let i = freighted; i < freighterMarks.length; i++) freighterMarks[i].mark.style.display = freighterMarks[i].arrow.style.display = 'none';
 
       const locker = lock?.ship;
       const ls = locker ? projectToScreen(view.poseOf(locker).position, camera, width, height) : null;

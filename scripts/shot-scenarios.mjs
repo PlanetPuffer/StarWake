@@ -13,7 +13,8 @@
 //   { shot: 'name' }               save a PNG, `<out>/<scenario>-<name>.png`
 // `fail` in a `call`'s result string (a thrown error, or a returned string starting "FAIL") stops the run.
 
-import { CITY_FROM } from '../src/gen/scene.js'; // the first sector with a city biome
+import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
+import { fillTerritory } from '../src/sim/territory.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -72,6 +73,36 @@ const FOCUS_CARD = (kind) => `(() => {
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
   return ${check} ? 'sector ${n}, ${changes.replace(/'/g, '')}' : 'FAIL: ' + starwake.sim.phase + ', ' + starwake.sim.waveTotal + ' waves';
+})()`;
+
+/**
+ * Jump to sector n as an objective sector of `kind` in `slot`'s space, in a nebula (its gas is what hides ships), failing
+ * unless `check` then holds. The same seed finds the same nebula.
+ */
+const OBJECTIVE_SECTOR = (n, side, kind, slot, check) => JUMP(n, JSON.stringify({
+  mix: { kind, wing: 0 }, territory: fillTerritory(slot, side, side === 'compact' ? 'hegemony' : 'compact'), sectorSeed: seedFor('nebula', 4242),
+  planet: false, twist: null, capital: null, battle: null,
+}), check);
+
+/**
+ * Your ship put `far` from the ship `pick` (a page expression over `sim`) on its `side` ('behind': looking at it; 'away':
+ * looking the other way, so it is behind you), held there for half a second of game time so the camera and the HUD settle.
+ */
+const FLY_BY = (pick, far, side) => `(() => {
+  const sw = starwake, sim = sw.sim, target = ${pick};
+  if (!target?.alive) return 'FAIL: nothing to look at';
+  const V = sim.player.flight.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  for (let k = 0; k < 30; k++) {
+    const at = target.flight.position, fwd = new V(0, 0, -1).applyQuaternion(target.flight.quaternion);
+    const eye = new V().copy(at).addScaledVector(fwd, -${far}).add(new V(0, 40, 0));
+    const look = ${side === 'away'} ? new V().copy(eye).multiplyScalar(2).sub(at) : at;
+    sim.player.flight.position.copy(eye);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.player.flight.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
+    sw.aim.reset(sim.player.flight.quaternion); // the camera follows the aim frame, not the ship
+    sw.advance(1 / 60);
+  }
+  return 'flying ${side} of it, ' + Math.round(sim.player.flight.position.distanceTo(target.flight.position)) + ' off';
 })()`;
 
 /** On a surface: a shot from above at every ground target the objective counts, until the gate opens (a boss-less sector's end). */
@@ -339,6 +370,30 @@ export const SCENARIOS = {
         return relays.length + ' rooftop relays: ' + ${LOOK('eye', 'at')};
       })()` },
       { shot: 'relays' },
+    ],
+  },
+  'courier-marks': {
+    describe: "an intercept in a nebula (sector 6 up): its courier in view, then behind you, each with its mark, name and distance",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 6)), ...invincible,
+      { call: OBJECTIVE_SECTOR(Math.max(sector, 6), side, 'intercept', 'rival1', `starwake.sim.courier?.alive && starwake.sim.plan.environment === 'nebula'`) },
+      { settle: 3 },
+      { call: FLY_BY('sim.courier', 420, 'behind') },
+      { shot: 'in-view' },
+      { call: FLY_BY('sim.courier', 420, 'away') },
+      { shot: 'out-of-view' },
+    ],
+  },
+  'escort-marks': {
+    describe: "an escort in a nebula (sector 6 up): its convoy in view, then behind you, each freighter with its name and distance",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 6)), ...invincible,
+      { call: OBJECTIVE_SECTOR(Math.max(sector, 6), side, 'escort', 'rival1', `starwake.sim.freighters.length === 3 && starwake.sim.plan.environment === 'nebula'`) },
+      { settle: 3 },
+      { call: FLY_BY('sim.freighters[1]', 260, 'behind') },
+      { shot: 'in-view' },
+      { call: FLY_BY('sim.freighters[1]', 260, 'away') },
+      { shot: 'out-of-view' },
     ],
   },
   city: {
