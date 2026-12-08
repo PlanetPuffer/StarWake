@@ -172,8 +172,8 @@ test('a dome dims a step for each source lost, and stands while any does', () =>
 
 test('the HUD teaches both ways through a dome, and says when one breaks and comes back', () => {
   assert.equal(SHIELDED_TEXT, 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE');
-  assert.equal(shieldedText(1), SHIELDED_TEXT);
-  assert.equal(shieldedText(3), 'SHIELDED · DESTROY ITS 3 RELAYS\nOR BREAK IT WITH HEAVY FIRE', 'a network names its relays');
+  assert.equal(shieldedText({ generator: true, relays: 0 }), SHIELDED_TEXT);
+  assert.equal(shieldedText({ generator: false, relays: 3 }), 'SHIELDED · DESTROY ITS 3 RELAYS\nOR BREAK IT WITH HEAVY FIRE', 'a network names its relays'); // more in domesources.test.js
   assert.ok(GENERATOR_BLINK >= 3 && GENERATOR_BLINK <= 5, 'a few seconds of blinking');
   assert.equal(DOME_BREAK_TEXT, 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS');
   assert.equal(DOME_BACK_TEXT, 'SHIELD DOME BACK UP');

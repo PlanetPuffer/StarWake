@@ -306,9 +306,13 @@ test('a structure takes its class entry from a missile, a bolt and a blast', () 
   assert.ok(typed > 0, 'the burst missed the mast');
   close(typed / burst(null), 1.5, 1e-9);
 
-  const nest = inRun('ice', 6, 1, { environment: 'nebula' });
+  let nest = null;
+  for (let seed = 1; !nest; seed++) { // a nebula's ice world with a pod out from under every dome
+    const run = inRun('ice', 6, seed, { environment: 'nebula' });
+    if (openStructures(run, 'pod').length) nest = run;
+  }
   nest.invincible = true;
-  const pod = nest.structures.find((x) => x.kind === 'pod');
+  const pod = openStructures(nest, 'pod')[0];
   assert.ok(pod, 'no pod');
   const ev = shoot(nest, topOf(pod).add(new Vector3(0, 40, 0)), topOf(pod).add(new Vector3(0, -2, 0)), { damage: 10, damageKind: 'kinetic', hold: high(nest) });
   close(pod.hpMax - pod.hp, 15);

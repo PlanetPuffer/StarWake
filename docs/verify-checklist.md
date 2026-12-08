@@ -546,7 +546,7 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       network** (a dome over the targets, two or three marked relays outside it, each with its line; destroy them one by
       one: the dome dims a step each, and drops with the last), **islands** on an ocean and **shelves** on lava, and an
       alien world's **nests** (spires and pods joined by glowing root-veins). Does each read as its kind from attack
-      height, and can every target be shot from its way in? Is a network's relay hunt a fair price (it adds about 10 s
+      height, and can every target be shot from its way in? Is a network's relay hunt a fair price (it adds about 10–17 s
       of firing to a surface; see the spec's Built: PR 3), or should breaking the dome be the usual way through?
 - [ ] A city from sector 7 (N to advance): about half have one district with rooftop relays, their lines running over
       the roof, down its side and along the street to the dome.

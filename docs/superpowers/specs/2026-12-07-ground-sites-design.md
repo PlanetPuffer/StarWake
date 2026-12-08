@@ -370,18 +370,19 @@ Branch `site-layouts`. What was built, and every ruling:
 
   | biome | sector | tour | guards | trigger |
   |---|---|---|---|---|
-  | rocky | 5 / 9 | 4854 → 3833 / 4899 → 3953 | 6 → 6 / 9 → 9 | 15.3 → 24.9 / 20.5 → 32.0 |
-  | ice | 5 / 9 | 3797 → 4407 / 3821 → 4438 | 6 → 6 / 9 → 9 | 15.4 → 24.9 / 20.5 → 31.9 |
-  | desert | 5 / 9 | 3365 → 3229 / 3403 → 3270 | 6 → 6 / 9 → 10 | 15.4 → 29.7 / 20.6 → 37.5 |
+  | rocky | 5 / 9 | 4854 → 3723 / 4899 → 3729 | 6 → 6 / 9 → 9 | 15.3 → 25.1 / 20.5 → 32.0 |
+  | ice | 5 / 9 | 3797 → 3749 / 3821 → 4386 | 6 → 6 / 9 → 9 | 15.4 → 29.6 / 20.5 → 37.5 |
+  | desert | 5 / 9 | 3365 → 3236 / 3403 → 3322 | 6 → 6 / 9 → 10 | 15.4 → 29.7 / 20.6 → 37.5 |
   | lava | 5 / 9 | 4107 → 4525 / 4152 → 4536 | 6 → 6 / 9 → 9 | 15.4 → 15.4 / 20.6 → 20.5 |
-  | ocean | 5 / 9 | 3173 → 3795 / 3199 → 3899 | 6 → 6 / 9 → 9 | 15.4 → 15.3 / 20.5 → 20.6 |
+  | ocean | 5 / 9 | 3173 → 3579 / 3199 → 3925 | 6 → 6 / 9 → 9 | 15.4 → 15.3 / 20.5 → 20.6 |
   | alien | 5 / 9 | 4323 → 3875 / 4373 → 3965 | 6 → 6 / 9 → 9 | 15.4 → 15.4 / 20.5 → 20.7 |
   | city | 5 / 9 | 4392 → 4392 / 5568 → 5568 | 6 → 6 / 7 → 7 | 18.9 → 18.9 / 30.4 → 41.4 |
 
   No target was blocked from over it on either. The flying a surface asks moves within about ±20% either way (the
-  sites spread wider, a spread outpost over 300–600, but stand wherever their ground is); the guards round the
+  sites spread wider, a spread outpost over 300–600, but stand wherever their ground is; rocky's shorter, ocean's and
+  ice's at sector 9 longer); the guards round the
   targets are as before. **What is clearly harder:** a shield network, by its relays: on rocky, ice and desert (where
-  most surfaces have one) the relay hunt adds about 10–15 s of firing at a level-3 primary (two or three generators'
+  most surfaces have one) the relay hunt adds about 10–17 s of firing at a level-3 primary (two or three generators'
   hulls), and a city from sector 7 with a network about 11 s; breaking the dome instead costs what PR 2 measured
   (10–14 s at level 3, 3–6 s maxed). Nothing else is clearly harder or easier. The planet bands are not in the
   harness (`tests/curvekit.js` has no surface model), so no band moved.
