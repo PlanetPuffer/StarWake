@@ -138,12 +138,12 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | Boss odds PR 1: a boss in about half the sectors, an elite-led final wave otherwise, the card's marker | merged #225 |
-| Boss odds PR 2: the planet flow variants | next (building) |
+| Boss odds PR 2: the planet flow variants | merged #228 |
 | A boss arrives in view but off the cursor | merged #219 |
 | Ground sites PR 1: readable targets | merged #221 |
 | Ground sites PR 2: traceable and breakable shields | merged #223 |
-| Ground sites PR 3: the six layouts | built in PR #230 |
-| Ground sites PR 4: moving targets | next (after PR 3) |
+| Ground sites PR 3: the six layouts | merged #230 |
+| Ground sites PR 4: moving targets | next |
 
 ### Small builds, tooling and fixes
 
@@ -153,7 +153,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | HUD names | merged #220 |
 | Capitals clear of the bodies, pilots clear of a star's heat | merged #216 |
 | No black square when a missile lands | merged #213 |
-| Headless screenshots (`npm run shot`) | built in this PR |
+| Headless screenshots (`npm run shot`) | merged #227 |
 
 ### The city look (`2026-12-07-city-look-design.md`)
 
@@ -166,10 +166,10 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| PR 1 the Flak cannon retuned, the Needle gun, the harness frame | built in PR #229 |
-| PR 2 the Arc caster | next (after PR 1) |
+| PR 1 the Flak cannon retuned, the Needle gun, the harness frame | merged #229 |
+| PR 2 the Arc caster | next |
 | PR 3 the Ricochet gun | next (after PR 2) |
-| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (before, between or after PRs 1-3, one at a time) |
+| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (any time, one primaries PR at a time) |
 
 ### Side ships (`2026-12-07-side-ships-design.md`)
 
@@ -182,26 +182,23 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 ## Next
 
-The owner's approved queue, in order (2026-12-07). Builds start from the top as slots free up; record a new decision
-here in the same PR that changes the queue.
+The owner's approved queue, in order (2026-12-07; updated at the 2026-12-08 handover). Builds start from the top as
+slots free up (three to five at once, never two on the same files); record a new decision here in the same PR that
+changes the queue.
 
-1. **Tooling, built in this PR:** a headless screenshot command, `npm run shot -- <scenario>`, so a build checks a look
-   without the shared browser (see `CLAUDE.md`; scenarios in `scripts/shot-scenarios.mjs`, add one when a build needs a
-   new view).
-2. **Building now** (each has a PR or a worktree; check `gh pr list` and `git worktree list`): new primaries PR 1,
-   boss odds PR 2, ground sites PR 3, and the screenshot tool (item 1).
-3. **Boss odds PR 2** (`2026-12-07-boss-odds-design.md`; PR 1 is merged as #225): the planet flow variants. Planet
-   sectors vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
-   surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. Built in PR #228.
-4. Ground sites PR 3, the six layouts (`2026-12-07-ground-sites-design.md`; PRs 1 and 2 are merged as #221 and #223).
-   Built in PR #230.
-5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
-6. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
+**Building now: nothing.** Everything dispatched by the last coordinating session is merged (main after #230). Done
+since the queue was set: boss odds PRs 1 and 2 (#225, #228), bosses off the cursor (#219), ground sites PRs 1-3
+(#221, #223, #230), quieter jets (#218), new primaries PR 1 (#229), the screenshot tool (#227), and the specs for the
+new primaries (#224), the city look (#222) and the side ships (#226).
+
+1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
+   not yet). Keep every required target killable: a boss-less planet sector now ends only when its targets are down.
+2. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
    spaceport), new shapes (needle spires, twin towers with skybridges, stepped towers, an elevated rail the city train
    rides), rooftop detail and a palette per city; PR 2 life, render-only (flying traffic, street lights, searchlights,
    blinking lights, steam), within a budget per quality. Buildings stay solid as drawn; the sim unchanged by the life.
-7. **New primaries** (`2026-12-07-new-primaries-design.md`; the owner's picks of 2026-12-07, approved with two
+3. **New primaries** (`2026-12-07-new-primaries-design.md`; the owner's picks of 2026-12-07, approved with two
    changes): three more primaries for every side's pilot, five levels, each unlocked at its own rank with the side you
    fly for (Needle gun rank 1, 500; Arc caster rank 3, 800; Ricochet gun rank 5, 1,000; the side gear stays at ranks 2
    and 4): the Arc caster, energy, leaping to 2-4 nearby enemies; the Needle gun, kinetic, darts curving a little toward
@@ -209,17 +206,17 @@ here in the same PR that changes the queue.
    wingmen and enemies where they suit the ship (darts and strafers the Needle, strafers the Arc, gunboats the
    Ricochet, elite wingmen and mates all three): enemies from sectors 7, 9 and 11, allies from your rank, named pilots by
    tier. And the Flak cannon retuned to 2-3 bigger, wider shells, 3-4 s each, the same damage over a fight. One PR each,
-   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame; PR 2 the Arc caster; PR 3
+   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame (merged #229); PR 2 the Arc caster; PR 3
    the Ricochet gun; PR 4 the Beam carbine redesigned (the owner's ruling, 2026-12-07: one held beam, opening at half
    damage and warm in 0.6 s at level 1 to 0.25 s at level 5, kept warm from target to target until you let go; no
    shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
-8. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
+4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-9. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-10. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
-11. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
+5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+6. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
+7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
-12. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07, amended on review): two
+8. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07, amended on review): two
    player ships, each flown only while you fly for its side (kept when you switch, locked until you switch back),
    sold from rank 3 with that side for 3,000 credits, with no new key: the Compact's **Shepherd**, a drone carrier
    whose pack of six drones attacks what you fire at and comes home when you stop, growing smarter through its perks
@@ -230,6 +227,27 @@ here in the same PR that changes the queue.
 
 ## Open with the owner
 
+New from the 2026-12-08 builds (none blocks the queue):
+
+- **Boss-less planet surfaces have no way out but their targets** (#228; `docs/backlog.md`). Every required target is
+  tested killable (#230), so nothing traps you today. Add a valve (a gate after a long while), or keep it?
+- **Two planet-flow rulings to confirm** (#228, the spec's Built section): a card whose twist is fought in space never
+  goes straight down; straight down starts you facing along the planet's limb, not at it.
+- **Needle-gun elites against still targets** (#229 review; `docs/backlog.md`): an elite's darts land about ×2.5
+  (dart) and ×4.2 (strafer) of pulse bolts on a still ship, inside the elite budgets' slack, but a freighter or
+  station under fire takes more. Cut them against slow targets?
+- **Allies' Needle fire is cut by how far their aim strays** (#229, the builder's ruling, not the spec's):
+  `1 + KIT_HOMING_ALLY × stray²`. Confirm.
+- **The relay hunt's price** (#230): shield networks add about 10-17 s of trigger time on rocky, ice, desert and city
+  surfaces. Keep, or soften (fewer relays, lower odds)?
+- **Site layouts by biome** (#230): lava never gets a canyon run (lava fills the lows); an ocean has two layouts, so
+  its third site repeats one or stands a camp. A third ocean layout later? City networks in half the cities from
+  sector 7 (`NETWORK_ODDS`, `NETWORK_FROM`); a camp round a hive dressed as a nest anywhere. Confirm.
+- **The route screen at 1280x720** (#227): the destination's detail card runs off the bottom edge and hides the
+  "click a destination" hint. A layout fix, not yet queued.
+- **The screenshot tool on Windows** (#227): Chrome paths are unit-tested, never run on a Windows machine.
+
+Older:
 - **The six ships against the bands** (`2026-12-07-side-ships-design.md` §10, Parity). The owner accepted parity for
   the side ships against each side's best band-holding ship. Still open: the model sees hull, shield and gun but not
   speed, turn or traits, so it rates the Gunship ×1.81 and by it four of the six existing ships break a band (never
@@ -264,7 +282,7 @@ here in the same PR that changes the queue.
 ## Not designed
 
 A first-run introduction (parked by the owner); a difficulty setting (parked); the Bloom's side-only ship (the owner:
-"we can spec a bloom specific one later"; the navies' two are designed, see Next item 12) and hand-made fusion types
+"we can spec a bloom specific one later"; the navies' two are designed, see Next item 8) and hand-made fusion types
 (parked until the sides have been played); a full branching route map (not asked for).
 
 ## Debug keys worth knowing
