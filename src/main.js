@@ -20,7 +20,7 @@ import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts, addSideCounts } from './sim/encounters.js';
-import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
+import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -109,7 +109,7 @@ const DEBUG_KEYS = [
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
   ['Y', "Rebuild this sector as the next kind (squadron defence and attack with your side's capital launching your wing, the two without it, rival space, Bloom space even while the route sends no one there, border, open space)"],
-  ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
+  ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a boss-less sector is given one), or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
   ['Shift+B', 'Call a beacon wing, spending no beacon (an elite one at its odds)'],
@@ -958,7 +958,9 @@ function debugSurface() {
   if (!sim.player.alive) return;
   run.assisted = true;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true }, sim, 'surface');
+  // A planet sector keeps its boss for its orbit leg (the boss odds design, §4: PR 1); a boss-less sector given one.
+  const pool = bossPool(run.sector);
+  run = foldLeg({ ...run, planet: true, boss: run.boss ?? pool[run.sector % pool.length] }, sim, 'surface');
   buildSector({ biome });
 }
 

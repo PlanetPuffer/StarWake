@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import {
-  createSim, EVENT_TYPES, MAX_ENEMIES, ARRIVE_TIME, BREATHER, GATE_AHEAD, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY,
+  createSim, EVENT_TYPES, MAX_ENEMIES, ARRIVE_TIME, BREATHER, GATE_AHEAD, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY, POINTS,
 } from '../src/sim/world.js';
-import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
+import { FINALE_PAY, waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, STAR_HEAT_RANGE } from '../src/gen/scene.js';
-import { DT, controls, run, killPlayer } from './simkit.js';
+import { DT, controls, run, killPlayer, shoot } from './simkit.js';
 import { forwardOf } from '../src/sim/flight.js';
 
 /** An invincible sim flying sector `number` of a belt (or `environment`), ending with the carrier (or `boss`). */
@@ -51,8 +51,85 @@ function clearSector(sim, beforeGate = () => {}) {
   return run(sim, DT, hold(sim));
 }
 
-test('a sector must name its boss', () => {
-  assert.throws(() => sectorSim(4, { boss: null }), /^Error: sector 4 has no boss$/);
+// The boss odds design, Built (the owner's choice, "Pay less for extra ships"): a boss-less sector's final wave pays a
+// normal wave's worth, each ship FINALE_PAY of its points and its lead as a plain ship; a boss sector's pays in full.
+test("a boss-less sector's final wave pays FINALE_PAY of its ships' points, its lead as a plain ship", () => {
+  const lastWave = (boss) => {
+    const sim = sectorSim(4, { boss });
+    for (let w = 0; w < sim.waveTotal - 1; w++) {
+      runUntil(sim, 'waveStart', ARRIVE_TIME + BREATHER + 1);
+      sim.skipWave();
+      run(sim, DT, hold(sim));
+    }
+    const last = sim.waves.at(-1), lead = last.findIndex((g) => g.lead);
+    if (lead > 0) last.unshift(...last.splice(lead, 1)); // its lead's group first, so it comes in among the first
+    runUntil(sim, 'waveStart', ARRIVE_TIME + BREATHER + 1);
+    run(sim, 2, hold(sim));
+    return sim;
+  };
+  /** What killing `e` pays before the combo: bolts from close by (a kitted lead's flares would pop a mine) till it falls. */
+  const paid = (sim, e) => {
+    const ev = [];
+    for (const side of [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, -1], [-1, 0, 0]]) {
+      if (!e.alive) break;
+      for (const o of sim.enemies) o.stun = 1e9;
+      e.flight.velocity.set(0, 0, 0);
+      const from = e.flight.position.clone().add(new Vector3(...side).multiplyScalar(e.radius + 2));
+      ev.push(...shoot(sim, from, e.flight.position, { damage: 1e9, hold: hold(sim) }));
+    }
+    const kill = ofType(ev, 'kill').find((k) => k.by === 'player');
+    return kill ? kill.points / kill.combo : null; // null: a ship the bolts could not reach (one tangled in a rock, say)
+  };
+  const sim = lastWave(null);
+  let plain = 0, leads = 0;
+  const missed = new Set();
+  for (let i = 0; i < 400 && (leads === 0 || plain < 3); i++) { // its ships down one by one, as they come: its lead and a few more
+    const e = sim.enemies.find((o) => o.alive && o.wave === sim.waveTotal - 1 && !missed.has(o));
+    if (!e) {
+      run(sim, 0.5, hold(sim));
+      continue;
+    }
+    const pay = paid(sim, e);
+    if (pay === null) {
+      missed.add(e);
+      continue;
+    }
+    assert.equal(pay, Math.round(POINTS[e.role] * FINALE_PAY), `${e.role}${e.finaleLead ? ', its lead' : ''}`);
+    if (e.finaleLead) leads++;
+    else plain++;
+  }
+  assert.ok(leads === 1 && plain > 0, `its lead (${leads}) and its plain ships (${plain})`);
+  const boss = lastWave('carrier'), full = boss.enemies.filter((e) => e.alive && e.wave === boss.waveTotal - 1 && !e.kit).map((e) => [e.role, paid(boss, e)]).find(([, pay]) => pay !== null);
+  assert.equal(full[1], POINTS[full[0]], "a boss sector's final wave pays in full");
+});
+
+// The boss odds design, §2: a boss-less ordinary sector ends on a bigger final wave led by an elite; clearing it clears
+// the sector at once, with no boss pay, the supply drop kept and the gate opened.
+test('a boss-less sector plans a finale and clears on it: no boss warning, its clear with no boss pay, the supply drop and the gate', () => {
+  const sim = sectorSim(4, { boss: null });
+  assert.equal(sim.finale, true);
+  assert.equal(sectorSim(4).finale, false, 'a boss sector has none');
+  assert.ok(sim.waves.at(-1).some((g) => g.lead), 'its last wave led by an elite');
+  const events = [];
+  for (let w = 0; w < sim.waveTotal; w++) {
+    const ev = runUntil(sim, 'waveStart', ARRIVE_TIME + BREATHER + 1);
+    events.push(...ev);
+    assert.equal(ofType(ev, 'waveStart').at(-1).finale, w === sim.waveTotal - 1, `wave ${w}`);
+    sim.skipWave();
+    events.push(...run(sim, DT, hold(sim)));
+  }
+  events.push(...run(sim, 1, hold(sim)));
+  assert.equal(ofType(events, 'bossWarning').length, 0);
+  assert.equal(ofType(events, 'bossArrive').length, 0);
+  const [clear] = ofType(events, 'sectorClear');
+  assert.ok(clear, 'the sector cleared');
+  assert.equal(clear.boss, 0, 'no boss pay');
+  assert.equal(clear.role, null);
+  assert.ok(clear.bonus > 0);
+  assert.deepEqual(ofType(events, 'supply').map((e) => e.from), ['boss'], "the sector's supply drop, as a boss's would come");
+  assert.equal(ofType(events, 'gateOpen').length, 1);
+  assert.equal(sim.phase, 'gate');
+  assert.equal(sim.cleared, true);
 });
 
 test('a sector arrives quietly, then sends wave 1 of 2', () => {

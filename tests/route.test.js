@@ -73,13 +73,23 @@ test('the destinations are real buttons on the map in card order, each named wit
   assert.ok(dests.every((b) => b.tag === 'button' && b.type === 'button'));
   assert.deepEqual(dests.map((b) => b.children[0].textContent), ['1', '2', '3', '4'], 'in the keys\' order, wherever they sit');
   assert.deepEqual(dests.map((b) => b.dataset.zone), ['rival', 'behind', 'open', 'raid']);
-  assert.match(dests[1].getAttribute('aria-label'), /^2 DEFENCE: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
+  assert.match(dests[1].getAttribute('aria-label'), /^2 DEFENCE · BOSS: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
   const map = root.all('front-map')[0];
   assert.ok(dests.every((b) => map.children.includes(b)), 'laid over the map');
   assert.equal(map.children[0].getAttribute('aria-hidden'), 'true', 'the drawing is decoration to assistive tech…');
   assert.match(root.all('sr-only front-summary')[0].textContent, /^Front map of Ostrel Narrows/, '…with a sentence in its place');
   assert.ok(Number.parseFloat(dests[1].style.left) < Number.parseFloat(dests[0].style.left), 'a defence left of rival space');
   assert.deepEqual(root.all('route-hint').map((e) => e.textContent), ['CLICK A DESTINATION OR PRESS 1–4']);
+});
+
+test('a boss card\'s destination carries the boss mark beside its tag; a boss-less one none', () => {
+  const { dests } = shown([card(0), card(1, { boss: null })], {});
+  const icons = (b) => b.children.filter((c) => c.tag === 'svg');
+  assert.equal(icons(dests[0]).length, 1, 'the boss icon');
+  assert.equal(icons(dests[0])[0].getAttribute('class'), 'route-icon route-dest-boss');
+  assert.equal(dests[0].all('route-dest-tag')[0].textContent, 'OPEN · BOSS');
+  assert.equal(icons(dests[1]).length, 0);
+  assert.equal(dests[1].all('route-dest-tag')[0].textContent, 'OPEN');
 });
 
 test('a destination is chosen in one input, as a card was: one click, or one key (choose)', () => {

@@ -163,8 +163,8 @@ test('buying never shifts the route cards: the next warp offers the same cards, 
 test("a few seeds' route cards, pinned, so a change to routeCards shows here and not only as the test above's", () => {
   const cards = (seed, n) => routeCards(flown(seed, n)).map(({ sectorSeed, environment, planet, biome, boss, twist }) => [sectorSeed, environment, planet, biome, boss, twist]);
   assert.deepEqual(cards(1, 0), [
-    [382030298, 'belt', false, null, 'dreadnought', 'bounty'],
-    [2439374863, 'ringed', false, null, 'dreadnought', null],
+    [382030298, 'belt', false, null, null, 'bounty'], // boss-less since the boss odds (each was the dreadnought's)
+    [2439374863, 'ringed', false, null, null, null],
   ]);
   assert.deepEqual(cards(7, 3), [
     [1753659813, 'nebula', false, null, 'ringfort', 'salvage'],

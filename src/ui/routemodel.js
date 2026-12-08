@@ -11,7 +11,7 @@ import { isObjective, objectiveBonus } from '../sim/objectives.js';
 import { CONVOY_SIZE } from '../sim/escort.js';
 import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
-import { battlePay } from '../sim/bosspay.js';
+import { battlePay, bossPay } from '../sim/bosspay.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -72,9 +72,10 @@ const battleLines = (territory, { rival }) => [
 const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER' };
 
 /**
- * What a card's sector ends in: its boss, a capital raid's ship, a fleet battle's rival capital and what winning pays
- * (see bosspay.js battlePay), or an objective's stake (an escort's convoy, a defend's station or an intercept's
- * courier, and its bonus).
+ * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,
+ * §5) its elite-led final wave; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
+ * bosspay.js battlePay), or an objective's stake (an escort's convoy, a defend's station or an intercept's courier, and
+ * its bonus).
  */
 function bossLine(card, sector) {
   if (card.capital) return { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` };
@@ -83,12 +84,13 @@ function bossLine(card, sector) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
   }
-  return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` };
+  if (!card.boss) return { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' };
+  return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]} · ${scoreText(bossPay(card.boss, sector))} CREDITS` };
 }
 
 /**
  * A card's lines for sector `sector`, one per thing it tells: who holds it (a fleet battle's, that it is one), its
- * environment, its planet (a planet sector only), its boss (or, on a capital raid's card, its capital ship, which comes
+ * environment, its planet (a planet sector only), its boss and its pay or its final wave (or, on a capital raid's card, its capital ship, which comes
  * in the boss's place; on a fleet battle's, the rival's capital and what winning pays; on an objective's, what is at
  * stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
  * twisted card only; a salvage field pays nothing more).

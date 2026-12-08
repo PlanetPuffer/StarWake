@@ -630,6 +630,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-dest[data-zone="attack"], .route-dest[data-zone="rival"], .route-dest[data-zone="raid"] { border-color: rgba(255, 85, 71, 0.7); }
 .route-dest[data-zone="battle"] { border-color: var(--boost); border-width: 2px; } /* on the line: the war's biggest fight */
 .route-dest-tag { font: 600 9px var(--font-mono); letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
+.route-dest-boss { width: 14px; height: 14px; stroke: var(--danger); } /* a boss sector's mark */
 .route-detail { display: grid; justify-items: start; gap: 10px; min-height: 150px; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
 .route-detail-hint { margin: 0; align-self: center; font: 500 11px var(--font-mono); letter-spacing: 0.12em; color: var(--hud-dim); }
 .route-key { padding: 3px 8px; font: 500 12px var(--font-mono); letter-spacing: 0; color: var(--void); background: var(--hud); }
@@ -639,6 +640,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-line[data-kind="planet"] { color: var(--hull); }
 .route-line[data-kind="planet"] .route-icon { stroke: var(--hull); }
 .route-line[data-kind="boss"] .route-icon { stroke: var(--danger); }
+.route-line[data-kind="finale"] .route-icon { stroke: var(--boost); }
 .route-line[data-kind="capital"] { color: var(--danger); }
 .route-line[data-kind="capital"] .route-icon { stroke: var(--danger); }
 .route-line[data-kind="twist"] { color: var(--boost); }

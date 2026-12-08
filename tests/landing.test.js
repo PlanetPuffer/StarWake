@@ -330,6 +330,32 @@ test('the sector is not cleared while you are aboard: its boss\'s clear waits fo
   assert.equal(sim.cleared, true);
 });
 
+test("a boss-less sector's clear waits for your launch too: its final wave down while you are aboard clears nothing", () => {
+  const ship = shipStats({ ...startingProgress(1), side: 'compact' });
+  const sim = createSim({ seed: 3, ship, sector: { number: 1, boss: null, hull: null, score: 0, slot: 0 } });
+  sim.invincible = true;
+  for (let i = 0; i < 4000 && !(sim.phase === 'wave' && sim.waveIndex === sim.waveTotal - 1); i++) {
+    if (sim.phase === 'wave') sim.skipWave();
+    sim.step(DT, controls(sim));
+  }
+  assert.equal(sim.waveIndex, sim.waveTotal - 1, 'the final wave is in');
+  const cap = sim.warpCapital(sim.player.flight.position.clone().add(new Vector3(0, 0, -700)), ALONG, 'meridian', { side: 'compact' });
+  run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
+  approach(sim, cap, 20);
+  flyIn(sim);
+  assert.equal(sim.player.landing?.phase, 'aboard');
+  for (let i = 0; i < 200 && (sim.enemies.some((e) => e.alive && !e.friendly) || sim.phase === 'wave'); i++) {
+    sim.skipWave(); // the final wave goes down while you are aboard
+    sim.step(DT, controls(sim));
+    if (typed(sim.drainEvents(), 'sectorClear').length) assert.fail('cleared while aboard');
+  }
+  assert.equal(sim.cleared, false);
+  sim.launch();
+  const after = run(sim, 0.5, () => controls(sim));
+  assert.equal(typed(after, 'sectorClear').length, 1);
+  assert.equal(sim.cleared, true);
+});
+
 test('the approach cue: the bay you are heading for, within range, your closing speed and whether it is fine', () => {
   const sim = quiet();
   const cap = withCarrier(sim);

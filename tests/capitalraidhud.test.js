@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardLines } from '../src/ui/routemodel.js';
 import { SOLO } from '../src/sim/sectormix.js';
-import { DOCK_TEXT, clearText, dockingFighters, lostText, phaseLabel, raidLine, raidText } from '../src/ui/hud.js';
+import { DOCK_TEXT, clearText, dockingFighters, lostText, phaseLabel, raidLine, raidText, scoreText } from '../src/ui/hud.js';
+import { bossPay } from '../src/sim/bosspay.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { fightersOf, raidSector, watch } from './capitalkit.js';
@@ -15,7 +16,7 @@ test('a raid card names its capital ship in the boss\'s place', () => {
   const lines = cardLines(card, 8);
   assert.deepEqual(lines.map((l) => l.kind), ['territory', 'environment', 'capital']);
   assert.equal(lines.at(-1).text, 'CAPITAL SHIP · MERIDIAN CARRIER');
-  assert.equal(cardLines({ ...card, capital: null }, 8).at(-1).text, 'BOSS · CARRIER');
+  assert.equal(cardLines({ ...card, capital: null }, 8).at(-1).text, `BOSS · CARRIER · ${scoreText(bossPay('carrier', 8))} CREDITS`);
 });
 
 test('the phase line and the readout: its complement aboard, out and in repair, its bays and its guns; crippled, only that', () => {

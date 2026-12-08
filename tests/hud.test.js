@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { clearText, lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
@@ -294,6 +294,23 @@ test('a wave says an ambush or an elite wave as it starts; a bounty says what th
   assert.equal(waveText({ index: 0, total: 3, ambush: true }), 'AMBUSH · WAVE 1/3');
   assert.equal(waveText({ index: 2, total: 3, elite: true }), 'ELITE WAVE 3/3');
   assert.equal(bountyText({ name: 'VEX', credits: 300 }), 'BOUNTY · VEX DOWN · +300 CREDITS');
+});
+
+// The boss odds design, §5: a boss-less sector ends on a final wave led by an elite, and says so.
+test("a boss-less sector says NO BOSS on arrival, and its final wave says itself as it starts and on the phase line", () => {
+  const sim = createSim({ seed: 11, sector: { number: 3, boss: null, hull: null, score: 0, slot: 0 } });
+  assert.equal(arrivalText(sim), `SECTOR 3 · ${placeLabel(sim)} · NO BOSS`);
+  const boss = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
+  assert.equal(arrivalText(boss), `SECTOR 3 · ${placeLabel(boss)}`);
+  assert.equal(waveText({ index: 2, total: 3, finale: true }), 'FINAL WAVE · ELITE-LED');
+  assert.equal(waveText({ index: 2, total: 3, finale: true, elite: true }), 'ELITE FINAL WAVE');
+  const at = (waveIndex, extra = {}) => phaseLabel({ phase: 'wave', waveIndex, waveTotal: 3, finale: true, ...extra });
+  assert.equal(at(1), 'WAVE 2/3');
+  assert.equal(at(2), 'FINAL WAVE 3/3');
+  assert.equal(at(2, { phase: 'breather' }), 'FINAL WAVE 3/3');
+  assert.equal(at(2, { twist: 'elite' }), 'ELITE FINAL WAVE 3/3');
+  assert.equal(phaseLabel({ phase: 'wave', waveIndex: 2, waveTotal: 3 }), 'WAVE 3/3', 'a boss sector has no final wave');
+  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, flawless: true }), 'FINAL WAVE DOWN · SECTOR CLEAR · +1,200 · FLAWLESS');
 });
 
 test("a twisted sector's arrival says what its twist does on a second line, inside the arrival", () => {

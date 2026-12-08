@@ -1642,3 +1642,12 @@ it), and add new deferred findings here in the PR that defers them.
   them. Worth one if the HUD's routing grows.
 - **A teaching message mid-fight.** SHIELDED_TEXT takes the message slot for 4 s on your first dome hit, over whatever
   it held (as every message does). If it ever hides a warning that matters, give it the comms feed instead.
+
+## Boss odds PR 1 (a boss in about half the sectors, the final wave), from its review
+
+- **No boss fire in the model.** `tests/curvekit.js` costs a boss as work and time only (`bossSoak`, `bossTime`), so
+  a boss sector's attrition is its waves' alone and a boss-less sector's attrition over it is reported, not held
+  (`overBoss`; the boss odds design's Built). Modelling each boss's fire on you (its host and parts) would let the
+  owner's "boss included" measure hold attrition too.
+- **`tests/tools/bloomgear.mjs` measures only the boss shape.** curve.test.js runs the Bloom's gear and parity on both
+  shapes, so a pass there can still fail curve.test.js's boss-less checks. Give it `finaleOf` as squadmix.mjs has.

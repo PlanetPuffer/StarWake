@@ -7,6 +7,7 @@ import { LINE_END, lineFor } from '../sim/campaign.js';
 import { SIDES, SIDE_IDS } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { foldMet } from '../sim/pilots.js';
+import { bossSector } from '../sim/run.js';
 import { cardLines } from './routemodel.js';
 import { signedText } from './hud.js';
 import { frontFlavour, lineText, routeWarText, standsText, warReadout } from './warmodel.js';
@@ -151,7 +152,10 @@ function whereWords(card, zone, { near, aligned }) {
 export const destinationLabel = (card, sector, zone, i, view) =>
   `${i + 1} ${destinationTag(card, zone, view)}: ${[...cardLines(card, sector).map((l) => l.text), whereWords(card, zone, view)].join(' · ')}`;
 
-/** A destination's tag on the map, what it is in a word: and a kind of sector the map does not know, its own name. */
+/**
+ * A destination's tag on the map, what it is in a word: and a kind of sector the map does not know, its own name; a
+ * boss sector's (see run.js bossSector) marked BOSS, so the choice reads without opening its card.
+ */
 export function destinationTag(card, zone, view) {
   if (zone === 'battle') return 'FLEET BATTLE';
   const holder = card.territory?.sides?.[0];
@@ -160,7 +164,8 @@ export function destinationTag(card, zone, view) {
     attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: 'BLOOM', open: 'OPEN',
   }[zone];
   const kind = card.mix?.kind;
-  return kind && kind !== 'solo' && kind !== 'squadron' ? `${word} · ${kind.toUpperCase()}` : word;
+  const tag = kind && kind !== 'solo' && kind !== 'squadron' ? `${word} · ${kind.toUpperCase()}` : word;
+  return bossSector(card) ? `${tag} · BOSS` : tag;
 }
 
 /** The route screen's keys: 1 to 4, on the digit row or the numpad, for the card at that place; −1 for any other. */

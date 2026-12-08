@@ -6,8 +6,10 @@
 //   e.g. node tests/tools/squadmix.mjs compact 1
 //        node tests/tools/squadmix.mjs hegemony 0 rookie,veteran
 //
-// Prints the case count, the failures (first 12) and the worst value seen for each band.
-import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, holdsBands, interceptWaves, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
+// Prints the case count, the failures (first 12) and the worst value seen for each band. A squadron sector is checked
+// on both its shapes, with its boss and boss-less, the boss-less one against the boss sector it replaces (the boss odds
+// design, §2 and its amendment; see curvekit.js holdsShapes): `overAtt` and `overKt` the most it comes out over it.
+import { BANDS, GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, BOSSLESS_FROM, finaleOf, holdsBands, holdsShapes, interceptWaves, overBoss, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { RANK_TITLES, SIDE_IDS } from '../../src/sim/sides.js';
 import { rankPerks } from '../../src/sim/ranks.js';
@@ -34,7 +36,7 @@ const flights = [
 ];
 const fails = [];
 let n = 0;
-const worst = { gunned: [9], att: [0], kt: [0], s8: [9] };
+const worst = { gunned: [9], att: [0], kt: [0], s8: [9], overAtt: [0], overKt: [0] };
 const note = (k, v, w, hi) => { if (hi ? v > worst[k][0] : v < worst[k][0]) worst[k] = [v, w]; };
 const tryHold = (what, fn) => { n++; try { fn(); } catch (e) { fails.push(`${what}: ${e.message.split('\n')[0]}`); } };
 for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i)) {
@@ -43,11 +45,16 @@ for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 
     for (const { primary, fit, rank, regulars } of flights) {
       const lift = rankPerks(rank).allyElites, what = `${wing}p [${mates}] ${primary}${JSON.stringify(fit)} r${rank}`;
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
-      const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, regulars, mates), maxed: armedCost(s, maxed, held, lift, regulars, mates) }));
-      const g = armedCost(12, gunned, held, lift, regulars, mates);
-      note('gunned', g.attrition / ref.attrition, what, false); note('s8', of[7].stock.attrition / ref.attrition, what, false);
+      const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars, mates), maxed: armedCost(s, maxed, h, lift, regulars, mates) }));
+      const of = shaped(held), fin = shaped(finaleOf(held));
+      const g = armedCost(12, gunned, held, lift, regulars, mates), gf = armedCost(12, gunned, finaleOf(held), lift, regulars, mates);
+      for (const [rows, gun, tag] of [[of, g, ''], [fin, gf, ' boss-less']]) {
+        note('gunned', gun.attrition / ref.attrition, `${what}${tag}`, false); note('s8', rows[7].stock.attrition / ref.attrition, `${what}${tag}`, false);
+      }
+      // A boss sector against the ceilings; a boss-less one against the boss sector it replaces (curvekit.js overBoss).
       for (const o of of.slice(0, 12)) { note('att', o.maxed.attrition / ref.attrition, `${what} s${o.s}`, true); note('kt', o.maxed.killTime / ref.killTime, `${what} s${o.s}`, true); }
-      tryHold(what, () => holdsBands(of, g, ref));
+      fin.forEach((o, i) => { if (o.s < BOSSLESS_FROM) return; const over = overBoss(of[i], o); note('overAtt', over.attrition, `${what} s${o.s}`, true); note('overKt', over.killTime, `${what} s${o.s}`, true); });
+      tryHold(what, () => holdsShapes(of, g, fin, gf, ref));
     }
   }
 }

@@ -139,14 +139,24 @@ test('a destination\'s accessible name is its key, its tag as shown, the whole o
   const view = { ...COMPACT, line: 0 };
   const d = defence(0);
   const label = destinationLabel(d, 5, 'behind', 0, view);
-  assert.equal(label, `1 DEFENCE: ${cardLines(d, 5).map((l) => l.text).join(' · ')} · behind your line`);
-  assert.match(destinationLabel(rival(1), 5, 'rival', 1, view), /^2 HEGEMONY: HEGEMONY SPACE · SOLO · .* · across the line$/);
+  assert.equal(label, `1 DEFENCE · BOSS: ${cardLines(d, 5).map((l) => l.text).join(' · ')} · behind your line`);
+  assert.match(destinationLabel(rival(1), 5, 'rival', 1, view), /^2 HEGEMONY · BOSS: HEGEMONY SPACE · SOLO · .* · across the line$/);
   assert.match(destinationLabel(raid(1), 9, 'raid', 1, view), /^2 RAID: .*CAPITAL SHIP · .* · deep in the Hegemony's ground$/, 'what a voice-control user sees, said');
   assert.match(destinationLabel(open(2), 5, 'open', 2, view), /at the open flank$/);
   assert.match(destinationLabel(border(2), 9, 'border', 2, view), /at the Bloom's flank, across the line$/);
   assert.deepEqual([defence(0), attack(0), rival(0), raid(0), border(0), bloom(0), open(0)].map((c) => destinationTag(c, zoneOf(c, view), view)),
-    ['DEFENCE', 'ATTACK', 'HEGEMONY', 'RAID', 'BORDER', 'BLOOM', 'OPEN']);
+    ['DEFENCE · BOSS', 'ATTACK · BOSS', 'HEGEMONY · BOSS', 'RAID', 'BORDER · BOSS', 'BLOOM · BOSS', 'OPEN · BOSS']);
   assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort' } }), 'rival', view), 'HEGEMONY · ESCORT', 'a kind it has not seen still says itself');
+});
+
+// The boss odds design, §5: a boss sector is marked on the map, so the choice reads without opening its card.
+test('a boss card is marked on the map, a boss-less one not: BOSS in its tag and its name; never a raid, a battle or an objective', () => {
+  const view = { ...COMPACT, line: 0 };
+  assert.equal(destinationTag(rival(0), 'rival', view), 'HEGEMONY · BOSS');
+  assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { boss: null }), 'rival', view), 'HEGEMONY');
+  assert.match(destinationLabel(card(0, { kind: 'rival', sides: ['hegemony'] }, { boss: null }), 5, 'rival', 0, view), /^1 HEGEMONY: .*NO BOSS · ELITE-LED FINAL WAVE/);
+  assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { capital: 'meridian' }), 'raid', view), 'RAID', 'a raid drew a boss that never comes');
+  assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort', wing: 0 } }), 'rival', view), 'HEGEMONY · ESCORT');
 });
 
 test("the objective sectors' tags read on the map: an escort, a defend and an intercept, each where its space sits, naming its kind", () => {
