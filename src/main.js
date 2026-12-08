@@ -908,7 +908,7 @@ function spawnBossAhead(role) {
 /**
  * Debug: your side's capital ship (an unaligned pilot's, a Meridian carrier) warps in CAPITAL_AHEAD_DEBUG ahead of the
  * player, broadside (its nose along their right), or as near that as keeps it clear of the bodies (see the sim's
- * capitalSpot), unless one already flies or the player is on a surface. Marks the run assisted.
+ * capitalSpot), unless one already flies or the player is on a surface.
  */
 function warpCapitalAhead() {
   const p = sim.player;
@@ -919,7 +919,6 @@ function warpCapitalAhead() {
   }
   const design = CAPITALS[sim.ship.side] ?? 'meridian', { position, quaternion } = sim.capitalSpot(CAPITAL_AHEAD_DEBUG, design);
   if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, design, { side: sim.ship.side })) { // your side's, so you can land on it
-    run.assisted = true;
     hud.message(`${CAPITAL_NAMES[design]} INBOUND`, 2);
     return;
   }
@@ -931,7 +930,7 @@ function warpCapitalAhead() {
  * design) against your first rival, in the battle arena, in that rival's space, with no twist and no planet, as a
  * route card's battle (BATTLE_MIX): it opens with you aboard your side's capital as it jumps in, the rival's beyond
  * it (see the world's openBattle); from one, a plain solo sector again. An unaligned pilot has no capital to fight it
- * with: refused, said so. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * with: refused, said so. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugBattle() {
   if (!sim.player.alive) return;
@@ -939,7 +938,6 @@ function debugBattle() {
     hud.message(run.side ? `THE ${SIDES[run.side].short.toUpperCase()} HAS NO CAPITAL SHIP` : 'A FLEET BATTLE NEEDS A SIDE TO FLY FOR', 1.5);
     return;
   }
-  run.assisted = true;
   if (run.battle) run = restartSector(run, { battle: null, arena: ARENA_RADIUS, mix: SOLO });
   else {
     const territory = fillTerritory('rival1', run.side, {});
@@ -953,11 +951,10 @@ function debugBattle() {
  * Debug: down to this sector's surface leg, making it a planet sector, on its descent planet's biome; on a surface
  * already, the next biome (nextBiome: no city before CITY_FROM). The sector keeps its boss or its lack of one (the boss
  * odds design, §4): with a boss the climb past the ceiling brings it on the orbit leg; without, the surface ends the
- * sector, its gate opening over the ground once its targets are down. Marks the run assisted.
+ * sector, its gate opening over the ground once its targets are down.
  */
 function debugSurface() {
   if (!sim.player.alive) return;
-  run.assisted = true;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
   run = foldLeg({ ...run, planet: true }, sim, 'surface');
   buildSector({ biome });
@@ -965,12 +962,11 @@ function debugSurface() {
 
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
- * this one again from `seed`, as the run entered it (see restartSector). It marks the run assisted. Once the ship is
+ * this one again from `seed`, as the run entered it (see restartSector). Once the ship is
  * destroyed it does nothing, since a new sector would revive the ship and drop the summary. True if it rebuilt.
  */
 function debugRebuild(seed) {
   if (!sim.player.alive) return false;
-  run.assisted = true;
   if (seed === undefined) {
     run = advanceRun(run, sim, routeCards(run, sim.ship.perks)[0]);
     buildSector();
@@ -983,12 +979,11 @@ function debugRebuild(seed) {
 
 /**
  * Debug: this sector again from its space leg, as the run entered it, with the next twist in TWIST_IDS order, then
- * none, then the first; says which. Marks the run assisted. Once the ship is destroyed it does nothing (see
+ * none, then the first; says which. Once the ship is destroyed it does nothing (see
  * debugRebuild).
  */
 function debugTwist() {
   if (!sim.player.alive) return;
-  run.assisted = true;
   const order = [...TWIST_IDS, null];
   run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
@@ -999,12 +994,11 @@ function debugTwist() {
  * Debug: this sector again from its space leg, as the run entered it, as a capital raid in the run's first rival's
  * space (see capitalraid.js; a solo sector, as a raid always is), or, from one, as a plain sector again; says which.
  * The raid's capital is the one the run's pilot meets there (see capitalraid.js raidCapital): a Compact pilot meets the
- * Bastion, a Hegemony or unaligned pilot the Meridian. Marks the run assisted. Once the ship is destroyed it does
+ * Bastion, a Hegemony or unaligned pilot the Meridian. Once the ship is destroyed it does
  * nothing (see debugRebuild).
  */
 function debugCapitalRaid() {
   if (!sim.player.alive) return;
-  run.assisted = true;
   const territory = fillTerritory('rival1', run.side);
   run = run.capital
     ? restartSector(run, { capital: null })
@@ -1018,7 +1012,7 @@ function debugCapitalRaid() {
  * capital raid, no fleet battle: an objective card never has them, see objectives.js), in turn: an escort in your
  * first rival's space, then one with its wing, then a defend in your space attacked by that rival (with its wing, as
  * its card always brings one), then an intercept in that rival's space (solo), then as it was drawn but solo; says
- * which. Only for a pilot flying for a side (whose convoy or station it is, and who intercepts). Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * which. Only for a pilot flying for a side (whose convoy or station it is, and who intercepts). Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugObjective() {
   if (!sim.player.alive) return;
@@ -1026,7 +1020,6 @@ function debugObjective() {
     hud.message(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE', 1.5);
     return;
   }
-  run.assisted = true;
   const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side);
   const next = kind === 'intercept' ? null
     : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }
@@ -1059,12 +1052,11 @@ const DEBUG_SECTORS = Object.freeze([
 
 /**
  * Debug: this sector again from its space leg, as the run entered it, as the next of DEBUG_SECTORS filled in for the
- * run's side (your space attacked by your first rival; see territory.js); says which. Marks the run assisted. Once
+ * run's side (your space attacked by your first rival; see territory.js); says which. Once
  * the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugTerritory() {
   if (!sim.player.alive) return;
-  run.assisted = true;
   const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side), { bloomSpace: true });
   const kinds = DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO)
     .map(([label, slot, mix, yours]) => [label, slot, withCapital(mix, yours ? CAPITALS[run.side] : null)]);
@@ -1078,31 +1070,28 @@ function debugTerritory() {
 /**
  * Debug: this sector again from its space leg, as the run entered it, in a fleet battle's larger arena, or back in
  * the normal one from a larger; says which. Nothing draws a battle sector yet (see the fleet battles design), so
- * this is how it is flown. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * this is how it is flown. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugArena() {
   if (!sim.player.alive) return;
-  run.assisted = true;
   const arena = sim.plan.arena === ARENA_RADIUS ? BATTLE_ARENA_RADIUS : ARENA_RADIUS;
   run = restartSector(run, { arena });
   buildSector();
   hud.message(`${arena === ARENA_RADIUS ? 'NORMAL' : 'BATTLE'} ARENA · ${arena.toLocaleString('en')}`, 1.5);
 }
 
-/** Debug: fill the carry with the first kinds the ship can carry, the most of each, the first selected. Marks the run assisted. */
+/** Debug: fill the carry with the first kinds the ship can carry, the most of each, the first selected. */
 function debugFill() {
   if (!sim.player.alive) return;
-  run.assisted = true;
   const { kinds, each } = sim.ship.carry;
   sim.player.consumables = CONSUMABLE_IDS.slice(0, kinds).map((id) => ({ id, count: each }));
   sim.player.pick = 0;
   hud.message('CONSUMABLES FILLED', 1.2);
 }
 
-/** Debug keys. Any that changes the fight marks the run assisted, so it sets no best score. */
+/** Debug keys. A run that pressed any earns standing, mastery and a best score as any other does (owner, 2026-12-08). */
 function debugKey(e) {
   if (e.shiftKey && e.code === 'KeyC') {
-    if (liveRun()) run.assisted = true;
     progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
     saveProgress();
     if (mode === 'hangar') dock.refresh(progress, loadouts);
@@ -1111,31 +1100,26 @@ function debugKey(e) {
   }
   if (mode !== 'playing') return;
   if (e.code === 'KeyP') {
-    toggleProbe(); // it changes nothing in the fight, so the run stays unassisted
+    toggleProbe();
     return;
   }
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
-    run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);
     return;
   }
   if (e.shiftKey && e.code === 'KeyE') {
-    run.assisted = true;
     riderAhead();
     return;
   }
   if (e.shiftKey && e.code === 'KeyK') {
-    run.assisted = true;
     wakeAhead();
     return;
   }
   if (e.shiftKey && e.code === 'Quote') {
-    run.assisted = true;
     reaverAhead();
     return;
   }
   if (e.shiftKey && e.code === 'KeyJ') {
-    run.assisted = true;
     sim.loseBattle();
     return;
   }
@@ -1145,8 +1129,7 @@ function debugKey(e) {
   }
   if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
-    // Its use or refusal shows as a carried one's does; only a wing that came changes the fight.
-    if (sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}).length) run.assisted = true;
+    sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}); // its use or refusal shows as a carried one's does
     return;
   }
   if (e.shiftKey && e.code === 'KeyH') {
@@ -1167,27 +1150,22 @@ function debugKey(e) {
   }
   if (e.shiftKey && e.code === 'KeyG') {
     if (!sim.player.alive) return;
-    run.assisted = true;
     if (!sim.callDistress()) hud.message(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
     return;
   }
   if (e.shiftKey && BOSS_KEYS[e.code]) {
-    run.assisted = true;
     spawnBossAhead(BOSS_KEYS[e.code]);
     return;
   }
   switch (e.code) {
     case 'KeyI':
-      run.assisted = true;
       sim.invincible = !sim.invincible;
       hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
       break;
     case 'KeyK':
-      run.assisted = true;
       sim.killAllEnemies();
       break;
     case 'KeyJ':
-      run.assisted = true;
       sim.skipWave();
       break;
     case 'KeyL':
@@ -1407,21 +1385,19 @@ window.starwake = {
   get mode() { return mode; },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
-  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. Marks the run assisted. */
+  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. */
   warpToRoute() {
     if (!liveRun() || (mode !== 'playing' && mode !== 'route')) return false;
-    run.assisted = true;
     enterRoute();
     return true;
   },
   /**
    * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss from that sector's pool, no twist),
    * with `changes` over that (`{ planet: true, spaceWaves: 0 }` a straight-down planet sector, `{ boss: null }` a
-   * boss-less one). Marks the run assisted.
+   * boss-less one).
    */
   jumpToSector(n, changes = {}) {
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
-    run.assisted = true;
     const pool = bossPool(n);
     run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
     buildSector();

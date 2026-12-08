@@ -175,8 +175,7 @@ Semver: minor each.
   larger field, so a battle's field is about a quarter as dense by volume and costs what a sector costs today. Sizes
   do not change. The camera's dust is drawn round the camera and is the same everywhere. At 1,600 every draw is the
   same as before, so every existing sector, seed and test is unchanged (checked byte for byte over 720 plans).
-- **Debug key `O`** rebuilds this sector from its space leg at the battle size, and again back to normal, and marks
-  the run assisted.
+- **Debug key `O`** rebuilds this sector from its space leg at the battle size, and again back to normal.
 - **Performance.** On capital ships PR 1's benchmark (`tests/benchkit.js`): `tests/arenaperf.test.js` builds today's
   busiest boss sector (the prism's fight) at the battle size and holds its step within 15% of the same sector at the
   normal size, and `npm run bench` prints the pair. The step barely depends on the rock count, which the sim finds
@@ -234,7 +233,7 @@ Semver: minor each.
   side's hull share, its exposed core's seconds, or its break-up. PR 3's bars replace it.
 - **Debug key Shift+X** rebuilds the sector in the battle arena (as O) unless it is one, then warps a Compact and a
   Hegemony carrier in 900 ahead, 1,300 apart across the view, flank to flank, bars at 15% (about a minute of
-  broadsides to an exposed core), and marks the run assisted.
+  broadsides to an exposed core).
 - **Performance.** `tests/fleetperf.test.js` on `tests/benchkit.js` (`capitalExchange`): a battle-size sector with
   both capitals trading broadsides beside the player's fight, and the same with one breaking up, each within 15% of
   the busiest boss sector (the prism's), and what the two capitals add to the sector under half of it. Two hulls

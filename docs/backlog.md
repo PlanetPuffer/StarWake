@@ -670,8 +670,7 @@ it), and add new deferred findings here in the PR that defers them.
   of its price instead (`rearmAboard`, reason 'credits').
 - A debug restart of the sector after a landing (`restartSector`: the seed, twist, arena or exchange keys) keeps what
   landing paid and the restock in `took` (neither is in run.js `BANKED`) while the carry and the sector's earnings go
-  back to the entry snapshot, so the stock loses the restock and the wallet can go below nothing. Debug only (the run
-  is marked assisted); snapshot `spent` and `took` with the sector's entry if it ever matters.
+  back to the entry snapshot, so the stock loses the restock and the wallet can go below nothing. Debug only; snapshot `spent` and `took` with the sector's entry if it ever matters.
 
 ## Creature expansion, PR 8 (leech, needlefin and veilwing hunt)
 

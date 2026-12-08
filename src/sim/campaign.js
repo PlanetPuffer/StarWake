@@ -321,23 +321,23 @@ function squadronLines(mates, met, news) {
 }
 
 /**
- * Bank `run` (its `side`, `assisted`, `sector`, `seed`, its `war.line`, the line as it stood at launch, null when it
+ * Bank `run` (its `side`, `sector`, `seed`, its `war.line`, the line as it stood at launch, null when it
  * was not flown for a side at war, and its `war.squadron`, the mates who launched with it) into `war`, with the run's
  * whole `tally` and `met`, the named pilots it met and its mates' logs (see pilots.js settlePilots), the flown side's
- * rank `perks` (ranks.js): `{ war, line, pay }`. A run for a side at war that was not assisted settles both rosters
+ * rank `perks` (ranks.js): `{ war, line, pay }`. A run for a side at war settles both rosters
  * (settlePilots, on a stream of the campaign's seed, its run and the run's seed), drops the dead from each side's
  * squadron, then moves the line by what it did and the pilots' push as they now stand (see shiftOf, pilotReasons) and
  * counts. `line` is the summary's report of it, from the side flown's view (`{ name, side, from, to, runs, reasons,
  * weight, pilots, squadron, resolved }`, `pilots` settlePilots's news, `squadron` each mate's word, see
  * squadronLines). At either end the campaign `resolved` (`{ won, runs, path, next }`, the path from the side's view and
  * `next` the new front's name), it joins the history with its notable dead, the next campaign opens, and `pay` is
- * WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line: an assisted run holds it, and for a run
+ * WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line: for a run
  * of a side not at war (or none) the campaign is paused, its rosters' recovery included.
  */
 export function bankWar(war, run, tally, met = {}, perks = NO_PERKS) {
   const was = war.campaign;
   const from = lineFor(was, run.side);
-  if (run.assisted || from === null || run.war?.line === null || run.war?.line === undefined) return { war, line: null, pay: NO_PAY };
+  if (from === null || run.war?.line === null || run.war?.line === undefined) return { war, line: null, pay: NO_PAY };
   const runs = was.runs + 1;
   const mates = run.war.squadron ?? [];
   const settled = settlePilots(was.rosters, {

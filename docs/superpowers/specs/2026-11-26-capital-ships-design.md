@@ -220,7 +220,7 @@ Numbers as above unless named here.
   boss does: it crawls 0.1 a step, and a sweep of its bulk every step cost the busiest fight a third of its step time.
   The sweep checks each rock against the hull's box before any solid.
 - **The debug key, Shift+H,** warps a Meridian carrier in 650 ahead of the player, broadside (its nose along their
-  right), its whole length in view, and marks the run assisted.
+  right), its whole length in view.
 - **Draw cost.** Two meshes a ship (its hull, painted by vertex colour, and its lights), built once as it first
   appears; at low quality its round parts have 24 sides instead of 64 and it has no windows.
 - **The performance baseline and budget.** `npm run bench` (`bench/step.mjs`, on `tests/benchkit.js`) times every
@@ -356,7 +356,7 @@ run's `capitalRaids`).
   section, Capital ships, holds the Meridian: its parts, their weaknesses, its hull as their sum, its pay from sector
   8 and where it is met.
 - **The debug key, Shift+Z,** rebuilds the sector as a capital raid in the run's first rival's space, or back to a
-  plain sector, and marks the run assisted. *(My call)* A side with no capital of its own (the Hegemony, for a Compact
+  plain sector. *(My call)* A side with no capital of its own (the Hegemony, for a Compact
   pilot) sends the Meridian in its paint, standing in for the Bastion. J in a raid cripples it, unscored.
 - **The harness** (`tests/curvekit.js` `raidCost`, `tests/curve.test.js`): the raid's fighters as one wave that
   keeps the field full while it lasts, all of the holder's side (no infighting, no wing), their soak 1.1 times

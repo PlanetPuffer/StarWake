@@ -313,7 +313,7 @@ The **wing beacon** joins the list in the allies design's PR 1.
 - How a consumable's numbers sit in `ITEMS` (a `base` with no levels fits `statsFor`).
 - The messages' exact words.
 - Every number marked *(My call)*: the decoy's 800 and 250, the warp shop's odds of a fourth offer, the drift's 1 in 6.
-- A debug key to fill the carry (marking the run assisted).
+- A debug key to fill the carry.
 
 ## Calls for the owner to check
 

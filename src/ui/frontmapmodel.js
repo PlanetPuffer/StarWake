@@ -218,8 +218,7 @@ function marksText(marks) {
 
 /**
  * The map's text summary, what a screen reader reads in its place: the front, the campaign and the run (none on the
- * War tab), which ground is whose, where the line stands from your side and the shift pending (or that an assisted
- * run holds it), then the pilots on it.
+ * War tab), which ground is whose, where the line stands from your side and the shift pending, then the pilots on it.
  */
 export function mapSummary(v) {
   const head = `Front map of ${v.name}${v.campaign ? `, campaign ${v.campaign}` : ''}${v.run ? `, run ${v.run}` : ''}.`;
@@ -228,8 +227,7 @@ export function mapSummary(v) {
   if (!v.aligned) parts.push(`You fly for neither side at war, so the campaign is paused. ${stands} for the ${short(v.near)}.`);
   else {
     parts.push(`Your ${short(v.near)} ground is on the left, the ${short(v.far)}'s on the right.`);
-    if (v.assisted) parts.push(`${stands}. An assisted run: the line holds.`);
-    else if (v.pending === null || v.pending === undefined) parts.push(`${stands}.`);
+    if (v.pending === null || v.pending === undefined) parts.push(`${stands}.`);
     else if (v.pending === 0) parts.push(`${stands}; this run has not moved it yet.`);
     else parts.push(`${stands}; this run has earned ${signedText(v.pending)}, which moves it when the run is banked.`);
   }
@@ -259,7 +257,7 @@ export function routeMapView(progress, run, sim, sightings) {
   const met = foldMet(run.war.met ?? {}, sim.pilotLog ?? {}); // as the bank folds it: a downing once logged stands
   return {
     name: c.front.name, campaign: c.number, run: c.runs + 1, ...sides,
-    line: routeLine(progress, run), pending: r ? r.pending : null, assisted: Boolean(r) && r.pending === null,
+    line: routeLine(progress, run), pending: r ? r.pending : null,
     marks: pilotMarks({ campaign: c, ...sides, cast: run.war.pilots ?? [], sightings, met }),
     caption: routeWarText(r) ?? `FRONT · ${c.front.name.toUpperCase()} · NOT AT WAR · PAUSED`,
   };

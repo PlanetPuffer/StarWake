@@ -245,8 +245,7 @@ Within one wing the spots are drawn without repeats, so two wingmen never share 
 - **A boss an ally finishes** still clears the sector: the gate opens and the clear bonus pays in full; only the
   boss's kill points are reduced. *(My call)*
 - **A bounty's ace an ally finishes** pays half the bounty. *(My call)*
-- **Not assisted:** `run.assisted` stays a debug-key flag (`src/main.js`), so a run with allies sets a best score like
-  any other. *(My call)*
+- A run with allies sets a best score like any other. *(My call)*
 
 ### The wing beacon (called)
 
@@ -365,7 +364,7 @@ The consumables design's decoy (its PR 4) builds on PR 1's quarry.
 - How the wing crosses legs in the carry, and how the beacon reaches the sim through the consumables.
 - The roster's placement and look, matching the HUD.
 - The freighter's construction and its line out of the fight; the drone craft's exact parts.
-- A debug key to spawn a wing, an elite wing or a freighter (marking the run assisted, as the spawn keys do).
+- A debug key to spawn a wing, an elite wing or a freighter (as the spawn keys are).
 - Anything marked *(My call)*, changed with a ledgered reason.
 
 ## Calls for the owner to check
@@ -448,8 +447,7 @@ Numbers as above unless named here.
 - *(My call, while building)* The beacon sits before the scanner in `ITEMS`, so the consumables list reads repair,
   shield, overcharge, beacon, scanner.
 - *(My call, while building)* `ENEMY_FINISHES` became `RIMMED_FINISHES`, since the `ally` finish is rimmed too.
-- *(My call, while building)* The debug key is `Shift+B`: a beacon wing without spending one, marking the run
-  assisted.
+- *(My call, while building)* The debug key is `Shift+B`: a beacon wing without spending one.
 - *(My call, while building)* **The roster** sits at the left edge, centred, in the ally colour: a callsign, a hull
   bar under a thin shield line, and a beacon wingman's seconds left. *(Moved by the radar, 2026-11-24: it now tops
   the left column, above the radar and the gauges, so they never overlap; see the radar design's Built notes.)*
@@ -527,7 +525,7 @@ the roles that take a quarry; it may come with any twist, and an ion storm slows
 - *(My call, while building)* The freighter is not added to the encounters: they list what you destroy, and the
   design names no entry for it. The encounters show builds bare sims with no sector, so it plans no call.
 - *(My call, while building)* The debug key is `Shift+G`: a call now (its own `distress debug` stream, the raid
-  belonging to the wave in flight, or to none between waves), marking the run assisted. Like a planned call it comes
+  belonging to the wave in flight, or to none between waves). Like a planned call it comes
   only to a sector's space, never to a planet's legs. G is the free letter; F is the consumables key.
 
 ### PR 2: elite allies
@@ -586,8 +584,7 @@ Numbers as above unless named here.
   module's run, cooldown and flare throws, the nova's arming), as yours carries; a leg change never refits it.
 - *(My call, while building)* **An elite patrol** (PR 3 landed first) is one elite in place of the patrol's two,
   and says so as the sector opens: "ALLIED PATROL · AN ELITE WINGMAN FLIES WITH YOU" in place of "TWO WINGMEN".
-- *(My call, while building)* The debug key is `Shift+V`: an elite beacon wing without spending a beacon, marking the
-  run assisted. `Shift+B` now rolls at the sector's odds. The sim's hook is `callWing({ elite, kit })`.
+- *(My call, while building)* The debug key is `Shift+V`: an elite beacon wing without spending a beacon. `Shift+B` now rolls at the sector's odds. The sim's hook is `callWing({ elite, kit })`.
 
 ### PR 5: the Wingman drone, redrawn
 

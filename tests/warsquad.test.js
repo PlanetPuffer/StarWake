@@ -197,7 +197,7 @@ test("the summary's war line has a word on each mate: kills and fate, repaired w
   const [a, b] = pick(w.campaign).map((id) => ours(w.campaign).find((p) => p.id === id));
   const mate = (p) => ({ id: p.id, given: p.given, family: p.family, callsign: p.callsign });
   const met = { [a.id]: { downed: null, killedYou: false, kills: 2 }, [b.id]: { downed: { how: 'burned', by: 'other' }, killedYou: false, kills: 1 } };
-  const line = bankWar(w, { side: 'compact', assisted: false, sector: 6, seed: 3, war: { line: 0, squadron: [mate(a), mate(b)] } }, NO_TALLY, met).line;
+  const line = bankWar(w, { side: 'compact', sector: 6, seed: 3, war: { line: 0, squadron: [mate(a), mate(b)] } }, NO_TALLY, met).line;
   assert.deepEqual(line.squadron[0], { id: a.id, name: `${a.given} ${a.family}`, callsign: a.callsign, kills: 2, fate: 'flew' });
   assert.equal(line.squadron[1].kills, 1);
   assert.ok(['downed', 'killed'].includes(line.squadron[1].fate));
@@ -211,7 +211,7 @@ test("the summary's war line has a word on each mate: kills and fate, repaired w
 test('banking a run settles its squadron, and the dead leave the pick (their rookie is not picked for you)', () => {
   const w = newWar(9);
   const [a, b] = pick(w.campaign);
-  const run = { side: 'compact', assisted: false, sector: 6, seed: 3, war: { line: 0, squadron: [{ id: a }, { id: b }] } };
+  const run = { side: 'compact', sector: 6, seed: 3, war: { line: 0, squadron: [{ id: a }, { id: b }] } };
   let killed = 0;
   for (let seed = 1; seed < 80; seed++) {
     const met = { [a]: { downed: { how: 'brokeUp', by: 'other' }, killedYou: false, kills: 0 } };

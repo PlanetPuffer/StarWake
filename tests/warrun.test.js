@@ -118,14 +118,12 @@ test('the warp screen\'s pending shift is what banking now would move, the secto
   const pending = warReport(run, sectorSim({ cleared: true }), progress);
   assert.equal(pending.to - pending.from, rounded(2 * MOVES.rivalCleared + pilotsMoved(pending)));
   assert.deepEqual(pending, endRun(run, sectorSim({ cleared: true }), progress).summary.war);
-  assert.equal(warReport({ ...run, assisted: true }, sectorSim(), progress), null);
 });
 
-test('an assisted run, an unaligned run and a run launched with no line leave the war as it was', () => {
+test('an unaligned run and a run launched with no line leave the war as it was', () => {
   const progress = atWar(10);
   const t = { line: 10, ...NO_TALLY, rivalCleared: 4 };
   for (const run of [
-    { ...createRun(3, [], 'wayfarer', 'compact', {}, 10), assisted: true, war: t },
     { ...createRun(3, [], 'wayfarer', null, {}, 10), war: t },
     { ...createRun(3, [], 'wayfarer', 'compact', {}, null), war: { ...t, line: null } },
   ]) {

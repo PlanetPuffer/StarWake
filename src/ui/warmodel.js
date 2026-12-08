@@ -18,21 +18,20 @@ export function frontFlavour({ environments }) {
 /**
  * The warp screen's war readout for `run` (in `sim`'s sector) with `progress`'s war: the front's `name`, the `line`
  * as the run launched with it, from its side's view, the `run`'s number in the campaign and the shift it has earned
- * so far (`pending`, what banking now would move it, see run.js warReport; null for an assisted run). Null when the
+ * so far (`pending`, what banking now would move it, see run.js warReport). Null when the
  * run is not flown for a side at war.
  */
 export function warReadout(progress, run, sim) {
   const c = progress.war.campaign;
   if (run.war.line === null || lineFor(c, run.side) === null) return null;
   const report = warReport(run, sim, progress);
-  return { name: c.front.name, line: run.war.line, run: c.runs + 1, pending: report ? report.to - report.from : null };
+  return { name: c.front.name, line: run.war.line, run: c.runs + 1, pending: report.to - report.from };
 }
 
 /** The warp screen's war line (see warReadout), or null for none. */
 export function routeWarText(r) {
   if (!r) return null;
-  const pending = r.pending === null ? 'ASSISTED: THE LINE HOLDS' : `${signedText(r.pending)} PENDING`;
-  return `WAR · ${r.name.toUpperCase()} · LINE ${lineText(r.line).toUpperCase()} · RUN ${r.run} · ${pending}`;
+  return `WAR · ${r.name.toUpperCase()} · LINE ${lineText(r.line).toUpperCase()} · RUN ${r.run} · ${signedText(r.pending)} PENDING`;
 }
 
 /** Each mover in words, one of it and more. */

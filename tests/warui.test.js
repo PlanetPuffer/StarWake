@@ -29,8 +29,6 @@ test("the warp screen: the front, the line from your side's view as it stood at 
   assert.ok(banked.reasons.some((x) => x.key === 'rivalCleared' && x.move === 2 * MOVES.rivalCleared));
   assert.deepEqual(r, { name: 'Ostrel Narrows', line: 20, run: 4, pending: banked.to - banked.from });
   assert.equal(routeWarText({ ...r, pending: 14 }), 'WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · +14 PENDING');
-  assert.equal(routeWarText({ ...r, pending: null }), 'WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · ASSISTED: THE LINE HOLDS');
-  assert.deepEqual(warReadout(progress, { ...run, assisted: true }, sim(true)).pending, null);
   assert.equal(warReadout(progress, { ...run, side: null, war: { ...run.war, line: null } }, sim(true)), null, 'not at war: no line');
   assert.equal(routeWarText(null), null);
 });
@@ -55,7 +53,7 @@ test('the summary: the shift and the line now, why it moved, and a resolved war\
   assert.equal(warRows({ ...won, resolved: { ...won.resolved, runs: 41 } })[2][1], 'Ostrel Narrows in 41 runs · the line … → +10 → +40 → +70 → +100', 'a path that kept only its last runs does not start at 0');
   assert.deepEqual(warRows({ ...war, from: 5, to: 5, reasons: [] }), [['Front line · Ostrel Narrows', 'held · now +5 of 100 · run 4']]);
   assert.deepEqual(warRows(null), []);
-  const base = { score: 0, best: 0, sectorsCleared: 0, kills: 0, credits: 4000, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false, mastery: [], standing: null };
+  const base = { score: 0, best: 0, sectorsCleared: 0, kills: 0, credits: 4000, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, mastery: [], standing: null };
   const rows = summaryRows({ ...base, fromWar: 4000, war: won });
   assert.ok(rows.some(([l, v]) => l === 'From the war' && v === '+4,000'), JSON.stringify(rows));
   assert.ok(rows.some(([l]) => l === 'War won'));

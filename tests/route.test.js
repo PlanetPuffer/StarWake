@@ -40,7 +40,7 @@ const shop = (reasons) => ({
 });
 
 /** A front map's view (see frontmapmodel.js routeMapView). */
-const MAP = { name: 'Ostrel Narrows', campaign: 1, run: 2, near: 'compact', far: 'hegemony', aligned: true, line: 10, pending: 7, assisted: false, marks: [], caption: 'WAR · OSTREL NARROWS' };
+const MAP = { name: 'Ostrel Narrows', campaign: 1, run: 2, near: 'compact', far: 'hegemony', aligned: true, line: 10, pending: 7, marks: [], caption: 'WAR · OSTREL NARROWS' };
 
 /** The screen shown with `cards` and `reasons` (`{ [id]: reason }`), open for a choice, what it bought and chose. */
 function shown(cards, reasons, map = MAP) {

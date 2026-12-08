@@ -236,7 +236,7 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   - Open space moves nothing, and nor does a front line cleared: a defence held is the line held.
   - **A short run** counts `sectors entered / FULL_RUN` of its push (`FULL_RUN` = 4), so a run dying in sector 1
     moves it a quarter as far.
-  - **An assisted run, an unaligned run and a run launched with no line** move nothing and are not counted in the
+  - **An unaligned run and a run launched with no line** move nothing and are not counted in the
     campaign's runs.
   - **The pilots' push (PR 2's seam).** `shiftOf(from, tally, sectors)` returns `{ reasons, weight, push, to }`. The
     pilots' push should join `reasons` there as a reason of its own: the summary lists reasons generically, and
@@ -303,8 +303,7 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
 - **The readouts** (`src/ui/warmodel.js`):
   - **Warp screen:** a line under the title: `WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · +14 PENDING`. The line
     is as the run launched with it. `RUN 4` counts the run being flown. The pending shift is `warReport`, what
-    banking now would move it, which `endRun` counts through too. An assisted run reads "ASSISTED: THE LINE HOLDS",
-    and an unaligned run shows no line.
+    banking now would move it, which `endRun` counts through too. An unaligned run shows no line.
   - **Summary:** "Front line · <front>" (the shift, where the line stands now, the run number), "Why" (each mover with
     its count and push, and a short run's weight) and, for a campaign that ended, "War won" or "War lost" (its runs
     and the line's path, which starts with "…" once it has kept only its last 40 runs) and "Next front".
@@ -597,7 +596,7 @@ unchanged. My rulings, as the builder, are marked as such.
   - A narrow window (≤ 600 px): the map takes the width and its points show their keys alone. A short window: the
     map's width follows the height (46% of it), so the hint stays on screen.
 - **The line** is drawn where the run launched with it. The shift earned so far (`warReadout`'s pending) is a dashed
-  line where banking now would put it, labelled `+k PENDING`. An assisted run draws none.
+  line where banking now would put it, labelled `+k PENDING`.
 - **The line moving.** *(Ruling)* The map shown after a run is banked is the run summary's: a map of the front with
   the line sliding from where it stood to where the run left it (CSS, in map units; none with reduced motion), and
   where it stood marked. A campaign that resolved shows its map with WAR WON or WAR LOST, and the next front's map

@@ -114,7 +114,7 @@ test('placement comes from the cards and the line alone, in card order, the same
   assert.deepEqual(spotOf(cards[1], view), { zone: 'rival', x: placeCards([cards[1]], view)[0].x, y: placeCards([cards[1]], view)[0].y });
 });
 
-test('the shift pending is drawn where the line would stand if banked now; none when it holds or the run is assisted', () => {
+test('the shift pending is drawn where the line would stand if banked now; none when it holds', () => {
   assert.equal(pendingLine(20, 14), 34);
   assert.equal(pendingLine(90, 30), 100, 'never past an end');
   assert.equal(pendingLine(20, 0), null);
@@ -124,7 +124,7 @@ test('the shift pending is drawn where the line would stand if banked now; none 
 test('the map\'s text summary: the front, the line from your side, the pending shift and the pilots on it', () => {
   const view = { name: 'Ostrel Narrows', near: 'compact', far: 'hegemony', aligned: true, line: 20, pending: 14, run: 4, campaign: 2, marks: [] };
   assert.equal(mapSummary(view), 'Front map of Ostrel Narrows, campaign 2, run 4. Your Compact ground is on the left, the Hegemony\'s on the right. The line stands at +20 of 100; this run has earned +14, which moves it when the run is banked.');
-  assert.match(mapSummary({ ...view, pending: null, assisted: true }), /An assisted run: the line holds\.$/);
+  assert.doesNotMatch(mapSummary({ ...view, assisted: true }), /assisted/i, 'no assisted runs (owner, 2026-12-08): a view saying so reads as any other');
   assert.match(mapSummary({ ...view, pending: 0 }), /The line stands at \+20 of 100; this run has not moved it yet\.$/);
   const marks = [{ kind: 'recovering', callsign: 'LARK', out: 2 }, { kind: 'rival', callsign: 'ANVIL', downed: true }, { kind: 'rival', callsign: 'KILN', downed: false }];
   assert.match(mapSummary({ ...view, marks }), / Rival pilots met: ANVIL \(downed\), KILN\. Recovering: LARK\.$/);

@@ -53,8 +53,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 - A held defend paid `STATION HELD · 2/3 STANDING · SECTOR CLEAR · +4,567 · −178`: what is the −178?
 - With your ship idle, the station held (it fell to about half) on its two wingmen alone.
-- Not reachable this way: an assisted run leaves the war as it is (campaign.js `bankWar`), so promotions, the
-  summary's war, squadron and map rows, and old mates returning as rivals need a run flown without debug keys.
+- Debug-key runs now move the war and earn standing like any other (owner, 2026-12-08), so promotions, the
+  summary's war, squadron and map rows, and old mates returning as rivals can be reached with the keys.
 - Debug I (invincible) ends with the sector: every rebuild (N, Y, O, Shift+X …) turns it off.
 
 ## Sides

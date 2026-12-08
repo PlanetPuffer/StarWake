@@ -229,10 +229,10 @@ and paint come from a ship seed saved with progress, rolled once.
 - The seed field rebuilds the current sector from a seed, as now.
 - The sandbox enemy-count slider goes: waves decide how many enemies fly.
 - **Call:** the keys stay live in every flight, since this is a playtest build
-  with one player. Any key that changes the fight or the economy (`I`, `K`,
-  `J`, `N`, `Shift+N`, `Shift+1/2/3`, `Shift+C`, the seed field) marks the run
-  **assisted**. An assisted run still earns credits from its score, but it
-  can't set the best score, and the summary says so. A sector skipped with `N`
+  with one player. *(Superseded, owner, 2026-12-08: there is no
+  "assisted run". Real players get no assist and no debug keys, and the debug keys exist to test the whole system,
+  ranks and perks included, so a run that pressed any earns its best score, mastery, standing and war shift as any
+  other. The keys themselves are unchanged.)* A sector skipped with `N`
   or `Shift+N` pays no clear bonus and doesn't count as cleared. Tuning-panel
   changes don't mark the run: the panel is for tuning the feel.
 

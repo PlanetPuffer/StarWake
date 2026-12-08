@@ -8,7 +8,7 @@ import { SIDES } from '../src/sim/sides.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
-  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, spent: 0, assisted: false, mastery: [], ...over,
+  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, spent: 0, mastery: [], ...over,
 });
 
 test('the run summary ends with the mastery the run earned its ship, and a rank reached', () => {
@@ -74,11 +74,10 @@ test('a new best is marked on the score', () => {
   assert.deepEqual(rows[1], ['Best', '12,340']);
 });
 
-test('an assisted run says it set no best score', () => {
-  const rows = summaryRows(summary({ assisted: true }));
-  assert.equal(rows.length, 9);
-  assert.deepEqual(rows.at(-1), ['Assisted run', 'no best score']);
-  assert.deepEqual(rows[0], ['Score', '4,340'], 'and is never marked a new best');
+test('a run that used debug keys looks like any other: no assisted row (owner, 2026-12-08)', () => {
+  const rows = summaryRows(summary({ assisted: true })); // a summary saved before the concept went
+  assert.equal(rows.length, 8);
+  assert.equal(rows.some(([label]) => /assisted/i.test(label)), false);
 });
 
 test("the side-choice screen offers the three playable sides: their look, how they fight, their refit and standing", () => {
