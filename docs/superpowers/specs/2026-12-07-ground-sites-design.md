@@ -386,6 +386,12 @@ Branch `site-layouts`. What was built, and every ruling:
   hulls), and a city from sector 7 with a network about 11 s; breaking the dome instead costs what PR 2 measured
   (10–14 s at level 3, 3–6 s maxed). Nothing else is clearly harder or easier. The planet bands are not in the
   harness (`tests/curvekit.js` has no surface model), so no band moved.
+- **Every required target killable** (the boss odds design's planet flow: a boss-less surface has no way out but its
+  targets). Every target stands open to the sky and along its approach (planned so; `tests/sites.test.js` checks both
+  on the levelled ground), a network's relays stand on open ground on pads of their own, a city's rooftop relays on
+  their roofs, and every dome falls with the last of its sources. Pinned in the sim: on every biome, sectors 5 and 10,
+  seeds 1–3, a bolt dropped from over each required target in turn kills it, any dome over it first dropped by a bolt
+  on each of its sources; the objective then stands at none left. `siteclear.mjs` found none blocked either.
 - **From the review** (fixed): each layout gave up after its first 120 places (a base or a network after its first
   courtyard), so a few surfaces repeated a layout or stood a camp where an unused one had room; a network's guards
   meant for outside its dome all fell back under it; the HUD's target markers (9) were too few for a city's 10

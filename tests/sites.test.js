@@ -531,3 +531,32 @@ test('the layouts are pinned: the same seed stands the same kinds of site in the
     assert.deepEqual(plan(biome, seed).map((s) => [s.kind, Math.round(s.x), Math.round(s.z)]), want, key);
   }
 });
+
+test('every required target can be killed, from over it, on every biome: under a dome, once all that powers it is down', () => {
+  // A boss-less surface has no way out but its targets (the boss odds design, planet flow), so no layout may leave one
+  // out of reach. A player bolt dropped from over each target in turn; a dome over it first dropped by a bolt on each
+  // source still standing (a network's relays, a district's generator and its rooftop relays) and its line's drain.
+  const drop = (sim, e) => {
+    const from = e.flight.position.clone().add(new Vector3(0, e.radius + 30, 0));
+    sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    settle(sim, 20, high(sim));
+  };
+  for (const biome of BIOMES) for (const sector of [5, 10]) for (const seed of [1, 2, 3]) {
+    const sim = inRun(biome, sector, seed), where = `${biome} sector ${sector} seed ${seed}`;
+    sim.invincible = true;
+    const required = sim.enemies.filter((e) => e.objective && e.alive);
+    assert.ok(required.length >= 4, where);
+    for (const t of required) {
+      if (!t.alive) continue;
+      for (const d of sim.domes) {
+        if (!d.up || d.lost || flatDist(d.center, t.flight.position) > d.radius) continue;
+        for (const id of d.sources.filter((s) => !s.lost).map((s) => s.id)) drop(sim, sim.enemies.find((e) => e.id === id));
+        settle(sim, 60, high(sim));
+        assert.ok(!d.up, `${where}: a dome stood with every source down`);
+      }
+      drop(sim, t);
+      assert.ok(!t.alive, `${where}: a ${t.role} stood a bolt from over it`);
+    }
+    assert.equal(sim.objective.left, 0, where);
+  }
+});
