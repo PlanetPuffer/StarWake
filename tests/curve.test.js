@@ -611,9 +611,9 @@ test('over a fleet battle, the sector after it is at most a step above the one b
         }
         between(held, finaleOf(held), attrition(s, finaleOf(held))); // a boss sector into a boss-less one: a change of kind
       }
-      // From a boss sector, the more taxing shape before (see holdsShapes), into another kind after. Into a boss-less
-      // one, the step is measured into that sector's boss version, the boss-less one held to it (overBoss, at most
-      // BOSSLESS_OVER): the owner's ruling of 2026-12-07 (the boss odds design's amendment), as on the waves alone
+      // From a boss sector, the lighter shape before and so the bigger step (see holdsShapes), into another kind after.
+      // Into a boss-less one, the step is measured into that sector's boss version, the boss-less one held to it
+      // (overBoss, at most BOSSLESS_OVER): the owner's ruling of 2026-12-07 (the design's amendment), as on the waves alone
       // the change of kind and the boss's absence stack (24.9% at FINALE_SCALE 1.25). That waves-only step is
       // reported below.
       for (const before of kinds.filter((h) => flown(was, h))) {
@@ -670,14 +670,49 @@ for (const finale of [false, true]) test(`a squadron sector, defence or attack, 
   }
 });
 
-test('a boss sector keeps paying more: a boss-less one pays its finale\'s ships and no boss pay, nothing in its place', (t) => {
-  for (const s of [3, 6, 9, 12]) {
-    const p = pilot(5, 1, 'compact'), held = heldBy('compact', 'rival1', SOLO);
-    const boss = sectorCredits(s, p, held), none = sectorCredits(s, p, held, { finale: true });
-    t.diagnostic(`sector ${s}: a boss sector ${Math.round(boss)}, a boss-less one ${Math.round(none)}`);
-    assert.ok(none < boss, `sector ${s}: ${none} against ${boss}`);
-    assert.ok(none > sectorCredits(s, p, held) - bossPoolPay(s), 'its finale\'s ships pay more than the waves they replace');
+/**
+ * Each ordinary sector a pilot can meet in sector `s` (the curve's own, unaligned; for each side its rival's, open
+ * space, a border from BORDER_FROM, and a squadron's defence and attack of every wing, with your capital or without),
+ * at levels 1 and 5: `[what, pilot, held]`.
+ */
+const paidSectors = (s) => [1, 5].flatMap((level) => [
+  [`unaligned level ${level}`, pilot(level, 1, null), null],
+  ...SIDE_IDS.flatMap((side) => {
+    const p = pilot(level, 1, side);
+    return [
+      ...['rival1', 'open', ...(s >= BORDER_FROM ? ['border'] : [])].map((slot) => [`${side} level ${level} ${slot}`, p, heldBy(side, slot, SOLO)]),
+      ...[['yours', 'defence'], ['rival1', 'attack']].flatMap(([slot, role]) => [2, 3, 4].flatMap((wing) => [false, true].map((yours) => [
+        `${side} level ${level} ${role} (${wing} wingmen)${yours ? ' with your capital' : ''}`, p, heldBy(side, slot, squad(role, wing, yours)),
+      ]))),
+    ];
+  }),
+]);
+/** The first sector a boss sector pays more than its boss-less one in every kind (see the todo below). */
+const PAYS_MORE_FROM = 6;
+const paysMore = (t, from, to) => {
+  let most = 0, worst = '';
+  for (let s = from; s <= to; s++) {
+    for (const [what, p, held] of paidSectors(s)) {
+      const boss = sectorCredits(s, p, held), none = sectorCredits(s, p, finaleOf(held));
+      if (none / boss > most) [most, worst] = [none / boss, `${what}, sector ${s}: ${Math.round(none)} against ${Math.round(boss)}`];
+      assert.ok(none < boss, `${what}, sector ${s}: a boss-less sector ${Math.round(none)} against its boss sector's ${Math.round(boss)}`);
+      assert.ok(none > boss - bossPoolPay(s), `${what}, sector ${s}: its finale's ships pay more than the waves they replace`);
+    }
   }
+  t.diagnostic(`the most a boss-less sector pays of its boss sector: ×${most.toFixed(3)} (${worst})`);
+};
+
+// The boss odds design, §3 (the owner's intent: "a boss sector keeps paying more"): a boss-less sector pays its
+// finale's ships and its lead at their points and no boss pay, nothing in its place.
+test(`a boss sector keeps paying more, from sector ${PAYS_MORE_FROM}: in every kind of ordinary sector, for every pilot, a boss-less one pays less`, (t) => {
+  paysMore(t, PAYS_MORE_FROM, LAST);
+});
+
+// FOR THE OWNER: in sectors 2–5 the boss's pay (about 150 to 300 credits) is less than what a finale at FINALE_SCALE
+// 1.25 adds (its extra ships and its elite lead), so there a boss-less sector can pay up to about 11% more (128 of the
+// kinds above; none at FINALE_SCALE 1, 16 at 1.15, all in sector 2). Kept as a todo until the owner rules.
+test(`a boss sector keeps paying more, sectors 2–${PAYS_MORE_FROM - 1}`, { todo: 'the owner to rule: a boss-less sector there can pay more (see the comment above)' }, (t) => {
+  paysMore(t, 2, PAYS_MORE_FROM - 1);
 });
 
 /**

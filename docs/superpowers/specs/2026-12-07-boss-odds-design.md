@@ -236,9 +236,15 @@ PR 1 (`boss-odds`). Rulings are the builder's unless marked as the owner's.
   reference (sectors 2–3, where the lead elite joins a small final wave), ×1.08 from sector 7.
 - Over a fleet battle, a change of kind into a boss-less sector on its waves alone: up to 27.2% (Hegemony, a border
   into Compact space at 8), measured into its boss version (22.3% at most) per the owner's (b).
-- Every other band holds on both shapes: the squadron files' 740 checks, the curve's own. At 1.3 the mix shift (2.4%
-  in a boss-less sector against 2.5%) and pay (a boss-less sector 3 paying 2102 against its boss sector's 2019) did
-  not hold, so 1.25 is also the highest that does.
+- Every other band holds on both shapes: the squadron files' 740 checks, the curve's own. At 1.3 the mix shift did
+  not (2.4% in a boss-less sector against 2.5%).
+- **Pay, open with the owner.** A boss sector pays more than its boss-less one in every kind of ordinary sector, for
+  every pilot, from sector 6 (the closest ×0.991, a level 5 Compact pilot's squadron defence of 4 at sector 6). In
+  sectors 2–5 the boss's pay (about 150–300 credits) is less than the finale's extra ships and lead pay, so a boss-less
+  sector there can pay up to ×1.109 (a level 5 Compact pilot's squadron defence of 4 at sector 2: 1747 against 1576;
+  128 of the kinds measured). At FINALE_SCALE 1.15 only sector 2 (16 kinds, up to ×1.052); at 1 none. Kept as a todo
+  test (curve.test.js) until the owner rules: accept it, start boss-less sectors later, or size the finale smaller
+  there.
 
 ### What the player reads
 
@@ -247,3 +253,9 @@ PR 1 (`boss-odds`). Rulings are the builder's unless marked as the owner's.
 - HUD: the arrival adds `NO BOSS`; the finale starts with `FINAL WAVE · ELITE-LED` (`ELITE FINAL WAVE` with the
   twist) and reads `FINAL WAVE n/n` (`ELITE FINAL WAVE n/n`); its clear reads `FINAL WAVE DOWN`.
 - Encounters: a boss's places line reads "The boss of about half the sectors from N; the route card says which".
+
+### Debug
+
+- L (drop to the planet surface) gives a boss-less sector a boss from its pool, as a planet sector keeps its boss in
+  PR 1 (its orbit leg would otherwise have none to bring in). Shift+Z and Shift+O's "again for a plain sector" can
+  now land on a boss-less one, a plain sector as any other.

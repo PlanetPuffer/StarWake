@@ -5,11 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BOSS_ODDS, BOSSLESS_MAX, ELITE_SHARE, FINALE_SCALE, WAVE_WEIGHT, advanceRun, bossPool, bossSector, createRun, isOrdinary, planWaves,
-  routeCards, waveCount, waveSize,
+  routeCards, sectorOptions, waveCount, waveSize,
 } from '../src/sim/run.js';
+import { createSim } from '../src/sim/world.js';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { environmentOf } from '../src/gen/scene.js';
-import { BASE_SHIP } from '../src/sim/progress.js';
+import { BASE_SHIP, shipStats, startingProgress } from '../src/sim/progress.js';
 import { SOLO, waveScale } from '../src/sim/sectormix.js';
 import { isObjective } from '../src/sim/objectives.js';
 import { KITS } from '../src/sim/kits.js';
@@ -147,8 +148,8 @@ const plan = (seed, s, env, options = {}) => planWaves(createRng(seed).fork('wav
   eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'), ...options,
 });
 
-test('FINALE_SCALE starts at 1.3, and is never under its floor of 1.15', () => {
-  assert.ok(FINALE_SCALE >= 1.15 && FINALE_SCALE <= 1.3, `${FINALE_SCALE}`);
+test("FINALE_SCALE is the owner's 1.25 (the design's amendment), within the spec's 1.3 and its floor of 1.15", () => {
+  assert.equal(FINALE_SCALE, 1.25);
 });
 
 test('a finale is the same sector but its last wave: FINALE_SCALE times its size, after the squadron\'s weight', () => {
@@ -196,4 +197,26 @@ test("Bloom space's finale: its last wave scaled as its sizes swing, the rest as
     const own = (groups) => weightOf(groups.filter((g) => g.role !== 'rider'));
     assert.ok(Math.abs(own(lastOf(finale)) - FINALE_SCALE * own(lastOf(base))) <= 1, `seed ${seed}: ${own(lastOf(finale))} against ${own(lastOf(base))}`);
   }
+});
+
+// From the card to the world: a card's boss reaches the sim through advanceRun and sectorOptions, and only an ordinary
+// sector that is not a planet's ends on a finale (world.js createSim): a raid's, a battle's, an objective's or a
+// planet's `boss: null` plans no finale.
+test('a boss-less card flown ends on a finale only when it is an ordinary sector, not a planet\'s; a boss card never does', () => {
+  const ship = shipStats({ ...startingProgress(1), side: 'compact' });
+  const kinds = { finale: 0, boss: 0, raid: 0, battle: 0, objective: 0, planet: 0 };
+  const kindOf = (c) => (c.capital ? 'raid' : c.battle ? 'battle' : isObjective(c.mix) ? 'objective' : c.planet ? 'planet' : c.boss ? 'boss' : 'finale');
+  for (const { run, cards } of ALL) {
+    for (const drawnCard of cards) {
+      const kind = kindOf(drawnCard);
+      // A planet card keeps its boss in PR 1, so one is taken boss-less here as PR 2 will draw it.
+      const card = kind === 'planet' ? { ...drawnCard, boss: null } : drawnCard;
+      if (kinds[kind] >= 2 || (kind !== 'boss' && card.boss)) continue; // a couple of each; the kinds but a boss sector boss-less
+      kinds[kind]++;
+      const next = advanceRun(run, leaving(run), card);
+      const sim = createSim({ ...sectorOptions(next), ship });
+      assert.equal(sim.finale, kind === 'finale', `${kind}, sector ${next.sector}`);
+    }
+  }
+  for (const [kind, n] of Object.entries(kinds)) assert.equal(n, 2, `two ${kind} cards met`);
 });
