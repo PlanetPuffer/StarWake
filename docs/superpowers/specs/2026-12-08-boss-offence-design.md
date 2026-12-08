@@ -6,6 +6,10 @@ boss code in `src/sim/boss.js`, `ai.js` and `world.js`. The owner's decisions ar
 session's proposals, for the owner to approve by approving this spec, are marked *(Proposal)*; everything else is a
 ruling *(Ruling)*. Numbers marked *measure* are set by the builder in the fight tests (§6).
 
+It **replaces three rulings of `2026-11-24-bosses-rework-design.md`**, which each PR amends there: "The carrier. It
+doesn't change"; "The ringfort's mines. Phase 3's shell of mines stays as it is"; and boss damage holding at sector
+6's 1.3.
+
 ## Intent
 
 *(Owner, 2026-12-08)*
@@ -41,8 +45,9 @@ damage sponge".
 
 ### A weapon of its own *(Owner: "Yeah give it a weapon"; the weapon is a proposal)*
 
-**Hull flak.** Four flak mounts on the carrier's own hull, not parts and not destroyable, fire shells that burst
-beside the player out to 600: a warning ring where the shell will burst, 0.8 s before it does, then a blast. One
+**Hull flak.** Four flak mounts on the carrier's own hull (new points on its plan, drawn as guns; not parts and not
+destroyable) fire shells that burst beside the player out to 600, as the ringfort's core flak does, with one thing
+that is new: a warning ring drawn in the scene where the shell will burst, 0.8 s before it does, then the blast. One
 shell every 2.5 s in phase 1, 2 s in phase 2, 1.5 s in phase 3, each about 30 at sector 1 (*measure*). A pilot who
 keeps moving across the line takes none; one who sits still to shoot takes every shell.
 
@@ -53,23 +58,31 @@ our flares behave?) and target only near enemies, that way we are kept away from
 
 Read as, and built as *(Ruling)*:
 
-- From launchers along both flanks the carrier throws a spread of burning flares, every 8 s in phases 1 and 2 and
-  every 5 s in phase 3 (*measure*), on the side the threat is on.
-- **Against missiles** they behave as the player's own flares do: a homing missile within their pull turns to the
-  flare and is spent on it. The carrier defends itself against seekers and swarms.
-- **Against ships** each flare seeks the nearest enemy of the carrier within 250 of its hull (the player, a wingman, a
-  mate, a called fighter) for its 3 s of burn, and burns what it touches (about 15, *measure*). Beyond 250 they seek
-  nothing: they keep you off the hull, they do not chase you across the sector.
-- A flare can be shot down, and outrun.
+- From launchers along both flanks (new points on its plan; an elite's flares leave its tail today) the carrier
+  throws a spread of flares, every 8 s in phases 1 and 2 and every 5 s in phase 3 (*measure*), on the side the threat
+  is on.
+- They are the flares enemy elites already throw, by the same rules: a flare flies to a missile homing on the
+  carrier and spends it, so the carrier defends itself against seekers and swarms; and a flare strikes a ship it
+  meets, once, and is gone (about 15, *measure*).
+- What is new is the leash: a flare seeks only an enemy of the carrier within 250 of its hull (the player, a wingman,
+  a mate, a called fighter) and lives 3 s. Beyond 250 they seek nothing: they keep you off the hull, they do not
+  chase you across the sector.
+- A flare can be shot down, and outrun. The flare pool's reserve for the player's own flares stands (`FLARE_RESERVE`):
+  the carrier's throws never starve yours, and the cadence is measured with that held.
 
 ### The last stand *(Proposal)*
 
 When both hangar bays are down the carrier does not go quiet:
 
-- every fighter it still holds launches at once from hatches in the hull (the cap of six out at a time stands);
-- it turns onto the player and **rams**: its speed rises from 16 to about 45, it holds its heading for 4 s at a time
-  with a tell (engines flare, a klaxon, "COLLISION COURSE"), and its hull does heavy contact damage (about 120,
-  *measure*), then it comes about for another run;
+- fighters launch from hatches in the hull (new launch points) up to the cap of six out at once, at once, and are
+  topped up to that cap every 6 s after (a bay launches two at a time today, and the carrier keeps no count of
+  fighters held);
+- it turns onto the player and **rams**. In the last stand only it flies on numbers of its own (about 45 where its
+  top speed is 16, with the thrust and turn to reach that in a second and come about in about five, *measure*: on
+  today's numbers a half turn takes 14 s and the ram would threaten nobody). It holds its heading for 4 s at a time
+  with a tell (engines flare, a klaxon, "COLLISION COURSE"), then comes about for another run. Being run down costs
+  about 120 in all (*measure*): the ram's contact and the crash a hull already deals are counted together, not
+  stacked;
 - its hull flak and flares run at their phase 3 pace whatever its hull.
 
 Its armour rule, its hull and its tears are not changed.
@@ -82,10 +95,13 @@ Its armour rule, its hull and its tears are not changed.
 - **The wake, poisonous** *(Owner: "I see a green mist trail behind it, make it poisonous too?")*: the trail already
   burns (about 13 a second inside it) but reads as dressing. It becomes acid that clings (§5), is drawn thicker, and
   the HUD says ACID while it is on you.
-- **The heavy hit: the lunge** *(Proposal)*. The bite today has no wind-up. It becomes a lunge with a tell: the
-  leviathan coils and its jaws light for 1 s with a rising tone, then it strikes along the line it took at the start
-  of the tell at three times its charge speed. A hit is about 110 at sector 3 (*measure*: enough to break a stock
-  shield and bite hull) and shoves as now. Turning across its line during the tell clears it.
+- **The heavy hit: the lunge** *(Proposal)*. The bite today is whatever its charge runs into, with no wind-up. The
+  charge stays as the approach; the bite becomes a lunge at the end of it: within about 150 the leviathan stops,
+  coils, and its jaws light for 1 s with a rising tone, then it strikes in a straight line, the one it held when the
+  tell began, at three times its charge speed for up to a second. The lunge is a move of its own with its own speed,
+  not steered flight (its thrust could not reach that speed in time). A hit is about 110 at sector 3 (*measure*:
+  enough to break a stock shield and bite hull) and shoves as now. Turning across its line during the tell clears
+  it.
 - **Its nodes matter** *(Proposal)*: each of its four nodes lost shortens its charge and spit cooldowns by a tenth;
   with all four down it is in a frenzy, and lunges twice in a row.
 
@@ -94,18 +110,21 @@ Its armour rule, its hull and its tears are not changed.
 *(Owner: "what do you propose we do for the hit for ovarch and leviathan? Right now ovarch just feels like a big
 bulb.")* The proposal is to make the bulb the weapon.
 
-- **The heavy hit: the burst** *(Proposal)*. The sac swells and brightens for 2 s with a rising tone and a warning,
-  then bursts a ring of acid outward in every direction, a wall moving at about 220 out to 420. Crossing it is about
-  100 at sector 6 (*measure*), and it leaves you in clinging acid (§5). It is dodged by being beyond its reach, by
-  putting a rock between you and it, or through a gap (below). Every 14 s in phase 1, 11 s in phase 2, 9 s in phase 3
-  (*measure*).
-- **Its glands shape the burst** *(Proposal)*: each gland feeds one arc of the ring. With a gland dead its arc is a
-  gap in the wall, and the HUD's marks on the glands now say something: break a gland, and that side is a way
-  through.
+- **The heavy hit: the burst** *(Proposal)*. The sac swells and brightens for about 2 s with a rising tone and a
+  warning, then bursts a ring of acid outward in every direction, a wall moving at about 220 out to about 420.
+  Crossing it is about 100 at sector 6 (*measure*), and it leaves you in clinging acid (§5). It is dodged by being
+  beyond its reach, by putting a rock between you and it, or through a gap (below). Every 14 s in phase 1, 11 s in
+  phase 2, 9 s in phase 3 (*measure*). **It must always be escapable with no gap at all**: the tell, the wall's
+  speed and its reach are set so a pilot at the fight's usual distance (260) who boosts straight out when the tell
+  begins is clear, and the ace's band (§6) proves it.
+- **Its glands shape the burst** *(Proposal)*: the ring is four arcs, each fed by the gland nearest it (two on its
+  back, two on its flanks). With a gland dead its arc is a gap in the wall: break a gland, and that side is a way
+  through. A gland sits under a plate until the plate is broken or, in phase 3, shed, and a covered gland is not
+  marked today; here a covered gland wears a dim mark from the start ("under its plate"), so the way to a gap is
+  readable in every phase: break the plate, then the gland. A gland is still a guard, so opening gaps also strips its
+  armour and tears its hull as now: the pilot who works the glands is rewarded twice.
 - **The stream from phase 2**, not only phase 3, and its damage dealt across the sweep rather than once (about 60
   for a pilot caught for the whole pass, *measure*).
-- **Its plates**: when they shed in phase 3 they are thrown outward as debris that hits what it meets, once.
-
 The lobs, the shoal and the eggs stay as they are.
 
 ## 4. The ringfort's last phase *(Owner)*
@@ -114,21 +133,29 @@ The lobs, the shoal and the eggs stay as they are.
 
 In phase 3 only:
 
-- **More**: up to 18 of its own live where the limit is 12 (`FORT_MINES`), and shells of 12 where they are 8.
-- **Bigger**: half as large again in body, trigger reach and blast radius; the damage of a mine is not changed.
-- **Faster**: thrown out half as fast again, and closing on a ship in reach half as fast again.
+- **More**: up to 18 of its own live where the limit is 12 (`FORT_MINES`), in shells of 9 where a shell is 6
+  (`FORT_SOW`); a shell still comes every 8 s.
+- **Bigger**: half as large again in body, trigger reach and blast radius, on mine numbers of the ringfort's own
+  (the shared enemy mine, which minelayers, mortars and tenders also lay, is not changed); a mine's damage is not
+  changed.
+- **Faster** *(Ruling on "faster")*: a mine reaches its place in half the time; and, new for these mines only, a
+  mine at rest **creeps** toward the nearest enemy ship within three times its trigger reach, slowly (about 12,
+  *measure*), so a field closes in on a pilot who lingers. No other mine moves once it rests.
 
-The pools sized from the mine counts, and the perf tests, are raised with it and the result said in the PR.
+The perf tests are run with 18 live and the result said in the PR.
 
 ## 5. Acid that clings, and bosses past sector 6 *(Proposal)*
 
-- **Clinging acid.** The leviathan's wake and spit clouds, and the ovarch's burst, lobs' clouds and stream, leave a
-  ship in acid for 3 s after it leaves them: it burns on at a third of the cloud's rate, and **the shield does not
-  start refilling while it clings**. This is what stops a stock shield soaking the creature bosses. It applies to the
-  player and to wingmen alike; the ordinary creatures' acid is not changed.
+- **Clinging acid.** The leviathan's wake and spit clouds, and the ovarch's burst, lobs' clouds and stream, leave
+  the player in acid for 3 s after leaving them: it burns on at a third of the cloud's rate, and **the shield does
+  not start refilling while it clings**. This is what stops a stock shield soaking the creature bosses. It is built as
+  damage dealt each step through the player's existing drain, which already holds the refill off; no second timer.
+  Clouds and the stream touch only the player today and that stands: wingmen are not given the cling, so the
+  squadron's bands do not move. The ordinary creatures' acid is not changed.
 - **Boss damage keeps growing.** Past sector 6 a boss's own attacks (the host and its parts, not its fighters and not
-  ordinary enemies) gain 4% a sector over today's 1.3, to a cap of 1.8 at sector 19 (*measure*). `difficulty()` is
-  not changed, so the wave bands do not move.
+  ordinary enemies) gain 0.04 a sector, added to today's 1.3, to a cap of 1.8 (reached at sector 19; *measure*).
+  `difficulty()` is not changed, so the wave bands do not move. Boss attacks read the damage scale at about twenty
+  places today; they are brought to one function ("this boss's damage scale") and the growth lives there.
 
 ## 6. The harness and the bands
 
@@ -137,7 +164,9 @@ The pools sized from the mine counts, and the perf tests, are raised with it and
 - The per-boss fight tests (`tests/*fight.test.js` on `tests/fightkit.js`) hold today: a pilot who does not dodge
   loses at least 40 hull a minute averaged over the phases, and an ace at most 10. *(Proposal)* for the four bosses
   here: **at least 150 a minute averaged and at least 60 in every phase** for the pilot who does not dodge, and **at
-  most 15 for the ace**, so every heavy hit is truly avoidable. The other bosses' bands are not changed.
+  most 15 for the ace**, so every heavy hit is truly avoidable. The other bosses' bands are not changed, nor are
+  the bands these four already hold for their other pilots (the ovarch's far pilot at 25, the leviathan's
+  follower): the burst does not reach a pilot at 500, by design.
 - **A carrier fight test is written** (`tests/carrierfight.test.js`), with one more case no boss has today: with
   every part down the pilot who does not dodge still loses at least 60 a minute.
 - Past sector 6: each boss's fight is measured at sectors 6, 10 and 14 and the hull lost a minute rises with the
@@ -157,8 +186,12 @@ the perf tests, the fight tests, a "Built" section here.
 
 ## For the owner
 
-- **The side flares** (§1) are built as flares that pull missiles and burn ships within 250 of the hull. Say if you
-  meant something else by "target only near enemies".
+- **The side flares** (§1) are built as flares that spend missiles homing on the carrier and strike ships within
+  250 of its hull. Say if you meant something else by "target only near enemies".
+- **The ringfort's "faster" mines** (§4) arrive sooner and then creep toward a ship that lingers near them. Mines do
+  not move at all once they rest today, so the creep is new; say if you only wanted them thrown out faster.
+- **Working the ovarch's glands also kills it sooner** (§3), since each gland is armour and a tear in its hull. That
+  is left as the reward for doing it.
 - **The numbers** are starting points; each PR reports what it measured.
 - **The fight bands** (§6) are new floors for these four bosses; they are yours to set.
 - **The Needle gun** is not changed: its edge on the carrier is the kinetic bonus against armour, which every kinetic
