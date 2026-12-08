@@ -149,6 +149,15 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 the Ricochet gun | next (after PR 2) |
 | PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (before, between or after PRs 1-3, one at a time) |
 
+### Side ships (`2026-12-07-side-ships-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 the side-only ship rule, the ship order (V), the Shepherd (Compact drone carrier) | next |
+| PR 2 the Shepherd's perks (Big pack or Hardened; Guard or Hunt; Swarm or Quick bays) | next (after PR 1) |
+| PR 3 the Ironclad (Hegemony turret ship) | next (after PR 1) |
+| The Bloom's side ship | later; not designed |
+
 ## Next
 
 The owner's approved queue, in order (2026-12-07). Builds start from the top as slots free up; record a new decision
@@ -194,19 +203,22 @@ here in the same PR that changes the queue.
 10. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
 11. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
-12. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
+12. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07): two player ships, each
+   flown only while you fly for its side (kept when you switch, locked until you switch back), sold from rank 3 with
+   that side: the Compact's **Shepherd**, a drone carrier whose pack of six drones attacks what you fire at (tap the
+   ship order to send them onto one enemy, hold it to call them home), and the Hegemony's **Ironclad**, whose flank
+   turrets fire on their own off your nose, with a full broadside on the ship order. The Bloom's is planned later. PR 1
+   the side-only rule and the Shepherd; PR 2 its smarter perks (guard or hunt); PR 3 the Ironclad. Placed here by the
+   coordinating session; the owner may reorder it.
+13. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 
-- **New primaries: the bands and the kinetic guns** (`2026-12-07-new-primaries-design.md` §7 and "For the owner").
-  No kinetic primary, with any numbers, holds every band for every pilot (nor do the scatter gun and the rail driver
-  today). The spec holds the Needle and Ricochet guns to every band for a Hegemony pilot at their ranks, and for a
-  Compact or Bloom pilot to no further outside a band than the scatter gun and the rail driver; the Arc caster holds
-  every band for every side. The Needle gun's "lower damage" is per dart, not per second (the model cannot see aim).
-  The AI carriers shift seeded kit draws past sector 6 and from your rank 1. Confirm before PR 1 builds.
-- **The city look's calls** (`2026-12-07-city-look-design.md`, "Calls for the owner to check"): a palette from the
-  seed alone (two cities in a run share one 1 time in 5); traffic not solid, parting round your ship; no render-only
-  train; small rooftop detail not solid; no red light in a city; two dusk palettes of five. Confirm before PR 1 builds.
+- **Side ships: the calls** (`2026-12-07-side-ships-design.md`, "For the owner"). The ship order is on V (X stays the
+  side ability). Parity is held against each side's best ship that holds every band (the Compact's Wayfarer, the
+  Hegemony's Nightjar), because the model, which sees hull, shield and gun but not speed or traits, rates the Gunship
+  ×1.81 and by it four of the six existing ships break a band (never measured before). Nobody but you flies them.
+  Confirm before PR 1 builds.
 - **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
   as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
   host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
@@ -236,8 +248,9 @@ here in the same PR that changes the queue.
 
 ## Not designed
 
-A first-run introduction (parked by the owner); a difficulty setting (parked); side-only player ships and hand-made
-fusion types (parked until the sides have been played); a full branching route map (not asked for).
+A first-run introduction (parked by the owner); a difficulty setting (parked); the Bloom's side-only ship (the owner:
+"we can spec a bloom specific one later"; the navies' two are designed, see Next item 12) and hand-made fusion types
+(parked until the sides have been played); a full branching route map (not asked for).
 
 ## Debug keys worth knowing
 
