@@ -607,3 +607,16 @@ marked.
 - **Debug.** Shift+O now cycles escort, escort with its wing, a defend with its wing, an intercept in your rival's
   space (solo), then plain.
 - **Not built: picking weighted by the front line**, as for PR 1 and 2 (see docs/backlog.md).
+
+## Built: objective markers (PR objective-markers)
+
+The owner could not find the courier, or the convoy, in a nebula. One labelled mark (`hud.js objectiveMark`, fed by
+`objectiveShips`) now serves the courier, a convoy's freighters, a defend's station and a distress call's freighter,
+replacing the courier's `arrow-boss` restyle and the unlabelled freighter marks: in view a mark on the ship with its name
+and distance (`objectiveLabel`), out of view an edge arrow of its own class with the same label beside it.
+- The courier's mark is a red ring with four ticks (distinct from a bracket, a boss's or ace's diamond and an ally's
+  box) and its arrow is half as big again as an enemy's; the enemy arrow loop no longer draws the courier, and
+  `arrowRange` no longer lists it.
+- Names are the roster's own (`objectiveName`): COURIER, FREIGHTER, FREIGHTER 1 to 3, STATION. A freighter's in-view
+  label goes through the names' declutter (a nearer name it would cover hides it); the courier's never does.
+- Not changed, by scope: how visible ships are in a nebula in the scene itself, and the radar's diamond.

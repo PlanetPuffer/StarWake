@@ -565,3 +565,13 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       wait: the clock must not move.
 - [ ] A fleet battle's opening (Shift+X-style battle sector) still launches you by itself after about 1.5 s with no
       bay panel.
+
+## Objective markers (objective-markers)
+
+- [ ] An intercept in a nebula (Shift+O to the intercept, Shift+N until the environment is a nebula): with the courier
+      in view, is the red ring with four ticks unmistakable against the gas, with COURIER and its distance under it? Turn
+      away: the larger red edge arrow carries the same label. Does it read at the very start, when it is far?
+- [ ] An escort (Shift+O): each freighter's azure box shows FREIGHTER 1 to 3 and its distance; turn away and each
+      azure arrow carries its name. Do the names crowd when the three fly close together, and does the one that gives
+      way (a nearer name covering it) matter?
+- [ ] An edge arrow's label in the lower-left corner can sit over the radar: does that bother you?

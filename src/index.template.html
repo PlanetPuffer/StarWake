@@ -71,6 +71,13 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .freighter-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
 .hud-svg .freighter-track { fill: rgba(61, 139, 255, 0.18); }
 .hud-svg .freighter-hull { fill: var(--ally); }
+/* The objective ships' names and distances (see objectiveShips): bold and outlined as the names over ships are, azure for
+   the convoy and the station (beside their edge arrows too), red for an intercept's courier, whose mark is a ring with
+   four ticks and a larger edge arrow. HUD, not scene, so they read through a nebula. */
+.hud-svg .freighter-mark text, .hud-svg .courier-mark text, .hud-svg .objective-label { fill: var(--ally); font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
+.hud-svg .courier-mark text, .hud-svg .objective-label.courier { fill: var(--danger); }
+.hud-svg .courier-mark circle, .hud-svg .courier-mark path { fill: none; stroke: var(--danger); stroke-width: 2.5; filter: drop-shadow(0 0 3px var(--danger)); }
+.hud-svg .arrow-courier { fill: var(--danger); stroke: var(--ink); stroke-width: 2; opacity: 1; filter: drop-shadow(0 0 3px var(--danger)); }
 .hud-svg .wing-mark.taken polyline { stroke: #00d0b0; } /* a rider holds it: the Bloom's mark colour (SIDE_MARKS.bloom) */
 .hud-svg .wing-mark.taken text { fill: #00d0b0; }
 /* A bounty's ace: a doubled red diamond with its rank and name in view, a red edge arrow out of it. An ace's and a named
