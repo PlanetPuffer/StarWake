@@ -140,6 +140,15 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 1 structure: neighbourhoods, new shapes, rooftop detail, palettes, the elevated rail | next (after ground sites PR 4) |
 | PR 2 life: traffic, street lights, searchlights, blinking lights, steam | next (after PR 1) |
 
+### New primaries (`2026-12-07-new-primaries-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 the Flak cannon retuned, the Needle gun, the harness frame | next (after the city look) |
+| PR 2 the Arc caster | next (after PR 1) |
+| PR 3 the Ricochet gun | next (after PR 2) |
+| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (before, between or after PRs 1-3, one at a time) |
+
 ## Next
 
 The owner's approved queue, in order (2026-12-07). Builds start from the top as slots free up; record a new decision
@@ -166,16 +175,34 @@ here in the same PR that changes the queue.
    spaceport), new shapes (needle spires, twin towers with skybridges, stepped towers, an elevated rail the city train
    rides), rooftop detail and a palette per city; PR 2 life, render-only (flying traffic, street lights, searchlights,
    blinking lights, steam), within a budget per quality. Buildings stay solid as drawn; the sim unchanged by the life.
-7. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
+7. **New primaries** (`2026-12-07-new-primaries-design.md`; the owner's picks of 2026-12-07, approved with two
+   changes): three more primaries for every side's pilot, five levels, each unlocked at its own rank with the side you
+   fly for (Needle gun rank 1, 500; Arc caster rank 3, 800; Ricochet gun rank 5, 1,000; the side gear stays at ranks 2
+   and 4): the Arc caster, energy, leaping to 2-4 nearby enemies; the Needle gun, kinetic, darts curving a little toward
+   the target; the Ricochet gun, kinetic, slugs bouncing off a ship, rock or the ground into a second target. Carried by
+   wingmen and enemies where they suit the ship (darts and strafers the Needle, strafers the Arc, gunboats the
+   Ricochet, elite wingmen and mates all three): enemies from sectors 7, 9 and 11, allies from your rank, named pilots by
+   tier. And the Flak cannon retuned to 2-3 bigger, wider shells, 3-4 s each, the same damage over a fight. One PR each,
+   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame; PR 2 the Arc caster; PR 3
+   the Ricochet gun; PR 4 the Beam carbine redesigned (the owner's ruling, 2026-12-07: one held beam, opening at half
+   damage and warm in 0.6 s at level 1 to 0.25 s at level 5, kept warm from target to target until you let go; no
+   shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
+8. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-8. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-9. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
-10. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
+9. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+10. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
+11. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
-11. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
+12. Tooling: a headless screenshot command (`npm run shot`) so builds can check a look without the shared browser.
 
 ## Open with the owner
 
+- **New primaries: the bands and the kinetic guns** (`2026-12-07-new-primaries-design.md` §7 and "For the owner").
+  No kinetic primary, with any numbers, holds every band for every pilot (nor do the scatter gun and the rail driver
+  today). The spec holds the Needle and Ricochet guns to every band for a Hegemony pilot at their ranks, and for a
+  Compact or Bloom pilot to no further outside a band than the scatter gun and the rail driver; the Arc caster holds
+  every band for every side. The Needle gun's "lower damage" is per dart, not per second (the model cannot see aim).
+  The AI carriers shift seeded kit draws past sector 6 and from your rank 1. Confirm before PR 1 builds.
 - **The city look's calls** (`2026-12-07-city-look-design.md`, "Calls for the owner to check"): a palette from the
   seed alone (two cities in a run share one 1 time in 5); traffic not solid, parting round your ship; no render-only
   train; small rooftop detail not solid; no red light in a city; two dusk palettes of five. Confirm before PR 1 builds.
