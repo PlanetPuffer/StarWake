@@ -217,9 +217,12 @@ focus (the owner may reorder them):
     behind a shut door, jammed). Fix: only what the weapon can reach, immune parts skipped, the bracket saying why.
   - *The ground radar readable*: #221 grew and marked only required targets; the radar (an optional guard that
     speeds reinforcements and tightens ground fire) is half a generator's size with no beacon or mark. Give it the
-    same growth, hit area, beacon and a HUD mark.
+    same growth, hit area, beacon and a HUD mark. The owner (2026-12-08): scale the other ground guards with it (flak, battery,
+    mortar, beam tower, point defence), a little under the required targets so those stay the largest.
   - *Capital ships' parts visible*: turrets, bays, emitters and engines wear the hull's own colour with no rim light.
-    Give them a palette of their own, the bosses' rim light and a glowing tip; no size change (that would move bands).
+    Give them a palette of their own, the bosses' rim light and a glowing tip. The owner (2026-12-08) also wants
+    capital and boss parts scaled up where it helps: a full build, since bigger parts are easier to hit and that
+    moves kill times; it measures the boss and capital bands before and after and stops if one cannot hold.
   - *The main batteries fire the broadsides* (full): broadsides leave four bare spots on the flank while the six main
     battery models are static and unused. The owner chose the better level: the batteries become moving mounts that
     swing to the rival capital and recoil as they fire, the shells leaving their barrels.
