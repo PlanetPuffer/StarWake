@@ -835,6 +835,24 @@ Rulings are the builder's unless marked as the owner's. Plan: `docs/superpowers/
 - `tests/tools/primaries.mjs` (from the spec's prototypes): each ranked common primary for each playable side at its
   rank, the worst of each figure and where, both shapes, its gain, the envelope, `--squad` for the mates.
 
-### Seeded tests re-pinned on purpose
+### Tests re-pinned on purpose
 
-REPINS
+No seeded kit or plan moved: no pinned elite, pilot, mate or wing kit in the suite lies past a gate, and the sectors
+1–6 plan digests (`tests/curve.test.js`) are unchanged. Re-pinned for the new numbers and the new item:
+
+- `tests/arsenal.test.js`: the flak's numbers and `PRIMARY_IDS` (the Needle gun after the rail driver).
+- `tests/weapons.test.js` (the recharge test, now on the flak at level 5: 3 charges, 3 s) and
+  `tests/secondaries.test.js` (a level-5 flak arms 3 charges, not 6).
+- `tests/elites.test.js`: `KIT_SCALE.flak` 0.3.
+- `tests/allyelites.test.js`: `ALLY_KIT.primary` is the three roster guns (not every common primary).
+- `tests/elitewaves.test.js`: the kit budget test draws sector 12's kits (the new guns open).
+- `tests/matchups.test.js`, `tests/dock.test.js`, `tests/hangar.test.js`: the Needle gun is kinetic, in the dock's
+  kinetic list and with its matchup line.
+- `tests/rankui.test.js`: a rank's unlocks include the common gun of that rank.
+- `tests/audio.test.js`: the `needle` sound.
+
+### Notes
+
+- The enemy gate's "sector 7" is `planWaves`' sector, which is the curve's place (`sector.curve`, behind the sector
+  number after a fleet battle), as every other gate there; it never opens a gun early. The Encounters line and the
+  changelog say "sector 7" as the other gates' lines do.

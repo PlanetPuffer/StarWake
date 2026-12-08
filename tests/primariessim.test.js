@@ -89,14 +89,19 @@ test('a dart whose target dies flies on straight', () => {
 test('your Needle gun fires darts that carry your target and land on it, two runs of a seed alike, none on your side', () => {
   const once = () => {
     const sim = arena({ primary: { id: 'needlegun', level: 1 } });
+    sim.invincible = false;
+    const you = sim.player.dmg;
+    you.hull = you.hullMax = 1e6;
+    const [mate] = landed(sim.callWing({ elite: false }));
+    mate.dmg.hull = mate.dmg.hullMax = 1e6;
     const { e, hold } = sitting(sim, 250);
-    e.stun = 0; // a ship that moves across your nose: the darts' target is the aim's
+    // a ship moved across your nose (held stunned, so nothing but your darts fires): the darts' target is the aim's
     const carried = new Set();
     const events = fly(sim, 1.5, () => {}, (i) => {
       e.flight.position.set(Math.sin(i * DT * 2) * 25, 0, -250);
       sim.projectiles.forEachActive((s) => { if (s.kind === 'needle' && s.owner === 'player') carried.add(s.target); });
     }, true);
-    return { sim, e, carried, events };
+    return { sim, e, carried, events, mate };
   };
   const a = once(), b = once();
   assert.ok(a.carried.has(a.e), 'no dart carried your target');
@@ -104,7 +109,9 @@ test('your Needle gun fires darts that carry your target and land on it, two run
   assert.ok(a.events.some((ev) => ev.type === 'shot' && ev.weapon === 'needlegun'));
   const digest = (r) => r.events.map((ev) => `${ev.type} ${ev.pos ? ev.pos.toArray().join(',') : ''}`).join('|') + r.e.dmg.hull;
   assert.equal(digest(a), digest(b), 'two runs of one seed differ');
-  assert.ok(!a.events.some((ev) => ev.type === 'playerHit' || ev.type === 'wingHit'), 'a dart hurt your side');
+  assert.ok(!a.events.some((ev) => ev.type === 'playerHit'), 'a dart hurt you');
+  assert.equal(a.sim.player.dmg.hull, 1e6, 'a dart hurt you');
+  assert.equal(a.mate.dmg.hull, 1e6, 'a dart hurt your wingman');
 });
 
 test("an enemy's Needle darts carry its prey (you), a wingman's its foe, and steer to them", () => {
@@ -137,10 +144,12 @@ test('a mirror plate turns a dart back with no homing', () => {
   const plate = landed(sim.spawnEnemy('reflector', at.clone(), face));
   const hold = () => { plate.flight.position.copy(at); plate.flight.velocity.set(0, 0, 0); plate.flight.quaternion.copy(face); };
   const b = dart(sim, plate, 0);
-  let turned = false;
-  fly(sim, 0.4, hold, () => { if (b.active && b.owner === 'enemy') turned = true; });
+  let turned = false, kept = null;
+  fly(sim, 0.4, hold, () => {
+    if (!turned && b.active && b.owner === 'enemy') { turned = true; kept = b.target; } // the step it turned: before its own step could drop it
+  });
   assert.ok(turned, 'the dart was not turned');
-  assert.equal(b.target, null, 'a turned dart still homes');
+  assert.equal(kept, null, 'a turned dart still carries its target');
 });
 
 test("the Needle gun's look: thin silver darts, the enemy's and the wing's in their own colours, a white muzzle flash", async () => {
@@ -180,4 +189,26 @@ test("a wingman's darts hit as hard as its kit's budget allows by its pilot's ai
   assert.ok(Math.abs(dartOf(1) - elite) < 1e-9, 'a pilot of perfect aim: no cut');
   const stray = pilotFlying({ accuracy: 0.4, aggression: 1, nerve: 1, reflexes: 1 }).spread - 1;
   assert.ok(Math.abs(dartOf(0.4) * (1 + KIT_HOMING_ALLY.needlegun * stray ** 2) - elite) < 1e-9);
+});
+
+test("a dart drops a target whose id is no longer the one it fired at (a recycled ship), and a reused slot carries none", () => {
+  const sim = arena(), { e, hold } = sitting(sim);
+  const b = dart(sim, e, 6 * DEG);
+  fly(sim, 0.05, hold);
+  assert.equal(b.target, e, 'it lost its target too soon');
+  e.id += 100000; // the same object, now another ship
+  const heading = b.vel.clone();
+  fly(sim, 0.1, hold);
+  assert.equal(b.target, null, 'it kept a recycled target');
+  assert.ok(b.vel.angleTo(heading) < 1e-9, 'it turned toward a recycled target');
+
+  const again = arena(), s2 = sitting(again);
+  const d = dart(again, s2.e, 6 * DEG);
+  fly(again, 1.2, s2.hold); // it hits or runs out: its slot freed
+  assert.ok(!d.active && d.target === null, 'a spent dart keeps its target');
+  again.projectiles.spawn({ pos: new Vector3(0, 0, -20), vel: new Vector3(0, 0, -400), damage: 1, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
+  let plain = null;
+  again.projectiles.forEachActive((s) => { if (s.kind === 'bolt') plain = s; });
+  assert.equal(plain.target, null);
+  assert.equal(plain.turn, 0);
 });

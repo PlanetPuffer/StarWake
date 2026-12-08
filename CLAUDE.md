@@ -15,7 +15,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
-  at their rank, the worst of each band figure and where, their gain and the envelope check, in about a minute, for
+  at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).
 - `node tests/tools/capitalclear.mjs`: how near capital ships are placed and fly to the bodies (see that file).

@@ -1667,6 +1667,11 @@ it), and add new deferred findings here in the PR that defers them.
   raiders 500 ahead. A pilot who weaves harder, or a fight at other ranges, lands the darts' homing differently. A
   named rival pilot takes the enemies' figure though their aim strays up to 1.8 times as far (the pilot budgets hold).
   Re-measure both if the AI's aim, the dart's `turn`/`seekCone` or `KIT_RATE` change.
+- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` is set at a weaving player; the
+  review measured (30 seeds, gun only) an elite's darts landing ×2.5 (dart) and ×4.2 (strafer) the pulse blasters' on a
+  still player, ×1.5 and ×3.2 with the wing beside you. The elite budgets (`tests/elitewaves.test.js`,
+  `tests/pilotbudget.test.js`, measured on a still player) hold inside their 1.75× slack, but a freighter or a station
+  under fire takes more. A cut by the target's speed (or the dart's `turn` for kits) would even it; for the owner.
 - **Ally fire was re-measured by gun, with stand-in pilots.** ELITE_WING_FIRE and MATE_FIRE were checked in a squadron
   attack with every wingman on one gun at a time and a stand-in pilot of one accuracy (all four traits at it), not with
   a fresh roster's mates at their own traits and habits as MATE_FIRE was first measured. The scratch tools were not
