@@ -1643,6 +1643,17 @@ it), and add new deferred findings here in the PR that defers them.
 - **A teaching message mid-fight.** SHIELDED_TEXT takes the message slot for 4 s on your first dome hit, over whatever
   it held (as every message does). If it ever hides a warning that matters, give it the comms feed instead.
 
+## Ground sites PR 3 (the six layouts), from its review
+
+- **"Shield dome down" waits for a message that may not come.** main.js shows DOME_DOWN_TEXT after DOME_NOTE_DELAY,
+  timed to follow a generator's target-down message; a network's dome dropped by its last relay (not a required
+  target) has no such message, so its note comes a little late. Cosmetic; showing it at once when the last source was
+  a relay would fix it (the event would need to say so).
+- **Lava shelves read poorly from altitude.** The shot of a lava surface's shelf outpost (`npm run shot -- sites`) shows
+  the pads hard to pick out against the crust's glow and the ash. A paving colour of their own on lava would help.
+- **An ocean's third site.** An ocean has two layouts, so its third site repeats one, or where neither has room is a
+  camp on a shore (6 of 60 sites over seeds 1–20). A third ocean layout (a rig?) would end the repeats.
+
 ## Boss odds PR 1 (a boss in about half the sectors, the final wave), from its review
 
 - **No boss fire in the model.** `tests/curvekit.js` costs a boss as work and time only (`bossSoak`, `bossTime`), so

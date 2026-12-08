@@ -298,10 +298,13 @@ Branch `site-layouts`. What was built, and every ruling:
   (checked over 20 seeds), so a lava surface draws a base, a spread outpost and shelves. Each surface shuffles its
   layouts from its own stream (`sites`) and takes them in turn, a used one only when no unused one fits, and an
   **old open circle** (`camp`, a courtyard with no walls: today's camp, a nest round a hive) only when none fits at
-  all. Over seeds 1–20 at sector 9, layouts by biome: rocky base 15, network 16, spread 14, canyon 9, ridge 6; ice
-  base 19, network 18, spread 16, ridge 7; desert base 13, network 17, spread 14, ridge 12, canyon 4; lava base,
-  islands, spread 20 each; ocean spread 30, islands 20, camp 10 (an ocean has two layouts, so its third site repeats
-  one or falls back to a camp on a shore); alien canyon, ridge, spread 20 each. Where a first plan finds room for too
+  all. Each layout searches the whole field (every courtyard spot a base or a network could take, every ridge or canyon
+  cell) before the surface repeats one or stands a camp. Over seeds 1–20 at sector 9, layouts by biome: rocky base 13,
+  network 17, spread 11, ridge 10, canyon 9; ice base 17, network 17, ridge 13, spread 13; desert base 13, network 17,
+  spread 14, ridge 12, canyon 4; lava base, islands, spread 20 each; ocean spread 32, islands 22, camp 6 (an ocean has
+  two layouts, so its third site repeats one, or where neither has room stands a camp on a shore); alien canyon,
+  ridge, spread 20 each. No surface off the ocean repeated a layout. Planning takes about 26 ms a surface.
+  Where a first plan finds room for too
   few sites, the next turns the layouts' order on (`sites 1`, `sites 2`…), so no surface lost a target to the new
   layouts (checked against main's planner over the same seeds).
 - **Built on the ground as it is.** A site is `{ kind, nest, x, z, approach, pads, clear, targets, pieces, guards,
@@ -320,12 +323,14 @@ Branch `site-layouts`. What was built, and every ruling:
   - *Canyon run:* a floor 15 under both sides, walked in 35 steps along it; targets three steps apart, guards at its
     mouths, pieces on the rims.
   - *Spread outpost:* 4–6 emplacements 100 apart spanning 300–600 on gentle ground, the targets on some, pieces on the
-    rest (an emplacement a site was dealt no target for keeps pieces), joined by a spanning tree of **links**: trenches
-    (rocky, lava), roads (desert), pipes (ice, ocean), glowing **root-veins** on the alien world (`render/sites.js`,
+    rest (an emplacement a site was dealt no target for keeps pieces), joined by a spanning tree of **links**: cable trenches
+    (rocky, ice), a track (desert), pipes (lava, ocean), glowing **root-veins** on the alien world (`render/sites.js`,
     one merged mesh a surface).
   - *Shield network:* a courtyard under a dome (NETWORK_DOME 135) powered by 2–3 **relays** 120–230 past its edge on
     pads of their own. Relays are shield generators, **optional** (not in the objective, no target count changes) but
-    **marked on the HUD** (`e.relay`) while they stand. Guards stand beside the relays first, then outside the dome.
+    **marked on the HUD** (`e.relay`, after the required targets' markers) while their dome stands over a target still
+    standing. Guards stand beside the relays first, then round the dome 30 past its edge, never under it (where your
+    fire could not reach them while they fire out); a network with no room for a guard goes without it.
   - *Island or shelf outposts:* targets on small islands or lava shelves (dry ground with liquid at two of eight points
     80 out), within 380 of each other; guards may stand out on a pad over the shallows.
   - *Nests* (alien world, or round a hive anywhere): the same shapes dressed by `NEST`: tanks become spore pods,
@@ -380,3 +385,17 @@ Branch `site-layouts`. What was built, and every ruling:
   hulls), and a city from sector 7 with a network about 11 s; breaking the dome instead costs what PR 2 measured
   (10–14 s at level 3, 3–6 s maxed). Nothing else is clearly harder or easier. The planet bands are not in the
   harness (`tests/curvekit.js` has no surface model), so no band moved.
+- **From the review** (fixed): each layout gave up after its first 120 places (a base or a network after its first
+  courtyard), so a few surfaces repeated a layout or stood a camp where an unused one had room; a network's guards
+  meant for outside its dome all fell back under it; the HUD's target markers (9) were too few for a city's 10
+  required targets with relays, and relays took slots ahead of required targets (now 13, required ones first, a relay
+  only while its dome stands over a target still standing); a scan marked relays twice; the first-hit hint called a
+  city network's generator a relay ("DESTROY ITS GENERATOR AND 2 RELAYS" now); the Encounters' generator text said
+  only cities have domes; `domeclear.mjs` measured a city network's district by its generator alone (now left out);
+  the ruins tests measured SITE_GAP from a site's centre. And found by the suite: the city streets shader's plots
+  (`PLOTS`) had no room for rooftop relays' pads, so a city with two relays and five districts would have thrown when
+  its ground was drawn (now 2 × districts + 2 relays + the landmark).
+- **Screenshots** (`npm run shot -- sites`, `-- network`, `-- citynetwork`, new scenarios; `--gpu` for these: software
+  WebGL timed out on a surface): `docs/mockups/site-layouts/` (`base`, `canyon`, `spread`, `network`, `ridge-nest` (a
+  desert ridge round a hive), `islands`, `alien-spread-nest`, `city-rooftop-relays`). The page's console was clean but
+  for the tool's own blocked web fonts.

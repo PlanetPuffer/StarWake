@@ -68,13 +68,13 @@ test('the ruins keep clear of the sites, the start and the landmark, over many s
     for (const pad of sim.ruins.pads) {
       const out = pad.radius + pad.rim;
       assert.ok(Math.hypot(pad.x, pad.z) - out >= START_CLEAR, `${where}: a pad within START_CLEAR of the start`);
-      for (const site of sim.sites) assert.ok(flat(pad, site) - out >= SITE_GAP, `${where}: a pad ${(flat(pad, site) - out).toFixed(0)} from a site`);
+      for (const c of sim.sites.flatMap((site) => site.clear)) assert.ok(flat(pad, c) - out >= c.r + SITE_GAP, `${where}: a pad ${(flat(pad, c) - out - c.r).toFixed(0)} past a site's clearing`);
       if (sim.landmark) assert.ok(flat(pad, sim.landmark) - out >= sim.landmark.reach + LANDMARK_GAP, `${where}: a pad in the landmark`);
       for (const other of sim.ruins.pads) if (other !== pad) assert.ok(flat(pad, other) >= out + other.radius + other.rim, `${where}: two pads overlap`);
     }
     for (const s of spheres(sim.ruins)) {
       assert.ok(Math.hypot(s.pos[0], s.pos[2]) - s.radius >= START_CLEAR, `${where}: a piece near the start`);
-      for (const site of sim.sites) assert.ok(Math.hypot(s.pos[0] - site.x, s.pos[2] - site.z) - s.radius >= SITE_GAP, `${where}: a piece in a site`);
+      for (const c of sim.sites.flatMap((site) => site.clear)) assert.ok(Math.hypot(s.pos[0] - c.x, s.pos[2] - c.z) - s.radius >= c.r + SITE_GAP, `${where}: a piece in a site's clearing`);
     }
   }
 });

@@ -68,6 +68,7 @@ const SPREAD_ACROSS = [300, 600]; // a spread outpost's emplacements span this�
 const EMPLACEMENTS = [4, 6];      // …this many of them…
 const EMPLACE_APART = 100;        // …each this far from the next
 const NETWORK_DOME = 135;      // a shield network's dome over its courtyard's centre…
+const NETWORK_GUARD_OUT = 30;  // (its guards stand this far past the dome's edge)…
 const RELAYS = [2, 3];         // …powered by this many relays…
 export const MAX_RELAYS = RELAYS[1]; // (the most a dome has, a city's network's generator and relays too)
 const RELAY_OUT = [120, 230];  // …standing this far out past its edge
@@ -75,7 +76,7 @@ const ISLAND_WET = 2;          // an island or shelf has liquid at this many of 
 const ISLAND_PROBE = 80;
 const ISLAND_REACH = 380;      // …and stands within this of the first
 const SPOTS_APART = 4;         // two small pads' flat tops keep this apart
-const CANDIDATES = 120;        // a layout tries this many places before it gives up
+const CANDIDATES = 4000;       // a layout tries this many places before it gives up (more than the field has cells)
 const LINE_CLEAR = 10;         // the props keep this far off a trench or a network's line
 
 /** The sector each ground defense first stands guard at sites from. */
@@ -257,10 +258,10 @@ function smallPad(ctx, p, size, relief = SMALL_RELIEF, shallows = false) {
 }
 
 /**
- * A courtyard's spot: the first cell (in the surface's order) whose ground a pad of PAD_RADIUS levels by `tiers`, clear of
+ * A courtyard's spots: the cells (in the surface's order) whose ground a pad of PAD_RADIUS levels by `tiers`, clear of
  * the sites so far; sampled coarsely, and finely where the coarse samples pass (both cached for every tier and layout).
  */
-function courtSpot(ctx, tiers) {
+function* courtSpots(ctx, tiers) {
   const sample = (cell, fine) => {
     const key = `${fine ? 'f' : 'c'}${cell.x},${cell.z}`;
     if (!ctx.cache.has(key)) ctx.cache.set(key, fine ? groundUnder(ctx.terrain, cell.x, cell.z, PAD_RADIUS, 8, 48) : groundUnder(ctx.terrain, cell.x, cell.z, PAD_RADIUS, 2, 16));
@@ -271,10 +272,9 @@ function courtSpot(ctx, tiers) {
       if (!free(ctx, cell, PAD_RADIUS, PAD_RIM, gap)) continue;
       if (padLevel(sample(cell, false), ctx.liquid, relief, shallows) === null) continue;
       const level = padLevel(sample(cell, true), ctx.liquid, relief, shallows);
-      if (level !== null) return { x: cell.x, z: cell.z, radius: PAD_RADIUS, rim: PAD_RIM, level };
+      if (level !== null) yield { x: cell.x, z: cell.z, radius: PAD_RADIUS, rim: PAD_RIM, level };
     }
   }
-  return null;
 }
 
 /** The way out from (x, z) where the surface is lowest `probe` out. */
@@ -396,22 +396,28 @@ const PLANNERS = {
 };
 
 function courtFrame(ctx, kind, tiers, lopsided) {
-  const court = courtSpot(ctx, tiers);
-  if (!court) return null;
-  const approach = lowestWay(ctx.terrain, court.x, court.z);
-  // Lopsided: the targets' middle off to one side of the gate's line, so the courtyard opens round them unevenly.
-  const r = spotRng(ctx, kind, court);
-  const off = lopsided ? (r.chance(0.5) ? 1 : -1) * r.range(6, 14) : 0;
-  const targets = courtTargets(ctx, court, approach, off) ?? courtTargets(ctx, court, approach, 0);
-  if (!targets) return null;
-  const f = frame(kind, court.x, court.z, { approach, courts: [court], targets, guardSpots: gateSpots(ctx, court, approach, targets, []) });
-  if (lopsided) f.walls = outline(r);
-  return f;
+  let tried = 0;
+  for (const court of courtSpots(ctx, tiers)) {
+    if (++tried > CANDIDATES) return null;
+    const approach = lowestWay(ctx.terrain, court.x, court.z);
+    // Lopsided: the targets' middle off to one side of the gate's line, so the courtyard opens round them unevenly.
+    const r = spotRng(ctx, kind, court);
+    const off = lopsided ? (r.chance(0.5) ? 1 : -1) * r.range(6, 14) : 0;
+    const targets = courtTargets(ctx, court, approach, off) ?? courtTargets(ctx, court, approach, 0);
+    if (!targets) continue;
+    const f = frame(kind, court.x, court.z, { approach, courts: [court], targets, guardSpots: gateSpots(ctx, court, approach, targets, []) });
+    if (lopsided) f.walls = outline(r);
+    return f;
+  }
+  return null;
 }
 
-/** Guard spots outside a courtyard, by its gate and round its sides: small pads clear of its targets and `kept`. */
-function gateSpots(ctx, court, approach, targets, kept) {
-  const spots = GATE_TURNS.map((a) => at(court, approach + a, PAD_RADIUS + GATE_OUT));
+/**
+ * Guard spots outside a courtyard (`out` from its centre), by its gate and round its sides: small pads clear of its
+ * targets and `kept`.
+ */
+function gateSpots(ctx, court, approach, targets, kept, out = PAD_RADIUS + GATE_OUT) {
+  const spots = GATE_TURNS.map((a) => at(court, approach + a, out));
   return spotPads(ctx, spots, 'guard', targets, kept, LEDGE_RELIEF);
 }
 
@@ -583,11 +589,21 @@ function spanning(nodes) {
 /**
  * A courtyard under a dome, its targets side by side in its middle, the dome powered by RELAYS relays out round it on
  * pads of their own, RELAY_OUT past its edge (their lines run along the ground to it); the guards beside the relays,
- * then under the dome; the pieces in the courtyard's ring.
+ * then round the dome outside it (never under it, where your fire could not reach them); the pieces in the
+ * courtyard's ring. The first courtyard spot (in the surface's order) where it all finds room.
  */
 function networkFrame(ctx) {
-  const court = courtSpot(ctx, COURT_TIERS.slice(0, 2));
-  if (!court) return null;
+  let tried = 0;
+  for (const court of courtSpots(ctx, COURT_TIERS.slice(0, 2))) {
+    if (++tried > CANDIDATES) return null;
+    const f = networkAt(ctx, court);
+    if (f) return f;
+  }
+  return null;
+}
+
+/** A shield network on `court`, or null where its targets or its relays find no room. */
+function networkAt(ctx, court) {
   const approach = lowestWay(ctx.terrain, court.x, court.z);
   const targets = courtTargets(ctx, court, approach);
   if (!targets) return null;
@@ -604,7 +620,7 @@ function networkFrame(ctx) {
   if (relays.length < RELAYS[0]) return null;
   const outward = relays.map((p) => at(p, Math.atan2(p.z - court.z, p.x - court.x) + r.range(-0.6, 0.6), 50));
   const besideRelays = spotPads(ctx, outward, 'guard', targets, relays);
-  const guardSpots = [...besideRelays, ...gateSpots(ctx, court, approach, targets, [...relays, ...besideRelays]).filter((p) => flat(p, court) > NETWORK_DOME + 15)];
+  const guardSpots = [...besideRelays, ...gateSpots(ctx, court, approach, targets, [...relays, ...besideRelays], NETWORK_DOME + NETWORK_GUARD_OUT)];
   const dome = { x: court.x, z: court.z, radius: NETWORK_DOME, level: court.level, relays };
   return frame('network', court.x, court.z, { approach, courts: [court], targets, guardSpots, dome, ring: true });
 }
@@ -724,7 +740,7 @@ function finish(ctx, f, roles, sector, r, g) {
       site.pads.push(padOf(spot));
       return;
     }
-    if (!court) return;
+    if (!court || site.dome) return; // (a network's ring is under its dome, out of your fire's reach)
     for (let t = 0; t < TRIES; t++) {
       const a = draw.range(0, Math.PI * 2), d = draw.range(RING_IN + GUARD_RADIUS, RING_OUT - GUARD_RADIUS);
       const x = court.x + Math.cos(a) * d, z = court.z + Math.sin(a) * d;

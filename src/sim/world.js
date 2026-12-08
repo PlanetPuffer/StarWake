@@ -992,7 +992,7 @@ export function createSim({
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
-    domes: [],          // a city's one-way shield domes (see domes.js createDome): over its centre on the ground, powered by its generator (an id)
+    domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
@@ -1242,8 +1242,8 @@ export function createSim({
     },
     /**
      * Structure `kind` standing on the ground at (x, z), turned `yaw`, on the site whose pad it stands on, else on a
-     * site of its own (its pad round it at the ground's height there, paved as the first kind of site that stands
-     * `kind`): placed as a site's pieces are, so the view draws it the same way. Null off a surface.
+     * site of its own (a camp, a nest for a pod or a spire, its pad round it at the ground's height there): placed as
+     * a site's pieces are, so the view draws it the same way. Null off a surface.
      */
     placeStructure(kind, x, z, yaw) {
       if (!terrain) return null;
@@ -1708,9 +1708,9 @@ export function createSim({
 
   /**
    * A city's districts: each district's target on its stand (`sim.stands`, solid as a building) and its generator,
-   * both required (returned), the optional guards under the dome and by the generator, and the dome itself
-   * (`sim.domes`, see domes.js), standing while its generator does. The buildings keep out of each dome and each
-   * generator's plaza, and so off the line between them.
+   * both required (returned), the optional guards under the dome and by the generator, a shield network's relays on
+   * their roofs (optional), and the dome itself (`sim.domes`, see domes.js), standing while any of its sources does.
+   * The buildings keep out of each dome and each generator's plaza, and so off the line between them.
    */
   function placeDistricts(r) {
     const required = [];

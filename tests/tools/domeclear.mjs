@@ -7,7 +7,8 @@
 //   gen      the generator falls, firing at it; and
 //   clear    the district is clear by the generator's way (the generator, its line draining, then the target) or by
 //   breaking (break, the target, then the generator), in seconds on the trigger (no flying between).
-// `never` means the break did not come inside the cap (MAX seconds). Prints the median over districts. See
+// `never` means the break did not come inside the cap (MAX seconds). Prints the median over districts (a shield network's
+// district, its generator joined by rooftop relays, left out: its generator alone does not drop it). See
 // docs/superpowers/specs/2026-12-07-ground-sites-design.md, Built: PR 2.
 //
 //   node tests/tools/domeclear.mjs ['<overrides as JSON>']   e.g. '{"DOME_BREAK":260,"DOME_LEAK":100}'
@@ -113,8 +114,8 @@ for (const sector of [5, 9, 15]) {
   for (const [name, loadout] of Object.entries(LOADOUTS)) {
     const rows = [];
     for (const seed of [1, 2, 3]) {
-      const n = city(sector, seed, loadout).domes.length;
-      for (let k = 0; k < n; k++) rows.push(measure(sector, seed, k, loadout));
+      const { domes } = city(sector, seed, loadout);
+      for (let k = 0; k < domes.length; k++) if (domes[k].sources.length === 1) rows.push(measure(sector, seed, k, loadout));
     }
     const m = (key) => fmt(median(rows.map((r) => r[key])));
     console.log(`${String(sector).padEnd(7)} ${name.padEnd(12)} ${m('breakT').padStart(5)}  ${m('through').padStart(7)}  ${m('gen').padStart(4)}  ${m('clearGen').padStart(10)}  ${m('clearBreak').padStart(12)}`);

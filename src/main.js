@@ -404,7 +404,8 @@ function route(ev) {
       audio.hit(true, falloff(ev.pos) * 0.5);
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
         domeTaught = true;
-        hud.message(shieldedText(ev.sources.length), 4);
+        const relays = ev.sources.filter((id) => sim.enemies.some((e) => e.id === id && e.relay)).length; // once a run
+        hud.message(shieldedText({ generator: relays < ev.sources.length, relays }), 4);
         hud.blinkTarget(ev.sources, GENERATOR_BLINK, sim.time);
       }
       break;

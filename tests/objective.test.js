@@ -67,6 +67,7 @@ test('each target down is counted; the last pays the surface bonus once, even wh
   const sim = surfaceRun('ice', 4, 1, 'nebula');
   sim.invincible = true;
   const targets = targetsOf(sim), total = targets.length;
+  for (const d of sim.domes) Object.assign(d, { up: false, lost: true }); // a shield network's dome dropped, its relays let stand
   const events = [];
   for (const t of targets.slice(0, total - 2)) {
     t.dmg.shield = 0;

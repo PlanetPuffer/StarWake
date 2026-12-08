@@ -152,8 +152,8 @@ const ENTRIES = {
     tip: 'Its rack light flashes before each mine leaves. Flak through the shell, or the lance or rail from outside it.',
   },
   generator: {
-    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. On a city each one powers a shield dome nearby, which your fire cannot pass while it stands.',
-    tip: 'Energy for the shield, then explosives for the structure. Take the generator first: its dome falls with it.',
+    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
+    tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
   },
   flak: {
     name: 'Flak gun', description: 'A ground gun that fires bursting shells up at you.',
@@ -339,7 +339,8 @@ function groundPlaces(id) {
     const anywhere = planetSectors((s) => targetKinds(s, false).includes(id)).length > 0;
     list.push({ from: target[0], text: anywhere ? 'Planet surfaces, as a target' : 'Planet surfaces where creatures live, as a target' });
   }
-  if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Outposts, camps and nests, standing guard' });
+  if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
+  if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
   // The layouts it stands in (one line naming them all), and the nests: those same shapes dressed on living ground.
   const kindsOf = (l) => [...l.groups.map(([kind]) => kind), ...(l.walls ? ['wall'] : [])];
   const layouts = Object.values(LAYOUTS).filter((l) => kindsOf(l).includes(id)).map((l, k) => (k ? l.name.toLowerCase() : l.name));

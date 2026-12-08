@@ -258,13 +258,15 @@ test('where they are found', () => {
   }
   assert.ok(found('tank').places.some((p) => /outpost/i.test(p)) && found('tank').places.some((p) => /camp/i.test(p)));
   assert.ok(found('pod').places.some((p) => /nest/i.test(p)));
+  assert.ok(found('generator').places.some((p) => /shield networks?, as their relays/i.test(p)), 'a relay is a generator too');
+  assert.match(encounterFacts('generator').description, /relay/i);
   assert.ok(found('spore').places.some((p) => /jell/i.test(p)) && found('spore').places.some((p) => /hive/i.test(p)));
 });
 
 test('a Found line names its first sector once, up front, and a later place its own', () => {
   const line = (id) => foundLine(encounterFacts(id));
-  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Outposts, camps and nests, standing guard from sector 4');
-  assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Outposts, camps and nests, standing guard');
+  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard from sector 4');
+  assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard');
   assert.equal(line('dart'), 'Every environment · Elites from sector 4');
   for (const id of ENCOUNTER_IDS) {
     const f = encounterFacts(id);

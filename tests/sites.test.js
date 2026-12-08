@@ -58,6 +58,17 @@ test('each surface draws its sites from its own layouts (a camp only where they 
   for (const biome of OPEN_GROUND) for (const kind of layoutsOf(biome)) if (!(biome === 'lava' && kind === 'canyon')) assert.ok(seen[biome].has(kind), `no ${kind} on ${biome}`);
 });
 
+test('a layout searches the whole field before a surface repeats one or falls back to a camp', () => {
+  // Found by review: each layout gave up after its first 120 places (and a base or a network after its first
+  // courtyard), so these surfaces repeated a layout, or stood a camp, where an unused one had room further on.
+  for (const key of ['rocky 38', 'ice 3', 'ocean 4', 'ocean 7', 'ocean 12']) {
+    const [biome, seed] = [key.split(' ')[0], Number(key.split(' ')[1])];
+    const kinds = plan(biome, seed, 6, 10).map((s) => s.kind);
+    assert.ok(!kinds.includes('camp'), `${key}: ${kinds}`);
+    if (biome !== 'ocean') assert.equal(new Set(kinds).size, kinds.length, `${key}: ${kinds}`); // an ocean has two layouts
+  }
+});
+
 test('a surface repeats a layout only where its biome has too few, or the ground too little room for the rest', () => {
   let repeats = 0, surfaces = 0;
   for (const [biome, seed, sites] of SURFACES) {
@@ -179,7 +190,7 @@ test('each layout has its shape: a ridge stands high, a canyon low, a spread out
           const out = flat(r, s.dome) - s.dome.radius;
           assert.ok(out >= 120 && out <= 230, `${where}: a relay ${out.toFixed(0)} off its dome`);
         }
-        for (const g of s.guards) assert.ok(flat(g, s.dome) < s.dome.radius - 10 || flat(g, s.dome) > s.dome.radius + 10, `${where}: a guard on the dome's skin`);
+        for (const g of s.guards) assert.ok(flat(g, s.dome) > s.dome.radius + 10, `${where}: a guard under its dome or on its skin, where your fire cannot reach it`);
       }
     }
   }
@@ -375,9 +386,13 @@ test('a tank shot down sets off the rest of its row, and its blast hurts the pla
 
 test('cover never breaks, and stops the bolts that meet it', () => {
   for (const [biome, kind, environment] of [['rocky', 'wall', 'belt'], ['rocky', 'bunker', 'belt'], ['ice', 'spire', 'nebula']]) {
-    const sim = inRun(biome, 6, 1, { environment });
+    let sim = null;
+    for (let seed = 1; !sim; seed++) { // a run with one standing out from under every dome
+      const run = inRun(biome, 6, seed, { environment });
+      if (open(run, kind).length) sim = run;
+    }
     sim.invincible = true;
-    const cover = sim.structures.find((s) => s.kind === kind);
+    const cover = open(sim, kind)[0];
     assert.ok(cover, `no ${kind}`);
     const events = shoot(sim, topOf(cover).add(new Vector3(0, 40, 0)), new Vector3(cover.x, cover.y, cover.z), { damage: 1e6, hold: high(sim) });
     assert.ok(cover.alive && cover.hp === Infinity, kind);
@@ -504,7 +519,7 @@ test('two of the biggest hives grown to TARGET_GROW stand clear of each other si
 test('the layouts are pinned: the same seed stands the same kinds of site in the same places', () => {
   // Pinned when the layouts came (ground sites PR 3): each site's kind and centre, rounded, on one seed a biome.
   const pins = {
-    'rocky 4': [['ridge', 107, 922], ['base', -691, -1140], ['network', -1116, -619]],
+    'rocky 4': [['network', -1116, -619], ['ridge', 107, 922], ['base', 263, 497]],
     'ice 9': [['spread', -198, 1212], ['base', -526, -203], ['network', 714, -101]],
     'desert 11': [['base', 684, -697], ['network', -83, -686], ['spread', 325, 556]],
     'lava 16': [['islands', -1376, -160], ['spread', -555, -789], ['base', 682, -1121]],
