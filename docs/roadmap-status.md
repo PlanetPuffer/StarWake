@@ -206,7 +206,7 @@ focus (the owner may reorder them):
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (fixed at level 3 today) and a bounty to match. Needs a small spec, then a small build on
   Opus (it touches balance).
-- **Boss offence** (`2026-12-08-boss-offence-design.md`; awaiting the owner's approval of the spec): the carrier gets
+- **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
   growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
