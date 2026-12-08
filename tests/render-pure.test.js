@@ -509,10 +509,11 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
     }
   }
   const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
+  assert.ok([0, 1, 2].every((i) => sim.structures.filter((s) => s.site === i).length >= 2), 'a site with too few structures for this test');
   const root = new THREE.Group(), sites = createSites(sim, root);
   // Every site's paving in one mesh, drawn in front of the levelled ground it lies on; each site's structures in one
   // of their own, with no such depth bias.
-  const [paving, ...standing] = root.children;
+  const paving = root.children.find((c) => c.name === 'sitePaving'), standing = root.children.filter((c) => c.name === 'siteStructures');
   assert.equal(standing.length, sim.sites.length);
   assert.ok(paving.material.polygonOffset, 'the paving is not drawn in front of the ground under it');
   for (const m of standing) assert.equal(m.material.polygonOffset, false, "a site's structures share the paving's depth bias");

@@ -12,7 +12,7 @@ import { SURFACE } from './terrain.js';
 
 /** The kinds of ruin piece. */
 export const RUIN_KINDS = Object.freeze(['ruin wall', 'ruin column', 'tower stump', 'tower block']);
-// A ruin's pad keeps SITE_GAP from every site's centre, as the landmark does,
+// A ruin's pad keeps SITE_GAP past every circle a site keeps clear, as the landmark does,
 export const LANDMARK_GAP = 40;  // this past the landmark's reach,
 const START_GAP = START_CLEAR;   // and this from the start, as every overlay does
 const RING = [600, 1500];        // the cluster's centre stands this far from the start…
@@ -122,7 +122,7 @@ export function planRuins(terrain, overlay, { start, sites, landmark }) {
 /** Whether the circle `c` ({ x, z, r }) keeps clear of the start, every site and the landmark. */
 function clearOf(c, start, sites, landmark) {
   return Math.hypot(c.x - start.x, c.z - start.z) - c.r >= START_GAP
-    && sites.every((s) => Math.hypot(c.x - s.x, c.z - s.z) - c.r >= SITE_GAP)
+    && sites.every((s) => s.clear.every((k) => Math.hypot(c.x - k.x, c.z - k.z) - c.r >= k.r + SITE_GAP))
     && (!landmark || Math.hypot(c.x - landmark.x, c.z - landmark.z) - c.r >= landmark.reach + LANDMARK_GAP);
 }
 

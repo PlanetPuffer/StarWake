@@ -260,7 +260,7 @@ test('a thrown decoy shows as a ring in the ally colour, after the ships, and dr
 test("a dome's generator is a square in the dome's colour, with a faint link to its dome while it lives", () => {
   const gen = ship(0, 0, -400, { id: 7, role: 'generator', grounded: true, palette: { glow: 0x123456 } });
   const other = ship(100, 0, -100, { id: 8, role: 'generator', grounded: true, palette: { glow: 0x123456 } });
-  const sim = { ...field({ enemies: [gen, other] }), domes: [{ generator: 7, lost: false, from: new Vector3(0, 0, -400), center: new Vector3(0, 0, -800), radius: 200 }] };
+  const sim = { ...field({ enemies: [gen, other] }), domes: [{ sources: [{ id: 7, lost: false, from: new Vector3(0, 0, -400) }], lost: false, center: new Vector3(0, 0, -800), radius: 200 }] };
   const out = createBlips();
   const n = radarBlips(sim, level, [], out);
   assert.equal(n, 2);
@@ -269,7 +269,22 @@ test("a dome's generator is a square in the dome's colour, with a faint link to 
   const links = createLinks();
   assert.equal(radarLinks(sim, level, links), 1);
   near(links[0].x1, 0); near(links[0].y1, 0.5); near(links[0].x2, 0); near(links[0].y2, 1);
-  sim.domes[0].lost = true;
+  sim.domes[0].sources[0].lost = true;
   assert.equal(radarLinks(sim, level, links), 0, 'a dead generator still linked');
   assert.equal(radarLinks(field(), level, links), 0, 'a field with no domes');
+});
+
+test("each of a dome's relays is a square in its colour, linked to it while it lives", () => {
+  const a = ship(0, 0, -400, { id: 7, role: 'generator', grounded: true, palette: { glow: 0x123456 } });
+  const b = ship(-200, 0, -600, { id: 9, role: 'generator', grounded: true, palette: { glow: 0x123456 } });
+  const sim = { ...field({ enemies: [a, b] }), domes: [{ sources: [{ id: 7, lost: false, from: new Vector3(0, 0, -400) }, { id: 9, lost: false, from: new Vector3(-200, 0, -600) }], lost: false, center: new Vector3(0, 0, -700), radius: 100 }] };
+  const out = createBlips();
+  radarBlips(sim, level, [], out);
+  assert.deepEqual([out[0].color, out[1].color], [DOME_COLOR, DOME_COLOR]);
+  const links = createLinks();
+  assert.equal(radarLinks(sim, level, links), 2);
+  near(links[1].x1, -0.25); near(links[1].y1, 0.75);
+  sim.domes[0].sources[0].lost = true;
+  assert.equal(radarLinks(sim, level, links), 1, 'a lost relay still linked');
+  near(links[0].x1, -0.25);
 });

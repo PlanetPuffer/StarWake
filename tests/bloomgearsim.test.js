@@ -227,7 +227,7 @@ test("its cloud does not reach through a standing dome", () => {
   const sim = podded();
   const st = statsFor('sporepod', 1);
   const e = sitting(sim, 'dart', 300);
-  sim.domes.push(createDome(e.flight.position.clone(), 25, null));
+  sim.domes.push(createDome(e.flight.position.clone(), 25, []));
   puffAt(sim, e.flight.position.clone().add(new Vector3(0, 0, 40)), st);
   run(sim, 1, holding(sim, [e]));
   assert.equal(e.dmg.hull, 1000);
@@ -238,7 +238,7 @@ test('a puff a dome stops never shields a ship from another puff that reaches it
   const st = statsFor('sporepod', 1);
   const e = sitting(sim, 'dart', 300);
   const behind = e.flight.position.clone().add(new Vector3(0, 0, 20));
-  sim.domes.push(createDome(behind.clone(), 12, null)); // over the first puff alone
+  sim.domes.push(createDome(behind.clone(), 12, [])); // over the first puff alone
   puffAt(sim, behind, st);
   puffAt(sim, e.flight.position.clone().add(new Vector3(0, 0, -20)), st);
   run(sim, 1, holding(sim, [e]));

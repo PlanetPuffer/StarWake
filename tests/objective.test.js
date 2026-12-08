@@ -67,6 +67,7 @@ test('each target down is counted; the last pays the surface bonus once, even wh
   const sim = surfaceRun('ice', 4, 1, 'nebula');
   sim.invincible = true;
   const targets = targetsOf(sim), total = targets.length;
+  for (const d of sim.domes) Object.assign(d, { up: false, lost: true }); // a shield network's dome dropped, its relays let stand
   const events = [];
   for (const t of targets.slice(0, total - 2)) {
     t.dmg.shield = 0;
@@ -133,6 +134,7 @@ test('a grounded enemy that is not an objective target leaves the objective alon
   assert.equal(sim.objective.left, left, 'an optional flak counted for the objective');
   assert.ok(events.some((e) => e.type === 'kill' && e.role === 'flak') && sim.score > score, 'the optional flak did not pay');
   const flak2 = sim.spawnGround('flak', spot.x, spot.z + 60, 8, { objective: false });
+  for (const d of sim.domes) Object.assign(d, { up: false, lost: true }); // a shield network's dome dropped, its relays let stand
   for (const e of required) if (e.alive) shootDown(sim, e);
   assert.ok(flak2.alive);
   assert.equal(sim.objective.done, true, 'the objective waits on an optional flak');

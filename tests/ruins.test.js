@@ -68,13 +68,13 @@ test('the ruins keep clear of the sites, the start and the landmark, over many s
     for (const pad of sim.ruins.pads) {
       const out = pad.radius + pad.rim;
       assert.ok(Math.hypot(pad.x, pad.z) - out >= START_CLEAR, `${where}: a pad within START_CLEAR of the start`);
-      for (const site of sim.sites) assert.ok(flat(pad, site) - out >= SITE_GAP, `${where}: a pad ${(flat(pad, site) - out).toFixed(0)} from a site`);
+      for (const c of sim.sites.flatMap((site) => site.clear)) assert.ok(flat(pad, c) - out >= c.r + SITE_GAP, `${where}: a pad ${(flat(pad, c) - out - c.r).toFixed(0)} past a site's clearing`);
       if (sim.landmark) assert.ok(flat(pad, sim.landmark) - out >= sim.landmark.reach + LANDMARK_GAP, `${where}: a pad in the landmark`);
       for (const other of sim.ruins.pads) if (other !== pad) assert.ok(flat(pad, other) >= out + other.radius + other.rim, `${where}: two pads overlap`);
     }
     for (const s of spheres(sim.ruins)) {
       assert.ok(Math.hypot(s.pos[0], s.pos[2]) - s.radius >= START_CLEAR, `${where}: a piece near the start`);
-      for (const site of sim.sites) assert.ok(Math.hypot(s.pos[0] - site.x, s.pos[2] - site.z) - s.radius >= SITE_GAP, `${where}: a piece in a site`);
+      for (const c of sim.sites.flatMap((site) => site.clear)) assert.ok(Math.hypot(s.pos[0] - c.x, s.pos[2] - c.z) - s.radius >= c.r + SITE_GAP, `${where}: a piece in a site's clearing`);
     }
   }
 });
@@ -90,7 +90,7 @@ test('the sites and the landmark stand exactly where they would without the ruin
       const x = ((k * 97) % 4000) - 2000, z = ((k * 61) % 4000) - 2000;
       assert.equal(ground.heightAt(x, z), without.heightAt(x, z), `${where}: the sites' ground at (${x}, ${z})`);
     }
-    const levelled = createTerrain(plan, sim.sites.map((s) => s.pad));
+    const levelled = createTerrain(plan, sim.sites.flatMap((s) => s.pads));
     assert.deepEqual(sim.landmark, planLandmark(levelled, seed, { start: { x: 0, z: 0 }, sites: sim.sites }), `${where}: the landmark moved`);
     assert.equal(roles.length, sim.objective.total, where);
   }
@@ -241,7 +241,7 @@ test('planning the ruins is cheap: a few thousand height samples', () => {
   for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 10)) {
     const plan = planSurface(seed, biome), raw = createTerrain(plan);
     const sites = planSites(raw, seed, { roles: ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'], sector: 6, start: { x: 0, z: 0 } });
-    const t = createTerrain(plan, sites.map((s) => s.pad)), landmark = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites });
+    const t = createTerrain(plan, sites.flatMap((s) => s.pads)), landmark = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites });
     let samples = 0;
     const counted = { ...t, heightAt: (x, z) => { samples++; return t.heightAt(x, z); }, liquidAt: (x, z) => { samples++; return t.liquidAt(x, z); }, surfaceAt: (x, z) => { samples++; return t.surfaceAt(x, z); } };
     planRuins(counted, plan.overlay, { start: { x: 0, z: 0 }, sites, landmark });
@@ -253,7 +253,7 @@ test('planning the ruins is cheap: a few thousand height samples', () => {
 test("the ruins cost a height sample little: under half a pad test more than the ground without them (see workkit.js)", () => {
   for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 3)) {
     const sim = inRun(biome, 6, seed), { plan, pads } = sim.terrain, tally = { n: 0 };
-    const sites = sim.sites.map((s) => s.pad), count = () => tally.n;
+    const sites = sim.sites.flatMap((s) => s.pads), count = () => tally.n;
     const without = perSample(createTerrain({ ...plan, overlay: null }, counted(sites, 'x', tally)).heightAt, count);
     const extra = perSample(createTerrain(plan, counted(pads, 'x', tally)).heightAt, count) - without;
     assert.ok(pads.length > sites.length, `${biome} seed ${seed}: no ruin pads`);

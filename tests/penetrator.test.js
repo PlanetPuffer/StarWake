@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { applyBreach, breachFactor } from '../src/sim/breach.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
 const armed = (level = 1) => arena({ secondaries: [{ id: 'penetrator', level }, null, null] });
 
@@ -104,9 +104,9 @@ test("a segment's hit breaches the leviathan's head", () => {
 });
 
 test('it breaches a breakable structure it hits: a mast for good, a silo for its time', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = openRun(['silo', 'mast']);
   sim.invincible = true;
-  const mast = sim.structures.find((s) => s.kind === 'mast'), silo = sim.structures.find((s) => s.kind === 'silo');
+  const mast = openStructures(sim, 'mast')[0], silo = openStructures(sim, 'silo')[0];
   dropOn(sim, topOf(mast));
   dropOn(sim, topOf(silo));
   const ev = settle(sim, 20, high(sim));
@@ -126,10 +126,10 @@ test('a hit that kills breaches nothing', () => {
 });
 
 test('cover, rocks and a fallen structure are not breached', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = openRun(['tank', 'bunker']);
   sim.invincible = true;
-  const wall = sim.structures.find((s) => s.kind === 'wall' || s.kind === 'bunker');
-  const tank = sim.structures.find((s) => s.kind === 'tank');
+  const wall = openStructures(sim, 'wall')[0] ?? openStructures(sim, 'bunker')[0];
+  const tank = openStructures(sim, 'tank')[0];
   shoot(sim, topOf(tank).add(new Vector3(0, 40, 0)), topOf(tank), { damage: 100, hold: high(sim) });
   assert.equal(tank.alive, false, 'the tank stood');
   dropOn(sim, topOf(wall));

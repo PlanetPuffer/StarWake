@@ -318,7 +318,7 @@ test("an enemy's lance passes a shield dome, as all enemy fire does, and puts no
   sim.invincible = false;
   const s = kitted(sim, 'sniper', 400, ['lance']);
   const mid = s.e.flight.position.clone().lerp(sim.player.flight.position, 0.5);
-  const dome = createDome(mid, 60, null);
+  const dome = createDome(mid, 60, []);
   dome.breakAt = 1; // the least strain would break it
   sim.domes.push(dome);
   const d = sim.player.dmg, start = d.shield + d.hull;

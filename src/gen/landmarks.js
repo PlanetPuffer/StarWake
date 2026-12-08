@@ -4,7 +4,6 @@
 import { createRng } from '../core/rng.js';
 import { CHAIN_COVER, add, chainSteps, dist, normalize, scale } from './geom.js';
 import { HULK_SPACING, hulkSpheres } from './hulks.js';
-import { PAD_RADIUS, PAD_RIM } from './sites.js';
 import { SURFACE } from './terrain.js';
 
 /** Each biome's landmark. */
@@ -12,7 +11,7 @@ export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert:
 const WET = new Set(['rig', 'platform']); // these stand over the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
-export const SITE_GAP = PAD_RADIUS + PAD_RIM + 55; // …and of every site's centre, room to fly between…
+export const SITE_GAP = 55;  // …and this past every circle a site keeps clear (see gen/sites.js), room to fly between…
 const EDGE = SURFACE.half - 100; // …and inside the arena
 const TALL = [150, 300];   // its top over the ground (or liquid) at its centre
 const CANDIDATES = 48;     // spots tried, the best kept…
@@ -91,7 +90,7 @@ function fits(landmark, start, sites, clear) {
   if (landmark.height < TALL[0] || landmark.height > TALL[1]) return false;
   return landmark.spheres.every(({ pos: [px, , pz], radius }) => Math.max(Math.abs(px), Math.abs(pz)) + radius <= EDGE
     && Math.hypot(px - start.x, pz - start.z) - radius >= START_GAP
-    && sites.every((site) => Math.hypot(px - site.x, pz - site.z) - radius >= SITE_GAP)
+    && sites.every((site) => site.clear.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r + SITE_GAP))
     && clear.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r));
 }
 

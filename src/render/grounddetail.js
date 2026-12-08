@@ -5,7 +5,7 @@
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
-import { MAX_DISTRICTS } from '../gen/districts.js';
+import { MAX_CITY_RELAYS, MAX_DISTRICTS } from '../gen/districts.js';
 import { GROWTH } from '../gen/overlays.js';
 
 /**
@@ -63,8 +63,11 @@ export const GROUND_DETAIL = Object.freeze({
 
 const CRUST_EVERYWHERE = 1e6; // a crack light with no reach fades out this far over the liquid's level (or 0): never
 
-/** How many plots the streets shader reads: the most districts a city has, two pads each (dome and generator), and its landmark. */
-export const PLOTS = 2 * MAX_DISTRICTS + 1;
+/**
+ * How many plots the streets shader reads: the most districts a city has, two pads each (dome and generator), a shield
+ * network's rooftop relays' pads, and its landmark.
+ */
+export const PLOTS = 2 * MAX_DISTRICTS + MAX_CITY_RELAYS + 1;
 
 /**
  * The detail shader's uniforms for `terrain`, three-style ({ value }); a part the biome lacks has no strength. A

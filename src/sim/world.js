@@ -21,7 +21,7 @@ import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from '
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, livingGround, planSites, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, livingGround, planSites, structureSpheres } from '../gen/sites.js';
 import { spheresOf } from '../gen/formations.js';
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
@@ -98,7 +98,7 @@ import {
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { HURT_SHARE, createRadio } from './radio.js';
-import { createDome, powerLost, stepDome, strainDome } from './domes.js';
+import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
@@ -331,7 +331,22 @@ const PD_RANGE = 250;          // point defense brings down a shot of the player
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
-const PLAZA = 60;              // …and this far from a generator (which, with the dome's clearing, keeps them off its line too)
+const PLAZA = 60;              // …and this far from a generator (which, with the dome's clearing, keeps them off its line too)…
+const ROOF_CLEAR = 12;         // …and this past a rooftop relay's roof, and LINE_CLEAR from its line along the street
+const LINE_CLEAR = 10;
+/**
+ * What a city's district keeps clear of its buildings (and its landmark): its dome, its generator's plaza, and each
+ * rooftop relay's roof (the relay's stand stands there instead) and its line, from the roof's edge to the dome.
+ */
+const districtClear = (d) => [
+  { x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA },
+  ...d.relays.flatMap((relay) => {
+    const to = { x: d.x + (relay.edge.x - d.x) * (d.dome / Math.hypot(relay.edge.x - d.x, relay.edge.z - d.z)), z: d.z + (relay.edge.z - d.z) * (d.dome / Math.hypot(relay.edge.x - d.x, relay.edge.z - d.z)) };
+    const n = Math.max(1, Math.ceil(Math.hypot(to.x - relay.edge.x, to.z - relay.edge.z) / LINE_CLEAR));
+    return [{ x: relay.x, z: relay.z, r: relay.stand.reach + ROOF_CLEAR },
+      ...Array.from({ length: n + 1 }, (_, i) => ({ x: relay.edge.x + ((to.x - relay.edge.x) * i) / n, z: relay.edge.z + ((to.z - relay.edge.z) * i) / n, r: LINE_CLEAR }))];
+  }),
+];
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
@@ -476,6 +491,7 @@ const STAND_SINK = 1;          // a district's stand's foot sits this far under 
 const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
 const TARGET_CLEAR = 500;      // …at least this far from the start…
 const TARGET_SPREAD = 350;     // …and from each other…
+const SITE_SPREAD = 200;       // …and this past everything a site keeps clear (see gen/sites.js)…
 const TARGET_LEVEL = 0.85;     // …on dry ground whose normal is at least this near straight up, with a footprint this
 const TARGET_FOOTPRINT = 16;   // far round that is dry and within FOOT_RISE of its height (no crevasse, cliff or shore
 const FOOT_RISE = 6;           // under its edge), checked on FOOT_RINGS rings of FOOT_POINTS points
@@ -645,12 +661,12 @@ export function createSim({
   // A city in a run has districts (see gen/districts.js) in place of sites.
   const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : [];
   const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } }) : [];
-  const pads = [...sites.map((s) => s.pad), ...districts.flatMap((d) => [d.pad, d.generator.pad])];
+  const pads = [...sites.flatMap((s) => s.pads), ...districts.flatMap((d) => [d.pad, d.generator.pad, ...d.relays.map((relay) => relay.pad)])];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = surface ? createTerrain(surfacePlan, pads) : null;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare ? planLandmark(levelled, seed, {
-    start: { x: 0, z: 0 }, sites, clear: districts.flatMap((d) => [{ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA }]),
+    start: { x: 0, z: 0 }, sites, clear: districts.flatMap(districtClear),
   }) : null;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
@@ -976,7 +992,7 @@ export function createSim({
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
-    domes: [],          // a city's one-way shield domes (see domes.js createDome): over its centre on the ground, powered by its generator (an id)
+    domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
@@ -1226,16 +1242,18 @@ export function createSim({
     },
     /**
      * Structure `kind` standing on the ground at (x, z), turned `yaw`, on the site whose pad it stands on, else on a
-     * site of its own (its pad round it at the ground's height there, paved as the first kind of site that stands
-     * `kind`): placed as a site's pieces are, so the view draws it the same way. Null off a surface.
+     * site of its own (a camp, a nest for a pod or a spire, its pad round it at the ground's height there): placed as
+     * a site's pieces are, so the view draws it the same way. Null off a surface.
      */
     placeStructure(kind, x, z, yaw) {
       if (!terrain) return null;
-      let i = sites.findIndex((site) => Math.hypot(x - site.x, z - site.z) <= site.pad.radius);
+      let i = sites.findIndex((site) => site.pads.some((p) => Math.hypot(x - p.x, z - p.z) <= p.radius));
       if (i < 0) {
-        const paving = Object.keys(LAYOUTS).find((k) => [...LAYOUTS[k].rows, ...LAYOUTS[k].pieces].some(([piece]) => piece === kind));
-        const level = terrain.surfaceAt(x, z);
-        i = sites.push({ kind: paving, x, z, pad: { x, z, radius: PAD_RADIUS, rim: PAD_RIM, level }, approach: 0, targets: [], pieces: [], guards: [] }) - 1;
+        const pad = { x, z, radius: PAD_RADIUS, rim: PAD_RIM, level: terrain.surfaceAt(x, z) };
+        i = sites.push({
+          kind: 'camp', nest: kind === 'pod' || kind === 'spire', x, z, approach: 0, pads: [pad], clear: [{ x, z, r: PAD_RADIUS + PAD_RIM }],
+          targets: [], pieces: [], guards: [], links: [], dome: null,
+        }) - 1;
       }
       const piece = { kind, x, z, yaw };
       sites[i].pieces.push(piece);
@@ -1643,8 +1661,13 @@ export function createSim({
    * objective; with no site for any, there is none.
    */
   function placeGround(r) {
-    for (const site of sites) sim.clearings.push({ x: site.x, z: site.z, r: PAD_RADIUS + PAD_RIM });
-    const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff), { required: true })));
+    for (const site of sites) sim.clearings.push(...site.clear);
+    const targets = [];
+    for (const site of sites) {
+      const own = site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff), { required: true }));
+      targets.push(...own);
+      if (site.dome) placeNetwork(site, own, r);
+    }
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
     targets.push(...placeDistricts(r));
     placeStructures();
@@ -1664,19 +1687,43 @@ export function createSim({
   }
 
   /**
+   * A shield network's relays (generators, optional: not its objective's, but marked while they power its dome) and
+   * the dome over its courtyard they power, covering `targets` (see gen/sites.js networkFrame).
+   */
+  function placeNetwork(site, targets, r) {
+    const { dome } = site;
+    const relays = dome.relays.map((p) => relayAt(p.x, p.z, null, r));
+    sim.domes.push({
+      ...createDome(new Vector3(dome.x, dome.level, dome.z), dome.radius, relays.map((e) => ({ id: e.id, from: e.flight.position.clone() })), sim.difficulty.hull),
+      targets: targets.map((e) => e.id),
+    });
+  }
+
+  /** A relay: a shield generator at (x, z), on a roof at `floor` (null on the ground), optional but marked (`relay`). */
+  function relayAt(x, z, floor, r) {
+    const e = sim.spawnGround('generator', x, z, r.int(0, 0xffffffff), { objective: false, floor });
+    e.relay = true;
+    return e;
+  }
+
+  /**
    * A city's districts: each district's target on its stand (`sim.stands`, solid as a building) and its generator,
-   * both required (returned), the optional guards under the dome and by the generator, and the dome itself
-   * (`sim.domes`, see domes.js), standing while its generator does. The buildings keep out of each dome and each
-   * generator's plaza, and so off the line between them.
+   * both required (returned), the optional guards under the dome and by the generator, a shield network's relays on
+   * their roofs (optional), and the dome itself (`sim.domes`, see domes.js), standing while any of its sources does.
+   * The buildings keep out of each dome and each generator's plaza, and so off the line between them.
    */
   function placeDistricts(r) {
     const required = [];
-    for (const d of districts) {
-      sim.clearings.push({ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA });
-      const stand = { ...d.stand, y: terrain.surfaceAt(d.stand.x, d.stand.z) - STAND_SINK };
+    const standUp = (plan) => {
+      const stand = { ...plan, y: terrain.surfaceAt(plan.x, plan.z) - STAND_SINK };
       stand.spheres = spheresOf(stand);
       sim.stands.push(stand);
       for (const sp of stand.spheres) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
+      return stand;
+    };
+    for (const d of districts) {
+      sim.clearings.push(...districtClear(d));
+      const stand = standUp(d.stand);
       const target = sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.top });
       required.push(target);
       for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
@@ -1684,7 +1731,13 @@ export function createSim({
       required.push(generator);
       const g = d.generator.guard;
       if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
-      sim.domes.push({ ...createDome(new Vector3(d.x, d.pad.level, d.z), d.dome, generator.id, sim.difficulty.hull, generator.flight.position.clone()), target: target.id });
+      // A network's relays on their roofs, each line running over its roof from the relay to its edge, then down.
+      const relays = d.relays.map((p) => {
+        const roof = standUp(p.stand), top = roof.y + roof.top;
+        return { id: relayAt(p.x, p.z, top, r).id, roof: { top, edge: { ...p.edge } } };
+      });
+      const sources = [{ id: generator.id, from: generator.flight.position.clone() }, ...relays.map(({ id, roof }) => ({ id, from: sim.enemies.find((e) => e.id === id).flight.position.clone(), roof }))];
+      sim.domes.push({ ...createDome(new Vector3(d.x, d.pad.level, d.z), d.dome, sources, sim.difficulty.hull), targets: [target.id] });
     }
     return required;
   }
@@ -1744,7 +1797,7 @@ export function createSim({
       if (Math.hypot(x, z) > TARGET_FIELD || Math.hypot(x - startPoint.x, z - startPoint.z) < TARGET_CLEAR) continue;
       if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
       if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD)) continue;
-      if (sites.some((s) => Math.hypot(x - s.x, z - s.z) < TARGET_SPREAD) || !levelFootprint(x, z)) continue;
+      if (sites.some((s) => s.clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SITE_SPREAD)) || !levelFootprint(x, z)) continue;
       if (sim.clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SPOT_CLEAR)) continue;
       spots.push([x, z]);
     }
@@ -3835,7 +3888,7 @@ export function createSim({
     spillHoard(ship); // whoever destroyed it, what it took comes back
 
     emit({ type: 'despawn', id: ship.id });
-    for (const dome of sim.domes) if (dome.generator === ship.id) powerLost(dome); // its line goes dark, then it falls (see stepDomes)
+    for (const dome of sim.domes) powerLost(dome, ship.id); // its line goes dark; its dome falls with its last (see stepDomes)
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
@@ -8779,8 +8832,8 @@ export function createSim({
    */
   function stopAtDome(dome, a, b, t, out, damage, owner) {
     out.copy(a).lerp(b, t).sub(dome.center).setLength(dome.radius + DOME_SKIN).add(dome.center);
-    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, generator: dome.generator });
-    if (strainDome(dome, damage)) emit({ type: 'domeBreak', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, generator: dome.generator });
+    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, sources: liveSources(dome) });
+    if (strainDome(dome, damage)) emit({ type: 'domeBreak', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, sources: liveSources(dome) });
     return out;
   }
 
@@ -8795,12 +8848,12 @@ export function createSim({
     for (const dome of sim.domes) {
       const was = dome.up, change = stepDome(dome, dt, !dome.up && !dome.lost && dome.down <= dt && underDome(dome));
       if (!change) continue;
-      const guarding = sim.enemies.some((e) => e.id === dome.target && e.alive); // its target still stands (the HUD says so only then)
+      const guarding = sim.enemies.some((e) => dome.targets.includes(e.id) && e.alive); // a target of it still stands (the HUD says so only then)
       if (change === 'back') {
-        emit({ type: 'domeBack', center: dome.center.clone(), radius: dome.radius, generator: dome.generator, guarding });
+        emit({ type: 'domeBack', center: dome.center.clone(), radius: dome.radius, sources: liveSources(dome), guarding });
         fizzleUnder(dome);
       }
-      if (change === 'down') emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius, generator: dome.generator, broken: !was, guarding });
+      if (change === 'down') emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius, sources: dome.sources.map((s) => s.id), broken: !was, guarding });
     }
   }
 

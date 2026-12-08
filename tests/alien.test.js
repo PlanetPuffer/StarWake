@@ -89,7 +89,7 @@ test('on an alien world creatures stand where flak guns and hives would, in nest
     assert.ok(!roles.includes('flak') && !roles.includes('hive'), `seed ${seed} ${environment}: ${roles}`);
     assert.ok(roles.includes('spitter'), `seed ${seed} ${environment}: no spitter in ${roles}`);
     assert.ok(roles.includes('eggsac'), `seed ${seed} ${environment}: no sac in ${roles}`);
-    assert.ok(sim.sites.every((s) => s.kind === 'nest'), `seed ${seed} ${environment}`);
+    assert.ok(sim.sites.every((s) => s.nest && ['ridge', 'canyon', 'spread', 'camp'].includes(s.kind)), `seed ${seed} ${environment}: ${sim.sites.map((s) => s.kind)}`);
   }
   // Elsewhere nothing changed: a rocky world's guards are flak guns.
   const rocky = inRun('rocky', 9, 1);

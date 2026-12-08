@@ -48,13 +48,15 @@ test("in a city the targets and generators stand twice their size; each district
   assert.equal(TARGET_GROW.city, 2);
   for (const seed of [1, 2, 3]) {
     const sim = inRun('city', 8, seed), where = `seed ${seed}`;
-    assert.equal(sim.stands.length, sim.domes.length, where);
+    const relays = grounded(sim).filter((x) => x.relay);
+    assert.equal(sim.stands.length, sim.domes.length + relays.length, where); // a shield network's relays stand on roofs of their own
     for (const e of grounded(sim).filter((x) => x.objective)) {
       const [lo, hi] = ROLE_RADIUS[e.role];
       assert.ok(e.plan.radius >= lo * 2 - 1e-9 && e.plan.radius <= hi * 2 + 1e-9, `${where}: a ${e.role} at ${e.plan.radius.toFixed(1)}`);
     }
-    for (const [i, dome] of sim.domes.entries()) {
-      const stand = sim.stands[i];
+    for (const dome of sim.domes) {
+      const stand = sim.stands.find((st) => flat(st, dome.center) < 1e-6);
+      assert.ok(stand, `${where}: a dome with no stand at its centre`);
       const target = sim.enemies.find((e) => e.objective && e.role !== 'generator' && flat(e.flight.position, dome.center) < dome.radius);
       assert.ok(flat(stand, dome.center) < 1e-6, `${where}: a stand off its dome's centre`);
       assert.ok(flat(target.flight.position, stand) < 1e-6, `${where}: a target off its stand`);
@@ -71,7 +73,7 @@ test("in a city the targets and generators stand twice their size; each district
       assert.ok(top < dome.center.y + dome.radius - 5, `${where}: a target's top through its dome`);
       assert.ok(new Vector3(0, 1, 0).applyQuaternion(target.flight.quaternion).y > 1 - 1e-9, `${where}: a target on its stand not upright`);
     }
-    for (const e of grounded(sim).filter((x) => !x.objective)) {
+    for (const e of grounded(sim).filter((x) => !x.objective && !x.relay)) {
       for (const stand of sim.stands) assert.ok(flat(e.flight.position, stand) >= stand.reach + 10, `${where}: a guard ${e.role} in a ${stand.kind}`);
     }
   }

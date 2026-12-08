@@ -191,7 +191,7 @@ test("a river's water lies only in its canyon: everywhere the overlay is absent 
 // holds is that a surface whose sites the overlay reaches none of keeps every one exactly, and none loses a site.
 test('sites stand exactly as they did when the overlay reaches none of them, and never fewer', () => {
   const opts = { roles: ROLES, sector: 6, start: { x: 0, z: 0 } };
-  const SAMPLED = PAD_RADIUS + 60; // a site judges its ground out to its pad's edge, and its approach 150 out
+  const SAMPLED = 150; // a site judges its ground out past its pads, its walks along a ridge or a canyon and its targets' approaches
   let untouched = 0, moved = 0;
   for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 10)) {
     const plan = planSurface(seed, biome);
@@ -199,7 +199,7 @@ test('sites stand exactly as they did when the overlay reaches none of them, and
     const where = `${biome} seed ${seed}`;
     assert.equal(after.length, before.length, `${where}: lost a site`);
     assert.equal(after.flatMap((s) => s.targets).length, before.flatMap((s) => s.targets).length, `${where}: lost a target`);
-    const touched = [...before, ...after].some((s) => overlayReach(plan.overlay, s.x, s.z) < SAMPLED);
+    const touched = [...before, ...after].some((s) => s.clear.some((c) => overlayReach(plan.overlay, c.x, c.z) < c.r + SAMPLED));
     if (touched) { moved++; continue; }
     untouched++;
     assert.deepEqual(after, before, `${where}: a site moved with the overlay nowhere near it`);
@@ -211,19 +211,27 @@ test('on an overlaid surface every site pad stays level, dry and open to the sky
   for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 12)) {
     const plan = planSurface(seed, biome), raw = createTerrain(plan);
     const sites = planSites(raw, seed, { roles: ROLES, sector: 6, start: { x: 0, z: 0 } });
-    const t = createTerrain(plan, sites.map((s) => s.pad));
+    const t = createTerrain(plan, sites.flatMap((s) => s.pads));
     assert.equal(sites.length, 3, `${biome} seed ${seed}`);
     for (const s of sites) {
-      const where = `${biome} seed ${seed} site at (${s.x.toFixed(0)}, ${s.z.toFixed(0)})`;
-      for (let i = 0; i <= 10; i++) for (let k = 0; k < (i ? 48 : 1); k++) {
-        const a = ((k + 0.5) / 48) * Math.PI * 2, r = (PAD_RADIUS * i) / 10, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
-        assert.equal(t.heightAt(x, z), s.pad.level, `${where}: not level`);
-        assert.equal(t.liquidAt(x, z), null, `${where}: wet`);
+      const where = `${biome} seed ${seed} ${s.kind} at (${s.x.toFixed(0)}, ${s.z.toFixed(0)})`;
+      // The pad under each target (its own, or its courtyard's), level over its top, dry, and well under the ceiling.
+      for (const target of s.targets) {
+        const pad = s.pads.find((p) => Math.hypot(p.x - target.x, p.z - target.z) + 10 <= p.radius);
+        assert.ok(pad, `${where}: a target off its pads`);
+        for (let i = 0; i <= 4; i++) for (let k = 0; k < (i ? 24 : 1); k++) {
+          const a = ((k + 0.5) / 24) * Math.PI * 2, r = (10 * i) / 4, x = target.x + Math.cos(a) * r, z = target.z + Math.sin(a) * r;
+          assert.equal(t.heightAt(x, z), pad.level, `${where}: not level`);
+          assert.equal(t.liquidAt(x, z), null, `${where}: wet`);
+        }
+        assert.ok(pad.level < t.ceiling - 400, `${where}: the pad is near the ceiling`);
+        // A courtyard's open approach (the way its ground falls): no crater's wall, the ground 150 out along it within a
+        // crater's depth and rim of it. (A ridge's, a canyon's or an island's target lies in its ground by design: its
+        // approach is judged by line of sight, in sites.test.js.)
+        if (s.pads[0].radius < PAD_RADIUS) continue;
+        const out = t.surfaceAt(target.x + Math.cos(target.approach) * 150, target.z + Math.sin(target.approach) * 150);
+        assert.ok(out - pad.level < CRATER.radius[1] * (CRATER.depth[1] + CRATER.rim[1]), `${where}: walled in, ${(out - pad.level).toFixed(0)} up its approach`);
       }
-      assert.ok(s.pad.level < t.ceiling - 400, `${where}: the pad is near the ceiling`);
-      // Its open approach: the way out is no wall, the ground 150 out along it within a crater's depth and rim of the pad.
-      const out = t.surfaceAt(s.x + Math.cos(s.approach) * 150, s.z + Math.sin(s.approach) * 150);
-      assert.ok(out - s.pad.level < CRATER.radius[1] * (CRATER.depth[1] + CRATER.rim[1]), `${where}: walled in, ${(out - s.pad.level).toFixed(0)} up its approach`);
     }
   }
 });

@@ -12,7 +12,7 @@ import { targetKinds } from '../src/sim/world.js';
 import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
-import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
+import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStructures } from './simkit.js';
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
@@ -113,9 +113,9 @@ test('a player kill and a structure brought down are defeats', () => {
   assert.equal(dart.alive, false);
   assert.deepEqual(sim.defeated, { dart: 1 });
 
-  const surface = inRun('rocky', 6, 1);
+  const surface = openRun(['silo']);
   surface.invincible = true;
-  const silo = surface.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(surface, 'silo')[0];
   shoot(surface, topOf(silo).add(new Vector3(0, 60, 0)), topOf(silo), { damage: 1e6, hold: high(surface) });
   assert.equal(silo.alive, false);
   assert.equal(surface.defeated.silo, 1);
@@ -258,13 +258,15 @@ test('where they are found', () => {
   }
   assert.ok(found('tank').places.some((p) => /outpost/i.test(p)) && found('tank').places.some((p) => /camp/i.test(p)));
   assert.ok(found('pod').places.some((p) => /nest/i.test(p)));
+  assert.ok(found('generator').places.some((p) => /shield networks?, as their relays/i.test(p)), 'a relay is a generator too');
+  assert.match(encounterFacts('generator').description, /relay/i);
   assert.ok(found('spore').places.some((p) => /jell/i.test(p)) && found('spore').places.some((p) => /hive/i.test(p)));
 });
 
 test('a Found line names its first sector once, up front, and a later place its own', () => {
   const line = (id) => foundLine(encounterFacts(id));
-  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Outposts, camps and nests, standing guard from sector 4');
-  assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Outposts, camps and nests, standing guard');
+  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard from sector 4');
+  assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard');
   assert.equal(line('dart'), 'Every environment · Elites from sector 4');
   for (const id of ENCOUNTER_IDS) {
     const f = encounterFacts(id);

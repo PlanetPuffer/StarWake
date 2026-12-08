@@ -8,7 +8,7 @@ import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { BOSS_ARMOR } from '../src/sim/boss.js';
 import { Vector3 } from 'three';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -285,15 +285,15 @@ test("a kinetic bolt on a leviathan's segment hurts the head as a creature", () 
 });
 
 test('a structure takes its class entry from a missile, a bolt and a blast', () => {
-  const sim = inRun('rocky', 6, 1);
+  const sim = openRun(['silo', 'mast']);
   sim.invincible = true;
   const hold = high(sim);
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(sim, 'silo')[0];
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
   settle(sim, 20, hold);
   close(silo.hpMax - silo.hp, 40 * 1.5);
 
-  const mast = sim.structures.find((s) => s.kind === 'mast');
+  const mast = openStructures(sim, 'mast')[0];
   const burst = (damageKind) => {
     const before = mast.hp;
     sim.ordnance.spawn({ kind: 'flak', pos: new Vector3(mast.x + 4, mast.y + 30, mast.z), vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner: 'player', damageKind });
@@ -306,9 +306,13 @@ test('a structure takes its class entry from a missile, a bolt and a blast', () 
   assert.ok(typed > 0, 'the burst missed the mast');
   close(typed / burst(null), 1.5, 1e-9);
 
-  const nest = inRun('ice', 6, 1, { environment: 'nebula' });
+  let nest = null;
+  for (let seed = 1; !nest; seed++) { // a nebula's ice world with a pod out from under every dome
+    const run = inRun('ice', 6, seed, { environment: 'nebula' });
+    if (openStructures(run, 'pod').length) nest = run;
+  }
   nest.invincible = true;
-  const pod = nest.structures.find((x) => x.kind === 'pod');
+  const pod = openStructures(nest, 'pod')[0];
   assert.ok(pod, 'no pod');
   const ev = shoot(nest, topOf(pod).add(new Vector3(0, 40, 0)), topOf(pod).add(new Vector3(0, -2, 0)), { damage: 10, damageKind: 'kinetic', hold: high(nest) });
   close(pod.hpMax - pod.hp, 15);
@@ -316,14 +320,14 @@ test('a structure takes its class entry from a missile, a bolt and a blast', () 
 });
 
 test('an explosive hit on a structure reads strong, by a missile and by a blast; an energy beam reads plain', () => {
-  const sim = inRun('rocky', 6, 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
+  const sim = openRun(['silo', 'mast'], 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
   sim.invincible = true;
   const hold = high(sim);
-  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const silo = openStructures(sim, 'silo')[0];
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
   const struck = settle(sim, 20, hold).filter((v) => v.type === 'hit' && v.targetId === null);
   assert.deepEqual(struck.map((v) => v.effect), ['strong'], 'the missile on the silo');
-  const mast = sim.structures.find((s) => s.kind === 'mast');
+  const mast = openStructures(sim, 'mast')[0];
   sim.ordnance.spawn({ kind: 'flak', pos: new Vector3(mast.x + 4, mast.y + 30, mast.z), vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner: 'player', damageKind: 'explosive' });
   const burst = settle(sim, 2, hold).filter((v) => v.type === 'hit' && v.targetId === null);
   assert.ok(burst.length > 0 && burst.every((v) => v.effect === 'strong'), 'the burst on the mast');
@@ -346,8 +350,8 @@ test('an explosive hit on a structure reads strong, by a missile and by a blast;
 test("a tank's blast is explosive to an enemy and untyped to the player", () => {
   let playerLoss = [];
   const scenario = (strip) => () => { // strip: the blast's kind taken away, for the untyped baseline
-    const sim = inRun('rocky', 6, 1);
-    const tanks = sim.structures.filter((s) => s.kind === 'tank');
+    const sim = openRun(['tank']);
+    const tanks = openStructures(sim, 'tank');
     const near = tanks.filter((t) => Math.hypot(t.x - tanks[0].x, t.z - tanks[0].z) < 50);
     const target = sim.spawnGround('generator', tanks[0].x + 12, tanks[0].z, 3);
     target.dmg.shield = target.dmg.shieldMax = 0;

@@ -285,3 +285,124 @@ Screenshots from the browser at sector 9 (city, four domes): `docs/mockups/groun
 pulses; `first-hit-strain`, the first-hit message over a dome near breaking and a pulse going home; `charging-back`, a
 broken dome flickering back, its charge at the socket; `line-dark`, a dead generator's dark line, the dome gone;
 `generator`, a generator in the dome's colour, its line leaving it).
+
+## Built: PR 3, the six layouts (§2)
+
+PR #230, branch `site-layouts`. What was built, and every ruling:
+
+- **Layouts by biome** (`gen/sites.js` `LAYOUTS`, `layoutsOf`). Fortified base: rocky, ice, desert, lava. Ridge
+  battery: rocky, ice, desert, alien. Canyon run: rocky, desert, lava, alien. Spread outpost: rocky, ice, desert, lava,
+  ocean, alien. Shield network: rocky, ice, desert (and a city's districts, below). Island or shelf outposts: ocean,
+  lava. *Rulings:* the alien world draws the ridge, canyon and spread shapes as nests (no walls, no domes: a nest has
+  no masonry and no generators); lava is listed for canyon runs but never gets one, since its lava fills every low
+  (checked over 20 seeds), so a lava surface draws a base, a spread outpost and shelves. Each surface shuffles its
+  layouts from its own stream (`sites`) and takes them in turn, a used one only when no unused one fits, and an
+  **old open circle** (`camp`, a courtyard with no walls: today's camp, a nest round a hive) only when none fits at
+  all. Each layout searches the whole field (every courtyard spot a base or a network could take, every ridge or canyon
+  cell) before the surface repeats one or stands a camp. Over seeds 1–20 at sector 9, layouts by biome: rocky base 13,
+  network 17, spread 11, ridge 10, canyon 9; ice base 17, network 17, ridge 13, spread 13; desert base 13, network 17,
+  spread 14, ridge 12, canyon 4; lava base, islands, spread 20 each; ocean spread 32, islands 22, camp 6 (an ocean has
+  two layouts, so its third site repeats one, or where neither has room stands a camp on a shore); alien canyon,
+  ridge, spread 20 each. No surface off the ocean repeated a layout. Planning takes about 26 ms a surface.
+  Where a first plan finds room for too
+  few sites, the next turns the layouts' order on (`sites 1`, `sites 2`…), so no surface lost a target to the new
+  layouts (checked against main's planner over the same seeds).
+- **Built on the ground as it is.** A site is `{ kind, nest, x, z, approach, pads, clear, targets, pieces, guards,
+  links, dome }`. Only a base, a network and a camp level a courtyard (PAD_RADIUS 100, rim 45); every other layout
+  levels a small pad under each thing that stands (a target's 28, a guard's 18, a piece group's 22, a relay's 24,
+  rims 12–14), the targets' pads last so they are flat over any rim near them. `site.clear` (the pads with their rims,
+  the dome, the links' and relay lines' chains) is what the landmarks, ruins, props and mimics keep out of, in place of
+  the old one circle (landmarks and ruins keep SITE_GAP 55 past it).
+  - *Fortified base:* a courtyard whose approach is the way the ground falls; walls round an irregular outline
+    (corners 94–112 out), a gate where the approach crosses it, two bunkers flanking the gate inside, the targets off
+    centre (6–14 toward one side), the pieces round them in a ring clear of the gate. Its guards stand outside, by the
+    gate and round its sides.
+  - *Ridge battery:* a ridge (15 over both sides 60 out) or a cliff's edge (40 over one, the other within 10), walked
+    in 56 steps along it; targets on every second ledge, guards and pieces on the rest and just behind. Ledges may be
+    cut in up to 70 of relief.
+  - *Canyon run:* a floor 15 under both sides, walked in 35 steps along it; targets three steps apart, guards at its
+    mouths, pieces on the rims.
+  - *Spread outpost:* 4–6 emplacements 100 apart spanning 300–600 on gentle ground, the targets on some, pieces on the
+    rest (an emplacement a site was dealt no target for keeps pieces), joined by a spanning tree of **links**: cable trenches
+    (rocky, ice), a track (desert), pipes (lava, ocean), glowing **root-veins** on the alien world (`render/sites.js`,
+    one merged mesh a surface).
+  - *Shield network:* a courtyard under a dome (NETWORK_DOME 135) powered by 2–3 **relays** 120–230 past its edge on
+    pads of their own. Relays are shield generators, **optional** (not in the objective, no target count changes) but
+    **marked on the HUD** (`e.relay`, after the required targets' markers) while their dome stands over a target still
+    standing. Guards stand beside the relays first, then round the dome 30 past its edge, never under it (where your
+    fire could not reach them while they fire out); a network with no room for a guard goes without it.
+  - *Island or shelf outposts:* targets on small islands or lava shelves (dry ground with liquid at two of eight points
+    80 out), within 380 of each other; guards may stand out on a pad over the shallows.
+  - *Nests* (alien world, or round a hive anywhere): the same shapes dressed by `NEST`: tanks become spore pods,
+    masts, bunkers and silos bone spires, walls none.
+- **Targets open.** *Ruling:* a lane, not a wedge: nothing of a target's site stands within APPROACH_LANE 24 of its
+  `approach` out to APPROACH_REACH 130, and a shot along it from 25 over the ground reaches it (tested on the levelled
+  terrain); a courtyard's ring keeps clear of its gate (APPROACH_HALF 35°) as before. Every target can be shot from
+  above (nothing stands over it).
+- **Counts unchanged.** Roles dealt as before (2 sites for up to 4, else 3, at most 3 a site); guards by sector (flak
+  from 4, two from 9; the extras from their own stream, `guards i`, so they never displace the rest). Past a layout's
+  own guard spots, guards stand GUARD_NEAR 64 behind a target.
+- **A city's shield network** (`gen/districts.js`). From sector 7 (NETWORK_FROM), half the cities (NETWORK_ODDS) make
+  one district a network: its generator joined by 1–2 relays on rooftops 60–140 out from the dome, from the district's
+  own stream (`district relays`), so the districts themselves stand where they did (pinned). The relays stand on a
+  rooftop stand; their line runs over the roof to its edge, down its side and along the street to the dome. The
+  generator stays required; the relays are optional.
+- **Domes carry a list of sources** (`sim/domes.js`): `sources: [{ id, from, roof, lost, fall }]` and `targets` (the
+  ids of what they cover). `powerLost(dome, id)` drains that source's own line; the dome falls (after LINE_DRAIN) only
+  with the last, and comes back from a break while any source stands. Events carry `sources` (the live ids; `domeDown`
+  all of them). The view (`render/domes.js`) draws a line and a socket per source (MAX_SOCKETS 3 a dome, the ribbon
+  still one draw call, its pool 16 lines), dimming the dome a step per lost source, to 0.45 of its glow with one left (LOST_DIM); the
+  radar draws a link per live source. A hit on the dome sends a pulse home along every live line. The first-hit hint
+  names the relays when there are several: "SHIELDED · DESTROY ITS 3 RELAYS / OR BREAK IT WITH HEAVY FIRE", and blinks
+  every source's marker.
+- **Fixed on the way:** `main.js`'s `domeDown` case fell through into `objectiveDone` (a missing `break`), so a falling
+  dome flashed the objective-complete message and chimed.
+- **Determinism.** Every draw is seeded: the layouts' order and the candidate spots from the surface's `sites` stream
+  (`sites n` for a turned order), each spot a layout tries from its own fork of it keyed by the spot (`spotRng`), so
+  what a layout makes at a spot hangs on the ground there alone (an overlay far off leaves the sites exactly as they
+  were: `tests/overlays.test.js`), the pieces from `site i`, the extra guards from `guards i`, a city's relays from
+  `district relays`.
+- **Measured** with `tests/tools/siteclear.mjs` (new): seeds 1–6 a biome, sectors 5 and 9; `tour` the flat distance from
+  the start through every required target nearest first, `guards` the optional ground defences within 300 of a target,
+  `trigger` the seconds on the trigger a pilot with perfect aim (pulse L3, invincible, the fliers cleared, held 60 out
+  and 90 over each target in turn) takes, a target under a standing dome first by its dome's standing sources. Medians,
+  main → this branch:
+
+  | biome | sector | tour | guards | trigger |
+  |---|---|---|---|---|
+  | rocky | 5 / 9 | 4854 → 3723 / 4899 → 3729 | 6 → 6 / 9 → 9 | 15.3 → 25.1 / 20.5 → 32.0 |
+  | ice | 5 / 9 | 3797 → 3749 / 3821 → 4386 | 6 → 6 / 9 → 9 | 15.4 → 29.6 / 20.5 → 37.5 |
+  | desert | 5 / 9 | 3365 → 3236 / 3403 → 3322 | 6 → 6 / 9 → 10 | 15.4 → 29.7 / 20.6 → 37.5 |
+  | lava | 5 / 9 | 4107 → 4525 / 4152 → 4536 | 6 → 6 / 9 → 9 | 15.4 → 15.4 / 20.6 → 20.5 |
+  | ocean | 5 / 9 | 3173 → 3579 / 3199 → 3925 | 6 → 6 / 9 → 9 | 15.4 → 15.3 / 20.5 → 20.6 |
+  | alien | 5 / 9 | 4323 → 3875 / 4373 → 3965 | 6 → 6 / 9 → 9 | 15.4 → 15.4 / 20.5 → 20.7 |
+  | city | 5 / 9 | 4392 → 4392 / 5568 → 5568 | 6 → 6 / 7 → 7 | 18.9 → 18.9 / 30.4 → 41.4 |
+
+  No target was blocked from over it on either. The flying a surface asks moves within about ±20% either way (the
+  sites spread wider, a spread outpost over 300–600, but stand wherever their ground is; rocky's shorter, ocean's and
+  ice's at sector 9 longer); the guards round the
+  targets are as before. **What is clearly harder:** a shield network, by its relays: on rocky, ice and desert (where
+  most surfaces have one) the relay hunt adds about 10–17 s of firing at a level-3 primary (two or three generators'
+  hulls), and a city from sector 7 with a network about 11 s; breaking the dome instead costs what PR 2 measured
+  (10–14 s at level 3, 3–6 s maxed). Nothing else is clearly harder or easier. The planet bands are not in the
+  harness (`tests/curvekit.js` has no surface model), so no band moved.
+- **Every required target killable** (the boss odds design's planet flow: a boss-less surface has no way out but its
+  targets). Every target stands open to the sky and along its approach (planned so; `tests/sites.test.js` checks both
+  on the levelled ground), a network's relays stand on open ground on pads of their own, a city's rooftop relays on
+  their roofs, and every dome falls with the last of its sources. Pinned in the sim: on every biome, sectors 5 and 10,
+  seeds 1–3, a bolt dropped from over each required target in turn kills it, any dome over it first dropped by a bolt
+  on each of its sources; the objective then stands at none left. `siteclear.mjs` found none blocked either.
+- **From the review** (fixed): each layout gave up after its first 120 places (a base or a network after its first
+  courtyard), so a few surfaces repeated a layout or stood a camp where an unused one had room; a network's guards
+  meant for outside its dome all fell back under it; the HUD's target markers (9) were too few for a city's 10
+  required targets with relays, and relays took slots ahead of required targets (now 13, required ones first, a relay
+  only while its dome stands over a target still standing); a scan marked relays twice; the first-hit hint called a
+  city network's generator a relay ("DESTROY ITS GENERATOR AND 2 RELAYS" now); the Encounters' generator text said
+  only cities have domes; `domeclear.mjs` measured a city network's district by its generator alone (now left out);
+  the ruins tests measured SITE_GAP from a site's centre. And found by the suite: the city streets shader's plots
+  (`PLOTS`) had no room for rooftop relays' pads, so a city with two relays and five districts would have thrown when
+  its ground was drawn (now 2 × districts + 2 relays + the landmark).
+- **Screenshots** (`npm run shot -- sites`, `-- network`, `-- citynetwork`, new scenarios; `--gpu` for these: software
+  WebGL timed out on a surface): `docs/mockups/site-layouts/` (`base`, `canyon`, `spread`, `network`, `ridge-nest` (a
+  desert ridge round a hive), `islands`, `alien-spread-nest`, `city-rooftop-relays`). The page's console was clean but
+  for the tool's own blocked web fonts.

@@ -9,7 +9,7 @@ import { ALLY_COLOR, markPaint, wornPalette } from '../src/gen/palettes.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { DT, controls, dartAhead, high, inRun, run, settle, topOf } from './simkit.js';
+import { DT, controls, dartAhead, high, inRun, run, settle, topOf, openRun, openStructures } from './simkit.js';
 
 test('three playable sides, the Compact, the Hegemony and the Bloom, each named with how it fights and its refit', () => {
   assert.deepEqual(PLAYABLE_SIDES, ['compact', 'hegemony', 'bloom']);
@@ -198,10 +198,10 @@ test("the wing's fire is not the flown ship's: no lean", () => {
 
 test("a structure takes the player's lean too: a Hegemony missile on a silo", () => {
   const strike = (ship) => {
-    const sim = inRun('rocky', 6, 1, { ship });
+    const sim = openRun(['silo'], 1, { ship });
     sim.invincible = true;
     const hold = high(sim);
-    const silo = sim.structures.find((s) => s.kind === 'silo');
+    const silo = openStructures(sim, 'silo')[0];
     sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
     settle(sim, 20, hold);
     return silo.hpMax - silo.hp;

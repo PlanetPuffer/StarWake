@@ -185,7 +185,7 @@ test("a city's streets stop short of its plazas: every levelled pad, and the lan
   assert.match(streets, /uPlots\[k\]/, 'the asphalt runs on across the plazas');
 });
 
-test("the streets shader reads as many plots as a city can have: a city of the most districts fills them, its landmark's foot included", async () => {
+test("the streets shader reads as many plots as a city can have: a city of the most districts and rooftop relays fills them, its landmark's foot included", async () => {
   const { createSim } = await import('../src/sim/world.js');
   const sim = createSim({ seed: 4, sector: { number: 40, boss: 'carrier' }, surface: { biome: 'city' } });
   assert.ok(sim.landmark, 'no landmark in a run city');

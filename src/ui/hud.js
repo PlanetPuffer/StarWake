@@ -24,6 +24,8 @@ import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
+import { MAX_RELAYS } from '../gen/sites.js';
+import { MAX_DISTRICTS } from '../gen/districts.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { capitalOf } from '../sim/yourcapital.js';
@@ -574,10 +576,10 @@ export const pickupText = (ev) => (ev.kind === 'consumable' ? supplyText(ev.item
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
  * target), or null for none of its own: a boss's part riding it rides a boss already marked, and a surface's objective
- * has its own marker.
+ * and a shield network's relay have their own markers.
  */
 export function scanMark(e) {
-  if (!e.alive || riding(e) || e.objective) return null;
+  if (!e.alive || riding(e) || e.objective || e.relay) return null;
   return e.hidden ? 'hidden' : 'shown';
 }
 
@@ -1203,6 +1205,31 @@ export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
 export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
 /** The first time you hit a shield dome in a run: the two ways through it (its generator's marker blinks with it). */
 export const SHIELDED_TEXT = 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE';
+/**
+ * SHIELDED_TEXT for a dome powered by what stands of its sources: its `generator` (a city district's) and its `relays`
+ * (a shield network's, out on the ground or on a city's roofs).
+ */
+export function shieldedText({ generator, relays }) {
+  if (!relays) return SHIELDED_TEXT;
+  const them = relays === 1 ? 'RELAY' : `${relays} RELAYS`;
+  return `SHIELDED · DESTROY ITS ${generator ? `GENERATOR AND ${them}` : them}\nOR BREAK IT WITH HEAVY FIRE`;
+}
+/**
+ * Whether relay `e` still matters: a source standing of a dome not lost, over a target of it still standing. Its marker
+ * shows only then. Allocates nothing (the HUD asks every frame).
+ */
+export function relayGuarding(sim, e) {
+  for (const d of sim.domes) {
+    if (d.lost) continue;
+    let powers = false;
+    for (const s of d.sources) if (s.id === e.id && !s.lost) powers = true;
+    if (!powers) continue;
+    for (const t of sim.enemies) if (t.alive && d.targets.includes(t.id)) return true;
+  }
+  return false;
+}
+/** Ground target markers: a city's required targets (a district's target and generator each) or a surface's, and relays. */
+export const TARGET_MARKERS = Math.max(MAX_TARGETS, 2 * MAX_DISTRICTS) + MAX_RELAYS;
 /** Seconds a dome's generator's marker blinks after SHIELDED_TEXT. */
 export const GENERATOR_BLINK = 4;
 /** A dome broken by heavy fire, and back up when its generator still stands. */
@@ -1262,7 +1289,7 @@ export function createHud(root) {
   const planetLabel = svg('text', { y: 28 }, planetMark);
   const planetArrow = svg('polygon', { class: 'arrow arrow-target', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   const planetAt = new THREE.Vector3();
-  const targetMarks = Array.from({ length: MAX_TARGETS }, () => {
+  const targetMarks = Array.from({ length: TARGET_MARKERS }, () => {
     const mark = svg('g', { class: 'target-mark' }, overlay);
     svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
     return { mark, label: svg('text', { y: 22 }, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
@@ -1357,7 +1384,7 @@ export function createHud(root) {
   const radar = createRadar(gauges); // above the gauges, rising with them
   const blips = createBlips();
   const links = createLinks();
-  let blinkId = null, blinkUntil = -Infinity; // the ship whose objective marker blinks, until this sim time (see blinkTarget)
+  let blinkIds = [], blinkUntil = -Infinity; // the ships whose objective markers blink, until this sim time (see blinkTarget)
 
   // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks, and
   // while it is split into shards a thin strip under it that empties as its fuse runs down.
@@ -1613,9 +1640,9 @@ export function createHud(root) {
       msg.classList.add('show');
       msgTimer = seconds;
     },
-    /** Blink ship `id`'s objective marker (or its edge arrow) from sim time `now` for `seconds`. */
-    blinkTarget(id, seconds, now) {
-      blinkId = id;
+    /** Blink the objective markers (or edge arrows) of the ships `ids` (one id, or a list) from sim time `now` for `seconds`. */
+    blinkTarget(ids, seconds, now) {
+      blinkIds = Array.isArray(ids) ? ids : [ids];
       blinkUntil = now + seconds;
     },
     /** A squadron mate's callout (a `callout` event): a line in the comms feed (see hearCallout), never the message. */
@@ -1799,12 +1826,14 @@ export function createHud(root) {
         planetLabel.textContent = mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal);
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
-      // Each standing objective target: a marker with its distance while it is in view, an edge arrow while it is not.
+      // Each standing objective target, then each relay powering a dome over one: a marker with its distance while it
+      // is in view, an edge arrow while it is not.
       let marked = 0;
-      for (const e of sim.enemies) {
-        if (!e.objective || !e.alive || !p.alive || marked >= targetMarks.length) continue;
+      for (let pass = 0; pass < 2; pass++) for (const e of sim.enemies) {
+        if (!e.alive || !p.alive || marked >= targetMarks.length) continue;
+        if (pass === 0 ? !e.objective : !(e.relay && relayGuarding(sim, e))) continue;
         const { mark, label, arrow } = targetMarks[marked++];
-        const blink = e.id === blinkId && sim.time < blinkUntil;
+        const blink = blinkIds.includes(e.id) && sim.time < blinkUntil;
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);

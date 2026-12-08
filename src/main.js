@@ -37,7 +37,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, SHIELDED_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { LINE_DRAIN } from './sim/domes.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -153,7 +153,7 @@ let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
 let passage = null; // sim seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null
-let domeTaught = false; // the run has shown SHIELDED_TEXT, on your first hit on a shield dome
+let domeTaught = false; // the run has shown shieldedText, on your first hit on a shield dome
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
@@ -404,8 +404,9 @@ function route(ev) {
       audio.hit(true, falloff(ev.pos) * 0.5);
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
         domeTaught = true;
-        hud.message(SHIELDED_TEXT, 4);
-        hud.blinkTarget(ev.generator, GENERATOR_BLINK, sim.time);
+        const relays = ev.sources.filter((id) => sim.enemies.some((e) => e.id === id && e.relay)).length; // once a run
+        hud.message(shieldedText({ generator: relays < ev.sources.length, relays }), 4);
+        hud.blinkTarget(ev.sources, GENERATOR_BLINK, sim.time);
       }
       break;
     case 'domeBreak':
@@ -419,6 +420,7 @@ function route(ev) {
     case 'domeDown':
       if (!ev.broken) audio.explosion(1.2, falloff(ev.center)); // a broken one is already gone
       if (ev.guarding) after(DOME_NOTE_DELAY - LINE_DRAIN, () => hud.message(DOME_DOWN_TEXT, 2.5)); // as its generator's target-down message ends: its line drained meanwhile
+      break;
     case 'objectiveDone':
       hud.message(objectiveText(ev.bonus), 3);
       audio.gateChime();

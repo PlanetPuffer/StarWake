@@ -166,10 +166,10 @@ test('a structure placed on its own stands on a site of its own, its pad round i
   assert.equal(mast.hp, STRUCTURES.mast.hp);
   assert.equal(mast.y, sim.terrain.surfaceAt(0, 0));
   const [site] = sim.sites;
-  assert.deepEqual([site.x, site.z, site.pad.level], [0, 0, mast.y]);
-  assert.equal(site.kind, 'outpost');
+  assert.deepEqual([site.x, site.z, site.pads[0].level], [0, 0, mast.y]);
+  assert.deepEqual([site.kind, site.nest], ['camp', false]);
   assert.equal(sim.placeStructure('pod', 800, 800, 0).site, 1, 'off its pad, a new site');
-  assert.equal(sim.sites[1].kind, 'nest');
+  assert.deepEqual([sim.sites[1].kind, sim.sites[1].nest], ['camp', true]);
 });
 
 test('a row placed on one pad shares its site, and goes up in its chain', () => {

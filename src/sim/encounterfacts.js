@@ -7,7 +7,7 @@ import { BLOOM_MET_FROM, BLOOM_SPACE, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
-import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
+import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
 import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
@@ -152,8 +152,8 @@ const ENTRIES = {
     tip: 'Its rack light flashes before each mine leaves. Flak through the shell, or the lance or rail from outside it.',
   },
   generator: {
-    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. On a city each one powers a shield dome nearby, which your fire cannot pass while it stands.',
-    tip: 'Energy for the shield, then explosives for the structure. Take the generator first: its dome falls with it.',
+    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
+    tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
   },
   flak: {
     name: 'Flak gun', description: 'A ground gun that fires bursting shells up at you.',
@@ -284,7 +284,6 @@ const ENTRIES = {
 export const encounterName = (id) => ENTRIES[id].name;
 
 export const CLASS_NAMES = Object.freeze({ light: 'Light ship', armoured: 'Armoured', creature: 'Creature', structure: 'Structure' });
-const LAYOUT_NAMES = { outpost: 'Outposts', camp: 'Mining camps', nest: 'Nests round hives' };
 const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's first sector
 
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
@@ -340,10 +339,13 @@ function groundPlaces(id) {
     const anywhere = planetSectors((s) => targetKinds(s, false).includes(id)).length > 0;
     list.push({ from: target[0], text: anywhere ? 'Planet surfaces, as a target' : 'Planet surfaces where creatures live, as a target' });
   }
-  if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Outposts, camps and nests, standing guard' });
-  for (const [name, l] of Object.entries(LAYOUTS)) {
-    if ([...l.pieces, ...l.rows].some(([kind]) => kind === id)) list.push({ from: PLANET_FROM, text: `${LAYOUT_NAMES[name]} on planet surfaces` });
-  }
+  if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
+  if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
+  // The layouts it stands in (one line naming them all), and the nests: those same shapes dressed on living ground.
+  const kindsOf = (l) => [...l.groups.map(([kind]) => kind), ...(l.walls ? ['wall'] : [])];
+  const layouts = Object.values(LAYOUTS).filter((l) => kindsOf(l).includes(id)).map((l, k) => (k ? l.name.toLowerCase() : l.name));
+  if (layouts.length) list.push({ from: PLANET_FROM, text: `${layouts.length > 1 ? `${layouts.slice(0, -1).join(', ')} and ${layouts.at(-1)}` : layouts[0]} on planet surfaces` });
+  if (Object.values(LAYOUTS).some((l) => kindsOf(l).some((kind) => NEST[kind] === id))) list.push({ from: PLANET_FROM, text: 'Nests on alien worlds and round hives' });
   return placesFrom(list);
 }
 

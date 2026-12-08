@@ -142,7 +142,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | A boss arrives in view but off the cursor | merged #219 |
 | Ground sites PR 1: readable targets | merged #221 |
 | Ground sites PR 2: traceable and breakable shields | merged #223 |
-| Ground sites PR 3: the six layouts | next (building) |
+| Ground sites PR 3: the six layouts | built in PR #230 |
 | Ground sites PR 4: moving targets | next (after PR 3) |
 
 ### Small builds, tooling and fixes
@@ -194,6 +194,7 @@ here in the same PR that changes the queue.
    sectors vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
    surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. Built in PR #228.
 4. Ground sites PR 3, the six layouts (`2026-12-07-ground-sites-design.md`; PRs 1 and 2 are merged as #221 and #223).
+   Built in PR #230.
 5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
 6. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
