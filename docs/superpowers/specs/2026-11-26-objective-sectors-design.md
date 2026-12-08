@@ -617,7 +617,7 @@ and distance (`objectiveLabel`), out of view an edge arrow of its own class with
 - The courier's mark is a red ring with four ticks (distinct from a bracket, a boss's or ace's diamond and an ally's
   box) and its arrow is half as big again as an enemy's; the enemy arrow loop no longer draws the courier, and
   `arrowRange` no longer lists it.
-- Names are the roster's own (`objectiveName`): COURIER, FREIGHTER, FREIGHTER 1 to 3, STATION. A freighter's in-view
-  label goes through the names' declutter (a nearer name it would cover hides it); the courier's never does.
+- Names are the roster's own (`objectiveName`): COURIER, FREIGHTER, FREIGHTER 1 to 3, STATION. In-view labels never overlap:
+  a later one (lane order) steps down 18 px past any it would cover (`stackedY`), so none hides.
 - Not changed, by scope: how visible ships are in a nebula in the scene itself, and the radar's diamond.
 - A running scan no longer rings the courier as it does other enemies: its own mark is always on it.
