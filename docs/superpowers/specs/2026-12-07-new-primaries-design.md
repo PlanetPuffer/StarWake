@@ -26,10 +26,12 @@ pilot and armedCost, `tests/curve.test.js`, `tests/squadbands.js`). The acid spr
   sparsely). Wingmen or enemies that can carry such primaries should also be able to carry it." So each gun unlocks
   at its own rank, spread out (§0), and the ships whose kits draw a primary may draw the new ones where the gun suits
   them (§6).
-- **The Beam carbine redesigned** (the owner's, 2026-12-07, approved with the above): its hold-to-focus feels like the
-  Lance. Remove the focus ramp; keep an instant short beam at steady damage; each hit on an enemy's shield returns a
-  slice of that shield damage to your own shield (about 15%), at most a flat amount a second (about 5 at level 1 to 8 at
-  level 5) whatever your shield's size, never past its capacity, never touching its regen delay (§5).
+- **The Beam carbine redesigned** (the owner's, 2026-12-07): its old hold-to-focus felt like the Lance. It becomes a
+  "steady hold beam, with initial startup taking some time, then damage increase, then stabilize, upgrading reduces
+  time": one continuous beam while the trigger is held, opening at part damage and warming to full in a moment, the
+  warm-up kept from target to target until you let go, shorter at each level (§5). A shield-on-hit gain was measured
+  and rejected (§5).
+- Not in this spec: the drone ship and any side ships.
 
 ## 0. What every new primary shares (rulings)
 
@@ -301,83 +303,129 @@ changes: kits are drawn as before).
 
 ## 5. The Beam carbine redesigned (`beamcarbine`, the Compact's, rank 2)
 
+The owner's words (2026-12-07): "steady hold beam, with initial startup taking some time, then damage increase, then
+stabilize, upgrading reduces time."
+
 ### What changes
 
-- **The focus ramp goes.** `focus` and `focusTime` leave the item; `guns.js` loses `focused` and the carbine's branch of
-  `stepPrimary` (`ramp` and `rampTarget` stay for the mass driver's spin). It stays the instant, no-lead short beam:
-  projectile kind `beamlet`, `speed` 4000, `range` 450, energy, from the wings in turn.
-- **Steady damage, set by the bands** (measured below): `rate` 10 → 12, `damage` 8 → 16 (80 and 192 a second, the
-  pulse blasters' exactly). The kill-time band does not allow less (below).
-- **Shield back on a hit** (`world.js`, where `hurt` takes a hit's layers): when your beamlet's hit takes points off an
-  enemy's shield layer (after the matchup's ×1.5 and your lean), `shieldBack` of those points flows into your shield.
-  - **Only shield damage counts.** What lands on hull, flesh or plating gives nothing, so a ship whose shield is down
-    gives nothing; a hit that breaks a shield counts only the part the shield took.
-  - **A flat cap a second** (`shieldBackMost`, not scaled by your shield's capacity, its Plating track or any perk): a
-    bucket that refills at that many points a second up to one second's worth; each gain spends it. A boss's or a
-    pylon-fed shield that keeps coming back cannot be farmed past it.
-  - **Never past capacity, and never touching the regen:** the gain adds to `dmg.shield` up to `dmg.shieldMax` and
-    leaves the regen delay and its timer alone (a hit on you still restarts the delay as now). **A broken shield (0)
-    takes no gain:** it comes back by its own regen, as now, so a break (and a Nova's shockwave) is never skipped. Held
-    off where your shield cannot recharge (an ion storm), as the regen is.
-- **How it stacks** (rulings):
-  - **Repair module:** separate layers (it mends hull); both run.
-  - **Refractor shield:** the carbine refills whatever shield you carry, the refractor too. The bolts a refractor turns
-    back are not carbine hits and give nothing.
-  - **Overdrive, the Overcharge cell, Siege lock:** they raise the damage, so the shield damage and the gain rise with
-    it, up to the same cap; they never raise the cap.
-  - **Beam surge:** each ship its pierced beamlet hurts counts, under the same cap.
-  - **Shield cell:** unchanged (a refill at once); the gain stops at capacity.
-- **Carriers:** none. The carbine is side gear, and no kit carries side gear (`kits.js` `ALLY_KIT` and `KITS`; §6's
-  carriers are the common guns). The gain is written for any shooter with a shield (keyed to the ship that fired,
-  under its own bucket), so it is right if a kit ever carries it.
+- **The focus ramp goes.** `focus` and `focusTime` leave the item, and `guns.js` loses `focused` and the carbine's
+  focus branch of `stepPrimary`, with `rampTarget` (nothing else reads it). The old ramp reset on every new target and
+  on every moment off target; the new warm-up does neither.
+- **One continuous beam while the trigger is held.** It hits the instant it fires, needs no lead and is energy, with a
+  range of 450, as now. It fires from the ship's centre line (one muzzle, not the wings in turn) and is drawn as one
+  unbroken beam, not rapid beamlets (look below).
+- **How the hits stay on the shared path.** The damage still lands as ticks at the gun's `rate`. Each tick is a pool
+  `beamlet` at speed 4000, which reaches 450 in about a tenth of a second (it reads as instant, as today), hit-tested
+  by `collideBolts` and the broad phase like every bolt. So domes, rocks, the ground, a mirror plate (which turns a
+  tick back as an enemy beamlet, drawn as today), Beam surge's pierce, Overdrive, the Overcharge cell, Siege lock and
+  the gun tracks all work unchanged. The ticks are not drawn: the beam is.
+- **The warm-up belongs to the trigger, not the target.** `stepPrimary` works on the same `ramp` (0–1) as the mass
+  driver's spin:
+  - While the trigger is held, the ramp rises by `dt / warmUp`, whether or not the beam is on anything.
+  - A tick's damage is `damage × (warmFloor + (1 − warmFloor) × ramp)` (`guns.js` `warmed`, in place of `focused`).
+  - **Sweeping to a new target never resets it.** Only letting go does.
+- **Letting go drains it over a short time, not at once:** the ramp falls by `dt / warmDown`, with `warmDown` 0.3 s at
+  every level.
+  - A twitch of the trigger to re-aim (a tenth of a second) costs a third of the warmth, not all of it.
+  - Draining at once would punish the small releases players make without meaning to.
+  - Held again before it is cold, it climbs from where it is.
+- **No shield gain.** The shield-on-hit idea was measured and rejected: 15% broke the Compact's gunned floor (0.50
+  against 0.9) and the upgrades band (2.70 against 3), and the 0.5% that held could not be felt.
+- **Not like the mass driver, and not like the Lance:**
 
-### The numbers (measured: the bands allow almost no gain)
+  | | Starts at | To full | Lets go over | What ramps |
+  |---|---|---|---|---|
+  | Beam carbine | 50% damage | 0.6 s (L1) to 0.25 s (L5) | 0.3 s | damage |
+  | Mass driver | 30% rate | 1.5 s at every level | 0.8 s | fire rate |
 
-The model (`curvekit.js`) takes the gain as Regrow's heal is taken: shield points that come back are damage that never
-landed. Per second, `min(shieldBackMost, shieldBack × your damage a second × 1.5 × the share of the fight's work on
-shields, what lands on you)`, cutting the attrition by that over what lands (`dealt`, as `abilityEffect` has it).
-Measured for the Compact pilot in every territory and squadron kind at rank 2:
+  The carbine fires the whole time and warms up only briefly. The Lance charges and releases one shot.
+- **Carriers:** none. The carbine is side gear, and no kit carries side gear (§6's carriers are the common guns).
+- **Determinism:** the ramp depends only on the trigger and `dt`. Nothing is drawn from the rng.
 
-- **What lands on you** (the model's `dealt`, a moving pilot): about 9–11 a second in sector 3 and 11–13 from sector 6
-  to 15 (rival space 12.6 at sector 12, a border 12.0, open space 12.9). **The owner's cap (5–8 a second) is not well
-  under that: it is 40–65% of it.**
-- **The share of a Compact pilot's fights on shields is small** (6–10% of the work: it fights the Hegemony, whose
-  ships are hull), so at 15% the share, not the cap, sets the gain: about 4 a second at sector 12, **a third of all
-  that lands on you**. It slows the drain and never cancels it, but the model counts that as a third less attrition.
-- **The bands then:** at 15% the Compact's gunned floor falls to 0.50 (floor 0.9) and its stock sector 8 to 2.70
-  (band 3): far too easy. Lowering the damage to pay for it cannot work, because the **kill-time band** is the
-  binding one and the gain does nothing for kill time: the Compact's squadron defence against the Hegemony is at
-  kill time 0.990 of its band with 192 a second (the pulse blasters'), and 186 a second breaks it (1.021).
-- **What holds:** 192 a second and a gain of at most about **0.5%** (`shieldBack` 0.005: gunned floor 0.903, kill
-  time 0.990, stock sector 8 3.30, gain over the pulse blasters ×1.011). That is about 0.1 shield a second at sector
-  12: the bands allow almost none. The squadron sectors with mates (the Compact's tightest gunned floor, 0.913 on the
-  pulse blasters) may allow less; PR 4 finds the share with the squadron flights in.
-- **The ruling:** PR 4 builds the redesign's whole shape (no focus, steady damage at the pulse blasters', the shield
-  gain with its cap, its limits and its look) with **`shieldBack` the largest share that holds every band, squadron
-  flights included (about 0.5% or less)**, and `shieldBackMost` 5 → 8 a second as the owner asked (it never binds at
-  that share). No band is loosened. The gain will hardly be felt at that share: the owner decides before PR 4 builds
-  whether that is wanted (see "For the owner").
-- **Parity** at that share: the carbine ×1.011 over the pulse blasters against the mass driver's ×1.006 (within 5%);
-  with the refractor ×1.015 against the Hegemony's pair ×1.027, every band held but its gunned floor at 0.900, on the
-  floor itself: so 0.5% is the most, and the squadron flights will likely ask less. The Bloom's parity rule (within 5% of the
-  Compact's or the Hegemony's same piece) is unchanged in effect.
+### The numbers (measured)
 
-### Loadout, Shop, look, saves
+| Stat | Level 1 | Level 5 | Notes |
+|---|---|---|---|
+| `rate` | 10 | 12 | hits a second |
+| `damage` (full) | 8.2 | 16.3 | 82 and 196 a second warm |
+| `warmUp` | 0.6 s | 0.25 s | levels 2–4: 0.51, 0.43, 0.34 |
+| `warmFloor` | 0.5 | 0.5 | start damage 4.1 and 8.15 |
+| `warmDown` | 0.3 s | 0.3 s | |
+| `speed` | 4000 | 4000 | |
+| `range` | 450 | 450 | |
 
-- **Loadout rows** (`SHOWN.beamcarbine`): Fire rate, Damage, Range, Shield back (percent of the shield damage it
-  deals), Shield back at most (/s). `Focused` and `Focus time` and `numbersOf`'s `fullDamage` for it go.
-- **Blurb:** "A short beam that strikes the instant it fires, with no lead to give. What it burns off an enemy's shield
-  flows back into yours, a little at a time."
-- **Look and sound:** when shield flows back, a thin azure thread runs back along the beam from the hit to your ship
-  for a moment, and your shield's shimmer brightens once (an event `shieldBack` `{ id, from }`, at most four a second a
-  ship); the HUD's shield bar glows azure while it fills. A soft rising tone, at most four a second.
-- **Saves:** levels are saved as numbers only (`progress.js cleanLevel`) and loadouts as an id and a level, so nothing
-  saved holds the focus: an old save loads unchanged, the carbine at the level it had. The tuning panel never held the
-  focus. Nothing to migrate; a test loads a save from before.
-- **Tests:** the focus tests (`tests/guns.test.js`, `tests/sidegear*.test.js`) are replaced: no ramp on the carbine;
-  the gain only from shield damage, at the share, never past capacity, never on a broken shield, never moving the regen
-  delay, never past the cap a second against a shield that keeps coming back (a boss's or a pylon's), with Overdrive
-  and Beam surge under the cap; the model test for the gain; an old save.
+Today's numbers are `damage` 7 → 13.5 with focus ×1.8 over 0.8 s.
+
+- **How the model takes it** (`curvekit.js` `pilot`):
+  - The warm-up is a ramp `held` over a wave, as the mass driver's spin is, because it is kept from ship to ship.
+  - `fill` is `warmUp ?? spinUp`, and `open` is the damage a second at `warmFloor`.
+  - The `'ship'` hold (the old focus) goes, with its comment.
+  - The drain is not modelled (the mass driver's is not either): the model takes each wave from cold.
+- **Why 16.3 and not the pulse blasters' 16:**
+  - At a steady 16 (no warm-up) the carbine is exactly the pulse blasters, and the Compact's squadron kill time sits
+    at 0.998 of its band.
+  - The warm-up costs about 1.4% of the level-5 damage over a wave, so at 16 the kill time breaks: 1.001 (solo
+    defence) and 1.009 (squadrons with mates).
+  - 16.3 restores it.
+  - More damage would press the gunned floor; less breaks the kill time.
+- **The bands at rank 2** (the Compact pilot in every territory and squadron kind, then the squadron flights with
+  every mate mix, as `squadbands` has them). **Every band holds and none is loosened.** The closest margins:
+
+  | Band (limit) | Standard shield | Refractor (rank 4) | Where |
+  |---|---|---|---|
+  | Kill time (1) | 0.992 | 0.989 | squadron w2 (veteran, rookie), s12 |
+  | Kill time, solo flights (1) | 0.983 | 0.981 | defence w2 in your own space, s12 |
+  | Gunned floor (0.9) | 0.910 | 0.908 | squadron w3 (regular+, veteran) |
+  | Attrition (1) | 0.903 | 0.900 | squadron with a capital, w3 veterans, s12 |
+  | Step (1.08) | 1.074 | 1.074 | |
+  | Upgrades (3) | 3.45 | 3.44 | |
+
+  The tightest margins are the kill time (0.8% under) and the gunned floor (1% over).
+- **Parity:**
+  - The carbine is ×1.0046 over the pulse blasters against the mass driver's ×1.0063.
+  - With the refractor it is ×1.0085 against the Hegemony's pair at ×1.0265.
+  - Both are within 5%, and the Bloom's parity rule is unchanged in effect.
+
+### Loadout, Shop, look, sound, saves
+
+- **Loadout rows** (`SHOWN.beamcarbine`):
+  - Fire rate (/s), Damage, Start damage, Warm-up (s) and Range.
+  - **Start damage** (`damage × warmFloor`) and **Warm-up** (`warmUp`) replace Focused and Focus time.
+  - `numbersOf`'s `fullDamage` goes, and `startDamage` comes in.
+- **Blurb:** "A steady beam that strikes the instant it fires, with no lead to give. It opens at half strength,
+  warms to full in a moment, and stays hot from target to target until you let go."
+- **Look:**
+  - One beam mesh for the player's carbine, pooled: made once and shown or hidden, never allocated in the frame
+    loop.
+  - It runs from the nose along your aim, to where the last tick stopped (a hit on a ship, a rock, the ground or a
+    dome), or to its full 450.
+  - The end is a length along the current aim, set by each tick's hit, so the beam follows the aim between ticks with
+    no new ray cast a frame.
+  - It opens thin and pale azure (0xc0ecff, the carbine's colour today) and widens to a white-hot core over the
+    warm-up, then holds steady.
+  - On release it thins and fades over the drain.
+  - Hits flash a small spark at the end, the beamlet hit look today.
+  - The HUD's weapon chip shows a thin warmth bar under `BEAM`.
+- **Sound:**
+  - A looped hum from the first tick of a hold to the release, in place of the per-tick zap (`main.js`'s
+    `audio.blaster(0.5)` for the carbine).
+  - It rises in pitch and loudness over the warm-up, holds, and falls away over the drain.
+  - It uses the audio module's looping nodes, as the engine hum does.
+- **Saves:**
+  - Levels are saved as numbers only (`progress.js cleanLevel`) and loadouts as an id and a level, so nothing saved
+    holds the focus or the warmth.
+  - An old save loads unchanged, the carbine at the level it had, and the tuning panel never held the focus.
+  - Nothing to migrate; a test loads a save from before.
+- **Tests:** these replace the focus tests (`tests/guns.test.js`, `tests/sidegear*.test.js`):
+  - The ramp climbs over `warmUp` while held, on a target or not.
+  - Sweeping to a new target never resets it.
+  - Letting go drains it over `warmDown`, and holding again climbs from where it was.
+  - A cold tick deals `warmFloor` of the damage.
+  - Level 5 warms faster than level 1.
+  - Two runs of one seed give the same events.
+  - The model takes it as a wave-held ramp (`curve.test.js`'s side-gear tests, with the numbers above).
+  - The Loadout's rows.
+  - An old save loads.
 
 ## 6. Wingmen and enemies (rulings)
 
@@ -638,9 +686,10 @@ that moves the harness), each with a changelog fragment, verify-checklist lines 
    `collideBolts`), the cone search on `nearestFoe`, the `ricochet` event, `BOUNCE_FINDS`; added to the gunboat's and
    the wingman's rows from sector 11 and rank 5. Last because it changes where a bolt stops, the most shared path.
 
-4. **PR 4: the Beam carbine redesigned** (§5), its own PR: it touches the carbine's own paths (`guns.js` focus,
-   `world.js`'s hurt path, `ui/loadout.js`, the shield look) and the harness's gain term, not the new guns'. It may build
-   before, between or after PRs 1–3, but **only after the owner's answer on the gain's size** (below).
+4. **PR 4: the Beam carbine redesigned** (§5), its own PR. It touches the carbine's own paths: `guns.js`'s focus
+   becomes the warm-up, `stepPrimary`, the tick's muzzle, `ui/loadout.js`, the beam mesh and hum, and `curvekit.js`
+   `pilot`'s ramp. It shares those files with PRs 1–3 but not their paths, so it may build before, between or after
+   them, one at a time like them. Full tier (it moves the harness), a minor bump.
 
 Each PR adds its gun to the rows only when the gun exists, so a kit never draws a gun not yet built.
 
@@ -648,14 +697,15 @@ Semver: each a minor bump (new gear).
 
 ## For the owner
 
-- **The Beam carbine's shield gain cannot be the size you asked for without loosening a band** (§5). The model's
-  incoming damage on a moving pilot is 11–13 a second from sector 6, so 5–8 a second is not "well under" it; at 15% of
-  shield damage the gain is a third of what lands on you, and the Compact's gunned floor falls from 0.9 to 0.50.
-  Lower damage cannot pay for it: the Compact's kill-time band is already at 0.990 on the pulse blasters' damage.
-  What holds is the redesign's shape with a gain of about 0.5% (0.1 a second): hardly felt. Removing the focus ramp
-  alone holds (the carbine at the pulse blasters' 192 a second). Choose before PR 4: build it at the share that holds
-  (the spec's ruling), or decide the band question for it (the Compact's gunned floor and stock sector 8), or drop the
-  gain and ship the ramp's removal alone.
+- **The Beam carbine** (§5), built as you ruled:
+  - One held beam, opening at 50% of its damage and warm in 0.6 s at level 1 down to 0.25 s at level 5.
+  - Sweeping to a new target keeps it warm. Letting go drains it over 0.3 s, so a twitch of the trigger costs little.
+  - Its full damage is 16.3 at level 5 (just over the pulse blasters' 16), to pay for the warm-up.
+  - Every band holds. The closest are the Compact squadrons' kill time (0.992 of its band) and its gunned floor
+    (0.910 against 0.9).
+  - The shield gain is gone (measured and rejected: 15% broke two bands, and 0.5% could not be felt).
+- **Unaligned pilots:** no change is needed. The game makes every player choose a side before the dock opens, so
+  "unaligned can't buy" never affects a player.
 - **The bands and the kinetic guns** (§7): no kinetic primary, with any numbers, holds every band for every pilot.
   The ruling holds the Needle and Ricochet guns to every band for a Hegemony pilot (at their ranks, in every
   territory and squadron sector), and for a Compact or a Bloom pilot to "no further outside a band than the scatter

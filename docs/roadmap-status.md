@@ -147,7 +147,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 1 the Flak cannon retuned, the Needle gun, the harness frame | next (after the city look) |
 | PR 2 the Arc caster | next (after PR 1) |
 | PR 3 the Ricochet gun | next (after PR 2) |
-| PR 4 the Beam carbine redesigned (no focus; shield back on a hit) | waiting on the owner (the gain's size) |
+| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (before, between or after PRs 1-3, one at a time) |
 
 ## Next
 
@@ -183,9 +183,9 @@ here in the same PR that changes the queue.
    Ricochet, elite wingmen and mates all three): enemies from sectors 7, 9 and 11, allies from your rank, named pilots by
    tier. And the Flak cannon retuned to 2-3 bigger, wider shells, 3-4 s each, the same damage over a fight. One PR each,
    built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame; PR 2 the Arc caster; PR 3
-   the Ricochet gun; PR 4 the Beam carbine redesigned (no focus ramp; each hit on an enemy shield returns a share of it
-   to yours, capped a second), waiting on the owner's answer on the gain's size. Rejected: a rocket repeater, an ion
-   repeater, a burst or flak-like explosive primary.
+   the Ricochet gun; PR 4 the Beam carbine redesigned (the owner's ruling, 2026-12-07: one held beam, opening at half
+   damage and warm in 0.6 s at level 1 to 0.25 s at level 5, kept warm from target to target until you let go; no
+   shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
 8. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
 9. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
@@ -202,10 +202,6 @@ here in the same PR that changes the queue.
   Compact or Bloom pilot to no further outside a band than the scatter gun and the rail driver; the Arc caster holds
   every band for every side. The Needle gun's "lower damage" is per dart, not per second (the model cannot see aim).
   The AI carriers shift seeded kit draws past sector 6 and from your rank 1. Confirm before PR 1 builds.
-- **The Beam carbine's shield gain** (`2026-12-07-new-primaries-design.md` §5): at the asked size (15% of shield
-  damage, 5-8 a second) it cuts the Compact's attrition by about a third and its gunned floor falls to 0.50 (0.9);
-  less damage cannot pay for it (the kill-time band is at 0.990). What holds is a gain of about 0.5%, hardly felt.
-  Choose before PR 4: build at the share that holds, decide the band question, or ship the ramp's removal alone.
 - **The city look's calls** (`2026-12-07-city-look-design.md`, "Calls for the owner to check"): a palette from the
   seed alone (two cities in a run share one 1 time in 5); traffic not solid, parting round your ship; no render-only
   train; small rooftop detail not solid; no red light in a city; two dusk palettes of five. Confirm before PR 1 builds.
