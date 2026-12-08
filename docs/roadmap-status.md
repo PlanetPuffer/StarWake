@@ -192,7 +192,7 @@ here in the same PR that changes the queue.
    boss odds PR 2, ground sites PR 3, and the screenshot tool (item 1).
 3. **Boss odds PR 2** (`2026-12-07-boss-odds-design.md`; PR 1 is merged as #225): the planet flow variants. Planet
    sectors vary: sometimes 2-3 space waves before the descent, sometimes straight down from orbit, often ending on the
-   surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged.
+   surface; the orbit boss leg only with a boss. Objectives, raids and battles unchanged. Built in PR #PLANETFLOW.
 4. Ground sites PR 3, the six layouts (`2026-12-07-ground-sites-design.md`; PRs 1 and 2 are merged as #221 and #223).
 5. Ground sites PR 4, moving targets (no countdown objectives: the owner said not yet).
 6. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very

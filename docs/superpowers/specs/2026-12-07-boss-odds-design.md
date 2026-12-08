@@ -269,3 +269,70 @@ PR 1 (`boss-odds`). Rulings are the builder's unless marked as the owner's.
 - L (drop to the planet surface) gives a boss-less sector a boss from its pool, as a planet sector keeps its boss in
   PR 1 (its orbit leg would otherwise have none to bring in). Shift+Z and Shift+O's "again for a plain sector" can
   now land on a boss-less one, a plain sector as any other.
+
+## Built: PR 2 (planet flow variants)
+
+PR 2 (`planet-flow`). Rulings are the builder's.
+
+### The draw (`src/sim/run.js`)
+
+- `PLANET_STRAIGHT_DOWN = 0.25`, `PLANET_WAVES = { 1: 0.5, 2: 0.3, 3: 0.2 }`. `withBossOdds` now draws each planet
+  card's flow on the card's own `boss odds` stream after its boss draw (`planetFlow`): straight down, then a count of
+  waves, both always drawn so the stream never shifts; the count is capped at `waveCount(level) - 1`, `level` the
+  card's curve place (`curveAfter`, what its waves are planned by). Every card carries `spaceWaves` (null off a
+  planet). PR 1's overrule is lifted: a planet card keeps its boss only as any ordinary card does (the streak rule).
+- **Ruling:** a planet card whose twist needs a space wave (`WAVE_TWISTS`: the elite wave, a bounty's ace, an ambush's
+  first wave, a salvage field, which drifts in only in waves and breathers), or an ion storm on a card with no boss (the
+  storm is a space leg's: with a boss it storms the orbit leg), never opens straight down; it flies its drawn count, so
+  the card's twist is met and its reward earned (from the review: an ion card straight down and boss-less paid its 40%
+  for a storm never flown).
+- `run.spaceWaves` (null at createRun, from the card at advanceRun); `sectorOptions` carries it to the sim, `?? 1` for a
+  planet run made without it (as before). `waveCount(s, { spaceWaves })` and `planWaves({ spaceWaves })` replace the
+  `planet` flag; with none planned (straight down) a bounty's ace and a rogue raid have no wave to join and are
+  left out (neither is drawn on a stream another draw reads).
+- A boss-less planet sector counts toward the streak as any boss-less ordinary sector does (BOSSLESS_MAX).
+
+### The sim (`src/sim/world.js`)
+
+- Straight down (`spaceWaves` 0 on the space leg): `phase: 'descend'` from the start, no `arrive`, no waves
+  (`waveTotal` 0). The player is placed at the orbit leg's spot (`orbitSpot`, shared with `enterOrbit`), but
+  **ruling:** facing along the planet's limb (level, toward the arena's middle), so the planet fills one side and a
+  turn takes you down. Facing it outright dives in before the arrival is read; facing away, as the orbit leg does,
+  puts it behind you. No `descent` event (the arrival says it).
+- `sim.endsOnSurface`: a boss-less planet sector, on every leg. On its surface the ceiling is a boundary for the player
+  as the square's edge is (`keepInside`: the `boundary` event, the autopilot home), never a way out. Its last ground
+  target down (after the SURFACE_BONUS), or a surface planned with none, clears it (`clearSurface`): `payClear(0,
+  null)`, the supply drop (`deliver(supplyKind(), 'boss')`), `openGate()`. Its `sectorClear` carries `surface`, the
+  surface bonus paid (0 with no targets), as its line replaces the targets' on the HUD: `GROUND TARGETS DOWN · SECTOR
+  CLEAR · +n` (the bonus in the sum), or `SURFACE CLEAR · …` with none (from the review: it read `FINAL WAVE DOWN`). A
+  boss planet sector is as before.
+- The gate on a surface: `gateRoom` holds it inside the square by GATE_EDGE, its ring clear of the ground and under the
+  ceiling by GATE_RADIUS + GATE_CLEAR (and clear of what the obstacle grid holds); `findGateSpot`'s last resort
+  samples the square from the ground to the ceiling. Ahead of you first, as in space.
+
+### What the player reads
+
+- Route card: the planet line ends `· STRAIGHT DOWN` or `· n WAVE(S), THEN DOWN` (nothing for a card without a flow);
+  a boss-less planet card's last line `NO BOSS · ENDS ON THE SURFACE` (kind `surface`, its icon a ring over a ridge).
+  The map marker is unchanged (a boss planet card is a boss sector).
+- HUD: the space leg's arrival `PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND` (one), `· CLEAR n WAVES, THEN DESCEND`,
+  or `· DESCEND` (straight down), with ` · NO BOSS` for a boss-less one; a boss-less surface's arrival adds
+  ` · NO BOSS · THE SECTOR ENDS HERE`. The descent marker's shut label is `descentShut(n)`: `OPENS AFTER THE WAVES`
+  when n > 1. On a boss-less surface the phase line never says `CLIMB TO ORBIT`; near the ceiling it reads
+  `CEILING · IT TURNS YOU BACK`; cleared, `GATE OPEN`.
+- Encounters: unchanged (§5 changes nothing there in PR 2).
+
+### Debug
+
+- L keeps the sector's boss or its lack of one (PR 1 gave a boss-less sector one): with a boss the ceiling takes you to
+  the orbit boss; without, the surface ends the sector, its gate over the ground. Its help line says so.
+
+### The harness (`tests/curvekit.js`, `tests/curve.test.js`)
+
+- `sectorWaves` reads `held.spaceWaves` (a planet's space leg, no finale). Planet sectors stay out of the bands; a new
+  check holds a planet sector's space work under the same sector's ordinary waves (the boss sector's waves alone, boss
+  left out: the lighter of the two shapes), kill time and attrition, stock and maxed, every count to the cap, every
+  sector from 3 to 15, for every pilot (unaligned, each side, the Bloom) in every kind of sector a planet card can be
+  (none with your capital). **Measured** at the cap: at most ×0.733 the ordinary sector's kill time (a Bloom pilot in
+  open space, sector 5, 3 waves) and ×0.743 its attrition (a Compact pilot in open space, sector 5, 3 waves). No band
+  touched.

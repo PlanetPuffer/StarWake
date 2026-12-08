@@ -37,7 +37,7 @@ function seatedIn(run) {
   const { seed, sector: s } = sectorOptions(run);
   if (!s.pilots || s.battle) return [];
   const waves = planWaves(createRng(seed).fork('waves'), s.number, environmentOf(seed), {
-    planet: s.planet === true, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+    spaceWaves: s.spaceWaves, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory: s.territory, mix: s.mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
   });
   return seatPilots(createRng(seed).fork('pilots'), waves, s.number, s.pilots).flat().filter((g) => g.pilot).map((g) => g.pilot);

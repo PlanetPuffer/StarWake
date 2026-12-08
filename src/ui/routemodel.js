@@ -73,7 +73,7 @@ const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER' };
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,
- * §5) its elite-led final wave; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
+ * §5) its elite-led final wave, or a planet's its surface; a capital raid's ship, a fleet battle's rival capital and what winning pays (see
  * bosspay.js battlePay), or an objective's stake (an escort's convoy, a defend's station or an intercept's courier, and
  * its bonus).
  */
@@ -84,8 +84,14 @@ function bossLine(card, sector) {
     const what = card.mix.kind === 'escort' ? `${CONVOY_SIZE} FREIGHTERS` : `THE ${CHARGE[card.mix.kind]}`;
     return { kind: 'stake', text: `${what} · ${scoreText(objectiveBonus(sector))} CREDITS AT STAKE` };
   }
-  if (!card.boss) return { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' };
+  if (!card.boss) return card.planet ? { kind: 'surface', text: 'NO BOSS · ENDS ON THE SURFACE' } : { kind: 'finale', text: 'NO BOSS · ELITE-LED FINAL WAVE' };
   return { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]} · ${scoreText(bossPay(card.boss, sector))} CREDITS` };
+}
+
+/** How a planet card opens (its flow, the boss odds design §4), as its planet line ends: '' for a card without one. */
+function openingText(n) {
+  if (n === undefined || n === null) return '';
+  return n === 0 ? ' · STRAIGHT DOWN' : ` · ${n} WAVE${n === 1 ? '' : 'S'}, THEN DOWN`;
 }
 
 /**
@@ -100,7 +106,7 @@ export function cardLines(card, sector) {
   return [
     ...(card.battle ? battleLines(card.territory, card.battle) : holderLines(card.territory, card.mix)),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
-    ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
+    ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),

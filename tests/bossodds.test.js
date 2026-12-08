@@ -55,12 +55,12 @@ test('sector 1 always has its boss, and a run opens with no boss-less sectors be
   }
 });
 
-test("each card draws its boss on its own stream: boss-less exactly when that draw says so, an ordinary planet card or a due streak overruling it", () => {
+test("each card draws its boss on its own stream: boss-less exactly when that draw says so, a due streak overruling it", () => {
   let checked = 0;
   for (const { run, cards } of ALL) {
     const due = run.bossless >= BOSSLESS_MAX;
     for (const c of cards) {
-      const kept = drawn(run, c.index) || (isOrdinary(c) && (c.planet || due));
+      const kept = drawn(run, c.index) || (isOrdinary(c) && due); // a planet card's too (PR 2 lifted PR 1's overrule)
       assert.equal(c.boss !== null, kept, `seed ${run.seed} sector ${run.sector + 1} card ${c.index}`);
       if (c.boss !== null) assert.ok(bossPool(run.sector + 1).includes(c.boss) && c.boss !== run.boss, `${c.boss} after ${run.boss}`);
       checked++;
@@ -74,26 +74,24 @@ test('the boss draw shifts nothing else on any card: the same cards with every b
     const kept = routeCards({ ...run, bossless: BOSSLESS_MAX }); // the streak due: no ordinary card loses its boss
     assert.equal(kept.length, cards.length);
     cards.forEach((c, i) => {
-      const { boss, ...rest } = c, { boss: was, ...same } = kept[i];
+      const { boss, spaceWaves, ...rest } = c, { boss: was, spaceWaves: wasWaves, ...same } = kept[i];
       assert.deepEqual(rest, same, `seed ${run.seed} sector ${run.sector + 1} card ${i}`);
+      // A planet card's flow follows its boss only for an ion storm (with no boss it never goes straight down: PR 2).
+      if (boss === was || c.twist !== 'ion') assert.equal(spaceWaves, wasWaves, `seed ${run.seed} sector ${run.sector + 1} card ${i}: its flow`);
       if (boss !== null) assert.equal(boss, was);
       if (isOrdinary(c)) assert.ok(was !== null, 'every ordinary card has its boss when the streak is due');
     });
   }
 });
 
-test('about half of ordinary cards have a boss; every planet card keeps its own (PR 1)', () => {
+test('about half of ordinary cards have a boss, planet cards among them (PR 2)', () => {
   let ordinary = 0, bossy = 0, planets = 0;
   for (const { run, cards } of ALL) {
     if (run.bossless >= BOSSLESS_MAX) continue;
     for (const c of cards.filter(isOrdinary)) {
-      if (c.planet) {
-        planets++;
-        assert.ok(c.boss !== null, 'a planet card keeps its boss');
-        continue;
-      }
       ordinary++;
       if (c.boss) bossy++;
+      if (c.planet) planets++;
     }
   }
   assert.ok(planets > 20, `${planets} planet cards`);
@@ -207,22 +205,22 @@ test("Bloom space's finale: its last wave scaled as its sizes swing, the rest as
 });
 
 // From the card to the world: a card's boss reaches the sim through advanceRun and sectorOptions, and only an ordinary
-// sector that is not a planet's ends on a finale (world.js createSim): a raid's, a battle's, an objective's or a
-// planet's `boss: null` plans no finale.
-test('a boss-less card flown ends on a finale only when it is an ordinary sector, not a planet\'s; a boss card never does', () => {
+// sector that is not a planet's ends on a finale (world.js createSim): a raid's, a battle's or an objective's
+// `boss: null` plans no finale, and a planet's ends on its surface (PR 2: see planetflow.test.js).
+test('a boss-less card flown ends on a finale only when it is an ordinary sector, not a planet\'s (that ends on its surface); a boss card never does', () => {
   const ship = shipStats({ ...startingProgress(1), side: 'compact' });
   const kinds = { finale: 0, boss: 0, raid: 0, battle: 0, objective: 0, planet: 0 };
   const kindOf = (c) => (c.capital ? 'raid' : c.battle ? 'battle' : isObjective(c.mix) ? 'objective' : c.planet ? 'planet' : c.boss ? 'boss' : 'finale');
   for (const { run, cards } of ALL) {
     for (const drawnCard of cards) {
       const kind = kindOf(drawnCard);
-      // A planet card keeps its boss in PR 1, so one is taken boss-less here as PR 2 will draw it.
-      const card = kind === 'planet' ? { ...drawnCard, boss: null } : drawnCard;
+      const card = drawnCard;
       if (kinds[kind] >= 2 || (kind !== 'boss' && card.boss)) continue; // a couple of each; the kinds but a boss sector boss-less
       kinds[kind]++;
       const next = advanceRun(run, leaving(run), card);
       const sim = createSim({ ...sectorOptions(next), ship });
       assert.equal(sim.finale, kind === 'finale', `${kind}, sector ${next.sector}`);
+      assert.equal(sim.endsOnSurface, kind === 'planet', `${kind}, sector ${next.sector}`);
     }
   }
   for (const [kind, n] of Object.entries(kinds)) assert.equal(n, 2, `two ${kind} cards met`);

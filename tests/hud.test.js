@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearText, lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { clearText, lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, descentShut, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
@@ -206,6 +206,18 @@ test('on a surface leg the phase line says to climb once the targets are down, a
   assert.equal(phaseLabel(sandbox), 'TARGETS 2/5 · ALT 550', 'a sandbox surface cannot be left by its ceiling');
 });
 
+// The boss odds design, §5 (PR 2): a boss-less planet sector's surface ends it; there is no orbit to climb to.
+test('on a boss-less surface the phase line never says to climb: the ceiling warning says it turns you back, and the gate reads GATE OPEN', () => {
+  const terrain = { surfaceAt: () => 40, ceiling: 600 };
+  const at = (y) => ({ alive: true, flight: { position: { x: 0, y, z: 0 } } });
+  const standing = { total: 5, left: 3, done: false }, done = { total: 4, left: 0, done: true };
+  const leg = (player, objective, phase = 'surface') => phaseLabel({ phase, stage: 'surface', endsOnSurface: true, terrain, player, objective });
+  assert.equal(leg(at(163.6), standing), 'TARGETS 2/5 · ALT 124');
+  assert.equal(leg(at(600 - CEILING_WARN + 1), standing), 'CEILING · IT TURNS YOU BACK');
+  assert.equal(leg(at(163.6), done), 'TARGETS 4/4 · ALT 124', 'cleared, a step before its gate');
+  assert.equal(leg(at(163.6), done, 'gate'), 'GATE OPEN');
+});
+
 test('the descent planet marker shows the distance to its atmosphere', () => {
   assert.equal(planetText(212.4), 'PLANET 212');
   assert.equal(planetText(0), 'PLANET 0');
@@ -230,13 +242,19 @@ test('every module has a HUD icon', () => {
 // ---- A planet sector's descent, from arrival ----
 
 /** A planet sector's space leg (or, with `stage` null, a sector of space) as the sim builds it, at `phase`. */
-const planetLeg = (phase, { stage = 'space', alive = true } = {}) => {
-  const sim = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, planet: stage !== null, stage } });
+const planetLeg = (phase, { stage = 'space', alive = true, spaceWaves = 1, boss = 'dreadnought' } = {}) => {
+  const sim = createSim({ seed: 11, sector: { number: 3, boss, hull: null, score: 0, slot: 0, planet: stage !== null, stage, spaceWaves } });
   return { ...sim, phase, player: { ...sim.player, alive } };
 };
 
-test('a planet sector says on arrival how to descend', () => {
+test('a planet sector says on arrival how to descend: its waves first, or straight down; a boss-less one that it has none', () => {
   assert.equal(arrivalText(planetLeg('arrive')), 'SECTOR 3 · PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND');
+  assert.equal(arrivalText(planetLeg('arrive', { spaceWaves: 2 })), 'SECTOR 3 · PLANET SECTOR · CLEAR 2 WAVES, THEN DESCEND');
+  assert.equal(arrivalText(planetLeg('descend', { spaceWaves: 0 })), 'SECTOR 3 · PLANET SECTOR · DESCEND');
+  assert.equal(arrivalText(planetLeg('arrive', { spaceWaves: 2, boss: null })), 'SECTOR 3 · PLANET SECTOR · CLEAR 2 WAVES, THEN DESCEND · NO BOSS');
+  const ground = (boss) => ({ ...planetLeg('surface', { boss }), stage: 'surface', terrain: { plan: { biome: 'jungle' } } });
+  assert.equal(arrivalText(ground(null)), 'SECTOR 3 · JUNGLE SURFACE · NO BOSS · THE SECTOR ENDS HERE');
+  assert.equal(arrivalText(ground('dreadnought')), 'SECTOR 3 · JUNGLE SURFACE');
   const space = planetLeg('arrive', { stage: null });
   assert.equal(arrivalText(space), `SECTOR 3 · ${placeLabel(space)}`);
 });
@@ -247,8 +265,11 @@ test('its wave reads WAVE 1/1 · THEN DESCEND', () => {
   assert.equal(phaseLabel({ ...planetLeg('wave', { stage: null }), waveIndex: 0 }), `WAVE 1/${planetLeg('wave', { stage: null }).waveTotal}`);
 });
 
-test('the descent planet is marked from arrival, shut until the wave is down', () => {
-  assert.equal(DESCENT_SHUT, 'OPENS AFTER THE WAVE');
+test('the descent planet is marked from arrival, shut until the waves are down (open from the start straight down)', () => {
+  assert.equal(descentShut(1), 'OPENS AFTER THE WAVE');
+  assert.equal(descentShut(2), 'OPENS AFTER THE WAVES');
+  assert.equal(descentShut(3), 'OPENS AFTER THE WAVES');
+  assert.deepEqual(descentMark(planetLeg('descend', { spaceWaves: 0 })), { open: true });
   for (const phase of ['arrive', 'wave', 'breather']) assert.deepEqual(descentMark(planetLeg(phase)), { open: false }, phase);
   assert.deepEqual(descentMark(planetLeg('descend')), { open: true });
   assert.equal(descentMark(planetLeg('wave', { stage: null })), null, 'a sector of space has no descent');
@@ -311,6 +332,9 @@ test("a boss-less sector says NO BOSS on arrival, and its final wave says itself
   assert.equal(at(2, { twist: 'elite' }), 'ELITE FINAL WAVE 3/3');
   assert.equal(phaseLabel({ phase: 'wave', waveIndex: 2, waveTotal: 3 }), 'WAVE 3/3', 'a boss sector has no final wave');
   assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, flawless: true }), 'FINAL WAVE DOWN · SECTOR CLEAR · +1,200 · FLAWLESS');
+  // A boss-less planet sector's surface (the boss odds design, §4): its ground targets, the surface bonus in the sum.
+  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 2400, flawless: false }), 'GROUND TARGETS DOWN · SECTOR CLEAR · +3,600');
+  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 0, flawless: true }), 'SURFACE CLEAR · SECTOR CLEAR · +1,200 · FLAWLESS');
 });
 
 test("a twisted sector's arrival says what its twist does on a second line, inside the arrival", () => {

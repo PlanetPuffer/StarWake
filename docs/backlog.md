@@ -1651,3 +1651,11 @@ it), and add new deferred findings here in the PR that defers them.
   owner's "boss included" measure hold attrition too.
 - **`tests/tools/bloomgear.mjs` measures only the boss shape.** curve.test.js runs the Bloom's gear and parity on both
   shapes, so a pass there can still fail curve.test.js's boss-less checks. Give it `finaleOf` as squadmix.mjs has.
+
+## Boss odds PR 2 (planet flow variants), from its review
+
+- **A boss-less surface has no way out but its targets.** The spec has the ceiling turn you back where there is no orbit
+  boss, so the old "climb to leave anyway" is gone there: a required ground target that could not be reached or
+  killed would hold the run on the surface until the ship dies. The review found no such target (ground targets are
+  fenced, every dome falls with its generator), but ground sites PR 3 (layouts) and PR 4 (moving targets) should keep
+  every required target killable, or the owner may want a valve (a gate after a long while, say). For the owner.

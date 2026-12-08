@@ -12,7 +12,8 @@ const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
 /**
  * An icon per kind of line: a flag for who holds a solo sector, chevrons for a squadron's, crossed lines for who
- * attacks your space in a defence and three dots in a row for an attack's wing, a star for the environment, a ringed world for a planet, a warning diamond for the boss (and on a boss card's destination), a vee of three with the lead's star for a boss-less sector's elite-led final wave, a long hull with its
+ * attacks your space in a defence and three dots in a row for an attack's wing, a star for the environment, a ringed world for a planet, a warning diamond for the boss (and on a boss card's destination), a vee of three with the lead's star for a boss-less sector's elite-led final wave, a gate ring over a ridge
+ * for a boss-less planet sector's surface ending, a long hull with its
  * rings for a capital raid (and the same hull for your side's capital standing with a squadron, and a fleet battle's
  * rival capital), two hulls bow to bow for a fleet battle, three hulls in a vee for an escort and a crate for what it
  * puts at stake, a bolt for the twist and a coin for its reward.
@@ -26,6 +27,7 @@ const ICONS = {
   planet: [['circle', { cx: 12, cy: 12, r: 6 }], ['ellipse', { cx: 12, cy: 12, rx: 11, ry: 3.2, transform: 'rotate(-18 12 12)' }]],
   boss: [['path', { d: 'M12 2.5 L21.5 12 L12 21.5 L2.5 12 Z' }], ['path', { d: 'M12 7.5 V13.5 M12 15.8 V16.6' }]],
   finale: [['path', { d: 'M12 3 L13.4 6.6 L17 7 L14.3 9.4 L15 13 L12 11.2 L9 13 L9.7 9.4 L7 7 L10.6 6.6 Z' }], ['path', { d: 'M3 15 L6 19 L9 15 M15 15 L18 19 L21 15' }]],
+  surface: [['circle', { cx: 12, cy: 8, r: 5 }], ['path', { d: 'M2 21 L8 15 L12 18 L16 13 L22 21 Z' }]],
   capital: [['path', { d: 'M2 12 L6 9 H20 L22 12 L20 15 H6 Z' }], ['path', { d: 'M9 6.5 V17.5 M15 6.5 V17.5' }]],
   battle: [['path', { d: 'M1 7 L4 5 H10 L12 7 L10 9 H4 Z M23 17 L20 15 H14 L12 17 L14 19 H20 Z' }], ['path', { d: 'M12 9.5 V14.5' }]],
   objective: [['path', { d: 'M9 4 L12 2 L15 4 V8 H9 Z M2 14 L5 12 L8 14 V18 H2 Z M16 14 L19 12 L22 14 V18 H16 Z' }]],
