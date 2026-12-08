@@ -198,16 +198,17 @@ export function nextCampaign(campaign, history) {
 
 /**
  * The rival pilots a run for `side` may meet, as they stand at launch (fixed into the run, see run.js createRun): the
- * other side's pilots not recovering, each `{ id, side, given, family, callsign, role, habit, tier, traits, kit,
- * rival }` with their traits and kit now, `rival` when they have a history with you (pilots.js hasHistory: they downed
- * you, you them, or they flew on your wing before you switched sides).
+ * other side's pilots not recovering, each `{ id, seed, side, given, family, callsign, habit, tier, traits, kit, rival }`
+ * with their traits and kit now (pilots.js rivalKit), their `seed` choosing their player ship and look (see the
+ * world's addRival), `rival` when they have a history with you (pilots.js hasHistory: they downed you, you them, or
+ * they flew on your wing before you switched sides).
  * None for a side not at war.
  */
 export function castFor(campaign, side) {
   const i = campaign.sides.indexOf(side);
   if (i < 0) return [];
   return campaign.rosters[campaign.sides[1 - i]].filter((p) => p.out === 0).map((p) => ({
-    id: p.id, side: p.side, given: p.given, family: p.family, callsign: p.callsign, role: p.role, habit: p.habit,
+    id: p.id, seed: p.seed, side: p.side, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit,
     tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: hasHistory(p),
   }));
 }
@@ -216,7 +217,7 @@ export function castFor(campaign, side) {
 export const TIER_PUSH = Object.freeze({ rookie: 0.5, regular: 1, veteran: 1.5 });
 /**
  * …steps of the line a banked run, wherever it stands (the resistance near either end is the line's own, see
- * moveLine). Measured in the pace model (tests/warpace.test.js): with RECKONING and PILOT_ODDS it holds a campaign at
+ * moveLine). Measured in the pace model (tests/warpace.test.js): with RECKONING and the rival flights (seating.js) it holds a campaign at
  * six to ten runs at ordinary play and loses it at weak play.
  */
 export const PILOT_PUSH = 3;

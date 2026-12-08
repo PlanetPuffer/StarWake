@@ -101,7 +101,7 @@ test('a kit is drawn primary, secondary, module, then an ace\'s shield', () => {
 
 test('the new guns each kit row may draw (§6), only those built: the Needle gun for darts, strafers and wingmen', () => {
   assert.deepEqual(RANKED_GUNS, ['needlegun']);
-  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun'], gunboat: [], wingman: ['needlegun'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun'], gunboat: [], wingman: ['needlegun'], rival: ['needlegun'] });
   for (const role of ['sniper', 'frigate', 'minelayer', 'rammer', 'shielder']) assert.equal(KIT_NEW_GUNS[role], undefined, `${role} has no primary`);
   for (const ids of Object.values(KIT_NEW_GUNS)) for (const id of ids) assert.ok(RANKED_GUNS.includes(id));
 });

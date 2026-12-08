@@ -77,9 +77,9 @@ import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_C
 import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
-import { seatPilots } from './seating.js';
-import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
-import { MATE_HULL, flyingMates, mateArmour, waveWorth } from './squadron.js';
+import { drawFlight } from './seating.js';
+import { fullName, pilotFlying, rivalFlying } from './pilots.js';
+import { MATE_HULL, flyingMates, mateArmour, mateShip, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import {
@@ -96,7 +96,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, dockControls, foeOf, homeOf, huntable, nerveGone, planWing, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, dockControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { HURT_SHARE, createRadio } from './radio.js';
@@ -181,6 +181,7 @@ export const POINTS = Object.freeze({
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, // a capital ship's parts, paid as a boss's are (see capitalPay)
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
+  rival: 165, // a named rival (see addRival), kitted, so at ELITE_POINTS: what a named pilot paid as a lone elite, on average over the roles they flew
 });
 /** After the last wave, the boss arrives this long after its warning. */
 export const BOSS_DELAY = 4;
@@ -225,6 +226,13 @@ export const ELITE_HULL = 2;      // an elite wave's enemies have this many time
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 /** A named pilot's ship downed by a hit of at least this share of its hull broke up at once; any other burned. */
 export const BREAKUP_SHARE = 0.35;
+/**
+ * A rival (the rival flights design, §4) fires their kit primary by the enemy kit rule (kits.js kitShot: KIT_DPS, the
+ * homing cut) on the `rival` role's own fire rate (ai.js ROLE_STATS), times this: measured in tests/rivals.test.js.
+ */
+export const RIVAL_FIRE = 1;
+/** A rival flight arrives this far ahead of the group it joins (see spawnPlanned), at its head. */
+export const FLIGHT_AHEAD = 40;
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
 export const WING_SHARE = 0.25; // a kill by the wing pays this share of its points, with no combo (all of them in a squadron sector)…
@@ -813,10 +821,7 @@ export function createSim({
   // the sector's waves, boss, twist and distress call. You must fly for a side to have a capital in it.
   const battleRival = sector && !terrain && stage === null ? sector.battle?.rival ?? null : null;
   if (battleRival && !ship.side) throw new Error('a fleet battle needs a side to fly for: an unaligned pilot has no capital');
-  // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border;
-  // in a fleet battle both fleets' (see battle.js SIDE_CAP).
   const flying = flyingMates(sector?.squadron ?? [], mix), veterans = waveWorth(flying); // the veterans flying (see squadron.js waveWorth)
-  const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length);
   // An escort sector (see escort.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
   const escort = sector && !terrain && stage === null && mix?.kind === 'escort'
     ? planEscort(createRng(seed).fork('convoy'), curve, { territory, mix, veterans })
@@ -848,8 +853,12 @@ export function createSim({
       reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
     })
     : [];
-  // The named pilots the run may meet here, seated in space on their own stream (see seating.js); none on a surface.
-  const waves = sector?.pilots && !terrain ? seatPilots(createRng(seed).fork('pilots'), planned, curve, sector.pilots) : planned;
+  // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
+  const flown = sector?.pilots && !terrain ? drawFlight(createRng(seed).fork('flight'), sector.number, planned, sector.pilots) : null;
+  const waves = flown?.waves ?? planned;
+  // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
+  // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see battle.js SIDE_CAP).
+  const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0);
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
@@ -900,7 +909,7 @@ export function createSim({
   const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
-  const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
+  const yourLook = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     ship, // the ship flown (see progress.js shipStats), changed aboard (see changeShip): what a warp mends of it is read from here (see run.js advanceRun)
@@ -912,7 +921,8 @@ export function createSim({
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
     sideDefeats: {}, // { [side]: { [role]: count } } of those, a shared raider role's by the side that built it
     stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks
-    waves,        // the sector's waves as planned (see planWaves); read only
+    waves,        // the sector's waves as planned (see planWaves), with its rival flight on the group it joins; read only
+    flight: flown?.flight ?? null, // the sector's rival flight (seating.js drawFlight: `{ pilots, forced }`), or null; read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     wakes: 0, // the wrecks the Bloom has claimed this sector, at most WAKE_CAP (see noteClaim)
@@ -959,7 +969,7 @@ export function createSim({
     loadout: armed,
     enemies: [],
     rings: [],          // the shockwaves' shells: { center, r, hits, side, source, ...its wave } (see emitWave)
-    player: makeShip('player', flown.plan, flown.palette, playerParams, null, youStart, startHeading, YOURS),
+    player: makeShip('player', yourLook.plan, yourLook.palette, playerParams, null, youStart, startHeading, YOURS),
     sector: sector ? sector.number : null, // the route's number: shown, and what the sector pays by
     curve: sector ? curve : null, // its place on the difficulty curve: what the sector is built and scaled by
     stage, // the leg of a planet sector (space, surface, orbit), or null
@@ -1058,6 +1068,14 @@ export function createSim({
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
       return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host });
+    },
+    /**
+     * Rival `pilot` (campaign.js castFor's) arrives at `position`, facing the player (or as `quaternion`), as a sector's
+     * flight brings them (see addRival), of no wave. For the harness and tests.
+     */
+    spawnRival(pilot, position, quaternion) {
+      const aim = player.alive ? player.flight.position : startPoint;
+      return addRival(pilot, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or about BOSS_AHEAD from the player, off the nose but in view, inside the
@@ -3091,20 +3109,19 @@ export function createSim({
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
    * hardware on its ship, and its kit armed. A squadron mate (a spec with a `pilot`, squadron.js squadronFor's) is
    * an elite flown by their named pilot: MATE_HULL of their tier in place of ELITE_WING_HULL (and their hull and shield
-   * times their armour, squadron.js mateArmour), a personal marking on
-   * their hull in the side's marking paint (as a Colonel's, see playerlook.js), and the pilot seated (see seatMate).
+   * times their armour, squadron.js mateArmour), their player ship built as a rival's is (see pilotShip), and the
+   * pilot seated (see seatMate).
    * With `launch` (`{ cap, out }`) it leaves a bay of capital `cap` along `out` at LAUNCH_SPEED and full throttle,
    * with no jump.
    */
   function addWingman(spec, at, launch = null) {
     const kit = spec.kit ?? null, mate = spec.pilot ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
-    const built = spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit));
-    const worn = wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
-    if (mate) markHull(built, createRng(spec.look).fork('marking'));
+    const own = mate ? pilotShip(spec.look, spec.ship, kit, sim.ship.side, true) : null; // a mate's, as a rival's is built
+    const built = own?.plan ?? (spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit)));
     const fused = sim.ship.side === 'bloom'; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
-    const palette = mate ? { ...worn, mark: markPaint(sim.ship.side) } : worn;
+    const palette = own?.palette ?? wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
     const shield = kit ? statsFor(kit.shield, kit.level) : null, refit = wingRefit(sim.ship.side); // your side's refit (none on the Bloom's: fused below)
     const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
     const dmg = createDamageable({
@@ -3143,6 +3160,50 @@ export function createSim({
     emit({ type: 'spawn', ship: w });
     if (!launch) warpIn(w);
     return w;
+  }
+
+  /**
+   * A named pilot's player ship (the rival flights design, §4), for either team: player ship `shipId`'s design from
+   * `look` (the plan's draws, then the livery's, as playerLook's) carrying `kit`'s hardware (kits.js kitLoadout), a
+   * personal marking on its hull (as a Colonel's, see playerlook.js), in `side`'s worn paint and marking paint, with the
+   * ally colour's lights and rim when `ally` (your squadron's mates). `{ plan, palette }`.
+   */
+  function pilotShip(look, shipId, kit, side, ally) {
+    const rng = createRng(look).fork('ship');
+    const plan = planShip(rng, shipId, null, kit && kitLoadout(kit));
+    const palette = { ...wornPalette(rng, side, ally), mark: markPaint(side) };
+    markHull(plan, createRng(look).fork('marking'));
+    return { plan, palette };
+  }
+
+  /**
+   * Rival `pilot` (campaign.js castFor's) arrives at `at` facing as `quaternion`, an enemy of the role `rival` of wave
+   * `wave` (the rival flights design, §4): in their player ship from their seed (squadron.js mateShip) built as a mate's
+   * is (see pilotShip) in their side's paint, as tough as a player in that ship at their tier's level (squadron.js
+   * rivalToughness: never the enemy hull curve), flying that ship's stock numbers (wing.js wingShip) on the hunting mind
+   * of a turned wingman (wing.js rivalThink) by their traits on the rival's map (pilots.js rivalFlying) and habit, their
+   * kit armed. Logged as met (`sim.pilotLog`), and it warps in, by name. `broke`: they have broken off hurt, `breakT`
+   * how long they still fly away; `hurtBy`: the id of the ship that hurt them last.
+   */
+  function addRival(pilot, at, quaternion, wave) {
+    const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
+    const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
+    const t = rivalToughness(shipId, pilot.kit, tuning);
+    const dmg = createDamageable({ hull: t.hull, shield: t.shield, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
+    const params = scaledParams(tuning, wingShip(shipId));
+    const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
+    Object.assign(e, {
+      shipId, look, params, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
+      pilot: { ...pilot, fly: rivalFlying(pilot.traits), broke: false, breakT: 0, hurtBy: -1 },
+    });
+    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };
+    pilotShips.set(e.id, e.pilot);
+    sim.enemies.push(e);
+    emit({ type: 'spawn', ship: e });
+    armKit(e, pilot.kit);
+    warpIn(e);
+    emit({ type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival });
+    return e;
   }
 
   /**
@@ -4743,7 +4804,7 @@ export function createSim({
    */
   function kitGun(e) {
     if (!e.kit?.primary) return null;
-    const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e)) / ROLE_STATS[e.role].fireInterval;
+    const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e) * (e.role === 'rival' ? RIVAL_FIRE : 1)) / ROLE_STATS[e.role].fireInterval;
     const stray = e.wing ? (e.pilot ? e.pilot.fly.spread - 1 : 0) : null;
     return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray);
   }
@@ -4767,7 +4828,7 @@ export function createSim({
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
-    if (!e.wing && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's is built from its kit's (see addWingman)
+    if (!e.wing && e.role !== 'rival' && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's and a rival's are built from its kit's (see addWingman, addRival)
     kitGun(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
   }
 
@@ -4996,23 +5057,9 @@ export function createSim({
   }
 
   /**
-   * Enemy `e` is named pilot `pilot` (seating.js's seat, campaign.js castFor's record): an elite at their tier's
-   * toughness (pilots.js PILOT_HULL), flying by their traits (pilots.js pilotFlying) and habit, logged as met (`sim.pilotLog`).
-   * `broke`: they have broken off hurt, `breakT` how long they still fly away (see ai.js pilotControls); `hurtBy`: the
-   * id of the ship that hurt them last.
-   */
-  function seatPilot(e, pilot) {
-    e.elite = true;
-    toughen(e, PILOT_HULL[pilot.tier]);
-    e.pilot = { ...pilot, fly: pilotFlying(pilot.traits), broke: false, breakT: 0, hurtBy: -1 };
-    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };
-    pilotShips.set(e.id, e.pilot);
-  }
-
-  /**
    * Wingman `w` is squadron mate `mate` (squadron.js squadronFor's), flying by their traits (pilots.js pilotFlying) and
    * habit on the wing (see wing.js), logged as met (`sim.pilotLog`) for the bank to settle: `w.mate` is who they are
-   * (carried to a planet's next leg), `w.pilot` how they fly now, as a rival's (see seatPilot), until they are lost.
+   * (carried to a planet's next leg), `w.pilot` how they fly now, as a rival's (see addRival), until they are lost.
    */
   function seatMate(w, mate) {
     w.mate = mate;
@@ -7997,7 +8044,7 @@ export function createSim({
     if (sim.phase !== 'wave') return;
     sim.spawnTimer -= dt;
     const next = queue[0];
-    if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
+    if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count) + (next.flight?.length ?? 0)) {
       const ambush = sim.waveIndex === 0 && twist === 'ambush';
       sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
       if (sim.calls) flashCallers();
@@ -8029,8 +8076,7 @@ export function createSim({
     for (const e of group) {
       e.wave = wave;
       if (e === lead && next.finale) e.finaleLead = true; // a boss-less sector's final wave's lead (see pointsOf)
-      if (e === lead && next.pilot) seatPilot(e, next.pilot);
-      else if (next.elite === true || e === lead) makeElite(e);
+      if (next.elite === true || e === lead) makeElite(e);
       else e.elite = false;
       if (next.ace) {
         toughen(e, ACE_HULL);
@@ -8045,12 +8091,15 @@ export function createSim({
       emit({ type: 'rogueRaid' });
     }
     if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
-    if (lead?.pilot) {
-      const p = lead.pilot;
-      emit({ type: 'pilotArrive', id: lead.id, role: p.role, tier: p.tier, name: fullName(p), callsign: p.callsign, rival: p.rival });
-      next.pilot = null;
-      next.kit = null; // the rest of a pack they lead flies plain
-    } else if (lead) emit({ type: 'eliteArrive', role: next.role });
+    if (lead) emit({ type: 'eliteArrive', role: next.role });
+    if (next.flight && group.length > 0) { // its rival flight arrives at its head (the rival flights design, §3)
+      const head = group[0].flight, ahead = forwardOf(head.quaternion, new Vector3());
+      for (const p of next.flight) {
+        const at = head.position.clone().addScaledVector(ahead, FLIGHT_AHEAD);
+        addRival(p, isClearSpawn(at) ? at : head.position.clone().addScaledVector(rightOf(head.quaternion, new Vector3()), FLIGHT_AHEAD), head.quaternion.clone(), wave);
+      }
+      next.flight = null;
+    }
     if (lead) next.lead = false; // the rest of the group, if it waits for room, flies plain
     next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
     return group;
@@ -9147,6 +9196,17 @@ export function createSim({
     }
   }
 
+  /**
+   * Rival `e`'s controls this step (see addRival): limp while stunned, else they think as a turned wingman hunts
+   * (wing.js rivalThink) and fly as a wingman fights (wing.js wingControls), a fused one erratically.
+   */
+  function rivalControls(e, dt) {
+    if (e.stun > 0) return STUNNED;
+    rivalThink(e, sim, dt);
+    const c = wingControls(e, sim, dt);
+    return e.erratic ? erraticControls(e.erratic, c, dt) : c;
+  }
+
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
@@ -9176,7 +9236,7 @@ export function createSim({
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
-    const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, aiControls(e, sim, dt))));
+    const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt))));
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
       if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)

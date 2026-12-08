@@ -3,7 +3,8 @@
 // Pure: the dock draws them.
 import { ITEMS } from '../sim/arsenal.js';
 import { SIDES } from '../sim/sides.js';
-import { encounterName } from '../sim/encounterfacts.js';
+import { SHIPS } from '../sim/progress.js';
+import { mateShip } from '../sim/squadron.js';
 import { HABITS, TRAIT_IDS, fullName, hasHistory, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
 import { mateLines } from './squadmodel.js';
 
@@ -21,8 +22,8 @@ export const traitWords = (id, value) => TRAIT_WORDS[id][STEPS.filter((at) => va
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const times = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-/** A pilot's tier and role: `Veteran strafer`. */
-const flies = (p) => `${cap(tierOf(p.xp))} ${encounterName(p.role).toLowerCase()}`;
+/** A pilot's tier and player ship (the rival flights design, §4): `Veteran · Gunship`. */
+const flies = (p) => `${cap(tierOf(p.xp))} · ${SHIPS[mateShip(p)].name}`;
 
 /** The side your side is at war with in `progress`'s campaign, or null when you fly for neither. */
 function rivalOf(progress) {

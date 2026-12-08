@@ -3,10 +3,11 @@
 // launches with a run and how each flies: their own player ship and look from their seed, a wingman's kit of their
 // tier, their tier's hull, and their traits and habit on the wing (wing.js). Pure; the world flies them.
 import { createRng } from '../core/rng.js';
-import { PRICES, SHIP_IDS, shipStats } from './progress.js';
+import { PRICES, SHIPS, SHIP_IDS, TRACKS, shipStats, trackIds } from './progress.js';
+import { shieldFor } from './modules.js';
 import { gunsAtRank, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
-import { MEDIC_STEP, PILOT_HULL, RECOVERY, SEAT_STEP, TIERS, TIER_XP, UPGRADE_MAX, tierOf, traitsOf, upgradesOf } from './pilots.js';
+import { MEDIC_STEP, RECOVERY, SEAT_STEP, TIERS, TIER_LEVEL, TIER_XP, UPGRADE_MAX, tierOf, traitsOf, upgradesOf } from './pilots.js';
 import { ELITE_WING_HULL, mateTemper } from './wing.js';
 import { wingOf } from './sectormix.js';
 
@@ -20,19 +21,33 @@ export const MATE_HABITS = Object.freeze({
   wingmate: 'Keeps close to your wing',
 });
 
-/** A mate's kit is a wingman's (kits.js ALLY_KIT) at this level by tier: a rookie's with no module. */
-export const MATE_LEVEL = Object.freeze({ rookie: 1, regular: 3, veteran: 5 });
+/** A mate's kit is a wingman's (kits.js ALLY_KIT) at this level by tier (pilots.js TIER_LEVEL): a rookie's with no module. */
+export const MATE_LEVEL = TIER_LEVEL;
 /**
- * A mate's hull and shield over a plain wingman's, by tier: as much over an elite wingman's (ELITE_WING_HULL) as a
- * named pilot of the tier is over an elite (pilots.js PILOT_HULL), so a regular is an elite wingman.
+ * A mate's hull and shield over an elite wingman's (ELITE_WING_HULL), by tier: a rookie three quarters of one, a regular
+ * an elite wingman, a veteran twice one (as the war design first set them).
  */
-export const MATE_HULL = Object.freeze(Object.fromEntries(TIERS.map((t) => [t, (ELITE_WING_HULL * PILOT_HULL[t]) / PILOT_HULL.regular])));
+const MATE_TIER_HULL = Object.freeze({ rookie: 0.75, regular: 1, veteran: 2 });
+/** A mate's hull and shield over a plain wingman's, by tier (see MATE_TIER_HULL). */
+export const MATE_HULL = Object.freeze(Object.fromEntries(TIERS.map((t) => [t, ELITE_WING_HULL * MATE_TIER_HULL[t]])));
 
 /** The tier a mate of tier `tier` flies at with your rank's `floor` (ranks.js `mates`): the higher of the two. */
 export const flownTier = (tier, floor) => TIERS[Math.max(TIERS.indexOf(tier), TIERS.indexOf(floor))];
 
-/** The player ship pilot `p` flies with you, from their own seed: one of the six. */
+/** The player ship pilot `p` flies, from their own seed: one of the six, a mate's with you and a rival's against you. */
 export const mateShip = (p) => SHIP_IDS[createRng(p.seed).fork('ship').int(0, SHIP_IDS.length - 1)];
+
+/**
+ * A rival in player ship `shipId` with `kit` (pilots.js rivalKit's) is as tough as a player in that ship at the kit's
+ * level (the rival flights design, §4), whatever the sector: `{ hull, shield, regenDelay, regenRate }`, the hull the
+ * ship's times its Hull track at that level, the shield the kit's (modules.js shieldFor) times the ship's, and its
+ * Plating track at that level where the ship carries one (as progress.js shipStats builds yours).
+ */
+export function rivalToughness(shipId, kit, tuning) {
+  const s = SHIPS[shipId], lift = (track) => (trackIds(shipId).includes(track) ? 1 + TRACKS[track].step * (kit.level - MIN_LEVEL) : 1);
+  const shield = shieldFor({ id: kit.shield, level: kit.level }, tuning);
+  return { hull: tuning.playerHull * s.hull * lift('hull'), shield: shield.capacity * s.shield * lift('plating'), regenDelay: shield.regenDelay, regenRate: shield.regenRate };
+}
 
 /** A rookie's kit carries its module from this level bought (a regular's level: see mateKit). */
 export const ROOKIE_MODULE_AT = MATE_LEVEL.regular;

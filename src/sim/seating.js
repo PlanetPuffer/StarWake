@@ -1,104 +1,42 @@
-// Meeting rivals (the war design, §2): which named pilots fly in a sector's waves. A pilot flies their own role. From
-// ELITE_FROM, a lone elite (a group's `lead`, see run.js planWaves) of a pilot's role in a wave of their side is that
-// pilot with PILOT_ODDS; and a pilot marked as your rival who has not been met yet this run comes into the first of
-// their side's sectors from ELITE_FROM in which no roll brought them, in place of plain ships as tough. At most
-// MAX_NAMED a sector. A wave is no tougher for a pilot (see toughOf): one tougher than what they take the place of pays
-// the difference in plain ships of their side from the same wave (see pay), or is not seated there. Drawn on the
-// sector's own `pilots` stream, so the elites' and kits' draws are untouched: a seat marks a group (`pilot`, and the
-// pilot's own `kit` in place of the one drawn for it) and takes what it pays.
-import { ELITE_FROM, WAVE_CAP } from './run.js';
-import { PILOT_HULL } from './pilots.js';
-import { ROLE_STATS } from './ai.js';
+// Rival flights (docs/superpowers/specs/2026-12-08-rival-flights-design.md, §2 and §3): where the enemy's named pilots
+// fly against you. A sector the war reaches (an aligned pilot at war, the space waves of a sector, never a surface, an
+// objective, a capital raid or a fleet battle: those plan no waves here) may bring a flight of the rival roster, at
+// flightChance of the sector, and the first such sector from ELITE_FROM brings one whatever the chance while a rival
+// with a score to settle has not been met this run, once a run. A flight of one joins an ordinary group of their side
+// in the middle wave (or the nearest wave that has one), at its head: the group keeps every ship it had, so the wave
+// around a rival never shrinks (the owner's "it should be a hard round"). Every draw is on the sector's own `flight`
+// fork, two numbers whether or not a flight comes, so a sector's flight is the same on a retry and no other draw shifts.
+import { ELITE_FROM } from './run.js';
 
-/** A lone elite of a named pilot's role and side is them this often (measured in tests/warpace.test.js: an ordinary run meets about one name, at most a few). */
-export const PILOT_ODDS = 0.45;
-/** The most named pilots in one sector. */
-export const MAX_NAMED = 2;
+/** The chance a sector has a flight: FLIGHT_CHANCE.base in sector 1, `step` more each sector after, up to `max` (sector 13). */
+export const FLIGHT_CHANCE = Object.freeze({ base: 1 / 15, step: 0.02, max: 0.3 });
+export const flightChance = (s) => Math.min(FLIGHT_CHANCE.max, FLIGHT_CHANCE.base + FLIGHT_CHANCE.step * (s - 1));
 
-/** What a plain ship of `role` takes to fight through: its hull and shield (a side builds the same total, see sides.js leanRole). */
-const toughOf = (role) => ROLE_STATS[role].hull + ROLE_STATS[role].shield;
-/** What pilot `p` takes to fight through: their role's toughness times their tier's (see PILOT_HULL). */
-const seatTough = (p) => toughOf(p.role) * PILOT_HULL[p.tier];
-/** A group of `side` that flies plain: no elite, ace, raid or pilot among it. */
-const plainOf = (side) => (g) => g.side === side && !g.lead && !g.elite && !g.ace && !g.raid && !g.pilot;
+/** A group a rival may join (§3): of their side, flying plain or led by a lone elite; never an elite wave's, an ace's, a raid's or a fusion's. */
+const joinable = (side) => (g) => g.side === side && !g.elite && !g.ace && !g.raid && !g.host;
 
 /**
- * `waves` (planWaves's, with sides) for sector `s` with the named pilots of `cast` (campaign.js castFor's, those the
- * run may still meet) seated, from `rng`, and the rivals of `due` (ids: rivals of the cast not yet met this run)
- * brought in where no roll did (see seatGroup). A new plan: the one passed is unchanged.
+ * Sector `s`'s flight, from `rng` (the sector's `flight` fork), on `waves` (planWaves's, with sides) with `pilots`
+ * (run.js sectorOptions': `cast`, the rival roster's pilots the run may meet; `due`, the ids of those with a score to
+ * settle not met yet this run; `forced`, whether the run's forced flight has flown). Null with no cast, or when no wave
+ * holds a group of the cast's side (the sector is not one a flight may come to: nothing is drawn). Else `{ waves,
+ * flight }`: `flight` null or `{ pilots: [pilot], forced }` (`forced`: it came of a score to settle, not the chance),
+ * and `waves` a new plan with the flight's pilots on the group they join (its `flight`); the plan passed is unchanged.
+ * A pilot with a score to settle is picked first; among them, or among the cast with none, evenly.
  */
-export function seatPilots(rng, waves, s, { cast, due }) {
-  const out = waves.map((w) => w.map((g) => ({ ...g })));
-  if (s < ELITE_FROM || cast.length === 0) return out;
-  const seated = new Set();
-  const take = (g, p) => {
-    g.pilot = p;
-    g.kit = p.kit;
-    seated.add(p.id);
-  };
-  for (const w of out) {
-    for (const g of [...w]) { // a copy: a seat may pay with a group of this wave
-      if (!g.lead) continue;
-      const roll = rng.next(), at = rng.next(); // both drawn for every lone elite, so a seat shifts no other
-      const fits = cast.filter((p) => p.role === g.role && p.side === g.side && !seated.has(p.id));
-      if (fits.length === 0 || roll >= PILOT_ODDS || seated.size >= MAX_NAMED) continue;
-      const p = fits[Math.floor(at * fits.length)];
-      if (pay(w, p.side, seatTough(p) - toughOf(g.role) * PILOT_HULL.regular, g)) take(g, p); // a lone elite is as tough as a regular
-    }
-  }
-  for (const p of cast) {
-    if (!due.includes(p.id) || seated.has(p.id) || seated.size >= MAX_NAMED) continue;
-    const g = seatGroup(out, p);
-    if (g) take(g, p);
-  }
-  return out;
-}
-
-/**
- * Room for rival `p` in `waves`, as a group of their own (a lone elite, `lead`), from the middle wave out: they fly
- * ahead of the first plain group of their side, in place of plain ships of their side as tough as they are (see pay:
- * one of their own role first), never past their role's WAVE_CAP in a wave. Null with no room.
- */
-function seatGroup(waves, p) {
-  const mid = Math.floor(waves.length / 2);
+export function drawFlight(rng, s, waves, { cast, due, forced: flown }) {
+  if (cast.length === 0) return null;
+  const side = cast[0].side, mid = Math.floor(waves.length / 2);
   const order = waves.map((_, i) => i).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
-  const plain = plainOf(p.side);
-  for (const i of order) {
-    const at = waves[i].findIndex(plain);
-    if (at < 0) continue;
-    const mine = { role: p.role, count: 1, lead: true, side: p.side };
-    const trial = waves[i].map((g) => ({ ...g }));
-    trial.splice(at, 0, mine);
-    if (!pay(trial, p.side, seatTough(p), mine, p.role)) continue;
-    if (trial.reduce((n, g) => n + (g.role === p.role ? g.count : 0), 0) > (WAVE_CAP[p.role] ?? Infinity)) continue;
-    waves[i].splice(0, waves[i].length, ...trial);
-    return mine;
-  }
-  return null;
-}
-
-/**
- * `wave` gives up plain ships of `side` (not `keep`) at least `extra` tough between them (see toughOf): ships of role
- * `prefer` first, then darts (the last of which may pay over by one), then the other roles', as many of a group as fit
- * what is left to pay, each in the wave's order; a group left empty goes. Whether it could pay
- * (nothing to pay always can); it changes nothing when it cannot.
- */
-function pay(wave, side, extra, keep, prefer = null) {
-  let need = extra;
-  if (need <= 1e-9) return true;
-  const plain = plainOf(side), takes = [];
-  const rank = (g) => (g.role === prefer ? 0 : g.role === 'dart' ? 1 : 2);
-  const payers = wave.filter((g) => g !== keep && plain(g)).sort((a, b) => rank(a) - rank(b)); // a stable sort: the wave's order within each
-  for (const g of payers) {
-    if (need <= 1e-9) break;
-    const t = toughOf(g.role);
-    const n = Math.min(g.count, g.role === 'dart' ? Math.ceil(need / t - 1e-9) : Math.floor(need / t + 1e-9));
-    if (n === 0) continue;
-    takes.push([g, n]);
-    need -= n * t;
-  }
-  if (need > 1e-9) return false;
-  for (const [g, n] of takes) g.count -= n;
-  for (let i = wave.length - 1; i >= 0; i--) if (wave[i].count <= 0) wave.splice(i, 1);
-  return true;
+  const w = order.find((i) => waves[i].some(joinable(side)));
+  if (w === undefined) return null;
+  const roll = rng.next(), at = rng.next();
+  const scored = cast.filter((p) => due.includes(p.id));
+  const forced = !flown && s >= ELITE_FROM && scored.length > 0;
+  if (!forced && roll >= flightChance(s)) return { waves, flight: null };
+  const pool = scored.length > 0 ? scored : cast;
+  const pilot = pool[Math.floor(at * pool.length)];
+  const out = waves.map((groups) => groups.map((g) => ({ ...g })));
+  out[w].find(joinable(side)).flight = [pilot];
+  return { waves: out, flight: { pilots: [pilot], forced } };
 }

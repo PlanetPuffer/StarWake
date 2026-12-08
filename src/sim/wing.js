@@ -6,7 +6,10 @@
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
-import { GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, avoidance, leadTarget, pickQuarry, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
+import {
+  ALLY_RANGE, GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, QUARRY_EVERY, avoidance, leadTarget, pickQuarry, pullUp, quarry, sideQuarry,
+  steerToward, targetable, throttleFor,
+} from './ai.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -319,6 +322,48 @@ function turnedThink(w, sim) {
 }
 
 /**
+ * A named rival's mind (the rival flights design, §4: an enemy of the role `rival`, see the world's addRival), every
+ * step: the turned wingman's (see turnedThink), made to serve an enemy. Their quarry is picked as a raider's is (ai.js
+ * pickQuarry: you first, then the nearest ship hostile to their side, a grudge-holder's, a guardian's and a hunter's
+ * by their habit), every QUARRY_EVERY times their reflexes' `repick` and at once when the ship it was is gone; it is
+ * kept as a raider's (`ai.quarry`), so a decoy draws them (ai.js sideQuarry) and their kit fires on it. They fight it
+ * while it shows, else seek where you were last seen (see wingControls). Hurt past their nerve they break off once a
+ * sector (see breaking), flying away from it holding fire.
+ */
+export function rivalThink(e, sim, dt) {
+  const m = e.mind, ai = e.ai, p = sim.player;
+  if (breaking(e, dt)) {
+    m.foe = null;
+    m.doing = 'break';
+    return;
+  }
+  m.think -= dt;
+  if (m.think <= 0 || (ai.quarry && ai.quarry !== p && !ai.quarry.alive)) {
+    m.think = QUARRY_EVERY * e.pilot.fly.repick;
+    ai.quarry = pickQuarry(e, sim);
+  }
+  const foe = sideQuarry(e, sim) ?? (ai.quarry === p && p.alive && !p.unseen ? p : null);
+  if (foe !== m.foe) m.pass = 0;
+  m.foe = foe;
+  m.doing = foe ? 'hunt' : 'seek';
+}
+
+/** A rival breaking off flies for a point this far out from what they fly from (see rivalPoint). */
+const BREAK_OFF = 400;
+
+/**
+ * Where rival `w` with no foe flies, into `out`: breaking off, BREAK_OFF straight out from its quarry (ai.js quarry);
+ * else to it (where you were last seen, or the start with you down), as any enemy does.
+ */
+function rivalPoint(w, sim, out) {
+  const t = quarry(w, sim).position;
+  if (w.mind.doing !== 'break') return out.copy(t);
+  out.copy(w.flight.position).sub(t);
+  if (out.lengthSq() < 1e-6) forwardOf(w.flight.quaternion, out);
+  return out.normalize().multiplyScalar(BREAK_OFF).add(w.flight.position);
+}
+
+/**
  * A wingman's mind in an escort or a defend, every step, in place of its hunting: it holds a close station on its
  * charge (its favourite spot, CONVOY_STATION off the convoy's lead or STATION_POST off the station, see homeOf and
  * spotPoint) and engages only what comes at the charge near it: the fair enemy nearest it within CONVOY_REACH of it
@@ -342,13 +387,13 @@ function guardThink(w, sim) {
   m.linger = Infinity;
 }
 
-/** Squadron mate `w` is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one. */
+/** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one. */
 export const nerveGone = (w) => !w.pilot.broke && w.pilot.habit !== 'stubborn' && w.dmg.hull < w.pilot.fly.breakAt * w.dmg.hullMax;
 
 /**
- * Squadron mate `w` (one with a `pilot`, see squadron.js) is breaking off hurt: below their nerve's `breakAt` of their
- * hull, once a sector (never a stubborn one), they fly back to your wing for PILOT_BREAK holding fire, as a rival
- * breaks off (see ai.js pilotControls). Runs their time down by `dt`.
+ * Named pilot `w` (a squadron mate, see squadron.js, or a rival) is breaking off hurt: below their nerve's `breakAt` of
+ * their hull, once a sector (never a stubborn one), for PILOT_BREAK holding fire, a mate flying back to your wing and a
+ * rival away from their quarry (see rivalThink). Runs their time down by `dt`.
  */
 function breaking(w, dt) {
   const p = w.pilot;
@@ -439,10 +484,11 @@ export function bulk(sim) {
   return _bulk;
 }
 
-/** Steer `w` along `seek` (a unit direction), around what is ahead (the big ships' bulk too) and apart from the wing. */
+/** Steer `w` along `seek` (a unit direction), around what is ahead (the big ships' bulk too) and apart from the wing; a wingmate rival pulled toward their side (see matePull). */
 function steerFor(w, sim, seek) {
   _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid, bulk(sim)), AVOID_WEIGHT);
   keepApart(w, sim, _desired);
+  if (w.role === 'rival' && w.pilot?.habit === 'wingmate') matePull(w, sim, _desired);
   if (_desired.lengthSq() < 1e-12) _desired.copy(seek);
   return steerToward(w.flight, _desired.normalize());
 }
@@ -474,41 +520,58 @@ export function wingControls(w, sim, dt) {
     c = { ...steer, throttle, boost: dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
-    const at = spotPoint(w, sim, _spot);
+    const rival = w.role === 'rival';
+    const at = rival ? rivalPoint(w, sim, _spot) : spotPoint(w, sim, _spot);
     const to = _a.copy(at).sub(f.position), d = to.length();
     if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
-    const want = homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
-    const e = crossing(w, sim, reach);
+    const want = rival ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const e = rival ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > BOOST_FAR && _fwd.angleTo(to) < BOOST_CONE,
       fire: e !== null, aim: e ? _fwd.clone() : null,
     };
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
-  if (w.pilot && w.side === sim.player.side) c = mateControls(w, sim, c);
+  if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
-/** Squadron mate `w`'s controls `c` as they fly them: no fire while breaking off (see breaking); a jinker weaves while chased. */
+/** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. */
 function mateControls(w, sim, c) {
   if (w.pilot.breakT > 0) return { ...c, fire: false, aim: null };
   if (w.pilot.habit !== 'jinker' || !chased(w, sim)) return c;
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
 }
 
-/** A fair enemy sits on `w`'s tail: within JINK_RANGE and inside JINK_CONE of straight behind it (as a jinker rival reads you). */
+/**
+ * A foe sits on `w`'s tail: within JINK_RANGE and inside JINK_CONE of straight behind it. A mate's foes are the fair
+ * enemies; a rival's, you (alive) and your wing.
+ */
 function chased(w, sim) {
   const f = w.flight;
   forwardOf(f.quaternion, _fwd);
-  for (const e of sim.enemies) {
-    if (!fair(e)) continue;
-    _b.copy(e.flight.position).sub(f.position);
+  const behind = (s) => {
+    _b.copy(s.flight.position).sub(f.position);
     const d = _b.length();
-    if (d > 1e-6 && d < JINK_RANGE && -_fwd.dot(_b) >= d * JINK_CONE) return true;
+    return d > 1e-6 && d < JINK_RANGE && -_fwd.dot(_b) >= d * JINK_CONE;
+  };
+  if (w.role === 'rival') return (sim.player.alive && behind(sim.player)) || sim.wing.some((o) => o.alive && behind(o));
+  return sim.enemies.some((e) => fair(e) && behind(e));
+}
+
+/** A wingmate rival pulls toward the nearest live, showing ship of their side within ALLY_RANGE, beyond MATE_GAP, at MATE_PULL: into `out`. */
+const MATE_PULL = 0.6, MATE_GAP = 60;
+function matePull(w, sim, out) {
+  const pos = w.flight.position;
+  let mate = null, near = ALLY_RANGE;
+  for (const e of sim.enemies) {
+    if (e === w || !e.alive || e.hidden || e.side !== w.side) continue;
+    const d = e.flight.position.distanceTo(pos);
+    if (d < near) [mate, near] = [e, d];
   }
-  return false;
+  if (mate && near > MATE_GAP) out.addScaledVector(_b.copy(mate.flight.position).sub(pos).divideScalar(near), MATE_PULL);
 }
 
 /**

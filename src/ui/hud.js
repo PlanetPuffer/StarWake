@@ -935,8 +935,8 @@ export function waveText(ev) {
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
 }
 
-/** A named pilot's nameplate as they warp in (a pilotArrive event): a rival of yours said so, their callsign, name, tier and role. */
-export const pilotArriveText = (ev) => `${ev.rival ? 'RIVAL · ' : ''}${ev.callsign} · ${ev.name.toUpperCase()} · ${ev.tier.toUpperCase()} ${encounterFacts(ev.role).name.toUpperCase()}`;
+/** A named pilot's nameplate as they warp in (a pilotArrive event): a rival of yours said so, their callsign, name, tier and player ship. */
+export const pilotArriveText = (ev) => `${ev.rival ? 'RIVAL · ' : ''}${ev.callsign} · ${ev.name.toUpperCase()} · ${ev.tier.toUpperCase()} ${SHIPS[ev.ship].name.toUpperCase()}`;
 
 /** The kill line as a named pilot falls (a pilotDown event): their callsign and name, and how they went. */
 export const pilotDownText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`;

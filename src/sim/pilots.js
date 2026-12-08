@@ -1,9 +1,10 @@
 // Named pilots (the war design, §2). Each side at war holds a roster of ROSTER_SIZE: a name and a callsign from that
-// side's own pools, a role (one that can carry a kit) and the kit of their tier, four traits that change how they fly
-// and one signature habit, their experience (which gives their tier and grows their traits) and their record. A
-// pilot's kit and tier are never saved: both follow from the pilot's own seed, role and experience, so a pilot who
-// rises a tier is re-kitted from the same seed. Pure data; the campaign (campaign.js) holds the rosters and settles
-// them when a run is banked, the world (world.js) flies a seated pilot by `pilotFlying`.
+// side's own pools, a role (one that can carry a kit: it now chooses only their habit, the rival flights design, §9),
+// four traits that change how they fly and one signature habit, their experience (which gives their tier and grows
+// their traits) and their record. A rival's kit and tier are never saved: both follow from the pilot's own seed and
+// experience, so a pilot who rises a tier is re-kitted from the same seed. Pure data; the campaign (campaign.js) holds
+// the rosters and settles them when a run is banked, the world (world.js) flies a rival by `rivalFlying` and a squadron
+// mate by `pilotFlying`.
 import { createRng, hashSeed } from '../core/rng.js';
 import { KITS, gunsAtTier, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
@@ -16,10 +17,10 @@ export const TIERS = Object.freeze(['rookie', 'regular', 'veteran']);
 export const TIER_XP = Object.freeze({ regular: 4, veteran: 12 });
 export const tierOf = (xp) => (xp >= TIER_XP.veteran ? 'veteran' : xp >= TIER_XP.regular ? 'regular' : 'rookie');
 /**
- * A pilot's hull and shield by tier, times their role's: a rookie below an elite, a regular an elite's (world.js
- * ELITE_HULL), a veteran a bounty ace's (ACE_HULL). What a seat weighs on its wave (see seating.js).
+ * The level a named pilot's kit and upgrades fly at by tier, on either side: a squadron mate's (squadron.js
+ * MATE_LEVEL) and a rival's (see rivalKit, squadron.js rivalToughness).
  */
-export const PILOT_HULL = Object.freeze({ rookie: 1.5, regular: 2, veteran: 4 });
+export const TIER_LEVEL = Object.freeze({ rookie: 1, regular: 3, veteran: 5 });
 
 /** The traits: aim, how close and how long they press, when they break off hurt, how fast they answer a threat. */
 export const TRAIT_IDS = Object.freeze(['accuracy', 'aggression', 'nerve', 'reflexes']);
@@ -55,8 +56,8 @@ export const HABIT_IDS = Object.freeze(Object.keys(HABITS));
 export const habitsFor = (role) => HABIT_IDS.filter((h) => HABITS[h].roles.includes(role));
 
 /**
- * How often each kit role is drawn for a pilot: as the waves hold them (a named pilot is met only when a wave rolls an
- * elite of their role), so the common raiders the most and the shield drone, which never fires a shot, the least.
+ * How often each kit role is drawn for a pilot: as the waves held them when a named pilot was met in a lone elite's
+ * seat, kept so a seed draws the same pilots (a role now chooses only the habits open to them).
  */
 const ROLE_WEIGHTS = Object.freeze([['dart', 3], ['strafer', 3], ['gunboat', 1.5], ['sniper', 1.5], ['frigate', 1.5], ['minelayer', 1], ['rammer', 1], ['shielder', 0.5]]);
 
@@ -117,16 +118,17 @@ export const NAMES = Object.freeze({
 export const fullName = (p) => `${p.given} ${p.family}`;
 
 /**
- * A pilot's kit at `tier`, from their own seed: a rookie's is an elite's without its module (a base kit), a regular's
- * an elite's (kits.js planKit), a veteran's an ace's, each with the new guns its tier opens (kits.js gunsAtTier). Drawn
- * afresh at each tier, so it rises with them.
+ * A rival's kit at `tier` from their `seed` (the rival flights design, §4): a squadron mate's rule (squadron.js mateKit)
+ * from the rival pool (kits.js RIVAL_KIT: no lance or penetrator), at the tier's TIER_LEVEL, with the new guns the tier
+ * opens (kits.js gunsAtTier); a rookie's has no module, as a rookie mate's has none. On a fork of its own, drawn afresh
+ * at each tier, so it rises with them.
  */
-export function kitFor(seed, role, tier) {
-  const kit = planKit(createRng(seed).fork(`kit ${tier}`), role, tier === 'veteran', gunsAtTier(tier));
-  return tier === 'rookie' ? { ...kit, module: null } : kit;
+export function rivalKit(seed, tier) {
+  const kit = planKit(createRng(seed).fork(`rival kit ${tier}`), 'rival', false, gunsAtTier(tier));
+  return { ...kit, level: TIER_LEVEL[tier], module: tier === 'rookie' ? null : kit.module };
 }
-/** A pilot's kit now: their tier's (see kitFor). */
-export const kitOf = (p) => kitFor(p.seed, p.role, tierOf(p.xp));
+/** A rival's kit now: their tier's (see rivalKit). */
+export const kitOf = (p) => rivalKit(p.seed, tierOf(p.xp));
 
 const pickWeighted = (rng, weights) => {
   let x = rng.next() * weights.reduce((n, [, w]) => n + w, 0);
@@ -235,6 +237,24 @@ export function pilotFlying({ accuracy, aggression, nerve, reflexes }) {
     press: 1 + 0.6 * (1 - aggression),
     breakAt: 0.5 * (1 - nerve),
     react: 1 + 2 * (1 - reflexes), repick: 1 + (1 - reflexes), lock: 1 + 0.4 * (1 - reflexes),
+  };
+}
+
+/**
+ * How a rival of `traits` flies (the rival flights design, §4), on pilotFlying's multipliers but on a map of its own: a
+ * trait of 0.5 flies as a plain elite does (every multiplier 1, never breaking off), above it better and below it worse,
+ * by RIVAL_MAP's slope per trait from 0.5. A rival's `lead` is at most 1 (a plain elite's full lead), less below 0.5;
+ * their nerve breaks them off hurt only below 0.5 (`breakAt` up to half of RIVAL_MAP.breakAt at a nerve of 0). Your
+ * mates fly pilotFlying, untouched (for a mate a trait of 1 is a perfect shot, a different scale).
+ */
+export const RIVAL_MAP = Object.freeze({ spread: 1.6, lead: 0.8, press: 0.6, breakAt: 1, react: 1.2, repick: 0.6, lock: 0.4 });
+export function rivalFlying({ accuracy, aggression, nerve, reflexes }) {
+  const m = RIVAL_MAP, a = accuracy - 0.5, g = aggression - 0.5, r = reflexes - 0.5;
+  return {
+    spread: 1 - m.spread * a, lead: 1 + m.lead * Math.min(0, a),
+    press: 1 - m.press * g,
+    breakAt: m.breakAt * Math.max(0, 0.5 - nerve),
+    react: 1 - m.react * r, repick: 1 - m.repick * r, lock: 1 - m.lock * r,
   };
 }
 
