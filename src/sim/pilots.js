@@ -1,9 +1,10 @@
 // Named pilots (the war design, §2). Each side at war holds a roster of ROSTER_SIZE: a name and a callsign from that
-// side's own pools, a role (one that can carry a kit) and the kit of their tier, four traits that change how they fly
-// and one signature habit, their experience (which gives their tier and grows their traits) and their record. A
-// pilot's kit and tier are never saved: both follow from the pilot's own seed, role and experience, so a pilot who
-// rises a tier is re-kitted from the same seed. Pure data; the campaign (campaign.js) holds the rosters and settles
-// them when a run is banked, the world (world.js) flies a seated pilot by `pilotFlying`.
+// side's own pools, a role (one that can carry a kit: it now chooses only their habit, the rival flights design, §9),
+// four traits that change how they fly and one signature habit, their experience (which gives their tier and grows
+// their traits) and their record. A rival's kit and tier are never saved: both follow from the pilot's own seed and
+// experience, so a pilot who rises a tier is re-kitted from the same seed. Pure data; the campaign (campaign.js) holds
+// the rosters and settles them when a run is banked, the world (world.js) flies a rival by `rivalFlying` and a squadron
+// mate by `pilotFlying`.
 import { createRng, hashSeed } from '../core/rng.js';
 import { KITS, gunsAtTier, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
@@ -16,10 +17,10 @@ export const TIERS = Object.freeze(['rookie', 'regular', 'veteran']);
 export const TIER_XP = Object.freeze({ regular: 4, veteran: 12 });
 export const tierOf = (xp) => (xp >= TIER_XP.veteran ? 'veteran' : xp >= TIER_XP.regular ? 'regular' : 'rookie');
 /**
- * A pilot's hull and shield by tier, times their role's: a rookie below an elite, a regular an elite's (world.js
- * ELITE_HULL), a veteran a bounty ace's (ACE_HULL). What a seat weighs on its wave (see seating.js).
+ * The level a named pilot's kit and upgrades fly at by tier, on either side: a squadron mate's (squadron.js
+ * MATE_LEVEL) and a rival's (see rivalKit, squadron.js rivalToughness).
  */
-export const PILOT_HULL = Object.freeze({ rookie: 1.5, regular: 2, veteran: 4 });
+export const TIER_LEVEL = Object.freeze({ rookie: 1, regular: 3, veteran: 5 });
 
 /** The traits: aim, how close and how long they press, when they break off hurt, how fast they answer a threat. */
 export const TRAIT_IDS = Object.freeze(['accuracy', 'aggression', 'nerve', 'reflexes']);
@@ -55,8 +56,8 @@ export const HABIT_IDS = Object.freeze(Object.keys(HABITS));
 export const habitsFor = (role) => HABIT_IDS.filter((h) => HABITS[h].roles.includes(role));
 
 /**
- * How often each kit role is drawn for a pilot: as the waves hold them (a named pilot is met only when a wave rolls an
- * elite of their role), so the common raiders the most and the shield drone, which never fires a shot, the least.
+ * How often each kit role is drawn for a pilot: as the waves held them when a named pilot was met in a lone elite's
+ * seat, kept so a seed draws the same pilots (a role now chooses only the habits open to them).
  */
 const ROLE_WEIGHTS = Object.freeze([['dart', 3], ['strafer', 3], ['gunboat', 1.5], ['sniper', 1.5], ['frigate', 1.5], ['minelayer', 1], ['rammer', 1], ['shielder', 0.5]]);
 
@@ -117,16 +118,17 @@ export const NAMES = Object.freeze({
 export const fullName = (p) => `${p.given} ${p.family}`;
 
 /**
- * A pilot's kit at `tier`, from their own seed: a rookie's is an elite's without its module (a base kit), a regular's
- * an elite's (kits.js planKit), a veteran's an ace's, each with the new guns its tier opens (kits.js gunsAtTier). Drawn
- * afresh at each tier, so it rises with them.
+ * A rival's kit at `tier` from their `seed` (the rival flights design, §4): a squadron mate's rule (squadron.js mateKit)
+ * from the rival pool (kits.js RIVAL_KIT: no lance or penetrator), at the tier's TIER_LEVEL, with the new guns the tier
+ * opens (kits.js gunsAtTier); a rookie's has no module, as a rookie mate's has none. On a fork of its own, drawn afresh
+ * at each tier, so it rises with them.
  */
-export function kitFor(seed, role, tier) {
-  const kit = planKit(createRng(seed).fork(`kit ${tier}`), role, tier === 'veteran', gunsAtTier(tier));
-  return tier === 'rookie' ? { ...kit, module: null } : kit;
+export function rivalKit(seed, tier) {
+  const kit = planKit(createRng(seed).fork(`rival kit ${tier}`), 'rival', false, gunsAtTier(tier));
+  return { ...kit, level: TIER_LEVEL[tier], module: tier === 'rookie' ? null : kit.module };
 }
-/** A pilot's kit now: their tier's (see kitFor). */
-export const kitOf = (p) => kitFor(p.seed, p.role, tierOf(p.xp));
+/** A rival's kit now: their tier's (see rivalKit). */
+export const kitOf = (p) => rivalKit(p.seed, tierOf(p.xp));
 
 const pickWeighted = (rng, weights) => {
   let x = rng.next() * weights.reduce((n, [, w]) => n + w, 0);
@@ -238,14 +240,39 @@ export function pilotFlying({ accuracy, aggression, nerve, reflexes }) {
   };
 }
 
+/**
+ * How a rival of `traits` flies (the rival flights design, §4), on pilotFlying's multipliers but on a map of its own: a
+ * trait of 0.5 flies as a plain elite does (every multiplier 1, never breaking off), above it better and below it worse,
+ * by RIVAL_MAP's slope per trait from 0.5. A rival's `lead` is at most 1 (a plain elite's full lead), less below 0.5;
+ * their nerve breaks them off hurt only below 0.5 (`breakAt` up to half of RIVAL_MAP.breakAt at a nerve of 0). Your
+ * mates fly pilotFlying, untouched (for a mate a trait of 1 is a perfect shot, a different scale).
+ */
+export const RIVAL_MAP = Object.freeze({ spread: 1.6, lead: 0.8, press: 0.6, breakAt: 1, react: 1.2, repick: 0.6, lock: 0.4 });
+export function rivalFlying({ accuracy, aggression, nerve, reflexes }) {
+  const m = RIVAL_MAP, a = accuracy - 0.5, g = aggression - 0.5, r = reflexes - 0.5;
+  return {
+    spread: 1 - m.spread * a, lead: 1 + m.lead * Math.min(0, a),
+    press: 1 - m.press * g,
+    breakAt: m.breakAt * Math.max(0, 0.5 - nerve),
+    react: 1 - m.react * r, repick: 1 - m.repick * r, lock: 1 - m.lock * r,
+  };
+}
+
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isU32 = (n) => Number.isInteger(n) && n >= 0 && n < 2 ** 32;
 const whole = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
 /** The longest a saved given name, family name or callsign may be. */
 export const NAME_MAX = 40;
 const named = (s) => typeof s === 'string' && s.length > 0 && s.length <= NAME_MAX;
+/** A downed pilot who lives is out this many runs recovering (drawn evenly), then returns in a new ship (see settlePilots)… */
+export const RECOVERY = Object.freeze([1, 3]);
+/**
+ * …but a rival you shot down, this many (the rival flights design, §5: the owner's of 2026-12-08, a rival shot down
+ * counts for more in the war, with campaign.js MOVES.rivalDowned). Measured in tests/warpace.test.js.
+ */
+export const RIVAL_RECOVERY = Object.freeze([5, 7]);
 /** The most runs a downed pilot is out recovering (see campaign.js). */
-export const RECOVERY_MAX = 3;
+export const RECOVERY_MAX = Math.max(RECOVERY[1], RIVAL_RECOVERY[1]);
 
 /**
  * A saved pilot of `side`, repaired field by field, or null with no id, no name or callsign, or no kit role: its seed
@@ -301,16 +328,16 @@ export const KILL_XP = 1;
 export const YOU_XP = 2;
 /**
  * A downed pilot lives on these odds by how their ship was lost (one that burns, or one that breaks up at once), and
- * SURVIVE_NERVE more at a nerve of 1. A survivor is out RECOVERY runs (drawn evenly), then returns in a new ship.
+ * SURVIVE_NERVE more at a nerve of 1. A survivor is out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down).
  */
 export const SURVIVE = Object.freeze({ burned: 0.6, brokeUp: 0.25 });
 export const SURVIVE_NERVE = 0.35;
-export const RECOVERY = Object.freeze([1, RECOVERY_MAX]);
 /**
  * Your side's pilots fight elsewhere on the front: each one flying is downed with these odds a banked run. The rival's
- * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH).
+ * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH
+ * and campaign.js MOVES.rivalDowned; 0.1 before the rival flights, and again 0.11 with them).
  */
-export const RECKONING = 0.1;
+export const RECKONING = 0.11;
 
 /**
  * What a run has met (`{ [id]: { downed, killedYou, kills } }`, see settlePilots) with a sector's or leg's log `log`
@@ -362,11 +389,11 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       if (p.out > 0) p.out--;
       else flew.add(p.id);
     }
-    const lose = (p, how) => {
+    const lose = (p, how, byYou = false) => {
       p.record.downed++;
       const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you
       if (lives(rng, how, traitsOf(p), u.seat)) {
-        p.out = Math.max(1, rng.int(...RECOVERY) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
+        p.out = Math.max(1, rng.int(...(s === rival && byYou ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;
       }
@@ -384,7 +411,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         p.record.you.kills += m.killedYou ? 1 : 0;
         p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0);
         if (m.downed?.by === 'you') p.record.you.downed++;
-        if (m.downed) lose(p, m.downed.how);
+        if (m.downed) lose(p, m.downed.how, m.downed.by === 'you');
         else p.xp += MET_XP;
       } else if (s === side && flew.has(p.id) && !mate && rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
     }

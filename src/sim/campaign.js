@@ -27,7 +27,14 @@ export const LINE_END = 100;
  * - `rivalCleared`: a sector of the rival's space cleared;
  * - `borderCleared`: a border cleared, the rival's space shared with the rogues, so half of it;
  * - `frontLost`: your space (a squadron's defence) entered and not cleared: you died there, or left it;
- * - `fleetWon`, `fleetLost`: a fleet battle won or lost (the fleet battles design, §6), the largest steps of all.
+ * - `fleetWon`, `fleetLost`: a fleet battle won or lost (the fleet battles design, §6), the largest steps of all;
+ * - `rivalDowned`: a named rival you shot down (the rival flights design, §8: the owner's of 2026-12-08, a rival shot
+ *   down counts for more in the war), banked from what the run met rather than sector by sector (see bankWar). Rivals
+ *   are rare since the flights (seating.js), so this is what speeds a war for a pilot who wins their duels and does
+ *   nothing for one who does not. At 6 (the owner's of 2026-12-08: half a fleet battle won), with a rival you shoot down
+ *   out longer (pilots.js RIVAL_RECOVERY, 5 to 7 runs), PILOT_PUSH 2.5 and RECKONING 0.11 (from 3 and 0.1), ordinary
+ *   play resolves a campaign in a mean of 9.77 runs (median 9), weak play loses 19 of 30, and a roster with everything
+ *   bought takes 6.43 on the mean, 4 at least (tests/warpace.test.js; 12.16 runs on the mean with flights and neither).
  * The rest are not on the route yet, so they are 0 until their sectors land (the war design, §1), when the campaign's
  * length is tuned again: a raid on the rival's capital (the capital ships project) and a sector left through a warp
  * hole. With the battles at ±12 a campaign keeps its length: ordinary play resolves one in a mean of 9.72 runs, median
@@ -41,7 +48,10 @@ export const LINE_END = 100;
 export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
   capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
+  rivalDowned: 6,
 });
+/** The rivals of `met` (a run's, see pilots.js settlePilots) you shot down: the `rivalDowned` a run banks. */
+const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you').length;
 
 /** A run is worth its whole push from this many sectors entered; a shorter one its share of it (see runWeight). */
 export const FULL_RUN = 4;
@@ -198,16 +208,17 @@ export function nextCampaign(campaign, history) {
 
 /**
  * The rival pilots a run for `side` may meet, as they stand at launch (fixed into the run, see run.js createRun): the
- * other side's pilots not recovering, each `{ id, side, given, family, callsign, role, habit, tier, traits, kit,
- * rival }` with their traits and kit now, `rival` when they have a history with you (pilots.js hasHistory: they downed
- * you, you them, or they flew on your wing before you switched sides).
+ * other side's pilots not recovering, each `{ id, seed, side, given, family, callsign, habit, tier, traits, kit, rival }`
+ * with their traits and kit now (pilots.js rivalKit), their `seed` choosing their player ship and look (see the
+ * world's addRival), `rival` when they have a history with you (pilots.js hasHistory: they downed you, you them, or
+ * they flew on your wing before you switched sides).
  * None for a side not at war.
  */
 export function castFor(campaign, side) {
   const i = campaign.sides.indexOf(side);
   if (i < 0) return [];
   return campaign.rosters[campaign.sides[1 - i]].filter((p) => p.out === 0).map((p) => ({
-    id: p.id, side: p.side, given: p.given, family: p.family, callsign: p.callsign, role: p.role, habit: p.habit,
+    id: p.id, seed: p.seed, side: p.side, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit,
     tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: hasHistory(p),
   }));
 }
@@ -216,10 +227,10 @@ export function castFor(campaign, side) {
 export const TIER_PUSH = Object.freeze({ rookie: 0.5, regular: 1, veteran: 1.5 });
 /**
  * …steps of the line a banked run, wherever it stands (the resistance near either end is the line's own, see
- * moveLine). Measured in the pace model (tests/warpace.test.js): with RECKONING and PILOT_ODDS it holds a campaign at
- * six to ten runs at ordinary play and loses it at weak play.
+ * moveLine). Measured in the pace model (tests/warpace.test.js): with RECKONING and MOVES.rivalDowned (see MOVES) it
+ * holds a campaign at six to ten runs at ordinary play and loses it at weak play; 3 before the rival flights.
  */
-export const PILOT_PUSH = 3;
+export const PILOT_PUSH = 2.5;
 
 /**
  * The pilots' push in `campaign` for a run flown for `side`: two reasons, `ourPilots` (`side`'s active pilots pushing
@@ -348,7 +359,7 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS) {
     ...was, rosters: settled.rosters, made: settled.made, dead: [...was.dead, ...settled.dead].slice(-DEAD_MAX),
     squadron: Object.fromEntries(was.sides.map((s) => [s, mergePick(was.squadron?.[s], settled.rosters[s])])), // the dead leave it
   };
-  const shift = shiftOf(from, tally, run.sector, pilotReasons(c, run.side));
+  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met) }, run.sector, pilotReasons(c, run.side));
   const ours = run.side === c.sides[0];
   const view = (n) => (ours ? n : -n || 0);
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);

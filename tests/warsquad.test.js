@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SQUAD_MAX, bankWar, defaultPick, mergeWar, mergeWarLine, newWar, nextCampaign, toggleMate } from '../src/sim/campaign.js';
-import { KILL_XP, MET_XP, PILOT_HULL, RUN_XP, TIER_XP, settlePilots, tierOf, traitsOf } from '../src/sim/pilots.js';
+import { KILL_XP, MET_XP, RUN_XP, TIER_XP, settlePilots, tierOf, traitsOf } from '../src/sim/pilots.js';
 import { MATE_HULL, MATE_LEVEL, flownTier, flyingMates, mateKit, mateShip, squadronFor } from '../src/sim/squadron.js';
 import { ELITE_WING_HULL } from '../src/sim/wing.js';
 import { SHIP_IDS } from '../src/sim/progress.js';
@@ -113,7 +113,7 @@ test("a mate's ship is one of the six player ships, their kit a wingman's at the
   }
   assert.deepEqual([...seen].sort(), [...SHIP_IDS].sort());
   assert.ok(MATE_LEVEL.rookie < MATE_LEVEL.regular && MATE_LEVEL.regular < MATE_LEVEL.veteran);
-  for (const tier of ['rookie', 'regular', 'veteran']) assert.equal(MATE_HULL[tier], (ELITE_WING_HULL * PILOT_HULL[tier]) / PILOT_HULL.regular);
+  for (const tier of ['rookie', 'regular', 'veteran']) assert.equal(MATE_HULL[tier], ELITE_WING_HULL * { rookie: 0.75, regular: 1, veteran: 2 }[tier]);
 });
 
 test("a sector with a wing flies the sector's count: the mates first, as many as its places (an escort's first two); a solo sector none", () => {

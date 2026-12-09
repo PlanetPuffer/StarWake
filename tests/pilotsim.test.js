@@ -1,56 +1,43 @@
-// Named pilots in the sim (the war design, §2): a seated pilot warps in as an elite at their tier's toughness with
-// their own kit, says so by name, flies by their traits, and the sim logs what became of them and whom they downed.
+// Named rivals in the sim (the rival flights design, §3 and §4): a sector's flight of one warps in at the head of the
+// group it joins, an enemy of the role `rival` in their player ship, kit and toughness, says so by name, and the sim
+// logs what became of them and whom they downed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ACE_HULL, BREAKUP_SHARE, ELITE_HULL, EVENT_TYPES, createSim } from '../src/sim/world.js';
+import { BREAKUP_SHARE, EVENT_TYPES, FLIGHT_AHEAD, MAX_ENEMIES, createSim } from '../src/sim/world.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
-import { PILOT_HULL, kitFor, pilotFlying } from '../src/sim/pilots.js';
+import { rivalFlying } from '../src/sim/pilots.js';
+import { mateShip, rivalToughness } from '../src/sim/squadron.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { fieldRoom } from '../src/sim/sectormix.js';
 import { DT, controls } from './simkit.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
-const cast = castFor(newWar(4).campaign, 'compact');
-const sector = (pilots) => ({ number: 7, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: RIVAL, pilots });
+const cast = castFor(newWar(4).campaign, 'compact').map((p) => ({ ...p, rival: true }));
+/** Sector 5 against the Hegemony, the cast all due: its forced flight comes (see seating.js). */
+const sector = (pilots) => ({ number: 5, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: RIVAL, pilots });
+const due = (c = cast) => ({ cast: c, due: c.map((p) => p.id), forced: false });
 
-/** A sim whose first wave holds a named pilot, the same seed's sim without the cast, and the pilot's group. */
-function pilotSim() {
-  for (let seed = 1; seed < 800; seed++) {
-    const sim = createSim({ seed, environment: 'belt', sector: sector({ cast, due: [] }) });
-    const g = sim.waves[0][0];
-    if (!g?.pilot) continue; // first to spawn, so it never waits on room
-    sim.invincible = true;
-    const plain = createSim({ seed, environment: 'belt', sector: sector(null) });
-    plain.invincible = true;
-    return { sim, plain, g };
-  }
-  throw new Error('no seed');
-}
-
-/** Step `sim` until its first wave's pilot has spawned (`steps` steps, if given); the events on the way. */
-function toLead(sim, steps = Infinity) {
+/** A sim with its flight, invincible, stepped (the waves before the flight's skipped) until its rival has landed; the events on the way. */
+function landed(seed = 3, pilots = due()) {
+  const sim = createSim({ seed, environment: 'belt', sector: sector(pilots) });
+  sim.invincible = true;
+  const at = sim.waves.findIndex((w) => w.some((g) => g.flight));
   const events = [];
-  for (let i = 0; i < 40 / DT && i < steps && !sim.enemies.some((e) => e.alive && e.pilot); i++) {
+  let e = null;
+  for (let i = 0; i < 90 / DT && !(e && e.arrival <= 0); i++) {
+    if (sim.phase === 'wave' && sim.waveIndex < at) sim.skipWave();
     sim.step(DT, controls(sim));
     events.push(...sim.drainEvents());
+    e ??= sim.enemies.find((x) => x.role === 'rival') ?? null;
   }
-  return events;
-}
-
-/** The pilot of `sim`'s first wave, spawned and through their warp-in, so a shot can land. */
-function landed(sim) {
-  toLead(sim);
-  const e = sim.enemies.find((x) => x.alive && x.pilot);
-  for (let i = 0; i < 10 / DT && e.arrival > 0; i++) {
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-  }
-  return e;
+  assert.ok(e, 'no rival flew');
+  return { sim, e, events, pilot: sim.flight.pilots[0] };
 }
 
 /** A bolt of `damage` from `owner` (fired by ship `source`) landing on `ship` in a step or two. */
 function shoot(sim, ship, damage, owner, source = -1) {
-  const at = ship.flight.position;
-  const from = at.clone().add(new Vector3(0, ship.radius + 4, 0));
+  const from = ship.flight.position.clone().add(new Vector3(0, ship.radius + 4, 0));
   sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage, owner, life: 1, radius: 0.6, source });
 }
 const settle = (sim, events, until) => {
@@ -60,159 +47,120 @@ const settle = (sim, events, until) => {
   }
 };
 
-test('a named pilot warps in as an elite at their tier, with their kit and flying, and says so by name', () => {
+test('a rival warps in at the head of their group, in their player ship, kit and toughness, flying their own map, and says so by name', () => {
   assert.ok(EVENT_TYPES.includes('pilotArrive') && EVENT_TYPES.includes('pilotDown'));
-  const { sim, plain, g } = pilotSim();
-  const events = toLead(sim);
-  toLead(plain, Math.round(sim.time / DT));
-  const e = sim.enemies.find((x) => x.alive && x.pilot);
-  assert.ok(e, 'no pilot flew');
-  const elite = plain.enemies.find((x) => x.alive && x.elite && x.role === e.role);
-  assert.ok(Math.abs(e.dmg.hullMax / elite.dmg.hullMax - PILOT_HULL[g.pilot.tier] / ELITE_HULL) < 1e-9, 'the tier\'s hull');
-  assert.deepEqual(e.kit.plan, g.pilot.kit);
-  assert.deepEqual(e.pilot.fly, pilotFlying(g.pilot.traits));
+  const { sim, e, events, pilot } = landed();
+  assert.equal(e.side, 'hegemony');
+  assert.equal(e.shipId, mateShip(pilot));
+  assert.deepEqual(e.kit.plan, pilot.kit);
+  const t = rivalToughness(e.shipId, pilot.kit, pilot.tier, TUNING_DEFAULTS);
+  assert.ok(Math.abs(e.dmg.hullMax - t.hull) < 1e-9 && Math.abs(e.dmg.shieldMax - t.shield) < 1e-9, 'never the enemy hull curve');
+  assert.deepEqual(e.pilot.fly, rivalFlying(pilot.traits));
   const arrive = events.filter((ev) => ev.type === 'pilotArrive');
   assert.equal(arrive.length, 1);
-  assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, role: g.pilot.role, tier: g.pilot.tier, name: `${g.pilot.given} ${g.pilot.family}`, callsign: g.pilot.callsign, rival: g.pilot.rival });
-  assert.equal(events.filter((ev) => ev.type === 'eliteArrive').length, 0, 'announced as a plain elite too');
-  assert.deepEqual(sim.pilotLog[g.pilot.id], { downed: null, killedYou: false, kills: 0 });
+  assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, ship: e.shipId, tier: pilot.tier, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, rival: true });
+  assert.deepEqual(sim.pilotLog[pilot.id], { downed: null, killedYou: false, kills: 0 });
+  const group = sim.enemies.filter((x) => x.wave === e.wave && x !== e && x.side === 'hegemony');
+  assert.ok(group.length > 0, 'it came with its group');
 });
 
-test('the tiers in budget: a rookie below an elite, a regular an elite, a veteran an ace', () => {
-  assert.ok(PILOT_HULL.rookie > 1 && PILOT_HULL.rookie < ELITE_HULL);
-  assert.equal(PILOT_HULL.regular, ELITE_HULL);
-  assert.equal(PILOT_HULL.veteran, ACE_HULL);
-  assert.ok(BREAKUP_SHARE > 0 && BREAKUP_SHARE < 1);
+test('a rival arrives FLIGHT_AHEAD ahead of the first ship of their group, as it spawns', () => {
+  const sim = createSim({ seed: 3, environment: 'belt', sector: sector(due()) });
+  sim.invincible = true;
+  const at = sim.waves.findIndex((w) => w.some((g) => g.flight));
+  let e = null, lead = null;
+  for (let i = 0; i < 90 / DT && !e; i++) {
+    if (sim.phase === 'wave' && sim.waveIndex < at) sim.skipWave();
+    const before = new Set(sim.enemies.map((x) => x.id));
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    e = sim.enemies.find((x) => x.role === 'rival') ?? null;
+    if (e) lead = sim.enemies.find((x) => !before.has(x.id) && x !== e);
+  }
+  assert.ok(e && lead, 'no rival flew');
+  assert.ok(Math.abs(e.flight.position.distanceTo(lead.flight.position) - FLIGHT_AHEAD) < 5, 'at its head');
 });
 
-test('a pilot you down is logged as downed by you, how by the blow: one big hit breaks them up', () => {
-  const { sim, g } = pilotSim();
-  const e = landed(sim);
+test('the wave around a rival keeps every ship, and the field has a place for them', () => {
+  const { pilots, ...plain } = sector(null);
+  for (const seed of [3, 4, 5]) {
+    const sim = createSim({ seed, environment: 'belt', sector: sector(due()) });
+    const old = createSim({ seed, environment: 'belt', sector: plain });
+    const strip = (waves) => waves.map((w) => w.map(({ flight, ...g }) => g));
+    assert.deepEqual(strip(sim.waves), old.waves, 'no group gives up a ship');
+    assert.equal(sim.waves.flat().filter((g) => g.flight).length, 1);
+    assert.equal(sim.fieldMax, MAX_ENEMIES + fieldRoom(RIVAL, null, 0) + 1);
+    assert.equal(old.fieldMax, MAX_ENEMIES + fieldRoom(RIVAL, null, 0));
+  }
+});
+
+test('without a cast the sim is as it was: no flight, no log', () => {
+  const { pilots, ...before } = sector(null);
+  const old = createSim({ seed: 3, environment: 'belt', sector: before });
+  const none = createSim({ seed: 3, environment: 'belt', sector: sector({ cast: [], due: [], forced: false }) });
+  assert.deepEqual(none.waves, old.waves);
+  assert.equal(none.flight, null);
+  assert.deepEqual(none.pilotLog, {});
+});
+
+test('a rival you down is logged as downed by you, how by the blow: one big hit breaks them up', () => {
+  const { sim, e, pilot } = landed();
   const events = [];
   shoot(sim, e, 1e6, 'player');
   settle(sim, events, () => !e.alive);
   assert.equal(e.alive, false, 'the shot missed');
-  assert.deepEqual(sim.pilotLog[g.pilot.id].downed, { how: 'brokeUp', by: 'you' });
-  const down = events.find((ev) => ev.type === 'pilotDown');
-  assert.deepEqual(down, { type: 'pilotDown', id: e.id, name: `${g.pilot.given} ${g.pilot.family}`, callsign: g.pilot.callsign, how: 'brokeUp', by: 'you' });
+  assert.deepEqual(sim.pilotLog[pilot.id].downed, { how: 'brokeUp', by: 'you' });
+  assert.deepEqual(events.find((ev) => ev.type === 'pilotDown'), { type: 'pilotDown', id: e.id, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, how: 'brokeUp', by: 'you' });
+  assert.ok(BREAKUP_SHARE > 0 && BREAKUP_SHARE < 1);
 });
 
-test('worn down by small hits from anyone else, a pilot burns', () => {
-  const { sim, g } = pilotSim();
-  const e = landed(sim);
-  const events = [];
+test('worn down by small hits from anyone else, a rival burns', () => {
+  const { sim, e, pilot } = landed();
   e.dmg.shield = 0;
-  e.dmg.hull = e.dmg.hullMax * 0.05; // most of the way down already
+  e.dmg.hull = e.dmg.hullMax * 0.05;
   shoot(sim, e, e.dmg.hullMax * 0.1, 'wing');
-  settle(sim, events, () => !e.alive);
+  settle(sim, [], () => !e.alive);
   assert.equal(e.alive, false, 'the shot missed');
-  assert.deepEqual(sim.pilotLog[g.pilot.id].downed, { how: 'burned', by: 'other' });
+  assert.deepEqual(sim.pilotLog[pilot.id].downed, { how: 'burned', by: 'other' });
 });
 
-test("a pilot's kill of you is logged and named in your downing", () => {
-  const { sim, g } = pilotSim();
-  const e = landed(sim);
+test("a rival's kill of you is logged and named in your downing", () => {
+  const { sim, e, pilot } = landed();
   sim.invincible = false;
   const events = [];
   shoot(sim, sim.player, 1e6, 'enemy', e.id);
   settle(sim, events, () => !sim.player.alive);
   assert.equal(sim.player.alive, false, 'the shot missed');
-  assert.equal(sim.pilotLog[g.pilot.id].killedYou, true);
-  assert.equal(sim.pilotLog[g.pilot.id].kills, 0, 'a kill of you counts once, as killedYou');
-  assert.equal(events.find((ev) => ev.type === 'playerDestroyed').by, g.pilot.callsign);
+  assert.equal(sim.pilotLog[pilot.id].killedYou, true);
+  assert.equal(events.find((ev) => ev.type === 'playerDestroyed').by, pilot.callsign);
 });
 
-test('without a cast, the sim is as it was: no pilot, no log', () => {
-  const { sim, plain } = pilotSim();
-  toLead(sim);
-  toLead(plain, Math.round(sim.time / DT));
-  assert.ok(plain.enemies.every((e) => !e.pilot));
-  assert.deepEqual(plain.pilotLog, {});
-  const { seed } = sim;
-  const { pilots, ...before } = sector(null); // a sector from before the pilots, and one with nobody to meet
-  const old = createSim({ seed, environment: 'belt', sector: before }), none = createSim({ seed, environment: 'belt', sector: sector({ cast: [], due: [] }) });
-  assert.deepEqual(none.waves, old.waves, 'an empty cast seats nobody and takes nothing');
-  assert.deepEqual(createSim({ seed, environment: 'belt', sector: sector(null) }).waves, old.waves);
-});
-
-// ---- Their traits and habit in the world's hands: their kit, their grudge ----
-
-const SHARP = Object.freeze({ accuracy: 1, aggression: 1, nerve: 1, reflexes: 1 });
-/** The cast's gunboat (seeker and flares) with `traits` and `habit`: the only pilot, so they take the first lone gunboat. */
-const gunboat = (traits, habit) => [{ ...cast.find((p) => p.role === 'gunboat'), traits, habit }];
-
-/** A sim whose first wave opens with the one pilot of `pilots`, landed (through their warp-in), and the pilot's ship. */
-function seated(pilots) {
-  for (let seed = 1; seed < 3000; seed++) {
-    const sim = createSim({ seed, environment: 'belt', sector: sector({ cast: pilots, due: [] }) });
-    if (!sim.waves[0][0]?.pilot) continue;
-    sim.invincible = true;
-    return { sim, e: landed(sim) };
-  }
-  throw new Error('no seed');
-}
-
-test('a named rammer that detonates on you is downed by it, broken up: it did not meet you and live', () => {
-  const p = cast[0];
-  const { sim, e } = seated([{ ...p, role: 'rammer', habit: 'stubborn', kit: kitFor(1, 'rammer', p.tier) }]);
-  for (let i = 0; i < 5 / DT && e.alive; i++) {
-    sim.player.flight.position.copy(e.flight.position).add(new Vector3(0, 3, 0));
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-  }
-  assert.equal(e.alive, false, 'it never went off');
-  assert.deepEqual(sim.pilotLog[p.id].downed, { how: 'brokeUp', by: 'other' });
-});
-
-/** Hold the player `ahead` in front of `e`'s nose for `seconds`, so its kit has them in sight. */
-function inSight(sim, e, seconds, ahead = 200) {
-  const fwd = new Vector3();
-  for (let i = 0; i < seconds / DT; i++) {
-    fwd.set(0, 0, -1).applyQuaternion(e.flight.quaternion);
-    sim.player.flight.position.copy(e.flight.position).addScaledVector(fwd, ahead);
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-  }
-}
-
-test('reflexes: a slow pilot locks their seeker 1.4 times slower than a sharp one', () => {
-  const sharp = seated(gunboat(SHARP, 'stubborn')).e, slow = seated(gunboat({ ...SHARP, reflexes: 0 }, 'stubborn')).e;
-  const lock = (e) => e.kit.secondaries.find((s) => s.id === 'seeker').stats.lockTime;
-  assert.ok(Math.abs(lock(slow) / lock(sharp) - 1.4) < 1e-9);
-});
-
-test('a pilot remembers who hurt them last', () => {
-  const { sim, e } = seated(gunboat(SHARP, 'grudge'));
+test('a rival remembers who hurt them last, and when; the sim who last hurt a ship of their side', () => {
+  const { sim, e } = landed();
   assert.equal(e.pilot.hurtBy, -1);
   shoot(sim, e, 1, 'player', sim.player.id);
   settle(sim, [], () => e.pilot.hurtBy >= 0);
   assert.equal(e.pilot.hurtBy, sim.player.id);
-});
-
-test("the sim remembers who last shot you, and who last hurt a ship of each side (a guardian's charge)", () => {
-  const { sim } = pilotSim();
-  const e = landed(sim);
-  assert.deepEqual(sim.hurtYou, { by: -1, at: -Infinity });
-  sim.invincible = false;
-  shoot(sim, sim.player, 1, 'enemy', e.id);
-  settle(sim, [], () => sim.hurtYou.by >= 0);
-  assert.equal(sim.hurtYou.by, e.id, 'even through a shield');
-  assert.ok(sim.time - sim.hurtYou.at < 0.1);
-  shoot(sim, e, 1, 'player', sim.player.id);
-  settle(sim, [], () => sim.hurtSide[e.side]);
+  assert.ok(sim.time - e.pilot.hitAt < 0.1);
   assert.deepEqual({ ...sim.hurtSide[e.side], at: 0 }, { by: sim.player.id, of: e.id, at: 0 });
 });
 
-test("a guardian waits on the elites' shared gap as any pilot does: the opener's free first secondary is gone", () => {
-  const { sim, e } = seated(gunboat(SHARP, 'guardian'));
-  sim.kitGap = 1e9; // another elite has just fired
-  inSight(sim, e, 1);
-  assert.equal(e.kit.secondaries.find((s) => s.id === 'seeker').phase, 'idle');
+test('breaking off hurt, a rival holds their kit and their fire', () => {
+  const { sim, e } = landed();
+  e.pilot.breakT = 1e9;
+  for (let i = 0; i < 60; i++) {
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) assert.ok(!(ev.type === 'shot' && ev.id === e.id), 'it fired');
+  }
+  assert.ok(e.kit.secondaries.every((s) => s.phase === 'idle'));
+  assert.equal(e.mind.doing, 'break');
 });
 
-test('breaking off hurt, a pilot holds their kit too', () => {
-  const { sim, e } = seated(gunboat(SHARP, 'guardian'));
-  e.pilot.breakT = 1e9;
-  inSight(sim, e, 1);
-  assert.equal(e.kit.secondaries.find((s) => s.id === 'seeker').phase, 'idle');
+test('the same seed flies the same rival the same way', () => {
+  const a = landed(4), b = landed(4);
+  for (let i = 0; i < 120; i++) {
+    a.sim.step(DT, controls(a.sim));
+    b.sim.step(DT, controls(b.sim));
+  }
+  assert.deepEqual(a.e.flight.position.toArray(), b.e.flight.position.toArray());
 });

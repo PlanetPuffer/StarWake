@@ -322,8 +322,8 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     over: false, squadronsCleared: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
-    war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} },
-    entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {} } },
+    war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {}, forced: false },
+    entry: { kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {}, forced: false } },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);

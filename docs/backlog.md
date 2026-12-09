@@ -1140,8 +1140,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **An idle player with a wing of two wins about one escort in six** (16 of 96 runs, sectors 4, 8 and 12, both sides
   in both spaces; alone, 2 of 96). Allies never win it for you most of the time; if the owner wants it rarer still, `QUARRY_GUARD` or `CONVOY_GUARD` are the
   levers (the wing's guard reach, how much the attackers weigh it).
-- **Named pilots never fly an escort's attacks**: the world seats them in planned waves (`seatPilots`), and an escort
-  plans its own attacks. Whether a rival's named pilot should come for your convoy is the war design's call.
+- ~~**Named pilots never fly an escort's attacks**~~ (settled by the rival flights design, §2: a flight comes only to
+  a sector's planned space waves, never an objective's attacks).
 - **When the owner's squadron of named pilots lands** (war PR 3), the first two of the squadron fly an escort (the
   coordinator's ruling); `wing.js planWing` is where an escort's two are drawn today. (Done: war PR 3, through
   `world.js squadronArrival`.)
@@ -1187,9 +1187,7 @@ it), and add new deferred findings here in the PR that defers them.
   hull.
 - **The defend's anti-goals are measured with the escort's stand-in defender** (the attacker nearest the station
   takes half the model pilot's damage a second), not a flying pilot.
-- **Named pilots never fly a defend's attacks**, as with an escort: the attacks are planned by `defend.js planDefend`,
-  not seated (`seatPilots`). Whether a rival's named pilot should lead an attack on your station is the war
-  design's call.
+- ~~**Named pilots never fly a defend's attacks**~~ (settled by the rival flights design, §2, as with an escort).
 - **The station has no Encounters entry** (the coordinator's guidance for the parallel Encounters tab: it is a
   structure of your side's, not an enemy). If the owner wants your side's structures in the codex, the capitals'
   entries are the pattern.

@@ -199,7 +199,7 @@ test("a turret's hit leaves a named pilot's grudge as it was, and a guardian's c
   sim.drainEvents();
   const d = sim.spawnEnemy('dart', mouthOf(cap, 0, 120));
   d.dmg.hull = d.dmg.hullMax = 1e6; // it lives through the hits
-  d.pilot = { fly: pilotFlying({ accuracy: 0.5, aggression: 0.5, nerve: 1, reflexes: 0.5 }), broke: false, breakT: 0, hurtBy: sim.player.id }; // as seatPilot keeps it
+  d.pilot = { fly: pilotFlying({ accuracy: 0.5, aggression: 0.5, nerve: 1, reflexes: 0.5 }), broke: false, breakT: 0, hurtBy: sim.player.id }; // a named pilot's state, as the world's addRival keeps it
   const was = { by: sim.player.id, of: d.id, at: 0 };
   sim.hurtSide[d.side] = { ...was };
   let hit = false;

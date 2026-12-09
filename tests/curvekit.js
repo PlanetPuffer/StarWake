@@ -45,8 +45,6 @@ import {
   RELATCH, RIDER_MISFIRE, RIDER_SHAKE,
 } from '../src/sim/world.js';
 import { bossPay } from '../src/sim/bosspay.js';
-import { seatPilots } from '../src/sim/seating.js';
-import { PILOT_HULL } from '../src/sim/pilots.js';
 import { waveWorth } from '../src/sim/squadron.js';
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
@@ -265,18 +263,22 @@ export const NO_SHIFT = Object.freeze({ creatures: 1, secondElite: 0 });
 
 /** A lone elite deals up to this many times its role's damage: the elites design's kit budget. */
 export const ELITE_THREAT = 1.75;
+/** A ship's rank in a planned group (see shipsOf): plain (false) or an elite (true). */
+const hullOf = (rank) => (rank === true ? ELITE_HULL : 1);
+const threatOf = (rank) => (rank === true ? ELITE_THREAT : 1);
 /**
- * A named pilot (the war design, §2) deals up to this many times their role's damage, by tier: a rookie and a regular
- * an elite's budget, a veteran (an ace's kit, which no budget held before) by role. Measured in pilotbudget.test.js, at
- * the sharpest traits each tier can reach; a shield drone fires nothing.
+ * A rival flight's terms (the rival flights design, §8), measured in tests/rivals.test.js against one rival in the sim
+ * (tests/rivalkit.js duel), by tier, every trait at the tier's mean (rivalkit.js TIER_TRAIT), over RIVAL_SEEDS seeds of
+ * ship, kit and habit:
+ * - RIVAL_FLOOR: the least median time (seconds) the reference pilot at full upgrades on a maxed rail driver takes to
+ *   down one, a little under the owner's targets of 2026-12-08 (a rookie about 12 s, a regular 18, a veteran 25 to 30);
+ * - RIVAL_THREAT: what one lands a second on that pilot's hull and shield, weaving, before the sector's damage
+ *   multiplier (sector 1's is 1), at RIVAL_FIRE: the term the ceiling band (PR 2) is measured with.
+ * Their toughness by ship and tier is squadron.js rivalToughness's, and has no term here.
  */
-export const PILOT_THREAT = Object.freeze({
-  rookie: ELITE_THREAT, regular: ELITE_THREAT,
-  veteran: Object.freeze({ dart: 3, strafer: 6, gunboat: 2.25, sniper: 2.5, frigate: 1.75, minelayer: 1.75, rammer: 1.75, shielder: 1 }),
-});
-/** A ship's rank in a planned group (see shipsOf): plain (false), an elite (true), or a named pilot's tier. */
-const hullOf = (rank) => (rank === true ? ELITE_HULL : rank ? PILOT_HULL[rank] : 1);
-const threatOf = (role, rank) => (rank === true ? ELITE_THREAT : rank === 'veteran' ? PILOT_THREAT.veteran[role] : rank ? PILOT_THREAT[rank] : 1);
+export const RIVAL_SEEDS = 48;
+export const RIVAL_FLOOR = Object.freeze({ rookie: 10, regular: 15, veteran: 25 });
+export const RIVAL_THREAT = Object.freeze({ rookie: 2.6, regular: 4.8, veteran: 9 });
 /** Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. */
 export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
@@ -653,13 +655,14 @@ export const onYou = (role, rivals) => {
 const AREA = new Set(['jelly']);
 
 /**
- * The ships a planned group puts on the field: [role, count, rank] rows (see hullOf: a named pilot leading it at their
- * tier), a jelly's brood beside it, a Reaver's escorts.
+ * The ships a planned group puts on the field: [role, count, rank] rows (see hullOf: a lone elite leading it), a
+ * jelly's brood beside it, a Reaver's escorts. A rival flight on it is not modelled: the bands run with no flight (the
+ * rival flights design, §8).
  */
 function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
-  if (g.lead) ships.splice(0, 1, [g.role, 1, g.pilot ? g.pilot.tier : true], [g.role, g.count - 1, false]);
+  if (g.lead) ships.splice(0, 1, [g.role, 1, true], [g.role, g.count - 1, false]);
   if (ROLE_STATS[g.role].brood) ships.push([ROLE_STATS[g.role].brood, BROOD * g.count, false]);
   if (g.role === 'reaver') ships.push(['dart', REAVER_ESCORTS * g.count, false]);
   return ships;
@@ -689,7 +692,7 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     if (you !== null && side === you) continue; // on your side (a Bloom pilot's creatures): it takes room, not your fire, and never fires on you
     if (role === 'rider') ridden += n * RIDER_ON * onYou(role, rivals);
     work += n * soak(role, hullOf(rank), kind, side, g.host, env, edge) * (g.wake ? WAKE_HULL : 1); // a woken wreck at its share
-    const dps = n * THREAT[role] * threatOf(role, rank) * onYou(role, rivals);
+    const dps = n * THREAT[role] * threatOf(rank) * onYou(role, rivals);
     for (const [k, share] of g.fenced ? [['none', 1]] : threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
@@ -737,8 +740,7 @@ function rivalsOf(groups, raiders, wing, field) {
  * the wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT). `lift` is your rank's lift
  * to the wing's elite odds, `regulars` whether your capital launches its wing as regulars (a Colonel's) and `mates`
  * the tiers of your squadron flying (see squadronWing): their room on the field and a veteran's larger waves (see
- * sectormix.js MATE_ROOM). `cast` seats those named pilots (campaign.js castFor's, every rival among them due) as the
- * world does (see seating.js), on each seed's `pilots` fork. `gunLoss` is the share of your gun's damage a rider on you
+ * sectormix.js MATE_ROOM). Every band runs with no rival flight (seating.js), as with no twist. `gunLoss` is the share of your gun's damage a rider on you
  * takes (see RIDER_GUN), over the waves weighted by their work (a wave with one takes it for as long as that wave
  * lasts, the rider counted alive throughout). `sparesBoss`: your capital's there, so neither its turrets nor the wing
  * it launched touch the boss (see wing.js spares). `finale` (`held.finale` unless given) plans a boss-less sector (the
@@ -747,7 +749,7 @@ function rivalsOf(groups, raiders, wing, field) {
  * first that many waves, no finale (see run.js waveCount); cost it with no boss, as its surface is unmeasured. `keep`
  * false: the plans are not memoized (see below).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, cast = null, mates = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, mates = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
   // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`): the
@@ -759,10 +761,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
   const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you === 'bloom'} ${finale}`, plan) : plan();
-  const plans = cast
-    ? planned.map(({ env, seed, waves }) => ({ env, waves: seatPilots(createRng(seed).fork('pilots'), waves, s, { cast, due: cast.filter((p) => p.rival).map((p) => p.id) }) }))
-    : planned;
-  return measureWaves(s, plans, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, woken, you, edge });
+  return measureWaves(s, planned, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, woken, you, edge });
 }
 
 /**

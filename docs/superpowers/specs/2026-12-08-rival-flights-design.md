@@ -116,11 +116,21 @@ being like a squad."
   (never cloak or drone, which stay the player's; a rookie has none, as a rookie mate has none). Levels by tier, as a
   mate's: rookie 1, regular 3, veteran 5. The new primaries open to them by the tier rule in `kits.js` (`TIER_RANK`,
   exported for this). The kit is drawn on its own seed fork, so an existing rival's kit changes once, when this lands.
-- **Upgrades**: hull and shield by the player's own formula for that ship (`SHIPS` and the Hull and shield levels) at
-  the tier's level, not the enemy hull curve: a rival is as tough as a player in that ship at that level, in sector 1
-  and in sector 15 alike.
+- **Upgrades** *(Owner, 2026-12-08; reverses "as tough as a player")*: hull and shield by the player's own formula for
+  that ship (`SHIPS` and the Hull and shield levels) at the tier's level, times a multiplier by tier
+  (`squadron.js RIVAL_TOUGH`), not the enemy hull curve, so the same in sector 1 and sector 15. The owner suggested
+  about 1.5× a rookie rising to about 2.5× a veteran, tuned to the time-to-kill targets of §8 with dodging doing most
+  of the work; as built they are **1.3× a rookie, 1.35× a regular, 1.6× a veteran**, under the suggestion because
+  dodging alone about doubles the time to kill.
 - **Consumables**: what kitted enemies already use, used as a player would: flares against a homing missile, a repair
   at half hull, overdrive. No new consumable AI; a rival does not carry beacons, decoys or the rest.
+- **Their kit at what they fight** *(Owner, 2026-12-08: "Rivals missiles and secondaries should be able to fight the
+  wingmen")*: a rival's secondaries and module turn on whatever they fight, you or a wingman or a mate alike, by the same
+  rules and scaling as an elite's at you (a seeker or swarm locks it within its reach and cone, flak bursts by it, mines
+  are sown across its path, an EMP reaches it: a wingman in a rival's pulse loses its shield as you do). Only a lock
+  on you warns you; turning from one prey to another, what their kit held lets go. Rivals only: an ordinary elite's and an
+  ace's kit stay on you (the bounty ace's own build decides its). A wingman or mate carrying flares throws them at a
+  rival's seeker homing on them, as you do (the wing's flares already answered any homing missile on them).
 - **What it is in the sim**: an enemy of a new role, `rival`. Its speed, turn and boost come from its ship's `SHIPS`
   row, as a wingman's do (`wingShip`); it is steered by the hunting mind a turned wingman already flies with
   (`wing.js turnedThink`, "you first" among its quarry), made to serve an enemy; its points and wave weight are the
@@ -129,6 +139,14 @@ being like a squad."
   above it better (tighter aim, quicker reactions, earlier breaks), below it worse. Today's map can only make a named
   enemy worse than a plain elite. Your mates' map is not touched (for a mate a trait of 1 is a perfect shot, which is a
   different scale), so the squadron's bands and `MATE_FIRE` do not move.
+- **Dodging** *(Owner, 2026-12-08; the numbers are rulings)*: lined up in your sights (you have them as your target,
+  your lead on them) or hit, a rival dodges, from the traits every named pilot already has, so each differs:
+  **reflexes** how quickly they react once lined up; **nerve** whether they hold an attack run under fire or break away
+  early; **aggression** how soon they turn back in. The **style** is their habit's: a jinker jinks (a hard weave, a
+  kick of boost, guns still on you), a hunter rolls (a corkscrew about your line of fire), the rest break hard across
+  it, boosting and holding fire. One mechanism keyed on a pilot's traits and habit (`wing.js dodgeControls`, `pilot.dodge`),
+  deterministic, drawing nothing. The owner wants it for every named pilot: **this PR turns it on for rivals only**;
+  your squadron's mates (it moves the squadron bands) and the bounty's ace each get it in a build of their own.
 - **Fire**: their guns hit by the enemy kit rule (`KIT_DPS`, the homing cut) on the `rival` role's own fire rate,
   scaled by one term *measure* (`RIVAL_FIRE`) so a flight meets its band (§8). A full player's damage against a
   player's hull would be a two-second fight.
@@ -152,7 +170,14 @@ three runs and returns in a new ship, the dead are replaced at once by a rookie 
   time in ten and the roster still turns over. `lives` takes the side for this; `SURVIVE` itself does not change.
 - A rival downed in a flight is recorded as downed by you, as a seated pilot is today; their record, experience and
   tier rise as now, so a rival who keeps surviving you becomes a veteran in a better-kitted ship.
-- Recovery stays counted in runs, as your squadron's is.
+- Recovery stays counted in runs, as your squadron's is, one to three for either side.
+- **A rival shot down counts for more in the war** *(Owner, 2026-12-08: a rival shot down counts for more in the war;
+  the terms are rulings)*: each rival you shoot down moves the line `MOVES.rivalDowned` for your side, and if they live
+  they are out longer than one to three runs (`pilots.js RIVAL_RECOVERY`, five to seven). Rivals are rare and hard now,
+  so each one downed matters; it speeds the war for a pilot who wins duels and does nothing for one who does not.
+  - *(Owner, 2026-12-08, on PR #239)* "I feel the rival kill is too big of a deal, fleet battle 12 is good, rival kill
+    make it 6": `MOVES.rivalDowned` is 6, a fleet battle stays 12. With the push halved the longer recovery comes back
+    in, and `PILOT_PUSH` and `RECKONING` move the least that holds the war's pace (§8, the Built section's grid).
 
 ## 6. The size of the fight *(Owner: "Adjust the size of the fight accordingly")*
 
@@ -185,9 +210,11 @@ The owner: "its okay if they make a round more difficult, because its supposed t
   seating: an ordinary sector no longer has a named rival in it, and a flight is held by its own band below.
 - **A flight has its own band**, measured in `tests/curvekit.js` for flights of 1 to 5 at sectors 1, 4, 8, 12 and 15,
   fresh and seasoned rosters:
-  - a **floor**: the time the reference pilot at full upgrades needs to kill one rival of each tier, in seconds,
-    *measure*, set so a maxed weapon never again kills one in 2 to 4 shots; a rival's hull and shield are a player's
-    by §4, so the floor is about how well it flies and how it uses its kit;
+  - a **floor** *(Owner, 2026-12-08: time to kill is the measure, not shots)*: the time the reference pilot at full
+    upgrades on a maxed rail driver needs to kill one rival of each tier, in seconds. The owner's targets: a rookie about
+    12 s, a regular about 18, a veteran about 25 to 30 ("Lets try that for now"). The floor is set a little under each
+    (`tests/curvekit.js RIVAL_FLOOR`: 10, 15 and 25 s on the median), and tuned to land near the targets with dodging
+    and the toughness by tier of §4;
   - a **ceiling**: a sector with a flight is at most *K* times the attrition and kill time of the same sector without
     one. The builder measures the range the design gives at each size and the owner picks *K* before PR 2 merges.
 - **The step bands skip a flight sector**, as the curve already does not advance over a fleet battle: the sectors
@@ -197,7 +224,8 @@ The owner: "its okay if they make a round more difficult, because its supposed t
   map.
 - **The war's pace** (`tests/warpace.test.js`): rivals are downed only by you, you will meet them less often, and
   they will live more often, so the war's pace moves. It is re-measured in each PR and `PILOT_PUSH` and `RECKONING`
-  retuned to hold the test's band; if it cannot hold, the build stops and reports.
+  retuned to hold the test's band; if it cannot hold, the build stops and reports. In PR 1 they could not alone (the
+  owner's ruling of 2026-12-08 above, §5): see the Built section for the grid.
 
 ## 9. Save compatibility *(Ruling)*
 
@@ -227,9 +255,116 @@ Each is a full build (Opus), one at a time: they share `run.js`, `world.js`, `se
 - **Sector 1**: a rival in a player-level ship against a stock pilot is a real threat even alone; the floor and
   ceiling are measured there first, and if a lone rookie at sector 1 cannot fit any sensible ceiling the builder stops
   and reports, as with any band.
+- **The long tail** (PR 1): against the reference pilot, 5 of 48 regular and 13 of 48 veteran duels ran past 60 s
+  (none of the rookies). The medians are on your targets; feel a few long ones in play and say if they drag.
+- **Dodging for your mates and the bounty ace** follows in builds of their own (this PR is rivals only), as you asked.
 - **The bounty ace** is not changed here. The owner agreed (2026-12-08) to keep it a rogue in a raider hull (so the player
   ships stay the mark of a roster pilot) and to buff it in its own small spec: better flying, a kit that rises with the
   sector, a bounty to match.
 - **Squadron sectors down to 30%** (your decision, 2026-12-08: today about 42% from sector 3, up to 52% at either end
   of the war line) is a separate tuning build; it is in the queue in `docs/roadmap-status.md`.
 - **Hopping in and out of the bay** is not limited by the 30-second bay clock (#234); only rising prices discourage it.
+
+## Built: PR 1 (a flight of one)
+
+What was built:
+
+- **The flight** (`src/sim/seating.js`, rewritten): `flightChance`, `drawFlight` on the sector's `flight` fork (two draws
+  for every sector a flight may come to). A flight of one joins the first ordinary group of the rival side (not an
+  elite wave's, an ace's, a raid's or a fusion's) from the middle wave out, at its head (`FLIGHT_AHEAD` = 40 ahead of
+  the group's first ship as it spawns); the group keeps every ship. The field's room grows by one for it. The old
+  seating, `PILOT_ODDS`, `MAX_NAMED`, `pay()` and `PILOT_HULL` are gone, with `tests/seating.test.js`,
+  `pilotbudget.test.js`, `pilotai.test.js`, `curvekit.js sectorWaves({ cast })`, `PILOT_THREAT` and the roster band
+  cases of `tests/curve.test.js`.
+- **The forced flight**: one a run, the run's `war.forced` once a sector with it has been flown (advanced past, or a
+  leg folded; a sector flown again forgets it).
+- **The rival** (`world.js addRival`): an enemy of the role `rival` (`ROLE_STATS`, a quarry role), in their player
+  ship from their seed (`mateShip`), built by the one function for a named pilot's player ship (`pilotShip`) that
+  your mates' arrival uses too, in their side's paint; `squadron.js rivalToughness` (×`RIVAL_TOUGH` by tier); their
+  kit `pilots.js rivalKit` (`kits.js RIVAL_KIT`, on the `rival kit <tier>` fork, so every rival's kit was redrawn once);
+  flying `pilots.js rivalFlying` (`RIVAL_MAP`); thinking `wing.js rivalThink` (the turned wingman's mind: `pickQuarry`
+  by habit, re-picked every `QUARRY_EVERY` × their reflexes, kept as a raider's quarry so a decoy draws them and their
+  kit fires on it); dodging `wing.js dodgeControls` (`DODGE`, `DODGE_STYLE`). `POINTS.rival` = 165 (× ELITE_POINTS:
+  what a named pilot paid on the mean over the roles they flew). The nameplate names their ship. The war's Pilots
+  dossier shows the tier and player ship, and the rival kit.
+- **The war**: `MOVES.rivalDowned` = 6 a rival you shoot down (the owner's on PR #239; 11 as first opened), a rival you
+  shoot down out 5 to 7 runs if they live (`RIVAL_RECOVERY`), `PILOT_PUSH` 3 → 2.5, `RECKONING` 0.1 → 0.11.
+- **A rival's kit at what they fight** (the owner's on PR #239): `world.js kitPreyOf`, rivals only.
+
+Measured (tests/rivals.test.js; one rival against the reference pilot at full upgrades on a maxed rail driver, weaving,
+the aim assist on the lead; 48 seeds of ship, kit and habit; every trait at the tier's mean on a fresh cast: rookie 0.45,
+regular 0.6, veteran 0.8; capped at 60 s):
+
+| Tier | ×toughness | Median | Mean | Fastest | Past 60 s | Floor | Without dodging (median) |
+|---|---|---|---|---|---|---|---|
+| Rookie | 1.3 | 12.4 s | 13.9 s | 4.8 s | 0 of 48 | 10 s | 7.2 s |
+| Regular | 1.35 | 17.3 s | 25.3 s | 7.2 s | 5 of 48 | 15 s | 9.7 s |
+| Veteran | 1.6 | 29.3 s | 34.6 s | 10.0 s | 13 of 48 | 25 s | 15.1 s |
+
+At every trait 0.5: medians 12.7, 19.3 and 31.9 s. About 97% of the shots the pilot fires land, with dodging or
+without; dodging cuts the time the pilot has them lined up (rookie 13% → 9%, regular 15% → 9%, veteran 17% → 10%).
+Before this PR's dodging and toughness (as §4 first stood) a maxed rail downed a rookie in about 3 shots and 5.4 s.
+`RIVAL_THREAT` (what one lands a second on the pilot, at `RIVAL_FIRE` = 1 and sector 1): rookie 2.6, regular 4.8,
+veteran 9.0, the term PR 2's ceiling is measured with.
+
+The war's pace (tests/warpace.test.js, ordinary play's mean runs / weak play's losses of 30 / the bought roster's mean
+and least): main before the flights 9.57 / 28 / 6.02 and 4. With flights and nothing retuned 12.16 / 27 / 6.65. Tried:
+
+| PILOT_PUSH | RECKONING | rivalDowned | Longer recovery | Ordinary | Weak lost | Bought mean / least |
+|---|---|---|---|---|---|---|
+| 3 | 0.07 | – | – | 10.93 | 10 | 6.41 / 4 |
+| 3 | 0.08 | – | – | 11.32 | 20 | 6.44 / 4 |
+| 3 | 0.05 | – | – | 9.90 | 4 | 6.19 / 4 |
+| 4 | 0.05 | – | – | 10.02 | 9 | 5.49 / 3 |
+| 5 | 0.04 | – | – | 9.61 | 8 | 4.74 / 3 |
+| 3 | 0.1 | – | 3–5 runs | 11.39 | 24 | 6.47 / 4 |
+| 3 | 0.1 | – | 4–6 runs | 11.00 | 24 | 6.46 / 4 |
+| 3 | 0.1 | 10 | – | 9.66 | 24 | 5.90 / 3 |
+| 3 | 0.12 | 12 (one a run) | 3–5 runs | 9.65 | 28 | 5.89 / 3 |
+| 2.5 | 0.14 | 12 (one a run) | 3–5 runs | 9.75 | 25 | 6.36 / 4 |
+| 2.5 | 0.14 | 12 | – | 9.43 | 28 | 6.32 / 4 |
+| **2.5** | **0.14** | **11** | – | **9.64** | **28** | **6.40 / 4** |
+
+PR #239 opened on the last row (11). The owner then ruled the push to 6 (2026-12-08); with it, tried:
+
+| rivalDowned | Recovery (you shot them down) | PILOT_PUSH | RECKONING | Ordinary | Weak lost | Bought mean / least | Fails |
+|---|---|---|---|---|---|---|---|
+| 6 | 1–3 | 2.5 | 0.14 | 10.94 | 28 | 6.80 / 4 | ordinary |
+| 6 | 3–5 | 2.5 | 0.14 | 10.68 | 28 | 6.67 / 4 | ordinary |
+| 6 | 4–6 | 2.5 | 0.14 | 10.43 | 28 | 6.68 / 4 | ordinary |
+| 6 | 3–5 | 3 | 0.1 | 10.02 | 24 | 6.07 / 3 | ordinary, bought least |
+| 6 | 3–5 | 2.5 | 0.12 | 10.15 | 23 | 6.53 / 4 | ordinary |
+| 6 | 4–6 | 2.5 | 0.12 | 10.01 | 23 | 6.52 / 4 | ordinary |
+| 6 | 4–6 | 2.7 | 0.12 | 10.09 | 25 | 6.42 / 4 | ordinary |
+| 6 | 4–6 | 2.5 | 0.11 | 9.90 | 19 | 6.48 / 4 | holds |
+| 6 | 4–6 | 2.5 | 0.1 | 9.78 | 16 | 6.39 / 4 | holds, weak thin |
+| 6 | 4–6 | 3 | 0.1 | 9.80 | 23 | 6.07 / 3 | bought least |
+| 6 | 4–6 | 2.7 | 0.1 | 9.70 | 19 | 6.23 / 3 | bought least |
+| 6 | 5–7 | 2.5 | 0.12 | 9.92 | 23 | 6.47 / 4 | holds |
+| 6 | 5–7 | 3 | 0.1 | 9.59 | 22 | 6.05 / 3 | bought least |
+| 6 | 5–7 | 2.7 | 0.1 | 9.58 | 18 | 6.22 / 3 | bought least |
+| 6 | 5–7 | 2.5 | 0.1 | 9.61 | 16 | 6.35 / 4 | holds, weak thin |
+| **6** | **5–7** | **2.5** | **0.11** | **9.77** | **19** | **6.43 / 4** | **holds (built)** |
+
+Built: the last row. With PR 3's +0.2 to a rival's survival modelled on it: 9.76 / 19 / 6.39 and 4, no change. The
+headroom under 10 runs is about a quarter of a run.
+
+Rulings:
+
+- The chance and the forced flight count by the sector number a player sees, not the curve.
+- A sector a flight may come to holds an ordinary group of the rival side; elsewhere nothing is drawn.
+- A rival with a score to settle is picked first in any flight, also a chance flight before sector 4.
+- The forced flight counts as flown once its sector has been flown.
+- On the rival map nerve breaks a rival off only below 0.5 (`breakAt` up to half their hull at a nerve of 0).
+- A rival fires only on what they fight. With no foe (you cloaked or down) they fly to where you were last seen.
+- A rival's kit damage keeps the enemy kit rule's difficulty growth; their hull and shield do not grow.
+- A rival's shield is their kit's (a bulwark's or a nova's as an ace's), never rescaled again by `bulwarkShield`.
+- A rival's wreck wakes as a strafer, as a wingman's player ship does, carrying no pilot or kit.
+- The floor and threat are measured at each tier's mean traits (the owner asked for the measure as before; at 0.5 the
+  medians are a little longer, above).
+- A stun limps a rival; a fused one flies erratically, its mind at the fusion's pace, as any fusion.
+- "Under fire" is a hit by a shot (yours, your wing's, any ship's), not a rock's or the heat's; most dodges start on a
+  hit, since the reference pilot rarely holds a rival lined up long enough for the lined-up trigger alone.
+- A rival's kit (secondaries and module) turns on what they fight (`kitPreyOf`), you or a ship of your side; only a
+  lock on you warns, and your ship's lock slow slows only a lock on you.
+- `kits.js TIER_RANK` stays unexported: `gunsAtTier` (exported) is all a rival's kit needs.

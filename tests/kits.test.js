@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { createPrimary } from '../src/sim/guns.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { kitFor } from '../src/sim/pilots.js';
+import { rivalKit } from '../src/sim/pilots.js';
 
 test("the kits: each kit role's roster primary and secondaries", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(KITS)), {
@@ -101,7 +101,7 @@ test('a kit is drawn primary, secondary, module, then an ace\'s shield', () => {
 
 test('the new guns each kit row may draw (§6), only those built: the Needle gun for darts, strafers and wingmen', () => {
   assert.deepEqual(RANKED_GUNS, ['needlegun']);
-  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun'], gunboat: [], wingman: ['needlegun'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun'], gunboat: [], wingman: ['needlegun'], rival: ['needlegun'] });
   for (const role of ['sniper', 'frigate', 'minelayer', 'rammer', 'shielder']) assert.equal(KIT_NEW_GUNS[role], undefined, `${role} has no primary`);
   for (const ids of Object.values(KIT_NEW_GUNS)) for (const id of ids) assert.ok(RANKED_GUNS.includes(id));
 });
@@ -166,14 +166,12 @@ test('enemy kits draw the new gun from sector 7 only: sectors 1–6 plan as befo
   assert.ok(seen, 'no elite in sector 9 ever carried a Needle gun');
 });
 
-test("a named pilot's kit opens new guns by tier: a rookie's none, a regular's and a veteran's may", () => {
-  const roles = ['dart', 'strafer'], rookie = new Set(), regular = new Set(), veteran = new Set();
-  for (let seed = 0; seed < 200; seed++) {
-    for (const role of roles) {
-      rookie.add(kitFor(seed, role, 'rookie').primary);
-      regular.add(kitFor(seed, role, 'regular').primary);
-      veteran.add(kitFor(seed, role, 'veteran').primary);
-    }
+test("a rival's kit opens new guns by tier: a rookie's none, a regular's and a veteran's may", () => {
+  const rookie = new Set(), regular = new Set(), veteran = new Set();
+  for (let seed = 0; seed < 400; seed++) {
+    rookie.add(rivalKit(seed, 'rookie').primary);
+    regular.add(rivalKit(seed, 'regular').primary);
+    veteran.add(rivalKit(seed, 'veteran').primary);
   }
   assert.ok(!rookie.has('needlegun'));
   assert.ok(regular.has('needlegun') && veteran.has('needlegun'));

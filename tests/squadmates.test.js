@@ -137,6 +137,7 @@ test("a mate flies their own ship in your side's paint with their marking, at th
     assert.ok(w.plan.parts.some((p) => p.material === 'mark'), 'their personal marking');
     assert.equal(w.palette.mark, markPaint('compact'));
     assert.deepEqual(w.pilot.fly, pilotFlying(m.traits));
+    assert.equal(w.pilot.dodge, undefined, 'a mate does not dodge: theirs is a build of its own (the owner, 2026-12-08)');
   }
 });
 

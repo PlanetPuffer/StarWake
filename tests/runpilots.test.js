@@ -1,4 +1,5 @@
-// Named pilots through a run (the war design, §2): the run carries the cast it may meet, each sector seats from it,
+// Named pilots through a run (the war design, §2): the run carries the cast it may meet, each sector's flight is drawn
+// from it (the rival flights design, §2), whether the run's forced flight has flown is kept,
 // what the sim logs of them is folded across sectors and legs, and the bank settles it with your side's rank perks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +26,7 @@ test("a run carries the cast it may meet, and each sector's options seat from it
   const { pilots } = sectorOptions(run).sector;
   assert.deepEqual(pilots.cast, cast);
   assert.deepEqual(pilots.due, cast.filter((p) => p.rival).map((p) => p.id));
+  assert.equal(pilots.forced, false);
   assert.equal(sectorOptions(createRun(7, [], 'wayfarer', 'compact', {}, null)).sector.pilots, null, 'no war, no pilots');
 });
 
@@ -42,6 +44,19 @@ test('what a sector logged is folded into the run; a pilot downed flies no more 
   assert.ok(!pilots.cast.some((p) => p.id === downed.id), 'one downed flies no more');
   assert.ok(pilots.cast.some((p) => p.id === met.id), 'one met and living still flies');
   assert.deepEqual(pilots.due, [], 'neither is due again');
+});
+
+test("the run's forced flight, once flown in a sector or a leg, is not forced again; a sector flown again forgets it", () => {
+  const run = launch();
+  const forced = { ...fake(true), flight: { pilots: [rival], forced: true } }, chance = { ...fake(true), flight: { pilots: [rival], forced: false } };
+  assert.equal(advanceRun(run, chance, routeCards(run)[0]).war.forced, false, 'a flight the chance brought');
+  const after = advanceRun(run, forced, routeCards(run)[0]);
+  assert.equal(after.war.forced, true);
+  assert.equal(sectorOptions(after).sector.pilots.forced, true);
+  assert.equal(advanceRun(after, fake(true), routeCards(after)[0]).war.forced, true, 'it stays flown');
+  const leg = foldLeg(run, { ...forced, cleared: false }, 'surface');
+  assert.equal(leg.war.forced, true);
+  assert.equal(restartSector(leg).war.forced, false);
 });
 
 test('folding: kills add up, a kill of you or a downing stands once logged', () => {

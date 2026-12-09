@@ -736,7 +736,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {} }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, and what became of both
+    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js)
   });
 }
 
@@ -813,7 +813,7 @@ export function advanceRun(run, sim, card) {
     squadronsCleared: squadronsCleared(run, sim),
     objectivesWon: objectivesWon(run, sim),
     battlesWon: battlesWon(run, sim),
-    war: { ...tallied(run, sim), met: metWith(run, sim) },
+    war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
@@ -857,7 +857,7 @@ export function foldLeg(run, sim, leg) {
     stowed: addCounts(run.stowed, sim.stowed),
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips…
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
-    war: { ...run.war, met: metWith(run, sim) }, // …and what it met of the named pilots
+    war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -887,8 +887,8 @@ export function foldLeg(run, sim, leg) {
 /**
  * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the sector's seed,
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
- * `biome` in its place, debug). Its `pilots` (see seating.js): the cast but those downed this run, and the rivals
- * among them not met yet (`due`); null when the run meets none. Its `squadron`: the run's mates but those downed this
+ * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
+ * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
  * run (see squadron.js; the world flies them in a squadron sector).
  */
 export function sectorOptions(run, { biome = null } = {}) {
@@ -970,11 +970,18 @@ const squadronsCleared = (run, sim) => run.squadronsCleared + (sim.cleared && is
  */
 const objectiveWon = (sim) => sim.cleared && sim.mission?.won === true;
 
-/** The named pilots a run with war state `war` may still meet in a sector (see sectorOptions), or null. */
-function pilotsFor({ pilots = NONE, met = {} }) {
+/**
+ * The named pilots a run with war state `war` may still meet in a sector (see sectorOptions and seating.js drawFlight),
+ * or null: the cast but those downed this run, the rivals among them not met yet (`due`), and whether the run's forced
+ * flight has flown (`forced`).
+ */
+function pilotsFor({ pilots = NONE, met = {}, forced = false }) {
   if (pilots.length === 0) return null;
-  return { cast: pilots.filter((p) => !met[p.id]?.downed), due: pilots.filter((p) => p.rival && !met[p.id]).map((p) => p.id) };
+  return { cast: pilots.filter((p) => !met[p.id]?.downed), due: pilots.filter((p) => p.rival && !met[p.id]).map((p) => p.id), forced };
 }
+
+/** Whether the run's forced flight (seating.js) has flown if it ends now in `sim`'s sector: before it, or in it. */
+const forcedWith = (run, sim) => (run.war.forced ?? false) || sim.flight?.forced === true;
 
 /** What the run has met of the named pilots if it ends now in `sim`'s sector: the sectors and legs behind, and this one. */
 const metWith = (run, sim) => foldMet(run.war.met ?? {}, sim.pilotLog ?? {});

@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HABITS, NAMES, ROSTER_SIZE, TIER_XP, TRAIT_IDS, fullName, habitsFor, kitFor, kitOf, makePilot, mergePilot, mergeRoster,
-  newRoster, pilotFlying, tierOf, traitsOf,
+  HABITS, NAMES, ROSTER_SIZE, TIER_XP, TRAIT_IDS, fullName, habitsFor, kitOf, rivalKit, TIER_LEVEL, makePilot, mergePilot, mergeRoster,
+  newRoster, pilotFlying, tierOf, traitsOf, RECOVERY_MAX,
 } from '../src/sim/pilots.js';
 import { KITS } from '../src/sim/kits.js';
 import { ACE_NAMES } from '../src/sim/world.js';
@@ -36,18 +36,18 @@ test('a roster is eight pilots, each a role that can carry a kit, a habit it can
   assert.notDeepEqual(roster('compact', 11), roster('compact', 12));
 });
 
-test('a fresh cast is a veteran, five regulars and two rookies, each kit at its tier', () => {
+test("a fresh cast is a veteran, five regulars and two rookies, each kit a rival's at its tier", () => {
   const r = roster('hegemony', 5);
   const count = (tier) => r.filter((p) => tierOf(p.xp) === tier).length;
   assert.deepEqual([count('veteran'), count('regular'), count('rookie')], [1, 5, 2]);
   for (const p of r) {
     const tier = tierOf(p.xp);
     const kit = kitOf(p);
-    assert.deepEqual(kit, kitFor(p.seed, p.role, tier), "its kit is its tier's, from its own seed");
-    assert.equal(kit.level, tier === 'veteran' ? 3 : 1);
-    assert.equal(kit.module === null, tier === 'rookie', 'a rookie flies a base kit: no module');
-    assert.equal(kit.shield !== null, tier === 'veteran', "a veteran carries an ace's shield");
-    assert.equal(kitFor(p.seed, p.role, 'veteran').level, 3, 'a rise of tier re-kits them');
+    assert.deepEqual(kit, rivalKit(p.seed, tier), "its kit is its tier's, from its own seed");
+    assert.equal(kit.level, TIER_LEVEL[tier]);
+    assert.equal(kit.module === null, tier === 'rookie', 'a rookie has no module');
+    assert.ok(kit.shield !== null, 'every rival carries a shield, as a player does');
+    assert.equal(rivalKit(p.seed, 'veteran').level, 5, 'a rise of tier re-kits them');
   }
 });
 
@@ -142,7 +142,7 @@ test('a saved pilot is repaired field by field; one with no id, name or kit role
   assert.equal(broken.traits.accuracy, 1);
   assert.ok(broken.traits.aggression >= 0 && broken.traits.aggression <= 1);
   assert.equal(broken.xp, 0);
-  assert.equal(broken.out, 3);
+  assert.equal(broken.out, RECOVERY_MAX); // the most a pilot is out: a rival you shot down (RIVAL_RECOVERY)
   assert.equal(broken.seed, p.seed);
   assert.equal(mergePilot({ ...p, seed: -1 }, 'compact').seed, mergePilot({ ...p, seed: 'x' }, 'compact').seed, 'a lost seed comes from the id');
   assert.ok(habitsFor(p.role).includes(broken.habit));

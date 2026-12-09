@@ -23,7 +23,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, PRIMARY_IDS, abilitiesOf, statsFor } from '../src/sim/arsenal.js';
 import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
-import { LINE_END, castFor, newWar } from '../src/sim/campaign.js';
+import { LINE_END } from '../src/sim/campaign.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { WAKE_CAP } from '../src/sim/wake.js';
 
@@ -426,30 +426,9 @@ for (const side of PILOTS) {
   }
 }
 
-// The named pilots (the war design, §2) fly wherever the side at war against yours fights (its space, the borders it
-// shares, the squadron sectors against it): the bands hold in each with the rival's roster seated there as the world
-// seats it, every one of them a rival of yours (so each is due once a run, the most a sector meets), fresh as a campaign
-// opens and seasoned (every pilot grown SEASONED experience on, most of them veterans).
-const SEASONED = 10;
-for (const side of SIDE_IDS) {
-  const fresh = newWar(7).campaign;
-  const grown = { ...fresh, rosters: Object.fromEntries(Object.entries(fresh.rosters).map(([s, r]) => [s, r.map((p) => ({ ...p, xp: p.xp + SEASONED }))])) };
-  for (const [label, campaign] of [['fresh', fresh], ['seasoned', grown]]) {
-    const cast = castFor(campaign, side).map((p) => ({ ...p, rival: true }));
-    const enemy = SIDE_IDS.find((r) => r !== side);
-    for (const held of territoriesOf(side).filter((h) => h.territory.sides.includes(enemy))) test(`the bands hold flying for the ${SIDES[side].short} in ${named(held)} with its ${label} roster seated, its boss sectors and its boss-less ones`, (t) => {
-      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
-      const shaped = (h, boss) => sectors.map((s) => {
-        const waves = sectorWaves(s, { held: h, cast });
-        return { s, waves, stock: cost(s, stock, { waves, boss: boss(s) }), maxed: cost(s, maxed, { waves, boss: boss(s) }) };
-      });
-      const of = shaped(held, (s) => at(s).boss), fin = shaped(finaleOf(held), () => 0);
-      const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss }), gf = cost(12, gunned, { waves: fin[11].waves, boss: 0 });
-      t.diagnostic(`${shapesNote(of, g, fin, gf, ref)}; veterans ${cast.filter((p) => p.tier === 'veteran').length} of ${cast.length}`);
-      holdsShapes(of, g, fin, gf, ref, firstOf(held));
-    });
-  }
-}
+// The named pilots no longer fly in an ordinary wave (the rival flights design, §1): the cases that held the bands
+// with the rival roster seated among the lone elites went with that seating, and every band runs with no flight in
+// the sector (§8). A flight's own floor is held in tests/rivals.test.js.
 // An escort (the objective sectors design, "Escort"; see curvekit.js escortWaves) is met by a side pilot only, in its
 // rival's space or open space, from OBJECTIVE_FROM, alone or with the wing its card brought (at most two). For each,
 // every band holds over every sector (its attacks as the waves' work, no boss; escort into escort a step of the same

@@ -935,8 +935,8 @@ export function waveText(ev) {
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
 }
 
-/** A named pilot's nameplate as they warp in (a pilotArrive event): a rival of yours said so, their callsign, name, tier and role. */
-export const pilotArriveText = (ev) => `${ev.rival ? 'RIVAL · ' : ''}${ev.callsign} · ${ev.name.toUpperCase()} · ${ev.tier.toUpperCase()} ${encounterFacts(ev.role).name.toUpperCase()}`;
+/** A named pilot's nameplate as they warp in (a pilotArrive event): a rival of yours said so, their callsign, name, tier and player ship. */
+export const pilotArriveText = (ev) => `${ev.rival ? 'RIVAL · ' : ''}${ev.callsign} · ${ev.name.toUpperCase()} · ${ev.tier.toUpperCase()} ${SHIPS[ev.ship].name.toUpperCase()}`;
 
 /** The kill line as a named pilot falls (a pilotDown event): their callsign and name, and how they went. */
 export const pilotDownText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`;
@@ -944,7 +944,7 @@ export const pilotDownText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCa
 /** The message as your ship is destroyed (a playerDestroyed event), naming the pilot who did it, if one did. */
 export const destroyedText = (ev) => (ev.by ? `SHIP DESTROYED · BY ${ev.by}` : 'SHIP DESTROYED');
 
-/** The most named pilots marked at once: a sector seats no more (seating.js MAX_NAMED). */
+/** The most named pilots marked at once: as many as the old seating's most a sector; a rival flight is one in PR 1 (seating.js; flights of five come in PR 2). */
 export const PILOT_MARKS = 2;
 
 /** The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred), at most PILOT_MARKS. */

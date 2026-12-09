@@ -256,33 +256,24 @@ test("your wingman's wreck wakes against you: a fusion of a strafer of your side
   assert.ok(r.plan.parts.some((p) => p.material === 'flesh'));
 });
 
-test("a named pilot's wreck wakes as the ship, not the pilot: the woken ship carries no pilot", () => {
-  const cast = castFor(newWar(4).campaign, 'compact');
-  const sector = { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: BORDER, pilots: { cast, due: [] } };
-  for (let seed = 1; seed < 800; seed++) {
-    const sim = createSim({ seed, environment: 'belt', sector, ship: shipStats({ ...startingProgress(1), side: 'compact' }) });
-    if (!sim.waves[0][0]?.pilot) continue;
-    sim.invincible = true;
-    for (let i = 0; i < 40 / DT && !sim.enemies.some((x) => x.alive && x.pilot && !(x.arrival > 0)); i++) run(sim, DT, () => controls(sim));
-    const e = sim.enemies.find((x) => x.alive && x.pilot);
-    for (const o of sim.enemies) if (o !== e) o.stun = 1000;
-    const record = e.pilot;
-    const died = kill(sim, e);
-    assert.equal(e.alive, false);
-    assert.ok(ofType(died, 'pilotDown').some((x) => x.id === e.id), 'the pilot was downed as the ship fell');
-    assert.ok(sim.pilotLog[record.id].downed, "the war's log has their fate");
-    const h = husks(sim).find((x) => x.claim.of === e.id);
-    assert.ok(h, 'its wreck is claimed');
-    const events = run(sim, WAKE_TIME + 0.2, () => controls(sim));
-    const r = sim.enemies.find((x) => x.id === ofType(events, 'wakeRise').find((ev) => ev.of === e.id)?.id);
-    assert.ok(r, 'it rose');
-    assert.equal(r.pilot ?? null, null, 'no pilot');
-    assert.equal(r.callsign ?? null, null);
-    assert.equal(r.kit ?? null, null);
-    assert.equal(ofType(events, 'pilotArrive').length, 0, 'no pilot comes back with it');
-    return;
-  }
-  assert.fail('no seed');
+test("a named rival's wreck wakes as the ship, not the pilot: a strafer, as a wingman's player ship does, carrying no pilot", () => {
+  const sim = border();
+  const [pilot] = castFor(newWar(4).campaign, 'compact');
+  const e = landed(placeAhead(sim, sim.spawnRival(pilot, new Vector3(0, 0, -200)), 200));
+  e.stun = 1000;
+  assert.deepEqual(wakeAs(e), { role: 'strafer', host: 'hegemony' });
+  const died = kill(sim, e);
+  assert.equal(e.alive, false);
+  assert.ok(ofType(died, 'pilotDown').some((x) => x.id === e.id), 'the pilot was downed as the ship fell');
+  assert.ok(sim.pilotLog[pilot.id].downed, "the war's log has their fate");
+  assert.ok(husks(sim).find((x) => x.claim.of === e.id), 'its wreck is claimed');
+  const events = run(sim, WAKE_TIME + 0.2, () => controls(sim));
+  const r = sim.enemies.find((x) => x.id === ofType(events, 'wakeRise').find((ev) => ev.of === e.id)?.id);
+  assert.ok(r, 'it rose');
+  assert.equal(r.role, 'strafer');
+  assert.equal(r.pilot ?? null, null, 'no pilot');
+  assert.equal(r.kit ?? null, null);
+  assert.equal(ofType(events, 'pilotArrive').length, 0, 'no pilot comes back with it');
 });
 
 test('a wreck claimed in a wave belongs to that wave, and so does what rises', () => {

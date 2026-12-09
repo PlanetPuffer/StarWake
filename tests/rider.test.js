@@ -375,38 +375,33 @@ test('a wingman held for good becomes a fusion of your side, lost to the Bloom, 
 });
 
 /**
- * A Hegemony named pilot (the war's cast, seated as a rival sector seats them, see pilotsim.test.js) landed, held
- * still with you far off, and a rider spawned beside them, flown in until it latches and on for `seconds`.
+ * A Hegemony named rival (the war's cast, as a flight brings them, see pilotsim.test.js) landed, held still with you
+ * far off, and a rider spawned beside them, flown in until it latches and on for `seconds`.
  */
 function pilotRidden(seconds) {
-  const cast = castFor(newWar(4).campaign, 'compact');
-  const sector = { number: 7, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: { kind: 'rival', sides: ['hegemony'] }, pilots: { cast, due: [] } };
-  for (let seed = 1; seed < 800; seed++) {
-    const sim = createSim({ seed, environment: 'belt', sector });
-    if (!sim.waves[0][0]?.pilot) continue; // first to spawn, so it never waits on room
-    sim.invincible = true;
-    for (let i = 0; i < 40 / DT && !sim.enemies.some((x) => x.alive && x.pilot && !(x.arrival > 0)); i++) run(sim, DT, () => controls(sim));
-    const e = sim.enemies.find((x) => x.alive && x.pilot);
-    e.dmg.hull = e.dmg.hullMax = 4000; // its own wave turns on it once taken
-    const at = e.flight.position.clone();
-    const hold = () => {
-      sim.player.flight.position.copy(at).add(new Vector3(0, 0, 3000));
-      sim.player.flight.velocity.set(0, 0, 0);
-      if (e.alive) {
-        e.flight.position.copy(at);
-        e.flight.velocity.set(0, 0, 0);
-      }
-      return controls(sim);
-    };
-    const rider = facingAcross(sim.spawnEnemy('rider', at.clone().add(new Vector3(0, 0, 15)))); // at rest, nose on them
-    rider.flight.velocity.set(0, 0, 0);
-    const events = [];
-    for (let t = 0; t < 3 && !rider.latch; t += DT) events.push(...run(sim, DT, hold));
-    assert.equal(rider.latch?.host, e, 'it latched on the named pilot');
-    events.push(...run(sim, seconds, hold));
-    return { sim, e, p: e.pilot, rider, events, hold };
-  }
-  throw new Error('no seed');
+  const [pilot] = castFor(newWar(4).campaign, 'compact');
+  const sim = field();
+  sim.invincible = true;
+  const e = sim.spawnRival(pilot, sim.player.flight.position.clone().add(new Vector3(0, 0, -600)));
+  for (let i = 0; i < 10 / DT && e.arrival > 0; i++) run(sim, DT, () => controls(sim));
+  e.dmg.hull = e.dmg.hullMax = 4000;
+  const at = e.flight.position.clone();
+  const hold = () => {
+    sim.player.flight.position.copy(at).add(new Vector3(0, 0, 3000));
+    sim.player.flight.velocity.set(0, 0, 0);
+    if (e.alive) {
+      e.flight.position.copy(at);
+      e.flight.velocity.set(0, 0, 0);
+    }
+    return controls(sim);
+  };
+  const rider = facingAcross(sim.spawnEnemy('rider', at.clone().add(new Vector3(0, 0, 15)))); // at rest, nose on them
+  rider.flight.velocity.set(0, 0, 0);
+  const events = [];
+  for (let t = 0; t < 3 && !rider.latch; t += DT) events.push(...run(sim, DT, hold));
+  assert.equal(rider.latch?.host, e, 'it latched on the named pilot');
+  events.push(...run(sim, seconds, hold));
+  return { sim, e, p: e.pilot, rider, events, hold };
 }
 
 test("a ship of your side's fleet a rider turns is fair game for your fire, and yours again once freed", () => {
@@ -431,7 +426,7 @@ test('a named pilot is taken and freed as any ship, their record and their flyin
   assert.equal(ofType(events, 'riderTurn')[0]?.host, e.id);
   assert.equal(e.side, 'bloom', 'turned to fight for the Bloom');
   assert.equal(e.pilot, p, 'the same pilot, record and all');
-  run(sim, 1, hold); // they fly turned, by their habit and traits (see ai.js pilotControls)
+  run(sim, 1, hold); // they fly turned, by their habit and traits (see wing.js rivalThink)
   strike(sim, rider, 1000);
   const ev = run(sim, DT * 3, hold);
   assert.equal(ofType(ev, 'riderFree')[0]?.host, e.id);
