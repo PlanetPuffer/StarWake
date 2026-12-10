@@ -1704,3 +1704,22 @@ it), and add new deferred findings here in the PR that defers them.
   and the road's length (600–2000) reject most tries. Turning the shelter and longer roads did not help; a shelter cut
   into a slope (a tunnel mouth) might.
 
+## From the owner's play, 2026-12-10
+
+Bugs the owner reported; not yet investigated beyond a first look at where each lives.
+
+- **Encounters: a Bloom pilot sees neither the Compact's nor the Hegemony's pilots.** The owner: "As a bloom, I cant
+  see either compact or hegemony pilots." First look: `src/ui/pilotsmodel.js` shows a roster only for "the rival" of
+  a side at war (`rivalOf`), and a Bloom pilot is not one of the two warring sides, so it gets the note "Fly for a
+  side at war to meet its rival's pilots." A Bloom pilot fights both navies and should see both rosters. Check with
+  it whether a Bloom pilot meets rival flights at all (the flights are drawn from the war's cast).
+- **Encounters: the capital ships are not drawn properly.** The owner: "They dont render the visual properly (only
+  shows a turret or something for the bastion)." First look: a capital is listed as its one design
+  (`src/sim/encountervariants.js`, `CAPITAL_PLANS`), where the tab's preview is built for ordinary ships; the 900-long
+  hull is likely missing, out of frame or out of scale, leaving a part. Check the Meridian too, and frame the whole
+  ship.
+- **The carrier and the dreadnought are called capital ships, and are not.** The owner: "shouldnt be described as a
+  capital ship. Maybe command ship? Something a tier down from capital ship in size." Their Encounters descriptions
+  (`src/sim/encounterfacts.js`, "A capital ship that circles you...") predate the real capital ships (the Meridian,
+  the Bastion). Rename the class (the owner's suggestion: command ship) wherever the two bosses are described: the
+  Encounters tab, HUD and route text, specs and README; "capital ship" then means only the Meridian and the Bastion.
