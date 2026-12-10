@@ -222,8 +222,7 @@ focus (the owner may reorder them):
   growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
   the carrier does not ram.)
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
-  - *Honest targeting on big enemies* (full; paused at the owner's request, its worktree `StarWake-honest` on branch
-    `honest-targets` barely begun): the auto-target picks a boss's or capital's part by angle alone, so it brackets
+  - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,
     behind a shut door, jammed). Fix: only what the weapon can reach, immune parts skipped, the bracket saying why.
   - *The ground radar readable*: #221 grew and marked only required targets; the radar (an optional guard that
