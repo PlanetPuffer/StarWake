@@ -1723,3 +1723,14 @@ Bugs the owner reported; not yet investigated beyond a first look at where each 
   (`src/sim/encounterfacts.js`, "A capital ship that circles you...") predate the real capital ships (the Meridian,
   the Bastion). Rename the class (the owner's suggestion: command ship) wherever the two bosses are described: the
   Encounters tab, HUD and route text, specs and README; "capital ship" then means only the Meridian and the Bastion.
+- **The Reaver is too small.** The owner: "Make the reaver bigger." Its plan radius is `reaver: [5, 5.8]` in
+  `src/gen/shipplan.js`, "a gunboat's size", for a stolen frigate that strips wrecks. A bigger body is easier to hit:
+  measure its kill time and the bands where it flies (rogue raids from sector 8) before and after.
+- **The warp gate opens inside a downed capital ship.** The owner: "when a capitalship is downed (when we shoot its
+  core), the warp gate opens almost always inside the ship (which is where we look), it needs to be addressed and
+  fixed (i.e., check for nearby things in the way, then spawn)." First look: `findGateSpot` in `src/sim/world.js`
+  tries spots ahead of the player (`GATE_DISTANCES` 400, 250, 550) and takes the first with room (`gateRoom`). The
+  player has just shot the core, so "ahead" is the ship; `gateRoom` evidently does not count a downed capital's hull
+  or its breaking sections as in the way. Fix at `gateRoom` (the one test of "room"), so every caller of `openGate`
+  gets it, with a test that downs a capital facing its core and checks the gate is clear of the wreck; check a dead
+  boss's hulk and wrecks the same way.
