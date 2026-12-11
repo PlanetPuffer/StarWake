@@ -182,14 +182,42 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 ## Next
 
-The owner's approved queue, in order (2026-12-07; updated at the 2026-12-08 handover). Builds start from the top as
-slots free up (three to five at once, never two on the same files); record a new decision here in the same PR that
+The owner's approved queue, in order (2026-12-07; updated at the handovers of 2026-12-08 and 2026-12-11). Builds
+start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
 
-**Building now: nothing.** Everything dispatched by the last coordinating session is merged (main after #230). Done
-since the queue was set: boss odds PRs 1 and 2 (#225, #228), bosses off the cursor (#219), ground sites PRs 1-3
-(#221, #223, #230), quieter jets (#218), new primaries PR 1 (#229), the screenshot tool (#227), and the specs for the
-new primaries (#224), the city look (#222) and the side ships (#226).
+### Handover, 2026-12-11
+
+**Building now: nothing. No worktrees, no build branches, no stashes.** Main is at #240 plus this PR.
+
+- **Waiting on the owner:** approval of `2026-12-10-weapons-nightjar-design.md` (this PR, #241, carries the spec and
+  this handover). Nothing else is open with them from this session.
+- **Usage:** the owner hit their usage limit on 2026-12-08 running three builds. Run **one build at a time, two at
+  most**, small ones on Sonnet, and say before starting a full one.
+- **Suggested order for the next builds** (the coordinating session's, not yet confirmed by the owner; all are
+  approved work):
+  1. The warp gate opening inside a downed capital (`docs/backlog.md`, "From the owner's play, 2026-12-10"; small).
+  2. The ground radar and the other ground guards scaled up (below; small, on Opus as it touches the sim).
+  3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
+  4. The main batteries firing the broadsides (below; full).
+  5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
+  6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5.
+  7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs once their spec is approved; then the rest below.
+  The other four backlog bugs of 2026-12-10 (a Bloom pilot's empty Encounters pilots, the capital previews, the
+  carrier and dreadnought called capital ships, the Reaver's size) are small and fit between the larger builds.
+- **Watch:**
+  - *The war's pace.* With a rival shot down worth 6 (`MOVES.rivalDowned`), weak play loses 19 wars of 30 where the
+    test needs more than 15; it was 28. Rival flights PRs 2 and 3 must re-measure it.
+  - *`tests/capitalperf.test.js`*, the squadron sector with your capital: failed once, twice, under several suites
+    running at once on the rival flights branch; it passes alone and passed on main. Treat a repeat on main as real.
+  - *Past sector 6 ordinary enemies hit no harder* (`difficulty().damage` holds at 1.3 while hull grows to 2.5 at
+    sector 21). Boss offence fixes it for bosses only; the owner has been told and has not asked for more.
+- **Not seen in a browser by any session** (the owner plays on port 5173): rival flights and the dodging, the bay
+  clock, the courier and convoy marks, the moving ground targets and their colours. `docs/verify-checklist.md` has
+  the lines.
+- **What worked this session:** a Sonnet "builder check" of each spec against the code before the owner approved it
+  found real errors every time (three specs); keep doing it. Build agents sometimes hand back while their full suite
+  is still running: tell them not to, and check the PR exists before relaying a report.
 
 Merged on 2026-12-08, from the owner's play: the mid-run dock crash (#232: the bay's Loadout and the pause screen's
 Loadout and Encounters threw since #197), no assisted runs (#233: the owner tests ranks and perks with the debug keys,
@@ -241,8 +269,8 @@ focus (the owner may reorder them):
   tuning build on Opus (it moves `tests/squadbands.js`); no band is loosened.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
-   not yet). Built in PR #237 (open for review); every vehicle pinned killable as it drives, and one
-   not shot reaches its shelter and leaves the objective.
+   not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
+   bonus and the flawless; the convoys in dark colours). Ground sites is complete.
 2. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
    spaceport), new shapes (needle spires, twin towers with skybridges, stepped towers, an elevated rail the city train
@@ -276,6 +304,22 @@ focus (the owner may reorder them):
    the coordinating session; the owner may reorder it.
 
 ## Open with the owner
+
+New from the session of 2026-12-08 to 2026-12-11 (none blocks the queue):
+
+- **Rival duels have a long tail** (#239): 5 of 48 regular and 13 of 48 veteran duels ran past 60 s in the measure.
+  For the owner to feel in play; the targets (about 12, 18 and 25 to 30 s) were "lets try that for now".
+- **Boss offence, three readings to confirm** (its spec's "For the owner"): the carrier's side flares strike ships
+  within 250 of its hull; the ringfort's "faster" mines arrive sooner and then creep toward a ship that lingers;
+  working the ovarch's glands also kills it sooner. And the new per-boss fight bands (150 a minute averaged, 60 in
+  every phase, the ace at most 15) are the owner's to set.
+- **Weapons and the Nightjar, to confirm with the spec** (its "For the owner"): wingmen's fire does not profit from
+  a breach and a wingman's missile does not chain; the Nightjar's cloak module comes off it; the automatic cloak makes
+  it harder to hit as well as harder-hitting; the scatter gun may not get its whole buff if the three checks it is
+  tied to cannot hold.
+- **The city train's rust paint is still dark on a wet street** (#237): brighter, or as it is?
+- **The escape's cost** (#237) is each vehicle's share of the surface bonus; one number if the owner wants it
+  harsher or gentler.
 
 New from the 2026-12-08 builds (none blocks the queue):
 
