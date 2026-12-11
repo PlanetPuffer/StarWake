@@ -188,10 +188,10 @@ changes the queue.
 
 ### Handover, 2026-12-11
 
-**Building now: nothing. No worktrees, no build branches, no stashes.** Main is at #240 plus this PR.
+**Building now: nothing. No worktrees, no build branches, no stashes.** Main is at #241.
 
-- **Waiting on the owner:** approval of `2026-12-10-weapons-nightjar-design.md` (this PR, #241, carries the spec and
-  this handover). Nothing else is open with them from this session.
+- **Waiting on the owner:** nothing. The weapons and Nightjar spec was approved on 2026-12-11 and merged with this
+  handover (#241).
 - **Usage:** the owner hit their usage limit on 2026-12-08 running three builds. Run **one build at a time, two at
   most**, small ones on Sonnet, and say before starting a full one.
 - **Suggested order for the next builds** (the coordinating session's, not yet confirmed by the owner; all are
@@ -202,7 +202,7 @@ changes the queue.
   4. The main batteries firing the broadsides (below; full).
   5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
   6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5.
-  7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs once their spec is approved; then the rest below.
+  7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
   The other four backlog bugs of 2026-12-10 (a Bloom pilot's empty Encounters pilots, the capital previews, the
   carrier and dreadnought called capital ships, the Reaver's size) are small and fit between the larger builds.
 - **Watch:**
@@ -240,8 +240,8 @@ focus (the owner may reorder them):
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (fixed at level 3 today) and a bounty to match. Needs a small spec, then a small build on
   Opus (it touches balance).
-- **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; awaiting
-  the owner's approval of the spec): the missile's breach chains through a pack; the scatter gun hits harder up close,
+- **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner
+  approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
   without firing and its cloak module comes off. Three full PRs, one at a time.
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
