@@ -9,7 +9,7 @@ You launch from a dock with whatever you can afford, warp from sector to
 sector, and fight your way through raiders, space creatures and bosses that
 fill the sky. When you're shot down the run ends, your
 score turns into credits, and you go back to the dock to spend them and try
-again. Tomorrow's asteroid belt won't look like today's.
+again. No two runs fly through the same sectors.
 
 Some things Starwake does not have: image files, 3D models, sound files or a
 loading screen. It has a seed and a lot of opinions about what a carrier
@@ -17,11 +17,12 @@ should look like.
 
 ## One file, no assets
 
-- **The whole game is a single HTML page.** Open `dist/starwake.html` from any
-  static web server in a desktop browser and play.
+- **The whole game is a single HTML page.** Serve `dist/starwake.html` from any
+  static web server and play it in a desktop browser (`npm run serve` also
+  keeps save files on disk).
 - **About 1.1 MB, around 400 KB gzipped.** The first design budgeted 250 KB
-  and the game has grown well past that, but all of it is still code: there is
-  no art, mesh or audio file anywhere in the repository.
+  and the game has grown well past that, but all of it is still code: the game
+  loads no art, mesh or audio file.
 - **Built on [Three.js](https://threejs.org/)**, loaded from a pinned CDN
   version (0.170.0), so the page needs an internet connection to start.
   Everything else (generation, simulation, HUD, menus and the synthesized
@@ -60,8 +61,8 @@ you get close, leeches that latch on and drain your shield, needlefin shoals
 that ball up and stream through you, and veilwings that hunt you while
 invisible.
 
-**Planets you can dive into.** Some sectors end at a planet: go down through
-the atmosphere and fight over rocky, ice, desert, lava, ocean, city and alien
+**Planets you can dive into.** Some sectors send you down to a planet: dive
+through the atmosphere and fight over rocky, ice, desert, lava, ocean, city and alien
 worlds, each with its own weather, ground defences, shield domes, convoys and
 nests.
 
@@ -82,7 +83,7 @@ sectors to pick from: who holds each one, its environment, its planet, its
 boss and what it pays. A warp shop sells supplies for the road.
 
 **A dock to come home to.** Six ships (Wayfarer, Interceptor, Gunship,
-Tendership, Nightjar and Mattock), a hangar full of guns, missiles, shields,
+Tender, Nightjar and Mattock), a hangar full of guns, missiles, shields,
 modules and consumables, upgrade tracks for each ship, and ranks with your
 side that unlock its best kit.
 
