@@ -15,6 +15,23 @@ Some things Starwake does not have: image files, 3D models, sound files or a
 loading screen. It has a seed and a lot of opinions about what a carrier
 should look like.
 
+## Why it exists
+
+As a kid I watched Star Wars and spent hours imagining the space game I
+wanted to play: dogfights through asteroid fields, warships big enough to
+blot out a star, and diving from orbit straight into a fight on the ground.
+Starwake is a fun project to finally build that game, the way I pictured it.
+
+It is also an experiment in building a game with AI. Starwake is written with
+[Claude](https://www.anthropic.com/claude), Anthropic's AI model, through
+Claude Code. I decide what the game should be and how it should feel, play
+it, and approve every change; Claude writes the code, the tests and the docs.
+Every pull request in this repository went through that loop.
+
+Starwake is an original game inspired by Star Wars, not a Star Wars game. It
+is not affiliated with or endorsed by Lucasfilm or Disney, and uses none of
+their names, characters, art or sound.
+
 ## One file, no assets
 
 - **The whole game is a single HTML page.** Serve `dist/starwake.html` from any
@@ -132,3 +149,8 @@ skew them. A full run takes about 12 minutes.
 | `docs/` | The [design](docs/2026-11-17-space-game-design.md), specs, the [roadmap](docs/roadmap-status.md) and the backlog. |
 
 What changed and when is in the [changelog](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE): free to play, copy, change and share, including in your own
+projects. Keep the copyright notice and the license text with the code.
