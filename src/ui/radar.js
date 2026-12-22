@@ -1,5 +1,5 @@
 // The radar's drawing: a small SVG disc of its own, drawn once, and a pool of RADAR_BLIPS paths, one per blip of
-// the model (ui/radarmodel.js). Each frame writes a shown blip's place; its shape, colour and look are written only
+// the model (ui/radarmodel.js). Each frame writes a shown blip's place, shape, colour and look, only
 // when they change, and unused paths are hidden. Each blip of the list keeps its own path, the first blips the
 // last paths, so the boss and the missiles homing on you sit on top of what they overlap and keep their element
 // (and the red blip its blink) as the blips after them come and go. Beside the disc, its legend: a row per side in the
@@ -7,6 +7,7 @@
 // Under the blips, a pool of RADAR_LINKS faint lines (generator to dome, see radarLinks), clipped at the rim.
 import { RADAR_BLIPS, RADAR_LINKS } from './radarmodel.js';
 import { MARK_ORDER, legendRows } from './sidemarks.js';
+import { setAttr } from './write.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -107,8 +108,8 @@ export function createRadar(parent) {
         }
         if (!k.shown) { k.line.style.display = ''; k.shown = true; }
         const l = links[i];
-        k.line.setAttribute('x1', (l.x1 * RIM).toFixed(1)); k.line.setAttribute('y1', (-l.y1 * RIM).toFixed(1));
-        k.line.setAttribute('x2', (l.x2 * RIM).toFixed(1)); k.line.setAttribute('y2', (-l.y2 * RIM).toFixed(1));
+        setAttr(k.line, 'x1', (l.x1 * RIM).toFixed(1)); setAttr(k.line, 'y1', (-l.y1 * RIM).toFixed(1));
+        setAttr(k.line, 'x2', (l.x2 * RIM).toFixed(1)); setAttr(k.line, 'y2', (-l.y2 * RIM).toFixed(1));
       }
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i];
@@ -124,7 +125,7 @@ export function createRadar(parent) {
         if (b.color !== s.color) { s.color = b.color; s.path.style.color = b.color === null ? '' : css(b.color); }
         const look = (b.shape === 'homing' ? 1 : 0) | (b.pinned ? 2 : 0) | (b.hollow ? 4 : 0);
         if (look !== s.look) { s.look = look; s.path.setAttribute('class', LOOKS[look]); }
-        s.path.setAttribute('transform', `translate(${(b.x * RIM).toFixed(1)},${(-b.y * RIM).toFixed(1)})`);
+        setAttr(s.path, 'transform', `translate(${(b.x * RIM).toFixed(1)},${(-b.y * RIM).toFixed(1)})`);
       }
     },
   };

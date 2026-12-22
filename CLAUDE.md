@@ -41,6 +41,9 @@ when the way of working changes (edit it in a PR like any other file).
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
+  game costs a second, screen by screen: frames drawn, GPU time and watts, CPU time (see `tests/tools/heat.mjs`). For a
+  change to how often something runs or is drawn, the HUD included.
 - `npm run gpuframe` (`-- --scenes a,b --quality high,low --html before=x.html,after=y.html --shots dir`): the GPU's
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or

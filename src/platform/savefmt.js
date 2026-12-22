@@ -2,7 +2,7 @@
 // `saves/`). Pure and dependency-free, so the server can import it as is.
 //
 //   { format: 'starwake-save', version: 1, name: 'Before the boss', savedAt: <ms>,
-//     keys: { progress: {...}, loadouts: {...}, tuning: {...}, bindings: {...}, quality, lastRun, muted, ... } }
+//     keys: { progress: {...}, loadouts: {...}, tuning: {...}, bindings: {...}, quality, frameRate, lastRun, muted, ... } }
 //
 // `keys` holds every `<namespace>:*` entry of localStorage, JSON-decoded, under its short name. Validation here is
 // structural only; what the values mean is the merge functions' job (see savemerge.js), so a bad file is refused

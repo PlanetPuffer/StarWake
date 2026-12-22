@@ -176,3 +176,32 @@ test('three bunched freighters have their labels stacked, in lane order, none ov
     assert.ok(b[0].y <= b[1].y && b[1].y <= b[2].y); // later lanes step down, never up
   }
 });
+
+test('a frame in which nothing moved writes nothing to the page: the browser would lay all of it out again', async () => {
+  const { root, draw } = await hudFor();
+  const { FakeElement } = await import('./domkit.js');
+  for (const sim of [escortSim(), interceptSim(), defendSim()]) {
+    run(sim, 6, () => controls(sim));
+    draw(sim);
+    draw(sim);
+    const writes = [];
+    const { setAttribute } = FakeElement.prototype, text = Object.getOwnPropertyDescriptor(FakeElement.prototype, 'textContent');
+    FakeElement.prototype.setAttribute = function (k, v) { writes.push(`${this.className || this.tagName} ${k}`); setAttribute.call(this, k, v); };
+    Object.defineProperty(FakeElement.prototype, 'textContent', { ...text, set(v) { writes.push(`${this.className || this.tagName} text ${v}`); text.set.call(this, v); } });
+    const all = [];
+    (function each(e) { all.push(e); e.children.forEach(each); })(root);
+    for (const e of all) {
+      let hidden = e.hidden;
+      Object.defineProperty(e, 'hidden', { configurable: true, get: () => hidden, set(v) { writes.push(`${e.className} hidden`); hidden = v; } });
+      e.dataset = new Proxy(e.dataset, { set(t, k, v) { writes.push(`${e.className} data ${k}`); t[k] = v; return true; } });
+    }
+    try {
+      draw(sim);
+    } finally {
+      FakeElement.prototype.setAttribute = setAttribute;
+      Object.defineProperty(FakeElement.prototype, 'textContent', text);
+      for (const e of all) Object.defineProperty(e, 'hidden', { configurable: true, writable: true, value: e.hidden });
+    }
+    assert.deepEqual(writes, []);
+  }
+});
