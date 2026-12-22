@@ -7,13 +7,13 @@ import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { createCapital } from '../src/sim/capital.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import {
-  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
+  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
 } from '../src/render/capitallife.js';
 import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
 import { hullOf } from '../src/sim/boss.js';
 import { raidSector, withParts } from './capitalkit.js';
-import { controls, DT, run } from './simkit.js';
-import { yourSquadron } from './benchkit.js';
+import { controls, run } from './simkit.js';
+import { capitalExchange, yourSquadron } from './benchkit.js';
 
 const PLANS = [MERIDIAN, BASTION];
 
@@ -141,6 +141,16 @@ for (const [plan, seconds] of [[MERIDIAN, 2], [BASTION, 3]]) {
     assert.equal(uniforms.uShut.value, 0);
     assert.equal(uniforms.uRed.value, 0);
   });
+
+  test(`the ${plan.name}'s red fades with its shutters opening, never at a snap`, () => {
+    const { sim, cap, uniforms, life, at } = living(plan), e = enemy(sim, cap, 50);
+    at(seconds + 1);
+    e.alive = false;
+    at(seconds + 1 + STATION_HOLD + seconds / 2);
+    assert.equal(life.state, 'rest');
+    assert.ok(uniforms.uRed.value > 0.2 && uniforms.uRed.value < 0.8, `${uniforms.uRed.value}`);
+    assert.ok(uniforms.uRed.value <= uniforms.uShut.value + 1e-9);
+  });
 }
 
 test('crippled, the shutters fail open at once and the power goes section by section over 6 s', () => {
@@ -189,6 +199,26 @@ test('damaged, only the sections with a part down flicker, and a bay destroyed g
   assert.equal(uniforms.uBayOn.value[bay.mount.bay], 0);
 });
 
+test('the flicker is over stations, watch and rest only: crippled, its sections go out and stay out', () => {
+  const { sim, cap } = withParts(), uniforms = lifeUniforms(cap.plan, cap.hull), life = createLife(cap, uniforms);
+  for (const p of cap.parts) p.alive = false;
+  cap.crippled = true;
+  const from = sim.time;
+  for (let k = 0; k < 400; k++) {
+    sim.time += 0.05;
+    life.step(sim, k / 20, 'high', 1);
+    if (sim.time - from > POWER_DOWN + 1) assert.deepEqual([...uniforms.uPower.value], Array(SECTIONS).fill(0), 'none stutters back');
+  }
+});
+
+test('a bay door\'s swing opens its lamps', () => {
+  const { sim, cap } = scene(BASTION), uniforms = lifeUniforms(BASTION, cap.hull), life = createLife(cap, uniforms);
+  cap.doors[0].swing = 0.5;
+  life.step(sim, 0, 'high', 1);
+  assert.equal(uniforms.uBayOpen.value[0], 0.5);
+  assert.equal(uniforms.uBayOpen.value[1], 0);
+});
+
 test('shown at rest (the Encounters preview) it rests whatever is round it', () => {
   const { sim, cap, uniforms, life, at } = living(MERIDIAN, { atRest: true });
   enemy(sim, cap, 50);
@@ -210,7 +240,7 @@ test('within its budget: windows, bays and lamps a draw each, their counts near 
     for (const [quality, draws, lamps] of [['high', 14, 340], ['low', 9, 160]]) {
       const group = buildCapitalMesh(plan, quality);
       assert.ok(drawables(group) <= draws, `${plan.name} at ${quality}: ${drawables(group)} draws`);
-      assert.ok(Math.abs(group.userData.windows - windows) < windows * 0.2, `${plan.name}: ${group.userData.windows} windows`);
+      assert.ok(Math.abs(group.userData.windows - windows) < windows * 0.03, `${plan.name}: ${group.userData.windows} windows`);
       const bays = group.getObjectByName('bays').geometry.attributes.position.count / 3;
       assert.ok(bays <= 11000, `${plan.name}: ${bays} triangles in its bays`);
       const n = group.getObjectByName('lamps').geometry.attributes.position.count;
@@ -271,7 +301,7 @@ test('a lead-in run of lamps stands out from every bay\'s mouth; a shut door\'s 
 const snapshot = (sim) => JSON.stringify([sim.player, ...sim.enemies, ...sim.wing, ...sim.capitals].map((s) => [s.id, s.flight.position.toArray(), s.dmg?.hull, s.alive, s.crippled, s.hullBar?.hp]));
 
 test('the life is only show: a raid and your squadron step for step the same with it drawn and not', () => {
-  for (const make of [() => raidSector(3), () => yourSquadron({ seed: 7 })]) {
+  for (const make of [() => raidSector(3), () => yourSquadron({ seed: 7 }), () => capitalExchange({ seed: 7 })]) {
     const [drawn, bare] = [make(), make()];
     const view = createCapitals(drawn, new THREE.Group(), { arrivalStreak: () => 0, arrivalFlash() {} });
     for (let k = 0; k < 20; k++) {
@@ -283,7 +313,6 @@ test('the life is only show: a raid and your squadron step for step the same wit
     }
     view.dispose();
   }
-  assert.ok(DT > 0);
 });
 
 test('stepping its life adds nothing to the scene and replaces no buffer', () => {
@@ -296,4 +325,30 @@ test('stepping its life adds nothing to the scene and replaces no buffer', () =>
   view.sync(1, 'high', 1);
   assert.deepEqual(seen().map((o, i) => o === first[i]), first.map(() => true));
   view.dispose();
+});
+
+test('a raid\'s rival is read at battle stations as it comes; a fleet battle\'s capital, with no enemy near, is not', () => {
+  const raid = raidSector(3);
+  for (let i = 0; i < 60 && !raid.capitals.length; i++) run(raid, 0.5, () => controls(raid));
+  assert.equal(capitalState(raid.capitals[0], raid, lifeMemory()), 'stations');
+  const { sim, cap } = scene();
+  cap.parts = [];
+  cap.fenced = false;
+  assert.equal(capitalState(cap, sim, lifeMemory()), 'rest');
+});
+
+/** The shader `material` ends with, from three's own. */
+function compiled(material, lib) {
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib[lib].vertexShader, fragmentShader: THREE.ShaderLib[lib].fragmentShader };
+  material.onBeforeCompile(shader);
+  return shader;
+}
+
+test('its shader patches find their places in three, the row is taken whole, and the lamps compile under either fog', () => {
+  const group = buildCapitalMesh(BASTION, 'high');
+  assert.match(compiled(group.getObjectByName('windows').material, 'standard').fragmentShader, /row = floor\( vStrip\.z \+ 0\.5 \)/);
+  assert.match(compiled(group.getObjectByName('bays').material, 'basic').fragmentShader, /uBayOn/);
+  assert.match(compiled(group.getObjectByName('lights').material, 'basic').fragmentShader, /sectionPower\( vShipZ \)/);
+  const lamps = group.getObjectByName('lamps').material.fragmentShader;
+  assert.match(lamps, /#ifdef FOG_EXP2[^#]*fogDensity[^#]*#else[^#]*fogNear[^#]*#endif/);
 });

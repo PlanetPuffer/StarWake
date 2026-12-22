@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hullGap, nearHull } from '../sim/boss.js';
+import { solidGap } from '../sim/solids.js';
 import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
@@ -38,16 +39,15 @@ export const DAMAGED_PARTS = 0.2;
 /** Its length is cut into this many sections, each with its own power. */
 export const SECTIONS = 8;
 const MAX_BAYS = 12;
-/** A window's pitch along its row, and its row's strip's height (its red line under the window). */
-export const WINDOW_PITCH = 1.6;
+/** A row's strip's height (its window, and its red line under it). */
 const STRIP = 2.4;
 /** Past this from the ship's middle its bays' insides are not drawn. */
-export const BAY_FAR = 1900;
+export const BAY_FAR = 1500;
 const DOUBLE_FLASH = 2; // seconds between a strobe's double flashes
 const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
 
 /**
- * Each design's character (§3). `rows`: the decks' spacing; `lit`: the share of its rows with lights; `recess`: how dark
+ * Each design's character (§3). `rows`: the decks' spacing; `pitch`: a window's along its row; `lit`: the share of its rows with lights; `recess`: how dark
  * the band between a row's windows is (of the hull's paint); `rooms`: the share of a lit row's rooms that are on;
  * `ledge`: how light the deck's edge over each row is (of the hull's paint), which reads as structure with no light on it; `glass` a dark window's; `shutter` a shutter's (the
  * Bastion's is lighter than its graphite, so its rows still read at battle stations); `tint` and `share`: a second
@@ -55,8 +55,8 @@ const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
  * shutters take.
  */
 export const LOOKS = Object.freeze({
-  meridian: Object.freeze({ rows: 4.2, lit: 0.95, rooms: 0.74, recess: 0.92, ledge: 1, glass: 0.16, shutter: 0.55, tint: 0xcfe2ff, share: 0.3, glow: 0.95, shutting: 2 }),
-  bastion: Object.freeze({ rows: 6, lit: 0.62, rooms: 0.86, recess: 0.8, ledge: 1.9, glass: 0.3, shutter: 1.05, tint: 0xff9a62, share: 0.09, glow: 1.7, shutting: 3 }),
+  meridian: Object.freeze({ rows: 4.2, pitch: 1.7, lit: 0.95, rooms: 0.74, recess: 0.92, ledge: 1, glass: 0.16, shutter: 0.55, tint: 0xcfe2ff, share: 0.3, glow: 0.95, shutting: 2 }),
+  bastion: Object.freeze({ rows: 6, pitch: 1.8, lit: 0.62, rooms: 0.86, recess: 0.8, ledge: 1.9, glass: 0.3, shutter: 1.05, tint: 0xff9a62, share: 0.09, glow: 1.7, shutting: 3 }),
 });
 
 /** A fixed scatter in [0, 1) for `i`: no stream, the same every build. */
@@ -104,6 +104,7 @@ function windowPatch(shader) {
   Object.assign(shader.uniforms, uniforms);
   shader.uniforms.uWindow = { value: look.window };
   shader.uniforms.uTint = { value: look.tint };
+  shader.uniforms.uPitch = { value: look.pitch };
   shader.uniforms.uLook = { value: new THREE.Vector4(look.recess, look.glass, look.shutter, look.glow) };
   shader.uniforms.uShare = { value: new THREE.Vector4(look.lit, look.share, look.rooms, look.ledge) };
   shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aStrip;\nvarying vec4 vStrip;\nvarying float vShipZ;');
@@ -111,7 +112,7 @@ function windowPatch(shader) {
   shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec4 vStrip;
 varying float vShipZ;
-uniform float uTime, uShut, uRed, uPeople;
+uniform float uTime, uShut, uRed, uPeople, uPitch;
 uniform vec3 uWindow, uTint;
 uniform vec4 uLook;
 uniform vec4 uShare;${POWER}${HASH}`);
@@ -121,7 +122,7 @@ uniform vec4 uShare;${POWER}${HASH}`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
   vec3 windowGlow = vec3( 0.0 );
   {
-    float cell = vStrip.x / ${WINDOW_PITCH.toFixed(2)}, v = vStrip.y, row = vStrip.z;
+    float cell = vStrip.x / uPitch, v = vStrip.y, row = floor( vStrip.z + 0.5 ); // whole, or its hash speckles
     float i = floor( cell ), u = fract( cell );
     float aa = max( fwidth( cell ), 1e-4 ), av = max( fwidth( v ), 1e-4 );
     float far = smoothstep( 0.3, 0.8, aa );
@@ -142,7 +143,7 @@ uniform vec4 uShare;${POWER}${HASH}`);
       float at = abs( fract( uTime * ( 0.02 + 0.03 * h ) + h ) * 2.0 - 1.0 ) * 3.0; // there and back across its room
       float inRoom = i + floor( row * 7.0 ) - room * 3.0 + u;
       float body = step( abs( inRoom - at ), 0.14 ) * step( v, 0.68 );
-      float head = step( length( vec2( ( inRoom - at ) * ${WINDOW_PITCH.toFixed(2)}, ( v - 0.73 ) * ${STRIP.toFixed(2)} ) ), 0.2 );
+      float head = step( length( vec2( ( inRoom - at ) * uPitch, ( v - 0.73 ) * ${STRIP.toFixed(2)} ) ), 0.2 );
       lit *= 1.0 - 0.85 * max( body, head );
     }
     float shut = step( vStrip.w + 1e-4, uShut ); // the wave of shutters, and of the red lines with it
@@ -174,7 +175,7 @@ export function windowMaterial(design, colors, fill, uniforms) {
  * The window strips of a ship of `design`: `add(a, b, n, up, along, row, delayA, delayB, color)` lays one from `a` to
  * `b` (its middle line), facing `n`, its height along `up`, `along` units into its row at `a`; `windows` counts them.
  */
-function stripBatch() {
+function stripBatch(pitch) {
   const pos = [], nor = [], col = [], strip = [], idx = [];
   return {
     windows: 0,
@@ -188,7 +189,7 @@ function stripBatch() {
         strip.push(s, v, row, d);
       }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-      this.windows += Math.floor(end / WINDOW_PITCH) - Math.floor(along / WINDOW_PITCH);
+      this.windows += Math.floor(end / pitch) - Math.floor(along / pitch);
     },
     geometry() {
       const g = new THREE.BufferGeometry();
@@ -214,7 +215,33 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FORE = new THREE.Vector3(0, 0, 1);
 
 /** Whether `p` is inside one of the plan's bays (grown by `pad`), or its mouth. */
-const inBay = (plan, p, pad) => plan.bays.some((b) => Math.abs(p.x - b.center[0]) < b.half[0] + pad && Math.abs(p.y - b.center[1]) < b.half[1] + pad && Math.abs(p.z - b.center[2]) < b.half[2] + pad);
+function inBay(plan, p, pad) {
+  for (const b of plan.bays) {
+    if (Math.abs(p.x - b.center[0]) < b.half[0] + pad && Math.abs(p.y - b.center[1]) < b.half[1] + pad && Math.abs(p.z - b.center[2]) < b.half[2] + pad) return true;
+  }
+  return false;
+}
+
+const SLAB = 16; // the length of the slabs along a ship its solids are sorted into
+
+/** Whether `p`, in the ship's own frame, is farther than `gap` outside every solid of `solids`: only those reaching its slab are measured. */
+function clearOfSolids(solids, gap) {
+  const slabs = new Map();
+  for (const s of solids) {
+    const reach = s.extent + gap;
+    for (let k = Math.floor((s.center.z - reach) / SLAB); k <= Math.floor((s.center.z + reach) / SLAB); k++) {
+      if (!slabs.has(k)) slabs.set(k, []);
+      slabs.get(k).push(s);
+    }
+  }
+  return (p) => {
+    for (const s of slabs.get(Math.floor(p.z / SLAB)) ?? []) {
+      const reach = s.extent + gap;
+      if (p.distanceToSquared(s.center) < reach * reach && solidGap(s, p) <= gap) return false;
+    }
+    return true;
+  };
+}
 
 /**
  * The windows of `plan`'s decks on `ship` (its hull in its own frame), from `faces` (its plated faces, see capital.js
@@ -222,10 +249,19 @@ const inBay = (plan, p, pad) => plan.bays.some((b) => Math.abs(p.x - b.center[0]
  * stands over them, at a gun or a bay. Returns `{ geometry, windows }`.
  */
 export function buildWindows(plan, ship, faces) {
-  const look = LOOKS[plan.design], colors = plan.colors, batch = stripBatch();
+  if (!BUILT.has(plan)) BUILT.set(plan, layWindows(plan, ship, faces));
+  const { geometry, windows } = BUILT.get(plan);
+  return { geometry: geometry.clone(), windows };
+}
+
+/** Each plan's windows, laid once: a ship of it built again takes a copy. */
+const BUILT = new WeakMap();
+
+function layWindows(plan, ship, faces) {
+  const look = LOOKS[plan.design], colors = plan.colors, batch = stripBatch(look.pitch);
   const hullColor = new THREE.Color(colors.hull), trimColor = new THREE.Color(colors.trim);
   const mounts = plan.mounts.map((m) => new THREE.Vector3(...m.pos));
-  const proud = 2 * LAYER, clear = (p) => hullGap(ship, p) > proud * 0.5 && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
+  const proud = 2 * LAYER, open = clearOfSolids(ship.hull.solids, proud * 0.5), clear = (p) => open(p) && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
   const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3();
   let row = 0;
   /**
@@ -236,7 +272,7 @@ export function buildWindows(plan, ship, faces) {
     row++;
     let start = null;
     const flush = (end) => {
-      if (start === null || end - start < 2 * WINDOW_PITCH) { start = null; return; }
+      if (start === null || end - start < 2 * look.pitch) { start = null; return; }
       const pieces = Math.max(1, Math.ceil((end - start) / piece - 1e-6)), size = (end - start) / pieces;
       for (let k = 0; k < pieces; k++) {
         const s0 = start + k * size, s1 = s0 + size;
@@ -381,7 +417,7 @@ export function buildBays(plan, craft = true, high = true) {
     const stack = (d, z, n) => {
       if (!high) return;
       for (let i = 0; i < n; i++) flat(d + (i % 2) * 2.3, floor + 2.3 + Math.floor(i / 2) * 2.2, cz + z, 1.05, 1, 1.3, c.crate);
-      flat(d, floor + 2.3, cz + z, 1.08, 0.12, 1.33, c.floor);
+      flat(d, floor + 2.3, cz + z, 1.15, 0.12, 1.4, c.floor);
     };
     stack(5, -(hz - 4.2), 5);
     stack(23, -(hz - 3.4), 3);
@@ -532,7 +568,11 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #ifdef USE_FOG
-    float thin = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    #ifdef FOG_EXP2
+      float thin = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    #else
+      float thin = smoothstep( fogNear, fogFar, vFogDepth );
+    #endif
     gl_FragColor.a *= 1.0 - thin;
   #endif
 }`;
@@ -651,8 +691,8 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       const rate = dt / LOOKS[design].shutting;
       const shut = uniforms.uShut.value;
       uniforms.uShut.value = state === 'stations' ? Math.min(1, shut + rate) : state === 'rest' || state === 'watch' ? Math.max(0, shut - rate) : 0;
-      const red = state === 'stations' || (uniforms.uShut.value > 0 && uniforms.uRed.value > 0) ? 1 : 0;
-      uniforms.uRed.value = red ? Math.min(1, uniforms.uRed.value + 2 * dt) : 0;
+      // Red comes on at once with stations and leaves as the shutters open.
+      uniforms.uRed.value = state === 'stations' ? Math.min(1, uniforms.uRed.value + 2 * dt) : Math.min(uniforms.uRed.value, uniforms.uShut.value);
 
       hurt.fill(0);
       let any = false;
@@ -669,7 +709,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
 
       crippledAt = cap.crippled && !atRest ? crippledAt ?? time : null;
       fallenAt = state === 'falling' ? fallenAt ?? time : null;
-      const flicker = !atRest && damaged(cap);
+      const flicker = (state === 'stations' || state === 'watch' || state === 'rest') && !atRest && damaged(cap);
       const power = uniforms.uPower.value;
       for (let i = 0; i < SECTIONS; i++) {
         let p = 1;

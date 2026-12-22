@@ -11,7 +11,7 @@ import { VIEW_NEAR } from '../src/render/renderer.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
 /** How far off a bay's fittings are still told apart by eye. */
-const BAY_READ = 400;
+const BAY_READ = 600;
 
 /** The smallest distance along a view ray a 24-bit depth buffer tells apart at `distance`, with the view's near plane. */
 const depthStep = (distance) => distance ** 2 / (VIEW_NEAR * 2 ** 24);

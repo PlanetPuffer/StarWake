@@ -210,7 +210,7 @@ fragment and a **minor** version bump.
 
 ### PR 1: windows and bays
 `render/capitallife.js` holds the windows, bays, lamps and states; `render/capital.js` draws them; no sim change.
-Windows: 43,474 on a Meridian, 28,358 on a Bastion, one draw. Draws a ship: 6, a Bastion 7. Bays 9,216 triangles
+Windows: 40,899 on a Meridian, 25,162 on a Bastion (a pitch of 1.7 and 1.8), one draw, laid once a design. Draws a ship: 6, a Bastion 7. Bays 9,216 triangles
 (8,160 without craft, 6,528 at Low). Lamps 149 to 157 at High, 61 to 69 at Low.
 
 Rulings made in the build:
@@ -221,10 +221,12 @@ Rulings made in the build:
   Holds run on sim time.
 - **Damaged sections** are those with a part down; with a hull bar and no parts, two fixed sections.
 - **Crippled and falling open the shutters.** Falling darkens from the core outward; the break-up finishes it.
-- **Past 1,900** bay insides are not drawn and the windows fade to an even glow.
+- **Past 1,500** bay insides are not drawn. The windows fade to an even glow by their size on screen, not by distance.
 - **Low quality** has no crates, crew or people behind windows.
-- **Bay fittings** are held apart for the depth buffer at 400, not twice the ship's length: further off a bay is a few
-  dozen pixels.
+- **Bay fittings** are held apart for the depth buffer at 600, not twice the ship's length. From 600 to 1,500 a bay's
+  small fittings may shimmer faintly.
+- **A ship's first build takes about 0.2 s** on a busy machine (0.03 to 0.08 s before), once a design; after that as
+  before.
 - **A destroyed bay only goes dark**; its burning breach is PR 3. Turret beacons are PR 2; traffic, pods and hull crews
   PRs 3 and 4.
 - **A Bastion's bays are behind shut doors** until §5.4's door rule (PR 4), so its lit bays are seldom seen.
