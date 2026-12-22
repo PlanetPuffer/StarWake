@@ -1054,15 +1054,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Fleet battles, PR 3 (the battle: both fleets, bombers, the tug of war, the hull bars)
 
-- `SIDE_CAP` 6 (with the escort two of it) is thin for "the game's biggest fight". The battle now steps at about the
-  prism's fight run alone (the performance pass), but +35 to +48% in the bench: try 8 only with a further cut (see
-  that section) and watch the frame rate.
-- Bombers break few parts unaided: the player's part-breaking is nearly all of the tug of war. Retune after the battle
-  is played (bomber count, `SIDE_CAP`, part hull in battles).
-- The best-play model (`tests/battlemodel.test.js`: a part every hull ÷ 40 + 6 s) is the model's, not measured from a
-  played battle. Measure it from play and retune `DEFENCE_GAIN` or `CAPITAL_HULL`.
 - The rank tilt is measured over six seeds; one seed's margin swings by up to a tenth of a bar, so the bound holds on
-  the mean only. `tests/battlemodel.test.js` flies thirteen whole battles, the suite's slowest file.
+  the mean only. `tests/battlemodel.test.js` flies 22 whole battles, the suite's slowest file.
 - Your capital's guns finish an exposed enemy core after `CORE_WINDOW` whoever is near: PR 4 pays the finishing bonus,
   and should say on the HUD when the window is closing.
 - Two capitals still drift about 1,200 over a battle (`HOLD_PACE`); the far one ends about 1,800 from the centre of a
@@ -1810,6 +1803,14 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A hidden part is placed by the way it faces (`markSide`), so the coolant line at the fore end of the Bastion's canyon,
   which faces aft, reads `AT THE STERN`.
+
+## The fleet (fleet war build 2)
+
+- Two ships of a group flying together have their job marks' words one over the other (`BREAKER` on `BREAKER`).
+- `fleetjobs.js` `fair()` does not look at sides. Nothing reaches it today (no fleet ship changes side with a quarry of its
+  new side's held); look again if one ever can.
+- A repaired ship waits for its own bay's turn (up to eight groups, near two minutes), so few fly twice.
+- A battle pays more than it did (see the design's Built: build 2): build 4 sets the win rates and should set the pay with them.
 
 ## Capital raid look (PR 5, deferred)
 

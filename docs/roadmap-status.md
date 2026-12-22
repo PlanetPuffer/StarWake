@@ -212,7 +212,7 @@ to #254, #256, #259, #261, #263.
 
 | Branch | What | Note |
 |---|---|---|
-| `war-fleet` | Fleet war build 2, the fleet: 60 a side in groups with jobs, your guns at half on a battle's capital parts | in `world.js`, `battle.js`, `ai.js`; reports three scripted pilots' win rates, tuned only in build 4 |
+| `war-fleet` | Fleet war build 2, the fleet: 60 a side in groups with jobs, `RESERVES OUT`, your guns at half on a battle's capital parts | in `world.js`, `battle.js`, `ai.js`; the win-rate bands are build 4's |
 | `leviathan-offence` | Boss offence PR 2 (boss presence step 4): the leviathan's attacks and clinging acid | in `boss.js`, `ai.js` |
 | `raid-look` | Capital raid PR 5, the look: shut, open and dead sections told apart; the ring run's glare | render only |
 

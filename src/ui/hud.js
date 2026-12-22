@@ -38,7 +38,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
-import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, halfHullMessage, scoreText, signedText } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -1165,22 +1165,27 @@ export function broadsideCounter() {
   return counter;
 }
 
-/** Whether a battle's turning point has come (see messages.js halfHullMessage): a hull bar (from battleBars) at half. */
-export const halfHullDue = (bars) => Math.min(bars.ours.hull, bars.theirs.hull) <= 0.5;
+const NO_MARKS = Object.freeze([]);
+/** The most fleet battle ships marked by their jobs at once. */
+export const JOB_MARKS = 6;
+/** The word under a fleet battle's ship on its run at a capital's parts, by its task's kind (see fleetjobs.js JOBS)… */
+const RUN_WORDS = Object.freeze({ bomb: 'BOMBER', break: 'BREAKER', raid: 'RAIDER' });
+/** …and under a side's own warship, by its role. */
+const NAVY_WORDS = Object.freeze({ aegis: 'AEGIS', tether: 'TETHER' });
 
-/** The most bombers marked at once. */
-export const BOMBER_MARKS = 6;
 /**
- * The bombers on their runs at a capital's parts (see the world's bomb), nearest first, at most BOMBER_MARKS: each
- * `{ ship, ours }`, `ours` when it flies for your side.
+ * A fleet battle's ships marked by their jobs: the ones on their runs at a capital's parts, and each side's own warship.
+ * Nearest first, at most JOB_MARKS: each `{ ship, ours, word, arrow }`, `ours` when it flies for your side, `arrow` when
+ * it gets one at the edge out of view (a breaker or a raider at your capital).
  */
-export function bombersOnRun(sim) {
-  const me = sim.player.flight.position;
-  return sim.enemies
-    .filter((e) => e.alive && e.bomber && !e.dock && e.ai.quarry?.mount?.host === e.bomber)
-    .sort((a, b) => a.flight.position.distanceTo(me) - b.flight.position.distanceTo(me))
-    .slice(0, BOMBER_MARKS)
-    .map((e) => ({ ship: e, ours: e.friendly === true }));
+export function jobMarks(sim) {
+  const me = sim.player.flight.position, out = [];
+  for (const e of sim.enemies) {
+    if (!e.task || !e.alive || e.dock) continue;
+    const { kind } = e.task, run = e.ai.quarry?.mount?.host === e.bomber && RUN_WORDS[kind], word = run || NAVY_WORDS[e.role], ours = e.friendly === true;
+    if (word) out.push({ ship: e, ours, word, arrow: Boolean(run) && kind !== 'bomb' && !ours, d: e.flight.position.distanceToSquared(me) });
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, JOB_MARKS);
 }
 
 /**
@@ -1410,13 +1415,12 @@ export function createHud(root) {
     }
     for (; k < LAUNCH_MARKS; k++) launchEls[k].style.display = 'none';
   }
-  // A bomber on its run at a capital's parts: a small downward triangle with BOMBER under it, in view only, azure for
-  // your side's, red for the rival's.
-  const bomberMarks = Array.from({ length: BOMBER_MARKS }, () => {
-    const mark = svg('g', { class: 'bomber-mark' }, overlay);
+  // A fleet battle's ship on its job (see jobMarks): a small downward triangle with the job's word under it, azure for
+  // your side's, red for the rival's; out of view, one that breaks your capital has an arrow at the edge.
+  const jobEls = Array.from({ length: JOB_MARKS }, () => {
+    const mark = svg('g', { class: 'job-mark' }, overlay);
     svg('polygon', { points: '-6,-4 6,-4 0,5' }, mark);
-    svg('text', { y: 17 }, mark).textContent = 'BOMBER';
-    return mark;
+    return { mark, label: svg('text', { y: 17 }, mark), arrow: svg('polygon', { class: 'arrow arrow-job', points: '0,-9 7,6 -7,6' }, overlay) };
   });
   // A wreck the Bloom is claiming: a ring over its growth with WAKING and its seconds left under it, in view only (its
   // edge arrow warns out of view, see dangerous).
@@ -1538,11 +1542,10 @@ export function createHud(root) {
     return { box, name, state, fill, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
-  let next = null, halfHullSaid = false; // the part a fleet battle marks NEXT (see battlenext.js), and its turning point told
+  let next = null; // the part a fleet battle marks NEXT (see battlenext.js)
   /** A new sector: the last battle's marks and counts are forgotten. */
   function forgetBattle() {
     next = null;
-    halfHullSaid = false;
     for (const side of [battleOurs, battleTheirs]) {
       side.count.reset();
       side.standing = 0;
@@ -1957,10 +1960,6 @@ export function createHud(root) {
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
         }
-        if (!duel && !halfHullSaid && !battle.over && halfHullDue(bars)) {
-          halfHullSaid = true;
-          messages.show(halfHullMessage(bars.ours.hull <= bars.theirs.hull));
-        }
       }
 
       const cx = width / 2, cy = height / 2;
@@ -2088,15 +2087,19 @@ export function createHud(root) {
 
       drawRaid(sim, raid, nextUp, view, camera, width, height);
 
-      // Each bomber on its run: its mark in view.
-      const bombers = p.alive ? bombersOnRun(sim) : [];
-      bomberMarks.forEach((mark, i) => {
-        const b = bombers[i], s = b ? projectToScreen(view.poseOf(b.ship).position, camera, width, height) : null;
-        const seen = Boolean(b) && onScreen(s, width, height);
+      // A battle's ships on their jobs: each one's mark in view, or its arrow.
+      const jobs = p.alive && battle ? jobMarks(sim) : NO_MARKS;
+      jobEls.forEach(({ mark, label, arrow }, i) => {
+        const m = jobs[i], at = m && view.poseOf(m.ship).position, s = m ? projectToScreen(at, camera, width, height) : null;
+        const seen = Boolean(m) && onScreen(s, width, height);
         mark.style.display = seen ? '' : 'none';
-        if (!seen) return;
-        mark.classList.toggle('ours', b.ours);
-        setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(b.ship).position.distanceTo(camera.position)) / 2})`);
+        arrow.style.display = m?.arrow && !seen ? '' : 'none';
+        if (!m) return;
+        if (seen) {
+          mark.classList.toggle('ours', m.ours);
+          setText(label, m.word);
+          setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(at.distanceTo(camera.position)) / 2})`);
+        } else if (m.arrow) edgeArrow(arrow, s, cx, cy);
       });
 
       // Each wreck the Bloom is claiming: its ring and seconds left, in view.

@@ -10,7 +10,7 @@ import { hullOf } from './boss.js';
 
 /** Seconds a door stays open all the way once it is (each opening holds it from then). */
 export const DOOR_HOLD = 4;
-/** Seconds a door takes to swing open, or shut: a bay launches through it only once it is open (see the world's stepBay). */
+/** Seconds a door takes to swing open, or shut: a bay launches through it only once it is open (see the world's stepLaunches). */
 export const DOOR_OPENING = 0.6;
 
 /**

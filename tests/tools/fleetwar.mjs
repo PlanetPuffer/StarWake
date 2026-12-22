@@ -1,0 +1,86 @@
+// Whole fleet battles by the numbers (the fleet war design, §3 and §8): ships out and wrecks through the fight, how long
+// it lasts and by how much it is won, with nobody flying and with three scripted pilots (tests/battlepilots.js).
+//
+//   node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
+//                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short]
+//
+// Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
+// one), the largest either way, the length, and the score (yours and your fleet's). Then, mean over the seeds, the ships
+// out a side through each half minute and the fleet ships lost in each minute, yours / theirs (`--short` leaves them
+// out). `--set` tries numbers: exported constants of `src/sim` by file, in a copy. `tests/battlemodel.test.js` holds the
+// bands. Battles are flown `--jobs` at once (default 4); one takes 5 to 15 seconds.
+import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const args = process.argv.slice(2), opts = {};
+for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i];
+const root = resolve(import.meta.dirname, '../..');
+
+async function main() {
+  const at = opts.set ? tuned(JSON.parse(opts.set)) : root;
+  const list = (name, or) => String(opts[name] ?? or).split(',');
+  const from = Number(opts.from ?? 1), seeds = Array.from({ length: Number(opts.seeds ?? 6) }, (_, i) => from + i);
+  const rows = list('hands', 'unaided,strong,average,weak').flatMap((hands) => list('side', 'compact,hegemony').map((side) => ({ hands, side })));
+  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0) } })));
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(flights.length, Number(opts.jobs ?? 4)) }, async () => {
+    while (next < flights.length) {
+      const f = flights[next++];
+      f.result = await one(at, f.spec);
+    }
+  }));
+  if (at !== root) rmSync(at, { recursive: true });
+  for (const row of rows) report(row, flights.filter((f) => f.row === row).map((f) => f.result));
+}
+
+/** A copy of the source and tests with `sets`' constants (`{ file: { NAME: value } }`) in it. */
+function tuned(sets) {
+  const at = mkdtempSync(join(tmpdir(), 'fleetwar-'));
+  for (const dir of ['src', 'tests', 'package.json']) cpSync(join(root, dir), join(at, dir), { recursive: true });
+  symlinkSync(join(root, 'node_modules'), join(at, 'node_modules'));
+  for (const [file, values] of Object.entries(sets)) {
+    const path = join(at, 'src/sim', file);
+    let text = readFileSync(path, 'utf8');
+    for (const [name, value] of Object.entries(values)) {
+      const line = new RegExp(`^(export )?const ${name} = [^;]*;`, 'm');
+      if (!line.test(text)) throw new Error(`no ${name} in ${file}`);
+      text = text.replace(line, `$1const ${name} = ${JSON.stringify(value)};`);
+    }
+    writeFileSync(path, text);
+  }
+  return at;
+}
+
+const one = (at, spec) => new Promise((done, fail) => {
+  const child = spawn(process.execPath, [import.meta.filename, '--one', JSON.stringify(spec), '--root', at], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let text = '';
+  child.stdout.on('data', (d) => { text += d; });
+  child.on('close', (code) => (code === 0 ? done(JSON.parse(text)) : fail(new Error(`${JSON.stringify(spec)} failed`))));
+});
+
+function report({ hands, side }, all) {
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), margins = all.map((r) => r.margin), minutes = all.map((r) => r.length / 60);
+  const signed = (x) => `${x < 0 ? '' : '+'}${x.toFixed(3)}`;
+  console.log(`${hands.padEnd(8)} for the ${side.padEnd(8)} won ${all.filter((r) => r.margin > 0).length} of ${all.length}  margin ${signed(mean(margins))} (${signed(Math.min(...margins))} to ${signed(Math.max(...margins))})  ${Math.min(...minutes).toFixed(2)} to ${Math.max(...minutes).toFixed(2)} min  score ${Math.round(mean(all.map((r) => r.score)))}  most out ${Math.max(...all.map((r) => r.most))}${all.every((r) => r.over) ? '' : '  NOT ALL OVER'}`);
+  if (opts.short) return;
+  const by = (key, who, i) => mean(all.filter((r) => r[key][who][i] !== undefined).map((r) => r[key][who][i]));
+  const stretch = (key, digits) => Array.from({ length: Math.max(...all.flatMap((r) => [r[key].ours.length, r[key].theirs.length])) }, (_, i) => `${by(key, 'ours', i).toFixed(digits)}/${by(key, 'theirs', i).toFixed(digits)}`).join('  ');
+  const lost = (who) => mean(all.map((r) => r.wrecks[who].reduce((a, b) => a + b, 0))).toFixed(0);
+  console.log(`    out, each half minute:  ${stretch('out', 0)}`);
+  console.log(`    wrecks, each minute:    ${stretch('wrecks', 1)}   in all ${lost('ours')}/${lost('theirs')}`);
+}
+
+if (opts.one) { // one battle, in a process of its own
+  const { flyBattle } = await import(pathToFileURL(join(opts.root, 'tests/battlepilots.js')));
+  const { sim, ...result } = flyBattle(JSON.parse(opts.one));
+  const mean = (list) => Array.from(list, (xs) => (xs?.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0));
+  for (const who of ['ours', 'theirs']) {
+    result.most = Math.max(result.most ?? 0, ...result.out[who].flat());
+    result.out[who] = mean(result.out[who]);
+    result.wrecks[who] = Array.from(result.wrecks[who], (n) => n ?? 0);
+  }
+  console.log(JSON.stringify(result));
+} else await main();

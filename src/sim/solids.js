@@ -38,12 +38,6 @@ function own(s, p, out) {
   return s.inv ? out.applyQuaternion(s.inv) : out;
 }
 
-/** A round solid's (a ring's or cylinder's) distances past its outer face (`r`) and its caps (`z`), at own point `o`. */
-function roundQ(s, o) {
-  const rho = Math.hypot(o.x, o.y);
-  return { rho, r: s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z: Math.abs(o.z) - s.half }; // a cylinder has no hole
-}
-
 /** How far host point `p` is outside the solid (negative inside). */
 export function solidGap(s, p) {
   const o = own(s, p, _p);
@@ -51,8 +45,9 @@ export function solidGap(s, p) {
     const qx = Math.abs(o.x) - s.half.x, qy = Math.abs(o.y) - s.half.y, qz = Math.abs(o.z) - s.half.z;
     return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
   }
-  const q = roundQ(s, o);
-  return Math.hypot(Math.max(q.r, 0), Math.max(q.z, 0)) + Math.min(Math.max(q.r, q.z), 0);
+  // A round solid's distances past its outer face (or its hole's: a cylinder has none) and its caps.
+  const rho = Math.hypot(o.x, o.y), r = s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z = Math.abs(o.z) - s.half;
+  return Math.hypot(Math.max(r, 0), Math.max(z, 0)) + Math.min(Math.max(r, z), 0);
 }
 
 /**
@@ -73,7 +68,7 @@ export function solidOut(s, p, normal) {
       normal.set(0, 0, 0)[axis] = o[axis] < 0 ? -1 : 1;
     }
   } else {
-    const { rho } = roundQ(s, o);
+    const rho = Math.hypot(o.x, o.y);
     const radial = rho > 1e-9 ? _b.set(o.x / rho, o.y / rho, 0) : _b.set(1, 0, 0);
     const out = rho - s.outer, inn = s.inner > 0 ? s.inner - rho : -Infinity, cap = Math.abs(o.z) - s.half;
     const zSign = o.z < 0 ? -1 : 1;
@@ -108,22 +103,23 @@ export function solidEntry(s, a, b, pad) {
   const dx = q.x - p.x, dy = q.y - p.y;
   const A = dx * dx + dy * dy, B = 2 * (p.x * dx + p.y * dy), C = p.x * p.x + p.y * p.y;
   const R = s.outer + pad, r = Math.max(0, s.inner - pad);
-  const span = (rad) => {
-    if (A < 1e-12) return C <= rad * rad ? [-Infinity, Infinity] : null;
-    const disc = B * B - 4 * A * (C - rad * rad);
+  if (A < 1e-12) { // along its axis: inside the face all the way, or never
+    if (C > R * R) return null;
+  } else {
+    const disc = B * B - 4 * A * (C - R * R);
     if (disc < 0) return null;
     const sq = Math.sqrt(disc);
-    return [(-B - sq) / (2 * A), (-B + sq) / (2 * A)];
-  };
-  const outer = span(R);
-  if (!outer) return null;
-  t0 = Math.max(t0, outer[0]);
-  t1 = Math.min(t1, outer[1]);
-  if (t0 > t1) return null;
+    t0 = Math.max(t0, (-B - sq) / (2 * A));
+    t1 = Math.min(t1, (-B + sq) / (2 * A));
+    if (t0 > t1) return null;
+  }
   // …and outside its hole.
   if (r > 0) {
-    const hole = span(r);
-    if (hole && t0 > hole[0] && t0 < hole[1]) t0 = hole[1];
+    if (A < 1e-12) return C <= r * r ? null : t0;
+    const disc = B * B - 4 * A * (C - r * r);
+    if (disc < 0) return t0;
+    const sq = Math.sqrt(disc), out = (-B + sq) / (2 * A);
+    if (t0 > (-B - sq) / (2 * A) && t0 < out) t0 = out;
     if (t0 > t1) return null;
   }
   return t0;

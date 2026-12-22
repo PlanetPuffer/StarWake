@@ -424,8 +424,11 @@ const COIL_CLOSE = 60;         // …but never faster than this
  * path following its nose faster, and its boost never running out.
  */
 const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: COIL_TURN, yawRate: COIL_TURN, alignRate: 3, boostDrain: 0 });
-/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), or a leviathan's in a phase that coils (see coil). */
-export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT : ROLE_STATS[ship.role].flight);
+/** A battle fleet's Aegis flies as fast as this, to keep by the frigate it shelters (75 at most, and it slows to aim its lance): at its own 70 it falls behind. */
+const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
+/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), or a battle fleet's Aegis's. */
+export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
+  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
 const BROADSIDE_RANGE = 650;   // a dreadnought's battery fires at a player this close on its flank…
 export const VOLLEY_SHOTS = 3; // …in volleys of this many bolts…
@@ -976,6 +979,7 @@ export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station &
  */
 function stepQuarry(ship, sim, dt) {
   const ai = hold(ship);
+  if (onDuty(ship)) return; // its task says (see fleetjobs.js)
   if (ship.latch) {
     ai.quarry = ship.latch.host;
     ai.quarryT = 0;
@@ -997,8 +1001,14 @@ function stepQuarry(ship, sim, dt) {
  */
 export const quarry = (ship, sim) => goesFor(ship, sim) ?? { position: sim.startPoint, velocity: sim.zero };
 
+/** `ship` is about its fleet's business: a battle fleet's (see fleetjobs.js) that no rider has turned. */
+export const onDuty = (ship) => Boolean(ship.task) && ship.side === ship.task.home.side;
+
+/** `ship` is on duty with nobody to fight: it waits at its `post`. */
+const waits = (ship, sim) => onDuty(ship) && ship.ai.quarry !== sim.player;
+
 /** What `ship` goes for (see quarry), or null when it may go for nothing: one of your side's with no side quarry. */
-const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
+const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (waits(ship, sim) ? ship.post : comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
 
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
@@ -1017,7 +1027,7 @@ export const visible = (sim, ship) => {
   const p = ship.flight.position;
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
   const w = sideQuarry(ship, sim);
-  if (!w) return comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
+  if (!w) return !waits(ship, sim) && comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
   const q = w.flight.position;
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
@@ -1186,11 +1196,12 @@ function closeOn(ship, sim, point, velocity, params, avoidWeight) {
  * A lancer (a role with a `lance`: a sniper, an Aegis) aims and fires its lance at the player, else flies its
  * `station`: aiming, its aim swings after the player with a lag, locks for the lance's last `lock`, and the beam fires
  * along it (`act`: `cue` when a charge starts, `snipe` when it fires); then it moves its lance's `rest` before the
- * next. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side.
+ * next. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side. A battle
+ * fleet's (an Aegis) aims at whom its task says, on either side (see fleetjobs.js).
  */
 function lancer(ship, sim, dt, station) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
-  const { flight: params, lance } = ROLE_STATS[ship.role];
+  const ai = ship.ai, f = ship.flight, duty = onDuty(ship), t = duty ? quarry(ship, sim) : target(sim);
+  const { lance } = ROLE_STATS[ship.role], params = flightOf(ship);
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   if (ai.mode === 'aim') {
@@ -1209,7 +1220,7 @@ function lancer(ship, sim, dt, station) {
     }
   }
   ai.timer -= dt;
-  if (ai.timer <= 0 && hostile(ship.side, sim.player.side) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
+  if (ai.timer <= 0 && (duty || hostile(ship.side, sim.player.side)) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
     ai.mode = 'aim';
     ai.charge = 0;
     ai.aim.copy(_b).divideScalar(Math.max(dist, 1e-6));
@@ -1236,9 +1247,21 @@ function sniper(ship, sim, dt) {
   return c;
 }
 
-/** An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see lancer). */
+/**
+ * An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see
+ * lancer). A battle fleet's keeps by its charge, the ship of a bombing run its task names (see fleetjobs.js): AEGIS_GAP
+ * off it, away from whom it aims at, fast enough to stay (see FLEET_AEGIS_FLIGHT); with none to shelter, it waits at its post.
+ */
 const aegis = (ship, sim, dt) => lancer(ship, sim, dt, aegisStation);
-const aegisStation = (ship, sim) => shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
+function aegisStation(ship, sim) {
+  if (!onDuty(ship)) return shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
+  const { charge } = ship.task, flight = flightOf(ship);
+  if (!charge) return closeOn(ship, sim, ship.post.position, ship.post.velocity, flight, 1.5);
+  const c = charge.flight, foe = ship.ai.quarry;
+  _b.copy(c.position).sub(foe ? foe.flight.position : ship.flight.position).normalize();
+  _way.copy(c.position).addScaledVector(_b, foe ? AEGIS_GAP : -AEGIS_GAP);
+  return closeOn(ship, sim, _way, c.velocity, flight, 1.5);
+}
 
 /** Whether `ship` (a role with a `tractor`: a Tether) has all its clamp arms (its tractor's `from` parts) standing. */
 export function armsStand(ship) {
