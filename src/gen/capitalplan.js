@@ -157,7 +157,8 @@ const MOUNTS = [...MAINS, ...pdMounts()];
  * hull with its `up` out of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's
  * base radius; a main battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see
  * meridianParts), `cripple` (its turrets down, with every bay, that cripple it: two thirds of its 36, see
- * sim/capitalraid.js crippled) and its colours.
+ * sim/capitalraid.js crippled), its colours, and its `partColors`: the paint its parts wear (and its guns' mounts where it
+ * carries none), its side's colours apart from its hull's, with the glow of their tips and the rim round them.
  */
 export const MERIDIAN = freeze({
   design: 'meridian', side: 'compact', name: 'Meridian carrier', length: LENGTH,
@@ -177,6 +178,7 @@ export const MERIDIAN = freeze({
     hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
+  partColors: { body: 0x1f56a8, accent: 0xd4ecff, dark: 0x16233a, glow: 0x28d2ff, rim: 0x28d2ff }, // azure and ice on its ivory, lit cyan
 });
 
 // The Bastion (the Hegemony's): a terraced fortress, as bulky as the Meridian is long. A base keep runs most of its
@@ -324,6 +326,7 @@ export const BASTION = freeze({
     gun: 0x5a5148, panel: 0x1e2125, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
     forge: 0xff7a26, door: 0x3a3f46,
   },
+  partColors: { body: 0xd8a04c, accent: 0x7a2420, dark: 0x1c1d20, glow: 0xffa21e, rim: 0xffa21e }, // polished bronze and oxblood on its graphite, lit amber
 });
 
 /** Every capital ship's plan by its design. */

@@ -105,6 +105,30 @@ const FLY_BY = (pick, far, side) => `(() => {
   return 'flying ${side} of it, ' + Math.round(sim.player.flight.position.distanceTo(target.flight.position)) + ' off';
 })()`;
 
+/**
+ * An enemy capital of `design` with its parts, arrived, in the arena's middle (whoever is there cleared away), you `off`
+ * from its `flank` (1 starboard, -1 port) and a little over it, looking at the parts amidships, or with `stern` off its engines, held there for half a second of game time.
+ */
+const CAPITAL_AT = (design, off, flank, stern) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, M = sw.gfx.camera.matrix.constructor;
+  for (const e of sim.enemies) if (!e.mount) e.alive = false;
+  let cap = sim.capitals.find((c) => c.plan.design === '${design}');
+  if (!cap) {
+    if (!sim.warpCapital(new V(0, 0, 0), new Q(), '${design}', { side: '${design}' === 'meridian' ? 'compact' : 'hegemony', parts: true, arrived: true })) return 'FAIL: no capital';
+    cap = sim.capitals.at(-1);
+  }
+  for (let k = 0; k < 30; k++) {
+    const at = new V(${stern ? '0, 0, 450' : `${80 * flank}, 0, -130`}).applyQuaternion(cap.flight.quaternion).add(cap.flight.position); // a flank's middle
+    const eye = new V(${stern ? 0.4 * flank : 0.86 * flank}, 0.32, ${stern ? 0.86 : -0.4}).normalize().multiplyScalar(${off}).applyQuaternion(cap.flight.quaternion).add(at);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  return cap.plan.name + ', ' + cap.parts.filter((p) => p.alive).length + ' parts, ${off} off its ${stern ? 'stern' : 'flank'}';
+})()`;
+
 /** On a surface: a shot from above at every ground target the objective counts, until the gate opens (a boss-less sector's end). */
 const TARGETS_DOWN = `(() => {
   const s = starwake.sim;
@@ -307,6 +331,10 @@ const OPEN_BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'];
 // The preview's show runs slowly headless (two steps a frame), so a capital ship takes this long to finish jumping in.
 const SETTLE_CAPITAL = 30000;
 
+/** Each capital's shots: from attack range, 300, 450 and 600 off its starboard flank, 300 off its port one (one is usually in shadow) and 300 off its engines. */
+const capitalShots = (design) => [[300, 1], [450, 1], [600, 1], [300, -1], [300, 1, true]]
+  .flatMap(([off, flank, stern = false]) => [{ call: CAPITAL_AT(design, off, flank, stern) }, { shot: `${stern ? 'stern' : flank > 0 ? 'starboard' : 'port'}-${off}` }]);
+
 export const SCENARIOS = {
   title: {
     describe: 'the title screen',
@@ -363,6 +391,14 @@ export const SCENARIOS = {
       { call: BOSS_IN },
       { shot: 'boss' },
     ],
+  },
+  meridian: {
+    describe: "an enemy Meridian with its parts, seen from attack range (300, 450 and 600 off its starboard flank, 300 off its port and its stern)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...capitalShots('meridian')],
+  },
+  bastion: {
+    describe: "an enemy Bastion with its parts, seen from attack range (300, 450 and 600 off its starboard flank, 300 off its port and its stern)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...capitalShots('bastion')],
   },
   route: {
     describe: "the warp tunnel's route screen: the map with its boss marks, a boss card and a boss-less (final wave) card",

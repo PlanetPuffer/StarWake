@@ -175,14 +175,14 @@ function turretFittings(spec, sides, colors) {
 /**
  * A point-defence mount or a terrace battery at its mount point, in its own frame (y up from the hull, z along its
  * aim): base, dome, twin guns, as wide and long as its size (a point-defence mount's size is the scale they are given
- * at) and no taller than MOUNT_RISE point-defence mounts, so a terrace battery sits low on its roof.
+ * at), in its parts' paint (the plan's partColors) and no taller than MOUNT_RISE point-defence mounts, so a terrace battery sits low on its roof.
  */
-function mountPieces(m, colors) {
+function mountPieces(m, { body, accent, dark }) {
   const s = m.size, k = s / PD_SIZE, h = Math.min(k, MOUNT_RISE);
   const parts = [
-    paint(new THREE.CylinderGeometry(s, s, 1.5 * h, 10), colors.gun).translate(0, 0.75 * h, 0),
-    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / k, 1), colors.trim).translate(0, 1.5 * h, 0),
-    ...[-0.8, 0.8].map((x) => paint(block(0.35 * k, 0.35 * h, 2.5 * k), colors.gun).translate(x * k, 2.4 * h, 2.3 * k)),
+    paint(new THREE.CylinderGeometry(s, s, 1.5 * h, 10), dark).translate(0, 0.75 * h, 0),
+    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / k, 1), body).translate(0, 1.5 * h, 0),
+    ...[-0.8, 0.8].map((x) => paint(block(0.35 * k, 0.35 * h, 2.5 * k), accent).translate(x * k, 2.4 * h, 2.3 * k)),
   ];
   const turn = basis(m.up, m.aim);
   return parts.map((g) => seat(g, { turn, center: m.pos }));
@@ -489,7 +489,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const hullPieces = [
     ...plan.solids.flatMap((s) => solidPieces(s, sides, colors)),
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => turretFittings(s, sides, colors)),
-    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m) => mountPieces(m, colors)) : []),
+    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m) => mountPieces(m, plan.partColors)) : []),
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
