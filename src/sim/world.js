@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { RAIDER_FINISH, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { RAIDER_FINISH, broodPaint, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -781,6 +781,7 @@ export function createSim({
     return {
       id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
+      params: flightParams, // its flight numbers (the player's, kept current; its view reads its flames against them)
       dmg,
       ai: ROLE_STATS[role] ? createAiState(role, draws) : null, // its AI's draws: the sim's stream, unless given its own
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
@@ -1793,9 +1794,11 @@ export function createSim({
   function placeConvoy(plan) {
     sim.clearings.push(...plan.clear);
     const spec = CONVOYS[plan.kind], looks = createRng(seed).fork('convoy looks'), [at] = plan.points;
-    // One paint for the column and its gun (see palettes.js convoyPaint); a brood keeps its flesh.
-    const paint = plan.kind === 'brood' ? null : convoyPaint(createRng(seed).fork('convoy paint'), raiders);
-    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint && { ...paint } }));
+    // One paint for the column and its gun (see palettes.js convoyPaint), by the ground; a brood's sacs each wear one
+    // of its own (broodPaint), and its spitter keeps its flesh.
+    const paints = createRng(seed).fork('convoy paint');
+    const paint = plan.kind === 'brood' ? null : convoyPaint(paints, raiders, surface.biome);
+    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint ? { ...paint } : broodPaint(paints) }));
     const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: paint && { ...paint } });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
     for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
@@ -3221,7 +3224,7 @@ export function createSim({
     Object.assign(w, {
       spec, // what it came from, so your capital can launch it again repaired (see stowAlly)
       carrier: spec.carrier ?? null, dock: null, // the capital that launched it (see wing.js spares), and its way back to a bay (see dockAlly)
-      wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true, params,
+      wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true,
       attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
       mind: createMind(),
       // A called side fighter's (see abilities.js CALLS): its job (see wing.js), the ability that called it, how its
@@ -3270,7 +3273,7 @@ export function createSim({
     const params = scaledParams(tuning, wingShip(shipId));
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
-      shipId, look, params, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
+      shipId, look, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
       pilot: { ...pilot, broke: false, breakT: 0 }, flying: createFlying(pilot, rivalFlying, 1),
     });
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };

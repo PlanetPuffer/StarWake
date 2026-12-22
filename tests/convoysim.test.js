@@ -9,7 +9,7 @@ import { CONVOYS, ROAD_STEP, convoyKind } from '../src/gen/convoys.js';
 import { groundRole } from '../src/gen/sites.js';
 import { inRun, flatDist, high, settle } from './simkit.js';
 import { SURFACE_BONUS } from '../src/sim/world.js';
-import { CONVOY_PAINTS } from '../src/gen/palettes.js';
+import { BROOD_PAINTS } from '../src/gen/palettes.js';
 
 const SECTOR = 9;
 /** A run's surface of `biome` at `sector` with a convoy: the first seed from `from` whose roll and road come up. */
@@ -198,12 +198,12 @@ test('a column and its gun wear one dark paint that is clearly a colour, never b
     const bodies = new Set([...ships, gun].map((e) => e.palette.body));
     if (biome === 'alien') {
       assert.ok(ships.every((e) => e.palette.finish === 'flesh'), 'a brood is flesh');
-      for (const e of ships) assert.ok(hsl(e.palette.body).l > 0.08, `${biome}: a near-black sac`);
+      for (const e of ships) assert.ok(BROOD_PAINTS.some((p) => p.body === e.palette.body), `${biome}: not the brood's flesh`);
       continue;
     }
     assert.equal(bodies.size, 1, `${biome}: one paint for the column`);
     const { s, l } = hsl([...bodies][0]);
-    assert.ok(s >= 0.45 && l >= 0.08 && l <= 0.35, `${biome}: body s ${s.toFixed(2)} l ${l.toFixed(2)}`);
+    assert.ok(s >= 0.245 && s <= 0.405 && l >= 0.32 && l <= 0.45, `${biome}: body s ${s.toFixed(2)} l ${l.toFixed(2)}`);
     assert.ok(hsl(ships[0].palette.accent).l > 0.5, `${biome}: no light trim`);
   }
 });
@@ -218,11 +218,3 @@ test('where the bonus does not divide by the targets, the costs said add up to w
   assert.equal(sim.objective.deduction, 1400);
 });
 
-test('every convoy paint is a deep colour, never black or grey, with a light trim', () => {
-  const hsl = (hex) => new Color(hex).getHSL({}, 'srgb');
-  for (const paint of Object.values(CONVOY_PAINTS).flat()) {
-    const { s, l } = hsl(paint.body);
-    assert.ok(s >= 0.5 && l >= 0.2 && l <= 0.3, `#${paint.body.toString(16)}: s ${s.toFixed(2)} l ${l.toFixed(2)}`);
-    assert.ok(hsl(paint.accent).l > 0.5, `#${paint.body.toString(16)}: a dark trim`);
-  }
-});

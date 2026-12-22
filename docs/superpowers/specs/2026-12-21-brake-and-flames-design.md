@@ -165,3 +165,34 @@ Rulings:
 Seen in Chrome (headless, the installed one, on real key events): §2's times, the boost's end and its held Space, the
 rebind and its save, every chord, Tab in the dock, the pause, route and tuning screens, 26.4 held level over a planet.
 Not tried: Safari and Firefox by hand, a real mouse wheel turned with Shift held (the sideways event was sent), Windows.
+
+## Built: the flames (PR #274)
+
+As §4 and §5. The rule is one pure module, `src/render/flames.js`; `ships.js` and `capital.js` draw what it says. Each
+ship is read against its own flight numbers: `makeShip` now keeps them on the ship (`params`), so the view needs no
+table by role. `setEngines(length, steady)` takes the flame's length and the length its speed alone would give.
+`npm run shot -- flames` shows it.
+
+Rulings:
+
+- **The nozzle's width is the engine can's** (twice the radius the engine was built with), in both sides' kits. It gives
+  the spec's own measures for the Gunship (wider) and the Nightjar (as before).
+- **The glow round an engine follows the level in size and brightness**, on every ship (`glowSize`, `glowBright`): 0.4
+  of its old size and a third of its brightness at the least speed, the old look at the top speed and at boost, never
+  more than it at any speed. It is fed by the flame's length but never past what the speed alone gives: a surge
+  lengthens the flame and leaves the glow. Each engine sprite already had its own material, so it dims by its opacity.
+- **The lit nozzle face dims too**, to 0.1 at the least speed (`nozzleBright`): its colour is far past white, so it was
+  two white discs over the hull with the glow dimmed. A `nozzle` mark on those vertices and one uniform on the ship's
+  own `glow` and `engine` materials: no new material, mesh or draw, and its other lights stay as they were.
+- **The dock's bay** shows a ship at level 1, so its glow and nozzles are softer there than before.
+- **The easing's time constant is 0.15 s**, and the level is eased, not the speed.
+- **A capital's flames are one instanced mesh**, one draw each, not one a mouth. Their width is the mouth's; they have no
+  surge or draw-in (a capital has no rate of its own to gain or lose speed at). A mouth whose engine part is broken burns
+  nothing.
+- **The wingman drone** has no flight of its own: it is read against a ship's stock numbers.
+- **The warp tunnel** holds the boost's flame; the dock's preview, 1 (a gentle cruise).
+
+Seen (`npm run shot -- flames`): a bigger ship's flame is bigger, but among your six only modestly (their radii are
+close and the length grows by the radius's fifth root). Your own flame points at the camera and your glow is as it was,
+so it hides no more of what is ahead. Not seen: any of it moving.
+

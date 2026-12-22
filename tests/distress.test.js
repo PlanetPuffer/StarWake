@@ -17,7 +17,7 @@ import { planShip } from '../src/gen/shipplan.js';
 import { ALLY_COLOR } from '../src/gen/palettes.js';
 import { FREIGHTER_NAME, distressText, freighterBox, rosterRows } from '../src/ui/hud.js';
 import { RADAR_RANGE, createBlips, radarBlips } from '../src/ui/radarmodel.js';
-import { summaryRows } from '../src/ui/screens.js';
+import { summaryModel } from '../src/ui/summarymodel.js';
 import {
   WAVE_WEIGHT, advanceRun, createRun, difficulty, endRun, foldLeg, mergeSummary, roleMix, routeCards, runCredits, sectorOptions, waveCount,
 } from '../src/sim/run.js';
@@ -615,11 +615,8 @@ test('the radar shows the freighter in the ally colour at any range, held in at 
 });
 
 test("the run summary shows what saved freighters paid, apart from the twists'", () => {
-  const rows = summaryRows({
-    score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 854,
-    fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, fromRescues: 200, spent: 0, mastery: [],
-  });
-  assert.deepEqual(rows.slice(-2), [['From chips', '+20'], ['From rescues', '+200']]);
+  const m = summaryModel(mergeSummary({ credits: 854, fromScore: 434, fromSectors: 200, fromChips: 20, fromRescues: 200 }));
+  assert.deepEqual(m.details.find((d) => d.title === 'Credits +854').rows.slice(-2), [['Chips', '+20'], ['Rescues', '+200']]);
   assert.equal(mergeSummary({ fromRescues: 200 }).fromRescues, 200);
   assert.equal(mergeSummary({}).fromRescues, 0);
 });

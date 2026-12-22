@@ -2,7 +2,7 @@
 // MAP_H down), your side's ground on the left edge and the rival's on the right, the line between them where it
 // stands, open space along the top flank and the Bloom's along the foot. A warp's destinations are points on it,
 // placed from each card's own data and the line alone (where a point sits says what it is), and the named pilots are
-// marks on it. The warp screen, the run summary and the hangar's War tab draw it (see frontmap.js).
+// marks on it. The warp screen and the hangar's War tab draw it (see frontmap.js).
 import { LINE_END, lineFor } from '../sim/campaign.js';
 import { SIDES, SIDE_IDS } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';
@@ -286,18 +286,4 @@ export function warTabView(progress) {
     standing: `Campaign ${c.number} · ${runsText(c.runs)} · line ${lineText(line)}${sides.aligned ? '' : ` for the ${SIDES[a].short} · paused`}`,
     history: history.map((h) => `${h.name}, ${h.won ? 'won' : 'lost'} for the ${SIDES[h.side].short} in ${runsText(h.runs)}`),
   };
-}
-
-/**
- * The run summary's maps for its war line (see campaign.js bankWar; none for no line): the front with the line
- * moving `from` where it stood to where it stands, from the run's side; for a war it ended, its end (`ending`) and
- * the next front, its line at the middle.
- */
-export function summaryMaps(war) {
-  if (!war) return [];
-  const near = war.side, far = SIDE_IDS.find((s) => s !== near);
-  const map = (name, from, line, ending) => ({ name, campaign: null, run: null, near, far, aligned: true, from, line, pending: null, marks: [], ending });
-  const r = war.resolved;
-  if (!r) return [map(war.name, war.from, war.to, null)];
-  return [map(war.name, war.from, war.to, r.won ? 'WAR WON' : 'WAR LOST'), map(r.next, null, 0, 'NEXT FRONT')];
 }

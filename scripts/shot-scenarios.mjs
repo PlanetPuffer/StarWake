@@ -15,6 +15,8 @@
 
 import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
 import { fillTerritory } from '../src/sim/territory.js';
+import * as palettes from '../src/gen/palettes.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -406,6 +408,73 @@ const SURFACE = (biome, test = 'true') => [
 ];
 const OPEN_BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'];
 
+/**
+ * Ground targets as `tests/tools/groundlit.mjs` measures them. `window.__lit` in the page finds the drawn meshes of the
+ * ground ships `pick` (a page expression over `sim`) gives, and hides their lamps and beacons, hides them whole, or draws
+ * them flat magenta (their mask); `repaint` builds them again in another paint without stepping the sim.
+ */
+const LIT_HELPERS = `(() => {
+  const near = (o, ships) => ships.some((e) => e.flight.position.distanceTo(o.position) < 0.5);
+  const meshes = (ships) => { const out = []; starwake.gfx.scene.traverse((o) => { if (o.userData?.setGlow && near(o, ships)) out.push(o); }); return out; };
+  const kept = [];
+  const set = (o, key, value) => { kept.push([o, key, o[key]]); o[key] = value; };
+  window.__lit = {
+    reset() { while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } starwake.view.redraw(); },
+    bare(ships) { for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite || /^(glow|engine|vein|pivot\\d+|sac)$/.test(m.material?.name)) set(m, 'visible', false); }); starwake.view.redraw(); },
+    none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); starwake.view.redraw(); },
+    mask(ships) {
+      let flat = null;
+      for (const g of meshes(ships)) g.traverse((m) => { if (m.material?.name === 'glow') flat ??= m.material.clone(); });
+      if (!flat) return 'FAIL: no glow material to make the mask of';
+      flat.color.setRGB(1, 0, 1); flat.fog = false; flat.toneMapped = false;
+      for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite) set(m, 'visible', false); else if (m.isMesh) set(m, 'material', flat); });
+      starwake.view.redraw();
+      return 'ok';
+    },
+    repaint(ships, paint) {
+      const sim = starwake.sim, cam = starwake.gfx.camera, at = cam.position.clone(), turn = cam.quaternion.clone(), drain = sim.drainEvents;
+      for (const e of ships) Object.assign(e.palette, paint);
+      sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), ...ships.map((e) => ({ type: 'refit', id: e.id }))]; };
+      starwake.view.frame(0, 1, starwake.aim.quaternion);
+      cam.position.copy(at); cam.quaternion.copy(turn); cam.updateMatrixWorld();
+      starwake.view.redraw();
+    },
+  };
+  return 'ok';
+})()`;
+
+/** Look at `pick`'s ship `n` from its shaded side (away from the sun), `far` off along the ground and `up` over it. */
+const LOOK_SHADED = (pick, n, far, up) => LOOK(
+  `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
+  `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
+
+/** The weather held off the pictures: walls of dust and tornadoes put off the map, and no gust of snow while they are taken. */
+const CALM = { call: `(() => { const h = starwake.sim.hazards; [...(h?.storms ?? []), ...(h?.spouts ?? [])].forEach((s, k) => { s.x = s.z = 9000 + k * 900; }); if (h?.gust) Object.assign(h.gust, { phase: 'idle', timer: 1e9 }); return 'ok'; })()` };
+const RUN_JS = (body) => ({ call: `(() => { ${body}; return 'ok'; })()` });
+
+/** The shots that measure `pick`'s ships: `-bare` (no lamps or beacon), `-none` (no ships) and `-mask`, then all drawn. */
+const measured = (name, pick) => [
+  RUN_JS(`window.__lit.bare(${pick})`), { shot: `${name}-bare` }, RUN_JS(`window.__lit.reset()`),
+  RUN_JS(`window.__lit.none(${pick})`), { shot: `${name}-none` }, RUN_JS(`window.__lit.reset()`),
+  { call: `window.__lit.mask(${pick})` }, { shot: `${name}-mask` }, RUN_JS(`window.__lit.reset()`),
+];
+
+/** Every convoy paint, by name (as the sheet's columns). */
+const LIT_PAINTS = () => {
+  const { compact, hegemony, other } = palettes.CONVOY_PAINTS;
+  return { compact: compact[0], hegemony: hegemony[0], clay: other[0], olive: other[1], teal: other[2], mauve: other[3] };
+};
+const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
+const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
+const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
+/** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, { body, accent, dark }]) => [
+  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify({ body, accent, dark })})`),
+  { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
+  { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
+]);
+const LIT_GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city'];
+
 // The preview's show runs slowly headless (two steps a frame), so a capital ship takes this long to finish jumping in.
 const SETTLE_CAPITAL = 30000;
 
@@ -540,7 +609,176 @@ const PUT_STORMS = (at, walls, tornadoes = []) => `(() => {
 const LOOK_AT_STORM = (at, eye, to) => LOOK(...[eye, to].map(([x, y, z]) => `{ x: window.__P.${at}.x + window.__P.${at}.sg * ${x}, y: starwake.sim.terrain.mean + ${y}, z: window.__P.${at}.z + ${z} }`));
 const QUALITY = (q) => ({ call: `(() => { starwake.gfx.setQuality('${q}'); starwake.view.redraw(); return '${q}'; })()` });
 
+/**
+ * Stored run summaries for the run-over screen, one per kind of run it has to lay out. Test data: the pilots' lines are
+ * the mock-up's placeholders, standing in for the radio build's.
+ */
+const RUN_OVERS = (() => {
+  const base = { score: 0, best: 57393, newBest: false, was: 57393, sector: 1, sectorsCleared: 0, kills: 0, credits: 0, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, fromWar: 0, spent: 0, mastery: [], standing: null, war: null, word: null };
+  const war = (side, from, to, over = {}) => ({ name: 'Varga Shoals', side, from, to, runs: 9, weight: 1, reasons: [{ key: 'rivalCleared', count: 4, move: 8 }, { key: 'fleetWon', count: 1, move: 6 }, { key: 'theirPilots', count: 8, move: -6 }], pilots: [], squadron: [], resolved: null, ...over });
+  const mate = (callsign, name, kills, fate, out) => ({ id: callsign, callsign, name, kills, fate, ...(out ? { out } : {}) });
+  const news = (callsign, side, what, more = {}) => ({ id: callsign, side, name: `${callsign[0]}${callsign.slice(1).toLowerCase()} Ashdown`, callsign, what, ...more });
+  const mastery = (ship, gained, points, rank, reached = false) => ({ ship, gained, points, rank, reached });
+  const standing = (side, gained, points, rank, reached = false) => ({ side, gained, points, rank, reached });
+  const record = {
+    ...base, score: 84210, best: 84210, newBest: true, sector: 14, sectorsCleared: 13, kills: 212, credits: 6480, fromScore: 4210, fromSectors: 1950, fromChips: 640, fromTwists: 830, fromRescues: 300, spent: 1450,
+    standing: standing('compact', 54, 104, 4, true), mastery: [mastery('gunship', 9, 16, 2, true)],
+    war: war('compact', 22, 36, { squadron: [mate('KITE', 'Ana Voss', 11, 'flew'), mate('XENON', 'Piers Hallam', 7, 'downed', 2), mate('PLUMB', 'Odile Marsh', 4, 'killed'), mate('WREN', 'Tomas Reyl', 9, 'flew')], pilots: [news('DIREWOLF', 'hegemony', 'promoted', { tier: 'veteran' }), news('SABLE', 'compact', 'joined', { tier: 'rookie' }), news('VESPER', 'hegemony', 'killed'), news('RUNE', 'hegemony', 'joined', { tier: 'rookie' }), news('TIDE', 'hegemony', 'downed', { out: 3 })] }),
+    word: { callsign: 'DIREWOLF', side: 'hegemony', text: 'Fourteen sectors. I had to come and end it myself.' },
+  };
+  return {
+    poor: { ...base, war: war('hegemony', -7, -12, { runs: 3, weight: 0.25, reasons: [{ key: 'ourPilots', count: 7, move: 16.25 }, { key: 'theirPilots', count: 8, move: -21.25 }], squadron: [mate('QUENCH', 'Radomir Ashgrave', 0, 'flew'), mate('BRASS', 'Wilmar Ulmgard', 0, 'flew')], pilots: [news('TIDEMARK', 'hegemony', 'promoted', { tier: 'veteran' })] }), word: { callsign: 'VESPER', side: 'compact', text: 'Out already? I barely got my guns warm.' } },
+    record,
+    won: { ...base, score: 41870, sector: 9, sectorsCleared: 8, kills: 121, credits: 6120, fromScore: 2090, fromSectors: 1200, fromWar: 4000, spent: 1170, standing: standing('compact', 36, 78, 3), war: war('compact', 91, 100, { runs: 17, squadron: [mate('KITE', 'Ana Voss', 6, 'flew'), mate('WREN', 'Tomas Reyl', 3, 'flew')], resolved: { won: true, runs: 17, path: [10, 20, 40, 55, 91, 100], next: 'Cinder Reach' } }), word: { callsign: 'KITE', side: 'compact', text: "That's their line gone, lead. Take us home." } },
+    lost: { ...base, score: 6240, sector: 4, sectorsCleared: 3, kills: 38, credits: -346, fromScore: 312, fromSectors: 250, fromWar: 500, spent: 1408, mastery: [mastery('gunship', 2, 14, 1)], war: war('compact', -94, -100, { runs: 22, reasons: [{ key: 'frontLost', count: 1, move: -4 }, { key: 'theirPilots', count: 8, move: -2 }], squadron: [mate('KITE', 'Ana Voss', 2, 'killed')], resolved: { won: false, runs: 22, path: [-60, -94, -100], next: 'Cinder Reach' } }), word: { callsign: 'DIREWOLF', side: 'hegemony', text: 'Varga is ours. Tell them who took it.' } },
+    noside: { ...base, score: 9120, best: 12400, was: 12400, sector: 5, sectorsCleared: 4, kills: 47, credits: 611, fromScore: 456, fromSectors: 140, fromChips: 15, mastery: [mastery('wayfarer', 6, 19, 1)] },
+    full: { ...record, sector: 47, score: 1284900, best: 1284900, was: 1100000, kills: 1480, credits: 48210, fromScore: 40000, standing: standing('hegemony', 12, 420, 10), mastery: [mastery('tendership', 14, 72, 3, true), mastery('interceptor', 5, 41, 2), mastery('mattock', 2, 8, 0)], war: war('hegemony', 40, 40, { squadron: [mate('TIDEMARK', 'Radomir Ashgrave-Vantongeren', 61, 'downed', 4), mate('QUENCH', 'Wilmar Ulmgard', 1, 'killed'), mate('BRASS', 'Isaure Delacroix', 0, 'killed'), mate('NIGHTSHADE', 'Benedek Oyelaran', 24, 'flew')], pilots: record.war.pilots }), word: { callsign: 'NIGHTSHADE', side: 'hegemony', text: 'Forty-seven sectors, lead. Nobody back home is going to believe a word of it.' } },
+    old: { score: 30500, best: 30500, newBest: true, sector: 8, sectorsCleared: 7, kills: 90, credits: 3100, fromScore: 3050, fromSectors: 700 }, // as saved before this screen: no `was`, no `word`
+  };
+})();
+
+/** The run-over screen for each of RUN_OVERS over the backdrop now drawn, its shots named `<backdrop>-<run>`. */
+const runOvers = (backdrop) => Object.entries(RUN_OVERS).flatMap(([name, s]) => [
+  { call: `starwake.showRunOver(${JSON.stringify(s)}, { still: true }) ?? 'ok'` },
+  { shot: `${backdrop}-${name}` },
+]);
+
+/**
+ * The flames scenario: `ship` (a page expression) set to fly at its `top` or `boost` speed (`at`), its numbers
+ * `params` (another), with no step of the sim between, so it neither gains nor loses. Only what the ship is at is set,
+ * so the same shots run against a build whose flames read the throttle instead (`--before`).
+ */
+const AT_SPEED = `(ship, params, at) => {
+  const f = ship.flight, V = f.position.constructor;
+  const speed = { least: params.minSpeed, top: params.maxSpeed, boost: params.boostSpeed }[at];
+  f.velocity.copy(new V(0, 0, -1).applyQuaternion(f.quaternion)).multiplyScalar(speed);
+  f.throttle = at === 'least' ? 0 : 1;
+  f.boosting = at === 'boost';
+}`;
+/** One frame drawn with no step of the sim, long enough for every flame to have eased to what it reads. */
+const STILL_FRAME = `starwake.view.beforeStep(); starwake.view.frame(1.5, 1, starwake.aim.quaternion, 0);`;
+
+/** Your ship in flight at `at` speed, seen from the chase camera, three darts held 160 ahead. */
+const FLYING_AT = (at) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight;
+  f.position.copy(window.__you.at);
+  f.quaternion.copy(window.__you.facing);
+  sw.aim.reset(f.quaternion);
+  (${AT_SPEED})(sim.player, sim.playerParams, '${at}');
+  for (let k = 0; k < 8; k++) { ${STILL_FRAME} }
+  return 'at ' + Math.round(f.velocity.length());
+})()`;
+
+const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
+/** A copy of each of your six ships as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
+const SHIP_COPIES = (at) => `(() => {
+  const sw = starwake;
+  window.__copies = ${JSON.stringify(PLAYER_SHIPS)}.map((id) => {
+    sw.run.ship = id;
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const sim = sw.sim;
+    (${AT_SPEED})(sim.player, sim.playerParams, '${at}');
+    ${STILL_FRAME}
+    const mesh = sw.view.poseOf(sim.player);
+    return { id, radius: sim.player.radius, mesh: mesh.clone(true) };
+  });
+  return 'copied ' + window.__copies.map((c) => c.id + ' ' + c.radius.toFixed(1)).join(', ');
+})()`;
+
+/**
+ * The copies of `names` (yours, see SHIP_COPIES) and the `roles` spawned, at their `at` speed, side by side, seen from
+ * above through a long lens, noses to the left, so their flames' lengths compare. `gap` between rows, two columns.
+ */
+const FLAME_ROW = (at, names, roles, gap, columns) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, V = cam.position.constructor;
+  const stats = ${JSON.stringify(Object.fromEntries(['gunboat', 'frigate', 'carrier'].map((r) => [r, ROLE_STATS[r].flight])))};
+  for (const e of sim.enemies) e.alive = false;
+  sw.advance(1 / 60);
+  const mid = sim.player.flight.position.clone().add(new V(0, 1500, 0));
+  const turned = new V(0, 0, -1), west = new V(-1, 0, 0);
+  const spawned = ${JSON.stringify(roles)}.map((role) => {
+    const e = sim.spawnEnemy(role, mid.clone(), undefined, 3, { side: role === 'frigate' ? 'compact' : 'hegemony' });
+    if (!e) throw new Error('no ' + role);
+    e.arrival = 0;
+    return e;
+  });
+  for (const e of sim.enemies) if (!spawned.includes(e) && !e.mount) e.alive = false;
+  const copies = ${JSON.stringify(names)}.map((id) => window.__copies.find((c) => c.id === id));
+  const all = [...copies, ...spawned];
+  const rows = Math.ceil(all.length / ${columns});
+  const place = (i) => mid.clone().add(new V((Math.floor(i / rows) - (${columns} - 1) / 2) * ${gap} * 2.4, 0, ((i % rows) - (rows - 1) / 2) * ${gap}));
+  spawned.forEach((e, i) => {
+    e.flight.position.copy(place(copies.length + i));
+    e.flight.quaternion.setFromUnitVectors(turned, west);
+    (${AT_SPEED})(e, stats[e.role], '${at}');
+  });
+  ${STILL_FRAME}
+  const root = sw.view.poseOf(sim.player).parent;
+  copies.forEach((c, i) => {
+    c.mesh.position.copy(place(i));
+    c.mesh.quaternion.setFromUnitVectors(turned, west);
+    c.mesh.visible = true;
+    root.add(c.mesh);
+  });
+  sw.view.poseOf(sim.player).visible = false;
+  const span = Math.max(rows * ${gap}, ${columns} * ${gap} * 2.4 / cam.aspect);
+  cam.fov = 18;
+  cam.position.copy(mid).add(new V(0, (span / 2) / Math.tan((cam.fov * Math.PI) / 360) * 1.08, 0));
+  cam.up.set(0, 0, -1);
+  cam.lookAt(mid);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  copies.forEach((c) => root.remove(c.mesh));
+  document.getElementById('hud').style.visibility = 'hidden';
+  return all.map((s) => (s.mesh ? s.id : s.role) + ' ' + s.radius.toFixed(1)).join(', ');
+})()`;
+
+const flameShots = (side, sector) => [
+  ...launchRun(side, sector), ...invincible,
+  { call: DARTS_AHEAD(90) },
+  { call: HOLD_FOR(0.5) },
+  ...['least', 'top', 'boost'].flatMap((at) => [{ call: FLYING_AT(at) }, { shot: `flying-${at}` }]),
+  ...['least', 'top', 'boost'].flatMap((at) => [
+    { call: SHIP_COPIES(at) },
+    { call: FLAME_ROW(at, PLAYER_SHIPS, ['gunboat', 'frigate'], 14, 2) },
+    { shot: `row-${at}` },
+    ...(at === 'top' ? [ // a carrier never boosts
+      { call: FLAME_ROW(at, ['gunship', 'mattock'], ['gunboat', 'frigate', 'carrier'], 55, 1) },
+      { shot: 'carrier' },
+    ] : []),
+    { call: `(() => { document.getElementById('hud').style.visibility = ''; starwake.jumpToSector(starwake.run.sector); return 'ok'; })()` },
+  ]),
+  ...['meridian', 'bastion'].flatMap((design) => [{ call: CAPITAL_AT(design, 900, 1, true) }, { wait: 500 }, { shot: `${design}-stern` }]),
+];
+
 export const SCENARIOS = {
+  flames: {
+    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
+    steps: ({ side, sector }) => flameShots(side, sector),
+  },
+  'run-over': {
+    describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
+    steps: ({ side }) => [
+      ...launchRun(side, 6), ...invincible,
+      { key: 'KeyL' },
+      { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === 'ice'`, max: 12 },
+      { settle: 3 },
+      ...runOvers('planet'),
+      { call: `starwake.jumpToSector(1) || 'FAIL: jumpToSector refused'` },
+      { settle: 1 },
+      ...runOvers('space'),
+      { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.record)}) ?? 'ok'` },
+      { wait: 1100 },
+      { shot: 'reveal' },
+      { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.full)}, { still: true }) ?? 'ok'` },
+      { call: `document.querySelector('#btn-details').click() ?? 'ok'` }, // by script: a click here trips over the cursor parked on the run-over screen
+      { shot: 'details' },
+      { call: `document.querySelector('.ro-close').click() ?? 'ok'` },
+      { call: `(() => { document.getElementById('game').style.visibility = 'hidden'; document.body.style.background = '#fff'; return 'ok'; })()` },
+      ...runOvers('white'),
+    ],
+  },
   title: {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],
@@ -749,6 +987,25 @@ export const SCENARIOS = {
       const only = process.env.VIEWS && process.env.VIEWS.split(',');
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
+    },
+  },
+  'ground-lit': {
+    describe: "ground targets from their shaded side: every convoy paint on every ground, the brood, and a fixed target and a guard of each (sector 9 up; tests/tools/groundlit.mjs measures them)",
+    steps: ({ side, sector }) => {
+      const from = Math.max(sector, 9);
+      const target = '(() => { const sim = starwake.sim, c = sim.convoy; return [sim.enemies.find((e) => e.alive && e.grounded && e.required && !c?.ships.includes(e))].filter(Boolean); })()';
+      const guard = '(() => { const sim = starwake.sim; return [sim.enemies.find((e) => e.alive && e.grounded && !e.required && !e.caller && e !== sim.convoy?.gun)].filter(Boolean); })()';
+      const fixed = (ground) => [['target', target], ['guard', guard]].flatMap(([kind, pick]) => [
+        { call: LOOK_SHADED(pick, 0, 105, 60) }, ...measured(`${ground}-${kind}`, pick), { shot: `${ground}-${kind}-far` },
+      ]);
+      const brood = Object.fromEntries(palettes.BROOD_PAINTS.map((p, i) => [`brood${i + 1}`, p]));
+      return [
+        ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
+        ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
+          { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
+          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(), convoyPick)), ...fixed(ground),
+        ]),
+      ];
     },
   },
   convoy: {

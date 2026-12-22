@@ -1,5 +1,5 @@
-// The front map's drawing (see frontmapmodel.js): one SVG from the model, the same on the warp screen, the run summary
-// and the hangar's War tab. Each ground in its side's mark (yours the ally blue, the rival's its own: sidemarks.js),
+// The front map's drawing (see frontmapmodel.js): one SVG from the model, the same on the warp screen and the hangar's
+// War tab. Each ground in its side's mark (yours the ally blue, the rival's its own: sidemarks.js),
 // the flanks in the rogues' and the Bloom's, a faint grid as the radar's rings, the line solid where it stands (sliding
 // in from where it stood when the view says), the shift pending dashed, and the named pilots' marks: a rival as the
 // HUD's dashed red diamond, your side's recovering pilots in the ally colour. The SVG is decoration to assistive tech:
@@ -34,7 +34,7 @@ const colour = (side, near) => SIDE_MARKS[markKey(side, near)].css;
 const at = (n) => (n === 0 ? '0' : signedText(n));
 
 /**
- * The map of `view` (see frontmapmodel.js: routeMapView, warTabView, summaryMaps) into `parent`, as
+ * The map of `view` (see frontmapmodel.js: routeMapView, warTabView) into `parent`, as
  * `<div class="front-map">` holding its SVG and its summary sentence; `cls` adds a class (its size). A line that moved
  * (the view's `from`) slides in from where it stood unless `slide` is false (a redraw of a map already shown), and the
  * mark of where it stood stays either way. Returns the box, for destination buttons to be laid over it (positions in
@@ -84,10 +84,9 @@ export function drawFrontMap(parent, view, cls = '', { slide = true } = {}) {
     const words = m.kind === 'rival' ? `${m.callsign}${m.rival ? ' ★' : ''}${m.downed ? ' · DOWN' : ''}` : `${m.callsign} · OUT ${m.out}`;
     node('text', m.flip ? { x: -2.4, y: 1, 'text-anchor': 'end' } : { x: 2.4, y: 1 }, g, words);
   }
-  if (view.ending) label(MAP_W / 2, MAP_H / 2 + 2, 'middle', view.ending, 'front-label front-ending');
   el('p', 'sr-only front-summary', box, mapSummary(view));
   return box;
 }
 
-/** The map's caption for the summary and the War tab: the front's name, and with an ending what it was. */
-export const mapTitle = (view) => (view.ending === 'NEXT FRONT' ? `NEXT FRONT · ${view.name.toUpperCase()}` : `FRONT · ${view.name.toUpperCase()}${view.ending ? ` · ${view.ending}` : ''}`);
+/** The map's caption on the War tab: the front's name. */
+export const mapTitle = (view) => `FRONT · ${view.name.toUpperCase()}`;

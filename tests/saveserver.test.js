@@ -110,6 +110,11 @@ test('bad ids and bodies are refused and write nothing', async () => {
   assert.equal(existsSync(join(dir, 'escape.json')), false);
 });
 
+test('a save far too large, most of it unsent when it passes the limit, is told so', async () => {
+  assert.equal(await raw('PUT', '/saves/huge', 'x'.repeat(40_000_000)), 413);
+  assert.equal(existsSync(join(saves, 'huge.json')), false);
+});
+
 test('a request from another origin is refused', async () => {
   const r = await put('evil', save('Evil', 9), { origin: 'http://evil.example' });
   assert.equal(r.status, 403);

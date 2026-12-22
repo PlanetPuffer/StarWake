@@ -194,20 +194,18 @@ reaches 80% (37% at 22:50). The 5-hour limit is the brake: start nothing new pas
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
-6 to 10 ms a frame), #262 (the desert's storms), and the specs #245, #249 to #254, #256, #259, #261, #263.
+6 to 10 ms a frame), #262 (the desert's storms), #267 (the Reaver bigger), #255 (the bounty ace), #270 (the tools), #265
+(the Shift brake, debug keys on Tab), #271 (ground targets lit), and the specs #245, #249 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `reaver-size` | The Reaver bigger | final checks |
-| `bounty-ace` (#255) | The ace's skill and dodge | sent back to ease sectors 2 to 6 for a lightly upgraded ship; check that table |
-| `run-over-screen` | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
-| `boss-staying` (#269) | Bosses harden and seal (boss presence PR 1) | merge together with `carrier-course`, not before |
-| `carrier-course` | The carrier whole: its course, its own weapons, its last stand (boss presence PR 2 with boss offence PR 1) | stacked on #269; merge right after it |
-| `lit-targets` | Ground targets lit, muted paints | |
-| `shift-brake` | Shift slows down, debug keys on Tab | |
-| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot |
+| `run-over-screen` (#268) | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
+| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it; waits for the owner's answers below |
+| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
+| `engine-flames` (#274) | Flames tied to speed and ship size (brake spec, build 2) | built, awaiting the owner's merge; the carrier's course can sit on its rule |
+| `squad-wing` | The wing (squadron duel PR 1) | stops and asks if the squadron bands cannot hold |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -237,7 +235,11 @@ alone on a quiet machine and look at it. The war's pace for weak play is thin (1
 bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that build stops and asks if they cannot hold.
 
 **Open with the owner**: should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under
-the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%).
+the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%);
+should strong and weak hits still show on a hardened boss, going dull only while it is sealed (recommended: a fully
+upgraded ship sees dull hits for about 93% of a sector 1 carrier fight in #269); is the mauve convoy paint too colourful;
+the carrier (#275): should its flak lead you, is 10 a shell worth dodging, and should each launch of its last stand bring
+another elite.
 
 ### Handover, 2026-12-11
 
@@ -302,7 +304,7 @@ focus (the owner may reorder them):
   trims and a beacon clear of the body for the convoys, the fixed targets and guards; the
   storm a low, wide wall of dust that stands on the plain and the cliff at once. Two small builds, side by side: the lit
   targets, and the storms. **The storms built in PR #262** (two walls of dust, two tornadoes sharing the waterspout's
-  code, each drawn in one draw by the shape the sim rules by; see the spec's Built section).
+  code, each drawn in one draw by the shape the sim rules by; see the spec's Built section). **Lit targets built in PR #271.**
 - **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
@@ -347,11 +349,11 @@ focus (the owner may reorder them):
 - **The brake, and flames that show your speed** (`2026-12-21-brake-and-flames-design.md`; the owner, 2026-12-21: hold
   Shift to slow down, the debug keys moved off Shift, flames tied to speed and ship size). **Spec approved** by
   the owner on 2026-12-21 with its recommendations. PR 1, the brake and the debug keys on Tab, **built in PR #265**.
-  Next: PR 2, the flames.
+  PR 2, the flames, **built in PR #274**.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
-  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Then two builds: the screen; the
-  messages (before the chat's builds, which speak through it).
+  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268** (branch
+  `run-over-screen`); then the messages (before the chat's builds, which speak through it).
 - **Voices on the radio** (`2026-12-21-radio-voices-design.md`, its finished lines in `2026-12-21-radio-voices-lines.md`;
   the owner, 2026-12-21: the pilots' chat repeats itself, the enemy's pilots should talk and remember you, and mechanics
   behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message

@@ -189,7 +189,7 @@ test('a beacon on each required ground target, pulsing slowly; an amber one on t
     const mesh = buildShipMesh(e.plan, e.palette, { beacon: beaconColor(e) }), beacon = mesh.children.find((c) => c.name === 'beacon');
     mesh.remove(beacon);
     const top = new Box3().setFromObject(mesh).max.y;
-    assert.ok(beacon.position.y > top && beacon.position.y < top + e.plan.radius * 0.3, `a ${e.role}'s beacon at ${beacon.position.y.toFixed(1)}, its top ${top.toFixed(1)}`);
+    assert.ok(beacon.position.y - beacon.scale.y / 2 > top && beacon.position.y < top + e.plan.radius * 0.7, `a ${e.role}'s beacon at ${beacon.position.y.toFixed(1)}, its top ${top.toFixed(1)}`);
   }
   assert.equal(buildShipMesh(opt.plan, opt.palette).children.filter((c) => c.name === 'beacon').length, 0);
   const levels = Array.from({ length: 400 }, (_, i) => beaconPulse(i * 0.01));

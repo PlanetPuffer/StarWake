@@ -1315,7 +1315,7 @@ showBackdrop();
 const lastRun = mergeSummary(storage.get('lastRun', null));
 if (lastRun) {
   setMode('summary');
-  screens.showSummary(lastRun);
+  screens.showSummary(lastRun, { still: true });
 } else screens.showTitle(progress.best);
 
 window.starwake = {
@@ -1327,6 +1327,11 @@ window.starwake = {
   get mode() { return mode; },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
+  /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */
+  showRunOver(s, how) {
+    setMode('summary');
+    screens.showSummary(mergeSummary(s), how);
+  },
   /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. */
   warpToRoute() {
     if (!liveRun() || (mode !== 'playing' && mode !== 'route')) return false;

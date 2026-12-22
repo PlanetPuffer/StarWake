@@ -74,11 +74,14 @@ test("a braced boss's hull glows in its seams, and a skin blanches; a hull not b
   }
 });
 
-test('your ship and the ground targets have no rim', () => {
-  for (const [role, palette] of [['wayfarer', wornPalette(createRng(2), null)], ['flak', pickPalette(createRng(2), 'raider', 'flak')]]) {
-    for (const m of painted(buildShipMesh(planBuilt(createRng(2), role), palette))) {
-      assert.equal(compiled(m).uniforms.uRim, undefined, role);
-    }
+test('your ship has no rim, and a fixed ground target a black one', () => {
+  for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'wayfarer'), wornPalette(createRng(2), null)))) {
+    assert.equal(compiled(m).uniforms.uRim, undefined, m.name);
+  }
+  for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'flak'), pickPalette(createRng(2), 'raider', 'flak'), { ground: true }))) {
+    const { uRim, uBrace } = compiled(m).uniforms;
+    assert.equal(uRim.value.getHex(), 0, m.name);
+    assert.equal(uBrace?.value.getHex(), 0, `${m.name}: every colour its program reads is there`);
   }
 });
 

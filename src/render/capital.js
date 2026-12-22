@@ -14,11 +14,14 @@
 // its point-defence and terrace mounts bare, its live turrets drawn apart (see turrets.js and actors.js); crippled, its
 // marker lamps go dark and its lights burn low.
 import * as THREE from 'three';
+import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAPITAL_ARRIVAL } from '../sim/capital.js';
+import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
 import { hullGap, hullOf } from '../sim/boss.js';
 import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
+import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
+import { flameGeometry, flameMaterial } from './ships.js';
 
 const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
@@ -44,6 +47,11 @@ const MARK = 3 * LAYER;              // markings and stripes stand this proud of
 export const DOOR_LIP = 2 * LAYER;
 const MAST = 4.2;                    // a mast's height, its marker lamp (if it has one) on its tip
 const MOUNT_RISE = 4.9;              // a mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this
+/** What a capital's flames are read against: its own slow cruise, with no boost and no surge (see flames.js). */
+const CRUISE = Object.freeze({ minSpeed: 0, maxSpeed: CAPITAL_SPEED, boostSpeed: CAPITAL_SPEED, accel: 0 });
+const _m = new THREE.Matrix4();
+const _size = new THREE.Vector3();
+const _unturned = new THREE.Quaternion();
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -483,10 +491,7 @@ function filled(material, fill) {
   return material;
 }
 function fillPatch(shader) { // one function for every fill, so they share one program (as ships.js rimPatch)
-  shader.uniforms.uFill = this.userData.fill;
-  shader.fragmentShader = shader.fragmentShader
-    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform float uFill;')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * ( 0.4 + 0.6 * saturate( dot( normal, normalize( vViewPosition ) ) ) );');
+  addFill(shader, this.userData.fill, `0.4 + 0.6 * ${FILL_FACING}`);
 }
 const hullMaterial = (fill) => filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill);
 const doorMaterial = (color, fill) => filled(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill);
@@ -497,15 +502,40 @@ export function capitalSwatches() {
   object.visible = false;
   box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
   const hull = new THREE.Mesh(box, hullMaterial(0)), doors = new THREE.InstancedMesh(box, doorMaterial(0xffffff, 0), 1);
-  object.add(hull, doors);
+  const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
+  object.add(hull, doors, flames);
   return {
     object,
     dispose() {
       doors.dispose();
+      flames.dispose();
+      flames.geometry.dispose();
       box.dispose();
       for (const mesh of object.children) mesh.material.dispose();
     },
   };
+}
+
+/** A flame at each engine mouth, as wide as the mouth, all in one draw (lengths: see setFlames). */
+function flameMesh(plan) {
+  const mesh = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(plan.colors.engine)), plan.engines.length);
+  mesh.name = 'flames';
+  mesh.frustumCulled = false; // its instances reach well past the mouths
+  return mesh;
+}
+
+/**
+ * A capital mesh's flames at flame `length` (see flames.js), on a ship of `radius`; a mouth whose engine part (in
+ * `engines`, in the plan's order; none: it carries no parts) is broken burns nothing.
+ */
+export function setFlames(group, length, radius, engines = null) {
+  const mesh = group.userData.flames, stretch = flameStretch(radius);
+  mesh.userData.specs.forEach((e, i) => {
+    const on = engines?.[i]?.alive !== false, wide = on ? 2 * e.radius : 0;
+    _size.set(wide, wide, (wide / FLAME_WIDTH) * length * stretch);
+    mesh.setMatrixAt(i, _m.compose(_p.set(e.pos[0], e.pos[1], e.pos[2] + LAYER), _unturned, _size));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
 }
 
 /** What each design draws of its own: its markings, structure, lights and marker lamps. */
@@ -513,7 +543,8 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL };
 
 /**
  * A capital ship's mesh from its plan at `quality` ('high' or 'low'), in its plan's colours: its hull, its lights and
- * its marker lamps, three meshes, and a fourth, `doors`, for a plan with bay doors (posed shut, see setDoors);
+ * its marker lamps, three meshes, its `flames` (see setFlames), and one more, `doors`, for a plan with bay doors (posed
+ * shut, see setDoors);
  * `userData` counts its `windows`, `plates` and gun `mounts` drawn. Without `pd`, its point-defence and terrace mounts
  * are left bare: one carrying its parts (see sim/capitalraid.js) has live turrets there, drawn apart.
  */
@@ -544,8 +575,12 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   group.add(hull, lights, lamps);
   const doors = plan.doors.length ? doorMesh(plan) : null;
   if (doors) group.add(doors);
-  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material, lights: glow, doors };
+  const flames = flameMesh(plan);
+  flames.userData.specs = plan.engines;
+  group.add(flames);
+  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material, lights: glow, doors, flames };
   if (doors) setDoors(group, plan.doors.map(() => 0));
+  setFlames(group, FLAME.top, ship.hull.reach); // at its cruise until the view reads its speed
   return group;
 }
 
@@ -605,7 +640,7 @@ export function createCapitals(sim, root, effects) {
     const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
     root.add(mesh);
     drawn.set(cap.id, {
-      cap, mesh, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
+      cap, mesh, flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0],
     });
   }
@@ -639,6 +674,11 @@ export function createCapitals(sim, root, effects) {
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
         if (cap.doors.length) setDoors(mesh, cap.doors.map((door) => door.swing)); // each door as far open as the sim has it
+        mesh.userData.flames.visible = !cap.crippled; // crippled: its drives are cold
+        d.flame = easeFlame(d.flame, flameLength(cap.flight.velocity.length(), 0, CRUISE), d.seen === null ? 0 : Math.max(0, time - d.seen));
+        d.seen = time;
+        if (!d.engines && cap.parts?.length) d.engines = cap.parts.filter((part) => part.role === 'engine');
+        setFlames(mesh, d.flame, cap.radius, d.engines);
         const left = d.prevArrival + (cap.arrival - d.prevArrival) * alpha, back = capitalSlide(left, cap.plan.length);
         if (back <= 0) {
           d.streaks = null;

@@ -144,7 +144,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## The war
 
-- [ ] The war caption under the warp screen's title and the "From the war" rows on the run summary.
+- [ ] The war caption under the warp screen's title.
 - **The front map (war PR 4).** Only the War tab was looked at in a browser, at 800×450 (it read clearly: grounds,
   flanks, the line, rosters and a dossier). Not looked at:
   - [ ] The warp screen's map (fly through a gate; for a squadron card, a side and sector 3+): the destinations where
@@ -157,8 +157,6 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A narrow window (about 375 wide): the map under the title, keys only on the points, the card under the map,
         the shop under that; a tap on a phone shows a destination's card and a second tap chooses it. A short window
         (about 500 tall): the map shrinks with the height and the hint stays on screen.
-  - [ ] The run summary's map: the line sliding from where it stood (about a second and a half); a war's end ("WAR
-        WON" or "WAR LOST") and the next front's map beside it; Continue still on screen on a short window.
   - [ ] The War tab at a narrow width: the rail as a strip of two pages (Front, Squadron); the Front's map, campaign,
         both rosters and a dossier in one scrolling column; the line's slide plays once when the dock opens, not on
         every click.
@@ -175,7 +173,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] Do mates feel like themselves? A skittish one breaking off hurt and coming back after about four seconds; a
         jinker weaving with an enemy on its tail; a hunter on your target.
   - [ ] A mate shot down: "KITE DOWN · ANWEN SOLL · BURNING" (or BROKE UP); they do not come back in the next
-        squadron sector of the run; the run summary's Squadron row ("came home", "shot down, out 2 runs", "killed").
+        squadron sector of the run; the run-over screen's card for them ("Came home", "Shot down, back in 2 runs", "Killed").
   - [ ] A fleet battle (Tab+X): your mates jump in with you, no anonymous wingmen.
   - [ ] A squadron sector with your capital: your mates launch from its bays first ("KITE AND ORCA LAUNCH FROM THE
         MERIDIAN"); one hurt flies in, and comes out again as themselves.
@@ -741,3 +739,42 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
       Is that right, or should a new one wait until the last is down?
 - [ ] Park in front of its bow: it goes round you.
 - [ ] Encounters, Bosses, Carrier: the page and its tip fit and read well.
+
+## Ground targets lit (lit-targets)
+
+- [ ] A convoy (L to a surface with one, sector 9 up; alien for a brood) from its shaded side and its lit side, at
+      attack range: the trucks, rail cars and sacs read as vehicles at a glance, the paints serious, not toy-like. Is
+      the brick on rock, and each paint on snow and in a city's rain, clear enough?
+- [ ] The lamps and windows: small and warm, no bloom washing the paint out, at boost and on Low quality.
+- [ ] The brood against its glowing alien ground: the brighter flesh not too pale.
+- [ ] Fixed targets and guards (guns, hives, generators, spitters) on each biome: lit, still their own colours, and not
+      so bright they look like lamps.
+- [ ] The beacon (and the radar's amber one), smaller and higher: still findable from far off.
+- [ ] The first convoy of a sector arrives without a stall (its programs are compiled with the view's).
+
+## The run-over screen (run-over-screen)
+
+Seen by the builder only as stills (`npm run shot -- run-over`, software WebGL; `--fonts` for the real typeface).
+
+- [ ] Die in a run: does the reveal (about three seconds: the title landing, each part rising, the numbers counting)
+      feel good, and is it smooth over the live backdrop?
+- [ ] Die with keys held (boost, throttle, fire): the screen does not skip or continue by itself; one press ends the
+      reveal, the next is Continue. A click on Continue continues at once.
+- [ ] A real record run, a war won and a war lost: does the hero line carry the moment?
+- [ ] Details: open, read, Esc and Close; Tab stays inside. With a screen reader, the screen reads once, in final values.
+- [ ] Close the page mid-run and reopen it: the screen is simply there, with no reveal.
+
+## Engine flames (engine-flames)
+
+- [ ] In flight, hold W to full, let go to slow with S, boost, brake with Shift: the flame grows with the speed, is a
+      third longer while you are gaining, and draws in at once as you slow. Nothing flickers on a knock.
+- [ ] Your own flame and glow at boost: the target ahead is as easy to see as before (the glow is never bigger or
+      brighter than it was at the same speed).
+- [ ] Hold Shift: your hull is readable, the glow and nozzles small and dim, and they come back smoothly with speed.
+      In the dock's bay, are the softer engines right?
+- [ ] The six ships in the dock's bay and in flight: is a bigger ship's flame clearly bigger? (Among yours the
+      difference is small: the rule changes their length by under a fifth.)
+- [ ] Enemies and wingmen (a dart, a gunboat, a frigate, your squadron): flames that follow what they do.
+- [ ] Tab+H or Tab+Z: a Meridian's and a Bastion's flames from astern and abeam: long enough, not too long; J cripples
+      it and they go out; break one engine and its mouth is dark.
+- [ ] The wingman drone and the warp tunnel: the drone's flame follows it; the tunnel's is the full one.
