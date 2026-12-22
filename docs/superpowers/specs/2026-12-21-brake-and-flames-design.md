@@ -134,3 +134,33 @@ Each with a changelog fragment and checklist lines. A **minor** version bump: a 
 3. **On a planet, should the brake stop short of stalling?** *Recommended: yes*, so it can never drop you.
 4. **Should flames also swell when speeding up and shrink when braking?** *Recommended: yes*: speed alone would leave a
    long flame on a braking ship.
+
+## Built: the brake and the debug keys (PR #@@)
+
+As §2 and §3. The brake is a control of the flight step (`flight.js` `BRAKE`: twice the ordinary rate, 1.1 times the
+stall over a planet) that only `world.js` hands the player's ship; no other ship's controls carry it. The debug keys are
+one table, `src/input/debugkeys.js` (each row its label, text, keys and command), which the tuning panel's list, the key
+handling and the tests all read; `main.js` holds what each command does.
+
+Rulings:
+
+- **A chord's key stays silent until it is let go.** With Shift, letting go of the modifier before the letter fired the
+  module or ability under it. A key that was down at any moment with Tab is now no action until pressed afresh.
+- **With Tab held in flight the page keeps every key's own browser action**, not only Tab's: Tab+' and Tab+/ would open
+  Firefox's Quick Find, which Shift+' did not. Ctrl, Alt and Meta chords stay the browser's.
+- **Tab silences the wheel's secondary pick too**, since it silences 1 to 4. The triggers go on answering.
+- **The plain debug keys (I, J, K …) answer with Shift held**, as every key does; only the chords left it. So Shift+K,
+  pressed from habit, is K (destroy all enemies), and Shift+N is N.
+- **In the dock Shift+C is the credits key whatever is bound to C**, as before. Tab+C is no command there.
+- **The wheel reads whichever axis moved more**, with Shift or without, so a sideways swipe on a trackpad picks too.
+- **Two Shifts held**: letting one go brakes on. Windows sends no event for the first of two let go, so a Shift coming up
+  with none left down clears both.
+- **A siege lock:** a Space held with the brake stays spent past the lock's end too. A fresh W with Shift held still ends
+  the lock: it is a thrust.
+- **While landing** the stick is the game's, so the brake does nothing there.
+- `O` (the battle-size sector) had no line in the tuning panel's list; it has one now.
+- The engine's note is the speed's share from the least speed to the top; the boost's own part on top is as it was.
+
+Seen in Chrome (headless, the installed one, on real key events): §2's times, the boost's end and its held Space, the
+rebind and its save, every chord, Tab in the dock, the pause, route and tuning screens, 26.4 held level over a planet.
+Not tried: Safari and Firefox by hand, a real mouse wheel turned with Shift held (the sideways event was sent), Windows.

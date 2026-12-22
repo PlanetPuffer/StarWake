@@ -1,6 +1,6 @@
 // Key bindings: every game action a key does, its default key, and the keys the player has bound. Keys are physical
 // (KeyboardEvent.code), so a binding stays on the same key whatever the layout; the label is that key's US-layout
-// name. The mouse is not bound here, nor are the debug keys (main.js), the route screen's 1–3 or the dock's arrows.
+// name. The mouse is not bound here, nor are the debug keys (debugkeys.js), the route screen's 1–3 or the dock's arrows.
 // Esc always pauses whatever pause is bound to (main.js), so a player can never lock themselves out. Shift is the one
 // modifier that may be bound, and only to the brake: held with any other key it changes nothing.
 //

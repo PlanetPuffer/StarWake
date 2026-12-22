@@ -158,6 +158,7 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 ## Debug keys
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
-when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Shift+X,
-Shift+Z, Shift+H, Shift+B (call a beacon wing, spending no beacon). The boss keys are Shift+9 0 - = [ ] \ ;. `DEBUG_KEYS`
-in `src/main.js` is the full list; `warpToRoute()` and `jumpToSector(n)` are hooks for `npm run shot`.
+when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
+Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ;. Tab works
+in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits. `src/input/debugkeys.js` is
+the full list; `warpToRoute()` and `jumpToSector(n)` are hooks for `npm run shot`.

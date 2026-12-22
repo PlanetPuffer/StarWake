@@ -341,8 +341,8 @@ focus (the owner may reorder them):
   30%".
 - **The brake, and flames that show your speed** (`2026-12-21-brake-and-flames-design.md`; the owner, 2026-12-21: hold
   Shift to slow down, the debug keys moved off Shift, flames tied to speed and ship size). **Spec approved** by
-  the owner on 2026-12-21 with its recommendations. Next: PR 1, the brake and the debug keys (it edits every debug key's
-  line, so not beside a build open on the verify checklist); then PR 2, the flames, after the capital parts build.
+  the owner on 2026-12-21 with its recommendations. PR 1, the brake and the debug keys on Tab, **built in PR #@@**.
+  Next: PR 2, the flames.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
   **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Then two builds: the screen; the
@@ -498,10 +498,10 @@ A first-run introduction (parked by the owner); a difficulty setting (parked); t
 
 ## Debug keys worth knowing
 
-Shift+H warps in your side's capital, the Meridian or the Bastion (fly into a bay to land). Shift+X rebuilds the
-sector as a full fleet battle against your first rival (flying for a side). Shift+Z rebuilds the sector as a capital
-raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
-rest (`DEBUG_KEYS` in `src/main.js`).
+Tab+H warps in your side's capital, the Meridian or the Bastion (fly into a bay to land). Tab+X rebuilds the
+sector as a full fleet battle against your first rival (flying for a side). Tab+Z rebuilds the sector as a capital
+raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The tuning panel lists the
+rest (`src/input/debugkeys.js`). In the dock between runs Shift+C gives credits; in flight Shift is the brake.
 
 There is no "assisted run" (owner, 2026-12-08): pressing a debug key leaves a run earning its best score, mastery,
 standing and war shift as any other, so ranks and perks can be tested in full. Real players have no assist and no
