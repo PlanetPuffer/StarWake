@@ -7,8 +7,8 @@
 //            keeps the nose itself within about 0.8 of that). The aim assist takes your bolts onto the lead inside 2.5;
 //   chase    flown by the ship's own flight, 3 degrees of the same wander on the stick, keeping about 150 off it.
 // Each is seconds from the first shot to the kill: the mean over LOOKS looks, `+n` when n of them outlived CAP seconds
-// (counted at CAP; a raider that keeps out past a gun's reach reads so all through, as a Reaver does the scatter gun's
-// from `steady`). With `plates`, a Reaver first strips that many wrecks beside it, you out of its reach; its plates are
+// (counted at CAP; the scatter gun reads so against a Reaver from `steady`: it keeps 260 off, where too few pellets land
+// to get through its shield's regrowth). With `plates`, a Reaver first strips that many wrecks beside it, you out of its reach; its plates are
 // hit as they come. Run it on this branch and, to compare, on another checkout's src (e.g. main's, extracted with
 // `git archive origin/main src package.json | tar -x -C <dir>`, with a node_modules link beside it):
 //
