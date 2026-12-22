@@ -240,7 +240,7 @@ test('a hull at half says whose, and is still said, as news, to a pilot the cent
   const board = createBoard();
   board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
   board.show(reservesMessage(false));
-  board.step(4.5); // past the longest a card waits
+  for (let t = 0; t < 4.5; t += 0.1) board.step(0.1); // past the longest a card waits, a frame at a time
   assert.ok(board.news.some((l) => l.text === 'RESERVES OUT'), 'not lost');
 });
 
