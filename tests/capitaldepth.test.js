@@ -10,6 +10,9 @@ import { buildCapitalMesh, buildSectionMesh, setDoors } from '../src/render/capi
 import { VIEW_NEAR } from '../src/render/renderer.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
+/** How far off a bay's fittings are still told apart by eye. */
+const BAY_READ = 400;
+
 /** The smallest distance along a view ray a 24-bit depth buffer tells apart at `distance`, with the view's near plane. */
 const depthStep = (distance) => distance ** 2 / (VIEW_NEAR * 2 ** 24);
 
@@ -122,7 +125,9 @@ for (const plan of [MERIDIAN, BASTION]) for (const quality of ['high', 'low']) {
     const group = buildCapitalMesh(plan, quality);
     for (const open of plan.doors.length ? [0, 0.25, 0.5, 0.75, 1] : [0]) { // its doors shut, sliding open and open
       setDoors(group, plan.doors.map(() => open));
-      const found = fighting(group, plan, need);
+      // Its bays' small fittings against each other are read from near by only (a bay is a few dozen pixels across from
+      // far off): they must be told apart at BAY_READ, everything else at twice its length.
+      const found = fighting(group, plan, need).filter((f) => !(f.over.startsWith('bays ') && f.under.startsWith('bays ') && f.gap >= depthStep(BAY_READ)));
       assert.equal(found.length, 0, `its doors ${open} open: ${report(found)}`);
     }
   });

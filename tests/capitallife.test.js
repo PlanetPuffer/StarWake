@@ -1,0 +1,299 @@
+// The life of a capital ship as it is drawn (see src/render/capitallife.js and the living capitals design): the state it
+// is in, its shutters and power, its windows, bays and lamps within their budget, and that it is show only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
+import { createCapital } from '../src/sim/capital.js';
+import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
+import {
+  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
+} from '../src/render/capitallife.js';
+import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
+import { hullOf } from '../src/sim/boss.js';
+import { raidSector, withParts } from './capitalkit.js';
+import { controls, DT, run } from './simkit.js';
+import { yourSquadron } from './benchkit.js';
+
+const PLANS = [MERIDIAN, BASTION];
+
+/** A sim as the state reads it: your capital of `plan` at the origin, you beside it on its side, nothing else. */
+function scene(plan = MERIDIAN) {
+  const cap = createCapital(1, plan, new THREE.Vector3(), new THREE.Quaternion());
+  cap.arrival = 0;
+  const player = { alive: true, arrival: 0, side: cap.side, flight: { position: new THREE.Vector3(0, 100, 0) } };
+  return { cap, sim: { time: 0, enemies: [], wing: [], player } };
+}
+
+/** An enemy `gap` out from the capital's widest flank, amidships of its fore block. */
+function enemy(sim, cap, gap, extra = {}) {
+  const e = { alive: true, arrival: 0, side: cap.side === 'compact' ? 'hegemony' : 'compact', flight: { position: new THREE.Vector3(cap.hull.max.x + gap, 0, 0) }, ...extra };
+  sim.enemies.push(e);
+  return e;
+}
+
+/** The state after `seconds` more, frame by frame. */
+function after(sim, cap, memory, seconds) {
+  let state;
+  for (let i = 0; i <= Math.round(seconds * 10); i++) {
+    sim.time += i ? 0.1 : 0;
+    state = capitalState(cap, sim, memory);
+  }
+  return state;
+}
+
+for (const plan of PLANS) {
+  test(`the ${plan.name} rests, keeps watch with an enemy within 900 of its hull, and goes to stations within 200`, () => {
+    const { sim, cap } = scene(plan), memory = lifeMemory();
+    assert.equal(capitalState(cap, sim, memory), 'rest');
+    const e = enemy(sim, cap, 2000);
+    assert.equal(after(sim, cap, memory, 1), 'rest');
+    e.flight.position.x = cap.hull.max.x + 600;
+    assert.equal(after(sim, cap, memory, 1), 'watch');
+    e.flight.position.x = cap.hull.max.x + 100;
+    assert.equal(after(sim, cap, memory, 1), 'stations');
+  });
+}
+
+test('it does not flap: stations are held 4 s after the last enemy within 200, watch 3 s after the last within 900', () => {
+  const { sim, cap } = scene(), memory = lifeMemory(), e = enemy(sim, cap, 100);
+  assert.equal(capitalState(cap, sim, memory), 'stations');
+  e.flight.position.x = cap.hull.max.x + 300;
+  assert.equal(after(sim, cap, memory, 3.8), 'stations');
+  assert.equal(after(sim, cap, memory, 0.5), 'watch');
+  e.flight.position.x = cap.hull.max.x + 2000;
+  assert.equal(after(sim, cap, memory, 2.8), 'watch');
+  assert.equal(after(sim, cap, memory, 0.5), 'rest');
+});
+
+test('only live enemies that have arrived count: not its own side, a ship still jumping in, a dead one or a mounted part', () => {
+  const { sim, cap } = scene(), memory = lifeMemory();
+  enemy(sim, cap, 50, { side: cap.side });
+  enemy(sim, cap, 50, { arrival: 1 });
+  enemy(sim, cap, 50, { alive: false });
+  enemy(sim, cap, 50, { mount: {} });
+  assert.equal(capitalState(cap, sim, memory), 'rest');
+  sim.wing.push({ alive: true, arrival: 0, side: 'bloom', flight: { position: new THREE.Vector3(cap.hull.max.x + 50, 0, 0) } });
+  assert.equal(capitalState(cap, sim, memory), 'stations', 'a wingman turned against it is one');
+});
+
+test('a raid rival is never below battle stations; falling comes before crippled, crippled before stations', () => {
+  const { sim, cap } = scene();
+  cap.parts = [];
+  cap.fenced = true;
+  assert.equal(capitalState(cap, sim, lifeMemory()), 'stations');
+  cap.crippled = true;
+  assert.equal(capitalState(cap, sim, lifeMemory()), 'crippled');
+  cap.core = { hp: 1, left: 1 };
+  assert.equal(capitalState(cap, sim, lifeMemory()), 'falling');
+});
+
+test("a broadside either way keeps it at stations past the next one, then lets it go", () => {
+  for (const [id, target] of [[1, 2], [2, 1]]) {
+    const { sim, cap } = scene(), life = createLife(cap, lifeUniforms(cap.plan, cap.hull));
+    life.hear({ type: 'broadside', id, target, shots: [{ delay: 0.45, travel: 1.5 }] }, 0);
+    sim.time = BROADSIDE_EVERY + 0.1;
+    life.step(sim, 0, 'high', 1);
+    assert.equal(life.state, 'stations', `${id} firing on ${target}`);
+    sim.time = BROADSIDE_HOLD + 0.1;
+    life.step(sim, 0, 'high', 1);
+    assert.equal(life.state, 'rest');
+  }
+});
+
+test('damaged is its bar under 70%, or a fifth of its parts down', () => {
+  const cap = { hullBar: { hp: 70, max: 100 }, parts: null };
+  assert.equal(damaged(cap), false);
+  cap.hullBar.hp = 69;
+  assert.equal(damaged(cap), true);
+  const parts = Array.from({ length: 10 }, () => ({ alive: true }));
+  assert.equal(damaged({ hullBar: null, parts }), false);
+  parts[0].alive = false;
+  assert.equal(damaged({ hullBar: null, parts }), false);
+  parts[1].alive = false;
+  assert.equal(damaged({ hullBar: null, parts }), true);
+});
+
+/** A capital's life stepped with its uniforms: `at(seconds)` steps to that sim time, a tenth at a time. */
+function living(plan = MERIDIAN, options = {}) {
+  const { sim, cap } = scene(plan), uniforms = lifeUniforms(plan, cap.hull), life = createLife(cap, uniforms, options);
+  let clock = 0;
+  const at = (time) => {
+    while (sim.time < time - 1e-9) {
+      sim.time = Math.min(time, sim.time + 0.1);
+      life.step(sim, (clock += 0.1), 'high', 1);
+    }
+  };
+  life.step(sim, 0, 'high', 1);
+  return { sim, cap, uniforms, life, at };
+}
+
+for (const [plan, seconds] of [[MERIDIAN, 2], [BASTION, 3]]) {
+  test(`the ${plan.name}'s shutters close in ${seconds} s at stations, its red lines with them, and open again after`, () => {
+    const { sim, cap, uniforms, at } = living(plan), e = enemy(sim, cap, 50);
+    at(seconds / 2);
+    assert.ok(Math.abs(uniforms.uShut.value - 0.5) < 0.06, `half shut: ${uniforms.uShut.value}`);
+    at(seconds + 0.2);
+    assert.equal(uniforms.uShut.value, 1);
+    assert.equal(uniforms.uRed.value, 1);
+    e.alive = false;
+    at(20);
+    assert.equal(uniforms.uShut.value, 0);
+    assert.equal(uniforms.uRed.value, 0);
+  });
+}
+
+test('crippled, the shutters fail open at once and the power goes section by section over 6 s', () => {
+  const { sim, cap, uniforms, at } = living();
+  enemy(sim, cap, 50);
+  at(3);
+  cap.crippled = true;
+  at(3.1);
+  assert.equal(uniforms.uShut.value, 0);
+  assert.equal(uniforms.uRed.value, 0);
+  const lit = () => [...uniforms.uPower.value].filter((p) => p > 0).length;
+  at(3.1 + POWER_DOWN / 2);
+  assert.ok(lit() > 1 && lit() < SECTIONS - 1, `${lit()} sections lit half way`);
+  at(3.2 + POWER_DOWN);
+  assert.equal(lit(), 0);
+});
+
+test('falling, its lights die from the core outward and it goes dark', () => {
+  const { cap, uniforms, at } = living();
+  cap.core = { hp: 1, left: 20 };
+  const span = cap.hull.max.z - cap.hull.min.z, away = (i) => Math.abs(cap.hull.min.z + ((i + 0.5) * span) / SECTIONS - cap.plan.core[2]);
+  at(FALL_DARK / 2);
+  const power = [...uniforms.uPower.value], out = power.map((p, i) => i).filter((i) => !power[i]), still = power.map((p, i) => i).filter((i) => power[i]);
+  assert.ok(out.length && still.length);
+  assert.ok(Math.max(...out.map(away)) <= Math.min(...still.map(away)) + 1e-6, 'nearest the core first');
+  at(FALL_DARK + 0.2);
+  assert.ok([...uniforms.uPower.value].every((p) => p === 0));
+});
+
+test('damaged, only the sections with a part down flicker, and a bay destroyed goes dark', () => {
+  const { sim, cap } = withParts(), uniforms = lifeUniforms(cap.plan, cap.hull), life = createLife(cap, uniforms);
+  const down = cap.parts.filter((p) => p.mount && p.mount.offset.z < -200);
+  for (const p of down) p.alive = false;
+  for (const p of cap.parts) if (damaged(cap) === false) p.alive = false;
+  const bay = cap.parts.find((p) => p.role === 'bay' && !p.alive) ?? cap.parts.find((p) => p.role === 'bay');
+  bay.alive = false;
+  const span = cap.hull.max.z - cap.hull.min.z, section = (z) => Math.min(SECTIONS - 1, Math.floor(((z - cap.hull.min.z) / span) * SECTIONS));
+  const hurt = new Set(cap.parts.filter((p) => !p.alive && p.mount).map((p) => section(p.mount.offset.z)));
+  const dipped = new Set();
+  for (let k = 0; k < 600; k++) {
+    life.step(sim, k / 20, 'high', 1);
+    uniforms.uPower.value.forEach((p, i) => { if (p < 1) dipped.add(i); });
+  }
+  assert.ok(dipped.size > 0);
+  for (const i of dipped) assert.ok(hurt.has(i), `section ${i} flickers with nothing broken in it`);
+  assert.equal(uniforms.uBayOn.value[bay.mount.bay], 0);
+});
+
+test('shown at rest (the Encounters preview) it rests whatever is round it', () => {
+  const { sim, cap, uniforms, life, at } = living(MERIDIAN, { atRest: true });
+  enemy(sim, cap, 50);
+  cap.crippled = true;
+  at(8);
+  assert.equal(life.state, 'rest');
+  assert.equal(uniforms.uShut.value, 0);
+  assert.ok([...uniforms.uPower.value].every((p) => p === 1));
+});
+
+const drawables = (group) => {
+  let n = 0;
+  group.traverse((o) => { if (o.isMesh || o.isPoints) n++; });
+  return n;
+};
+
+test('within its budget: windows, bays and lamps a draw each, their counts near the design\'s', () => {
+  for (const [plan, windows] of [[MERIDIAN, 41000], [BASTION, 25000]]) {
+    for (const [quality, draws, lamps] of [['high', 14, 340], ['low', 9, 160]]) {
+      const group = buildCapitalMesh(plan, quality);
+      assert.ok(drawables(group) <= draws, `${plan.name} at ${quality}: ${drawables(group)} draws`);
+      assert.ok(Math.abs(group.userData.windows - windows) < windows * 0.2, `${plan.name}: ${group.userData.windows} windows`);
+      const bays = group.getObjectByName('bays').geometry.attributes.position.count / 3;
+      assert.ok(bays <= 11000, `${plan.name}: ${bays} triangles in its bays`);
+      const n = group.getObjectByName('lamps').geometry.attributes.position.count;
+      assert.ok(n <= lamps, `${plan.name} at ${quality}: ${n} lamps`);
+    }
+  }
+});
+
+test('past BAY_FAR its bays\' insides are not drawn', () => {
+  const group = buildCapitalMesh(MERIDIAN, 'high'), camera = new THREE.PerspectiveCamera(), inside = group.getObjectByName('bays'), lod = inside.parent;
+  for (const [far, shown] of [[300, true], [BAY_FAR + 100, false]]) {
+    camera.position.set(far, 0, 0);
+    camera.updateMatrixWorld();
+    group.updateMatrixWorld();
+    lod.update(camera);
+    assert.equal(inside.visible, shown, `${far} off`);
+  }
+});
+
+test('the bays stay inside their slots and leave the middle of the floor free to land on, crews walking and all', () => {
+  for (const plan of PLANS) for (const craft of [true, false]) {
+    const g = buildBays(plan, craft), pos = g.attributes.position, walk = g.attributes.aMove, info = g.attributes.aBay;
+    for (let i = 0; i < pos.count; i++) {
+      const bay = plan.bays[info.getY(i)];
+      const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half;
+      for (const s of [-1, 0, 1]) {
+        const x = pos.getX(i) + s * walk.getX(i), y = pos.getY(i), z = pos.getZ(i) + s * walk.getY(i);
+        assert.ok(Math.abs(x - cx) <= hx && Math.abs(y - cy) <= hy && Math.abs(z - cz) <= hz, `${plan.name}: outside its bay at ${[x, y, z]}`);
+        const d = bay.open[0] * (x - (cx - bay.open[0] * hx)); // out from the back wall
+        const over = y - (cy - hy);
+        assert.ok(!(d > 4 && over > 2.1 && over < 10 && Math.abs(z - cz) < 8), `${plan.name}: something on the landing spot at ${[d, over, z - cz]}`);
+      }
+    }
+    g.dispose();
+  }
+});
+
+test('a ship carrying its parts has no craft in its bays', () => {
+  for (const plan of PLANS) assert.ok(buildBays(plan, false).attributes.position.count !== buildBays(plan, true).attributes.position.count);
+  const blue = (g) => { const c = new Set(), a = g.attributes.aBay; for (let i = 0; i < a.count; i++) c.add(a.getX(i).toFixed(1)); return c; };
+  assert.ok(blue(buildBays(MERIDIAN, true)).has('1.6'), 'craft engines lit with craft');
+  assert.ok(!blue(buildBays(MERIDIAN, false)).has('1.6'));
+});
+
+test('a lead-in run of lamps stands out from every bay\'s mouth; a shut door\'s are dark', () => {
+  for (const plan of PLANS) {
+    const lamps = lampList(plan, hullOf(plan), [], 'high').filter((l) => l.kind === LAMP.lead);
+    plan.bays.forEach((bay, k) => {
+      const own = lamps.filter((l) => l.bay === k);
+      assert.ok(own.length >= 8);
+      for (const l of own) assert.ok((l.pos[0] - (bay.center[0] + bay.open[0] * bay.half[0])) * bay.open[0] > 0, 'out in front');
+    });
+  }
+  assert.ok([...lifeUniforms(BASTION, hullOf(BASTION)).uBayOpen.value.slice(0, 8)].every((v) => v === 0));
+});
+
+/** Every ship's place and hull, to hold two runs side by side. */
+const snapshot = (sim) => JSON.stringify([sim.player, ...sim.enemies, ...sim.wing, ...sim.capitals].map((s) => [s.id, s.flight.position.toArray(), s.dmg?.hull, s.alive, s.crippled, s.hullBar?.hp]));
+
+test('the life is only show: a raid and your squadron step for step the same with it drawn and not', () => {
+  for (const make of [() => raidSector(3), () => yourSquadron({ seed: 7 })]) {
+    const [drawn, bare] = [make(), make()];
+    const view = createCapitals(drawn, new THREE.Group(), { arrivalStreak: () => 0, arrivalFlash() {} });
+    for (let k = 0; k < 20; k++) {
+      for (const sim of [drawn, bare]) {
+        for (const ev of run(sim, 0.5, () => controls(sim))) if (sim === drawn) view.handle(ev);
+      }
+      view.sync(1, 'high', k * 0.5);
+      assert.equal(snapshot(drawn), snapshot(bare), `${k * 0.5} s in`);
+    }
+    view.dispose();
+  }
+  assert.ok(DT > 0);
+});
+
+test('stepping its life adds nothing to the scene and replaces no buffer', () => {
+  const { sim, cap } = withParts(), root = new THREE.Group(), view = createCapitals(sim, root, { arrivalStreak: () => 0, arrivalFlash() {} });
+  const seen = () => { const out = []; root.traverse((o) => out.push(o, o.geometry?.attributes.position.array)); return out; };
+  view.sync(1, 'high', 0);
+  const first = seen();
+  cap.parts[0].alive = false;
+  cap.crippled = true;
+  view.sync(1, 'high', 1);
+  assert.deepEqual(seen().map((o, i) => o === first[i]), first.map(() => true));
+  view.dispose();
+});

@@ -1,0 +1,697 @@
+// What makes a capital ship read as lived in (see docs/superpowers/specs/2026-12-21-living-capitals-design.md):
+// decks of small windows in rows (one draw: each row a strip, its windows, shutter and red line cut in the shader),
+// the insides of its bays (one merged mesh), its lamps (one draw of points), and the state it is in (§4: at rest, on
+// watch, battle stations, damaged, crippled, falling), worked out each frame from the sim. Show only: it reads the sim
+// and never writes to it, and its variety is a hash of its own, never a stream of the run. Nothing is allocated a frame.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hullGap, nearHull } from '../sim/boss.js';
+import { arriving } from '../sim/hyperspace.js';
+import { hostile } from '../sim/sides.js';
+import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
+import { FILL_FACING, addFill } from './fill.js';
+
+/**
+ * What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
+ * tells apart at twice a capital's length, with the view's near plane (see capital.js and tests/capitaldepth.test.js).
+ */
+export const LAYER = 0.5;
+
+/** An enemy this near its hull puts it on watch; this near, at battle stations. */
+export const WATCH_RANGE = 900;
+export const STATION_RANGE = 200;
+/** It is at rest once no enemy has been within WATCH_RANGE for this long… */
+export const REST_AFTER = 3;
+/** …and stays at battle stations this long after the last enemy within STATION_RANGE, or the last shell of a broadside… */
+export const STATION_HOLD = 4;
+/** …or until past the next broadside, so one trade of them never lets the shutters flap. */
+export const BROADSIDE_HOLD = BROADSIDE_EVERY + 1;
+/** Crippled, its power dies section by section over this long. */
+export const POWER_DOWN = 6;
+/** Falling, its lights die from the core outward while its core lies exposed, and what is left over this much of its break-up. */
+export const FALL_DARK = CORE_WINDOW - 2;
+const BREAKUP_DARK = 3;
+/** Damaged: its bar under this share, or this share of its parts down. */
+export const DAMAGED_BAR = 0.7;
+export const DAMAGED_PARTS = 0.2;
+
+/** Its length is cut into this many sections, each with its own power. */
+export const SECTIONS = 8;
+const MAX_BAYS = 12;
+/** A window's pitch along its row, and its row's strip's height (its red line under the window). */
+export const WINDOW_PITCH = 1.6;
+const STRIP = 2.4;
+/** Past this from the ship's middle its bays' insides are not drawn. */
+export const BAY_FAR = 1900;
+const DOUBLE_FLASH = 2; // seconds between a strobe's double flashes
+const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
+
+/**
+ * Each design's character (§3). `rows`: the decks' spacing; `lit`: the share of its rows with lights; `recess`: how dark
+ * the band between a row's windows is (of the hull's paint); `rooms`: the share of a lit row's rooms that are on;
+ * `ledge`: how light the deck's edge over each row is (of the hull's paint), which reads as structure with no light on it; `glass` a dark window's; `shutter` a shutter's (the
+ * Bastion's is lighter than its graphite, so its rows still read at battle stations); `tint` and `share`: a second
+ * window colour and the share of rooms that wear it; `glow`: how bright a lit window burns; `shutting`: seconds its
+ * shutters take.
+ */
+export const LOOKS = Object.freeze({
+  meridian: Object.freeze({ rows: 4.2, lit: 0.95, rooms: 0.74, recess: 0.92, ledge: 1, glass: 0.16, shutter: 0.55, tint: 0xcfe2ff, share: 0.3, glow: 0.95, shutting: 2 }),
+  bastion: Object.freeze({ rows: 6, lit: 0.62, rooms: 0.86, recess: 0.8, ledge: 1.9, glass: 0.3, shutter: 1.05, tint: 0xff9a62, share: 0.09, glow: 1.7, shutting: 3 }),
+});
+
+/** A fixed scatter in [0, 1) for `i`: no stream, the same every build. */
+export const scatter = (i) => {
+  const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** The section of a ship of `plan`'s frame that `z` along it is in, `min` and `span` its hull's. */
+export const sectionAt = (z, min, span) => Math.min(SECTIONS - 1, Math.max(0, Math.floor(((z - min) / span) * SECTIONS)));
+
+/** The uniforms one ship's windows, bays, lights and lamps share: `uniforms`, set by createLife's step. */
+export function lifeUniforms(plan, hull) {
+  return {
+    uTime: { value: 0 },
+    uSpan: { value: new THREE.Vector2(hull.min.z, 1 / (hull.max.z - hull.min.z)) },
+    uPower: { value: new Float32Array(SECTIONS).fill(1) },
+    uShut: { value: 0 },
+    uRed: { value: 0 },
+    uPeople: { value: 0 },
+    uBayOn: { value: new Float32Array(MAX_BAYS).fill(1) },
+    uBayOpen: { value: new Float32Array(MAX_BAYS).fill(plan.doors.length ? 0 : 1) },
+    uLamp: { value: 1 },
+  };
+}
+
+const POWER = `
+uniform float uPower[ ${SECTIONS} ];
+uniform vec2 uSpan;
+float sectionPower( float z ) { return uPower[ int( clamp( ( z - uSpan.x ) * uSpan.y, 0.0, 0.999 ) * ${SECTIONS}.0 ) ]; }`;
+const HASH = `
+float lifeHash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }`;
+
+/** `shader` with `head` before its main and `body` after `anchor`; throws when the anchor is gone, so a three upgrade fails loudly. */
+function patch(source, anchor, text) {
+  if (!source.includes(anchor)) throw new Error(`three's shader no longer has ${anchor}`);
+  return source.replace(anchor, text);
+}
+
+// --- Windows -------------------------------------------------------------------------------------------------------
+
+function windowPatch(shader) {
+  const { uniforms, look } = this.userData.windows;
+  addFill(shader, this.userData.fill, `0.4 + 0.6 * ${FILL_FACING}`);
+  Object.assign(shader.uniforms, uniforms);
+  shader.uniforms.uWindow = { value: look.window };
+  shader.uniforms.uTint = { value: look.tint };
+  shader.uniforms.uLook = { value: new THREE.Vector4(look.recess, look.glass, look.shutter, look.glow) };
+  shader.uniforms.uShare = { value: new THREE.Vector4(look.lit, look.share, look.rooms, look.ledge) };
+  shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aStrip;\nvarying vec4 vStrip;\nvarying float vShipZ;');
+  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvStrip = aStrip;\nvShipZ = position.z;');
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
+varying vec4 vStrip;
+varying float vShipZ;
+uniform float uTime, uShut, uRed, uPeople;
+uniform vec3 uWindow, uTint;
+uniform vec4 uLook;
+uniform vec4 uShare;${POWER}${HASH}`);
+  // A strip: aStrip is (units along its row, 0 at its foot to 1 at its head, its row's number, its shutter's delay).
+  // The window fills the upper part of each pitch, the red line lies under it; smaller than a few pixels, both fade to
+  // their share of the pitch, so a row never shimmers.
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
+  vec3 windowGlow = vec3( 0.0 );
+  {
+    float cell = vStrip.x / ${WINDOW_PITCH.toFixed(2)}, v = vStrip.y, row = vStrip.z;
+    float i = floor( cell ), u = fract( cell );
+    float aa = max( fwidth( cell ), 1e-4 ), av = max( fwidth( v ), 1e-4 );
+    float far = smoothstep( 0.3, 0.8, aa );
+    float pu = mix( smoothstep( 0.14 - aa, 0.14 + aa, u ) * ( 1.0 - smoothstep( 0.82 - aa, 0.82 + aa, u ) ), 0.68, far );
+    float pv = smoothstep( 0.34 - av, 0.34 + av, v ) * ( 1.0 - smoothstep( 0.92 - av, 0.92 + av, v ) );
+    float line = smoothstep( 0.06 - av, 0.06 + av, v ) * ( 1.0 - smoothstep( 0.24 - av, 0.24 + av, v ) );
+    float pane = pu * pv;
+    float rowLit = step( lifeHash( vec2( row, 3.0 ) ), uShare.x );
+    float room = floor( ( i + floor( row * 7.0 ) ) / 3.0 );
+    float period = 14.0 + 50.0 * lifeHash( vec2( room, row ) );
+    float slot = floor( uTime / period + lifeHash( vec2( row, room ) ) );
+    float on = step( lifeHash( vec2( room + slot * 17.0, row ) ), uShare.z );
+    vec3 tone = mix( uWindow, uTint, step( lifeHash( vec2( room, row + 0.5 ) ), uShare.y ) );
+    tone *= 0.75 + 0.35 * lifeHash( vec2( room + 2.0, row ) );
+    float lit = rowLit * mix( on, uShare.z, smoothstep( 0.3, 0.8, aa / 3.0 ) ); // rooms, three windows each, show from further off than windows
+    if ( uPeople > 0.5 && aa < 0.12 && lifeHash( vec2( room + 9.0, row ) ) < 0.45 ) { // somebody crossing behind the glass
+      float h = lifeHash( vec2( row + 4.0, room ) );
+      float at = abs( fract( uTime * ( 0.02 + 0.03 * h ) + h ) * 2.0 - 1.0 ) * 3.0; // there and back across its room
+      float inRoom = i + floor( row * 7.0 ) - room * 3.0 + u;
+      float body = step( abs( inRoom - at ), 0.14 ) * step( v, 0.68 );
+      float head = step( length( vec2( ( inRoom - at ) * ${WINDOW_PITCH.toFixed(2)}, ( v - 0.73 ) * ${STRIP.toFixed(2)} ) ), 0.2 );
+      lit *= 1.0 - 0.85 * max( body, head );
+    }
+    float shut = step( vStrip.w + 1e-4, uShut ); // the wave of shutters, and of the red lines with it
+    float power = sectionPower( vShipZ );
+    vec3 wall = diffuseColor.rgb;
+    vec3 plate = wall * uLook.z;
+    vec3 glass = wall * uLook.y;
+    float ledge = smoothstep( 0.93 - av, 0.93 + av, v ) * ( 1.0 - smoothstep( 0.4, 0.9, av ) );
+    diffuseColor.rgb = mix( wall * mix( uLook.x, uShare.w, ledge ), mix( glass, plate, shut ), pane );
+    float slit = smoothstep( 0.34 - av, 0.34 + av, v ) * ( 1.0 - smoothstep( 0.54 - av, 0.54 + av, v ) ) * pu; // the sill a shutter leaves lit
+    windowGlow = tone * uLook.w * lit * power * mix( pane, slit, shut );
+    float red = shut * uRed * mix( line, 0.16, smoothstep( 0.25, 0.7, av ) ) * power;
+    windowGlow += vec3( 0.95, 0.13, 0.06 ) * red * 1.15;
+  }`);
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += windowGlow;');
+}
+
+/** The windows' material for a ship of `design`: the hull's own paint between the glass, with `fill` (see fill.js). */
+export function windowMaterial(design, colors, fill, uniforms) {
+  const look = LOOKS[design];
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
+  material.userData.fill = { value: fill };
+  material.userData.windows = { uniforms, look: { ...look, window: new THREE.Color(colors.window), tint: new THREE.Color(look.tint) } };
+  material.onBeforeCompile = windowPatch;
+  return material;
+}
+
+/**
+ * The window strips of a ship of `design`: `add(a, b, n, up, along, row, delayA, delayB, color)` lays one from `a` to
+ * `b` (its middle line), facing `n`, its height along `up`, `along` units into its row at `a`; `windows` counts them.
+ */
+function stripBatch() {
+  const pos = [], nor = [], col = [], strip = [], idx = [];
+  return {
+    windows: 0,
+    add(a, b, n, up, along, row, delayA, delayB, color) {
+      const base = pos.length / 3, half = STRIP / 2, end = along + a.distanceTo(b);
+      for (const [p, s, v, d] of [[a, along, 0, delayA], [b, end, 0, delayB], [b, end, 1, delayB], [a, along, 1, delayA]]) {
+        const k = v ? half : -half;
+        pos.push(p.x + up.x * k, p.y + up.y * k, p.z + up.z * k);
+        nor.push(n.x, n.y, n.z);
+        col.push(color.r, color.g, color.b);
+        strip.push(s, v, row, d);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      this.windows += Math.floor(end / WINDOW_PITCH) - Math.floor(along / WINDOW_PITCH);
+    },
+    geometry() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute('aStrip', new THREE.Float32BufferAttribute(strip, 4));
+      g.setIndex(idx);
+      return g;
+    },
+  };
+}
+
+/** A shutter's delay (0 to 1 of its wave) at (y, z) of row `row`: the Meridian's one wave bow to stern, the Bastion's terrace by terrace, unevenly. */
+function shutterDelay(design, hull, y, z, row) {
+  const along = (z - hull.min.z) / (hull.max.z - hull.min.z);
+  if (design !== 'bastion') return 0.96 * along;
+  const down = (hull.max.y - y) / (hull.max.y - hull.min.y); // the top terrace first
+  return Math.min(0.96, 0.6 * (Math.floor(down * 4) / 4) + 0.2 * scatter(row) + 0.2 * along);
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const FORE = new THREE.Vector3(0, 0, 1);
+
+/** Whether `p` is inside one of the plan's bays (grown by `pad`), or its mouth. */
+const inBay = (plan, p, pad) => plan.bays.some((b) => Math.abs(p.x - b.center[0]) < b.half[0] + pad && Math.abs(p.y - b.center[1]) < b.half[1] + pad && Math.abs(p.z - b.center[2]) < b.half[2] + pad);
+
+/**
+ * The windows of `plan`'s decks on `ship` (its hull in its own frame), from `faces` (its plated faces, see capital.js
+ * outerFaces): rows up every upright face, round each ring's outer face and both its sides, broken wherever anything
+ * stands over them, at a gun or a bay. Returns `{ geometry, windows }`.
+ */
+export function buildWindows(plan, ship, faces) {
+  const look = LOOKS[plan.design], colors = plan.colors, batch = stripBatch();
+  const hullColor = new THREE.Color(colors.hull), trimColor = new THREE.Color(colors.trim);
+  const mounts = plan.mounts.map((m) => new THREE.Vector3(...m.pos));
+  const proud = 2 * LAYER, clear = (p) => hullGap(ship, p) > proud * 0.5 && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3();
+  let row = 0;
+  /**
+   * One row along `point(s, out)` (the row's middle line, `from` to `to`), sampled every `step`, facing `normal(s)`, its
+   * height along `up(s)`: each clear run of it a strip per `piece` units.
+   */
+  function lay(from, to, step, piece, point, normal, up, color) {
+    row++;
+    let start = null;
+    const flush = (end) => {
+      if (start === null || end - start < 2 * WINDOW_PITCH) { start = null; return; }
+      const pieces = Math.max(1, Math.ceil((end - start) / piece - 1e-6)), size = (end - start) / pieces;
+      for (let k = 0; k < pieces; k++) {
+        const s0 = start + k * size, s1 = s0 + size;
+        point(s0, a);
+        point(s1, b);
+        batch.add(a, b, normal((s0 + s1) / 2), up((s0 + s1) / 2), s0 - from, row % 97, shutterDelay(plan.design, ship.hull, a.y, a.z, row), shutterDelay(plan.design, ship.hull, b.y, b.z, row), color);
+      }
+      start = null;
+    };
+    const ok = (s) => {
+      point(s, p);
+      const u = up(s);
+      return [-STRIP / 2, STRIP / 2].every((k) => clear(t.copy(p).addScaledVector(u, k)));
+    };
+    let last = from;
+    for (let s = from; s <= to + 1e-9; s += step) {
+      if (ok(s)) {
+        start ??= s;
+        last = s;
+      } else flush(last);
+    }
+    flush(last);
+  }
+
+  for (const f of faces) {
+    if (Math.abs(f.n.y) > 0.5 || (f.spec.part === 'engine' && f.n.z > 0.5) || inBay(plan, f.c, -0.1)) continue;
+    const flank = Math.abs(f.n.x) > 0.5, half = flank ? f.spec.half[2] : f.spec.half[0], tall = f.spec.half[1];
+    const across = new THREE.Vector3().crossVectors(UP, f.n); // so across × up = the face's normal
+    const color = ['bridge', 'engine', 'keel'].includes(f.spec.part) ? trimColor : hullColor;
+    const rows = Math.floor((2 * tall - 4) / look.rows);
+    for (let j = 0; j <= rows; j++) {
+      const y = f.c.y + (j - rows / 2) * look.rows;
+      lay(-half + 1.2, half - 1.2, 0.8, 1e9,
+        (s, out) => out.copy(f.c).addScaledVector(across, s).addScaledVector(f.n, proud).setY(y),
+        () => f.n, () => UP, color);
+    }
+  }
+  const radial = (angle, out) => out.set(Math.cos(angle), Math.sin(angle), 0);
+  const upV = new THREE.Vector3();
+  for (const r of plan.rings) {
+    const outer = r.outer + proud; // round its outer face, either side of its stripe
+    for (const dz of [-11.4, -7, 7, 11.4]) {
+      lay(0, 2 * Math.PI * outer, 1.2, 10,
+        (s, out) => radial(s / outer, out).multiplyScalar(outer).setZ(r.z + dz),
+        (s) => radial(s / outer, n), () => FORE, hullColor);
+    }
+    for (const side of [1, -1]) for (const radius of [r.inner + 10, r.inner + 16, r.inner + 22]) { // and on its two sides, past its spokes' ends
+      const z = r.z + side * (r.half + proud), normal = new THREE.Vector3(0, 0, side);
+      lay(0, 2 * Math.PI * radius, 1.2, 10,
+        (s, out) => radial((-side * s) / radius, out).multiplyScalar(radius).setZ(z),
+        () => normal, (s) => radial((-side * s) / radius, upV), hullColor);
+    }
+  }
+  return { geometry: batch.geometry(), windows: batch.windows };
+}
+
+// --- Bays ----------------------------------------------------------------------------------------------------------
+
+/** Painted boxes, in the ship's frame: each a part of one bay's inside, with how it glows and how it moves. */
+function boxBatch() {
+  const out = [], c = new THREE.Color();
+  return {
+    out,
+    /**
+     * A box ±(hx, hy, hz) at (x, y, z) in `color`: `glow` a light source's boost (0: lit by the bay's lamps), `move` (x,
+     * z, phase) a walk to and fro.
+     */
+    add(bay, x, y, z, hx, hy, hz, color, glow = 0, move = null) {
+      const g = new THREE.BoxGeometry(2 * hx, 2 * hy, 2 * hz).translate(x, y, z).toNonIndexed();
+      g.deleteAttribute('uv');
+      const n = g.attributes.position.count, col = new Float32Array(3 * n), info = new Float32Array(2 * n), walk = new Float32Array(3 * n);
+      const normal = g.attributes.normal;
+      for (let i = 0; i < n; i++) {
+        // Baked light: from the ceiling down, brighter on what faces up and out of the mouth.
+        const shade = glow ? 1 : 0.55 + 0.45 * Math.max(0, normal.getY(i)) + 0.2 * Math.abs(normal.getX(i));
+        c.set(color).multiplyScalar(shade).toArray(col, 3 * i);
+        info.set([glow, bay], 2 * i);
+        if (move) walk.set(move, 3 * i);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setAttribute('aBay', new THREE.BufferAttribute(info, 2));
+      g.setAttribute('aMove', new THREE.BufferAttribute(walk, 3));
+      out.push(g);
+    },
+  };
+}
+
+/** A bay's colours by design: its walls, floor, crates, the paint of its lane and of its crews' suits, and its lamps. */
+const BAY_COLORS = Object.freeze({
+  meridian: Object.freeze({ wall: 0x3c4653, floor: 0x252d38, crate: 0x4c6582, lane: 0xd9d4c2, suit: [0xd89a3c, 0xc9ced6, 0x3f73b8], lamp: 0xeaf4ff, craft: 0xb9b4a6, mark: 0x2d6fb8, hatch: 0xc9a04a }),
+  bastion: Object.freeze({ wall: 0x4a3a2c, floor: 0x2c251f, crate: 0x8a4a30, lane: 0xd8a455, suit: [0xc9642e, 0xb8b0a0, 0x8a2f26], lamp: 0xffd59a, craft: 0x8b8178, mark: 0xa0682c, hatch: 0xc98a3a }),
+});
+
+/** A parked craft, its nose along `s` (out of the mouth), at (x, y, z): under 5 long, wings and a canopy. */
+function parked(batch, k, x, y, z, s, len, c) {
+  const l = len / 2;
+  batch.add(k, x, y + 0.9, z, l, 0.45, 0.6, c.craft);
+  batch.add(k, x + s * (l + 0.35), y + 0.85, z, 0.4, 0.25, 0.3, c.craft);
+  batch.add(k, x - s * l * 0.35, y + 0.8, z, 0.7, 0.12, 2.1, c.craft);
+  batch.add(k, x - s * l * 0.35, y + 0.95, z, 0.2, 0.08, 2.2, c.mark);
+  batch.add(k, x - s * (l - 0.4), y + 1.7, z, 0.5, 0.55, 0.1, c.mark);
+  batch.add(k, x + s * l * 0.45, y + 1.45, z, 0.6, 0.18, 0.32, 0x1b2430);
+  batch.add(k, x - s * (l + 0.15), y + 0.9, z, 0.12, 0.25, 0.4, 0x6fc4ff, 1.6);
+  for (const side of [1, -1]) batch.add(k, x, y + 0.25, z + side * 0.7, 0.15, 0.25, 0.1, 0x2a2e34);
+}
+
+/**
+ * The insides of `plan`'s bays, one geometry: a back wall with a deck office over its hatch, ceiling lamps, strip lights
+ * down the sides, a floor with a marked lane, crates, crew, and with `craft` two parked fighters and a shuttle (without:
+ * one carrying its parts, whose bays are targets, so nothing there looks like a ship). Without `high` no crates or crew. The middle of the floor, 8 either
+ * side, is left free: you land there.
+ */
+export function buildBays(plan, craft = true, high = true) {
+  const c = BAY_COLORS[plan.design], batch = boxBatch();
+  plan.bays.forEach((bay, k) => {
+    const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half, s = bay.open[0];
+    const floor = cy - hy, ceil = cy + hy, back = cx - s * hx, deep = 2 * hx;
+    const at = (d) => back + s * d; // d units out from the back wall
+    const flat = (d, y, z, hd, hh, hw, color, glow, move) => batch.add(k, at(d), y, z, hd, hh, hw, color, glow, move);
+    // The back wall (clear of the glow the hull's lights lay on it, see capital.js) and its ribs, the hatch into the
+    // ship, and the deck office high over it.
+    flat(2.3, cy, cz, 0.1, hy - 1.2, hz - 1.2, c.wall);
+    for (const z of [-hz + 3, -9, 9, hz - 3]) flat(2.8, cy, cz + z, 0.4, hy - 1.2, 0.35, c.floor);
+    flat(2.6, floor + 9.4, cz, 0.2, 0.3, 4.3, c.hatch, 0.9);
+    for (const z of [-4, 4]) flat(2.6, floor + 5.2, cz + z, 0.2, 4, 0.3, c.hatch, 0.9);
+    flat(2.65, floor + 5, cz, 0.15, 4, 3.7, 0x0b0d11);
+    flat(3.6, ceil - 12.6, cz, 1.2, 0.25, 11, c.floor); // the office's balcony
+    for (let z = -9; z <= 9; z += 3) flat(2.8, ceil - 10, cz + z, 0.15, 1.3, 1.1, c.lamp, z === 3 ? 0.35 : 0.9);
+    flat(4.7, ceil - 11.6, cz, 0.08, 0.08, 11, c.lane);
+    // Ceiling lamps and the side walls' strips.
+    for (const z of [-11, 0, 11]) flat(deep * 0.55, ceil - 1.5, cz + z, deep * 0.3, 0.2, 0.55, c.lamp, 1.7);
+    for (const side of [1, -1]) {
+      flat(deep * 0.5, floor + 15, cz + side * (hz - 1.3), deep * 0.34, 0.3, 0.2, c.lamp, 1.2);
+      flat(deep * 0.5, floor + 6, cz + side * (hz - 1.2), deep * 0.45, 0.2, 0.15, c.hatch);
+    }
+    // The floor, its lane either side of the landing spot, and the sill's hazard marks.
+    const front = plan.doors.length ? deep - 4.8 : deep - 1.4; // behind a door's slab, if it has one
+    flat((2 + front) / 2, floor + 1.2, cz, (front - 2) / 2, 0.1, hz - 1.2, c.floor);
+    for (const side of [1, -1]) flat(deep * 0.48, floor + 1.9, cz + side * 8, deep * 0.32, 0.08, 0.25, c.lane, 0.8);
+    for (let z = -hz + 2.5; z <= hz - 2.5; z += 3) flat(front - 0.8, floor + 1.9, cz + z, 0.7, 0.08, 0.7, c.hatch, 0.6);
+    // Crates and crew, at high quality only.
+    const stack = (d, z, n) => {
+      if (!high) return;
+      for (let i = 0; i < n; i++) flat(d + (i % 2) * 2.3, floor + 2.3 + Math.floor(i / 2) * 2.2, cz + z, 1.05, 1, 1.3, c.crate);
+      flat(d, floor + 2.3, cz + z, 1.08, 0.12, 1.33, c.floor);
+    };
+    stack(5, -(hz - 4.2), 5);
+    stack(23, -(hz - 3.4), 3);
+    if (craft) {
+      parked(batch, k, at(9), floor + 1.3, cz + hz - 5.6, s, 4, c);
+      parked(batch, k, at(19), floor + 1.3, cz + hz - 5.6, s, 4, c);
+      parked(batch, k, at(14), floor + 1.3, cz - (hz - 5.6), s, 4.6, c); // the shuttle, boxier
+      flat(13.4, floor + 3.2, cz - (hz - 5.6), 1.5, 0.8, 0.95, c.craft);
+    } else {
+      stack(8, hz - 5, 6);
+      stack(17, hz - 4, 4);
+      stack(14, -(hz - 7), 4);
+    }
+    // Its crew: some walking the deck, some at work, each with a work light; all clear of the middle.
+    for (let i = 0; i < (high ? 6 : 0); i++) {
+      const h = scatter(k * 31 + i), side = i % 2 ? 1 : -1, z = cz + side * (9.6 + 0.6 * scatter(k * 17 + i * 3));
+      const d = 5 + (Math.floor(i / 2) + 0.6 * h) * ((deep - 11) / 3); // three to a side, apart
+      const walk = i < 4 ? [s * (1.5 + 2.5 * scatter(i + k)), 0, h * 6.283] : null;
+      const suit = c.suit[i % c.suit.length];
+      flat(d, floor + 2.25, z, 0.28, 0.95, 0.36, suit, 0, walk);
+      flat(d, floor + 3.5, z, 0.27, 0.27, 0.27, c.lane, 0, walk);
+      flat(d + 0.32, floor + 2.6, z, 0.07, 0.12, 0.12, c.lamp, 1.8, walk);
+    }
+  });
+  return mergeGeometries(batch.out);
+}
+
+function bayPatch(shader) {
+  Object.assign(shader.uniforms, this.userData.uniforms);
+  shader.vertexShader = patch(shader.vertexShader, '#include <common>', `#include <common>
+attribute vec2 aBay;
+attribute vec3 aMove;
+varying vec2 vBay;
+varying float vShipZ;
+uniform float uTime;`);
+  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', `#include <begin_vertex>
+vBay = aBay;
+vShipZ = position.z;
+transformed.xz += aMove.xy * sin( uTime * 0.45 + aMove.z );`);
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
+varying vec2 vBay;
+varying float vShipZ;
+uniform float uRed;
+uniform float uBayOn[ ${MAX_BAYS} ];${POWER}`);
+  // Lit by its own lamps: brighter for a light source; red and dim at battle stations, dark with no power or destroyed.
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
+  {
+    diffuseColor.rgb *= 1.0 + vBay.x;
+    float lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0, 0.16, 0.09 ) * lum * 1.3, uRed );
+    float on = uBayOn[ int( vBay.y + 0.5 ) ];
+    diffuseColor.rgb *= mix( 0.07, 1.0, sectionPower( vShipZ ) * on );
+  }`);
+}
+
+export function bayMaterial(uniforms) {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  material.userData.uniforms = uniforms;
+  material.onBeforeCompile = bayPatch;
+  return material;
+}
+
+// --- Lights ---------------------------------------------------------------------------------------------------------
+
+function lightsPatch(shader) {
+  Object.assign(shader.uniforms, this.userData.uniforms);
+  shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nvarying float vShipZ;');
+  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvShipZ = position.z;');
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>\nvarying float vShipZ;${POWER}`);
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= mix( ${LIGHTS_FLOOR.toFixed(2)}, 1.0, sectionPower( vShipZ ) );`);
+}
+/** With no power a section's strip lights, engine mouths and forge still smoulder at this share. */
+export const LIGHTS_FLOOR = 0.2;
+
+/** `material` (the hull's lights) dimmed section by section with the ship's power. */
+export function sectionLit(material, uniforms) {
+  material.userData.uniforms = uniforms;
+  material.onBeforeCompile = lightsPatch;
+  return material;
+}
+
+// --- Lamps -----------------------------------------------------------------------------------------------------------
+
+/** A lamp's kinds: a marker (blinks, see capital.js lampPulse), a steady one, one of a lead-in run, a strobe. */
+export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3 });
+/**
+ * Every lamp of `plan` at `quality`: its `markers` (each [x, y, z]), a strobe over its bow and stern, and by each bay's
+ * mouth a sill of small lights and two runs of lead-in lights out from it, running inward. `{ pos, kind, color, size,
+ * phase, bay }`.
+ */
+export function lampList(plan, hull, markers, quality) {
+  const high = quality === 'high', c = plan.colors, out = [];
+  const add = (pos, kind, color, size, phase = 0, bay = -1) => out.push({ pos, kind, color, size, phase, bay });
+  for (const m of markers) add(m, LAMP.marker, c.marker, 2.4);
+  const prow = plan.solids.find((s) => s.part === 'prow');
+  const engine = plan.solids.find((s) => s.part === 'engine');
+  const bow = prow ? [[0, 0, hull.min.z - 1.5]] : plan.solids.filter((s) => s.part === 'prong').map((s) => [s.center[0], s.center[1] + s.half[1] + 1.5, s.center[2] - s.half[2] + 2]);
+  for (const p of bow) add(p, LAMP.strobe, 0xffffff, 4.5);
+  add([0, engine.center[1] + engine.half[1] + 2, engine.center[2] + engine.half[2] - 2], LAMP.strobe, 0xffffff, 4.5, 0.5);
+  plan.bays.forEach((bay, k) => {
+    const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half, s = bay.open[0], mouth = cx + s * hx;
+    if (high) for (let i = -2; i <= 2; i++) add([mouth + s * 0.9, cy - hy - 0.4, cz + (i * hz) / 2.4], LAMP.steady, c.marker, 1.1, 0, k);
+    const run = high ? 6 : 3;
+    for (let i = 0; i < run; i++) for (const side of [1, -1]) {
+      add([mouth + s * (5 + (i * 30) / (run - 1)), cy - hy - 1 - i * (high ? 0.5 : 1), cz + side * (hz - 3)], LAMP.lead, c.engine, 2, i / run, k);
+    }
+  });
+  return out;
+}
+
+const lampVertex = `
+attribute float aSize, aKind, aPhase, aBay;
+uniform float uTime, uLamp, uScale;
+uniform float uBayOn[ ${MAX_BAYS} ], uBayOpen[ ${MAX_BAYS} ];
+varying vec3 vLamp;
+${POWER}
+#include <common>
+#include <fog_pars_vertex>
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+  float on = 1.0;
+  if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
+  else if ( aKind < 1.5 ) on = 0.8;
+  else if ( aKind < 2.5 ) on = 0.18 + 0.9 * pow( fract( uTime * 0.9 + aPhase ), 6.0 ); // running inward
+  else {
+    float since = mod( uTime + aPhase * ${DOUBLE_FLASH.toFixed(2)}, ${DOUBLE_FLASH.toFixed(2)} );
+    on = ( step( since, 0.07 ) + step( abs( since - 0.22 ), 0.035 ) ) * step( 0.01, uLamp ); // none aboard a crippled one
+  }
+  if ( aBay > -0.5 ) { int k = int( aBay + 0.5 ); on *= uBayOn[ k ] * uBayOpen[ k ]; }
+  on *= smoothstep( 0.1, 0.6, sectionPower( position.z ) );
+  float px = aSize * uScale / max( -mvPosition.z, 0.1 );
+  float least = aKind > 2.5 ? 3.5 : 2.0;
+  vLamp = color * on * 1.8 * clamp( px / least, 0.45, 1.0 );
+  gl_PointSize = on > 0.0 ? clamp( px, least, 24.0 ) : 0.0;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const lampFragment = `
+varying vec3 vLamp;
+#include <common>
+#include <fog_pars_fragment>
+void main() {
+  float r = length( gl_PointCoord - 0.5 ) * 2.0;
+  float a = 1.0 - smoothstep( 0.35, 1.0, r );
+  if ( a <= 0.0 ) discard;
+  gl_FragColor = vec4( vLamp, a );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #ifdef USE_FOG
+    float thin = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    gl_FragColor.a *= 1.0 - thin;
+  #endif
+}`;
+
+const _view = new THREE.Vector4();
+function lampScale(renderer, scene, camera) {
+  renderer.getCurrentViewport(_view);
+  this.material.uniforms.uScale.value = _view.w * 0.5 * camera.projectionMatrix.elements[5];
+}
+
+/** Every lamp of `list` in one draw of points, lit by `uniforms`. */
+export function buildLamps(list, uniforms) {
+  const n = list.length, pos = new Float32Array(3 * n), col = new Float32Array(3 * n), size = new Float32Array(n), kind = new Float32Array(n), phase = new Float32Array(n), bay = new Float32Array(n), c = new THREE.Color();
+  list.forEach((l, i) => {
+    pos.set(l.pos, 3 * i);
+    c.set(l.color).toArray(col, 3 * i);
+    size[i] = l.size;
+    kind[i] = l.kind;
+    phase[i] = l.phase;
+    bay[i] = l.bay;
+  });
+  const g = new THREE.BufferGeometry();
+  for (const [name, a, k] of [['position', pos, 3], ['color', col, 3], ['aSize', size, 1], ['aKind', kind, 1], ['aPhase', phase, 1], ['aBay', bay, 1]]) g.setAttribute(name, new THREE.BufferAttribute(a, k));
+  const material = new THREE.ShaderMaterial({
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uScale: { value: 500 } },
+    vertexShader: lampVertex, fragmentShader: lampFragment, vertexColors: true, fog: true,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  });
+  Object.assign(material.uniforms, uniforms); // shared, not copies: the ship's own
+  const points = new THREE.Points(g, material);
+  points.name = 'lamps';
+  points.onBeforeRender = lampScale;
+  return points;
+}
+
+// --- The state -------------------------------------------------------------------------------------------------------
+
+/** What a capital's state remembers between frames. */
+export const lifeMemory = () => ({ near: -Infinity, close: -Infinity, broadsideUntil: -Infinity });
+
+/** A raid's rival: it carries parts, fenced off from the other sides (see the world's armParts). */
+const raider = (cap) => Boolean(cap.parts) && cap.fenced === true;
+
+/** Note enemy `e`'s distance from `cap`'s hull into `memory` at `time`. */
+function sight(cap, e, time, memory) {
+  if (!e.alive || arriving(e) || e.mount || !hostile(cap.side, e.side)) return;
+  if (memory.close === time || !nearHull(cap, e.flight.position, WATCH_RANGE)) return;
+  const gap = hullGap(cap, e.flight.position);
+  if (gap <= WATCH_RANGE) memory.near = time;
+  if (gap <= STATION_RANGE) memory.close = time;
+}
+
+/**
+ * The state `cap` is in at `sim`'s time (§4): 'falling' (its core exposed, or breaking up), 'crippled', 'stations' (a
+ * raid's rival always; else an enemy within STATION_RANGE of its hull, or a broadside either way, held), 'watch' (an
+ * enemy within WATCH_RANGE), else 'rest'; the first that is true. `memory` (see lifeMemory) holds what it has seen.
+ */
+export function capitalState(cap, sim, memory) {
+  if (cap.core || cap.breakup) return 'falling';
+  if (cap.crippled) return 'crippled';
+  if (raider(cap)) return 'stations';
+  const time = sim.time;
+  for (const e of sim.enemies) sight(cap, e, time, memory);
+  for (const w of sim.wing) sight(cap, w, time, memory);
+  sight(cap, sim.player, time, memory);
+  if (time - memory.close < STATION_HOLD || time < memory.broadsideUntil) return 'stations';
+  return time - memory.near < REST_AFTER ? 'watch' : 'rest';
+}
+
+/** Whether `cap` is damaged (over its state): its bar under DAMAGED_BAR, or DAMAGED_PARTS of its parts down. */
+export function damaged(cap) {
+  if (cap.hullBar && cap.hullBar.hp < DAMAGED_BAR * cap.hullBar.max) return true;
+  if (!cap.parts?.length) return false;
+  let down = 0;
+  for (const p of cap.parts) if (!p.alive) down++;
+  return down >= DAMAGED_PARTS * cap.parts.length;
+}
+
+/** The order (0 first) each section of a ship of hull `hull` and `plan` dies in, by `key`. */
+function order(key) {
+  const by = Array.from({ length: SECTIONS }, (_, i) => i).sort((a, b) => key(a) - key(b));
+  const rank = new Array(SECTIONS);
+  by.forEach((section, i) => { rank[section] = i; });
+  return rank;
+}
+
+/**
+ * The life of `cap`, drawn with `uniforms` (see lifeUniforms): `step(sim, clock, quality, pulse)` each frame (`clock` the
+ * view's, for what never stops; `pulse` its marker lamps' flash, see capital.js lampPulse), `hear(ev, time)` for the sim's events, `state` what it is doing. With `atRest` it is
+ * shown at rest whatever is round it (the Encounters preview).
+ */
+export function createLife(cap, uniforms, { atRest = false } = {}) {
+  const memory = lifeMemory(), design = cap.plan.design, span = cap.hull.max.z - cap.hull.min.z;
+  const mid = (i) => cap.hull.min.z + ((i + 0.5) * span) / SECTIONS;
+  const crippleRank = order((i) => scatter(i + 5));
+  const fallRank = order((i) => Math.abs(mid(i) - cap.plan.core[2]) + i * 1e-3);
+  const hurt = new Uint8Array(SECTIONS); // the sections with a part down
+  let last = null, crippledAt = null, fallenAt = null;
+  const life = {
+    state: 'rest',
+    hear(ev, time) {
+      if (ev.type === 'broadside' && (ev.id === cap.id || ev.target === cap.id)) {
+        let longest = 0;
+        for (const s of ev.shots) longest = Math.max(longest, s.delay + s.travel);
+        memory.broadsideUntil = time + Math.max(BROADSIDE_HOLD, longest + STATION_HOLD);
+      }
+    },
+    step(sim, clock, quality, pulse) {
+      const time = sim.time, dt = last === null ? 0 : Math.max(0, time - last);
+      last = time;
+      const state = atRest ? 'rest' : capitalState(cap, sim, memory);
+      life.state = state;
+      uniforms.uTime.value = clock;
+      uniforms.uPeople.value = quality === 'high' ? 1 : 0;
+      // Shutters close in their wave at battle stations and open after it; crippled or falling they fail open.
+      const rate = dt / LOOKS[design].shutting;
+      const shut = uniforms.uShut.value;
+      uniforms.uShut.value = state === 'stations' ? Math.min(1, shut + rate) : state === 'rest' || state === 'watch' ? Math.max(0, shut - rate) : 0;
+      const red = state === 'stations' || (uniforms.uShut.value > 0 && uniforms.uRed.value > 0) ? 1 : 0;
+      uniforms.uRed.value = red ? Math.min(1, uniforms.uRed.value + 2 * dt) : 0;
+
+      hurt.fill(0);
+      let any = false;
+      if (cap.parts && !atRest) {
+        for (const p of cap.parts) {
+          const bay = p.role === 'bay' ? p.mount?.bay : undefined;
+          if (bay !== undefined) uniforms.uBayOn.value[bay] = p.alive ? 1 : 0;
+          if (p.alive || !p.mount) continue;
+          hurt[sectionAt(p.mount.offset.z, cap.hull.min.z, span)] = 1;
+          any = true;
+        }
+      }
+      for (let k = 0; k < cap.doors.length; k++) uniforms.uBayOpen.value[k] = cap.doors[k].swing;
+
+      crippledAt = cap.crippled && !atRest ? crippledAt ?? time : null;
+      fallenAt = state === 'falling' ? fallenAt ?? time : null;
+      const flicker = !atRest && damaged(cap);
+      const power = uniforms.uPower.value;
+      for (let i = 0; i < SECTIONS; i++) {
+        let p = 1;
+        if (flicker && (any ? hurt[i] : i === 2 || i === 5)) {
+          // Bursts: a few seconds steady, then stuttering.
+          const burst = scatter(Math.floor(clock / 2.3 + i * 0.37) * 13 + i) < 0.55;
+          if (burst && scatter(Math.floor(clock * FLICKER_RATE) * 7 + i) < 0.5) p = 0.12;
+        }
+        if (crippledAt !== null) {
+          const left = ((crippleRank[i] + 1) * POWER_DOWN) / SECTIONS - (time - crippledAt);
+          if (left <= 0) p = 0;
+          else if (left < 0.6 && scatter(Math.floor(clock * FLICKER_RATE) * 3 + i) < 0.5) p *= 0.2;
+        }
+        if (fallenAt !== null) {
+          const dark = ((fallRank[i] + 1) * FALL_DARK) / SECTIONS;
+          const broke = cap.breakup ? cap.breakup.t - (fallRank[i] * BREAKUP_DARK) / SECTIONS : -1;
+          if (time - fallenAt >= dark || broke >= 0) p = 0;
+        }
+        power[i] = p;
+      }
+      uniforms.uLamp.value = cap.crippled && !atRest ? 0 : pulse;
+    },
+  };
+  return life;
+}
