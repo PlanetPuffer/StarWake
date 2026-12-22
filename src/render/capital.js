@@ -347,6 +347,25 @@ const MERIDIAN_DETAIL = {
 /** The ends of a box solid along each axis: [min, max]. */
 const extent = (s, i) => [s.center[i] - s.half[i], s.center[i] + s.half[i]];
 
+/**
+ * A pale edge along the top and the foot of each of the Bastion's blocks, down its flanks and across its ends: graphite
+ * takes no shape from the fill alone, so its edges draw it on the shaded side.
+ */
+function deckEdges(plan, batch) {
+  const c = new THREE.Color(plan.colors.edge);
+  for (const s of plan.solids.filter((d) => EDGED.has(d.part))) {
+    const [foot, top] = extent(s, 1);
+    for (const y of [foot + 0.8, top - 0.8]) { // clear of the bronze over and under
+      for (const side of [1, -1]) {
+        flankMark(batch, c, side, s.center[0] + side * (s.half[0] + MARK), y, s.center[2], 0.8, s.half[2]);
+        if (s.part === 'prong' && side < 0) continue; // nothing drawn past its nose
+        batch.add(new THREE.Vector3(s.center[0], y, s.center[2] + side * (s.half[2] + MARK)), side > 0 ? AX : AY, side > 0 ? AY : AX, side > 0 ? s.half[0] : 0.8, side > 0 ? 0.8 : s.half[0], c);
+      }
+    }
+  }
+}
+const EDGED = new Set(['keep', 'keel', 'terrace', 'deck', 'engine', 'prong', 'bridge']);
+
 const BASTION_DETAIL = {
   /**
    * Its bronze markings: a band along the top of each terrace's flanks and of the keep's, two stripes down the upper
@@ -367,6 +386,7 @@ const BASTION_DETAIL = {
       const side = b.open[0], edge = b.center[0] + side * b.half[0];
       flankMark(batch, c, side, edge + side * MARK, b.center[1] + b.half[1] + 3, b.center[2], 1.25, b.half[2]);
     }
+    deckEdges(plan, batch);
     for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face, a layer over it (no plates or windows there)
       const [, top] = extent(s, 1), [front] = extent(s, 2);
       batch.add(new THREE.Vector3(s.center[0], top - 13, front - LAYER), AY, AX, 2, s.half[0] - 4, c);
@@ -535,7 +555,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const glow = lightsMaterial();
   const lights = new THREE.Mesh(mergeGeometries(detail.lights(plan, sides, colors)), sectionLit(glow, uniforms));
   lights.name = 'lights';
-  const panes = buildWindows(plan, ship, outerFaces(plan));
+  const panes = buildWindows(plan, ship);
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
   windows.name = 'windows';
   const inside = new THREE.Mesh(buildBays(plan, pd, high), bayMaterial(uniforms));

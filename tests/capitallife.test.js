@@ -7,7 +7,7 @@ import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { createCapital } from '../src/sim/capital.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import {
-  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
+  BAY_FAR, FALL_DARK, LAMP, LAYER, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
 } from '../src/render/capitallife.js';
 import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
 import { hullOf } from '../src/sim/boss.js';
@@ -129,7 +129,7 @@ function living(plan = MERIDIAN, options = {}) {
 }
 
 for (const [plan, seconds] of [[MERIDIAN, 2], [BASTION, 3]]) {
-  test(`the ${plan.name}'s shutters close in ${seconds} s at stations, its red lines with them, and open again after`, () => {
+  test(`the ${plan.name}'s shutters close in ${seconds} s at stations, its red with them, and open again after`, () => {
     const { sim, cap, uniforms, at } = living(plan), e = enemy(sim, cap, 50);
     at(seconds / 2);
     assert.ok(Math.abs(uniforms.uShut.value - 0.5) < 0.06, `half shut: ${uniforms.uShut.value}`);
@@ -235,16 +235,59 @@ const drawables = (group) => {
   return n;
 };
 
-test('within its budget: windows, bays and lamps a draw each, their counts near the design\'s', () => {
-  for (const [plan, windows] of [[MERIDIAN, 41000], [BASTION, 25000]]) {
-    for (const [quality, draws, lamps] of [['high', 14, 340], ['low', 9, 160]]) {
+/** A capital's window strips: each its middle, its length, its height, and whether the alarm shows under it. */
+function strips(group) {
+  const g = group.getObjectByName('windows').geometry, p = g.attributes.position, info = g.attributes.aStrip, out = [];
+  for (let i = 0; i < p.count; i += 4) {
+    const corner = (k) => new THREE.Vector3().fromBufferAttribute(p, i + k);
+    const [a, b, c, d] = [corner(0), corner(1), corner(2), corner(3)];
+    out.push({ middle: a.clone().add(c).multiplyScalar(0.5), length: a.distanceTo(b), height: a.distanceTo(d), alarm: info.getZ(i) >= 100 });
+  }
+  return out;
+}
+
+test('within its budget: windows, bays and lamps a draw each, few enough to leave the hull mostly plain', () => {
+  for (const [plan, windows] of [[MERIDIAN, 3200], [BASTION, 2200]]) {
+    for (const [quality, lamps] of [['high', 340], ['low', 160]]) {
       const group = buildCapitalMesh(plan, quality);
-      assert.ok(drawables(group) <= draws, `${plan.name} at ${quality}: ${drawables(group)} draws`);
-      assert.ok(Math.abs(group.userData.windows - windows) < windows * 0.03, `${plan.name}: ${group.userData.windows} windows`);
+      assert.ok(drawables(group) <= 7, `${plan.name} at ${quality}: ${drawables(group)} draws`);
+      assert.ok(group.userData.windows <= windows && group.userData.windows > 0.8 * windows, `${plan.name}: ${group.userData.windows} windows`);
       const bays = group.getObjectByName('bays').geometry.attributes.position.count / 3;
       assert.ok(bays <= 11000, `${plan.name}: ${bays} triangles in its bays`);
       const n = group.getObjectByName('lamps').geometry.attributes.position.count;
       assert.ok(n <= lamps, `${plan.name} at ${quality}: ${n} lamps`);
+    }
+  }
+});
+
+test('its windows are in groups with bare hull between, never a row down its length or round a ring', () => {
+  for (const plan of PLANS) {
+    const rows = strips(buildCapitalMesh(plan, 'high'));
+    for (const r of rows) assert.ok(r.length <= 72, `${plan.name}: a row ${r.length.toFixed(0)} long`);
+    for (const side of [1, -1]) { // along each flank, level by level, more bare than glazed
+      const x = plan.design === 'meridian' ? 80 : 130, level = new Map();
+      for (const r of rows) {
+        if (Math.abs(r.middle.x - side * (x + 2 * LAYER)) > 0.1) continue;
+        const k = Math.round(r.middle.y / 4);
+        level.set(k, (level.get(k) ?? 0) + r.length);
+      }
+      assert.ok(level.size > 0);
+      for (const [k, lit] of level) assert.ok(lit < 0.55 * 700, `${plan.name}: ${lit.toFixed(0)} of the flank glazed at height ${k * 4}`);
+    }
+  }
+});
+
+test('the alarm shows only round its bays and its bridge, and clear of the bronze over a bay', () => {
+  for (const plan of PLANS) {
+    const rows = strips(buildCapitalMesh(plan, 'high')), alarm = rows.filter((r) => r.alarm);
+    const bridge = plan.solids.find((s) => s.part === 'bridge');
+    const near = (r, c, half) => [0, 1, 2].every((k) => Math.abs(r.middle.getComponent(k) - c[k]) <= half[k] + 22);
+    assert.ok(alarm.length >= plan.bays.length, `${plan.name}: ${alarm.length} alarm rows`);
+    assert.ok(alarm.length < rows.length / 2, `${plan.name}: most rows carry none`);
+    for (const r of alarm) assert.ok(near(r, bridge.center, bridge.half) || plan.bays.some((b) => near(r, b.center, b.half)), `${plan.name}: an alarm at ${r.middle.toArray().map(Math.round)}`);
+    for (const b of plan.bays) {
+      const over = alarm.filter((r) => near(r, b.center, b.half) && Math.abs(r.middle.z - b.center[2]) < b.half[2]);
+      for (const r of over) assert.ok(r.middle.y - r.height / 2 > b.center[1] + b.half[1] + 4.25, `${plan.name}: the red behind a bay's lintel`);
     }
   }
 });

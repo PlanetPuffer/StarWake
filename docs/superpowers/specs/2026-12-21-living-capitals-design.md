@@ -31,10 +31,10 @@ Not here: the Bastion being too dark (the parts build, `capital-parts`) and the 
 ## 2. What sells it, best effect for its cost first *(Proposal)*
 | | What | Why it is there |
 |---|---|---|
-| 1 | **Living windows**: decks of small windows in rows, rooms going on and off over 14–64 s, people crossing behind the near ones | They set the scale. Eleven to eighteen times as many as today, for one draw |
+| 1 | **Living windows**: small windows in a few groups on a mostly plain hull (*(Owner, 2026-12-22)*), rooms going on and off over 14–64 s, people crossing behind the near ones | They set the scale, for one draw |
 | 2 | **Lit bays**: ceiling lamps, a deck office, parked fighters and a shuttle, crates, crew, a marked lane | The clearest proof that it holds ships |
 | 3 | **Guns that turn**: each point-defence mount to what it really shoots at; the main batteries to the rival | The owner's first complaint |
-| 4 | **It reacts** (§4): shutters, red lines, breaches, power dying in sections, escape pods | People are only believed when something happens to them |
+| 4 | **It reacts** (§4): shutters, a dim red at the bays and bridge, breaches, power dying in sections, escape pods | People are only believed when something happens to them |
 | 5 | **Small traffic with lights**: tugs towing containers, shuttles in and out, lead-in lights running to each bay | Motion you can see from 600 |
 | 6 | **Hull crews**: suited figures with work lights, a repair craft beside them | The best ruler for size within 200 |
 | 7 | **Each ship's own machinery** (§3) | Cheap once the craft are there: the same draw |
@@ -45,15 +45,15 @@ moored freighters (you would fly through one); a show patrol of fighters on a ri
 targets; its real fighters are its patrol).
 
 **What reads**: at **2,000**, engine flames, two strobes, the glow of lit decks, traffic as moving points; at **600**,
-rows of decks, bays as bright boxes, which way the main guns point, a shutter wave going down the hull; at **200**,
+groups of lit windows, bays as bright boxes, which way the main guns point, a shutter wave going down the hull; at **200**,
 containers on a tow, crews, turrets turning; **along its flank**, people in the windows, crew on the bay floor, the
 office over it.
 
 ## 3. Two characters *(Proposal)*
-- **The Meridian**: orderly and bright. Long unbroken decks, 95% of rows lit, white with a little blue. **Trams** run
+- **The Meridian**: orderly and bright. Windows white with a little blue. **Trams** run
   round the ring faces and along the spine's rails, evenly spaced. Traffic keeps lanes. Shutters close in one clean
   wave, bow to stern, in 2 s.
-- **The Bastion**: heavy and industrial. Fewer, deeper-set rows (62%), amber with some red. **Gantry cranes** crawl
+- **The Bastion**: heavy and industrial. Windows amber with some red, pale edges along its blocks. **Gantry cranes** crawl
   along the terraces; **ore barges** sink into the glowing forge and come up empty; steam vents from it. Traffic is
   slower and in ones. Shutters close terrace by terrace, unevenly, in 3 s.
 
@@ -62,7 +62,7 @@ office over it.
 |---|---|---|
 | **At rest** | no live enemy of it within 900 of its hull for 3 s | everything in §2; dockers, crews out, full traffic |
 | **On watch** | an enemy within 900, none within 200 | the decks stay lit; crews go in; half the traffic, on the far side from the enemy; guns already turn |
-| **Battle stations** | an enemy within 200, or a broadside either way; held 4 s after | a wave of shutters, bow to stern; red lines along the decks; red beacons on the turrets; bays dimmed to red, still working; no traffic |
+| **Battle stations** | an enemy within 200, or a broadside either way; held 4 s after | a wave of shutters, bow to stern; a short dim red bar round the bridge and bays (*(Owner, 2026-12-22)*); red beacons on the turrets; bays dimmed to red, still working; no traffic |
 | **Damaged** | its bar under 70%, or a fifth of its parts down; on top of the state above | a burning breach where each of the last five parts broke, sections flickering, a repair crew at each breach |
 | **Crippled** | `cap.crippled` | the shutters fail open on dark rooms; power goes section by section over 6 s; its small turrets droop (its main guns fire on, weaker, as today); a few pods |
 | **Falling** | `coreExposed`, then the break-up | pods stream from both flanks for up to 25 s, lights die from the core outward, the break-up's own blasts, and dark. The drawn ship goes when it splits, so pods live apart from it and drift on 4 s |
@@ -151,17 +151,17 @@ graphics build's work, and **this waits for it**.
 | Budget *(Ruling)* | High | Low |
 |---|---|---|
 | GPU, one ship / a battle's two | 0.5 / 0.8 ms | 0.3 / 0.5 ms |
-| Draws, a ship | 14 | 9 |
-| Windows (one draw; rows as strips, windows cut in the shader) | 41,000 Meridian, 25,000 Bastion | the same, no people behind them |
+| Draws, a ship (as PR 1 is built) | 7 | 7 |
+| Windows (one draw; groups of rows as strips, panes cut in the shader) | 3,200 Meridian, 2,200 Bastion | the same, no people behind them |
 | Bays (one merged mesh) | 11,000 triangles | the same |
 | Craft, crates, trams, cranes | 80 | 30, no crates or trams |
 | Figures on hull and deck | 70 | none |
 | Lamps (one draw of points) | 340 | 160: strobes, lead-in lights, beacons |
 | Breaches (today's effect pools), pods | 40 pods | 15 pods |
 
-Low never drops the turning guns, shutters, red lines, breaches, crippled or falling: they tell you how the fight goes.
+Low never drops the turning guns, shutters, the red, breaches, crippled or falling: they tell you how the fight goes.
 Nothing is allocated a frame and no object made after the ship is first drawn. Past 1,500, craft, figures and bay
-contents are not drawn, and the windows fade to an even glow so rows never shimmer.
+contents are not drawn, and each window fades to its share of its row so rows never shimmer.
 
 ## 8. The pictures
 `meridian-600`, `meridian-200`, `bastion-600`, `bastion-200` (today over proposed; both halves carry the parts build's
@@ -186,7 +186,7 @@ one edits `render/capital.js`, as do the flames and broadsides builds. All full 
 fragment and a **minor** version bump.
 
 1. **Windows and bays**: a new `render/capitallife.js`, the window shader, bay interiors, lamps in one draw, the states
-   of §4 with shutters, red lines and section power, the preview; `scripts/shot-scenarios.mjs`. Biggest effect.
+   of §4 with shutters, the red and section power, the preview; `scripts/shot-scenarios.mjs`. Biggest effect.
 2. **Guns that turn**: your capital's mounts (`capital.js`, a set in `capitallife.js`, `actors.js` for the event),
    beacons; the main batteries' idle swing if the broadsides build is in, else that build adds it.
 3. **Damage and death**: breaches, repair crews, pods; `capitallife.js`, `capitalfight.js`.
@@ -210,13 +210,10 @@ fragment and a **minor** version bump.
 
 ### PR 1: windows and bays
 `render/capitallife.js` holds the windows, bays, lamps and states; `render/capital.js` draws them; no sim change.
-Windows: 40,899 on a Meridian, 25,162 on a Bastion (a pitch of 1.7 and 1.8), one draw, laid once a design. Draws a ship: 6, a Bastion 7. Bays 9,216 triangles
-(8,160 without craft, 6,528 at Low). Lamps 149 to 157 at High, 61 to 69 at Low.
+Draws a ship: 6, a Bastion 7. Bays 9,216 triangles (8,160 without craft, 6,528 at Low). Lamps 149 to 157 at High,
+61 to 69 at Low.
 
 Rulings made in the build:
-- **A shuttered window keeps a thin slit of light under it.** A raid's rival is never below battle stations, and with
-  its windows wholly dark it read as flat as before.
-- **The Bastion's rows are brighter and its deck edges wider** than the Meridian's, so it reads at 600.
 - **A broadside holds battle stations `BROADSIDE_EVERY` + 1 s**, so a battle's ships do not flap between volleys.
   Holds run on sim time.
 - **Damaged sections** are those with a part down; with a hull bar and no parts, two fixed sections.
@@ -230,3 +227,16 @@ Rulings made in the build:
 - **A destroyed bay only goes dark**; its burning breach is PR 3. Turret beacons are PR 2; traffic, pods and hull crews
   PRs 3 and 4.
 - **A Bastion's bays are behind shut doors** until §5.4's door rule (PR 4), so its lit bays are seldom seen.
+
+### PR 1 amended: fewer windows, calmer red
+*(Owner, 2026-12-22, on seeing PR 1's pictures)* "Oh for the windows are too much. Tone it down a bit. I don't want a
+windows covered ship. Yes calm the red".
+- **Windows are in groups** (`WINDOWS` in `capitallife.js`): the bridge or citadel, over each bay, a few crew decks
+  along the flanks or terraces, short arcs on the Meridian's ring sides. The rest of the plate is bare. Only the panes
+  are drawn, so the hull's plating shows between them.
+- **3,081 windows on a Meridian, 2,120 on a Bastion** (40,899 and 25,162 before). Lit pane area is about 13% and 21%
+  of what it was: under the third first aimed at, chosen by eye.
+- **The red is a short dim bar** under the lowest row over each bay and round the bridge, and the bays themselves,
+  less strongly than before. There are no red lines along the hull. A shutter still leaves its slit of light.
+- **The Bastion reads by its hull**: a pale edge along the top and foot of its blocks, its graphite a shade lighter.
+  It is still the darker of the two on the shaded side.
