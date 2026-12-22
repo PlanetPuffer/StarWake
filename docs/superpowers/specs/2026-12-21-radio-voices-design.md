@@ -265,7 +265,7 @@ version bump: new behaviour, and old saves read unchanged.
 5. **Is the Bloom's echo right?** *Recommended: yes*: it never speaks, and a pilot it takes repeats their last words.
 6. **A short tone for the centre hail?** *Recommended: yes, that one only*; ordinary lines stay silent, as ruled before.
 
-## Built: voices for the squad (PR 1, branch `radio-voices`)
+## Built: voices for the squad (PR #278, branch `radio-voices`)
 
 §2 as written, for squadmates only. The lines are `src/sim/voices/lines.js`, the facts `facts.js`, the backgrounds
 `background.js`, the saved memory `heard.js` (`progress.heard`), and the choosing `src/sim/radio.js`.
