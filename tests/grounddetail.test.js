@@ -230,7 +230,7 @@ test("lava's cracks are as they were: the alien world's look fix leaves the shar
 });
 
 test("an alien world's veins are faint lines through its ground, not a glowing mesh over it (the descent spec's look fix)", async () => {
-  const { BLOOM_THRESHOLD } = await import('../src/render/renderer.js');
+  const { BLOOM_THRESHOLD } = await import('../src/render/highframe.js');
   const was = veins({ scale: 34, width: 0.035, glow: 1.3, color: [0.22, 1, 0.82], pulse: 0.35 }); // as first built
   const now = veins(GROUND_DETAIL.alien.crust);
   assert.equal(GROUND_DETAIL.alien.crust.pulse, 0.35, 'the slow breath is kept');

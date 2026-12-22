@@ -28,14 +28,17 @@ const BOOST_SMOOTH = 6;
  * Space round the sector under `root`: the starfield, the nebula's fog and clouds, the planets and star and their
  * light, the rocks, the hulks and the dust. `update(time, camera)` each frame; `dispose()` frees them.
  */
-function createSpaceWorld(sim, root, scene) {
+function createSpaceWorld(sim, root, gfx) {
+  const { scene } = gfx;
   const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
-  root.add(backdrop);
+  root.add(backdrop.object);
   const { fog } = sim.plan;
   scene.fog = fog ? new THREE.FogExp2(fog.color, fog.density) : null;
   const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
   root.add(clouds.object);
-  for (const planet of sim.plan.planets) root.add(createPlanet(planet, sim.plan.star.pos));
+  const planets = sim.plan.planets.map((p) => createPlanet(p, sim.plan.star.pos));
+  for (const planet of planets) root.add(planet.object);
+  const kept = [backdrop, ...planets], forget = kept.map((body) => gfx.bake(body.bake)); // their noise, drawn once
   const star = createStar(sim.plan.star);
   root.add(star.object);
 
@@ -55,7 +58,7 @@ function createSpaceWorld(sim, root, scene) {
   root.add(dust.object);
   return {
     update(time, camera) {
-      backdrop.position.copy(camera.position);
+      backdrop.object.position.copy(camera.position);
       star.update(time);
       asteroids.update(time);
       satellites.update(time);
@@ -64,6 +67,8 @@ function createSpaceWorld(sim, root, scene) {
       dust.update(camera);
     },
     dispose() {
+      for (const f of forget) f();
+      for (const body of kept) body.dispose();
       asteroids.dispose();
       satellites.dispose();
       wrecks.dispose();
@@ -80,7 +85,7 @@ export function createView(sim, gfx) {
   scene.add(root);
   scene.add(camera);
 
-  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, scene);
+  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, gfx);
   const landmark = sim.landmark ? createLandmark(sim, root) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
   const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust

@@ -178,6 +178,7 @@ function stubGfx() {
   const gfx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high',
     compiled: [],
+    bake: () => () => {},
     compile() { gfx.scene.traverse((o) => { if (o.material) gfx.compiled.push(o.material); }); },
     render() {},
   };

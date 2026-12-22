@@ -1,11 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { createBackdrop } from '../src/render/backdrop.js';
+import { createBakes } from '../src/render/cubebake.js';
+import { createView } from '../src/render/view.js';
+import { seedFor } from '../src/gen/scene.js';
+import { createSim } from '../src/sim/world.js';
+
+// Enough of a 2D canvas for the glow textures (see showview.test.js).
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const NEBULA = { colors: [0x3a1c71, 0xd76d77], density: 0.8 };
 
 test("the sky fogs with the scene's own fog colour, after the output transform like every other material", () => {
-  const { material } = createBackdrop(NEBULA, 5);
+  const { object: { material } } = createBackdrop(NEBULA, 5);
   // three fills fogColor and fogDensity on every material with fog set, in the colour space of what it draws into.
   assert.equal(material.fog, true, 'three never hands the sky the scene fog');
   assert.ok(material.uniforms.fogColor?.value.isColor, 'no fogColor uniform for three to fill');
@@ -15,4 +25,84 @@ test("the sky fogs with the scene's own fog colour, after the output transform l
   const tone = fs.indexOf('#include <tonemapping_fragment>', main), space = fs.indexOf('#include <colorspace_fragment>', main);
   assert.ok(tone > 0 && space > tone, 'the sky skips the tone mapping and colour space the others get');
   assert.ok(fs.indexOf('fogColor', main) > space, 'the fog is mixed before the output transform, unlike built-in fog');
+});
+
+/** A renderer that only writes down what is drawn into what, as a cube camera asks it to. */
+function recorder() {
+  const draws = [];
+  let target = null, face = 0;
+  return {
+    draws, xr: { enabled: false }, coordinateSystem: THREE.WebGLCoordinateSystem,
+    getRenderTarget: () => target, getActiveCubeFace: () => face, getActiveMipmapLevel: () => 0,
+    setRenderTarget(t, f = 0) { target = t; face = f; },
+    render(what) { draws.push({ what, target, face }); },
+  };
+}
+
+test('the nebula is drawn into the six faces of a map, and the sky reads it and works out no noise of its own', () => {
+  const sky = createBackdrop(NEBULA, 5), renderer = recorder();
+  sky.bake(renderer);
+  assert.deepEqual(renderer.draws.map((d) => d.face), [0, 1, 2, 3, 4, 5]);
+  const map = renderer.draws[0].target;
+  assert.ok(renderer.draws.every((d) => d.target === map && d.what.material.fragmentShader.includes('fbm(')));
+  assert.equal(map.texture.type, THREE.HalfFloatType, 'the dark clouds band in bytes');
+  assert.equal(renderer.getRenderTarget(), null, 'the renderer is left drawing into the map');
+  const { material } = sky.object;
+  assert.equal(material.uniforms.uNebula.value, map.texture);
+  assert.ok(!/fbm|snoise/.test(material.fragmentShader), 'the sky works the noise out again for every pixel of every frame');
+  let freed = 0;
+  map.addEventListener('dispose', () => freed++);
+  sky.dispose();
+  assert.equal(freed, 1, 'the map outlives its sector');
+});
+
+test('the sky is drawn after everything solid, at the far plane, so only where nothing covers it', () => {
+  const { object } = createBackdrop(NEBULA, 5);
+  assert.equal(object.material.transparent, false, 'the see-through things would sort among it');
+  assert.ok(object.renderOrder > 10, `drawn at ${object.renderOrder}, before other solid things`);
+  assert.ok(object.material.depthTest && object.material.vertexShader.includes('p.xyww'));
+  assert.equal(object.material.depthWrite, false);
+});
+
+test('a sector bakes its sky and planets once as it loads, whatever is drawn after, and lets go of them when it ends', () => {
+  const baked = [], renderer = { ...recorder(), domElement: { height: 400 } };
+  const gfx = {
+    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer, quality: 'high', compile() {}, render() {},
+    bake(draw) { draw(renderer); baked.push(draw); return () => baked.splice(baked.indexOf(draw), 1); },
+  };
+  const sim = createSim({ seed: seedFor('ringed', 1) }), bodies = 1 + sim.plan.planets.length;
+  assert.ok(bodies > 1, 'no planet in this sector');
+  const view = createView(sim, gfx);
+  for (let i = 0; i < 3; i++) view.frame(1 / 60, 1, new THREE.Quaternion());
+  gfx.quality = 'low';
+  view.redraw();
+  assert.equal(renderer.draws.length, 6 * bodies, 'not one map each');
+  assert.equal(baked.length, bodies, 'a lost context would leave one black');
+  const maps = new Set(renderer.draws.map((d) => d.target));
+  assert.equal(maps.size, bodies);
+  let freed = 0;
+  for (const map of maps) map.addEventListener('dispose', () => freed++);
+  view.dispose();
+  assert.deepEqual([freed, baked.length], [bodies, 0]);
+});
+
+test('a sector with no planet loads without a word on the console', (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const sim = createSim({ seed: seedFor('nebula', 1) });
+  assert.equal(sim.plan.planets.length, 0);
+  createView(sim, { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} }).dispose();
+  assert.equal(errors.mock.callCount(), 0);
+});
+
+test('a bake is drawn at once, again each time a lost context is back, and no more once forgotten', () => {
+  const canvas = new EventTarget(), renderer = {}, drawn = [];
+  const bakes = createBakes(canvas, renderer);
+  const forget = bakes.add((r) => drawn.push(['sky', r === renderer]));
+  bakes.add((r) => drawn.push(['planet', r === renderer]));
+  assert.deepEqual(drawn, [['sky', true], ['planet', true]]);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.deepEqual(drawn.slice(2), [['sky', true], ['planet', true]], 'a lost context leaves one black');
+  forget();
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.deepEqual(drawn.slice(4), [['planet', true]]);
 });

@@ -147,7 +147,7 @@ test("the scan's own rules", () => {
 });
 
 test("the bloom takes a pixel that is not a finite number as black, so one can never grow into a square", async () => {
-  const { createBloom, guardBloom, BLOOM_THRESHOLD } = await import('../src/render/renderer.js');
+  const { createBloom, guardBloom, BLOOM_THRESHOLD } = await import('../src/render/highframe.js');
   const bloom = createBloom();
   const fs = bloom.materialHighPassFilter.fragmentShader;
   const read = fs.indexOf('vec4 texel = texture2D( tDiffuse, vUv );');
