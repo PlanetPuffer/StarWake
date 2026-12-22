@@ -261,7 +261,7 @@ export const median = (xs) => {
 };
 
 /**
- * The steps each fight's spare is run before anything is timed (see benchInTurn): where the ratios stop moving. On a
+ * The steps each fight's spare is run before anything is timed (see benchRounds): where the ratios stop moving. On a
  * squadron wave, a rival flight and a capital raid they settle by 900, and are no different at 1,800 or 3,600.
  */
 export const WARM_STEPS = 900;
@@ -301,7 +301,8 @@ export const BENCH_ROUNDS = 6;
 /**
  * `fights` timed until `holds({ ms, sims })`, the assertions on them, passes: one round (see benchRounds) and, only while
  * an assertion fails, another, up to BENCH_ROUNDS, after which its failure is thrown. So a quiet pass costs one round, a
- * fight the machine slowed is timed again, and one that is slow of itself fails every round. Returns what passed.
+ * fight the machine slowed is timed again, and one well past its limit of itself fails every round; one barely past it
+ * has up to BENCH_ROUNDS chances to read inside. Returns what passed.
  */
 export function benchHeld(fights, holds) {
   let round = 0;
