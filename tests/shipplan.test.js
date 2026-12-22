@@ -23,16 +23,16 @@ test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
     wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], aegis: [4.6, 5.4], aegisring: [1.5, 1.7], tether: [5, 5.8], tetherarm: [1.7, 2.1],
-    carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
+    carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.4, 7.2],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
-    leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
+    leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
     generator: [11, 14], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
-    relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [4, 5],
+    relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2],
     ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [5, 5.8], scrap: [1.4, 1.7],
-    pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [9, 10], station: [44, 48],
+    pdturret: [4.2, 4.8], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [11.3, 12.5], station: [44, 48],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);

@@ -10,6 +10,7 @@
 // point-defence mounts (drawn only: each stands a few units proud of the hull). Each solid names its `part`, for the
 // look, and a gun's solids name their `mount`.
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { ROLE_RADIUS } from './shipplan.js';
 
 const Z = new Vector3(0, 0, 1);
 
@@ -28,8 +29,8 @@ const SECTION = [55, BAY.long, 48, BAY.long, 55];
 const SECTIONS = Object.freeze([[-254, -HUB], [HUB, 254]]);
 /** A main battery: its housing's radius and half-height, its barrels' half-sizes (width, height, length). */
 const MAIN = { radius: 18, half: 7, barrels: [10, 4, 35] };
-/** A point-defence mount's base radius. */
-export const PD_SIZE = 3;
+/** A point-defence mount's base radius: the biggest turret's that stands on one. */
+export const PD_SIZE = ROLE_RADIUS.pdturret[1];
 
 const box = (part, center, half, turn = null) => ({ type: 'box', part, center, half, turn });
 
@@ -178,7 +179,7 @@ export const MERIDIAN = freeze({
     hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
-  fill: 0, // ivory shows by what little light its shaded side has
+  fill: 0.06, // what its shaded side gives off of its own (see render/capital.js filled): a little lighter than the Bastion's
   partColors: { body: 0x1f56a8, accent: 0xd4ecff, dark: 0x16233a, glow: 0x28d2ff, rim: 0x28d2ff }, // azure and ice on its ivory, lit cyan
 });
 
@@ -202,7 +203,7 @@ const B_SPONSONS = Object.freeze([-170, 170]); // each sponson's middle along th
 const B_SECTION = [30, BAY.long, 30, BAY.long, 30]; // along a sponson from its fore end: bulkhead, bay, bulkhead, bay, bulkhead
 const B_DOOR = 4;                          // a door's thickness, flush with its mouth
 const B_NOZZLES = [-78, -26, 26, 78];
-const B_BATTERY = 10;                      // a terrace battery's base radius
+const B_BATTERY = ROLE_RADIUS.terracegun[1]; // a terrace battery's base radius, as PD_SIZE
 const B_CORE = [0, 30, 0];                 // the forge core, in the canyon's floor
 
 /** Its main batteries: on the upper terrace, the lower terrace's shoulders, the prongs and the keel, all aimed along the nose. */
@@ -327,7 +328,7 @@ export const BASTION = freeze({
     gun: 0x86684a, panel: 0x1c1f24, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
     forge: 0xff7a26, door: 0x8a6236,
   },
-  fill: 0.18, // graphite: dark enough that its shaded side needs a light of its own (see render/capital.js filled)
+  fill: 0.18, // its graphite is dark, so a bigger share
   partColors: { body: 0xd8a04c, accent: 0x7a2420, dark: 0x1c1d20, glow: 0xffa21e, rim: 0xffa21e }, // polished bronze and oxblood on its graphite, lit amber
 });
 

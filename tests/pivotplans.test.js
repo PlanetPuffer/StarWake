@@ -160,8 +160,8 @@ test("turrets, batteries, the ringfort's cannons and the ground guns each carry 
 
 /** A radius drawn in a role's old range `[lo, hi]`, where the same draw lands in its range now. */
 const rescaled = (role, lo, hi) => (was) => ROLE_RADIUS[role][0] + ((was - lo) / (hi - lo)) * (ROLE_RADIUS[role][1] - ROLE_RADIUS[role][0]);
-/** The roles resized since their pins were taken (the old bosses resize design). */
-const RESIZED = { broadside: rescaled('broadside', 3.2, 3.6), dreadnought: rescaled('dreadnought', 44, 50) };
+/** The roles resized since their pins were taken (the old bosses resize design; the parts scaled up to be seen and hit). */
+const RESIZED = { turret: rescaled('turret', 2.4, 2.8), broadside: rescaled('broadside', 3.2, 3.6), dreadnought: rescaled('dreadnought', 44, 50) };
 
 test('planning pivots draws nothing: each seed keeps its design, its radius and the stream after it', () => {
   const before = { // at origin/main d0b17e2: [design, radius, the next draw]

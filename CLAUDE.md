@@ -21,6 +21,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/capitalclear.mjs`: how near capital ships are placed and fly to the bodies (see that file).
 - `node tests/tools/domeclear.mjs ['<overrides>']`: breakable shield domes, the time to break one and to clear a
   district with and without breaking it, by sector and loadout (see that file).
+- `node tests/tools/partkill.mjs [<src folder>] ['<overrides>'] ['capital'|'boss']`: seconds to break each part of a
+  capital or a boss from 350 off, with and without aim assist, for tuning a part's size and hull (see that file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]`: headless
   screenshots of a game state (title, dock, flight, needle, boss, route, planet, planet-down, planet-waves,
   surface-gate, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull) into the gitignored `shots/`, from the installed Chrome (`CHROME`

@@ -29,6 +29,10 @@ test('its seams, buttresses, bronze, doors and citadel are each told apart from 
   for (const c of [door, gun]) assert.ok(c.s > hull.s + 0.12, 'its doors and guns bronze against graphite');
 });
 
+test("the Bastion stays the darker of the two on their shaded sides, where the fill is most of the light", () => {
+  assert.ok(light(MERIDIAN.colors.hull) * MERIDIAN.fill > 1.2 * light(colors.hull) * BASTION.fill);
+});
+
 /** The fragment shader `material` ends with, from a stand-in for three's, and what it hands it. */
 const compiled = (material) => {
   const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
@@ -37,7 +41,7 @@ const compiled = (material) => {
 };
 
 for (const quality of ['high', 'low']) {
-  test(`its hull and doors carry a fill for their shaded side at ${quality} quality, and the Meridian none`, () => {
+  test(`a capital's hull and doors carry its fill for their shaded side at ${quality} quality`, () => {
     const group = buildCapitalMesh(BASTION, quality);
     for (const name of ['hull', 'doors']) {
       const { uniforms, fragmentShader } = compiled(group.getObjectByName(name).material);
@@ -45,7 +49,7 @@ for (const quality of ['high', 'low']) {
       assert.match(fragmentShader, /totalEmissiveRadiance \+= diffuseColor\.rgb \* uFill/);
     }
     assert.ok(BASTION.fill > 0.05 && BASTION.fill < 0.4, 'a fill, not a glow');
-    assert.equal(compiled(buildCapitalMesh(MERIDIAN, quality).getObjectByName('hull').material).uniforms.uFill.value, 0);
+    assert.equal(compiled(buildCapitalMesh(MERIDIAN, quality).getObjectByName('hull').material).uniforms.uFill.value, MERIDIAN.fill);
   });
 }
 

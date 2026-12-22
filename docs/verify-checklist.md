@@ -636,3 +636,14 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       whole ship, centred and large once it has jumped in, as the view turns round it, and hold the frame rate.
 - [ ] Flying for the Bloom: both navies' Pilots pages show their rosters, and a tile opens its dossier.
 - [ ] Encounters, Bosses: the carrier and the dreadnought read as command ships.
+
+## Capital and boss parts, and the Bastion's hull (capital-parts)
+
+- [ ] Shift+Z (a capital raid), at attack range (300 to 600): do the Meridian's azure and the Bastion's bronze turrets,
+      bays, engines and emitters stand out from the hull at a glance, without looking like a required target's beacon?
+- [ ] The Bastion from its star's side and from its shaded side, near and 900 out: its terraces, buttresses, bronze
+      bands and doors read, and it still feels like the Hegemony's, heavier and darker than the Meridian.
+- [ ] The same in a nebula: past about 500 its gas still hides the ship (on purpose); is that right for a capital?
+- [ ] The bigger point-defence turrets and terrace batteries: easier to hit, and not too big for the hull.
+- [ ] A ringfort, a leviathan, a maelstrom and a dreadnought: their bigger turrets, pylons, nodes and broadside batteries
+      sit well on them, and the fights last about as long as before.

@@ -112,7 +112,7 @@ test('its main batteries are named mounts, each a solid turret with solid barrel
   }
   const pds = BASTION.mounts.filter((m) => m.kind === 'pd');
   assert.ok(pds.length >= 20, `${pds.length} point-defence mounts`);
-  for (const m of pds) assert.ok(m.size <= 4 && Math.abs(gapAt(new Vector3(...m.pos))) < 1, `${m.name} on the hull`);
+  for (const m of pds) assert.ok(m.size <= 5 && Math.abs(gapAt(new Vector3(...m.pos))) < 1, `${m.name} on the hull`);
   const names = BASTION.mounts.map((m) => m.name);
   assert.equal(new Set(names).size, names.length, 'every mount name unique');
 });

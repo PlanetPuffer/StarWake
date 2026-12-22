@@ -47,14 +47,14 @@ test('a body segment can be planned at a given radius', () => {
 const reachOf = (p) => Math.max(...p.parts.map((x) => Math.hypot(...x.pos) + Math.max(...x.size) / 2));
 const kinds = (p, kind) => p.parts.filter((x) => x.kind === kind).reduce((n, x) => n + (x.mirror ? 2 : 1), 0);
 
-test('a leviathan stands half again its first size: its head 13.5–15, its segments still 0.6 to 0.3 of it, its nodes 2.7–3.3', () => {
-  assert.deepEqual([ROLE_RADIUS.leviathan, ROLE_RADIUS.coil, ROLE_RADIUS.node], [[13.5, 15], [4, 9], [2.7, 3.3]]);
+test('a leviathan stands half again its first size: its head 13.5–15, its segments still 0.6 to 0.3 of it, its nodes 3.3–4', () => {
+  assert.deepEqual([ROLE_RADIUS.leviathan, ROLE_RADIUS.coil, ROLE_RADIUS.node], [[13.5, 15], [4, 9], [3.3, 4]]);
   for (const seed of [1, 5, 9]) {
     const { boss } = lairArena({ seed });
     assert.ok(boss.radius >= 13.5 && boss.radius <= 15, `seed ${seed}: a head of ${boss.radius}`);
     const coils = boss.parts.filter((p) => p.role === 'coil'), nodes = boss.parts.filter((p) => p.role === 'node');
     assert.ok(Math.abs(coils[0].radius - 0.6 * boss.radius) < 1e-9 && Math.abs(coils[11].radius - 0.3 * boss.radius) < 1e-9);
-    for (const n of nodes) assert.ok(n.radius >= 2.7 && n.radius <= 3.3, `seed ${seed}: a node of ${n.radius}`);
+    for (const n of nodes) assert.ok(n.radius >= 3.3 && n.radius <= 4, `seed ${seed}: a node of ${n.radius}`);
   }
 });
 

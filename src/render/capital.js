@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { hullGap, hullOf } from '../sim/boss.js';
-import { PD_SIZE, basis } from '../gen/capitalplan.js';
+import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 
 const GLOW_BOOST = 2.2;
@@ -43,7 +43,7 @@ const MARK = 3 * LAYER;              // markings and stripes stand this proud of
 /** How far short of its height a door's halves are drawn sliding open (see setDoors). */
 export const DOOR_LIP = 2 * LAYER;
 const MAST = 4.2;                    // a mast's height, its marker lamp (if it has one) on its tip
-const MOUNT_RISE = 1.6;              // a bigger mount (a terrace battery) stands no taller than this many point-defence mounts
+const MOUNT_RISE = 4.9;              // a mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -174,15 +174,15 @@ function turretFittings(spec, sides, colors) {
 
 /**
  * A point-defence mount or a terrace battery at its mount point, in its own frame (y up from the hull, z along its
- * aim): base, dome, twin guns, as wide and long as its size (a point-defence mount's size is the scale they are given
- * at), in its parts' paint (the plan's partColors) and no taller than MOUNT_RISE point-defence mounts, so a terrace battery sits low on its roof.
+ * aim), in its parts' paint (the plan's partColors): base, dome, twin guns, all scaled by its size (the size of the gun
+ * that stands there on a capital with parts) but no taller than one of MOUNT_RISE, so a terrace battery sits low on its roof.
  */
 function mountPieces(m, { body, accent, dark }) {
-  const s = m.size, k = s / PD_SIZE, h = Math.min(k, MOUNT_RISE);
+  const s = m.size, h = Math.min(s, MOUNT_RISE);
   const parts = [
-    paint(new THREE.CylinderGeometry(s, s, 1.5 * h, 10), dark).translate(0, 0.75 * h, 0),
-    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / k, 1), body).translate(0, 1.5 * h, 0),
-    ...[-0.8, 0.8].map((x) => paint(block(0.35 * k, 0.35 * h, 2.5 * k), accent).translate(x * k, 2.4 * h, 2.3 * k)),
+    paint(new THREE.CylinderGeometry(s, s, 0.5 * h, 10), dark).translate(0, 0.25 * h, 0),
+    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / s, 1), body).translate(0, 0.5 * h, 0),
+    ...[-0.27, 0.27].map((x) => paint(block(0.12 * s, 0.12 * h, 0.83 * s), accent).translate(x * s, 0.8 * h, 0.77 * s)),
   ];
   const turn = basis(m.up, m.aim);
   return parts.map((g) => seat(g, { turn, center: m.pos }));
