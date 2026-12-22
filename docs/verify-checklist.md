@@ -846,3 +846,10 @@ In a squadron sector (the route's SQUADRON card), with three or four mates:
 - [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
 - [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
 - [ ] An escort with a wing, and a beacon wing: just as before.
+
+## More lines (squad-lines)
+
+- [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "More lines (PR 7)") and strike any
+  that do not sound like the pilot who says them.
+- [ ] Two or three runs with two or more mates picked: whether the squad now talks too much (more moments find a line, a
+  third kill in a moment above all).
