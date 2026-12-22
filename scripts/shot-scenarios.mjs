@@ -1482,6 +1482,19 @@ export const SCENARIOS = {
       { call: PARADE({ first: `for (const p of boss.parts) if (p.role === 'hangar') p.alive = false`, until: 'ai.stood', more: 1.3, off: 300, fighters: true }) }, { shot: 'last-stand' },
     ],
   },
+  dreadnought: {
+    describe: 'the dreadnought on its course: on a leg, the same leg 4 s on from where you were looking, steadying as its lance charges, sweeping, and in its last phase bearing in on you',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector),
+      { call: JUMP(sector, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
+      { call: BOSS_IN }, ...invincible, { settle: 3 }, // after the jump: its sector's sim starts you mortal
+      { call: PARADE({ until: `ai.course.run && boss.flight.velocity.length() > 36 && ${SIDE_ON}` }) }, { shot: 'leg' },
+      { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
+      { call: PARADE({ until: `ai.beam.mode === 'charge'`, more: 1.4 }) }, { shot: 'steadied' },
+      { call: PARADE({ until: `ai.beam.mode === 'sweep'`, more: 1.2 }) }, { shot: 'sweep' },
+      { call: PARADE({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3', until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
+    ],
+  },
   braced: {
     describe: 'a carrier and an ovarch (sector 8 up): as built, hardened under heavy fire, sealing at a phase mark, sealed, and cooled',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],

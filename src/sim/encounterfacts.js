@@ -228,7 +228,7 @@ const ENTRIES = {
     tip: `Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull. When a red ring appears ahead, turn off it at once: fly on, or sit still, and the shell bursts on you. Its flares burn ${SIDE_FLARES.life} seconds and only chase you within ${SIDE_FLARES.leash} of its hull: stay outside, shoot them down or boost clear.`,
   },
   dreadnought: {
-    name: 'Dreadnought', description: 'A command ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',
+    name: 'Dreadnought', description: 'A heavy command ship that runs long straight legs round you, then throttles down and holds its line while it charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, its guns fire faster, and it brings its bow round and bears in on you as it fires.',
     tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, turn square across its line and hold, or boost: it turns after you slower than you fly. Flare its missiles, and stay off its flanks, or break its batteries.',
   },
   leviathan: {

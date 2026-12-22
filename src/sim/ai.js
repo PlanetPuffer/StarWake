@@ -27,7 +27,7 @@ import { open, silenced } from './capitalraid.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
-import { createCourse, stepCourse } from './course.js';
+import { BEHIND, createCourse, inWay, roomAlong, stepCourse } from './course.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -153,7 +153,10 @@ export const ROLE_STATS = {
   },
   dreadnought: {
     class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity, knee: 0.014,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
+    holds: true, // its engines hold it against the bodies' pull, which would stall a hull that follows its nose so late
+    // its legs (see course.js), and `steady`: this long before its lance is ready it throttles down to this speed
+    course: Object.freeze({ reach: 440, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 38, swing: 160, steady: Object.freeze({ lead: 1, speed: 12 }) }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.18, rollRate: 0.3, alignRate: 0.35 },
   },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
   // front: an intake (a gravity well, see wells.js) pulling into its maw within a cone off its nose, dragging rocks
@@ -754,14 +757,14 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   return out;
 }
 
-/** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
+/** The push off obstacle `o` (`{ pos, radius }`, `velocity` for one under way) on `ship`'s path by it, added to `out` (see avoidance). */
 function push(ship, o, out) {
   if (o.alive === false) return;
   // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
   // them clear of its path.
   const pos = ship.flight.position, vel = ship.flight.velocity, at = o.pos;
-  const vx = vel.x, vy = vel.y, vz = vel.z;
-  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD)));
+  const by = o.velocity, vx = vel.x - (by ? by.x : 0), vy = vel.y - (by ? by.y : 0), vz = vel.z - (by ? by.z : 0);
+  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD || 1)));
   const ahead = t * LOOKAHEAD;
   const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
   const clearance = o.radius + ship.radius + AVOID_MARGIN;
@@ -1571,6 +1574,9 @@ function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
 
+/** The legs a dreadnought flies as it steadies: its own, at its steadying speed all the way. */
+const DREADNOUGHT_STEADY = Object.freeze({ ...ROLE_STATS.dreadnought.course, run: ROLE_STATS.dreadnought.course.steady.speed, turn: ROLE_STATS.dreadnought.course.steady.speed });
+
 /** Whether a carrier makes its last stand: both its hangar bays are down. */
 export function lastStand(ship) {
   let bays = 0;
@@ -1726,20 +1732,50 @@ function strike(ship, sim) {
 }
 
 /**
- * A dreadnought circles like a carrier and sweeps its beam (see lance), in its phase's pattern: idle for its `cooldown`,
- * it charges at a visible player in reach (`act: 'charge'` as it starts), then sweeps its `arc` `passes` times, the
+ * A dreadnought flies a course like a carrier (see sail), steadying for its beam (see lance), which it sweeps in its
+ * phase's pattern: idle for its `cooldown`, it charges at a visible player in reach (`act: 'charge'` as it starts), then sweeps its `arc` `passes` times, the
  * arc tracking the player throughout. The world traces and fires the beam (see beam.js).
  * In a phase that launches salvos (its `salvo` finite) it launches one (`act: 'launch'`, a missile from each of its
  * plan's tubes) every `salvo` seconds, the first SALVO_FIRST into the phase, at a visible player within SALVO_REACH;
  * otherwise the next waits ready. One that comes due as a charge starts goes the step after.
  */
 function dreadnought(ship, sim, dt) {
-  const ai = ship.ai, c = circle(ship, sim), phase = phaseOf(ship), salvos = Number.isFinite(phase.salvo);
+  const ai = ship.ai, phase = phaseOf(ship), salvos = Number.isFinite(phase.salvo);
   if (salvos) ai.salvo -= dt;
-  if (lance(ship, sim, dt, phase)) return { ...c, act: 'charge' };
+  const charging = lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase);
+  if (charging) return { ...c, act: 'charge' };
   if (!salvos || ai.salvo > 0 || !visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH) return c;
   ai.salvo = phase.salvo;
   return { ...c, act: 'launch' };
+}
+
+/**
+ * The way a dreadnought flies this step: its course's legs (see course.js). From `steady.lead` before its lance is
+ * ready, at a player within `reach` and BEHIND of it, until the last pass is swept, it steadies: a leg of its own at
+ * `steady.speed`, and as the last pass ends another, on which it surges again. It steadies the same way for a player
+ * in its path. While its hull is sealed it swings its flank to them, and in a phase that `closes`, with the player
+ * farther than that (centre to centre), it lances bow-on, bearing down on them; it leaves its leg for either only with
+ * room to (see course.js roomAlong), and takes a new leg when it is done.
+ */
+function sail(ship, sim, dt, phase) {
+  const ai = ship.ai, f = ship.flight, t = target(sim), { course, flight } = ROLE_STATS[ship.role], { steady } = course, beam = ai.beam;
+  const far = f.position.distanceTo(t.position);
+  const lancing = beam.mode !== 'idle' || (beam.timer <= steady.lead && visible(sim, ship) && far <= course.reach + BEHIND);
+  const sealed = (ship.dmg.staying?.seal ?? 0) > 0;
+  let veer = false;
+  if (sealed) {
+    _way.set(f.position.z - t.position.z, 0, t.position.x - f.position.x).normalize();
+    if (_way.dot(forwardOf(f.quaternion, _nose)) < 0) _way.negate();
+    veer = roomAlong(ship, _way, course.reach, course, flight, sim);
+  } else if (lancing && phase.closes !== undefined && far > phase.closes) {
+    _way.copy(t.position).sub(f.position).normalize();
+    veer = roomAlong(ship, _way, far - phase.closes, DREADNOUGHT_STEADY, flight, sim);
+  }
+  const crowded = !(veer && !sealed) && far < course.reach && inWay(ship, forwardOf(f.quaternion, _nose), t.position);
+  if (ai.veered && !veer) ai.course.spec = null; // its old leg was laid from where it no longer is
+  ai.veered = veer;
+  const c = flyCourse(ship, sim, dt, lancing || crowded ? DREADNOUGHT_STEADY : undefined);
+  return veer ? { ...c, ...steer(ship, sim, _way, 0.5) } : c;
 }
 
 /**
@@ -2843,6 +2879,7 @@ function roleState(role, rng) {
   if (role === 'dreadnought') {
     return {
       axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
+      course: createCourse(), veered: false, // off its leg for a seal or a bearing-in: see sail
     };
   }
   if (role === 'leviathan') {

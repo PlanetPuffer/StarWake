@@ -9,7 +9,7 @@ import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.j
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, emitterOf, shipGap,
 } from '../src/sim/boss.js';
-import { SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
+import { ROLE_STATS, SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
 import { barrel, gunPoint } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -125,7 +125,8 @@ test("the batteries leave the dreadnought's hull, turrets and vents as they were
 });
 
 test('its distances from its centre keep their gap to a hull grown about 28; its beam widens with its emitter, its reach from the emitter kept', () => {
-  assert.deepEqual(BOSS_PHASES.dreadnought.map((p) => p.range), [510, 510, 390]);
+  const { reach } = ROLE_STATS.dreadnought.course; // one reach in every phase: it flies legs, and keeps no range (see course.js)
+  assert.deepEqual([reach, BOSS_PHASES.dreadnought.map((p) => p.range), BOSS_PHASES.dreadnought[2].closes], [440, [undefined, undefined, undefined], 250]);
   assert.equal(SALVO_REACH, 680);
   assert.equal(BEAM_WIDTH, 6.4);
   assert.equal(BEAM_RANGE, 1100);

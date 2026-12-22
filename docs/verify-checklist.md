@@ -932,6 +932,14 @@ Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns 
 - **Searchlights** (Neon noir, Sandstone): quiet enough? **Steam** over the works: smoke, not beads or blobs?
 - **Heat and frame rate** on the MacBook: ten minutes in a Neon noir city, on High.
 
+## The dreadnought's course (dreadnought-course)
+
+- [ ] Tab+0 brings a dreadnought. Fly beside it: does it move like a heavy warship, and unlike the carrier?
+- [ ] The steadying: its plume shortens and it holds its line before the lance. Is that a tell you can read in time?
+- [ ] Stay on its flank without dodging: the batteries now speak nearly all the fight. Deadly, or too much?
+- [ ] In its last phase it turns bow-on and bears in while it lances: fair, and can you get out of its way?
+- [ ] As its hull seals it swings its broadside to you.
+
 ## The capital raid's finishers (raid-finishers)
 
 Reach a raid (a route card with a capital), then J cripples the ship and its finisher opens.
