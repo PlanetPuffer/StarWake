@@ -1705,14 +1705,6 @@ it), and add new deferred findings here in the PR that defers them.
   and the road's length (600–2000) reject most tries. Turning the shelter and longer roads did not help; a shelter cut
   into a slope (a tunnel mouth) might.
 
-## From the owner's play, 2026-12-10
-
-Bugs the owner reported; not yet investigated beyond a first look at where each lives.
-
-- **The Reaver is too small.** The owner: "Make the reaver bigger." Its plan radius is `reaver: [5, 5.8]` in
-  `src/gen/shipplan.js`, "a gunboat's size", for a stolen frigate that strips wrecks. A bigger body is easier to hit:
-  measure its kill time and the bands where it flies (rogue raids from sector 8) before and after.
-
 ## Encounters fixes (encounters-fixes)
 
 - A Bloom pilot meets no rival flights (`castFor` in `src/sim/campaign.js` gives none to a side not at war), though

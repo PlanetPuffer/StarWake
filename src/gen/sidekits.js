@@ -452,6 +452,9 @@ function aegisFrame(r, kit) {
   return { parts, hull, engines: pair(...engine), guns: [[0, by, tip - 0.05]], mounts: [ring], boxes };
 }
 
+/** A plate a Reaver bolts on (its `scrap` part), as a share of its radius. */
+export const SCRAP_PLATE = 0.288;
+
 /**
  * The Reaver (the rogues' own frigate, see sim/ai.js): a stolen Compact frigate, its airframe the Compact's whole and
  * symmetrical (needle nose, striped back, blade wings, round nacelles), its shield ring broken off its nose (stubs left
@@ -481,7 +484,7 @@ function reaverFrame(r) {
   const engine = compact.engine(parts, [W * 0.3, 0, L / 2 + 0.25], 0.34, 0.65);
   const slots = [-L * 0.36, L * 0.27].flatMap((z) => {
     const [hw, hh] = halfAt(hull, z), y = hh * 0.35;
-    return [1, -1].map((side) => ({ kind: 'scrap', pos: [side * hw, y, z], normal: [side, 0, 0] }));
+    return [1, -1].map((side) => ({ kind: 'scrap', size: SCRAP_PLATE, pos: [side * hw, y, z], normal: [side, 0, 0] }));
   });
   // hit as its airframe, not one sphere, so a plate on its flank takes what comes at it from off that side
   return { parts, hull, engines: pair(...engine), guns, pivots: [{ ...GUNBOAT_MOUNT, at: [0, axis, tz], guns: [0, 1] }], slots, boxes: hitBoxes(parts) };

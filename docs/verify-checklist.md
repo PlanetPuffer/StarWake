@@ -78,6 +78,9 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] The Tether (Shift+U): the tractor's warning and pull, boosting free in about a second, shooting an arm off. It
       is now tougher (110 hull, 30 shield; arms 50): it should take noticeably longer to kill than an Aegis (Shift+Y)
       and less than a gunboat, and an arm should still come off quickly. Its waves bring fewer other ships.
+- [ ] The Reaver's size (Shift+', with a gunboat beside it, Shift+8): half as big again as it was (its plates with it),
+      it should read as a frigate among the raiders; whether it now feels too easy to hit, mostly for a scatter gun up
+      close (its hull went from 110 to 130 so that other guns take as long as before).
 - [ ] The Reaver (Shift+'): stripping a wreck and a derelict hulk, plates appearing, its escorts coming for you within
       about 450 without being shot, the bounty.
 

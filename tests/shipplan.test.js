@@ -31,7 +31,7 @@ test('radius stays inside the role range', () => {
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2],
     ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
-    reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [5, 5.8], scrap: [1.4, 1.7],
+    reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
     pdturret: [4.2, 4.8], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [11.3, 12.5], station: [44, 48],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {

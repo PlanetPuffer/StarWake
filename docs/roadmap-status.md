@@ -250,9 +250,8 @@ the smallest required target); are fewer wings on escorts and intercepts fine (2
   6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5. Waits for the boss presence spec (below), which
      sets the order.
   7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
-  The other backlog bug of 2026-12-10, the Reaver's size, is small and fits between the larger builds (the Bloom
-  pilot's empty Encounters pilots, the capital previews and the carrier and dreadnought called capital ships are
-  fixed by the encounters-fixes PR).
+  The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
+  Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
 - **Watch:**
   - *The war's pace.* With a rival shot down worth 6 (`MOVES.rivalDowned`), weak play loses 19 wars of 30 where the
     test needs more than 15; it was 28. Rival flights PRs 2 and 3 must re-measure it.

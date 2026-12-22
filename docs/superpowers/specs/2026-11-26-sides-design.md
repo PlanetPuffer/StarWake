@@ -844,6 +844,24 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   its escorts as darts; three field slots; the `'reaver'` fork passed. Every band holds for both playable sides and
   unaligned in every territory; none was loosened.
 
+### The Reaver, bigger
+
+The owner (2026-12-10): "Make the reaver bigger." It was a gunboat's size (radius 5–5.8, and slimmer).
+
+- **Its size** (`ROLE_RADIUS.reaver`): 7.5–8.7, 1.5 times what it was. Beside a gunboat, a frigate and your ship at one
+  distance (`npm run shot -- reaver`) its hull is about 1.6 times the gunboat's length; before, about as long.
+- **What follows it.** Its boxes, slots, muzzles, engines, wreck, avoidance and stripping distance already came from its
+  plan or radius. Its scrap plates did not (a range of their own, 1.4–1.7): a slot now carries `size`, `SCRAP_PLATE`
+  (0.288 of its radius, what they were), as an Aegis's ring's mount does. *(Ruling)* The distances between ships stand:
+  its escorts' 30 off its flank, its arrival's 40 off a wreck, its turret's reach and its station off you.
+- **Its hull** 110 to 130. *(Ruling)* The harness takes no account of a ship's size, so its kill time was measured in the
+  sim (`tests/tools/killtime.mjs`: sector 8's toughness; pulse blasters at levels 3 and 5; none, two and three plates;
+  four pilots). Bigger, it fell to 0.92 of what it was on average; at 125 it is 0.97, at 130 1.00. A rail
+  driver's never moved. A scatter gun's, up close, is about half what it was (12.8 s to 7.7 bare, 24.9 to 14.5 with two
+  plates): its whole spread now lands, and hull enough to undo that would make every other gun's fight half as long
+  again. No band was touched; the tightest it flies in (an unaligned pilot in Hegemony space) stays at 99.5% of
+  its kill-time ceiling.
+
 ### PR 5b: the Tether (§2, side-unique roles)
 
 The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers/plans/2026-11-29-sides-tether.md`.
