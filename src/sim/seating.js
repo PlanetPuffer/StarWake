@@ -60,7 +60,8 @@ export function drawFlight(rng, s, waves, { cast, due, forced: flown }) {
     const pool = scored.length > 0 ? scored : rest;
     return pool.splice(Math.floor(x * pool.length), 1)[0];
   });
-  const leader = leaderOf(flight);
+  const owed = flight.filter((p) => due.includes(p.id));
+  const leader = leaderOf(owed.length > 0 ? owed : flight); // one still owed a meeting leads (§2)
   flight.splice(flight.indexOf(leader), 1);
   flight.unshift(leader);
   const out = waves.map((groups) => groups.map((g) => ({ ...g })));

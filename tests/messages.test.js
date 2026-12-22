@@ -474,3 +474,16 @@ test("a hail yields to a boss's turning points: neither a LAST STAND nor a boss 
     assert.equal(card(bossFirst), head, 'what waited was not pushed out by the hail');
   }
 });
+
+test('a flight says its arrival once, by its leader with its count; pulling out and breaking off are said', () => {
+  const b = createBoard();
+  const flying = (callsign, lead) => ({ ...arrive(callsign), rival: false, flight: 3, lead });
+  say(b, flying('DIREWOLF', true));
+  say(b, flying('SABLE', false));
+  assert.deepEqual(news(b), ['DIREWOLF ARRIVES · VETERAN · FLIGHT OF 3']);
+  b.clear();
+  say(b, { type: 'pilotPulls', id: 1, callsign: 'SABLE' });
+  say(b, { type: 'flightBreaks', side: 'hegemony' });
+  assert.deepEqual(news(b), ['SABLE PULLS OUT']);
+  assert.equal(card(b), 'THEY BREAK OFF');
+});

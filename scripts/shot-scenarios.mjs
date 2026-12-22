@@ -979,7 +979,7 @@ export const SCENARIOS = {
         return sim.spawnFlight(starwake.run.war.pilots.slice(0, 5), at).length === 5 ? 'ok' : 'FAIL: no flight';
       })()`;
       const hurt = (pick, share) => `(() => { const e = ${pick}; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * ${share}; e.dmg.regenTimer = 1e9; return 'ok'; })()`;
-      const STAYING = `starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival' && !e.pilot.leaving && e.flying.habit !== 'stubborn')`;
+      const STAYING = `starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival' && !e.pilot.broke && e.flying.habit !== 'stubborn')`;
       const watch = `(() => { // your ship put 90 off the mate picked on, facing them
         const sim = starwake.sim, f = sim.player.flight, on = sim.enemies.find((e) => e.order?.on)?.order.on;
         const mate = sim.wing.find((w) => w.callsign === on);
@@ -999,8 +999,8 @@ export const SCENARIOS = {
         { call: FLY_UNTIL(`sim.enemies.some((e) => e.order?.on)`) }, QUIET(3), { call: watch }, QUIET(0.4), { wait: 300 }, { shot: 'picked' },
         { call: hurt(`${STAYING}.at(-1)`, 0.2) },
         QUIET(1), { wait: 300 }, { shot: 'pulls-out' },
-        { call: `(() => { for (const e of starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival' && !e.pilot.leaving)) { e.flying.habit = 'jinker'; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.2; e.dmg.regenTimer = 1e9; } return 'ok'; })()` },
-        { call: FLY_UNTIL(`sim.enemies.filter((e) => e.alive && e.role === 'rival').every((e) => e.pilot.leaving)`) }, { wait: 300 }, { shot: 'break-off' },
+        { call: `(() => { for (const e of starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival' && !e.pilot.broke)) { e.flying.habit = 'jinker'; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.2; e.dmg.regenTimer = 1e9; } return 'ok'; })()` },
+        { call: FLY_UNTIL(`sim.enemies.filter((e) => e.alive && e.role === 'rival').every((e) => e.pilot.broke)`) }, { wait: 300 }, { shot: 'break-off' },
       ];
     },
   },

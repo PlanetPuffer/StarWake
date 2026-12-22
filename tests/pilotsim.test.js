@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BREAKUP_SHARE, EVENT_TYPES, FLIGHT_AHEAD, MAX_ENEMIES, createSim } from '../src/sim/world.js';
+import { BREAKUP_SHARE, EVENT_TYPES, FLIGHT_AHEAD, FLIGHT_BESIDE, MAX_ENEMIES, createSim } from '../src/sim/world.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
 import { rivalFlying } from '../src/sim/pilots.js';
 import { mateShip, rivalToughness } from '../src/sim/squadron.js';
@@ -14,8 +14,8 @@ import { DT, controls } from './simkit.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 const cast = castFor(newWar(4).campaign, 'compact').map((p) => ({ ...p, rival: true }));
-/** Sector 3 against the Hegemony with a flight of one: a sector before 4 draws no larger; from 4 the forced flight comes (see seating.js). */
-const sector = (pilots, number = 5) => ({ number, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: RIVAL, pilots });
+/** Sector 5 against the Hegemony, the cast all due: its forced flight comes, of one or two (see seating.js). */
+const sector = (pilots) => ({ number: 5, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: RIVAL, pilots });
 const due = (c = cast) => ({ cast: c, due: c.map((p) => p.id), forced: false });
 
 /** The first seed whose sector 5 forced flight is one strong, and the first whose is three or more. */
@@ -68,21 +68,27 @@ test('a rival warps in at the head of their group, in their player ship, kit and
   assert.ok(group.length > 0, 'it came with its group');
 });
 
-test('a rival alone arrives FLIGHT_AHEAD ahead of the first ship of their group, as it spawns', () => {
-  const sim = createSim({ seed: SOLO_SEED, environment: 'belt', sector: sector(due()) });
+/** The first ship of the group the flight of sector 5 seed `seed` joins and the flight's first ship, as they spawn. */
+function arriving(seed) {
+  const sim = createSim({ seed, environment: 'belt', sector: sector(due()) });
   sim.invincible = true;
   const at = sim.waves.findIndex((w) => w.some((g) => g.flight));
-  let e = null, lead = null;
+  let e = null, head = null;
   for (let i = 0; i < 90 / DT && !e; i++) {
     if (sim.phase === 'wave' && sim.waveIndex < at) sim.skipWave();
     const before = new Set(sim.enemies.map((x) => x.id));
     sim.step(DT, controls(sim));
     sim.drainEvents();
     e = sim.enemies.find((x) => x.role === 'rival') ?? null;
-    if (e) lead = sim.enemies.find((x) => !before.has(x.id) && x !== e);
+    if (e) head = sim.enemies.find((x) => !before.has(x.id) && x.role !== 'rival');
   }
-  assert.ok(e && lead, 'no rival flew');
-  assert.ok(Math.abs(e.flight.position.distanceTo(lead.flight.position) - FLIGHT_AHEAD) < 5, 'at its head');
+  assert.ok(e && head, 'no rival flew');
+  return e.flight.position.distanceTo(head.flight.position);
+}
+
+test('a rival alone arrives FLIGHT_AHEAD ahead of the first ship of their group, two or more FLIGHT_BESIDE it', () => {
+  assert.ok(Math.abs(arriving(SOLO_SEED) - FLIGHT_AHEAD) < 5, 'at its head');
+  assert.ok(Math.abs(arriving(SQUAD_SEED) - FLIGHT_BESIDE) < 5, 'beside it');
 });
 
 test('the wave around a rival keeps every ship, and the field has a place for them', () => {
@@ -106,6 +112,7 @@ test('two or more arrive together with their group, in formation, beside it, eac
   assert.deepEqual(arrive.map((ev) => [ev.lead, ev.flight]), rivals.map((_, i) => [i === 0, rivals.length]));
   assert.equal(arrive[0].callsign, pilot.callsign, 'the leader first');
   assert.equal(new Set(rivals.map((x) => x.wave)).size, 1);
+  for (const r of rivals.slice(1)) assert.ok(r.flight.position.distanceTo(rivals[0].flight.position) > 15, 'no two in one place');
   for (const r of rivals) assert.deepEqual(sim.pilotLog[r.pilot.id].flight, rivals.filter((o) => o !== r).map((o) => o.pilot.id));
 });
 

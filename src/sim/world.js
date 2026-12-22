@@ -258,6 +258,10 @@ export const RIVAL_FIRE = 1;
 export const FLIGHT_AHEAD = 40;
 /** …two or more, as a squad in formation, its leader this far beside that group. */
 export const FLIGHT_BESIDE = 160;
+/** …and one brought with no place named (the console, see spawnFlight) this far ahead of you. */
+const FLIGHT_AHEAD_OF_YOU = 500;
+/** A formation's place with nowhere clear is taken this far above the leader's, a place each, so no two ships share one. */
+const FLIGHT_STACK = 14;
 /** A rival's fire on your side's wing does this share of its damage: their sector's growth is not your mates' (the squadron duel design, §3). */
 export const RIVAL_ON_MATE = 0.5;
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
@@ -1119,8 +1123,8 @@ export function createSim({
       const aim = player.alive ? player.flight.position : startPoint;
       return addRival(pilot, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
     },
-    /** A rival flight of `pilots`, the leader first, arrives as a sector brings one (see spawnFlight), at `position` as spawnRival's. */
-    spawnFlight(pilots, position, quaternion) {
+    /** A rival flight of `pilots`, the leader first, arrives as a sector brings one (see spawnFlight), at `position` (else ahead of you) as spawnRival's. */
+    spawnFlight(pilots, position = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(FLIGHT_AHEAD_OF_YOU).add(player.flight.position), quaternion) {
       const aim = player.alive ? player.flight.position : startPoint;
       return spawnFlight(pilots, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
     },
@@ -3326,12 +3330,15 @@ export function createSim({
 
   /**
    * A rival flight of `pilots`, the leader first, of wave `wave`: the leader at `at` facing as `quaternion`, the rest in
-   * formation off them (squad.js offsetOf; a place not clear is taken at the leader's). Two or more fly by one mind.
+   * formation off them (squad.js offsetOf; a place not clear is taken further back in it, else just above the leader's).
+   * Two or more fly by one mind.
    */
   function spawnFlight(pilots, at, quaternion, wave) {
+    const place = (i) => new Vector3(...offsetOf(i)).applyQuaternion(quaternion).add(at);
     const ships = pilots.map((p, i) => {
-      const spot = new Vector3(...offsetOf(i)).applyQuaternion(quaternion).add(at);
-      return addRival(p, isClearSpawn(spot) ? spot : at.clone(), quaternion.clone(), wave, pilots);
+      const spot = [i, i + pilots.length, i + 2 * pilots.length].map(place).find((v) => isClearSpawn(v))
+        ?? at.clone().addScaledVector(upOf(quaternion, new Vector3()), i * FLIGHT_STACK);
+      return addRival(p, spot, quaternion.clone(), wave, pilots);
     });
     if (ships.length > 1) squads.push(createRivalSquad(ships));
     return ships;

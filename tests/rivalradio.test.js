@@ -110,6 +110,14 @@ test('either navy has something to say of each moment in the fight', () => {
   }
 });
 
+test("a flight's one hail is its leader's", () => {
+  const sim = sector();
+  const ships = sim.spawnFlight(CAST.slice(0, 3).map((p) => ({ ...p, tier: 'regular', rival: false })), sim.player.flight.position.clone().add(new Vector3(0, 0, -900)));
+  for (const e of ships) e.stun = 1e3;
+  const hails = theirs(hold(sim, 4)).filter((c) => c.what === 'hail');
+  assert.deepEqual(hails.map((c) => c.name.toUpperCase()), [ships[0].pilot.callsign.toUpperCase()]);
+});
+
 test('a rival with nothing between you hails in the log; one with a history takes the centre, once a sector', () => {
   const sim = sector();
   bring(sim, { ...CAST[0], tier: 'regular', rival: false });

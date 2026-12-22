@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { SQUAD, createSide, gain, holds, leaderOf, lose, offsetOf, stepSide } from '../src/sim/squad.js';
+import { SQUAD, createSide, gain, leaderOf, lose, offsetOf, stepSide } from '../src/sim/squad.js';
 
 const DT = 1 / 60;
 const at = (x, z = 0) => new Vector3(x, 0, z);
@@ -108,8 +108,37 @@ test('covering their own: the nearest turns on whoever is chasing the one pullin
   Object.assign(members[1], { hull: 0.1, chaser: 20 });
   const out = stepSide(side, view(members, yours), DT);
   assert.equal(out.orders.get(3).quarry, 20, 'the nearest to the chaser');
-  const you = stepSide(createSide(ids(4)), view(members.map((m) => (m.chaser === 20 ? { ...m, chaser: 1000 } : m)), yours), DT);
-  assert.ok(onYou(you).includes(1) && onYou(you).length <= 2, "on you, the nearest to you takes one of your two places");
+  // Chased by you: the nearest to you comes for you by name, whatever its habit would pick, and takes one of your places.
+  const side2 = createSide(ids(5)), five = ids(5).map((i) => member(i, { pos: at(i * 100) }));
+  run(side2, view(five, yours), 1);
+  Object.assign(five[4], { hull: 0.1, chaser: 1000 });
+  const you = stepSide(side2, view(five, yours), DT);
+  assert.equal(you.orders.get(1).quarry, 1000);
+  assert.ok(onYou(you).length <= 1);
+});
+
+test('hitting one that picks on your mate draws it off them onto you, and no other takes its place till they choose again', () => {
+  const side = createSide(ids(5));
+  const members = ids(5).map((i) => member(i)), yours = [mate(20, 0.5)];
+  const [picker] = on(run(side, view(members, yours), 1), 20);
+  members[picker - 1].hitByYou = true;
+  const out = stepSide(side, view(members, yours), DT);
+  assert.equal(out.orders.get(picker).quarry, 1000, 'on you');
+  assert.equal(on(out, 20).length, 1, 'no replacement');
+  assert.ok(on(out, 1000).length + onYou(out).length <= 2, 'still two at most on you');
+  members[picker - 1].hitByYou = false;
+  assert.equal(on(run(side, view(members, yours), 2), 20).length, 1, 'held');
+  assert.equal(on(run(side, view(members, yours), SQUAD.focus), 20).length, 2, 'chosen again');
+});
+
+test('one not to hand when its side breaks (a rider holds it) leaves as soon as it is back', () => {
+  const side = createSide(ids(3));
+  const members = ids(3).map((i) => member(i));
+  lose(side, 2);
+  assert.ok(stepSide(side, view([members[0]]), DT).broke);
+  const out = stepSide(side, view([members[0], members[2]]), DT);
+  assert.ok(out.orders.get(3).leave > 0);
+  assert.deepEqual(run(side, view([members[0], members[2]]), SQUAD.leave + 1).orders.size, 0);
 });
 
 test('nerve: a side breaks at half, and a side of two under half, so not for one hurt pilot', () => {
@@ -152,7 +181,7 @@ test('once it breaks all of them pull out together, a stubborn one too, and jump
   lose(side, 2);
   const live = view([members[0], members[2]], [mate(20)]);
   const out = stepSide(side, live, DT);
-  assert.ok(out.broke && holds(side) === false);
+  assert.ok(out.broke && side.broken);
   assert.deepEqual([...out.orders.values()].map((o) => o.leave > 0), [true, true]);
   assert.equal(stepSide(side, live, DT).broke, false, 'said once');
   const gone = [];

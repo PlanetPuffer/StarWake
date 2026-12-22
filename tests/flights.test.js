@@ -133,3 +133,14 @@ test("drawn on the sector's own stream: the same flight for the same seed, howev
     assert.equal(rng.next(), same.next());
   }
 });
+
+test('a forced flight is led by one with a score to settle still unmet, not one already met', () => {
+  const veteran = { ...cast[0], id: 'met', tier: 'veteran', rival: true }, due = { ...cast[1], id: 'due', tier: 'regular', rival: true };
+  let seen = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const drawn = draw(seed, 4, { cast: [veteran, due], due: ['due'], forced: false });
+    if (drawn.flight.pilots.length === 2) seen++;
+    assert.equal(drawn.flight.pilots[0].id, 'due');
+  }
+  assert.ok(seen > 0);
+});

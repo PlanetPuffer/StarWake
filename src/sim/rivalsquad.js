@@ -36,7 +36,7 @@ export function stepRivalSquad(squad, sim, dt) {
   for (const [id, o] of out.orders) {
     const e = ship(id);
     if (o.leave !== undefined) { // turned away, holding fire, till they jump
-      Object.assign(e.pilot, { broke: true, leaving: true, breakT: o.leave });
+      Object.assign(e.pilot, { broke: true, breakT: o.leave });
       continue;
     }
     const quarry = o.quarry === undefined ? null : o.quarry === p.id ? p : sim.wing.find((w) => w.id === o.quarry) ?? null;

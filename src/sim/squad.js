@@ -29,17 +29,15 @@ export const offsetOf = (i) => {
   return i === 0 ? [0, 0, 0] : [side * row * 35, side * 6, row * 30];
 };
 
-/** A side of the pilots `ids`, led by `leader`: its nerve (its count of ships), and what it is doing. */
-export const createSide = (ids, leader = ids[0]) => ({
-  size: ids.length, leader, nerve: ids.length, broken: false, t: 0,
+/** A side of the pilots `ids`, the leader first: its nerve (its count of ships), and what it is doing. */
+export const createSide = (ids) => ({
+  size: ids.length, leader: ids[0], nerve: ids.length, broken: false, t: 0,
   focus: null, until: 0, pickers: [], picked: new Map(), // whom they pick on, when they choose again, who is on them, and when each was last picked
+  drawn: new Set(),                                      // those you have hit off them, onto you, till they choose again
   onYou: new Map(), swapAt: 0,                           // who may come for you, each since when
   cover: null,                                           // `{ by, chaser, until }`
   leaving: new Map(), paid: new Map(), out: new Set(),   // seconds left to each pulling out, the nerve each has cost, and who is gone
 });
-
-/** Whether `side` still fights. */
-export const holds = (side) => !side.broken;
 
 /** `side` has lost `total` of its nerve to pilot `id`, less what they have already cost it. */
 function charge(side, id, total) {
@@ -97,11 +95,10 @@ export function stepSide(side, view, dt) {
       charge(side, m.id, SQUAD.pulled);
       out.pulled.push(m.id);
     }
-    if (breaks(side.nerve, side.size)) {
-      side.broken = out.broke = true;
-      for (const m of here) if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
-    }
+    if (breaks(side.nerve, side.size)) side.broken = out.broke = true;
   }
+  // Every one of a broken side leaves, one back from a rider's hold after it broke too.
+  if (side.broken) for (const m of here) if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
   const fit = here.filter((m) => !side.leaving.has(m.id));
   for (const m of here) if (side.leaving.has(m.id)) out.orders.set(m.id, { leave: side.leaving.get(m.id) });
   if (fit.length === 0) return out;
@@ -112,7 +109,8 @@ export function stepSide(side, view, dt) {
   out.focus = focus(side, fit, view.yours, covering);
   const onYou = places(side, fit, view.you, covering);
   for (const m of fit) {
-    if (m.id === covering && side.cover.chaser !== view.you.id) out.orders.set(m.id, { quarry: side.cover.chaser });
+    if (m.id === covering) out.orders.set(m.id, { quarry: side.cover.chaser });
+    else if (side.drawn.has(m.id) && view.you.seen) out.orders.set(m.id, { quarry: view.you.id });
     else if (side.pickers.includes(m.id)) out.orders.set(m.id, { quarry: side.focus });
     else out.orders.set(m.id, onYou.has(m.id) ? {} : { spare: true });
   }
@@ -144,10 +142,12 @@ function focus(side, fit, yours, covering) {
     side.focus = cur.id;
     side.until = side.t + SQUAD.focus;
     side.pickers = [];
+    side.drawn.clear();
     side.picked.set(cur.id, side.t);
   }
-  const free = fit.filter((m) => m.id !== covering);
-  const want = Math.min(SQUAD.pickers, fit.length - 1);
+  for (const m of fit) if (m.hitByYou && side.pickers.includes(m.id)) side.drawn.add(m.id);
+  const free = fit.filter((m) => m.id !== covering && !side.drawn.has(m.id));
+  const want = Math.min(SQUAD.pickers, fit.length - 1) - fit.filter((m) => side.drawn.has(m.id)).length;
   side.pickers = side.pickers.filter((id) => free.some((m) => m.id === id)).slice(0, Math.max(0, want));
   while (side.pickers.length < want) {
     const rest = free.filter((m) => !side.pickers.includes(m.id));
@@ -161,7 +161,7 @@ function focus(side, fit, yours, covering) {
 
 /**
  * Who of the `fit` may come for you (SQUAD.onYou at most, never one picking on a mate): a cover whose chaser you are,
- * then those who had a place, then the hunters and the nearest you. One held off that you hit takes the place of the
+ * those you have hit off a mate, then those who had a place, then the hunters and the nearest you. One held off that you hit takes the place of the
  * one longest on you, every SQUAD.swap at most.
  */
 function places(side, fit, you, covering) {
@@ -172,10 +172,11 @@ function places(side, fit, you, covering) {
   const make = () => {
     if (side.onYou.size >= SQUAD.onYou) side.onYou.delete(oldest(covering));
   };
-  const cover = free.find((m) => m.id === covering);
-  if (cover && !side.onYou.has(cover.id)) {
-    make();
-    take(cover);
+  for (const m of free) {
+    if ((m.id === covering || side.drawn.has(m.id)) && !side.onYou.has(m.id)) {
+      make();
+      take(m);
+    }
   }
   while (side.onYou.size < SQUAD.onYou) {
     const rest = free.filter((m) => !side.onYou.has(m.id));

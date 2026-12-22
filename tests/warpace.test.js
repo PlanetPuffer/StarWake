@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
-import { createSide, holds, lose, stepSide } from '../src/sim/squad.js';
+import { createSide, lose, stepSide } from '../src/sim/squad.js';
 import { flightIn } from './flightkit.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { LINE_END, LOSS_PAY, WIN_PAY, castFor, lineFor } from '../src/sim/campaign.js';
@@ -40,7 +40,7 @@ function logOf(met, play, rng, died) {
   const side = met.length > 1 ? createSide(met.map((_, i) => i)) : null; // a flight's nerve (squad.js)
   for (const [i, p] of met.entries()) {
     let downed = null;
-    if ((!side || holds(side)) && rng.chance(play.downs)) {
+    if (!side?.broken && rng.chance(play.downs)) {
       downed = { how: rng.chance(1 / 3) ? 'brokeUp' : 'burned', by: 'you' };
       if (side) {
         lose(side, i);

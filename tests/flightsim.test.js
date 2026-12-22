@@ -39,6 +39,46 @@ test('one held off with no one else to go for circles you and holds fire', () =>
   const held = rivals(sim).filter((e) => e.mind.doing === 'hold');
   assert.equal(held.length, 2);
   for (const e of held) assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 150);
+  const ids = new Set(held.map((e) => e.id));
+  let fired = 0;
+  step(sim, 6, () => {
+    sim.projectiles.forEachActive((b) => { if (ids.has(b.source) && held.every((e) => e.mind.doing === 'hold')) fired++; });
+  });
+  assert.equal(fired, 0, 'held ones hold their fire');
+});
+
+test('brought with no place named, a flight arrives ahead of you in formation', () => {
+  const { sim } = flightSim({ size: 1, seed: 3 });
+  const a = flightSim({ size: 5, seed: 9 });
+  const fresh = sim.spawnFlight(a.pilots);
+  assert.equal(fresh.length, 5);
+  for (const [i, e] of fresh.entries()) {
+    for (const o of fresh.slice(i + 1)) assert.ok(e.flight.position.distanceTo(o.flight.position) > 10);
+    assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 300);
+  }
+});
+
+test('one of a flight downing your wingman gives its flight nerve back', () => {
+  const { sim, ships } = fight({ size: 5, wing: 2, seed: 11 });
+  const down = (ship, source, owner) => {
+    const events = [];
+    for (let i = 0; i < 20 && ship.alive; i++) { // a bolt can miss one on the move
+      ship.dmg.shield = 0;
+      const from = ship.flight.position.clone().add(new Vector3(0, ship.radius + 3, 0));
+      sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1e6, owner, life: 1, radius: 0.6, source });
+      events.push(...step(sim, DT));
+    }
+    assert.ok(!ship.alive, 'the shots missed');
+    events.push(...step(sim, 0.1)); // the flight hears of it on its next step
+    return events;
+  };
+  const [first, second] = sim.wing;
+  down(ships[1], sim.player.id, 'player'); // nerve 3.5 of 5
+  down(first, ships[2].id, 'enemy'); // 4
+  down(second, ships[2].id, 'enemy'); // 4.5
+  const events = down(ships[3], sim.player.id, 'player'); // 3: without those it would be 2, under half
+  assert.ok(events.some((ev) => ev.type === 'pilotDown'));
+  assert.ok(!events.some((ev) => ev.type === 'flightBreaks'));
 });
 
 test('two pick on your worst-hurt mate, and are marked with them', () => {

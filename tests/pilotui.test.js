@@ -32,10 +32,12 @@ test("a pilot's kit line names their tier and callsign in an elite's place", () 
   assert.equal(kitLine({ ...ship, pilot: undefined }), 'ELITE · PULSE BLASTERS');
 });
 
-test('the markers follow the live pilots flying, at most two, each by callsign, a rival said so', () => {
+test('the markers follow the live pilots flying, at most a whole flight, each by callsign, a rival said so', () => {
   const e = (id, alive, pilot) => ({ id, alive, pilot });
   const sim = { enemies: [e(1, true, { callsign: 'ANVIL', rival: true }), e(2, true, null), e(3, false, { callsign: 'KILN', rival: false }), e(4, true, { callsign: 'VISE', rival: false })] };
   assert.deepEqual(pilotMarks(sim).map((m) => [m.ship.id, m.label]), [[1, 'ANVIL ★'], [4, 'VISE']]);
+  sim.enemies[3].order = { on: 'WREN' };
+  assert.deepEqual(pilotMarks(sim).map((m) => m.label), ['ANVIL ★', 'VISE · ON WREN'], 'one picking on your mate says so');
 });
 
 test("the summary says what the war's pilots did, and why the line moved for them", () => {

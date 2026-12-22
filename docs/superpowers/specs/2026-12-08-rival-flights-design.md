@@ -387,7 +387,10 @@ the war's line 6 and is out 5 to 7 runs.
 - The mate picked on is marked by the pickers' names (`KITE · ON WREN`); radio calls for it are radio PR 4 and 5.
 - A flight of two picks on a mate with one, so the other can stay on you.
 - One held off you with no one else to go for circles you and holds fire; hitting it swaps it in.
-- A flight of one leaves hurt under a quarter too; the temporary break-off of PR 1 stays as a pilot's habit.
+- A flight of one is as PR 1 built it: it breaks off for a while when hurt and comes back, and never pulls out. The
+  squad's rules are for two or more. (Letting one alone jump away would let most flights escape the war's count.)
+- A pilot the Bloom fuses costs their flight no nerve until the fusion is shot down.
+- Hitting one that picks on your mate draws it onto you, and no other takes its place until they choose again.
 - `RIVAL_ON_MATE` halves every rival's fire on every wingman of yours, a flight of one included.
 - The squadron duel's "at most two of a side out" and three-minute rule are the duel's, not a flight's.
 
@@ -413,8 +416,8 @@ consumable; 12 fights a cell, sector 8, fights won of 12 by size 1 to 5):
 
 | Pilot | Alone | With three wingmen |
 |---|---|---|
-| Average | 11, 7, 4, 3, 2 | 12, 10, 11, 9, 6 |
-| Good | 12, 11, 8, 7, 8 | 12, 12, 12, 11, 12 |
+| Average | 11, 7, 4, 3, 2 | 12, 10, 11, 9, 7 |
+| Good | 12, 11, 8, 7, 8 | 12, 12, 12, 11, 11 |
 
 **The war's pace** (`tests/warpace.test.js`, a flight now breaking by nerve): ordinary play 8.99 runs on the mean
 (6 to 10); weak play loses 17 of 30 first wars, 31 of 60 (32 on main; over half needed). Nothing retuned.

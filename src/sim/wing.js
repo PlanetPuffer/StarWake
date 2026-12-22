@@ -438,8 +438,9 @@ const HOLD_RANGE = 420, HOLD_AHEAD = 0.6;
 const UP = new Vector3(0, 1, 0);
 
 /**
- * Where rival `w` with no foe flies, into `out`: held off you (see squad.js), round you at HOLD_RANGE; breaking off, BREAK_OFF straight out from its quarry (ai.js quarry);
- * else to it (where you were last seen, or the start with you down), as any enemy does.
+ * Where rival `w` with no foe flies, into `out`: held off you (see squad.js), round you at HOLD_RANGE; breaking off,
+ * BREAK_OFF straight out from its quarry (ai.js quarry); else to it (where you were last seen, or the start with you
+ * down), as any enemy does.
  */
 function rivalPoint(w, sim, out) {
   const t = quarry(w, sim).position;
