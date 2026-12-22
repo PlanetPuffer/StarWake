@@ -694,18 +694,18 @@ are there from the start.
 Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened, sealing, sealed, cooled).
 
 - [ ] Fight a carrier with your own ship (Tab+9 brings one): does it feel like a boss now, and is it over in half a
-      minute to a minute? Does the hull hardening read as the boss bracing (its seams glowing hot, dull sparks, HARDENED), and never
+      minute to a minute? Does the hull hardening read as the boss bracing (its seams glowing hot, HARDENED), and never
       as your gun being broken?
 - [ ] Take it to 60%: the bar stops at the mark and turns blue, SEALED counts 5 down, the hull flares white. Is it plain
       that you should turn on its parts or get into place, and does 5 s feel right?
-- [ ] With the sound on: the knock of a hit on a hardened hull against a plain hit's crunch, and the slam and low note as
+- [ ] With the sound on: the knock of a hit on a sealed hull against a plain hit's crunch, and the slam and low note as
       it seals.
 - [ ] A creature (leviathan or ovarch): its hide paling reads as the same thing. The ringfort, the maelstrom and the
       prism in motion: their seams glow without shimmering as they turn.
 - [ ] Break a vent or a bay while it is SEALED: panels tear off and the bar drops as the seal ends.
 - [ ] Encounters, Bosses, any boss: the Hull line reads well under Weaknesses.
-- [ ] With a fully upgraded ship a boss's hull is HARDENED for most of the fight, and its hits then all look dull, a
-      strong weapon's too. Is that right, or should a strong or weak hit still show through it?
+- [ ] With a fully upgraded ship a boss's hull is HARDENED for most of the fight: a strong and a weak weapon still look
+      and sound like it, and with a strong one's bright sparks the glowing seams still show.
 
 ## The brake, and the debug keys on Tab (shift-brake)
 
@@ -730,13 +730,10 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
       to be stately, or too far to be grand?
 - [ ] The flak ring: does it appear in time to turn off it, and is a ring round you too thick or in the way of the
       fight? With the sound on, the falling whistle comes with it and is not tiresome at a shell every 1.5 s.
-- [ ] Sit still and let the flak land for a minute, then dodge it for a minute. A shell does 10 (the spec guessed 30, which killed
-      a stock ship in 17 s). Is it worth dodging?
+- [ ] Sit still and let the flak land for a minute, then dodge it for a minute. Is the difference plain?
 - [ ] Fly in along its flank: the flares come off the side you are on, chase you a little and give up. Fire a missile at it: the flares meet it.
 - [ ] Shoot both bays: LAST STAND, the hatches underneath open, an elite dart leads the reserve out, and the
       carrier draws off. Is it a finish, or does it drag?
-- [ ] In the last stand, shoot only the plain darts: every launch brings another elite, so they gather (five in a minute).
-      Is that right, or should a new one wait until the last is down?
 - [ ] Park in front of its bow: it goes round you.
 - [ ] Encounters, Bosses, Carrier: the page and its tip fit and read well.
 

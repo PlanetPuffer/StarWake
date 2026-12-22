@@ -145,7 +145,8 @@ minutes. What must be limited is the burst. So, on all eight and **with no hull 
    four. Opening the armour (40% of the damage while one stands, unchanged) is still the quicker way: by a median of 6
    to 15 s, 35 on the ringfort; on the leviathan it is even.
 
-**What the player sees** *(Ruling)*: hits on a hardened hull spark dull and its seams glow (a creature's hide blanches);
+**What the player sees** *(Ruling)*: a hardened hull's seams glow (a creature's hide blanches), and strong and weak hits on it look and sound as on any
+other ship *(Owner, 2026-12-22)*; on a sealed one they spark dull;
 the boss bar's `ARMORED` tag gains `HARDENED` and `SEALED`, with its seconds; the seal has a flash and a tone;
 Encounters says it in a line. It must never read as a bug.
 
@@ -243,6 +244,12 @@ The recommendation in each question below, and one change:
 - On the length for a new ship: "Yes I like the time for brand new ship". Bosses fly better, pay no more, and a bad
   matchup means a longer fight.
 
+On the carrier's build (#275), 2026-12-22:
+
+- **Strong and weak hits show on a hardened boss as on any other ship**, and go dull only while it is sealed.
+- **The carrier's flak leads you**, **a shell does 10**, and **every launch of its last stand brings another elite**: kept
+  as built (the offence spec's Built section has why).
+
 ## The questions, as asked
 
 *Decided: 30 to 60 s for a fully upgraded ship, by loadout.*
@@ -315,14 +322,14 @@ All 128 fully upgraded fights but the leviathan's extremes are inside 30 to 60 s
 - **A boss staged into a phase** (the title show, the Encounters preview) is not sealed there.
 - **What you see**: the hull material's own seams, lit through one uniform every rimmed hull shares (no new program;
   the GPU's frame is unchanged). At first they could not be seen at a fight's range, so the seams are read two mip levels
-  sharper and a faint flush lies over the panels. The bar turns blue while sealed. A hit's effect is `hard`, in place of its matchup's.
+  sharper and a faint flush lies over the panels. The bar turns blue while sealed. A hit's effect is `sealed` while it is, in place of its matchup's.
 - **The model's `bossTime`** hardens and seals, averaged over a sector's bosses: 55 to 61 s for a maxed pulse, 71 to 92 for
   a stock one. A capital raid's parts are plain work, as before. **No band moved.** `BOSSLESS_OVER`: a boss-less sector's clear is at most 0.27
   of its boss version's (its limit is 1.1).
 - **The ringfort's phase 3 is announced as SOWING MINES**: CORE BREACHED would now come as its core seals.
 - **`HARDENED` shows for much of a well-armed fight**: about 70% of a fully upgraded pulse's on the sector 1 carrier,
-  sealed for a further 23%. A hit's strong or weak look and sound give way to the dull one all that while, so the
-  matchup is told mostly on the parts and in Encounters. The owner's to judge in play.
+  sealed for a further 23%. So a hit keeps its strong or weak look and sound on a hardened hull, and is dull only on a
+  sealed one *(Owner, 2026-12-22; at first it was dull on both)*.
 
 ## Built: PR 2, the carrier's course (`carrier-course`)
 

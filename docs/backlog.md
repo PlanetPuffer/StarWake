@@ -1737,8 +1737,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Bosses that last (boss-staying, PR #269)
 
-- **A hit's strong or weak look is lost while a hull is hardened**, about 70% of a well-armed fight: `hard` replaces the
-  matchup's effect (`src/sim/world.js` `hurt`). If the owner misses it in play, send both and draw a dulled strong or weak hit.
 - **The suite does not hold a half-upgraded ship's times** (108 s on a sector 12 ringfort, 39 to 67 s elsewhere) nor a stock
   ship's at sector 12 (287 s on a leviathan). The tool prints both.
 - **The hits of one step that come after the one that takes a prism to 30% still land**: it shatters as the step ends.

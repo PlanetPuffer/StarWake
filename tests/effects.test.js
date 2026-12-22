@@ -78,10 +78,10 @@ test('a strong hit throws more and bigger sparks than a plain one, and a weak hi
     const strong = count((fx, p) => hit(fx, p, 'strong')), plain = count((fx, p) => hit(fx, p, null)), weak = count((fx, p) => hit(fx, p, 'weak'));
     assert.ok(strong > plain && plain > weak, `${name}: strong ${strong}, plain ${plain}, weak ${weak}`);
   }
-  const hard = createEffects(new Group());
-  hard.hullHit(new Vector3(), 'hard');
-  assert.ok(hard.liveParticles > 0 && hard.liveParticles < count((fx, p) => fx.hullHit(p, null)), "a boss's hardened hull: fewer than a plain one…");
-  assert.equal(hard.liveSmoke, 0, '…and no smoke: nothing gave');
+  const sealed = createEffects(new Group());
+  sealed.hullHit(new Vector3(), 'sealed');
+  assert.ok(sealed.liveParticles > 0 && sealed.liveParticles < count((fx, p) => fx.hullHit(p, null)), "a boss's sealed hull: fewer than a plain one…");
+  assert.equal(sealed.liveSmoke, 0, '…and no smoke: nothing gave');
 });
 
 test('one explosion stays in budget; a bigger one is bigger and smokes', () => {

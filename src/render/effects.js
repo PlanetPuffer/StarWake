@@ -119,7 +119,7 @@ const DUSTS = [DUST];
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
 const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
-const GLANCING = [new THREE.Color(0.85, 0.5, 0.2), new THREE.Color(0.5, 0.36, 0.24)]; // the dull sparks of a hit on a boss's hardened hull
+const GLANCING = [new THREE.Color(0.85, 0.5, 0.2), new THREE.Color(0.5, 0.36, 0.24)]; // the dull sparks of a hit on a boss's sealed hull
 const SHIELD_SPARKS = [SHIELD_SPARK];
 const REPAIR_SPARKS = [new THREE.Color(0.4, 2.0, 0.6), new THREE.Color(0.8, 1.8, 0.9)]; // an ace's repair at work
 const WARP_SPARKS = [new THREE.Color(ALLY_COLOR).multiplyScalar(2.2), new THREE.Color(0.9, 1.4, 2.2)]; // a wingman's warp
@@ -557,11 +557,11 @@ export function createEffects(scene) {
     },
     /**
      * A shot striking a hull: a white flash, orange sparks and a puff of dark smoke (strong or weak as `sparks`; on a
-     * boss's hardened or sealed one, `hard`, no flash and no smoke, only a few dull sparks skidding wide).
+     * boss's `sealed` one, no flash and no smoke, only a few dull sparks skidding wide).
      */
     hullHit(p, effect = null) {
       if (effect === 'weak') return dud(p);
-      if (effect === 'hard') return burst(light, p, 6, 48, GLANCING, 0.5, 0.22, 3);
+      if (effect === 'sealed') return burst(light, p, 6, 48, GLANCING, 0.5, 0.22, 3);
       const strong = effect === 'strong';
       light.spawn(p, 0, 0, 0, FLASH, strong ? 6 : 3, strong ? 0.12 : 0.08, 0);
       burst(light, p, strong ? 24 : 12, strong ? 44 : 32, strong ? STRONG : HOT, strong ? 1.1 : 0.8, 0.4, 2.5);

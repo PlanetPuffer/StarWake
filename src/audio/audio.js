@@ -320,7 +320,7 @@ function buildSound(ctx, every) {
     /**
      * Shields ring like glass (high inharmonic sines and a sparkle); the hull crunches. `effect` is the hit's matchup
      * (see sim/matchups.js): a strong hit rings out with a sharp bright crack on top; a weak one is a dull muffled tap. A hit on a boss's
-     * hardened or sealed hull (`hard`) clanks off it: a short dull knock on plate, with none of the crunch.
+     * `sealed` hull clanks off it: a short dull knock on plate, with none of the crunch.
      */
     hit(shield, gain = 1, effect = null) {
       if (gain < 0.02) return;
@@ -334,7 +334,7 @@ function buildSound(ctx, every) {
         burst(t, 0.06, 0.06 * gain, 'lowpass', 600, 200);
         return;
       }
-      if (effect === 'hard') {
+      if (effect === 'sealed') {
         tone('triangle', 310, 285, t, 0.07, 0.05 * gain);
         tone('sine', 740, 700, t, 0.05, 0.02 * gain);
         return;

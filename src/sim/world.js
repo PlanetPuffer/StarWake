@@ -4492,8 +4492,8 @@ export function createSim({
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
     const first = ship.dmg.shield > 0 ? typed.shield : ship.dmg.flesh > 0 ? typed.flesh : typed.hull; // the layer the hit lands on first, read by its matchup (the edge is no matchup)
-    const { staying } = ship.dmg, held = staying && ship.dmg.shield <= 0 && (staying.hard || staying.seal > 0); // a boss's hull, hardened or sealed
-    const effect = held ? 'hard' : effectOf(first * shelled);
+    const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
+    const effect = sealed ? 'sealed' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached

@@ -202,7 +202,7 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 | Branch | What | Note |
 |---|---|---|
 | `run-over-screen` (#268) | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
-| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it; waits for the owner's answers below |
+| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it; merges after the wing (#279) |
 | `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
 | `engine-flames` (#274) | Flames tied to speed and ship size (brake spec, build 2) | built, awaiting the owner's merge; the carrier's course can sit on its rule |
 | `squad-wing` | The wing (squadron duel PR 1) | stops and asks if the squadron bands cannot hold |
@@ -236,10 +236,7 @@ bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that bui
 
 **Open with the owner**: should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under
 the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%);
-should strong and weak hits still show on a hardened boss, going dull only while it is sealed (recommended: a fully
-upgraded ship sees dull hits for about 93% of a sector 1 carrier fight in #269); is the mauve convoy paint too colourful;
-the carrier (#275): should its flak lead you, is 10 a shell worth dodging, and should each launch of its last stand bring
-another elite.
+is the mauve convoy paint too colourful.
 
 ### Handover, 2026-12-11
 
@@ -321,10 +318,9 @@ focus (the owner may reorder them):
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.
   Its PR 1 (staying power, all eight; #269), the carrier's course and boss offence PR 1 are **built**, and land as one
-  merge, PR #275. For the owner, two readings of the flak: it
-  is aimed where you are heading, so it hits a pilot who flies straight on and misses one who turns off the ring, where the
-  spec said one who keeps moving takes none (unled, it never hit a moving pilot at all); and a shell does 10, where the spec
-  guessed 30 (at 30 a stock pilot who never dodges dies in about 17 s).
+  merge, PR #275. The owner's answers (2026-12-22): the flak keeps leading you, a shell keeps doing 10, every launch of
+  the last stand keeps bringing an elite, and strong and weak hits show on a hardened boss as on any other ship, dull only
+  while it is sealed.
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,

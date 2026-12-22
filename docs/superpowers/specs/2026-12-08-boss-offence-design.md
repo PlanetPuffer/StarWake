@@ -224,16 +224,17 @@ course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `t
 - **Hull flak**: four guns at the hull's corners, two over the stern and two under the bow, so one always bears. A shell every 2.5, 2 and 1.5 s by
   phase, blast 22, its ring 0.8 s before it. It reaches 650 from the hull, not 600: its last stand holds 594 to 634 off,
   and at 600 its own guns fell silent for up to 45 s there.
-- *(Departure)* **The shell is aimed where you will be if you fly on**, not where you are. §1 asks for two things that
+- *(Departure, kept by the owner, 2026-12-22)* **The shell is aimed where you will be if you fly on**, not where you are. §1 asks for two things that
   cannot both hold: that a pilot who keeps moving across the line takes none, and that it fires as the ringfort's core flak does (which leads) with §6's
   strafer losing at least 60 a minute to a carrier with every part down. Unled, that strafer lost none, and the ring
   came up behind the pilot, where it tells nothing. A pilot who turns off the ring takes none.
-- *(Departure)* **Each shell does 10, not about 30.** At 30 a stock pilot who never dodges lost 620 to 1,070 hull a minute and
-  died in about 17 s. The owner's to set: `HULL_FLAK.damage` in `ai.js`.
+- *(Departure, kept by the owner, 2026-12-22)* **Each shell does 10, not about 30.** At 30 a stock pilot who never dodges lost 620 to 1,070 hull a minute and
+  died in about 17 s.
 - **Side flares**: four from the flank you are on, every 8, 8 and 5 s, only once something is within 250 of the hull;
   15 each, 3 s of life, leashed to 250. They meet missiles homing on the carrier first. Your bolts shoot them down.
 - **The last stand**: at once as its second bay falls, then every 6 s on the straight while fewer than its fighters'
-  limit fly, a flight from four belly hatches, the first an elite dart with a kit. Its course opens to 600. Flak and flares
+  limit fly, a flight from four belly hatches, the first an elite dart with a kit (every launch,
+  so they gather if you shoot only the plain darts: kept by the owner, 2026-12-22). Its course opens to 600. Flak and flares
   go at phase 3's pace whatever its hull. **Each of the six places in a launch pays and drops once**, however many launches fill it, so a
   last stand held open is not worth farming (paid each time, it was about 380 credits a minute).
 - **Measured**, sector 1, a stock Wayfarer, hull a minute: the strafer 204, 262 and 358 by phase and 342 in the last

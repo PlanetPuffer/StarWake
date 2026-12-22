@@ -110,22 +110,25 @@ test("all a boss's guards together tear 12% of its hull off it, none of it past 
   assert.equal(boss.phase, 2);
 });
 
-test('a hit on a hardened or sealed hull says so; one on a soft hull, its shield or a part reads as it did', () => {
+test('a strong or weak hit reads as one on a soft hull and a hardened one alike, and dull only on a sealed one', () => {
   const { sim, boss, hit, guards } = stage('carrier');
   const on = (events, ship) => ofType(events, 'hit').filter((e) => e.targetId === ship.id).map((e) => e.effect);
-  assert.deepEqual(on(hit(boss, 1, 'explosive'), boss), ['strong']);
+  const kinds = { explosive: 'strong', energy: null, acid: 'weak' };
+  const read = (hull, said) => { for (const kind of Object.keys(kinds)) assert.deepEqual(on(hit(boss, 1, kind), boss), [said(kind)], `${kind} on a ${hull} hull`); };
+  read('soft', (kind) => kinds[kind]);
   hit(boss, 1000);
   assert.equal(boss.dmg.staying.hard, true);
-  assert.deepEqual(on(hit(boss, 1, 'explosive'), boss), ['hard']);
+  read('hardened', (kind) => kinds[kind]);
+  assert.equal(boss.dmg.staying.hard, true);
+  boss.dmg.hull = 0.6 * boss.dmg.hullMax + 0.01;
+  hit(boss, 1000);
+  assert.ok(boss.dmg.staying.seal > 0);
+  read('sealed', () => 'sealed');
   boss.dmg.shield = 100;
   sim.ordnance.spawn({ kind: 'flak', pos: boss.flight.position.clone(), vel: new Vector3(0, 0, -1), damage: 1, blast: 0.5, fuse: 0, life: 0.001, owner: 'player' });
   assert.deepEqual(on(run(sim, DT, () => controls(sim)), boss), [null], 'on its shield');
   guards[0].dmg.shield = 0;
   assert.equal(on(hit(guards[0], 1, 'explosive'), guards[0]).at(-1), 'strong', 'on a part');
-  boss.dmg.hull = 0.6 * boss.dmg.hullMax + 0.01;
-  hit(boss, 1000);
-  boss.dmg.staying.hard = false;
-  assert.deepEqual(on(hit(boss, 1), boss), ['hard'], 'sealed');
 });
 
 test("a prism's last seal is its shattering: it breaks at once, and its shards are soft", () => {
