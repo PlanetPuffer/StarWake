@@ -724,3 +724,18 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
 - [ ] Tab as the debug layer under your hand: Tab+X, Tab+9, Tab+1 (little finger on Tab). Letting go of Tab before the
       letter fires no ability or module.
 - [ ] On Windows: both Shift keys pressed and let go one at a time leave no brake stuck on.
+
+## The carrier, whole (carrier-course)
+
+- [ ] Tab+9 brings a carrier (sector 1 is a good place). Fly beside it: does it read as a great ship going somewhere,
+      its plume long on a straight and short in the turn? At 400 off it is small on the screen: is that far enough away
+      to be stately, or too far to be grand?
+- [ ] The flak ring: does it appear in time to turn off it, and is a ring round you too thick or in the way of the
+      fight? With the sound on, the falling whistle comes with it and is not tiresome at a shell every 1.5 s.
+- [ ] Sit still and let the flak land for a minute, then dodge it for a minute. A shell does 10 (the spec guessed 30, which killed
+      a stock ship in 17 s). Is it worth dodging?
+- [ ] Fly in along its flank: the flares come off the side you are on, chase you a little and give up. Fire a missile at it: the flares meet it.
+- [ ] Shoot both bays: LAST STAND, the hatches underneath open, an elite dart leads the reserve out, and the
+      carrier draws off. Is it a finish, or does it drag?
+- [ ] Park in front of its bow: it goes round you.
+- [ ] Encounters, Bosses, Carrier: the page and its tip fit and read well.

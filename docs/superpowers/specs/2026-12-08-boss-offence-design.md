@@ -215,3 +215,26 @@ the perf tests, the fight tests, a "Built" section here.
 - **The fight bands** (§6) are new floors for these four bosses; they are yours to set.
 - **The Needle gun** is not changed: its edge on the carrier is the kinetic bonus against armour, which every kinetic
   gun has.
+
+## Built: PR 1, the carrier (`carrier-course`)
+
+§1 as amended by the boss presence spec: no ram, and its movement is that spec's course (its Built section has the
+course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `tests/carrierfight.test.js` §6's bands.
+
+- **Hull flak**: four guns at the hull's corners, two over the stern and two under the bow, so one always bears. A shell every 2.5, 2 and 1.5 s by
+  phase, out to 600, blast 22, its ring 0.8 s before it.
+- *(Departure)* **The shell is aimed where you will be if you fly on**, not where you are. §1 asks for two things that
+  cannot both hold: that a pilot who keeps moving across the line takes none, and that it fires as the ringfort's core flak does (which leads) with §6's
+  strafer losing at least 60 a minute to a carrier with every part down. Unled, that strafer lost none, and the ring
+  came up behind the pilot, where it tells nothing. A pilot who turns off the ring takes none.
+- *(Departure)* **Each shell does 10, not about 30.** At 30 a stock pilot who never dodges lost 620 to 1,070 hull a minute and
+  died in about 17 s. The owner's to set: `HULL_FLAK.damage` in `ai.js`.
+- **Side flares**: four from the flank you are on, every 8, 8 and 5 s, only once something is within 250 of the hull;
+  15 each, 3 s of life, leashed to 250. They meet missiles homing on the carrier first. Your bolts shoot them down.
+- **The last stand**: at once as its second bay falls, then every 6 s on the straight while fewer than its fighters'
+  limit fly, a flight from four belly hatches, the first an elite dart with a kit. Its course opens to 600. Flak and flares
+  go at phase 3's pace whatever its hull. **Only the first elite pays or drops**, so a last stand held open earns nothing.
+- **Measured**, sector 1, a stock Wayfarer, hull a minute: the strafer 212, 255 and 364 by phase and 353 in the last
+  stand (floors 150 averaged, 60 in each); the ace 0, 0, 0 and 4 (limit 15). Over a stock ship's whole fight, 65 s: the strafer
+  293 of its 100, the ace 0. The strafer flies far enough off that no flare struck him; the flares' own tests are in
+  `carrierweapons`.

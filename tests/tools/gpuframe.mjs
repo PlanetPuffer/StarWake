@@ -74,6 +74,17 @@ const SCENES = {
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);
     sw.advance(0.25);
   }`),
+  flak: SPACE('belt', 1, `{ // a carrier 300 off in its last stand, a flak ring just drawn round you
+    const s = sw.sim, at = s.player.flight.position.clone(), out = at.clone().set(0, 40, -300).add(at);
+    const boss = s.spawnBoss(out, 'carrier');
+    for (const p of boss.parts) if (p.role === 'hangar') p.alive = false;
+    for (let t = 0, was = 0; t < 20; t += 0.1) {
+      if (boss.ai.flak > was && t > 6) break;
+      was = boss.ai.flak;
+      sw.advance(0.1);
+    }
+    sw.advance(0.2);
+  }`),
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,

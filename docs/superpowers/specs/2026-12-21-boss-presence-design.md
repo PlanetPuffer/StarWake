@@ -323,3 +323,28 @@ All 128 fully upgraded fights but the leviathan's extremes are inside 30 to 60 s
 - **`HARDENED` shows for much of a well-armed fight**: about 70% of a fully upgraded pulse's on the sector 1 carrier,
   sealed for a further 23%. A hit's strong or weak look and sound give way to the dull one all that while, so the
   matchup is told mostly on the parts and in Encounters. The owner's to judge in play.
+
+## Built: PR 2, the carrier's course (`carrier-course`)
+
+With the carrier's own weapons (the offence spec's PR 1, its Built section there). §2 as proposed, for the carrier alone;
+the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of its own numbers and its steadying.
+
+- **The course** (`course.js`, `ROLE_STATS.carrier.course`): legs ending 470 from you and 80° further round, 40 along
+  them and 20 in the turn, top speed 44, turn rate 0.2, `alignRate` 0.4. A leg is left for a new one when you have moved
+  450, come into its way, or its phase changes. Before it takes a leg it flies it out in its head, turn and lag and all,
+  and takes the first with room of bodies, the arena's edge and you.
+- **Its legs lie level**, climbing or diving at most 15° to your height. The first build laid each round the great circle it was on, so
+  one that arrived from above dived past you nose down for the whole fight; it looked nothing like a great ship.
+- **It goes round you the way that passes you.** A pilot who circled the same way as it was going kept it nose or stern
+  on, side-on as little as 34% of the time; now 73% at the least.
+- **Measured**, 90 s in open space: a still pilot is gone round 239° a minute, side-on 94%, average speed 32, every leg 20 to
+  40. A pilot circling at cruise sees its side 73% of the time one way round and 97% the other. The prototype averaged
+  36 and 331° a minute; its legs were cut shorter. 15 real sectors (five environments, three seeds): never in a body or
+  past the edge.
+- **It never rams**: parked 200 ahead of its bow, it came no nearer than 34; 300 ahead, 120.
+- **During a seal** it does not stop: a new phase starts a new leg and launches along it. §4's "it stops" is
+  the hull's, not the ship's.
+- **Kill times** (`bossfights.mjs`), sector 1: 34 to 45 s over the eight fully upgraded loadouts, half-upgraded 43,
+  stock 63 (limit 90). Sector 12: 40 to 49, half 51, stock 97. **The hull is untrimmed at 1,380.**
+- The leviathan's top speed is 55, not the 70 of §1's table.
+- At arm's length it is small on the screen: about 100 of 1,280 pixels long at 390 off, crossing its own length in 4 s.

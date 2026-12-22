@@ -35,7 +35,7 @@ when the way of working changes (edit it in a PR like any other file).
   seconds each boss lasts against a scripted pilot with eight fully upgraded loadouts, a half-upgraded one and the stock
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it. The limits: `tests/bosstime.test.js`.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, route, planet, planet-down, planet-waves,
+  screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down, planet-waves,
   surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
   ace) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's); `-- --list` names the scenarios,

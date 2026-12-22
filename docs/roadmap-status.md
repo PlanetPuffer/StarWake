@@ -203,7 +203,8 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 | `reaver-size` | The Reaver bigger | final checks |
 | `bounty-ace` (#255) | The ace's skill and dodge | sent back to ease sectors 2 to 6 for a lightly upgraded ship; check that table |
 | `run-over-screen` | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
-| `boss-staying` | Bosses harden and seal (boss presence PR 1) | merge together with PR 2, the carrier's course, not before |
+| `boss-staying` (#269) | Bosses harden and seal (boss presence PR 1) | merge together with `carrier-course`, not before |
+| `carrier-course` | The carrier whole: its course, its own weapons, its last stand (boss presence PR 2 with boss offence PR 1) | stacked on #269; merge right after it |
 | `lit-targets` | Ground targets lit, muted paints | |
 | `shift-brake` | Shift slows down, debug keys on Tab | |
 | `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot |
@@ -218,7 +219,7 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
 2. Messages in flight (run-over spec, build 2), then the radio's PR 1 (it speaks through it).
-3. Boss presence PR 2: the carrier's course with boss offence PR 1; merge with PR 1.
+3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
 5. The wing (squadron duel PR 1), then rival flights PR 2 as amended, then the duel.
 6. Engine flames (brake spec, build 2); living capitals PR 1 and on.
@@ -253,8 +254,8 @@ the smallest required target); are fewer wings on escorts and intercepts fine (2
   3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
   4. The main batteries firing the broadsides (below; full).
   5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
-  6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5. Waits for the boss presence spec (below), which
-     sets the order.
+  6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
+     built (`carrier-course`).
   7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
   Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
@@ -310,15 +311,16 @@ focus (the owner may reorder them):
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
   growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
-  the carrier does not ram.) **Its PR 1, the carrier, waits for the boss presence spec
-  below**, which amends it.
+  the carrier does not ram.) **Its PR 1, the carrier, is built** (`carrier-course`, with the
+  boss presence spec's course, below).
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.
   Its PR 1 (staying power, all eight) is **built in PR #269**, open; it merges together with the carrier's course and
-  boss offence PR 1, one build, which comes next.
+  boss offence PR 1, one build, **built in `carrier-course`**. For the owner: a flak shell does 10, where the spec guessed
+  30 (at 30 a stock pilot who never dodges dies in about 17 s).
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,

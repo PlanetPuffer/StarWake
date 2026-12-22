@@ -169,7 +169,7 @@ export function createOrdnanceView(scene, effects, max) {
     return { group, core, glow, life: 0, width: 1, over: 0 };
   });
 
-  const ringGeo = new THREE.TorusGeometry(1, 0.03, 6, 64);
+  const ringGeo = new THREE.TorusGeometry(1, 0.03, 6, 128); // round even as a flak ring stands about you
   const rings = Array.from({ length: MAX_RINGS }, () => {
     const mesh = new THREE.Mesh(ringGeo, additive(BURST_RING, 1));
     mesh.name = 'ring';
