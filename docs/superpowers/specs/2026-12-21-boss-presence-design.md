@@ -79,7 +79,9 @@ of this outruns you. For the carrier and the dreadnought `circle` is replaced by
   both bosses' `range` in all three phases (445, 445, 325 and 510, 510, 390 today).
 - **The surge**: it opens its engines onto a leg, to about 40 (the carrier) or 30 (the dreadnought), and eases to about
   20 for the turn. Their top speeds rise from 16 and 14 to 44 and 40, used in full only to catch up with you. The engine
-  glow follows the throttle already (`setEngines`); it hardly changes because the throttle hardly does.
+  glow follows the throttle already (`setEngines`); it hardly changes because the throttle hardly does. Once the brake and
+  flames spec (`2026-12-21-brake-and-flames-design.md`) lands, flames show real speed against a ship's own top speed and
+  lengthen as it gains, so a surge shows by itself; the builder keeps the surge near the top speed for that.
 - **The swing**: they turn no faster than they can today (0.2 and 0.18 rad/s where they have 0.22 and 0.2), but the
   carrier at last uses it (5.6° a second on average against 2.7°), banking, the hull's path following its nose late (`alignRate` 0.6 to
   0.4 and 0.35), so the stern swings wide. That lag is the weight.
