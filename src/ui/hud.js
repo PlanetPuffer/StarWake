@@ -53,6 +53,7 @@ import { nextPart } from '../sim/battlenext.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
+import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
 
 /**
@@ -64,7 +65,7 @@ export function dangerous(e) {
   const { mode } = e.ai;
   return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
-    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
+    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai))) || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
 }
 
@@ -563,17 +564,20 @@ function textNode(cls, line) {
 /** A gauge's number: a part left rounds up, so a sliver of hull still shows, but floating-point noise over a whole one does not. */
 export const gaugeText = (v) => String(Math.ceil(v - 1e-9));
 
+/** A gauge; returns what sets it to `v` of `max`. While `acid` clings to you its tag stands over its name (the shield's: it is not refilling). */
 function gauge(parent, label, cls) {
   const row = el('div', `gauge ${cls}`, parent);
   el('span', 'gauge-label', row, label);
   const track = el('div', 'gauge-track', row);
   const fill = el('div', 'gauge-fill', track);
   const value = el('span', 'gauge-value', row, '100');
-  return (v, max) => {
+  el('span', 'gauge-acid', row, 'ACID');
+  return (v, max, acid = false) => {
     const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
     fill.style.transform = `scaleX(${t})`;
     setText(value, gaugeText(v));
     row.classList.toggle('low', t < 0.25);
+    row.classList.toggle('acid', acid);
   };
 }
 
@@ -1054,14 +1058,14 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, whether heavy fire has hardened
- * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), the hull shares where its phases
+ * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
  */
 export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
-    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, marks: [], fuse: null };
+    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, marks: [], fuse: null };
   }
   if (!b?.alive) return null;
   const d = b.dmg;
@@ -1072,15 +1076,16 @@ export function bossBar(sim) {
     armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
     hardened: d.staying.hard && !b.split, // its shards, which never do, are all there is to hit
     sealed: d.staying.seal,
+    frenzied: b.role === 'leviathan' && b.ai.frenzied,
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }
 
-/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
+/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, FRENZIED (a leviathan with no nodes left), and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
 export function bossTags(bar) {
   const braced = bar.sealed > 0 ? `SEALED ${Math.ceil(bar.sealed)}` : bar.hardened ? 'HARDENED' : '';
-  return [bar.armored ? 'ARMORED' : '', braced].filter(Boolean).join(' · ');
+  return [bar.armored ? 'ARMORED' : '', bar.frenzied ? 'FRENZIED' : '', braced].filter(Boolean).join(' · ');
 }
 
 /**
@@ -1883,7 +1888,7 @@ export function createHud(root) {
       const width = window.innerWidth, height = window.innerHeight;
       setAttr(overlay, 'viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
-      shield(p.dmg.shield, p.dmg.shieldMax);
+      shield(p.dmg.shield, p.dmg.shieldMax, p.acid > 0);
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
       setText(sector, runLabel(sim));

@@ -970,6 +970,18 @@ In a capital raid (Tab+Z), against a boss (its Tab key) and over a city (L to a 
 - [ ] A fighter passing in front of a shielded turret: does your lock stay on the fighter?
 - [ ] A ship flying behind a hull or a hill: is losing it after most of a second right, or annoying?
 
+## The leviathan and clinging acid (leviathan-offence)
+
+Tab+- brings a leviathan.
+
+- [ ] The lunge: when it stops and goes dark but for its jaws, do you see it in time, and know which way to turn?
+- [ ] The rising growl: heard over the fight, and not annoying by the tenth time?
+- [ ] Does the strike feel like a proper boss's heavy hit?
+- [ ] ACID on the shield gauge and the green fumes on your ship: is it plain why your shield is not coming back?
+- [ ] The globs: is it worth shooting them far off, and are the clouds they leave fair?
+- [ ] In its frenzy (all four nodes gone) it lunges twice: exciting, or too much?
+- [ ] Do not dodge for a while: a stock ship lasts about 15 to 25 seconds. Right for this boss?
+
 ## The capital raid's look (raid-look)
 
 In a raid (Tab+Z), and J to open its finisher.

@@ -213,7 +213,7 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `war-fleet` | Fleet war build 2, the fleet: 60 a side in groups with jobs, `RESERVES OUT`, your guns at half on a battle's capital parts | in `world.js`, `battle.js`, `ai.js`; the win-rate bands are build 4's |
-| `leviathan-offence` | Boss offence PR 2 (boss presence step 4): the leviathan's attacks and clinging acid | in `boss.js`, `ai.js` |
+| `leviathan-offence` | Boss offence PR 2 (boss presence step 4): the leviathan's lunge, spit, frenzy and clinging acid | built, its PR awaiting the owner |
 | `raid-look` | Capital raid PR 5, the look: shut, open and dead sections told apart; the ring run's glare | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
@@ -271,6 +271,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   session thinks so); is the ring run too bright to follow close to (`raid-look` is on it). Broken rings stay broken on a miss.
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
   and 809 before): right? Its path is still near a circle.
+- *The leviathan (`leviathan-offence`)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55
+  and 131 before), one who sits still about 1,050: right? One who dodges loses none.
 - *The squadron duel (#299)*: scripted wins 75 / 45 / 25% (strong, average, weak; targets 70 / 50 to 55 / 30), but a strong
   pilot wins 94% of rookie duels and 55% of veteran ones; are rivals at 2.2 times the hull and shield spongy; the nine
   break-off lines, shown to the owner on 2026-12-22 and merged unless they cut any.
