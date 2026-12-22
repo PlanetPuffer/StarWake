@@ -448,15 +448,16 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## The ground radar readable (ground-guards-scale)
 
-- [ ] Start a run, `I`, `N` to sector 9, `L` to a surface and `L` again to cycle: a site's radar dish stands about 1.3×
-  its old size with a slow amber beacon on its top, and the HUD marks it `RADAR <distance>` (an amber diamond like a
-  target's, an edge arrow out of view). Its flak guns, batteries, mortars, beam towers and point defence stand about
-  1.3× too, still clearly smaller than the site's red-beaconed targets. `npm run shot -- radar --sector 12 --seed 1`
-  takes the stills.
-- [ ] In a city (sector 9 or later) the district guards stand 1.6×, a district's radar with its beacon and marker; the
-  guards stay clear of the stands, the generators and the buildings.
+- [ ] Start a run, `I`, `N` to sector 9, `L` to a surface and `L` again to cycle: a site's radar dish stands a little
+  bigger (1.15×) with a slow amber beacon on its top, and the HUD marks it `RADAR <distance>` (an amber diamond like a
+  target's, an edge arrow out of view). Its flak guns, batteries, mortars, beam towers and point defence grow as much,
+  and every one stays smaller than the site's red-beaconed targets. Say whether the radar now reads, or should grow
+  more (it can only grow past 1.15 by standing bigger than the smallest flak gun or battery targets).
+  `npm run shot -- radar --sector 12 --seed 1` takes the stills.
+- [ ] In a city (sector 9 or later) the district guards stand 1.45×, a district's radar with its beacon and marker;
+  the guards stay clear of the stands, the generators and the buildings.
 - [ ] The amber beacon reads apart from the targets' red over the desert and lava, and the radar markers do not crowd
-  the HUD when several radars stand (a city can stand up to six).
+  the HUD when several radars stand (a city has stood up to six).
 
 ## Ground sites PR 2 (shields you can trace, breakable shields)
 

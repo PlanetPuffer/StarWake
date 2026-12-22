@@ -522,21 +522,24 @@ treatment, §1, given to the radar). What was built, and every ruling:
 
 - **Guards grown.** A surface's guards as its plan stands them (a site's, a district's and a district generator's
   guard: flak guns or an alien world's spitters, batteries, radars, mine mortars, beam towers, point defence) stand
-  `GUARD_GROW` times their role's size (`gen/sites.js`): **1.3 on open ground, 1.6 in a city**, from the same draws
+  `GUARD_GROW` times their role's size (`gen/sites.js`): **1.15 on open ground, 1.45 in a city**, from the same draws
   (`spawnGround`'s new `guard` flag). Hull, shield, fire and points unchanged. *Ruling:* "a little under the required
-  targets so those stay the largest" read as a test that holds by role: the biggest guard of a role that also stands as
-  a target (flak, battery, beam tower, spitter) is smaller than the smallest target of it (8.5 × 1.3 = 11.05 under
-  7 × 1.6 = 11.2; 9.5 × 1.6 = 15.2 under 8 × 2 = 16), so 1.4 on open ground was too much. The radar grows as the
-  guards do, not as the targets: at the targets' 1.6 it would outgrow a required flak gun or battery. Grown, it is
-  about 0.57 of a grown generator (half before).
+  targets so those stay the largest" read strictly: every guard stands under every required target. The biggest guard
+  (a radar or a beam tower, 9.5) grown stays under the smallest target (a flak gun, battery, spitter, truck or
+  crawler, 7, grown 1.6 or 2): 10.9 under 11.2 on open ground, 13.8 under 14 in a city. These are the largest factors
+  that hold it. A first cut at 1.3 and 1.6 (a guard under the targets of its own role only) let a radar or a beam
+  tower guard outgrow a required flak gun or battery on about one surface in eight (the review). The radar grows as
+  the guards do: at the targets' factor it would outgrow those targets. Grown, it is about half a grown generator
+  across (0.44 before) on open ground and in a city (0.35 before); what makes it readable is its beacon, its marker
+  and its hit area.
 - **Not grown.** A network's relays (generators, marked already), a convoy's flak gun (*ruling:* it rides its
   vehicle's roof, sized to it), and a ground ship spawned outside a surface's plan (a debug or test spawn, the
   Encounters tab's show) stand as before.
 - **Placement unchanged.** Guards stand where they did (`GUARD_RADIUS`, a district's spacing and `GENERATOR_GUARD`
   untouched). Measured over seven biomes, sectors 6, 9 and 14, seeds 1–8 (about 1,475 guards): no grown guard's
-  bounding circle overlaps another guard, a target or a site's piece; the nearest guard to guard went 26 → 21 on open
-  ground and 59 → 49 in a city, guard to target 24 → 22 open and 5.8 → 0.2 in a city (a generator's guard by its
-  grown generator), guard to piece 12.5 → 10.3.
+  bounding circle overlaps another guard, a target or a site's piece; the nearest guard to guard went 26 → 23 on open
+  ground and 59 → 52 in a city, guard to target 24 → 23 open and 5.8 → 1.6 in a city (a generator's guard by its
+  grown generator), guard to piece 12.5 → 11.4.
 - **The radar: hit area and the caller.** A grown guard whose role `calls` (the radar) is the surface's `caller`
   (`e.caller`), hit out to `TARGET_HIT` (1.15×) of its look as a required target is; the other guards keep the 0.9×
   every other ship has. It stays optional: not in the objective, its numbers unchanged.
@@ -545,21 +548,27 @@ treatment, §1, given to the radar). What was built, and every ruling:
   amber matches the HUD marker it shares with the targets and says "worth taking". `wearsBeacon` became
   `beaconColor(ship)` (the red, the amber or null), and `buildShipMesh`'s `beacon` takes the colour.
 - **Its HUD mark.** The ground markers take the pool in `MARK_ORDER`: the targets, then the relays guarding one, then
-  the radars (`groundMark` in `ui/hud.js`), each an amber diamond with its distance and an edge arrow out of view; a
-  radar's label reads `RADAR <distance>` (`radarText`). `RADAR_MARKS` 6 more markers in the pool: the most radars any
-  surface stood over sectors 4–15, every biome, seeds 1–12 (a city at sector 12). *Ruling:* past six, the rest wait
-  for one to fall (a city could in principle stand 15). A running scan leaves a radar to its marker (`scanMark`).
+  the radars (`groundMark(sim, e, kind)` in `ui/hud.js`), each an amber diamond with its distance and an edge arrow out
+  of view; a radar's label reads `RADAR <distance>` (`radarText`). The pool holds `RADAR_MARKS` (6) more markers: the
+  most radars any surface stood over sectors 4–30, every biome, seeds 1–12 (a city at sector 12). A radar takes any
+  slot free, so more are marked as the targets fall; past the pool, the rest wait for one. A running scan leaves a
+  radar to its marker (`scanMark`).
 - **Kill times.** The pilot model of #221 (bolts aimed with an 8-unit Gaussian error; here analytic,
   1 − exp(−R²/2σ²) over each guard's hit radius, seven biomes, sectors 6, 9, 14, seeds 1–6). Hit share before → after,
-  open ground: flak 0.32 → 0.48, battery 0.31 → 0.47, mortar 0.27 → 0.41, beam tower 0.38 → 0.55, point defence
-  0.20 → 0.31, spitter 0.32 → 0.48, radar 0.39 → 0.74; city: flak 0.31 → 0.61, battery 0.33 → 0.64, mortar
-  0.27 → 0.56, beam tower 0.39 → 0.71, point defence 0.20 → 0.44, radar 0.38 → 0.86. A guard falls about 1.5×
-  (open ground) to 2× (city) as fast for a pilot who misses some, the radar about 1.9× to 2.3×; no faster for one
+  open ground: flak 0.32 → 0.40, battery 0.31 → 0.39, mortar 0.27 → 0.34, beam tower 0.38 → 0.47, point defence
+  0.20 → 0.26, spitter 0.32 → 0.40, radar 0.39 → 0.65; city: flak 0.31 → 0.54, battery 0.33 → 0.56, mortar
+  0.27 → 0.49, beam tower 0.39 → 0.64, point defence 0.20 → 0.38, radar 0.38 → 0.80. A guard falls about 1.25×
+  (open ground) to 1.75× (city) as fast for a pilot who misses some, the radar about 1.7× to 2.1×; no faster for one
   who never misses.
 - **The bands.** `tests/curvekit.js` has no surface model and ROLE_STATS is unchanged, so no curve band can move:
-  every `tests/curve*.js` file (squadbands included) passes before and after, its printed figures the same.
-  `node tests/tools/siteclear.mjs`, main against the branch: every biome's targets, tour, guards and clear the same,
-  the trigger seconds within 0.1 (lava 5 15.2 → 15.3, city 5 18.7 → 18.8, city 9 41.1 → 41.2), none blocked; the
-  convoys the same.
-- **Shots.** `npm run shot -- radar` (new scenario): the first standing radar on an open surface and in a city, close
-  from 130 out and 80 up (HUD hidden), then from 260 behind it at flying height with the HUD.
+  every `tests/curve*.js` file (the squad bands in `tests/squadbands.js` with them) passes before and after, 919 tests,
+  their printed figures the same. `node tests/tools/siteclear.mjs`, main against the branch: SITECLEAR_LINE
+- **Shots.** `npm run shot -- radar` (new scenario; `--sector 12 --seed 1` finds a radar on both): the first standing
+  radar on an open surface and in a city, close from 130 out and 80 up (HUD hidden), then from about 260 behind it at
+  flying height with the HUD.
+- **Review** (a fresh sonnet reviewer on the whole diff). Fixed: the guards' growth let a radar or beam tower guard
+  outgrow the smallest required targets (now 1.15 and 1.45, tested on the role table and on 60 surfaces); the
+  six-radar limit the docs described did not exist (the wording now says what the pool does); the HUD tests checked
+  only constants and helpers (now a test draws the HUD: the order, the RADAR label, the slot a radar leaves, the edge
+  arrow; each seen failing on a mutation); `relayGuarding` asked three times a relay a frame (now only on the relay
+  pass); `caller` had no default on a ship (now declared beside `required`). The roadmap line waits for the PR number.

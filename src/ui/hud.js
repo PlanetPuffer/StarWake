@@ -1285,18 +1285,21 @@ export function relayGuarding(sim, e) {
   return false;
 }
 /**
- * What ground marker enemy `e` has: 'target' (a surface's objective), 'relay' (one powering a dome over a target still
- * standing, see relayGuarding), 'radar' (a guard that calls reinforcements, see sim/world.js spawnGround), or null.
+ * Whether enemy `e` has a ground marker of `kind` (one of MARK_ORDER): 'target' a surface's objective, 'relay' one
+ * powering a dome over a target still standing (see relayGuarding, asked only for a relay), 'radar' a guard that calls
+ * reinforcements (see sim/world.js spawnGround).
  */
-export function groundMark(sim, e) {
-  if (!e.alive) return null;
-  if (e.objective) return 'target';
-  if (e.relay) return relayGuarding(sim, e) ? 'relay' : null;
-  return e.caller ? 'radar' : null;
+export function groundMark(sim, e, kind) {
+  const of = !e.alive ? null : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
+  return of === kind && (kind !== 'relay' || relayGuarding(sim, e));
 }
 /** The ground markers in the order they take the pool: the targets first, then the relays, then the radars. */
 export const MARK_ORDER = Object.freeze(['target', 'relay', 'radar']);
-/** Radars marked at once (the most any surface stood over sectors 4–15, every biome, seeds 1–12); any more wait. */
+/**
+ * Room in the pool for this many radars past the most targets and relays a surface stands: the most radars any surface
+ * stood over sectors 4–30, every biome, seeds 1–12 (a city). A radar takes any slot free, so more are marked as the
+ * targets fall; past the pool, the rest wait for one.
+ */
 export const RADAR_MARKS = 6;
 /** Ground markers: a city's required targets (a district's target and generator each) or a surface's, relays and radars. */
 export const TARGET_MARKERS = Math.max(MAX_TARGETS, 2 * MAX_DISTRICTS) + MAX_RELAYS + RADAR_MARKS;
@@ -1920,7 +1923,7 @@ export function createHud(root) {
       // marker with its distance (a radar's named) while it is in view, an edge arrow while it is not.
       let marked = 0;
       for (const kind of MARK_ORDER) for (const e of sim.enemies) {
-        if (!p.alive || marked >= targetMarks.length || groundMark(sim, e) !== kind) continue;
+        if (!p.alive || marked >= targetMarks.length || !groundMark(sim, e, kind)) continue;
         const { mark, label, arrow } = targetMarks[marked++];
         const blink = blinkIds.includes(e.id) && sim.time < blinkUntil;
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }

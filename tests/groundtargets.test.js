@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { GUARD_GROW, TARGET_GROW } from '../src/gen/sites.js';
+import { GUARD_FROM, GUARD_GROW, TARGET_GROW } from '../src/gen/sites.js';
 import { TARGET_HIT } from '../src/sim/world.js';
 import { DT, controls, inRun, shoot } from './simkit.js';
 
@@ -34,7 +34,7 @@ test('a grown plan is its ungrown plan scaled: the same draws, every part and gu
 
 test("on open ground a run's required targets stand TARGET_GROW their size, hit out to TARGET_HIT of it; its guards GUARD_GROW theirs", () => {
   assert.equal(TARGET_GROW.ground, 1.6);
-  assert.equal(GUARD_GROW.ground, 1.3);
+  assert.equal(GUARD_GROW.ground, 1.15);
   assert.equal(TARGET_HIT, 1.15);
   for (const [biome, seed] of [['rocky', 1], ['ice', 2], ['alien', 3], ['desert', 4]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
@@ -47,7 +47,7 @@ test("on open ground a run's required targets stand TARGET_GROW their size, hit 
     }
     for (const e of guards) {
       const [lo, hi] = ROLE_RADIUS[e.role];
-      assert.ok(e.plan.radius >= lo * 1.3 - 1e-9 && e.plan.radius <= hi * 1.3 + 1e-9, `${where}: a guard ${e.role} at ${e.plan.radius.toFixed(1)}`);
+      assert.ok(e.plan.radius >= lo * 1.15 - 1e-9 && e.plan.radius <= hi * 1.15 + 1e-9, `${where}: a guard ${e.role} at ${e.plan.radius.toFixed(1)}`);
       if (e.role === 'radar') assert.ok(Math.abs(e.radius * 0.9 - e.plan.radius * TARGET_HIT) < 1e-9, `${where}: a radar hit to ${(e.radius * 0.9 / e.plan.radius).toFixed(2)} of its look`);
       else assert.equal(e.radius, e.plan.radius, `${where}: a guard ${e.role} hit past 0.9 of its look`);
     }
@@ -55,7 +55,7 @@ test("on open ground a run's required targets stand TARGET_GROW their size, hit 
 });
 
 test('the radar stands guard grown, hit as a target and marked as the caller, on open ground and in a city', () => {
-  for (const [biome, n, grow] of [['rocky', 9, 1.3], ['city', 12, 1.6]]) {
+  for (const [biome, n, grow] of [['rocky', 9, 1.15], ['city', 12, 1.45]]) {
     let radars = 0;
     for (let seed = 1; seed <= 6; seed++) {
       for (const e of grounded(inRun(biome, n, seed)).filter((x) => x.role === 'radar')) {
@@ -72,14 +72,19 @@ test('the radar stands guard grown, hit as a target and marked as the caller, on
   for (let seed = 1; seed <= 6; seed++) assert.ok(!grounded(inRun('city', 12, seed)).some((e) => e.caller && e.role !== 'radar'), 'a caller that is not a radar');
 });
 
-test('a guard always stands under the required targets of its role, on open ground and in a city', () => {
-  assert.equal(GUARD_GROW.city, 1.6);
+test('every guard stands under every required target: the targets stay the biggest things on the ground', () => {
+  assert.equal(GUARD_GROW.city, 1.45);
+  const guards = [...Object.keys(GUARD_FROM), 'spitter'], targets = ['generator', 'hive', 'flak', 'battery', 'beamtower', 'spitter', 'eggsac', 'truck', 'railcar', 'crawler'];
   for (const kind of ['ground', 'city']) {
-    assert.ok(GUARD_GROW[kind] < TARGET_GROW[kind], kind);
-    for (const role of ['flak', 'battery', 'beamtower', 'spitter']) { // the guards that also stand as required targets
-      const [lo] = ROLE_RADIUS[role], [, hi] = ROLE_RADIUS[role];
-      assert.ok(hi * GUARD_GROW[kind] < lo * TARGET_GROW[kind], `${kind}: the biggest guard ${role} ${(hi * GUARD_GROW[kind]).toFixed(1)}, the smallest target ${(lo * TARGET_GROW[kind]).toFixed(1)}`);
-    }
+    const biggest = Math.max(...guards.map((r) => ROLE_RADIUS[r][1])) * GUARD_GROW[kind];
+    const smallest = Math.min(...targets.map((r) => ROLE_RADIUS[r][0])) * TARGET_GROW[kind];
+    assert.ok(biggest < smallest, `${kind}: the biggest guard ${biggest.toFixed(2)}, the smallest target ${smallest.toFixed(2)}`);
+  }
+  for (const biome of ['rocky', 'desert', 'ocean', 'alien', 'city']) for (const n of [6, 9, 14]) for (let seed = 1; seed <= 4; seed++) {
+    const sim = inRun(biome, n, seed), ground = grounded(sim).filter((e) => !e.relay && e !== sim.convoy?.gun);
+    const guard = Math.max(0, ...ground.filter((e) => !e.objective).map((e) => e.plan.radius));
+    const target = Math.min(...ground.filter((e) => e.objective).map((e) => e.plan.radius));
+    assert.ok(guard < target, `${biome} ${n} seed ${seed}: a guard ${guard.toFixed(2)} over a target ${target.toFixed(2)}`);
   }
 });
 
@@ -197,22 +202,66 @@ test('a beacon on each required ground target, pulsing slowly; an amber one on t
 
 // ---- the radar's HUD mark ----
 
-test("the HUD marks the radar after the targets and relays, labelled as the radar; a scan leaves it to that mark", async () => {
-  const { MARK_ORDER, RADAR_MARKS, TARGET_MARKERS, groundMark, radarText, scanMark, targetText } = await import('../src/ui/hud.js');
-  const { MAX_TARGETS } = await import('../src/sim/world.js');
-  const { MAX_DISTRICTS } = await import('../src/gen/districts.js');
-  const { MAX_RELAYS } = await import('../src/gen/sites.js');
+test("the HUD's ground marks: a radar's after the targets and relays, its own; a scan leaves it to that mark", async () => {
+  const { MARK_ORDER, groundMark, radarText, scanMark, targetText } = await import('../src/ui/hud.js');
   assert.deepEqual(MARK_ORDER, ['target', 'relay', 'radar']);
-  assert.ok(TARGET_MARKERS >= Math.max(MAX_TARGETS, 2 * MAX_DISTRICTS) + MAX_RELAYS + RADAR_MARKS, `${TARGET_MARKERS} markers`);
   const sim = { domes: [], enemies: [] };
-  assert.equal(groundMark(sim, { alive: true, grounded: true, objective: true }), 'target');
-  assert.equal(groundMark(sim, { alive: true, grounded: true, caller: true }), 'radar');
-  assert.equal(groundMark(sim, { alive: false, grounded: true, caller: true }), null, 'a fallen radar');
-  assert.equal(groundMark(sim, { alive: true, grounded: true }), null, 'another guard');
-  assert.equal(groundMark(sim, { id: 4, alive: true, grounded: true, relay: true }), null, 'a relay of no dome');
+  assert.equal(groundMark(sim, { alive: true, grounded: true, objective: true }, 'target'), true);
+  assert.equal(groundMark(sim, { alive: true, grounded: true, caller: true }, 'radar'), true);
+  assert.equal(groundMark(sim, { alive: true, grounded: true, caller: true }, 'target'), false);
+  assert.equal(groundMark(sim, { alive: false, grounded: true, caller: true }, 'radar'), false, 'a fallen radar');
+  assert.ok(MARK_ORDER.every((k) => !groundMark(sim, { alive: true, grounded: true }, k)), 'another guard');
+  assert.equal(groundMark(sim, { id: 4, alive: true, grounded: true, relay: true }, 'relay'), false, 'a relay of no dome');
   assert.equal(scanMark({ alive: true, grounded: true, caller: true }), null);
   assert.equal(radarText(341.6), 'RADAR 342');
   assert.equal(targetText(341.6), '342');
+});
+
+test('drawn, the radar takes the next marker after the targets, labelled RADAR, an edge arrow out of view; a slot it leaves reads a distance again', async () => {
+  const { installDom } = await import('./domkit.js');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  globalThis.window.innerWidth = 1280;
+  globalThis.window.innerHeight = 720;
+  const { createHud, targetText } = await import('../src/ui/hud.js');
+  const { PerspectiveCamera } = await import('three');
+  const root = document.createElement('div'), hud = createHud(root);
+  const camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  camera.updateMatrixWorld(true);
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const input = { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true };
+  let sim = null;
+  for (let seed = 1; !sim; seed++) { // a surface with one radar and no network (no relays)
+    const s = inRun('rocky', 9, seed);
+    if (grounded(s).filter((e) => e.caller).length === 1 && !grounded(s).some((e) => e.relay)) sim = s;
+  }
+  sim.invincible = true;
+  sim.player.flight.position.set(0, 0, 0);
+  sim.player.flight.quaternion.identity();
+  const targets = grounded(sim).filter((e) => e.objective), radar = grounded(sim).find((e) => e.caller);
+  targets.forEach((e, i) => e.flight.position.set(-200 + 40 * i, 0, -300)); // all ahead, in view
+  radar.flight.position.set(200, 0, -300);
+  const draw = () => hud.update(sim, view, camera, 60, 1 / 60, input, { lock: null, incoming: [] });
+  const marks = () => root.querySelectorAll('.target-mark');
+  const labels = () => marks().filter((m) => m.style.display !== 'none').map((m) => m.children[1].textContent);
+  draw();
+  const away = Math.round(radar.flight.position.length());
+  assert.deepEqual(labels(), [...targets.map((e) => targetText(e.flight.position.length())), `RADAR ${away}`]);
+  targets[0].alive = false; // a target down: the radar takes its slot, the one it left goes dark
+  draw();
+  assert.equal(marks()[targets.length - 1].children[1].textContent, `RADAR ${away}`);
+  assert.equal(marks()[targets.length].style.display, 'none');
+  targets[0].alive = true; // back (as a test may): the slot the radar held reads a target's distance again
+  draw();
+  assert.match(marks()[targets.length - 1].children[1].textContent, /^\d+$/);
+  radar.flight.position.set(0, 0, 300); // behind you: its edge arrow, not its mark
+  draw();
+  assert.equal(marks()[targets.length].style.display, 'none');
+  const arrows = root.querySelectorAll('.arrow-target').filter((a) => a.style.display !== 'none');
+  assert.equal(arrows.length, 1);
+  radar.alive = false;
+  draw();
+  assert.equal(root.querySelectorAll('.arrow-target').filter((a) => a.style.display !== 'none').length, 0);
 });
 
 test('every radar a surface stands is marked on the HUD: the most on any surface fits RADAR_MARKS', async () => {
