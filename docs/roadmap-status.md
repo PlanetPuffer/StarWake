@@ -245,8 +245,9 @@ Most of these edit `world.js`: at most two of them at a time, the rest render or
 
 **Watch**: the step-time tests failed by chance on a loaded machine (`tests/capitalperf.test.js` about two runs in five):
 load slows some of a round's chunks, which moves one fight's median more than another's. Each chunk now takes its least
-over the warm-up and a round, and more rounds while a limit is exceeded (`tests/benchkit.js` `benchHeld`), so a failure is much less likely to be load. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
-bands hold with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
+over the warm-up and a round, and more rounds while a limit is exceeded (`tests/benchkit.js` `benchHeld`), so a failure
+is much less likely to be load. The war's pace for weak play is thin (17 of 30 against over 15). The squadron bands hold
+with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
 change to a squadron sector measures them again.
 
 **Rival flights (#286), 2026-12-22.** The owner: "Keep them deadly": big flights keep their strength and size when you
