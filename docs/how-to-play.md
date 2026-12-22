@@ -62,7 +62,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   rival named on the card attacks your space, in an **attack** you go into
   theirs. Their kills pay their full points, and a cleared squadron sector
   earns a point of standing more. Sectors 1 and 2 are solo; after that about
-  four sectors in ten are squadron sectors, more as the war nears either end,
+  three sectors in ten are squadron sectors, more as the war nears either end,
   mostly attacks when your side is pushing forward and defences when it is
   pushed back. A solo sector is never in your space. **A rival's space** solo
   is yours alone against its waves; **a border** (from sector 7) brings both

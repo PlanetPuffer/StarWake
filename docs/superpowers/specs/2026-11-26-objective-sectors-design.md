@@ -88,6 +88,8 @@ The owner set how a run's sectors split, with the war deciding around it:
 | **Squadron** | about 30% | You with a few wingmen (your squadron, when the war's lands), attacking into rival space or defending your own. |
 | **The rest** | about 30% | Objective sectors (escort, defend, intercept), capital raids and fleet battles. |
 
+- *Since changed (the owner, 2026-12-08):* squadron sectors come down to 30% of the sectors from sector 3, averaged over
+  the line, which is 19% of a run; solo takes the difference, 51%. See "Built: squadron sectors down to 30%".
 - These are the shares over a run with the front line in the middle. **The war ultimately decides the split** (the
   owner's): the line's position shifts it within bounds (my call for the bounds: no kind below half or above one and a
   half times its share), and decides whether a squadron sector is an attack (line pushed forward) or a defence (pushed
@@ -163,7 +165,8 @@ marked as such; nobody was there to ask.
   `HEGEMONY SPACE · SQUADRON · ATTACK` with `3 WINGMEN FLY WITH YOU`. The arrival line is
   `SQUADRON · DEFENCE · THE HEGEMONY ATTACKS · …` or `SQUADRON · ATTACK · INTO HEGEMONY SPACE · …`. The debug Y key
   cycles defence, attack, rival space, border and open space (the solo ones only, unaligned).
-- **The shares.** `SECTOR_MIX` is the owner's 40 / 30 / 30. *(Ruling)* "A run of ordinary length" is the war's pace
+- **The shares.** `SECTOR_MIX` is the owner's 40 / 30 / 30 (51 / 19 / 30 since: see "Built: squadron
+  sectors down to 30%"). *(Ruling)* "A run of ordinary length" is the war's pace
   model's: reaching sector 4 to 10, evenly (`ORDINARY_REACH`). Since sectors 1 and 2 are solo (`MIX_FROM` = 3), a
   share of a run is lifted into odds from sector 3 by the sectors flown over those drawn (49 / 35 = 1.4): a squadron
   0.42 a sector, the special share 0.42 held, solo the rest. Measured over the real route cards
@@ -621,3 +624,34 @@ and distance (`objectiveLabel`), out of view an edge arrow of its own class with
   a later one (lane order) steps down 18 px past any it would cover (`stackedY`), so none hides.
 - Not changed, by scope: how visible ships are in a nebula in the scene itself, and the radar's diamond.
 - A running scan no longer rings the courier as it does other enemies: its own mark is always on it.
+
+## Built: squadron sectors down to 30% (PR squadron-share)
+
+The owner: "We need to tune it down a bit. Like 30%."
+
+- **What 30% means** *(ruling)*: of the sectors from sector 3 (`MIX_FROM`), averaged evenly over the line's positions.
+  The old 0.3 was a share of a whole run, sectors 1 and 2 included, with the line in the middle, so it played as 42%
+  from sector 3 there and 52% at either end.
+- **`SECTOR_MIX` 0.4 / 0.3 / 0.3 → 0.51 / 0.19 / 0.3.** 0.19 × the 1.4 lift × 1.125 (the mean of the swing) is 29.9%.
+  `SQUADRON_SWING` is still 0.25 and the special share is unchanged, so every point given up is solo's.
+- **Measured** from sector 3, over the real route cards (4,000 runs a line position, about 20,000 sectors, a card picked
+  at random; either side the same; the mean over nine positions from -99 to 99):
+
+  | Line | Squadron before | after | Solo before | after |
+  |---|---|---|---|---|
+  | -99 | 52.5% | 33.1% | 30.5% | 50.0% |
+  | 0 | 41.5% | 26.0% | 41.4% | 57.1% |
+  | +99 | 52.3% | 33.1% | 30.9% | 49.8% |
+  | Mean | 47.2% | 29.8% | 35.9% | 53.1% |
+
+  The special kinds are the same before and after: escort 4.5%, defend 4.7%, intercept 4.7%, a battle 3%.
+- **Escorts' and intercepts' wing odds follow** *(ruling)*: 0.3 / 0.7 → 0.19 / 0.7, 43% to 27%. Their rule is a wing as
+  often as a plain sector brings one (`objectives.js`, held by `tests/objectives.test.js`). Their shares do not move.
+- **The bands** are measured per kind of sector, so none of them reads the mix; none was changed.
+- **The war's pace** (`tests/warpace.test.js`) holds with `MOVES` untouched. Ordinary play: a mean of 9.77 runs → 9.55,
+  median 9, all won. With everything bought: 6.43 → 6.44. **Weak play loses fewer wars: 19 of 30 → 17 of 30**, against a
+  floor of over 15; over 300 campaigns, 65% → 54%. A lost defence is what moves the line back, and there are fewer.
+- **Standing:** a cleared squadron sector's extra point comes about 0.8 fewer times in an ordinary run with the line in
+  the middle and one fewer at an end, before the sector you die in.
+- **What else comes less often with it:** your squadron's mates and your side's capital, which fly in squadron sectors,
+  and a Brigadier's extra route card, which follows a sector in your own space.

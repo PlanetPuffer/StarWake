@@ -37,7 +37,7 @@ export const OBJECTIVES = Object.freeze({
   // brings one (the squadron's share of solo and squadron), so its wing odds do not change how often a wing flies; but
   // at most two wingmen, whatever a squadron's count, so allies never win it for you.
   escort: Object.freeze({
-    share: 0.06, wingOdds: 0.3 / 0.7, wing: 2,
+    share: 0.06, wingOdds: 0.19 / 0.7, wing: 2,
     sizing: Object.freeze({ rival: Object.freeze({ weight: 0.96, field: 4 }), open: Object.freeze({ weight: 1, field: 5 }) }),
     wingField: 1,
     found: (t) => t.kind === 'open' || (t.kind === 'rival' && SIDE_IDS.includes(t.sides[0])),
@@ -60,7 +60,7 @@ export const OBJECTIVES = Object.freeze({
   // A wing as an escort's comes (at a plain sector's odds, at most two), flying with you: allies never catch the
   // courier for you. Won, a rival sector cleared wherever it was; lost, nothing.
   intercept: Object.freeze({
-    share: 0.06, wingOdds: 0.3 / 0.7, wing: 2,
+    share: 0.06, wingOdds: 0.19 / 0.7, wing: 2,
     sizing: Object.freeze({
       rival: Object.freeze({ weight: 1.04, field: -3, wingWeight: 0.88 }),
       border: Object.freeze({ weight: 1, field: 4 }),

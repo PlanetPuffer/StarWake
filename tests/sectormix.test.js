@@ -16,8 +16,8 @@ import { LINE_END } from '../src/sim/campaign.js';
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
-test("the owner's shares: solo 40%, squadron 30%, the rest 30%, held for kinds that are not on the route yet", () => {
-  assert.deepEqual(SECTOR_MIX, { solo: 0.4, squadron: 0.3, special: 0.3 });
+test('the shares of a run: solo 51%, squadron 19%, the special kinds 30%', () => {
+  assert.deepEqual(SECTOR_MIX, { solo: 0.51, squadron: 0.19, special: 0.3 });
   assert.deepEqual(SPECIAL_KINDS.map(([id]) => id), ['escort', 'defend', 'intercept', 'battle'], 'the objective sectors and fleet battles (see objectives.test.js, battleroute.test.js)');
   assert.equal(MIX_FROM, 3, 'sectors 1 and 2 are solo');
 });
@@ -51,6 +51,12 @@ test("the line moves the squadron's share within the owner's bounds, and picks a
   assert.ok(Math.abs(mixOdds(LINE_END).squadron - mixOdds(0).squadron * (1 + SQUADRON_SWING)) < 1e-9, 'the war at an end is all-in');
   assert.equal(mixOdds(-LINE_END).squadron, mixOdds(LINE_END).squadron, 'the same either way');
   assert.deepEqual(mixOdds(400), mixOdds(LINE_END), 'past an end, the end');
+});
+
+test("the owner's 30%: a squadron's odds from MIX_FROM, averaged over the line's positions", () => {
+  const lines = Array.from({ length: 2 * LINE_END + 1 }, (_, i) => i - LINE_END);
+  const mean = sum(lines.map((line) => mixOdds(line).squadron)) / lines.length;
+  assert.ok(Math.abs(mean - 0.3) < 0.005, `${mean}`);
 });
 
 test('a mix is always three draws, whatever the side, the sector or the line, so one card never shifts the next', () => {
@@ -124,13 +130,14 @@ const sim = { score: 0, kills: 0, cleared: true, chips: 0, bounty: 0, rescue: 0,
 function measure(side, line, runs = 800) {
   const rng = createRng(hashSeed(7, 'mix model', line));
   const count = { solo: 0, attack: 0, defence: 0, escort: 0, defend: 0, intercept: 0, battle: 0 };
-  let sectors = 0;
+  let sectors = 0, drawn = 0; // drawn: those from MIX_FROM, which a card's mix decides
   for (let r = 0; r < runs; r++) {
     let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, line);
     const reach = rng.int(...ORDINARY_REACH);
     for (;;) {
       count[run.mix.kind === 'squadron' ? run.mix.role : run.mix.kind]++;
       sectors++;
+      if (run.sector >= MIX_FROM) drawn++;
       if (run.sector >= reach) break;
       run = advanceRun(run, sim, rng.pick(routeCards(run)));
     }
@@ -138,14 +145,16 @@ function measure(side, line, runs = 800) {
   return {
     solo: count.solo / sectors, squadron: (count.attack + count.defence) / sectors, attack: count.attack / sectors, defence: count.defence / sectors,
     escort: count.escort / sectors, defend: count.defend / sectors, intercept: count.intercept / sectors, battle: count.battle / sectors,
+    squadronDrawn: (count.attack + count.defence) / drawn,
   };
 }
 
-test('measured over runs of ordinary length: about 30% squadron at the middle, the rest solo, escort, defend, intercept and fleet battles, the war shifting it at either end', (t) => {
+test('measured over runs of ordinary length: about 19% squadron at the middle (a quarter to a third from sector 3), the rest solo, escort, defend, intercept and fleet battles, the war shifting it at either end', (t) => {
   for (const side of ['compact', 'hegemony']) {
     const at = Object.fromEntries([-(LINE_END - 1), 0, LINE_END - 1].map((line) => [line, measure(side, line)]));
     for (const [line, m] of Object.entries(at)) {
-      t.diagnostic(`${side}, line ${line}: solo ${(m.solo * 100).toFixed(1)}%, squadron ${(m.squadron * 100).toFixed(1)}% (attack ${(m.attack * 100).toFixed(1)}%, defence ${(m.defence * 100).toFixed(1)}%), escort ${(m.escort * 100).toFixed(1)}%, defend ${(m.defend * 100).toFixed(1)}%, intercept ${(m.intercept * 100).toFixed(1)}%, battle ${(m.battle * 100).toFixed(1)}%`);
+      t.diagnostic(`${side}, line ${line}: solo ${(m.solo * 100).toFixed(1)}%, squadron ${(m.squadron * 100).toFixed(1)}% (attack ${(m.attack * 100).toFixed(1)}%, defence ${(m.defence * 100).toFixed(1)}%), escort ${(m.escort * 100).toFixed(1)}%, defend ${(m.defend * 100).toFixed(1)}%, intercept ${(m.intercept * 100).toFixed(1)}%, battle ${(m.battle * 100).toFixed(1)}%; squadron from sector ${MIX_FROM} ${(m.squadronDrawn * 100).toFixed(1)}%`);
+      assert.ok(Math.abs(m.squadronDrawn - mixOdds(Number(line)).squadron) < 0.02, `squadron from sector ${MIX_FROM} ${m.squadronDrawn} at ${line}`);
     }
     const mid = at[0];
     assert.ok(Math.abs(mid.squadron - SECTOR_MIX.squadron) < 0.02, `squadron ${mid.squadron}`);

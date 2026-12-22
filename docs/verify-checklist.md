@@ -90,7 +90,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A squadron in play: the wingmen fly the whole sector with you, down to the surface and back; the arrival line
       of an attack and of a defence; the bigger waves feel fair. Debug Y cycles the kinds (squadron defence, squadron
       attack, rival space, Bloom space, border, open space), and its help text lists them.
-- [ ] How often squadrons come up over a few runs (about four sectors in ten from sector 3, more as the war nears
+- [ ] How often squadrons come up over a few runs (about three sectors in ten from sector 3, more as the war nears
       either end), and whether attacks follow your side pushing forward and defences it being pushed back.
 - [ ] The radar's markers by side (colour and shape), the legend, off-screen arrows; a dangerous arrow's red outline.
 - [ ] The ten ranks' ladder in the Shop's Side cards (is it too tall?), the standing line, the title in the dock.

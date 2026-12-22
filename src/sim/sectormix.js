@@ -1,7 +1,8 @@
 // The sector mix (the objective sectors design, "The sector mix"): what kind of sector a route card is, apart from
-// who holds its space (territory.js). The owner's split over a run, with the front line in the middle:
-// - solo, about 40%: your ship against whoever holds the space;
-// - squadron, about 30%: you with a few of your side's wingmen, attacking into the rival's space or defending your own;
+// who holds its space (territory.js). The split over a run, with the front line in the middle:
+// - solo, about 51%: your ship against whoever holds the space;
+// - squadron, about 19%: you with a few of your side's wingmen, attacking into the rival's space or defending your own.
+//   The owner's 30% (2026-12-08) is of the sectors from MIX_FROM, averaged over the line: 27% at the middle, 33% at an end;
 // - special, about 30%: objective sectors, capital raids and fleet battles, each claiming its part when its PR lands
 //   (SPECIAL_KINDS). Until a kind has, its part falls back to solo.
 // The war decides around it: the line's distance from the middle raises the squadron's share (SQUADRON_SWING), out of
@@ -13,8 +14,12 @@ import { BLOOM_FIELD, BORDER_FIELD, bloomHeld } from './territory.js';
 import { OBJECTIVES, objectiveSizing } from './objectives.js';
 import { BATTLE_MIX, BATTLE_ODDS } from './battleroute.js';
 
-/** The owner's shares of a run's sectors, measured over a run of ordinary length (ORDINARY_REACH), the line in the middle. */
-export const SECTOR_MIX = Object.freeze({ solo: 0.4, squadron: 0.3, special: 0.3 });
+/**
+ * The shares of a run's sectors, measured over a run of ordinary length (ORDINARY_REACH), the line in the middle. The
+ * squadron's is the one whose odds from MIX_FROM (LIFT, 1.4 of it), averaged over the line (SQUADRON_SWING, 1.125 of
+ * it), come to the owner's 30%; it was 0.3, and solo's 0.4, until then (47% from MIX_FROM over the line).
+ */
+export const SECTOR_MIX = Object.freeze({ solo: 0.51, squadron: 0.19, special: 0.3 });
 
 /** Sectors before this are solo, so a run opens simply. */
 export const MIX_FROM = 3;

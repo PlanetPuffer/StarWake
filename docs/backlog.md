@@ -1718,3 +1718,9 @@ Bugs the owner reported; not yet investigated beyond a first look at where each 
   the Encounters tab now shows both navies' pilots. Owner to say whether the Bloom should meet them.
 - On a Pilots page the roster tiles sit hard under, and slightly over, the "n / 54 defeated" line (seen in
   `npm run shot -- encounters`; not new with this PR).
+
+## Squadron sectors down to 30% (squadron-share)
+
+- **Weak play barely loses the war** (`tests/warpace.test.js`): 17 of 30 campaigns against a floor of over 15 (54% over
+  300; it was 65%), since fewer defences means fewer front lines lost. The next change that takes defences or defends off
+  the route must re-measure; `MOVES.frontLost`, not the floor, is the lever.
