@@ -135,7 +135,7 @@ Each with a changelog fragment and checklist lines. A **minor** version bump: a 
 4. **Should flames also swell when speeding up and shrink when braking?** *Recommended: yes*: speed alone would leave a
    long flame on a braking ship.
 
-## Built: the brake and the debug keys (PR #@@)
+## Built: the brake and the debug keys (PR #265)
 
 As §2 and §3. The brake is a control of the flight step (`flight.js` `BRAKE`: twice the ordinary rate, 1.1 times the
 stall over a planet) that only `world.js` hands the player's ship; no other ship's controls carry it. The debug keys are

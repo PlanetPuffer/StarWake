@@ -341,7 +341,7 @@ focus (the owner may reorder them):
   30%".
 - **The brake, and flames that show your speed** (`2026-12-21-brake-and-flames-design.md`; the owner, 2026-12-21: hold
   Shift to slow down, the debug keys moved off Shift, flames tied to speed and ship size). **Spec approved** by
-  the owner on 2026-12-21 with its recommendations. PR 1, the brake and the debug keys on Tab, **built in PR #@@**.
+  the owner on 2026-12-21 with its recommendations. PR 1, the brake and the debug keys on Tab, **built in PR #265**.
   Next: PR 2, the flames.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
