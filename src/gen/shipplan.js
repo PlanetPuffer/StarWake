@@ -581,6 +581,9 @@ function carrierDesign(r) {
     engines = [centre, ...pair(...outer)];
   }
   carrierDetail(r.fork('detail'), parts, { hull, tower, L, W, H, isle, foot, deckTop, bulwark });
+  const flak = carrierFlak(parts, hull, L);
+  const launchers = carrierLaunchers(parts, hull, parts.find((p) => p.kind === 'outrigger') ?? hull, L);
+  const hatches = carrierHatches(parts, hull, L, W);
   const belly = -top - 0.4;
   const mounts = [
     { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE.carrier },
@@ -590,7 +593,55 @@ function carrierDesign(r) {
     { kind: 'hangar', pos: [hangarX, 0, hangarZ], normal: [1, 0, 0] },
     { kind: 'hangar', pos: [-hangarX, 0, hangarZ], normal: [-1, 0, 0] },
   ];
-  return { design: bulwark ? 'bulwark' : 'spindle', parts, engines, guns: [], boxes: hitBoxes(parts), mounts };
+  return { design: bulwark ? 'bulwark' : 'spindle', parts, engines, guns: flak.guns, boxes: hitBoxes(parts), mounts, pivots: flak.pivots, launchers, hatches };
+}
+
+/**
+ * A carrier's hull flak: four guns standing out of its hull's corners, two over its stern quarter and two under its
+ * bow, each an armoured drum with a wide barrel on its own gun mount (HULL_FLAK_MOUNT), so whichever way a target lies
+ * one bears on it. Pushed onto `parts`; returns `{ guns, pivots }`, its muzzles and its mounts. Its sizes take no draws.
+ */
+function carrierFlak(parts, hull, L) {
+  const D = 0.34, bore = 0.2, length = 1.05;
+  const guns = [], pivots = [];
+  for (const [z, s] of [[L * 0.3, 1], [-L * 0.27, -1]]) for (const side of [1, -1]) {
+    const [hw, hh] = halfAt(hull, z), up = unit([side, s, 0]), pivot = pivots.length;
+    const at = [side * hw + up[0] * D, s * hh + up[1] * D, z], ahead = (d) => [at[0], at[1], at[2] - d];
+    parts.push(
+      strut('barbette', [side * hw * 0.8, s * hh * 0.8, z], [at[0], at[1], z], D * 2.3, { material: 'dark' }),
+      part('drum', 'sphere', [D * 2, D * 2, D * 2], at, { pivot }),
+      part('bore', 'cylinder', [bore, bore, length], ahead(D * 0.6 + length / 2), { material: 'dark', pivot, elevates: true }),
+      part('muzzle', 'cylinder', [bore * 1.5, bore * 1.5, 0.22], ahead(D * 0.6 + length), { material: 'accent', pivot, elevates: true }),
+    );
+    guns.push(ahead(D * 0.6 + length + 0.11));
+    pivots.push({ ...HULL_FLAK_MOUNT, at, up, kick: D * 0.5, guns: [pivot] });
+  }
+  return { guns, pivots };
+}
+
+/**
+ * A carrier's flare launchers, four along each flank (`side`: a spindle's outriggers, else its hull), clear of its
+ * bays: dark boxes with a lit mouth. Pushed onto `parts`; returns their mouths, the right flank's then the left's.
+ */
+function carrierLaunchers(parts, hull, side, L) {
+  const spots = [[hull, -0.33], [hull, -0.25], [side, 0.27], [side, 0.33]].map(([on, k]) => [on.pos[0] + halfAt(on, k * L)[0], k * L]);
+  for (const [x, z] of spots) {
+    parts.push(part('launcher', 'chamfer', [0.24, 0.26, 0.62], [x + 0.06, 0.1, z], { mirror: true, material: 'dark' }));
+    parts.push(part('eye', 'box', [0.04, 0.12, 0.44], [x + 0.18, 0.1, z], { mirror: true, material: 'glow' }));
+  }
+  return [1, -1].flatMap((way) => spots.map(([x, z]) => [way * (x + 0.22), 0.1, z]));
+}
+
+/** A carrier's reserve hatches, two pairs in its belly either side of its keel, abaft its lower turrets: dark doors framed in accent. Pushed onto `parts`; returns their places. */
+function carrierHatches(parts, hull, L, W) {
+  const out = [];
+  for (const k of [0.1, 0.27]) {
+    const z = k * L, [hw, hh] = halfAt(hull, z), x = hw * 0.62;
+    parts.push(part('hatchframe', 'chamfer', [W * 0.24, 0.1, 1.5], [x, -hh, z], { mirror: true, material: 'accent' }));
+    parts.push(part('hatchdoor', 'chamfer', [W * 0.18, 0.14, 1.26], [x, -hh, z], { mirror: true, material: 'dark' }));
+    for (const way of [1, -1]) out.push([way * x, -hh - 0.1, z]);
+  }
+  return out;
 }
 
 /** A beacon: a small glowing light on a mast's tip or a hull's corner. */
@@ -749,6 +800,7 @@ const DEG = Math.PI / 180;
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
 const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
+const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5] }); // a carrier's, stood out of its hull's corners: a quarter of the sky and more each, all of it between them
 const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
@@ -2520,7 +2572,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2561,6 +2613,8 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
     ...(maw && { maw: scale3(maw, s) }),
+    ...(launchers && { launchers: launchers.map((p) => scale3(p, s)) }),
+    ...(hatches && { hatches: hatches.map((p) => scale3(p, s)) }),
     ...(pivots && { pivots: pivots.map((p) => ({ ...p, at: scale3(p.at, s), kick: p.kick * s })) }),
   };
 }

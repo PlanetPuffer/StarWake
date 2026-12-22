@@ -467,6 +467,22 @@ export const FORT_PULSE = 3;     // with the player inside its radius, its core 
  * `fuse` first.
  */
 export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
+const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it arrives
+/**
+ * A carrier's hull flak: a shell from one of the four guns on its hull (every its phase's `flak`) at a player at most
+ * `reach` off, for where they will be `tell` later if they fly on. It bursts there then, its warning ring drawn there
+ * till it does: all in its `blast` take up to `damage` (times the damage scale). It has no fuse, so one who turns off
+ * the ring is clear of it, and one who flies on, or sits still, is not.
+ */
+export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 600, blast: 22, damage: 10 });
+/**
+ * A carrier's side flares: `count` from the flank a threat is on (every its phase's `flares`), each burning `life`
+ * seconds, at up to `speed` (between a ship's cruise and its boost), for a missile homing on the carrier or its parts
+ * or an enemy of its within `leash` of its hull, which it strikes for `damage` (times the damage scale). They can be shot down.
+ */
+export const SIDE_FLARES = Object.freeze({ count: 4, life: 3, leash: 250, speed: 120, damage: 15 });
+/** A carrier's last stand: its reserve topped up every `every` seconds, and the course it flies, farther off its foe. */
+export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ reach: 600, round: (50 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }) });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
@@ -1506,16 +1522,66 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
-/** A great ship flies its course (see course.js), its legs `reach` off the player (its role's own unless given). */
-function flyCourse(ship, sim, dt, reach = ROLE_STATS[ship.role].course.reach) {
-  const stats = ROLE_STATS[ship.role], c = ship.ai.course;
-  stepCourse(c, ship, target(sim).position, stats, reach, sim, dt);
-  return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, stats.flight, Math.min(c.speed, stats.flight.maxSpeed)), boost: false, fire: false };
+/** A great ship flies a course (see course.js): its role's, or `spec`'s. */
+function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
+  const { flight } = ROLE_STATS[ship.role], c = ship.ai.course;
+  stepCourse(c, ship, target(sim).position, spec, flight, sim, dt);
+  return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
 
-/** The carrier parades its broadside past the player (see flyCourse) while its parts fight. */
+/** Whether a carrier makes its last stand: both its hangar bays are down. */
+export function lastStand(ship) {
+  let bays = 0;
+  for (const p of ship.parts) {
+    if (p.role !== 'hangar') continue;
+    if (p.alive) return false;
+    bays++;
+  }
+  return bays > 0; // one that came without its parts (see addEnemy) has no stand to make
+}
+
+/**
+ * The carrier parades its broadside past the player (see flyCourse) while its parts fight, and its hull fights too: its
+ * flak (hullFlak) and its side flares (due every its phase's `flares`; the world throws them once something is near,
+ * see throwSideFlares). In its last stand it stands farther off (LAST_STAND.course), both at its last phase's pace, and
+ * its reserve scrambles: at once, then every LAST_STAND.every, on the straight, while fewer than CARRIER_FIGHTERS fly.
+ */
 function carrier(ship, sim, dt) {
-  return flyCourse(ship, sim, dt);
+  const ai = ship.ai, stands = lastStand(ship), pace = stands ? BOSS_PHASES.carrier.at(-1) : phaseOf(ship);
+  const c = flyCourse(ship, sim, dt, stands ? LAST_STAND.course : undefined);
+  ai.flares = Math.max(0, ai.flares - dt);
+  if (stands) {
+    ai.reserve = Math.max(0, ai.reserve - dt);
+    if (ai.reserve === 0 && (!ai.stood || (ai.course.run && ship.fighters < CARRIER_FIGHTERS && sim.player.alive))) {
+      ai.stood = true;
+      ai.reserve = LAST_STAND.every;
+      return { ...c, act: 'reserve' };
+    }
+  }
+  if (hullFlak(ship, sim, pace.flak, dt)) return { ...c, act: 'hullFlak' };
+  return ai.flares === 0 ? { ...c, act: 'sideFlares' } : c;
+}
+
+/**
+ * A carrier's hull flak run a step: whether a shell is due, every `every` seconds. While it sees the player within
+ * HULL_FLAK.reach its guns all turn on where they will be HULL_FLAK.tell from now if they fly on; the shell leaves the
+ * next in turn that is on that spot (`ai.gun`), for it (`ai.mark`). Its clock runs on while it has nothing to fire at.
+ */
+function hullFlak(ship, sim, every, dt) {
+  const ai = ship.ai, t = target(sim), n = ship.pivots.length;
+  ai.flak = Math.max(0, ai.flak - dt);
+  if (!visible(sim, ship) || t.position.distanceTo(ship.flight.position) > HULL_FLAK.reach) return false;
+  const at = _b.copy(t.position).addScaledVector(t.velocity, HULL_FLAK.tell);
+  let on = -1;
+  for (let i = 1; i <= n; i++) {
+    const k = (ai.gun + i) % n;
+    if (turnPivot(ship, k, _aim.copy(at).sub(pivotPoint(ship, k, _c)).normalize(), dt) < ON_AIM && on < 0) on = k;
+  }
+  if (ai.flak > 0 || on < 0) return false;
+  ai.flak = every;
+  ai.gun = on;
+  ai.mark.copy(at);
+  return true;
 }
 
 /**
@@ -2318,11 +2384,15 @@ function track(ship, sim, dt, t = target(sim)) {
   return k >= 0 ? _left[k] : Infinity;
 }
 
-/** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */
+/**
+ * A hangar bay launches fighters every launch gap of its carrier's phase, and as each new phase begins, while fewer than
+ * CARRIER_FIGHTERS of them fly: always on the straight, never in its carrier's turn (see course.js).
+ */
 function hangar(ship, sim, dt) {
   const ai = ship.ai, host = ship.mount.host;
-  ai.timer -= dt;
-  if (ai.timer > 0 || !sim.player.alive) return HOLD;
+  ai.timer = ai.phase === host.phase ? ai.timer - dt : 0;
+  ai.phase = host.phase;
+  if (ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;
   if (host.fighters >= CARRIER_FIGHTERS) {
     ai.timer = SCRAMBLE_RETRY;
     return HOLD;
@@ -2719,7 +2789,7 @@ function roleState(role, rng) {
   if (role === 'courier') return { gap: 0 }; // until its next mine may drop
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'shielder') return { warding: false };
-  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse() };
+  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), flak: FLAK_FIRST, gun: 0, mark: new Vector3(), flares: 0, reserve: 0, stood: false };
   if (role === 'dreadnought') {
     return {
       axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
@@ -2762,7 +2832,7 @@ function roleState(role, rng) {
   if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1), want: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
-  if (role === 'hangar') return { timer: rng.range(2, 4) };
+  if (role === 'hangar') return { timer: rng.range(2, 4), phase: 1 };
   if (role === 'leech') return { cooldown: 0, shake: 0 }; // latched or not: its `latch` (see latch.js)
   if (role === 'rider') return { cooldown: 0, shake: 0, riding: 0 }; // `riding`: how long it has held its host (see the world's ride)
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };

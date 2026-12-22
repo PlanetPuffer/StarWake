@@ -1,7 +1,7 @@
 // The course a great ship flies round the player (the boss presence design, §2): straight, committed legs past them at
 // arm's length, its engines opened onto each and eased for the turn between. A leg runs to a point further round the
 // player from where they were as it began, and is not re-aimed as they move; it is flown out, or left for a new one
-// once they have moved far from there, or come into its way. Its numbers are its role's (`course` in ai.js ROLE_STATS):
+// once they have moved far from there, or come into its way. Its numbers are a spec, its role's (`course` in ai.js ROLE_STATS) or one a moment of its fight flies:
 // `reach`, how far from the player a leg ends; `round`, how far round them (radians); `moved`, how far they may go from
 // where a leg found them; `run` and `turn`, its speeds along a leg and in the turn between (its top speed is kept for
 // catching up). Pure but for the ship's own `ai.course`: ai.js steers by its `dir` and `speed`.
@@ -26,7 +26,7 @@ const _at = new Vector3(), _nose = new Vector3(), _vel = new Vector3();
 const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vector3(), _w = new Vector3();
 
 /** A course not yet begun. `run`: on the straight; `legs` counts them; `phase` is the boss's phase as the leg began. */
-export const createCourse = () => ({ from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, legs: 0, phase: 0, reach: 0, age: 0 });
+export const createCourse = () => ({ from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, legs: 0, phase: 0, spec: null, age: 0 });
 
 /** How near the segment from `a` to `b` passes `p`. */
 function passes(a, b, p) {
@@ -40,7 +40,7 @@ function passes(a, b, p) {
  * harm and the player at `mark`, along the way it would really fly there: its turn onto the leg swings wide, its path
  * following its nose late (its flight's own turn rate and `alignRate`), so that is flown out here a step at a time.
  */
-function roomFor(ship, to, mark, { course: spec, flight: { yawRate, alignRate } }, sim) {
+function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim) {
   const f = ship.flight, follow = 1 - Math.exp(-alignRate * STEP);
   const asks = (at) => {
     let room = Math.min(sim.plan.arena - EDGE - at.length(), at.distanceTo(mark) - BERTH);
@@ -64,7 +64,7 @@ function roomFor(ship, to, mark, { course: spec, flight: { yawRate, alignRate } 
 }
 
 /** Begin a leg round the player at `mark`: on the way it heads, `round` further, or the first other with room, or the one with most. */
-function begin(course, ship, mark, stats, reach, sim) {
+function begin(course, ship, mark, spec, params, sim) {
   const f = ship.flight;
   _b.copy(f.position).sub(mark);
   if (_b.lengthSq() < 1e-6) _b.copy(ship.ai.axis);
@@ -77,39 +77,39 @@ function begin(course, ship, mark, stats, reach, sim) {
   let most = -Infinity;
   for (const side of [1, -1]) for (const share of WAYS) {
     if (most >= 0) break;
-    const angle = side * share * stats.course.round;
-    _p.copy(mark).addScaledVector(_b, reach * Math.cos(angle)).addScaledVector(_a, reach * Math.sin(angle));
-    const room = roomFor(ship, _p, mark, stats, sim);
+    const angle = side * share * spec.round;
+    _p.copy(mark).addScaledVector(_b, spec.reach * Math.cos(angle)).addScaledVector(_a, spec.reach * Math.sin(angle));
+    const room = roomFor(ship, _p, mark, spec, params, sim);
     if (room > most) {
       most = room;
       course.to.copy(_p);
     }
   }
   course.from.copy(mark);
-  course.reach = reach;
+  course.spec = spec;
   course.phase = ship.phase;
   course.age = 0;
   course.legs++;
 }
 
 /**
- * `ship`'s course a step on round the player at `mark` (`stats`: its role's, its `course` and `flight`), its legs ending `reach` off them: sets `dir`, the way to steer,
- * and `speed`. A new leg begins as the last is flown out, once the player has gone `moved` from where it found them or
- * come into its way, and as the boss's phase or its `reach` changes.
+ * `ship`'s course a step on round the player at `mark`, to `spec`'s numbers and turning as its flight's `params` say:
+ * sets `dir`, the way to steer, and `speed`. A new leg begins as the last is flown out, once the player has gone
+ * `moved` from where it found them or come into its way, and as the boss's phase or its `spec` changes.
  */
-export function stepCourse(course, ship, mark, stats, reach, sim, dt) {
-  const spec = stats.course;
+export function stepCourse(course, ship, mark, spec, params, sim, dt) {
   const at = ship.flight.position;
   course.age += dt;
   _v.copy(course.to).sub(at);
   const left = _v.dot(course.dir);
   const crossed = course.age > REST && left > 0 && passes(at, course.to, mark) < ship.radius + BERTH && _w.copy(mark).sub(at).dot(course.dir) > 0;
-  if (course.legs === 0 || left < CORNER || crossed || course.phase !== ship.phase || course.reach !== reach
-    || course.from.distanceTo(mark) > spec.moved) begin(course, ship, mark, stats, reach, sim);
+  if (course.spec !== spec || left < CORNER || crossed || course.phase !== ship.phase || course.from.distanceTo(mark) > spec.moved) {
+    begin(course, ship, mark, spec, params, sim);
+  }
   course.dir.copy(course.to).sub(at);
   const far = course.dir.length();
   if (far > 1e-6) course.dir.divideScalar(far);
   const off = forwardOf(ship.flight.quaternion, _a).angleTo(course.dir);
   course.run = off < (course.run ? OFF : ONTO);
-  course.speed = !course.run ? spec.turn : at.distanceTo(mark) > reach + BEHIND ? Infinity : far > CORNER + EASE ? spec.run : spec.turn;
+  course.speed = !course.run ? spec.turn : at.distanceTo(mark) > spec.reach + BEHIND ? Infinity : far > CORNER + EASE ? spec.run : spec.turn;
 }

@@ -3,7 +3,9 @@
 // The pool only flies them: homing on `goal` (where the world says their target will be) while `homing`, slowing by
 // FLARE_DRAG when not, and burning out. The world picks the targets and does the meeting.
 import { Vector3 } from 'three';
+import { ITEMS } from './arsenal.js';
 
+const FLARE_DAMAGE = ITEMS.flares.base.damage; // a flare's burn on a creature and its hit as a small missile, unless it is given its own
 const FLARE_DRAG = 0.35; // a flare with nothing to fly at keeps this share of its speed each second
 
 const _want = new Vector3();
@@ -14,7 +16,7 @@ export function createFlares(max) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // id is new for every flare, so the view starts a new flare's smoke and nothing mistakes the next flare in its slot.
     index, id: 0, alive: false, life: 0, owner: 'player', from: null, fromId: -1,
-    seek: 0, speed: 0, accel: 0, turnRate: 0,
+    seek: 0, speed: 0, accel: 0, turnRate: 0, damage: 0, leash: 0,
     target: null, targetId: -1, threat: false, // what it flies at (a missile by its serial, a ship by its id), and whether it is a threat to meet
     homing: false, goal: new Vector3(),
     prev: new Vector3(),
@@ -49,10 +51,11 @@ export function createFlares(max) {
     max,
     activeCount: 0,
     /**
-     * Take a slot for `{ pos, vel, life, owner, from, seek, speed, accel, turnRate }` (vectors are copied); null when
-     * the pool is full. `from` is the ship that threw it; a flare with no `speed` stays where it is put.
+     * Take a slot for `{ pos, vel, life, owner, from, seek, speed, accel, turnRate, damage, leash }` (vectors are
+     * copied); null when the pool is full. `from` is the ship that threw it; a flare with no `speed` stays where it is
+     * put. One with a `leash` strikes only what is that near its thrower's hull, and can be shot down.
      */
-    spawn({ pos, vel, life, owner = 'player', from = null, seek = 0, speed = 0, accel = 0, turnRate = 0 }) {
+    spawn({ pos, vel, life, owner = 'player', from = null, seek = 0, speed = 0, accel = 0, turnRate = 0, damage = FLARE_DAMAGE, leash = 0 }) {
       const f = free.pop();
       if (!f) return null;
       f.id = ++nextId;
@@ -65,6 +68,8 @@ export function createFlares(max) {
       f.speed = speed;
       f.accel = accel;
       f.turnRate = turnRate;
+      f.damage = damage;
+      f.leash = leash;
       f.target = null;
       f.targetId = -1;
       f.threat = false;

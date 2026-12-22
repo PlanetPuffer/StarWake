@@ -25,7 +25,7 @@ test('a carrier plan mounts four turrets and two hangar bays, and comes as a bul
     const bays = p.mounts.filter((m) => m.kind === 'hangar');
     assert.deepEqual(bays.map((m) => m.normal[0]).sort(), [-1, 1], 'one bay on each flank, facing out');
     for (const m of bays) assert.ok(Math.sign(m.pos[0]) === m.normal[0], 'a bay sits on the flank it faces');
-    assert.equal(p.guns.length, 0, 'its turrets do the shooting');
+    assert.equal(p.guns.length, 4, 'its hull flak (tests/carrierweapons.test.js); its turrets do the rest of the shooting');
   }
   assert.deepEqual([...designs].sort(), ['bulwark', 'spindle']);
 });
@@ -231,6 +231,7 @@ test('bays launch pairs of fighters out of their mouths, never more than six at 
   const { sim, boss, parts } = bossArena();
   const bays = parts.filter((p) => p.role === 'hangar');
   for (const b of bays) { b.stun = 0; b.ai.timer = 0; }
+  boss.ai.course.run = true; // stunned, on the straight
   const ev = run(sim, DT, hold(sim));
   const darts = sim.enemies.filter((e) => e.carrier === boss.id);
   assert.equal(darts.length, 4);
