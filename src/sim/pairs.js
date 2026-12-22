@@ -76,11 +76,11 @@ const fit = (w) => !(w.arrival > 0) && !(w.stun > 0) && !w.dock && !(w.pilot?.br
 
 /**
  * The turns a step on. While you lead, a wing of PAIR hunts whole and a larger one at most half at once: a turn left
- * by one who broke off, docked or fell, who has rested after a kill, or who has found no one to hunt for EMPTY_TIME,
- * goes to whoever has waited longest. While you
- * do not, no one hunts.
+ * by one who broke off, docked or fell, or who has rested after a kill, goes to whoever has waited longest. One who has
+ * found no one to hunt for EMPTY_TIME gives theirs up only to a wingman who would (`hasPrey`, see wing.js). While
+ * you do not lead, no one hunts.
  */
-export function stepTurns(sim, dt) {
+export function stepTurns(sim, dt, hasPrey) {
   const { lead } = sim;
   lead.gap = Math.max(0, lead.gap - dt);
   const size = squadSize(sim), most = !leading(sim) ? 0 : size <= PAIR ? size : Math.floor(size / 2);
@@ -100,19 +100,19 @@ export function stepTurns(sim, dt) {
     if (!w.turn.hunting) continue;
     w.turn.empty = w.mind.foe ? 0 : w.turn.empty + dt;
     if (w.turn.empty < EMPTY_TIME) continue;
-    const next = nextUp(sim, size);
+    const next = nextUp(sim, size, hasPrey);
     if (!next) break;
     w.turn.hunting = false;
     begin(next, sim);
   }
 }
 
-/** Whoever of the wing (`size` of them) has waited longest for a turn and can go; null with no one. */
-function nextUp(sim, size) {
+/** Whoever of the wing (`size` of them) has waited longest for a turn, can go and passes `may`; null with no one. */
+function nextUp(sim, size, may = () => true) {
   let next = null;
   for (const w of sim.wing) {
     if (!inSquad(w, sim) || w.turn.hunting || !fit(w) || (size > PAIR && w.turn.rest > 0)) continue;
-    if (!next || w.turn.since < next.turn.since) next = w;
+    if ((!next || w.turn.since < next.turn.since) && may(w, sim)) next = w;
   }
   return next;
 }

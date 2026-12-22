@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, routeCards } from '../src/sim/run.js';
 import { createRng, hashSeed } from '../src/core/rng.js';
-import { CAPITAL_FIELD, MATE_CAPITAL_ROOM, MAX_FIELD_ROOM, PAIR, SOLO, SQUADRON_FIELD, UNNAMED_ROOM, drawMix, fieldRoom, waveScale } from '../src/sim/sectormix.js';
+import { CAPITAL_FIELD, MAX_FIELD_ROOM, SOLO, SQUADRON_FIELD, WING_ROOM, drawMix, fieldRoom, waveScale } from '../src/sim/sectormix.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { isObjective } from '../src/sim/objectives.js';
 import { isBattle } from '../src/sim/battleroute.js';
@@ -88,9 +88,8 @@ test("your capital's squadron sector holds CAPITAL_FIELD more enemies at once, b
   for (const design of ['meridian', 'bastion']) {
     for (const wing of [2, 3, 4]) {
       const plain = { kind: 'squadron', role: 'defence', wing }, yours = { ...plain, capital: design };
-      const unnamed = wing > PAIR ? UNNAMED_ROOM : 0;
-      assert.equal(fieldRoom(territory, yours), SQUADRON_FIELD * wing + CAPITAL_FIELD[design] + (MATE_CAPITAL_ROOM[design] ? unnamed : 0));
-      assert.equal(fieldRoom(territory, plain), SQUADRON_FIELD * wing + unnamed);
+      assert.equal(fieldRoom(territory, yours), SQUADRON_FIELD * wing + CAPITAL_FIELD[design] + WING_ROOM[design][wing]);
+      assert.equal(fieldRoom(territory, plain), SQUADRON_FIELD * wing + WING_ROOM.none[wing]);
       assert.equal(waveScale(yours), waveScale(plain));
     }
     assert.ok(Number.isInteger(CAPITAL_FIELD[design]) && CAPITAL_FIELD[design] >= 0);

@@ -273,14 +273,14 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 
 | Pilot, mates | The wing's kills, before → after | Seconds, before → after |
 |---|---|---|
-| Average, Compact regulars | 61 → 45% | 172 → 242 |
-| Average, Compact veterans | 70 → 52% | 138 → 215 |
-| Average, Hegemony regulars | 59 → 44% | 196 → 244 |
-| Average, Hegemony veterans | 65 → 51% | 142 → 190 |
-| Good, Compact regulars | 51 → 37% | 151 → 214 |
-| Good, Compact veterans | 59 → 39% | 135 → 187 |
-| Good, Hegemony regulars | 46 → 33% | 168 → 211 |
-| Good, Hegemony veterans | 54 → 37% | 132 → 168 |
+| Average, Compact regulars | 61 → 48% | 172 → 246 |
+| Average, Compact veterans | 70 → 51% | 138 → 212 |
+| Average, Hegemony regulars | 59 → 44% | 196 → 233 |
+| Average, Hegemony veterans | 65 → 51% | 142 → 194 |
+| Good, Compact regulars | 51 → 35% | 151 → 205 |
+| Good, Compact veterans | 59 → 40% | 135 → 187 |
+| Good, Hegemony regulars | 46 → 33% | 168 → 205 |
+| Good, Hegemony veterans | 54 → 36% | 132 → 167 |
 
 - **Alone it never clears**: four veterans, sectors 5, 8 and 12, both sides, idle or firing at nothing.
   `tests/winghelps.test.js` holds that and the shares, for regulars, over the twelve rosters together.
@@ -295,28 +295,30 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 
 | Band | Before | After | Limit |
 |---|---|---|---|
-| Kill time to sector 12, Compact | 1.9994 | 1.9956 | 2.0 |
-| Attrition to sector 12, Hegemony | 1.4975 | 1.4967 | 1.5 |
-| Geared pilot at sector 12, Compact | 0.9004 | 0.9012 | at least 0.9 |
-| Stock pilot at sector 8, Compact | 3.017 | 3.148 | at least 3 |
+| Kill time to sector 12, Compact | 1.9994 | 1.9961 | 2.0 |
+| Attrition to sector 12, Hegemony | 1.4975 | 1.4978 | 1.5 |
+| Geared pilot at sector 12, Compact | 0.9004 | 0.9015 | at least 0.9 |
+| Stock pilot at sector 8, Compact | 3.017 | 3.151 | at least 3 |
 | The step from sector to sector | 1.075 | 1.0795 | 1.08 |
-| The step from a squadron's defence into a defend, Hegemony | 1.227 | 1.207 | 1.23 |
-| The step from one into a border, Compact | 1.067 | 1.071 | 1.08 |
+| The step from an unnamed squadron's defence into a defend, Hegemony | 1.261 (three; two and four 1.227) | 1.220 | 1.23 |
+| The step from one into a border, Compact | 1.104 (three; two and four 1.067) | 1.071 | 1.08 |
 
 - **No one base holds them.** An unnamed wing needs about 0.06: at 0.03 the geared Compact pilot is at 0.89, and the steps
   from a squadron's defence into a defend (1.265) and into a border (1.10) break. Mates in four places need less than
   0.04, or a Compact pilot's kill time breaks. The mates' room cannot mend that: no room moves kill time.
 - **What holds** *(Ruling; two settings beyond §8's)*: **0.0375** for a wing of three or four (0.0365 to 0.0385 holds),
   **0.07 for a pair** (`PAIR_BASE`: a pair hunts whole and keeps most of its fire), and **an unnamed wing of three or four
-  brings one more enemy at once** (`UNNAMED_ROOM`), as one mate already does. The objective sectors keep 0.08 as
+  brings one more enemy at once** (`WING_ROOM`), as one mate already does; with the Bastion there, three do and four do
+  not (one more puts attrition at 1.504). The objective sectors keep 0.08 as
   `OBJECTIVE_BASE`.
 - **The term** is `PAIRS_FIRE` (`tests/curvekit.js`): what a wing that waits lands of what it landed, by how many fly and
-  each mate's tier, 0.44 to 0.87.
+  each mate's tier, 0.43 to 0.87.
 - **The bands hold by less than the term is known to.** `PAIRS_FIRE` is measured to a few hundredths. With it 2% off either
-  way every mix still holds; 5% lower takes a Compact pilot's kill time to 2.0005, and 5% higher puts the geared one a
-  hair under 0.9. The margins before this were as thin, on terms measured the same way.
-- `squadmix.mjs` flew no unnamed wing, and now does. An unnamed wing of three was held by nothing, and a geared Compact
-  pilot with the Aegis bubble read 0.886 there; it reads 0.925 now.
+  way every mix still holds; 5% higher too; 5% lower takes a Compact pilot's kill time to 2.0009 and a Hegemony one's
+  attrition to 1.5005. The margins before this were as thin, on terms measured the same way.
+- `squadmix.mjs` flew no unnamed wing, and now does. An unnamed wing of three was held by nothing, and broke three
+  bands: the two steps above, and a geared Compact pilot with the Aegis bubble at 0.886 (0.925 now). It is held now, and
+  so is the step into a defend from a sector with your capital.
 - `HOME_WING` (a wing your capital launches) is multiplied by the new term and was not measured again.
 - With `boss-staying` (#269) merged in, every figure is the same: it changes how long a boss lasts, and these bands read the
   waves.
@@ -325,8 +327,8 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 - They wait for your **first** shot, from the sector's start. A shot is anything you fire: guns, a secondary, an ability
   that attacks, a ram. The 10° are to an enemy's body, not its middle.
 - A hunter's turn stays theirs after a kill until they have been back beside you 4 s; then the one who has waited longest
-  goes, so for those seconds one fewer hunts. A hunter with no one in reach for 3 s gives their turn to another who can
-  go. Three hunt one at a time.
+  goes, so for those seconds one fewer hunts. A hunter with no one in reach for 3 s gives their turn to another who
+  has. Three hunt one at a time.
 - One **covering** takes, within 300 of you, whoever shoots at you or is on your tail, then whoever shoots at them; one
   **holding**, whoever shoots at you or any of them. An enemy latched on counts as shooting. A mate with the guardian habit
   covers you by it.

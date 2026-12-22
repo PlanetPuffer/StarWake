@@ -214,6 +214,9 @@ function weighed(w, e, sim) {
   return d;
 }
 
+/** Whether `w` has anyone to hunt from where they are (see weighed): who an empty-handed hunter's turn may go to (pairs.js). */
+export const hasPrey = (w, sim) => sim.enemies.some((e) => weighed(w, e, sim) < Infinity);
+
 /** The enemy that shot `w` lately, while it is fair and near enough to fight; else null. */
 function attackerOf(w, sim) {
   if (sim.time - w.attackedAt > (w.flying?.habit === 'grudge' ? Infinity : ATTACKER_TIME)) return null;
@@ -317,10 +320,11 @@ function pickSpot(w, rng) {
 }
 
 /**
- * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian mate
- * whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort or a defend it guards the
- * convoy or the station instead (see guardThink). In a squadron sector, only a hunter in their turn does all that; one
- * covering you or holding keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
+ * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian
+ * mate whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH
+ * from you it comes back whatever it was doing. In an escort or a defend it guards the convoy or the station instead
+ * (see guardThink). In a squadron sector, only a hunter in their turn does all that; one covering you or holding
+ * keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
   if (w.side !== sim.player.side) { // a rider's, before any job of yours

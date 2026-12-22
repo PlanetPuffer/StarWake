@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import {
   BLOOM_FIELD, BLOOM_FROM, BLOOM_SPACE, BORDER_FIELD, BORDER_FROM, TERRITORY_MAP, bloomHeld, bloomIn, drawTerritory, fillTerritory, raiderSide,
 } from '../src/sim/territory.js';
-import { CAPITAL_FIELD, MATE_CAPITAL_ROOM, MATE_OBJECTIVE_ROOM, MATE_ROOM, MAX_FIELD_ROOM, PAIR, SOLO, SQUADRON_FIELD, SQUADRON_WING, UNNAMED_ROOM, fieldRoom } from '../src/sim/sectormix.js';
+import { CAPITAL_FIELD, MATE_CAPITAL_ROOM, MATE_OBJECTIVE_ROOM, MATE_ROOM, MAX_FIELD_ROOM, PAIR, SOLO, SQUADRON_FIELD, SQUADRON_WING, WING_ROOM, fieldRoom } from '../src/sim/sectormix.js';
 
 const draws = (side, n = 4000, sector = BORDER_FROM, mix = SOLO) => Array.from({ length: n }, (_, seed) => drawTerritory(createRng(seed), side, sector, mix));
 const DEFENCE = Object.freeze({ kind: 'squadron', role: 'defence', wing: 3 });
@@ -107,8 +107,8 @@ test("before BORDER_FROM a border's slot is rival 1's space; the rest of the dra
   }
 });
 
-test("a squadron's field holds SQUADRON_FIELD more a wingman and UNNAMED_ROOM for more than a pair, in your space or the rival's; a border's BORDER_FIELD more; Bloom space BLOOM_FIELD more; any other none", () => {
-  for (const mix of [DEFENCE, ATTACK]) assert.equal(fieldRoom({ kind: mix === DEFENCE ? 'yours' : 'rival', sides: ['hegemony'] }, mix), 3 * SQUADRON_FIELD + UNNAMED_ROOM);
+test("a squadron's field holds SQUADRON_FIELD more a wingman and WING_ROOM by its size, in your space or the rival's; a border's BORDER_FIELD more; Bloom space BLOOM_FIELD more; any other none", () => {
+  for (const mix of [DEFENCE, ATTACK]) assert.equal(fieldRoom({ kind: mix === DEFENCE ? 'yours' : 'rival', sides: ['hegemony'] }, mix), 3 * SQUADRON_FIELD + WING_ROOM.none[3]);
   assert.equal(fieldRoom({ kind: 'yours', sides: ['hegemony'] }, { ...DEFENCE, wing: PAIR }), PAIR * SQUADRON_FIELD, 'a pair brings its own alone');
   assert.equal(fieldRoom({ kind: 'border', sides: ['hegemony', 'rogue'] }, SOLO), BORDER_FIELD);
   assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'] }, SOLO), 0);
@@ -121,15 +121,14 @@ test("a squadron's field holds SQUADRON_FIELD more a wingman and UNNAMED_ROOM fo
 test("your squadron's mates bring one more onto a squadron's field for every MATE_ROOM of them, rounded up, never more than its places hold; elsewhere none", () => {
   const yours = { kind: 'yours', sides: ['hegemony'] };
   assert.equal(MATE_ROOM, 2);
-  assert.deepEqual([0, 1, 2, 3, 4].map((mates) => fieldRoom(yours, DEFENCE, mates) - 3 * SQUADRON_FIELD), [UNNAMED_ROOM, 1, 1, 2, 2], 'three places: no more than three mates count, and none bring what one does');
+  assert.deepEqual([0, 1, 2, 3, 4].map((mates) => fieldRoom(yours, DEFENCE, mates) - 3 * SQUADRON_FIELD), [1, 1, 1, 2, 2], 'three places: no more than three mates count, and none bring what one does');
   assert.deepEqual([0, 1, 2].map((mates) => fieldRoom(yours, { ...DEFENCE, wing: PAIR }, mates) - PAIR * SQUADRON_FIELD), [0, 1, 1], 'a pair with no mates brings none');
   assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'] }, SOLO, 2), 0, 'mates fly only in a squadron sector');
   assert.ok(MAX_FIELD_ROOM >= fieldRoom(yours, { ...DEFENCE, wing: SQUADRON_WING[1] }, SQUADRON_WING[1]), 'the most room counts a squadron of the biggest wing, all mates');
   for (const capital of ['meridian', 'bastion']) {
     const mix = { ...DEFENCE, capital }, bare = fieldRoom(yours, mix, 0);
-    const unnamed = MATE_CAPITAL_ROOM[capital] ? UNNAMED_ROOM : 0;
-    assert.equal(bare, 3 * SQUADRON_FIELD + CAPITAL_FIELD[capital] + unnamed);
-    assert.equal(fieldRoom(yours, mix, 3) - bare + unnamed, MATE_CAPITAL_ROOM[capital] ? 2 : 0, `${capital}: the mates' room is the design's`);
+    assert.equal(bare, 3 * SQUADRON_FIELD + CAPITAL_FIELD[capital] + WING_ROOM[capital][3]);
+    assert.equal(fieldRoom(yours, mix, 3) - bare, MATE_CAPITAL_ROOM[capital] ? 2 - WING_ROOM[capital][3] : 0, `${capital}: the mates' room is the design's`);
     assert.ok(MAX_FIELD_ROOM >= fieldRoom(yours, { ...mix, wing: SQUADRON_WING[1] }, SQUADRON_WING[1]));
   }
   assert.deepEqual(MATE_CAPITAL_ROOM, { meridian: true, bastion: false });

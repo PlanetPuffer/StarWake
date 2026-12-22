@@ -50,6 +50,8 @@ test("a sector's wing is its squadron's or its escort's: the waves' size reads i
   const scale = (kind) => waveScale({ kind, role: 'attack', wing: 3 });
   assert.ok(Math.abs(scale('escort') - scale('squadron') - (OBJECTIVE_BASE - SQUADRON_BASE)) < 1e-9, "by their own bases: a squadron's wing waits for you, so its waves are smaller");
   assert.ok(Math.abs(waveScale({ kind: 'squadron', role: 'attack', wing: 2 }) - (1 + PAIR_BASE + SQUADRON_STEP * 2)) < 1e-9, 'a pair hunts whole, so its waves shrink less');
+  assert.equal(OBJECTIVE_BASE, 0.08, "the objective sectors' own, as the bands were set with it");
+  assert.ok(SQUADRON_BASE < PAIR_BASE && PAIR_BASE < OBJECTIVE_BASE, 'the more of a wing hunts, the bigger its waves');
   assert.equal(waveScale(ESCORT), 1);
   const { rival, open } = OBJECTIVES.escort.sizing;
   assert.equal(fieldRoom(RIVAL, ESCORT), rival.field, "an escort's field has its space's room");

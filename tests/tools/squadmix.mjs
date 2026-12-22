@@ -37,12 +37,13 @@ const flights = [
   ...(PRIMARY_FITS[side] ?? []).map((primary) => { const rank = rankFor([primary]); return { primary, fit: {}, rank, regulars: regularsAt(rank) }; }),
   ...abilitiesOf(side).map((ability) => ({ primary: 'pulse', fit: { ability }, rank: rankFor([ability]), regulars: false })),
 ];
+const WINGS = Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i);
 const fails = [];
 let n = 0;
 const worst = { gunned: [9], att: [0], kt: [0], s8: [9], step: [0], overAtt: [0], overKt: [0] };
 const note = (k, v, w, hi) => { if (hi ? v > worst[k][0] : v < worst[k][0]) worst[k] = [v, w]; };
 const tryHold = (what, fn) => { n++; try { fn(); } catch (e) { fails.push(`${what}: ${e.message.split('\n')[0]}`); } };
-for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i)) {
+for (const wing of WINGS) {
   for (let size = 0; size <= wing; size++) for (const mates of multisets(size)) { // from an unnamed wing, no mates in it
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home) };
     for (const { primary, fit, rank, regulars } of flights) {
@@ -64,7 +65,7 @@ for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 
 }
 if (!capital) {
   const objWing = 2;
-  const all = [1, 2].flatMap((k) => multisets(k));
+  const all = [0, 1, 2].flatMap((k) => multisets(k));
   const run = (name, wavesAt, from = 1, solo, defendSteps) => {
     for (const rank of ranksBy(false)) for (const mates of all) {
       const lift = rankPerks(rank).allyElites, what = `${name} [${mates}] r${rank}`;
@@ -78,11 +79,11 @@ if (!capital) {
           const before = cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, solo), boss: 0 }).attrition;
           if (!(of[s - 1].maxed.attrition / before <= BANDS.kinds)) throw new Error(`wall from solo s${s}`);
         }
-        if (defendSteps) for (const places of SQUADRON_WING) {
-          const before = { ...defendSteps, mix: squad('defence', places, null) };
+        if (defendSteps) for (const places of WINGS) for (const cap of [null, CAPITALS[side]]) {
+          const before = { ...defendSteps, mix: squad('defence', places, cap) };
           for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
             const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, before, lift, false, mates), boss: 0 }).attrition;
-            if (!(step <= BANDS.kinds)) throw new Error(`wall from defence ${places} s${s}`);
+            if (!(step <= BANDS.kinds)) throw new Error(`wall from defence ${places}${cap ? ` with ${cap}` : ''} s${s}`);
           }
         }
       });

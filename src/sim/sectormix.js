@@ -118,11 +118,14 @@ export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
 export const MATE_ROOM = 2;
 export const VETERAN_WAVE = 0.005;
 /**
- * A squadron's wing of three or four with no mates in it brings this much room all the same (with your capital, by its
- * design as the mates' is): hunting by halves, it leaves its sector lighter than the ones around it (without it, the
- * step from a squadron's defence into a defend is 1.26, over its band, and into a border 1.10).
+ * The least room a squadron's wing brings, whoever flies in it, by your capital there and the wing's size: hunting by
+ * halves, three or four leave their sector lighter than the ones around it (without it, a Hegemony pilot's step from an
+ * unnamed wing's defence into a defend is 1.25 to 1.29, over its band; from three with the Bastion there, 1.246). Four
+ * with the Bastion bring none: their step holds, and one takes that pilot's sector 12 attrition over its own (1.504).
  */
-export const UNNAMED_ROOM = 1;
+export const WING_ROOM = Object.freeze({
+  none: Object.freeze([0, 0, 0, 1, 1]), meridian: Object.freeze([0, 0, 0, 1, 1]), bastion: Object.freeze([0, 0, 0, 1, 0]),
+});
 export const MATE_CAPITAL_ROOM = Object.freeze({ meridian: true, bastion: false });
 export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }), intercept: true });
 /** Whether your squadron's mates bring room in an objective of `kind` its `holder` attacks (see MATE_OBJECTIVE_ROOM). */
@@ -152,11 +155,9 @@ export const waveScale = (mix, veterans = 0) => {
 
 /** The room your squadron's `mates` flying in a wing of `wing` places add (see MATE_ROOM). */
 const mateRoom = (wing, mates) => Math.ceil(Math.min(mates, wing) / MATE_ROOM);
-/** …in a squadron sector, where a wing of more than PAIR brings what one mate does even with none (see UNNAMED_ROOM). */
-const pairedRoom = (wing, mates) => Math.max(wing > PAIR ? UNNAMED_ROOM : 0, mateRoom(wing, mates));
 /** The room a squadron's wing of `wing` places adds, `mates` of them your squadron's, with your `capital` (a design, or none). */
-const squadronRoom = (wing, mates, capital) => SQUADRON_FIELD * wing
-  + (capital ? CAPITAL_FIELD[capital] + (MATE_CAPITAL_ROOM[capital] ? pairedRoom(wing, mates) : 0) : pairedRoom(wing, mates));
+const squadronRoom = (wing, mates, capital) => SQUADRON_FIELD * wing + (capital ? CAPITAL_FIELD[capital] : 0)
+  + Math.max(WING_ROOM[capital ?? 'none'][wing], !capital || MATE_CAPITAL_ROOM[capital] ? mateRoom(wing, mates) : 0);
 /**
  * The most room a sector adds to the field: an objective's, a squadron's with its biggest wing all mates (with your
  * capital, either design, or without it), a border's or Bloom space's.

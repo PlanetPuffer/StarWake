@@ -97,7 +97,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
@@ -5084,8 +5084,8 @@ export function createSim({
    * it within FLAK_RANGE inside FLAK_CONE, a mine drops for it within MINE_BEHIND behind, and an EMP pulses once it has
    * been within EMP_IN of the pulse's radius for EMP_DWELL, or at once with an enemy missile on the wingman inside it.
    * With no enemy to fight it fires nothing but that answer to a missile. A wingman waits only on its own KIT_GAP
-   * (and in a squadron sector on the gap its wing shares, see pairs.js WING_GAP), with
-   * no wind-up and no warning: nothing of it is aimed at you.
+   * (and in a squadron sector on the gap its wing shares, see pairs.js WING_GAP), with no wind-up and no warning:
+   * nothing of it is aimed at you.
    */
   function stepWingKits(dt) {
     for (const w of sim.wing) {
@@ -9327,7 +9327,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
-    if (sim.lead) stepTurns(sim, dt);
+    if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
       if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)

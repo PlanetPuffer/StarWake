@@ -123,9 +123,9 @@ export const MATE_PRESENCE = 1;
  */
 export const PAIRS_FIRE = Object.freeze({
   wing: Object.freeze([0, 0.82, 0.87, 0.52, 0.6]),
-  rookie: Object.freeze([0, 0.83, 0.83, 0.51, 0.55]),
-  regular: Object.freeze([0, 0.86, 0.86, 0.48, 0.52]),
-  veteran: Object.freeze([0, 0.82, 0.82, 0.44, 0.5]),
+  rookie: Object.freeze([0, 0.83, 0.83, 0.5, 0.59]),
+  regular: Object.freeze([0, 0.86, 0.86, 0.47, 0.55]),
+  veteran: Object.freeze([0, 0.82, 0.82, 0.43, 0.5]),
 });
 
 /**

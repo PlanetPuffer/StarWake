@@ -8,7 +8,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { BACK_NEAR, EMPTY_TIME, LEAD_CONE, LEAD_RANGE, LEAD_TIME, REST_TIME, TURN_SHOWN, WING_GAP, createLead, goingIn, noteKill, noteShot, stepTurns } from '../src/sim/pairs.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { dodgeControls, dutyOf, think } from '../src/sim/wing.js';
+import { dodgeControls, dutyOf, hasPrey, think } from '../src/sim/wing.js';
 import { createSim } from '../src/sim/world.js';
 import { GOING_IN, rosterRows } from '../src/ui/hud.js';
 import { matesAt } from './handskit.js';
@@ -128,24 +128,24 @@ test('after a kill the hunter is back on your wing REST_TIME before the one who 
   assert.equal(hunters(pair).length, 2, 'a wing of two does not rest');
 });
 
-test('a hunter with no one to hunt for EMPTY_TIME gives the turn to another, and keeps it if there is no other', () => {
-  const sim = squad(3);
-  stepTurns(sim, DT);
-  const [a] = hunters(sim);
+test('a hunter with no one to hunt for EMPTY_TIME gives the turn to another who has, and keeps it if no one has', () => {
+  const sim = squad(3), turns = (seconds) => { for (let t = 0; t < seconds; t += DT) stepTurns(sim, DT, hasPrey); };
+  stepTurns(sim, DT, hasPrey);
+  const [a] = hunters(sim), rest = sim.wing.filter((w) => w !== a), [b, c] = rest;
   a.mind.foe = null;
-  for (let t = 0; t < EMPTY_TIME - 0.1; t += DT) stepTurns(sim, DT);
-  assert.deepEqual(hunters(sim), [a]);
-  for (let t = 0; t < 0.2; t += DT) stepTurns(sim, DT);
-  const [b] = hunters(sim);
-  assert.notEqual(b, a);
-  assert.equal(hunters(sim).length, 1);
-  b.mind.foe = foe(sim, 200);
-  for (let t = 0; t < 2 * EMPTY_TIME; t += DT) stepTurns(sim, DT);
-  assert.deepEqual(hunters(sim), [b], 'one with an enemy hunts on');
-  b.mind.foe = null;
-  for (const w of sim.wing) if (w !== b) w.stun = 100;
-  for (let t = 0; t < 2 * EMPTY_TIME; t += DT) stepTurns(sim, DT);
-  assert.deepEqual(hunters(sim), [b], 'no one else can go');
+  turns(2 * EMPTY_TIME);
+  assert.deepEqual(hunters(sim), [a], 'no one has anyone to hunt');
+  const them = foe(sim, 500);
+  a.temper.roam = b.temper.roam = 300;
+  turns(2 * EMPTY_TIME);
+  assert.deepEqual(hunters(sim), [c], 'the one whose roam reaches it goes, though another has waited as long');
+  c.mind.foe = them;
+  turns(2 * EMPTY_TIME);
+  assert.deepEqual(hunters(sim), [c], 'one with an enemy hunts on');
+  c.mind.foe = null;
+  them.alive = false;
+  turns(2 * EMPTY_TIME);
+  assert.deepEqual(hunters(sim), [c]);
 });
 
 test("a wingman shot down, breaking off or docking gives up their turn", () => {
