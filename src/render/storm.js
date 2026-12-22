@@ -126,8 +126,8 @@ export function bakeGround(terrain) {
   return tex;
 }
 
-// The hull: a unit box, placed by uniforms, not the mesh's own matrix, whose
-// position only says how far off it is among what is drawn see-through. Its far faces are drawn, so it is there from inside too.
+// The hull: a unit box, placed by uniforms, not the mesh's own matrix, whose position only says how far off it is among
+// what is drawn see-through. Its far faces are drawn, so it is there from inside too.
 const HULL = /* glsl */ `
 uniform vec3 uAt, uHalf;
 uniform vec2 uFace;
@@ -147,7 +147,7 @@ uniform vec3 uAt, uHalf, uSunDir, uFogColor;
 uniform vec2 uFace, uFog;
 uniform float uTime, uMean, uFine, uInside;
 varying vec3 vW;
-const float LEFT = 0.06; // with this much of the view left through the dust, it is as good as solid
+#define LEFT (uFine > 0.5 ? 0.06 : 0.12) // with this much of the view left through the dust, it is as good as solid
 /** The ground's height over the mean under a point, from the map. */
 float ground(vec2 xz) { return textureLod(uGround, xz / ${f(MAP_HALF * 2)} + 0.5, 0.0).r; }
 /** Where a ray from o along d is within a cylinder of radius (or oval of radii) e round the hull's middle: from .x to .y, or .y < .x. */
@@ -207,7 +207,7 @@ void main() {
         float b = billow(n), skirt = 26.0 * (1.0 - smoothstep(0.0, 45.0, over)); // dust spilling out along the ground
         float s = gap - STRAY * (b - 0.5) - skirt * (0.4 + b);
         float thick = smoothstep(12.0, -21.0, s);
-        step = max(s * 0.8, uFine > 0.5 ? 10.0 : 21.0);
+        step = max(s * 0.8, uFine > 0.5 ? 10.0 : 25.0);
         if (uFine > 0.5 && gap > -10.0) { // wisps torn off it, streaming by
           float w = textureLod(uNoise, vec3(dot(p.xz, uWind) - uTime * 38.0, p.y * 2.6, dot(p.xz, vec2(-uWind.y, uWind.x)) * 1.7) / 700.0, 0.0).r;
           thick = max(thick, 0.12 * smoothstep(0.4, 0.95, w) * smoothstep(46.0, 6.0, gap));
@@ -269,7 +269,7 @@ void main() {
   else span.y = min(span.y, (uHalf.y - ro.y) / max(rd.y, 1e-4));
   float t = max(span.x, 0.0), clear = 1.0, sum = 0.0;
   if (t >= span.y) discard;
-  int steps = uFine > 0.5 ? 30 : 16;
+  int steps = uFine > 0.5 ? 30 : 13;
   for (int i = 0; i < steps; i++) {
     vec3 p = ro + rd * t;
     float k = p.y / ${f(TORNADO.height)}, gap = funnelGap(p.x, p.y, p.z), step = gap - 30.0;
@@ -285,7 +285,7 @@ void main() {
       float s = gap - r * 0.9 * (b - 0.62); // torn: its edge eaten well in, and out a little
       float thick = smoothstep(r * 0.3, -r * 0.6, s) * (1.0 - smoothstep(0.55, 1.0, k)) * 3.2 / r;
       thick += 0.05 * smoothstep(0.25, 0.75, b + 0.25 - max(far + 25.0, 0.0) / 45.0 - over / 95.0) * smoothstep(-3.0, 6.0, over);
-      step = max(min(s, 40.0) * 0.7, r * (uFine > 0.5 ? 0.16 : 0.24) + 2.0);
+      step = max(min(s, 40.0) * 0.7, r * (uFine > 0.5 ? 0.16 : 0.34) + 2.0);
       float cover = 1.0 - exp(-thick * step * smoothstep(2.0, 25.0, t));
       sum += clear * cover * t;
       clear *= 1.0 - cover;
