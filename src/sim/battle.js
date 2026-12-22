@@ -6,6 +6,7 @@
 // pick; the world flies it (see world.js openBattle). Pure: it draws nothing.
 import { BATTERY, BAY, CAPITALS, EMITTER, ENGINE, NODE, silenced } from './capitalraid.js';
 import { GUN_FLOOR } from './capitalfight.js';
+import { FACING_AWAY, facing } from './targeting.js';
 
 /** The capital side `side` fights a battle in: its own (CAPITALS), the Meridian standing in for a side with none yet. */
 export const battleDesign = (side) => CAPITALS[side] ?? 'meridian';
@@ -137,7 +138,8 @@ const bombOrder = (p) => (p.role === EMITTER || p.role === BATTERY || p.role ===
 
 /**
  * A bomber's mark among capital `cap`'s parts from `from`: of the standing ones it can hurt (`open`, the world's: not
- * shielded), the nearest of the kind it goes for first (see bombOrder), or null with none.
+ * shielded), the nearest of the kind it goes for first (see bombOrder), one facing it before one facing away (its own
+ * hull between: see targeting.js facing), or null with none.
  */
 export function bombTarget(cap, from, open) {
   let best = null, bestOrder = Infinity, bestD = Infinity;
@@ -145,7 +147,7 @@ export function bombTarget(cap, from, open) {
     if (!p.alive || p.hidden || !open(p)) continue;
     const k = bombOrder(p);
     if (k > bestOrder) continue;
-    const d = p.flight.position.distanceToSquared(from);
+    const d = p.flight.position.distanceToSquared(from) * (facing(p, from) ? 1 : FACING_AWAY ** 2);
     if (k < bestOrder || d < bestD) [best, bestOrder, bestD] = [p, k, d];
   }
   return best;

@@ -930,3 +930,13 @@ Fly squadron sectors from sector 4 until a route card reads `SQUADRON DUEL` (abo
 - Some duels end within seconds (their leader shot down at once). Welcome, or a let-down?
 - `BREAK OFF`: do you find the hole astern when you want it, and never fly through it by mistake?
 - The nine new lines your squad says as it breaks off.
+
+## Honest targeting (honest-targeting)
+
+In a capital raid (Tab+Z), against a boss (its Tab key) and over a city (L to a city):
+
+- [ ] Flying round a capital, does the bracket stay on things you could shoot, without jumping about?
+- [ ] Aim plainly at a part in the open: is it ever refused?
+- [ ] `SHIELDED`, `DOOR SHUT`, `DOMED`, `FAR SIDE`: read at a glance, and is the dashed bracket clear enough?
+- [ ] A fighter passing in front of a shielded turret: does your lock stay on the fighter?
+- [ ] A ship flying behind a hull or a hill: is losing it after most of a second right, or annoying?

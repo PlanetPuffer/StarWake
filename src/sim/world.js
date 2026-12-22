@@ -35,6 +35,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { createStaying, seal, stepStaying } from './staying.js';
+import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
@@ -345,12 +346,8 @@ const SPAWN_MIN = 400, SPAWN_MAX = 600;
 const FIRST_CONTACT_RANGE = 350; // a fight's first group spawns this far ahead of the player…
 const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying across their path
 const DEG = Math.PI / 180;
-const TARGET_CONE = 20 * DEG;  // the player's target is the enemy nearest the aim inside this cone
-const TARGET_RANGE = 800;
 export const NEAR_SHOT = 200;  // the player's damage to a ship closer than this is times its ship's falloff.near (Knife fighter)…
 export const FAR_SHOT = 600;   // …and farther than this, times its falloff.far (Marksman)
-const TARGET_KEEP = 1.5;       // a current target is kept until it leaves 1.5× the cone…
-const TARGET_SWITCH = 0.5;     // …or a rival sits at less than half its angle from the aim
 export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
 const MAX_ORDNANCE = 160;
 const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12 flares, 6 s, 10 s): room to spare
@@ -1589,6 +1586,11 @@ export function createSim({
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies' and your capital's turrets'. */
   const credit = (owner) => (owner === 'enemy' || owner === 'cover' ? null : owner);
   player.target = null;         // the enemy the HUD brackets and the guns converge on
+  const targeting = createTargeting(sim, {
+    capitalEntry, groundHit: terrain ? groundHit : null, obstaclesAt: (at, radius, out) => obstacleGrid.query(at, radius, out),
+    boltRadius: BOLT_RADIUS, hitScale: HIT_SCALE,
+  });
+  const wantedTarget = (e) => !e.friendly && !stormy(e.flight.position);
   player.lead = new Vector3();  // where to aim so a bolt meets the target (valid while hasLead)
   player.hasLead = false;
   player.leadAngle = Infinity;  // nose to lead point, radians
@@ -7414,31 +7416,13 @@ export function createSim({
     player.onTarget = false;
     player.hasLead = false;
     player.leadAngle = Infinity;
-    if (!player.alive) {
-      player.target = null;
-      return;
-    }
     const pos = player.flight.position;
-    if (stormy(pos)) { // nothing is seen out of a storm…
-      player.target = null;
+    if (!player.alive || stormy(pos)) { // nothing is seen out of a storm
+      player.target = player.closed = player.why = null;
       return;
     }
-    const angleOf = (e) => {
-      _v.copy(e.flight.position).sub(pos);
-      const d = _v.length();
-      return d > TARGET_RANGE || d < 1e-6 ? Infinity : aimDir.angleTo(_v);
-    };
-    let current = player.target && yourTarget(player.target) && !stormy(player.target.flight.position) ? player.target : null; // …or into one
-    let currentAngle = current ? angleOf(current) : Infinity;
-    if (currentAngle > TARGET_CONE * TARGET_KEEP) { current = null; currentAngle = Infinity; }
-    let best = null, bestAngle = TARGET_CONE;
-    for (const e of sim.enemies) {
-      if (!yourTarget(e) || e === current || stormy(e.flight.position)) continue;
-      const a = angleOf(e);
-      if (a < bestAngle) { best = e; bestAngle = a; }
-    }
-    if (best && (!current || bestAngle < currentAngle * TARGET_SWITCH)) current = best;
-    player.target = current;
+    targeting.pick(aimDir, shot, wantedTarget);
+    const current = player.target;
     if (!current) return;
     if (!bentLead(sim.wells, { from: pos, carry: player.flight.velocity, speed: shot.speed, life: shot.life }, current.flight.position, current.flight.velocity, player.lead)) return;
     player.hasLead = true;
@@ -9071,7 +9055,7 @@ export function createSim({
     const found = [];
     if (stormy(pos)) return found;
     for (const e of foesOf(ownerOf(shooter), firesFor(shooter))) {
-      if (!(shooter.wing ? huntable(shooter, e, sim) : targetable(e)) || stormy(e.flight.position)) continue;
+      if (!(shooter === player ? hurtable(sim, e) : huntable(shooter, e, sim)) || stormy(e.flight.position)) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
       if (d > TARGET_RANGE || d < 1e-6) continue;
@@ -9104,7 +9088,7 @@ export function createSim({
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
       const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length, fullBefore = fullyOvercharged(s);
-      const candidates = held && s.use === 'paint' ? swarmCandidates(player, controls.aimDir, s.stats.cone) : NONE;
+      const candidates = held && s.use === 'paint' ? targeting.paintable(swarmCandidates(player, controls.aimDir, s.stats.cone), s.painted) : NONE;
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (fullyOvercharged(s) && !fullBefore) emit({ type: 'overcharged' });

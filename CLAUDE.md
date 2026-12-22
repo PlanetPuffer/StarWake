@@ -29,6 +29,9 @@ when the way of working changes (edit it in a PR like any other file).
   district with and without breaking it, by sector and loadout (see that file).
 - `node tests/tools/partkill.mjs [<src folder>] ['<overrides>'] ['capital'|'boss']`: seconds to break each part of a
   capital or a boss from 350 off, with and without aim assist, for tuning a part's size and hull (see that file).
+- `node tests/tools/picks.mjs [<src folder>] ['bosses'|'capitals'|'ground'] [--views n]`: what the target bracket picks on
+  bosses, capitals and ground sites from typical views, and the share your gun could not hurt, for a change to targeting
+  (see that file); `npm run shot -- targeting` shows what it says.
 - `node tests/tools/aceduel.mjs [sectors] [--level 1|3|5] [--still] [--away] [--sector]`: the bounty's ace alone
   against the reference pilot (`--level 1`: one with nothing upgraded) by sector, its time to kill and what it lands,
   in seconds, for tuning its numbers; `--sector` sets it beside its sector's waves (see that file);
@@ -49,7 +52,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, raid-scramble, ground-lit, citylook, citylife, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, targeting, ground-lit, citylook, citylife, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
