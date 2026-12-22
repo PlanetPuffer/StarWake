@@ -58,7 +58,7 @@ test('a rival warps in at the head of their group, in their player ship, kit and
   assert.deepEqual(e.flying.fly, rivalFlying(pilot.traits));
   const arrive = events.filter((ev) => ev.type === 'pilotArrive');
   assert.equal(arrive.length, 1);
-  assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, ship: e.shipId, tier: pilot.tier, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, rival: true });
+  assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, ship: e.shipId, tier: pilot.tier, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, rival: true, side: 'hegemony' });
   assert.deepEqual(sim.pilotLog[pilot.id], { downed: null, killedYou: false, kills: 0 });
   const group = sim.enemies.filter((x) => x.wave === e.wave && x !== e && x.side === 'hegemony');
   assert.ok(group.length > 0, 'it came with its group');
