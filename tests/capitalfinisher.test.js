@@ -13,6 +13,8 @@ import {
 import { messageFor } from '../src/ui/messages.js';
 import { raidGoal, raidSteps } from '../src/ui/hud.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
+import { targetable } from '../src/sim/ai.js';
+import { closedBy } from '../src/sim/targeting.js';
 
 /** A raid crippled and its finisher open, the ship unhurt and parked well off it; with the events of the steps it took. */
 function open(holder, seed = 3) {
@@ -266,4 +268,23 @@ test('the goal line counts the rings and the line under it the jump; then it bre
   assert.match(raidSteps(sim.raidStatus())[0].text, /^IT JUMPS IN 1:\d\d$/);
   fin.finish();
   assert.equal(raidGoal(sim.raidStatus()), 'MERIDIAN CARRIER BREAKING UP');
+});
+
+test('the bracket takes a coupling and the forge, and says so when the forge is too far to be hurt', () => {
+  for (const holder of ['compact', 'hegemony']) {
+    const { sim, fin } = open(holder);
+    assert.ok(targetable(fin.parts[0]) && closedBy(sim, fin.parts[0]) === null, holder);
+  }
+  const { sim, cap, fin } = open('hegemony');
+  const aimFrom = (height) => {
+    for (let i = 0; i < 90; i++) {
+      park(sim, cap, [0, height, 0]);
+      const aimDir = fin.parts[0].flight.position.clone().sub(sim.player.flight.position).normalize();
+      sim.step(DT, { ...controls(sim), aimDir });
+      sim.drainEvents();
+    }
+    return [sim.player.target?.role, sim.player.why];
+  };
+  assert.deepEqual(aimFrom(44 + FORGE_REACH + 60), ['forge', 'far']);
+  assert.deepEqual(aimFrom(140), ['forge', null]);
 });

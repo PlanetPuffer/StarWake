@@ -238,7 +238,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 8. Hangar command PRs 1 to 3; the radio's PRs 4 to 6 (PRs 1, 2, 3 and 7 are built); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
-   (living capitals PR 2 waits on it); honest targeting (building, before fleet war build 1); new primaries; Bloom work;
+   (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -280,7 +280,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   2. The ground radar and the other ground guards scaled up (below; small, on Opus as it touches the sim).
   3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
   4. The main batteries firing the broadsides (below; full).
-  5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
+  5. *(Honest targeting on big enemies is built.)*
   6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
      built (`carrier-course`).
   7. Rival flights PR 3 (PR 2 is built); the weapons and Nightjar PRs (spec approved); then the rest below.
@@ -351,7 +351,7 @@ focus (the owner may reorder them):
   the last stand keeps bringing an elite, and strong and weak hits show on a hardened boss as on any other ship, dull only
   while it is sealed.
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
-  - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
+  - *Honest targeting on big enemies* (**built in PR #295**, open for review; `2026-12-22-honest-targeting-design.md`): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,
     behind a shut door, jammed). Fix: only what the weapon can reach, immune parts skipped, the bracket saying why.
   - *The ground radar readable* (**built in PR #246**, open for review; guards 1.15× on open ground and 1.45× in a city so
