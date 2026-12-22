@@ -363,6 +363,30 @@ test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {
 
 test("a fleet battle says where it is on its opening's card, with no arrival card before it", () => {
   const sim = { sector: 9, plan: { environment: 'belt' }, ship: { side: 'compact' }, waveTotal: 0, mix: { kind: 'battle' } };
-  assert.equal(arrivalMessage(sim).centre, undefined);
+  assert.equal(arrivalMessage(sim, true).centre, undefined);
   assert.match(messageFor({ type: 'battleOpen', rival: 'hegemony' }, sim).centre.over, /^SECTOR 9 · /);
+});
+
+test("an exchange's late line goes under what was said meanwhile, and the log keeps to its lines", () => {
+  const board = createBoard();
+  const say = (text, talk) => board.show({ voice: { name: 'A', text, talk, weight: 1 } });
+  say('one', 1);
+  say('two', 1);
+  board.step(2.6);
+  say('interjection', null);
+  say('three', 1);
+  assert.deepEqual(board.voices.flatMap((b) => b.lines.map((l) => l.text)), ['one', 'two', 'three']);
+});
+
+test("a planet sector's next leg keeps the sector's one hail; the next sector has its own", () => {
+  const board = createBoard();
+  const hail = (who) => board.show({ centre: { head: who, style: 'hail', who, weight: 2, seconds: 3.5 } });
+  board.clear('s3');
+  hail('PYRE');
+  board.clear('s3');
+  hail('SABLE');
+  assert.equal(board.centre, null);
+  board.clear('s4');
+  hail('SABLE');
+  assert.equal(board.centre.head, 'SABLE');
 });

@@ -205,8 +205,8 @@ function buildSector({ biome } = {}) {
   const loadout = armedLoadout(progress, run.loadouts[run.ship] ?? null, run.ship);
   show(createSim({ tuning, loadout, ship: shipStats(progress, run.ship), ...sectorOptions(run, { biome }) }));
   hud.blinkTarget(null, 0, 0); // a blink is its sector's: ids and the clock start again in the next
-  hud.clear();
-  if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim));
+  hud.clear(`${run.seed} ${sim.sector}`);
+  if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim, Boolean(run.battle || run.capital)));
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */

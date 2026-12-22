@@ -221,12 +221,12 @@ const whereText = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
  * sector's) or, an ordinary one, its place; who attacks and the twist are news. What to do is the status line's
  * (arrivalGoal).
  */
-export function arrivalMessage(sim) {
+export function arrivalMessage(sim, opens = false) {
   const where = whereText(sim);
   const role = isSquadron(sim.mix) ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
   const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? `SQUADRON ${role}` : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
-  // A fleet battle's opening card says where it is (see battleOpen): one card, not two.
-  const centre = sim.mix?.kind === 'battle' ? undefined : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
+  // `opens`: a fleet battle or a capital raid, whose own opening card says where it is (one card, not two).
+  const centre = opens ? undefined : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
   const lines = [];
   if (role) {
     const holder = shortName(sim.territory.sides[0]).toUpperCase();
@@ -365,7 +365,7 @@ export function messageFor(ev, sim) {
     case 'bayClear': return { news: news('plain', 'THE BAY CLEARED YOU OUT · LAUNCHED') };
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
     case 'sectorClear': return clearMessage(ev);
-    case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { under: CAPITAL_NAMES[ev.design] }) };
+    case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;
     case 'fightersLost': return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
     case 'battleOpen': return { centre: chapter('FLEET BATTLE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
@@ -453,12 +453,12 @@ const SPEAK_GAP = 2;
 
 /**
  * What is on screen, stepped by `dt`: `show(message)` takes a message (messageFor's), `step(dt)` ages it, `clear()`
- * empties it (a new sector). `centre` the card up (or null), `news` and `kit` their lines oldest first, `voices` blocks
+ * empties it (a new sector or leg; `sector` names the sector, for the once-a-sector hail). `centre` the card up (or null), `news` and `kit` their lines oldest first, `voices` blocks
  * of `{ talk, lines }`, `reticle` the timed warnings, `boss` the tag on the boss bar, `spoken` the last line to read out
  * (`seq` counts them). `version` moves whenever something to draw changes.
  */
 export function createBoard() {
-  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null;
+  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn;
   const board = { centre: null, news: [], kit: [], voices: [], reticle: [], boss: null, spoken: { text: '', seq: 0 }, version: 0 };
   const changed = () => { board.version++; };
 
@@ -498,7 +498,9 @@ export function createBoard() {
       block.lines.push(line);
       block.age = 0;
       if (block.lines.length > VOICE_MAX) block.lines.shift();
-      while (lineCount() > VOICE_MAX && board.voices[0] !== block) board.voices.shift();
+      board.voices.splice(board.voices.indexOf(block), 1); // last again: a late line goes under what was said meanwhile
+      board.voices.push(block);
+      while (lineCount() > VOICE_MAX && board.voices.length > 1) board.voices.shift();
       speak(`${line.name}: ${line.text}`, 2);
       changed();
       return;
@@ -653,13 +655,15 @@ export function createBoard() {
       changed();
       return true;
     },
-    clear() {
+    clear(sector) {
+      if (sector === undefined || sector !== hailedIn) hailed = null; // a planet sector's next leg is the same sector
+      hailedIn = sector;
       board.centre = board.boss = null;
       board.news = [];
       board.kit = [];
       board.voices = [];
       board.reticle = [];
-      waiting = held = pending = hailed = null;
+      waiting = held = pending = null;
       changed();
     },
   });

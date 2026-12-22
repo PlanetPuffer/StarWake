@@ -1734,3 +1734,8 @@ it), and add new deferred findings here in the PR that defers them.
   much again at sector 8 and over three times from sector 12, on a pilot who neither turns to it nor fires. No
   term holds it. If a bounty's middle wave feels unfair while you clear the rest, `ACE_FIRE` or its second secondary's
   sector are the levers.
+
+## Messages in flight (flight-messages, deferred)
+
+- A danger that cuts SECTOR CLEAR (TURN BACK as it clears) takes the sector's pay and FLAWLESS off the screen: the
+  news line carries only what cleared it and any deduction. As the spec says (what was cut is not shown again).

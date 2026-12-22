@@ -285,11 +285,13 @@ Rulings:
   pilot on the card replaces its line under, and goes to the voices as the card leaves. A hail of up to 72 characters
   wraps on the card, past the 44 a line under otherwise holds to.
 - **A boss's warning** is red at a turning point's weight. A card with the same head refreshes, not queues.
-- **A fleet battle's arrival card is left out:** FLEET BATTLE carries the sector over it (one card, not two).
+- **A fleet battle's and a capital raid's arrival card is left out:** their own card carries the sector over it.
 - **A thrown-out launch** is news: YOUR CAPITAL IS DOWN · LAUNCHED.
 - **Unequal rogue bounties** join as ROGUE BOUNTIES ×2 · +200 CREDITS.
 - **Intercept's goal** is STOP THE COURIER · 1:15 (the courier's bar is beside it).
 - **A lone voice line** stays 5 s; only an exchange holds the next back 2.5 s.
 - **A fleet battle's status lines** sit below the hull bars.
-- **The card's top** is 15% down but never above 112 px, so on a short window it clears a fleet battle's status lines.
+- **In a fleet battle the card's top** is 15% down but never above 112 px, so it clears the status lines there.
+- **The pointer-lock notice** moved to the foot of the window: the card stood on it.
+- **One hail a sector** holds across a planet sector's legs.
 

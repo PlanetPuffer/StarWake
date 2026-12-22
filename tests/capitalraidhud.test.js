@@ -39,7 +39,7 @@ test('the phase line and the readout: its complement aboard, out and in repair, 
 });
 
 test('its messages', () => {
-  assert.equal(cardSaid({ type: 'capitalRaid', design: 'meridian' }), 'CAPITAL RAID / MERIDIAN CARRIER');
+  assert.equal(cardSaid({ type: 'capitalRaid', design: 'meridian' }, { sector: 9, plan: { environment: 'belt' } }), 'CAPITAL RAID / MERIDIAN CARRIER');
   assert.match(newsSaid({ type: 'fighterDocked', first: true }), /REPAIRED/);
   assert.equal(messageFor({ type: 'fighterDocked', first: false }, {}), null, 'the first alone');
   assert.equal(newsSaid({ type: 'fightersLost', count: 1 }), 'BAY DOWN · 1 FIGHTER LOST ABOARD');

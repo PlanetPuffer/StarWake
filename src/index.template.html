@@ -335,7 +335,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Shown in flight when the page refused pointer lock */
 /* Below the top status row and inset from both sides, so it can't run into the sector, score or FPS readouts. */
-.lock-notice { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
+.lock-notice { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
 .lock-notice.show { opacity: 1; transition-duration: 0.2s; }
 .steer-hint { position: absolute; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
 .steer-hint.show { display: block; }
@@ -351,8 +351,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
    their mark, on a soft dark backing 15% down, under the boss bar and clear of your aim. Under 1200 wide the log stands
    under it (hud.js measures); from there it is narrow enough to stand beside. */
-.card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: max(15vh, 112px); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
+.card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: 15vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
 .card[hidden] { display: none; }
+.card.under-bars { top: max(15vh, 112px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
 .card-over { font: 600 12px var(--font-mono); letter-spacing: 0.22em; color: var(--ink); }
 .card-over:empty, .card-under:empty { display: none; }
 .card-head { font-size: 30px; font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }

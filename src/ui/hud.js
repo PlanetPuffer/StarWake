@@ -779,7 +779,7 @@ export function runLabel(sim) {
  * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
-export function phaseLabel(sim) {
+export function phaseLabel(sim, status) {
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
@@ -791,7 +791,7 @@ export function phaseLabel(sim) {
     case 'raid': return 'DOWN ITS GUNS AND EVERY BAY';
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
-      return (sim.battleStatus?.()?.theirs.core ?? null) === null ? 'BREAK ITS DEFENCES' : 'FINISH ITS CORE';
+      return ((status === undefined ? sim.battleStatus?.() : status)?.theirs.core ?? null) === null ? 'BREAK ITS DEFENCES' : 'FINISH ITS CORE';
     }
     case 'escort': {
       const m = sim.mission;
@@ -867,8 +867,7 @@ export function bossBar(sim) {
  * capital's name (its side's and its design's), its `hull` share, and its `state`: its hull's percent (never 0% while
  * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP.
  */
-export function battleBars(sim) {
-  const s = sim.battleStatus?.();
+export function battleBars(sim, s = sim.battleStatus?.()) {
   if (!s) return null;
   const bar = (c) => {
     const state = c.breaking ? 'BREAKING UP'
@@ -1211,7 +1210,7 @@ export function createHud(root) {
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
-  let drawn = -1, spoken = 0, debugLeft = 0, shownFor = '';
+  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null;
 
   // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
   const log = el('div', 'log', gauges);
@@ -1450,8 +1449,8 @@ export function createHud(root) {
       debugLeft = DEBUG_TIME;
     },
     /** A new sector: nothing said in the last one carries over. */
-    clear() {
-      messages.clear();
+    clear(sector) {
+      messages.clear(sector);
     },
     /** Blink the objective markers (or edge arrows) of the ships `ids` (one id, or a list) from sim time `now` for `seconds`. */
     blinkTarget(ids, seconds, now) {
@@ -1498,7 +1497,8 @@ export function createHud(root) {
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
       sector.textContent = runLabel(sim);
-      phase.textContent = phaseLabel(sim);
+      const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
+      phase.textContent = phaseLabel(sim, battle);
       twist.textContent = twistTag(sim);
       callsEl.textContent = callsText(sim);
       const readout = raidLine(sim);
@@ -1530,9 +1530,10 @@ export function createHud(root) {
         bossFuse.hidden = bar.fuse === null;
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
       }
-      const bars = battleBars(sim);
+      const bars = battleBars(sim, battle);
       battleEl.hidden = bars === null;
       status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
+      card.classList.toggle('under-bars', bars !== null);
       if (bars) {
         for (const [box, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
           box.name.textContent = b.name;
@@ -1856,15 +1857,20 @@ export function createHud(root) {
       warpLevel = Math.max(0, warpLevel - dt / WARP_FADE);
       warp.style.opacity = warpLevel.toFixed(3);
       messages.step(dt);
-      // The log is measured when something above or in it can have moved: a line, the card, the roster or the window.
-      const layout = `${width}x${height}:${rosterState.shown}:${status.textContent.length > 0}:${bars !== null}`;
+      // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
+      // of them say anything), the roster or the window.
+      const lines = (sector.textContent && 1) | (phase.textContent && 2) | (twist.textContent && 4) | (callsEl.textContent && 8)
+        | (!capitalsEl.hidden && 16) | (bayEl.textContent && 32) | (bars !== null && 64);
       const changed = drawn !== messages.version;
       if (changed) {
         drawn = messages.version;
         drawMessages();
       }
-      if (changed || layout !== shownFor) {
-        shownFor = layout;
+      if (changed || width !== shownWidth || height !== shownHeight || lines !== shownLines || rosterState.shown !== shownRoster) {
+        shownWidth = width;
+        shownHeight = height;
+        shownLines = lines;
+        shownRoster = rosterState.shown;
         fit(width);
       }
       if (messages.spoken.seq !== spoken) {
