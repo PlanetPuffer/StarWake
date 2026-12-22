@@ -25,12 +25,12 @@ The capitals fall in the raid's three sections and steps: **open it** (a pair of
 **silence it** (its fire-control node takes its small guns), **gut it** (its bays, if any). A battle forces no order; it
 advises.
 - **One marker, `NEXT`**, on one enemy part, saying what it gives: `EMITTER · OPENS THIS SECTION` (a battery or a
-  coolant line the same), `NODE · SILENCES ITS GUNS`, `BAY · FEWER SHIPS`, `ENGINE · WEAKER GUNS`. It is the next step
+  coolant line the same), `NODE · SILENCES ITS GUNS`, `BAY · FEWER SHIPS`, `ENGINE · WEAKER BROADSIDES`. It is the next step
   of the section nearest you, or an engine when one is nearer than any section's step. It stays until that part dies or
   another section is 600 nearer.
 - **What is shut looks shut**: the raid's shield ripple, dashed brackets, and under the reticle `SHIELDED · BREAK ITS
   EMITTERS` or `DOOR SHUT · BREAK ITS BATTERY`. All of it asks the raid's one question, `open(part)`.
-- **The bars say what your kill did.** Beside each is its guns' strength, `GUNS ×1.3`; a part falls, on either ship, and
+- **The bars say what your kill did.** Beside each is its broadside weight, `BROADSIDE ×1.3`; a part falls, on either ship, and
   it flashes and counts to its new value.
 - **News, joined, about six a minute**: `AFT SECTION OPEN`, `THEIR BAY IS GONE · 6 LOST`, `WE LOST AN ENGINE`.
   **Centre**, three in a battle: `THE FLEETS CLOSE`, `RESERVES OUT`, `CORE EXPOSED`. **Goal line**: the section's step
@@ -272,9 +272,9 @@ the owner plays before 5 and 6.
 
 ### Build 1: read the fight (branch `read-the-fight`, PR #297)
 
-§2, with no balance change: the sim's step is untouched (`battleStatus`, read by the HUD, gained each capital's gun
+§2, with no balance change: the sim's step is untouched (`battleStatus`, read by the HUD, gained each capital's broadside
 scale and parts standing). `src/sim/battlenext.js` picks `NEXT` (pure); `ui/hud.js` marks it with the raid's mark, writes
-the goal line and steps, `GUNS ×n` and the closed words; `ui/messages.js` words the news and the three cards. Checks:
+the goal line and steps, `BROADSIDE ×n` and the closed words; `ui/messages.js` words the news and the three cards. Checks:
 `tests/battlenext.test.js`, `battlehud.test.js` (a whole battle's cards and news; the same seed, read or not, step for
 step), `node tests/tools/readfight.mjs`, `npm run shot -- readfight --side compact --sector 8` (and `hegemony`).
 
@@ -289,21 +289,22 @@ Rulings, and where it leaves §2:
 - **An engine never takes over a mark.** An engine is marked when one is nearer than any step as the mark is chosen, but
   only another section takes a held mark: the stern's engines are some 750 from the bow's parts, and a lap of the ship
   traded the two every half lap.
-- **None** once its core is exposed, once it is crippled (its guns are at their floor: no part changes anything), or
+- **None** once its core is exposed, once it is crippled (its broadside is at its floor: no part changes anything), or
   once the battle is lost (the goal line says to leave).
 - **The goal line** for an engine is `BREAK ITS ENGINES · n OF m`; crippled, `BASTION CRIPPLED`.
 - **The closed words** extend honest targeting's own (`closedBy`, so `open`): the word sits under the dashed bracket
   where you point. The shield's ripple is the flash a shielded part already gives a hit. A raid's words are unchanged.
-- **`GUNS` to two decimals** (§2's `×1.3` is one): an emitter moves it by about 0.04, which one decimal would not show.
+- **`BROADSIDE` to two decimals** (§2's `×1.3` is one): an emitter moves it by about 0.04, which one decimal would not show.
   It stands under each bar, at the inner ends so the two read side by side; the bar of the ship that lost a part blinks,
   a gun too.
 - **News** only for what changes the fight: a section opened, silenced or dark, a bay (with the fighters lost in it) and
   an engine. A single gun or the first of a pair is on the bar, not in the feed. No rate limit was needed.
-- **The cards.** `THE FLEETS CLOSE` replaces the `FLEET BATTLE` card. `RESERVES OUT` is at the first hull bar to half
-  (§3's turning point), with whose bar under it: **today no reserve is held back**, so the words run ahead of the game until build 2. `CORE
-  EXPOSED` is once; a second core is news. Still in the centre: what is about you (`SHIP DESTROYED`, `TURN BACK`, a ship
+- **The cards.** `THE FLEETS CLOSE` replaces the `FLEET BATTLE` card. At the first hull bar to half (§3's turning
+  point) the card says `THEIR HULL AT HALF` or `OUR HULL AT HALF`, not §2's `RESERVES OUT`: **no reserve is held back
+  until build 3's commander holds the last 12**, and that build turns this card into `RESERVES OUT`, said when they
+  really go. `CORE EXPOSED` is once; a second core is news. Still in the centre: what is about you (`SHIP DESTROYED`, `TURN BACK`, a ship
   swapped aboard) and how it ended (`SECTOR CLEAR`, `BATTLE LOST`, `CAPITAL CRIPPLED`, the warp gate).
 - **Marks keep clear** of the log and the roster under it (a raid's too: an edge label could stand on the roster).
-- **Two kinds of guns.** `NODE · SILENCES ITS GUNS` and `GUNS SILENCED` mean the section's own point guns; `GUNS ×n`
-  on the bar is a capital's broadside weight. Silencing theirs raises your number and leaves theirs. §2's words are
-  kept; whether they read as two things is for the owner to judge in play.
+- **The bar says `BROADSIDE`, not `GUNS`** (the coordinating session): `NODE · SILENCES ITS GUNS` and `GUNS SILENCED`
+  mean the section's own point guns, and the figure is a capital's broadside weight, which silencing theirs does not
+  lower (it raises yours); its own engines do, so the engine's line is `ENGINE · WEAKER BROADSIDES`.

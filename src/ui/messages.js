@@ -417,13 +417,14 @@ function coreCard(ev, sim) {
   };
 }
 
-/** The battle's turning point, a hull bar past half (see the fleet war design §3): the HUD says it, once a battle. */
-export const reservesMessage = (mine) => ({
-  centre: turning('RESERVES OUT', {
-    once: 'reserves', under: `${mine ? 'Ours' : 'Theirs'} is down to half its hull`,
-    lost: news(mine ? 'bad' : 'good', 'RESERVES OUT', { ends: true }),
-  }),
-});
+/**
+ * The battle's turning point, a hull bar past half (see the fleet war design §3): the HUD says whose, once a battle.
+ * Build 3's commander holds a reserve back, and this card becomes its going out.
+ */
+export const halfHullMessage = (mine) => {
+  const head = `${mine ? 'OUR' : 'THEIR'} HULL AT HALF`;
+  return { centre: turning(head, { once: 'half', lost: news(mine ? 'bad' : 'good', head, { ends: true }) }) };
+};
 
 /**
  * Where event `ev` says its words in `sim`: `{ centre?, news?, kit?, reticle?, boss?, voice? }`, or null when it has none

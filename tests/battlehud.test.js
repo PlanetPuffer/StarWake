@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOMBER_MARKS, GUNS_COUNT, battleBars, bombersOnRun, closedWord, gateText, gunsCounter, nextGoal, nextJob, nextLabel, phaseLabel,
-  raidSteps, reservesDue,
+  BOMBER_MARKS, BROADSIDE_COUNT, battleBars, bombersOnRun, closedWord, gateText, broadsideCounter, nextGoal, nextJob, nextLabel, phaseLabel,
+  raidSteps, halfHullDue,
 } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { DT, arena, controls } from './simkit.js';
@@ -13,7 +13,7 @@ import { closedBy } from '../src/sim/targeting.js';
 import { nextPart } from '../src/sim/battlenext.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 import { cardSaid, newsSaid } from './messagekit.js';
-import { createBoard, launchWarning, messageFor, reservesMessage } from '../src/ui/messages.js';
+import { createBoard, launchWarning, messageFor, halfHullMessage } from '../src/ui/messages.js';
 
 test('both hull bars through the battle, yours and the rival\'s, each with its name and state; none without a battle', () => {
   assert.equal(battleBars(arena()), null);
@@ -21,8 +21,8 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   fly(sim, CAPITAL_ARRIVAL + 0.5);
   const { ours, theirs } = capitalsOf(sim);
   assert.deepEqual(battleBars(sim), {
-    ours: { name: 'COMPACT MERIDIAN CARRIER', hull: 1, state: '100%', guns: 1, standing: ours.parts.length },
-    theirs: { name: 'HEGEMONY BASTION', hull: 1, state: '100%', guns: 1, standing: theirs.parts.length },
+    ours: { name: 'COMPACT MERIDIAN CARRIER', hull: 1, state: '100%', broadside: 1, standing: ours.parts.length },
+    theirs: { name: 'HEGEMONY BASTION', hull: 1, state: '100%', broadside: 1, standing: theirs.parts.length },
   });
   theirs.hullBar.hp = theirs.hullBar.max / 2;
   ours.hullBar.hp = 1;
@@ -130,7 +130,7 @@ function readWhole(sim, { read = true, breaks = 0 } = {}) {
       const status = sim.battleStatus(), bars = battleBars(sim, status);
       phaseLabel(sim, status, null, next);
       if (next) nextJob(next);
-      if (!sim.battleOver && reservesDue(bars)) board.show(reservesMessage(bars.ours.hull <= bars.theirs.hull));
+      if (!sim.battleOver && halfHullDue(bars)) board.show(halfHullMessage(bars.ours.hull <= bars.theirs.hull));
       board.step(DT);
       if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
       for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines.push(l); }
@@ -165,7 +165,7 @@ test('the NEXT mark says what breaking it gives', () => {
   assert.equal(nextLabel(part('firenode'), 1).sub, 'NODE · SILENCES ITS GUNS');
   assert.equal(nextLabel(part('bay'), 1).sub, 'BAY · FEWER SHIPS');
   assert.equal(nextLabel(part('engine', -1), 90, true).text, 'NEXT 90 · AT THE BOW');
-  assert.equal(nextLabel(part('engine'), 90).sub, 'ENGINE · WEAKER GUNS');
+  assert.equal(nextLabel(part('engine'), 90).sub, 'ENGINE · WEAKER BROADSIDES');
 });
 
 test('a shut part of a battle says why and what opens it, by the one rule; a raid\'s says why', () => {
@@ -177,18 +177,18 @@ test('a shut part of a battle says why and what opens it, by the one rule; a rai
   assert.equal(closedWord('shield', { mount: { host: {} } }), 'SHIELDED');
 });
 
-test('each capital\'s guns, as a number that counts to its new value', () => {
-  const guns = gunsCounter();
-  assert.equal(guns.step(1, 0.016), false, 'the first reading is no change');
-  assert.equal(guns.text, 'GUNS ×1.00');
-  assert.equal(guns.step(1, 0.016), false);
-  assert.equal(guns.step(1.23, GUNS_COUNT / 2), true);
-  assert.match(guns.text, /^GUNS ×1\.1[12]$/, 'half way there');
-  assert.equal(guns.step(1.23, GUNS_COUNT), false);
-  assert.equal(guns.text, 'GUNS ×1.23');
-  guns.reset();
-  assert.equal(guns.step(0.5, 0.016), false);
-  assert.equal(guns.text, 'GUNS ×0.50');
+test('each capital\'s broadside weight, as a number that counts to its new value', () => {
+  const broadside = broadsideCounter();
+  assert.equal(broadside.step(1, 0.016), false, 'the first reading is no change');
+  assert.equal(broadside.text, 'BROADSIDE ×1.00');
+  assert.equal(broadside.step(1, 0.016), false);
+  assert.equal(broadside.step(1.23, BROADSIDE_COUNT / 2), true);
+  assert.match(broadside.text, /^BROADSIDE ×1\.1[12]$/, 'half way there');
+  assert.equal(broadside.step(1.23, BROADSIDE_COUNT), false);
+  assert.equal(broadside.text, 'BROADSIDE ×1.23');
+  broadside.reset();
+  assert.equal(broadside.step(0.5, 0.016), false);
+  assert.equal(broadside.text, 'BROADSIDE ×0.50');
 });
 
 test('a part falling is news, joined: a section opened, its guns silenced, dark, a bay with what it took, an engine', () => {
@@ -219,7 +219,7 @@ test('the centre says three things in a whole battle, each once, and then only h
   for (const [side, rival, breaks] of [['compact', 'hegemony', 0], ['hegemony', 'compact', 0], ['compact', 'hegemony', 6], ['hegemony', 'compact', 6]]) {
     const sim = battleSector({ side, rival });
     const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
-    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
+    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'THEIR HULL AT HALF', 'CORE EXPOSED'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
     assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
@@ -234,14 +234,17 @@ test('reading the fight changes nothing: the same seed, the same battle, step fo
   assert.deepEqual(looked, plain);
 });
 
-test('a hull at half says whose, and is still said, as news, to a pilot the centre is busy with', () => {
-  assert.equal(reservesMessage(true).centre.under, 'Ours is down to half its hull');
-  assert.equal(reservesMessage(false).centre.under, 'Theirs is down to half its hull');
-  const board = createBoard();
-  board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
-  board.show(reservesMessage(false));
-  for (let t = 0; t < 4.5; t += 0.1) board.step(0.1); // past the longest a card waits, a frame at a time
-  assert.ok(board.news.some((l) => l.text === 'RESERVES OUT'), 'not lost');
+test('a hull at half says whose, in the head alone, and is still said, as news, to a pilot the centre is busy with', () => {
+  for (const [mine, head] of [[true, 'OUR HULL AT HALF'], [false, 'THEIR HULL AT HALF']]) {
+    const { centre } = halfHullMessage(mine);
+    assert.equal(centre.head, head);
+    assert.equal(centre.under, undefined);
+    const board = createBoard();
+    board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
+    board.show(halfHullMessage(mine));
+    for (let t = 0; t < 4.5; t += 0.1) board.step(0.1); // past the longest a card waits, a frame at a time
+    assert.ok(board.news.some((l) => l.text === head), 'not lost');
+  }
 });
 
 test('the warp hole after a lost battle is read aloud', () => {
@@ -249,7 +252,7 @@ test('the warp hole after a lost battle is read aloud', () => {
   assert.equal(messageFor({ type: 'gateOpen', hole: true }, sim).news.ends, true);
 });
 
-test('a part gone blinks its bar and guns, and a new sector does not blink them again', async () => {
+test('a part gone blinks its bar and broadside, and a new sector does not blink them again', async () => {
   const { installDom } = await import('./domkit.js');
   installDom();
   document.body.toggleAttribute = () => {};
@@ -271,7 +274,7 @@ test('a part gone blinks its bar and guns, and a new sector does not blink them 
   fly(sim, 0.2);
   draw();
   assert.ok(has('.battle-side', 'hit'), 'the bar blinks');
-  assert.ok(has('.battle-guns', 'changed'), 'the guns blink');
+  assert.ok(has('.battle-broadside', 'changed'), 'the broadside blinks');
   hud.clear();
-  assert.ok(!has('.battle-side', 'hit') && !has('.battle-guns', 'changed'), 'nothing left to replay');
+  assert.ok(!has('.battle-side', 'hit') && !has('.battle-broadside', 'changed'), 'nothing left to replay');
 });

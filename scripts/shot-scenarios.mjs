@@ -1133,7 +1133,7 @@ const BEFORE_PART = (pick, off, { tilt = '0, 0, 0', away = false, until = null }
   }
   document.getElementById('screen')?.style.setProperty('display', 'none');
   return part.role + ', target ' + sim.player.target?.role + ', closed ' + sim.player.closed?.role + ', ' + document.querySelector('.status-phase').textContent
-    + ' | ' + [...document.querySelectorAll('.battle-guns')].map((e) => e.textContent).join(' / ') + ' | ' + document.querySelector('.target-line').textContent;
+    + ' | ' + [...document.querySelectorAll('.battle-broadside')].map((e) => e.textContent).join(' / ') + ' | ' + document.querySelector('.target-line').textContent;
 })()`;
 /** Your bolts overwhelming every rival part of `role` in the section at its bow (or stern) end. */
 const BREAK_IN = (role, section) => ({ call: `(() => {
@@ -1179,7 +1179,7 @@ const READ_FIGHT = ({ side, sector }) => {
     BREAK_IN('bay', 0),
     { call: BEFORE_PART(`parts.find((p) => p.role === 'engine')`, 260) }, { shot: '8-engine' },
     { call: BEFORE_PART(`parts.find((p) => p.role === 'bay' || p.role === 'firenode')`, 200) },
-    QUIET(3), BAR_AT('theirs', 0.49), { wait: 300 }, { shot: '9-reserves' },
+    QUIET(3), BAR_AT('theirs', 0.49), { wait: 300 }, { shot: '9-half' },
     QUIET(6), BAR_AT('theirs', 0, 0.5), { wait: 300 }, { shot: '10-core' },
   ];
 };

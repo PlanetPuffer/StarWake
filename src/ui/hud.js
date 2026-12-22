@@ -37,7 +37,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
-import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, reservesMessage, scoreText, signedText } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, halfHullMessage, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -946,7 +946,7 @@ export function markLabel(part, distance, engaged, hidden = false) {
 
 /** What breaking the part marked NEXT gives, by its role. */
 const GIVES = Object.freeze({ emitter: 'OPENS THIS SECTION', terracegun: 'OPENS THIS SECTION', coolant: 'OPENS THIS SECTION',
-  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER GUNS' });
+  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER BROADSIDES' });
 /** What a part marked NEXT is called, short. */
 const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'NODE', bay: 'BAY', engine: 'ENGINE' });
 
@@ -1092,31 +1092,31 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
     const state = c.breaking ? 'BREAKING UP'
       : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
         : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
-    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, guns: c.guns, standing: c.standing };
+    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }
 
 /** A changed gun strength counts to its new value over this long. */
-export const GUNS_COUNT = 0.8;
+export const BROADSIDE_COUNT = 0.8;
 
 /**
- * A capital's gun strength as its bar says it, `GUNS ×1.30`: `step(scale, dt)` moves `text` toward the scale, counting
- * over GUNS_COUNT, and says whether it has just changed; `reset()` forgets it, for a new battle.
+ * A capital's broadside weight as its bar says it, `BROADSIDE ×1.30`: `step(scale, dt)` moves `text` toward the scale, counting
+ * over BROADSIDE_COUNT, and says whether it has just changed; `reset()` forgets it, for a new battle.
  */
-export function gunsCounter() {
+export function broadsideCounter() {
   let from = 0, to = null, t = 0;
-  const value = () => from + (to - from) * Math.min(1, t / GUNS_COUNT);
+  const value = () => from + (to - from) * Math.min(1, t / BROADSIDE_COUNT);
   const counter = {
     text: '',
     step(scale, dt) {
       const want = Math.round(100 * scale) / 100;
       const changed = to !== null && want !== to;
-      if (to === null) [from, to, t] = [want, want, GUNS_COUNT];
+      if (to === null) [from, to, t] = [want, want, BROADSIDE_COUNT];
       else if (changed) [from, to, t] = [value(), want, 0];
-      else if (t >= GUNS_COUNT && counter.text) return false;
+      else if (t >= BROADSIDE_COUNT && counter.text) return false;
       t += dt;
-      counter.text = `GUNS ×${value().toFixed(2)}`;
+      counter.text = `BROADSIDE ×${value().toFixed(2)}`;
       return changed;
     },
     reset() {
@@ -1127,8 +1127,8 @@ export function gunsCounter() {
   return counter;
 }
 
-/** Whether a battle's turning point has come (see messages.js reservesMessage): a hull bar (from battleBars) at half. */
-export const reservesDue = (bars) => Math.min(bars.ours.hull, bars.theirs.hull) <= 0.5;
+/** Whether a battle's turning point has come (see messages.js halfHullMessage): a hull bar (from battleBars) at half. */
+export const halfHullDue = (bars) => Math.min(bars.ours.hull, bars.theirs.hull) <= 0.5;
 
 /** The most bombers marked at once. */
 export const BOMBER_MARKS = 6;
@@ -1495,18 +1495,18 @@ export function createHud(root) {
     const head = el('div', 'battle-head', box);
     const name = el('span', 'battle-name', head), state = el('span', 'battle-state', head);
     const fill = el('div', 'battle-hull', el('div', 'battle-track', box));
-    return { box, name, state, fill, guns: el('div', 'battle-guns', box), count: gunsCounter(), standing: 0 };
+    return { box, name, state, fill, broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
-  let next = null, reservesSaid = false; // the part a fleet battle marks NEXT (see battlenext.js), and its turning point told
+  let next = null, halfHullSaid = false; // the part a fleet battle marks NEXT (see battlenext.js), and its turning point told
   /** A new sector: the last battle's marks and counts are forgotten. */
   function forgetBattle() {
     next = null;
-    reservesSaid = false;
+    halfHullSaid = false;
     for (const side of [battleOurs, battleTheirs]) {
       side.count.reset();
       side.standing = 0;
-      side.guns.classList.remove('changed'); // hidden and shown again, a class left on would play again
+      side.broadside.classList.remove('changed'); // hidden and shown again, a class left on would play again
       side.box.classList.remove('hit');
     }
   }
@@ -1901,14 +1901,14 @@ export function createHud(root) {
           setText(side.name, b.name);
           setText(side.state, b.state);
           side.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
-          if (side.count.step(b.guns, dt)) restart(side.guns, 'changed'); // a part's fall, felt in the guns
-          setText(side.guns, side.count.text);
+          if (side.count.step(b.broadside, dt)) restart(side.broadside, 'changed'); // a part's fall, felt in the broadsides
+          setText(side.broadside, side.count.text);
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
         }
-        if (!reservesSaid && !battle.over && reservesDue(bars)) {
-          reservesSaid = true;
-          messages.show(reservesMessage(bars.ours.hull <= bars.theirs.hull));
+        if (!halfHullSaid && !battle.over && halfHullDue(bars)) {
+          halfHullSaid = true;
+          messages.show(halfHullMessage(bars.ours.hull <= bars.theirs.hull));
         }
       }
 

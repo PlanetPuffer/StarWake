@@ -377,9 +377,9 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] Read the fight (Tab+X flying for a side, then again from the other side for the other design): does a first look say
       what to shoot and why? The one amber `NEXT` mark (with what breaking it gives) holding still as you circle the
       capital; the goal line and steps matching it; pointing at a gun behind a shield or a bay's shut door, the dashed
-      bracket with what to break, and the spark on hitting it; `GUNS ×n` under each hull bar, counting and flashing
+      bracket with what to break, and the spark on hitting it; `BROADSIDE ×n` under each hull bar, counting and flashing
       when a part falls, and the loser's bar blinking; the news at the bottom left (`FORE SECTION OPEN`, `THEIR BAY IS
-      GONE`, `WE LOST AN ENGINE`); the centre saying only `THE FLEETS CLOSE`, `RESERVES OUT`, `CORE EXPOSED` and how it
+      GONE`, `WE LOST AN ENGINE`); the centre saying only `THE FLEETS CLOSE`, `THEIR` / `OUR HULL AT HALF`, `CORE EXPOSED` and how it
       ended. Is `NEXT` easy to find against the hull, and the mark's two lines too much on a small window? Frame rate.
 - [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the

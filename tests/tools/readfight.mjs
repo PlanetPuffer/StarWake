@@ -6,14 +6,14 @@
 // The pilot (invincible) `still` waits by its own capital; `follows` flies at NEXT and shoots it; `circles` rounds the
 // rival's capital, past the other side and back, shooting the nearest open part it passes, never looking at the mark. A
 // hit is DPS a second put straight onto the part, from just off it. The HUD's own pieces do the reading: nextPart,
-// messageFor through a board, reservesDue. About 10 s a battle.
+// messageFor through a board, halfHullDue. About 10 s a battle.
 import { Vector3 } from 'three';
 import { battleSector, capitalsOf, fly } from '../battlekit.js';
 import { DT, controls } from '../simkit.js';
 import { nextPart } from '../../src/sim/battlenext.js';
 import { ENGINE, open } from '../../src/sim/capitalraid.js';
-import { battleBars, reservesDue } from '../../src/ui/hud.js';
-import { createBoard, messageFor, reservesMessage } from '../../src/ui/messages.js';
+import { battleBars, halfHullDue } from '../../src/ui/hud.js';
+import { createBoard, messageFor, halfHullMessage } from '../../src/ui/messages.js';
 
 const DPS = 40, SHOT_EVERY = 0.25, SPEED = 90, OFF = 200, REACH = 320, ROUND = 450, ROUND_TIME = 60;
 
@@ -74,7 +74,7 @@ function flyOne(side, pilot, seed) {
         shot = SHOT_EVERY;
       }
     }
-    if (theirs && !sim.battleOver && reservesDue(battleBars(sim))) board.show(reservesMessage(false));
+    if (theirs && !sim.battleOver && halfHullDue(battleBars(sim))) board.show(halfHullMessage(false));
     board.step(DT);
     if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
     for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines++; }
