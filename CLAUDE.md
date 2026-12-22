@@ -13,7 +13,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it** (in the background; never wait
   for a quiet machine yourself). Ten lines of result, the whole output in a log it names; a failed timing test is rerun
-  once alone and reported as flaky. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
+  once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
+  fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.

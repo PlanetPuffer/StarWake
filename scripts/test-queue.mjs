@@ -8,6 +8,8 @@
 // Stdout is at most ten lines: commit, counts, each failing test, the log's path (the whole output of the run) and the
 // exit code. A failing timing test (*perf.test.js) is rerun once alone and said to be flaky if it then passes. What it
 // waits for goes to stderr. Ctrl+C or a kill gives the turn up; a turn held by a process that is gone is taken over.
+// It runs the suite of the checkout it is called in, which need not be the one this script is in. A test process gets an
+// 8 GB heap; a file that runs out of it, or runs past STARWAKE_TEST_FILE_MINUTES (default 30), fails by name.
 // The queue and the logs are in git's common directory (STARWAKE_QUEUE_DIR overrides it); STARWAKE_TEST_CONCURRENCY
 // sets how many test files run at once (default: four fewer than the cores).
 import { execFileSync, spawn } from 'node:child_process';
@@ -15,10 +17,11 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, 
 import { availableParallelism, uptime } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { enqueue, finish, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
+import { HEAP, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const reporter = pathToFileURL(join(root, 'scripts', 'test-reporter.mjs')).href;
+const scripts = dirname(fileURLToPath(import.meta.url));
+const script = (name) => pathToFileURL(join(scripts, name)).href;
+const root = resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
 const POLL_MS = 3000;
 const KEPT_LOGS = 30;
@@ -93,11 +96,16 @@ async function run(title, files, n) {
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT; // set when this runs inside a test, and would swallow the output
   const code = await new Promise((ok, fail) => {
-    child = spawn(process.execPath, ['--test', `--test-concurrency=${n}`,
+    child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-concurrency=${n}`,
       '--test-reporter=spec', '--test-reporter-destination=stdout',
-      `--test-reporter=${reporter}`, `--test-reporter-destination=${events}`, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
+      `--test-reporter=${script('test-reporter.mjs')}`, `--test-reporter-destination=${events}`, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
+    // The files have their own limit; this is for a runner that hangs itself (a pipe held open by a stray process).
+    const hung = setTimeout(() => child.kill('SIGKILL'), 3 * fileMinutes() * 60000);
     child.once('error', fail);
-    child.once('exit', (c) => ok(c ?? 1));
+    child.once('exit', (c) => {
+      clearTimeout(hung);
+      ok(c ?? 1);
+    });
     if (ticket !== null) setChild(queue, ticket, child.pid);
   });
   child = null;
@@ -113,6 +121,7 @@ const failures = [];
 const flaky = [];
 /** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
 async function part(title, files, n) {
+  if (!files.length) return true; // node --test with no file would go looking for some
   const r = await run(title, files, n);
   for (const k of Object.keys(counts)) counts[k] += r.counts[k];
   const again = new Map();

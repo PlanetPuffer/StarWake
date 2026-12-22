@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { areas, attribution, bandsRange, limitChanges, notChecked, parseDiff, relatedTests, report } from './check-pr-lib.mjs';
-import { parseEvents } from './test-queue-lib.mjs';
+import { HEAP, parseEvents } from './test-queue-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CAP = 12;
@@ -40,7 +40,8 @@ function checkout(head) {
 function runTests(tree, files) {
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=4', `--test-reporter=${pathToFileURL(join(root, 'scripts', 'test-reporter.mjs')).href}`,
+  const script = (name) => pathToFileURL(join(root, 'scripts', name)).href;
+  const r = spawnSync(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', '--test-concurrency=4', `--test-reporter=${script('test-reporter.mjs')}`,
     '--test-reporter-destination=stdout', ...files], { cwd: tree, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const got = parseEvents(r.stdout ?? '');
   if (r.status !== 0 && !got.failures.length) got.failures.push({ name: `node --test exited ${r.status}` });

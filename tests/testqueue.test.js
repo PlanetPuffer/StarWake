@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
+import { HEAP, MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const temp = (t) => {
@@ -18,7 +18,7 @@ const alive = (...pids) => ({ pidAlive: (p) => pids.includes(p), bootedAt: 0 });
 
 test('the files split as package.json\'s test script splits them', () => {
   const script = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts.test;
-  assert.equal(script, 'node --test "tests/!(*?perf).test.js" && node --test --test-concurrency=1 "tests/*?perf.test.js"',
+  assert.equal(script, `node ${HEAP} --test "tests/!(*?perf).test.js" && node ${HEAP} --test --test-concurrency=1 "tests/*?perf.test.js"`,
     'package.json\'s test script changed: change partition() in scripts/test-queue-lib.mjs with it');
   assert.deepEqual(partition(['tests/a.test.js', 'tests/perf.test.js', 'tests/fleetperf.test.js', 'tests/kit.js']),
     { main: ['tests/a.test.js', 'tests/perf.test.js'], perf: ['tests/fleetperf.test.js'] });
@@ -67,6 +67,8 @@ test('the events give the counts and only the tests that failed themselves', () 
   const got = parseEvents(lines);
   assert.deepEqual(got.counts, { tests: 3, pass: 2, fail: 1, cancelled: 0, skipped: 0 });
   assert.deepEqual(got.failures.map((f) => f.name), ['inner']);
+  const dead = parseEvents(JSON.stringify({ t: 'fail', name: 'a', file: 'a', type: 'testCodeFailure', signal: 'SIGABRT' }));
+  assert.match(dead.failures[0].name, /out of memory/);
 });
 
 test('the summary is never more than ten lines and always says the log and the exit code', () => {
@@ -97,4 +99,30 @@ test('--files runs the named files and reports a failing test by name', (t) => {
   assert.match(out, /1 tests: 0 pass, 1 fail/);
   assert.ok(out.trim().split('\n').length <= MAX_LINES);
   assert.ok(!readdirSync(dir).some((f) => /^\d+\.json$/.test(f)), '--files takes no ticket');
+});
+
+test('the suite run is that of the checkout it is called in, not of the one the script lives in', (t) => {
+  const repo = temp(t);
+  execFileSync('git', ['-C', repo, 'init', '-q']);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'first', '--allow-empty']);
+  mkdirSync(join(repo, 'tests'));
+  writeFileSync(join(repo, 'tests', 'only.test.js'), 'require("node:test")("the only one", () => {});');
+  const env = { ...process.env, STARWAKE_QUEUE_DIR: join(temp(t), 'q') };
+  // The timeout: were this wrong, it would run this repository's suite, this test with it, without end.
+  const out = execFileSync(process.execPath, [join(root, 'scripts/test-queue.mjs')], { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
+  assert.match(out, /^1 tests: 1 pass, 0 fail/m);
+});
+
+test('a test file that never ends fails by name, and the run does not hang', (t) => {
+  const dir = temp(t);
+  const stuck = join(dir, 'stuck.test.mjs');
+  writeFileSync(stuck, 'import test from "node:test"; test("spins", () => { for (;;); });');
+  let out = '';
+  try {
+    execFileSync(process.execPath, [join(root, 'scripts/test-queue.mjs'), '--files', stuck],
+      { env: { ...process.env, STARWAKE_QUEUE_DIR: dir, STARWAKE_TEST_FILE_MINUTES: '0.02' }, stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
+  } catch (e) {
+    out = String(e.stdout);
+  }
+  assert.match(out, /FAIL stuck\.test\.mjs killed: over the 0\.02 minute limit/);
 });

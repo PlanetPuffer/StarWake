@@ -9,6 +9,10 @@ import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, wri
 import { basename, join } from 'node:path';
 
 export const MAX_LINES = 10;
+/** The heap a test process gets: tests/curve.test.js passes Node's default of about 4 GB. package.json's `test` has it too. */
+export const HEAP = '--max-old-space-size=8192';
+/** How long one test file may run before scripts/test-limit.mjs kills it. */
+export const fileMinutes = (env = process.env) => Number(env.STARWAKE_TEST_FILE_MINUTES) || 30;
 const KEPT_DONE = 50;
 const TICKET = /^(\d{8})\.json$/;
 
@@ -83,6 +87,13 @@ export const setChild = (dir, n, child) => amend(dir, n, { child });
 /** Give up ticket `n` (finished, stopped or interrupted). */
 export const finish = (dir, n) => amend(dir, n, { done: true });
 
+/** Why a test file's process died, from the signal that ended it. */
+function death(signal) {
+  if (signal === 'SIGABRT') return 'crashed, out of memory? (SIGABRT)';
+  if (signal === 'SIGKILL') return `killed: over the ${fileMinutes()} minute limit for a file, or by the system (SIGKILL)`;
+  return `ended by ${signal}`;
+}
+
 /** The reporter's JSON lines as `{ counts, failures }`; a parent that failed only through its subtests is left out. */
 export function parseEvents(text) {
   const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
@@ -98,7 +109,7 @@ export function parseEvents(text) {
       const m = /^(\w+) (\d+)$/.exec(e.message);
       if (m && m[1] in counts) counts[m[1]] = Number(m[2]);
     } else if (e.t === 'fail' && e.type !== 'subtestsFailed') {
-      failures.push({ name: e.name, file: e.file, line: e.line });
+      failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line });
     }
   }
   return { counts, failures };
