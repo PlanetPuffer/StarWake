@@ -298,6 +298,9 @@ const ABOARD_AT = (from, to, seconds, then = '') => `(() => {
     sw.advance(1 / 30);
   }
   document.getElementById('screen')?.style.setProperty('display', 'none');
+  // Wait for the frames queued: on a busy machine a screenshot taken with them still to draw times out.
+  const gl = sw.gfx.renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   return 'phase ' + sim.phase + ', finisher ' + (sim.finisher ? sim.finisher.kind + ' ' + (sim.finisher.over ?? 'on') : 'none');
 })()`;
 
