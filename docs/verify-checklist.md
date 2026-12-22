@@ -853,3 +853,10 @@ In a squadron sector (the route's SQUADRON card), with three or four mates:
   that do not sound like the pilot who says them.
 - [ ] Two or three runs with two or more mates picked: whether the squad now talks too much (more moments find a line, a
   third kill in a moment above all).
+
+## Plain lines (plain-lines)
+
+- [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "Plain lines (PR 8)") and strike any
+  that do not sound right.
+- [ ] Two or three runs with a guardian and others picked: whether the talk feels less jokey, and whether the guardian's
+  call comes about as often as before.

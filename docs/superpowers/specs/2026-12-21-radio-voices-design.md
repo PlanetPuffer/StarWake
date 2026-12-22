@@ -49,10 +49,10 @@ one, a personal one twice. The few facts the sim does not have yet are listed in
 ### 2.3 Never the same line twice *(Proposal)*
 - **Not twice in a run.** A line heard this run is out of the draw. If nothing else fits, nobody speaks; only a downing
   and a story line (§3, §4) may fall back on the one heard longest ago.
-- **A memory across runs.** The last 400 lines heard are saved, and unheard ones go first, then the one heard longest
+- **A memory across runs.** The last 800 lines heard are saved (400 until PR 8), and unheard ones go first, then the one heard longest
   ago. The small talk (kills, waves, arrivals, hits, coming back) stays silent rather than repeat the last three runs.
 - **Saved cheaply** *(Ruling)*: `progress.heard`, one string, four characters a line (a hash of its words) with a mark
-  between runs, 1.7 KB at most. A reworded line counts as new; a save without it starts empty; a test refuses a hash
+  between runs, 3.3 KB at most. A reworded line counts as new; a save without it starts empty; a test refuses a hash
   clash.
 - **Turns**: when someone speaks for the wing (an arrival, a wave, a clear, a loss), it is whoever has spoken least. An
   arrival is one call for the whole wing, not one a mate.
@@ -423,3 +423,33 @@ and hits, and hardly at all in arrivals, which had lines enough. So arrivals got
 - A boss's fall knows nothing of what fell, so none of its lines says which.
 - A stubborn pilot never breaks off, so has no lines for it or for coming back (tested).
 - Deep play still hears much again, mostly anyone's lines for a kill, a save and a streak: the next words would go there.
+
+## Built: plain lines (branch `plain-lines`)
+
+The owner, 2026-12-22, on PR 7: approved but for three lines, and asked for more that are less "jokey", so the talk never
+feels repetitive. 362 squad lines and 51 rivals' are new, all plain talk: every one is under "Plain lines (PR 8)" in
+`2026-12-21-radio-voices-lines.md`, by call and voice. No earlier line is reworded.
+
+**Measured** (200 careers of ten runs, `tests/tools/radiorepeat.mjs`):
+
+| Ten runs of | | Lines said | Repeats inside a run | Repeats over the ten | Plain |
+|---|---|---|---|---|---|
+| Ordinary play | before | 203 | 0 | 23.5 | |
+| | **built** | 195 | **0** | **1.9** | 76% |
+| Deep play | before | 419 | 0 | 147.5 | |
+| | **built** | 428 | **0** | **27.2** | 73% |
+
+Flown whole (`radiorun.mjs`, ten runs each, squad and others together) 64 to 76% of what is heard is plain. The test's
+limits are 5 and 32 repeats, and two squad lines in three plain.
+
+**Rulings**
+- A line with a joke, a boast or a turn of phrase is marked `wry` (earlier ones too); a plain line is twice as likely as
+  a wry one like it (`PLAIN_WEIGHT`). Rivals keep their voice, so fewer of theirs are plain (38 to 70% flown).
+- Plain lines say more of the fight, so there are new facts (facts.js): where a kill was from you, what it was, how many
+  enemies are in sight, who is hurt, how far into the run. "In sight" counts what has arrived, so no such line says a
+  wave is nearly over.
+- Called less often: a mate's third kill (0.5 to 0.2), your spree (0.35 to 0.25), a grudge (1 to 0.6) and a guardian
+  turning on your attacker (0.5 to 0.3). The last is the owner's number: with more lines it is seldom silent, so at 0.3
+  it is heard about as often as it was after "half as often" (10.0 and 20.3 calls in ten runs, against 9.6 and 14.2; at
+  0.5 it was about 16 and 29).
+- The memory holds 800 lines, not 400; an old save loads as it is.
