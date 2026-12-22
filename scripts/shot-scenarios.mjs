@@ -685,6 +685,21 @@ export const SCENARIOS = {
       ];
     },
   },
+  wing: {
+    describe: "a squadron sector with a wing of four: gathered on your shoulders while you hold your fire, then GOING IN on two of their cards as you fight",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 3);
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ twist: null, planet: false, capital: null, battle: null, mix: { kind: 'squadron', role: 'attack', wing: 4 } }), `starwake.sim.lead && starwake.sim.wing.length > 0`) },
+        { settle: 1 },
+        { call: `starwake.advance(8), starwake.sim.wing.some((w) => w.turn.hunting) && 'FAIL: they hunt with your fire held'` },
+        { shot: 'waiting' },
+        { call: `(starwake.sim.lead.shotAt = starwake.sim.time, starwake.advance(0.5), starwake.sim.wing.some((w) => w.turn.hunting) || 'FAIL: no one hunts')` },
+        { shot: 'going-in' },
+      ];
+    },
+  },
   route: {
     describe: "the warp tunnel's route screen: the map with its boss marks, a boss card and a boss-less (final wave) card",
     steps: ({ side, sector }) => [

@@ -1,0 +1,3 @@
+### Changed
+
+- **Your wing helps, and no longer does it for you.** In squadron sectors your wing now follows your lead. With three or four beside you, at most half hunt at once while the rest stay on your shoulders and shoot whoever is on your tail; after a kill the hunter comes back and another goes, and its card says `GOING IN`. If you stop shooting at the enemy, they gather round you and wait: they no longer clear a sector on their own. They take turns with their missiles too, and your named pilots dodge when an enemy lines them up. The waves there are a little smaller, and a squadron sector takes longer than it did, because more of it is yours to win. Escorts, defences, intercepts and beacon wings fly as before.

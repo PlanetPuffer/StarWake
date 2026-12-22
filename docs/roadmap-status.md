@@ -206,7 +206,7 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 | `carrier-course` | The carrier's course and weapons (boss presence PR 2, offence PR 1) | stacked on `boss-staying` |
 | `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
 | `engine-flames` | Flames tied to speed and ship size (brake spec, build 2) | |
-| `squad-wing` | The wing (squadron duel PR 1) | stops and asks if the squadron bands cannot hold |
+| `squad-wing` (#PRNUM) | The wing (squadron duel PR 1) | built; no band moved |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -288,8 +288,8 @@ focus (the owner may reorder them):
   **PR 1 built in PR #239** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
-  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** follows in a build of its
-  own (it moves the squadron bands); the bounty ace has it (below). The owner wants it for every named pilot.
+  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** is built with the
+  squadron duel's PR 1 (#PRNUM), in squadron sectors only; the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (it was fixed at level 3) and a bounty to match. **Spec approved**
@@ -380,7 +380,8 @@ focus (the owner may reorder them):
 - **Squadron against squadron** (`2026-12-21-squadron-duel-design.md`; the owner, 2026-12-21: squadron sectors feel
   overpowered but are liked, and a squadron v squadron sector is wanted that does not empty either roster). A wing that
   hunts in pairs and waits for your lead, and a **squadron duel** that ends when a side breaks. **Approved by the
-  owner on 2026-12-21**. Three PRs: the wing; rival flights PR 2, amended; the duel.
+  owner on 2026-12-21**. Three PRs: the wing (**built in PR #PRNUM**; see the spec's Built section); rival flights PR 2,
+  amended; the duel.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface

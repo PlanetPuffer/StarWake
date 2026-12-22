@@ -69,13 +69,16 @@ export const ATTACK_SWING = 0.4;
 export const SQUADRON_WING = Object.freeze([2, 4]);
 /**
  * A squadron sector is a bigger battle: its waves are 1 + SQUADRON_BASE + SQUADRON_STEP a wingman times a solo
- * sector's (an objective sector's with a wing, 1 + OBJECTIVE_BASE: its wing fights on its own, a squadron's waits for
- * you, see pairs.js, so leaves more of the work to you), and its field holds SQUADRON_FIELD more enemies at once (over world.js MAX_ENEMIES) for each wingman, who
- * keep them busy. (The sides design's front line. Most of the size is in the base, little in the step, so a wing of
+ * sector's, and its field holds SQUADRON_FIELD more enemies at once (over world.js MAX_ENEMIES) for each wingman, who
+ * keep them busy. (The sides design's front line. Most of the size was in the base, little in the step, so a wing of
  * two still fights a battle big enough for the gunned floor and a wing of four's stays inside the kill-time ceiling,
- * with no room on the field beyond the wing's own: see the objective sectors design, "Built: the sector mix".)
+ * with no room on the field beyond the wing's own: see the objective sectors design, "Built: the sector mix".) An
+ * objective sector's with a wing are 1 + OBJECTIVE_BASE: its wing fights on its own, where a squadron's waits for you
+ * (see pairs.js) and leaves more of the work to you. Every band holds with SQUADRON_BASE from 0.02 to 0.03 (0.035, and
+ * two veterans in four places pass a Compact pilot's kill time, 2.004; 0.015, and one veteran in four makes sector 7 a
+ * wall): the most of it is the room there is over the gunned floor.
  */
-export const SQUADRON_BASE = 0.035;
+export const SQUADRON_BASE = 0.03;
 export const OBJECTIVE_BASE = 0.08;
 export const SQUADRON_STEP = 0.02;
 export const SQUADRON_FIELD = 1;
@@ -121,13 +124,13 @@ export const isSquadron = (mix) => mix?.kind === 'squadron';
 
 /**
  * The wingmen of your side a sector of `mix` (null: none) brings as you arrive: a squadron's wing, or a special kind's
- * when its card brings one (see drawMix); 0 for none. Its sizing is a squadron's either way.
+ * when its card brings one (see drawMix); 0 for none.
  */
 export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
- * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (OBJECTIVE_BASE in an objective's) + SQUADRON_STEP a wingman where a wing flies, with
- * VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM); else 1.
+ * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (OBJECTIVE_BASE in an objective's) + SQUADRON_STEP a
+ * wingman where a wing flies, with VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM); else 1.
  */
 export const waveScale = (mix, veterans = 0) => {
   const wing = wingOf(mix);

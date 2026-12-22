@@ -728,3 +728,17 @@ Seen by the builder only as stills (`npm run shot -- run-over`, software WebGL; 
 - [ ] A real record run, a war won and a war lost: does the hero line carry the moment?
 - [ ] Details: open, read, Esc and Close; Tab stays inside. With a screen reader, the screen reads once, in final values.
 - [ ] Close the page mid-run and reopen it: the screen is simply there, with no reveal.
+
+## Your wing waits for you (squad-wing)
+
+In a squadron sector (the route's SQUADRON card), with three or four mates:
+
+- [ ] Let go of the trigger for ten seconds: they close up on your shoulders and the fight waits. Does it read as
+      waiting for you, or as their being broken?
+- [ ] Fight as you like to: do they feel like help, neither idle nor doing it for you? Is the sector now too long?
+- [ ] `GOING IN` on a mate's card as their turn comes: noticed, and gone soon enough (2.5 s)? Does the shorter hull bar
+      beside it look right?
+- [ ] An enemy on your tail: the mate covering you turns on it.
+- [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
+- [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
+- [ ] An escort with a wing, and a beacon wing: just as before.

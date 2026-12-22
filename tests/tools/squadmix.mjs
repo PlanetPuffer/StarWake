@@ -37,7 +37,7 @@ const flights = [
 ];
 const fails = [];
 let n = 0;
-const worst = { gunned: [9], att: [0], kt: [0], s8: [9], overAtt: [0], overKt: [0] };
+const worst = { gunned: [9], att: [0], kt: [0], s8: [9], step: [0], overAtt: [0], overKt: [0] };
 const note = (k, v, w, hi) => { if (hi ? v > worst[k][0] : v < worst[k][0]) worst[k] = [v, w]; };
 const tryHold = (what, fn) => { n++; try { fn(); } catch (e) { fails.push(`${what}: ${e.message.split('\n')[0]}`); } };
 for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i)) {
@@ -54,6 +54,7 @@ for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 
       }
       // A boss sector against the ceilings; a boss-less one against the boss sector it replaces (curvekit.js overBoss).
       for (const o of of.slice(0, 12)) { note('att', o.maxed.attrition / ref.attrition, `${what} s${o.s}`, true); note('kt', o.maxed.killTime / ref.killTime, `${what} s${o.s}`, true); }
+      for (let s = 7; s <= LAST; s++) note('step', of[s - 1].maxed.attrition / of[s - 2].maxed.attrition, `${what} s${s}`, true);
       fin.forEach((o, i) => { if (o.s < BOSSLESS_FROM) return; const over = overBoss(of[i], o); note('overAtt', over.attrition, `${what} s${o.s}`, true); note('overKt', over.killTime, `${what} s${o.s}`, true); });
       tryHold(what, () => holdsShapes(of, g, fin, gf, ref));
     }
