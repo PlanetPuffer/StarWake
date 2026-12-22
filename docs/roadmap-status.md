@@ -347,7 +347,7 @@ focus (the owner may reorder them):
   Next: PR 2, the flames.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
-  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built** (branch
+  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268** (branch
   `run-over-screen`); then the messages (before the chat's builds, which speak through it).
 - **Voices on the radio** (`2026-12-21-radio-voices-design.md`, its finished lines in `2026-12-21-radio-voices-lines.md`;
   the owner, 2026-12-21: the pilots' chat repeats itself, the enemy's pilots should talk and remember you, and mechanics
