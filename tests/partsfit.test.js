@@ -46,6 +46,17 @@ for (const role of HOSTS) {
   });
 }
 
+test("a ringfort's pylons stand clear of its rings all the way round their turn", () => {
+  for (const look of LOOKS) for (let k = 0; k < 48; k++) {
+    const { ships } = seated('ringfort', look, (k * Math.PI) / 24), rings = ships.filter((s) => s.role === 'ring');
+    assert.equal(rings.length, 2);
+    for (const p of ships.filter((s) => s.role === 'pylon')) for (const r of rings) {
+      const gap = hullGap(r, p.flight.position) - HIT_SCALE * p.radius;
+      assert.ok(gap > 0, `look ${look}: a pylon ${(-gap).toFixed(2)} into a ring`);
+    }
+  }
+});
+
 /** Every muzzle of `ship`'s guns in the world, its mount turned `yaw` and tilted `pitch` from rest. */
 function muzzles(ship, yaw, pitch) {
   const m = ship.plan.pivots[0], at = new Vector3(...m.at), turn = new Quaternion().setFromAxisAngle(Y, yaw).multiply(new Quaternion().setFromAxisAngle(X, pitch));

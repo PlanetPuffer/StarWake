@@ -32,9 +32,10 @@ for (const plan of Object.values(CAPITAL_PLANS)) {
     }
     const { body, rim, glow } = plan.partColors;
     for (const c of [plan.colors.hull, plan.colors.trim, plan.colors.panel]) assert.ok(apart(body, c) > 0.35, `body against ${c.toString(16)}: ${apart(body, c)}`);
+    // The Bastion's amber is a ram's (TYPE_COLORS.amber) on purpose: it is the Hegemony's lamplight, on guns bolted to a hull.
     for (const c of [rim, glow]) {
       assert.ok(apart(c, plan.colors.window) > 0.35, 'its lights against the windows');
-      for (const [name, other] of [['a required target', BEACON_COLOR], ['a radar', CALLER_BEACON], ['an ally', ALLY_COLOR], ...['red', 'orange', 'green'].map((k) => [k, TYPE_COLORS[k].hex])]) {
+      for (const [name, other] of [['a required target', BEACON_COLOR], ['a radar', CALLER_BEACON], ['an ally', ALLY_COLOR], ...Object.entries(TYPE_COLORS).filter(([k]) => !(k === 'amber' && plan === BASTION)).map(([k, t]) => [k, t.hex])]) {
         assert.ok(apart(c, other) > 0.12, `${c.toString(16)} is near ${name}'s: ${apart(c, other)}`);
       }
     }

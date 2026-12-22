@@ -640,7 +640,8 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 ## Capital and boss parts, and the Bastion's hull (capital-parts)
 
 - [ ] Shift+Z (a capital raid), at attack range (300 to 600): do the Meridian's azure and the Bastion's bronze turrets,
-      bays, engines and emitters stand out from the hull at a glance, without looking like a required target's beacon?
+      bays, engines and emitters stand out from the hull at a glance, without looking like a required target's beacon? The Bastion's parts glow
+      nearly the amber of a ship that hurts on contact (a Rammer): confusing on guns bolted to a hull, or not?
 - [ ] The Bastion from its star's side and from its shaded side, near and 900 out: its terraces, buttresses, bronze
       bands and doors read, and it still feels like the Hegemony's, heavier and darker than the Meridian.
 - [ ] The same in a nebula: past about 500 its gas still hides the ship (on purpose); is that right for a capital?

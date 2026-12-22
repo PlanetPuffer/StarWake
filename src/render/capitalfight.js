@@ -44,7 +44,7 @@ export function createCapitalFight(sim, root, effects) {
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
   const sectionMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 });
-  // Shown to the view's compile from the start (hidden), so the first capital, core or section compiles nothing mid-fight.
+  // Shown to the view's compile from the start (hidden), so the first capital's hull, core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
   swatch.visible = false;
   const swatchSection = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sectionMaterial);
