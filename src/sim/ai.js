@@ -10,7 +10,7 @@
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
-// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge`, `spit` and `frenzy`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
@@ -1621,11 +1621,12 @@ function hullFlak(ship, sim, every, dt) {
  * STRIKE_REACH it charges (`act: 'strike'` as it starts; see strike), and near them it lunges (see poise). Weaving or
  * coiling, it spits at a visible player inside SPIT_REACH every its phase's `spit` (`act: 'spit'`; the world fires the
  * globs), its timer running through its charges, but not in a step a charge starts: that spit waits for the next. Each
- * node it has lost shortens both its rests by NODE_HASTE; with the last it is in a frenzy (`act: 'frenzy'`, once).
+ * node it has lost shortens both its rests by NODE_HASTE; with the last it is in a frenzy (see stepLunge).
  */
 function leviathan(ship, sim, dt) {
   const ai = ship.ai, phase = phaseOf(ship), t = target(sim), lost = nodesLost(ship), haste = 1 - NODE_HASTE * lost;
   const near = visible(sim, ship) ? ship.flight.position.distanceTo(sim.player.flight.position) : Infinity;
+  ai.frenzied = lost === ship.plan.nodes.length;
   ai.clock += dt;
   ai.spit -= dt;
   readTurn(ai, t, dt);
@@ -1646,10 +1647,6 @@ function leviathan(ship, sim, dt) {
     ai.timer = STRIKE_TIME;
     ai.lunges = 0;
     return { ...c, act: 'strike' };
-  }
-  if (lost === ship.plan.nodes.length && !ai.frenzied) {
-    ai.frenzied = true;
-    return { ...c, act: 'frenzy' };
   }
   if (ai.spit > 0 || near > SPIT_REACH) return c;
   ai.spit = phase.spit * haste;
@@ -2996,7 +2993,7 @@ const loseCharge = (ai) => { ai.mode = 'move'; ai.charge = 0; ai.locked = false;
 /**
  * What a stun interrupts, per role: a lancer's (a sniper's, an Aegis's) charge is lost, and it aims afresh; a mimic's
  * lunge and a veilwing's tell or rake end; a barbshell opening loses its volley and stays open; a buzzsaw's rev, dash
- * or grind ends, and it swings out to circle again; a leviathan's lunge ends, told or striking.
+ * or grind ends, and it swings out to circle again.
  */
 const INTERRUPTS = {
   sniper: loseCharge,
@@ -3006,12 +3003,6 @@ const INTERRUPTS = {
   veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes
   buzzsaw(ai) { if (ai.mode !== 'circle') swingOut(ai); }, // its rev, dash or grind broken off
-  leviathan(ai, ship) {
-    if (!lunging(ai)) return;
-    if (ai.mode === 'lunge') leaveLunge(ship.flight, ai);
-    ai.mode = 'weave';
-    ai.timer = phaseOf(ship).cooldown;
-  },
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
   broadside(ai, ship) { if (ai.volley > 0) endVolley(ship); ai.sees = false; },
 };

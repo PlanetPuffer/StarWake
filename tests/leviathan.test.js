@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import {
-  ARRIVE_TIME, JAWS_GAP, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_BLAST, GLOB_DAMAGE, GLOB_AIR, GLOB_FAN, GLOB_GAP, GLOB_SPEED, MAX_GLOBS, createSim,
+  ARRIVE_TIME, JAWS_GAP, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_BLAST, GLOB_DAMAGE, GLOB_AIR, GLOB_FAN, GLOB_GAP, GLOB_LIFE, GLOB_SPEED, MAX_GLOBS, createSim,
 } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
 import { COIL_TURN, ROLE_STATS, WEAVE_WIDTH, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
@@ -336,7 +336,7 @@ test('each node destroyed tears its quarter of 12% off the head; with all four g
   assert.ok(Math.abs(before - total(boss.dmg) - 10) < 1e-6, `took ${before - total(boss.dmg)}`);
 });
 
-test("the leviathan charges when its cooldown is up: announced, boosting, then a told lunge that bites once, and it weaves again for its phase's cooldown", () => {
+test("the leviathan charges when its cooldown is up: announced, boosting, then a told lunge that bites once, and it weaves again", () => {
   const { sim, boss } = lairArena();
   boss.ai.timer = 0;
   boss.ai.spit = Infinity; // its bite alone
@@ -349,7 +349,7 @@ test("the leviathan charges when its cooldown is up: announced, boosting, then a
     const ev = sim.drainEvents();
     events.push(...ev);
     boosted ||= boss.flight.boosting;
-    if (!bite && ofType(ev, 'leviathanBite').length) bite = { took: hull - sim.player.dmg.hull, cooldown: boss.ai.timer, mode: boss.ai.mode };
+    if (!bite && ofType(ev, 'leviathanBite').length) bite = { took: hull - sim.player.dmg.hull };
   }
   assert.equal(ofType(events, 'leviathanCharge').length, 1);
   assert.ok(boosted, 'it boosted');
@@ -557,6 +557,21 @@ test("a glob that reaches the player bursts on them: its damage (times the damag
   const took = seen.reduce((n, s) => n + s.took, 0) / (GLOB_DAMAGE * sim.difficulty.damage);
   assert.ok(took > 1 && took < 3, `a spit on one who sits still does ${took.toFixed(1)} globs' worth`);
   assert.equal(globs(sim).length, 0);
+});
+
+test('a glob is at least GLOB_AIR on its way and at most GLOB_LIFE, never faster than GLOB_SPEED, however they fly', () => {
+  for (const [off, speed] of [[60, 0], [75, 150], [150, 125], [400, 125], [480, 60], [300, -150]]) {
+    const { sim, boss } = lairArena({ at: new Vector3(0, 0, -off) });
+    openSpace(sim);
+    boss.ai.timer = Infinity;
+    boss.ai.spit = DT / 2;
+    const p = sim.player.flight, spit = untilSpit(sim, 0.1, () => p.velocity.set(0, 0, speed));
+    assert.ok(spit, 'it spat');
+    for (const g of globs(sim)) {
+      assert.ok(g.life > GLOB_AIR - 2 * DT && g.life <= GLOB_LIFE, `${off} off at ${speed}: ${g.life.toFixed(2)} s`);
+      assert.ok(g.vel.length() < 1.05 * GLOB_SPEED, `${off} off at ${speed}: ${g.vel.length().toFixed(0)}`); // its ends a little farther than its middle
+    }
+  }
 });
 
 test('a glob bursts where it was bound: a pilot who flies on meets it, one who has turned off leaves its acid behind', () => {
@@ -776,25 +791,27 @@ test('a lunge lands on one who sits still, breaking a stock shield and biting hu
 });
 
 test('it lands on one who flies on as they were, straight or turning, and misses one who turns across its line', () => {
-  const fight = (react) => {
+  const fight = (react, turning = 0) => {
     const { sim, boss } = poised();
-    const p = sim.player.flight, side = new Vector3(1, 0, 0);
+    const p = sim.player.flight, side = new Vector3(1, 0, 0), up = new Vector3(0, 1, 0);
+    const round = () => side.applyAxisAngle(up, turning * DT); // the way they fly, coming about at `turning` radians a second
     // set flying across its line, the tell begun afresh on them as they fly
     boss.ai.mode = 'weave'; boss.ai.timer = Infinity;
-    for (let i = 0; i < 1.5 / DT; i++) { sim.step(DT, controls(sim, { aimDir: side, throttle: 1 })); sim.drainEvents(); }
+    for (let i = 0; i < 1.5 / DT; i++) { sim.step(DT, controls(sim, { aimDir: round(), throttle: 1 })); sim.drainEvents(); }
     boss.flight.position.copy(p.position).add(new Vector3(0, 0, -145));
     boss.flight.velocity.set(0, 0, 10);
     boss.ai.mode = 'charge'; boss.ai.timer = 3; boss.ai.lunges = 0;
-    sim.step(DT, controls(sim, { aimDir: side, throttle: 1 }));
+    sim.step(DT, controls(sim, { aimDir: round(), throttle: 1 }));
     sim.drainEvents();
     assert.equal(boss.ai.mode, 'poise');
-    return through(sim, boss, (i) => (react !== null && i * DT >= react ? controls(sim, { aimDir: new Vector3(0, 1, 0), throttle: 1, boost: true }) : controls(sim, { aimDir: side, throttle: 1 })));
+    return through(sim, boss, (i) => (react !== null && i * DT >= react ? controls(sim, { aimDir: new Vector3(0, 1, 0), throttle: 1, boost: true }) : controls(sim, { aimDir: round(), throttle: 1 })));
   };
-  assert.equal(ofType(fight(null).events, 'leviathanBite').length, 1, 'on one who flies on');
+  assert.equal(ofType(fight(null).events, 'leviathanBite').length, 1, 'on one who flies straight on');
+  assert.equal(ofType(fight(null, 0.5).events, 'leviathanBite').length, 1, 'on one who goes on turning');
   for (const react of [0.2, 0.4, 0.5]) assert.equal(ofType(fight(react).events, 'leviathanBite').length, 0, `off one who turns ${react} s into the tell`);
 });
 
-test('it never lunges into a body: with one in the way it goes on with its charge, and one beyond them stops it short', () => {
+test('how far a line runs clear of a body\'s harm', () => {
   const line = new Vector3(0, 0, 1), from = new Vector3();
   assert.equal(clearRun(from, line, 10, [{ pos: new Vector3(0, 300, 100), harm: 100 }]), Infinity, 'off to one side');
   assert.equal(clearRun(from, line, 10, [{ pos: new Vector3(0, 0, -400), harm: 100 }]), Infinity, 'behind');
@@ -802,7 +819,32 @@ test('it never lunges into a body: with one in the way it goes on with its charg
   assert.equal(clearRun(from, line, 10, [{ pos: new Vector3(0, 0, 60), harm: 100 }]), 0, 'already near one');
 });
 
-test('each node lost takes a tenth off its rests between charges and spits; the last sends it into a frenzy, told once, that lunges twice in a row', () => {
+test('it never lunges into a planet: with one at the player it goes on with its charge, and one behind them stops the strike short', () => {
+  const fight = (behind) => {
+    const { sim, boss } = lairArena({ at: new Vector3(0, 0, -140) });
+    openSpace(sim);
+    sim.bodies.push({ kind: 'planet', pos: new Vector3(0, 0, 100 + behind), radius: 100, harm: 100 });
+    boss.ai.spit = Infinity;
+    boss.ai.timer = 0;
+    let told = false, near = Infinity;
+    for (let i = 0; i < 3 / DT; i++) {
+      const p = sim.player.flight;
+      if (boss.ai.mode === 'lunge') p.position.set(0, 400, 0); // out of its way: only the planet can stop it
+      else p.position.set(0, 0, 0);
+      p.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      told ||= ofType(sim.drainEvents(), 'lungeTell').length > 0;
+      if (boss.ai.mode === 'lunge') near = Math.min(near, boss.flight.position.distanceTo(sim.bodies[0].pos) - 100 - boss.radius);
+      if (told && boss.ai.mode === 'weave') break;
+    }
+    return { told, near };
+  };
+  assert.equal(fight(20).told, false, 'no lunge at a player beside it');
+  const { told, near } = fight(LUNGE.clear + 40);
+  assert.ok(told && near > LUNGE.clear - LUNGE.speed * DT - 1, `stopped ${near.toFixed(0)} short`);
+});
+
+test('each node lost takes a tenth off its rests between charges and spits; with the last gone it lunges twice in a row', () => {
   const { sim, boss } = lairArena({ at: new Vector3(0, 0, -140) });
   openSpace(sim);
   sim.invincible = true;
@@ -811,10 +853,9 @@ test('each node lost takes a tenth off its rests between charges and spits; the 
     if (lost > 0) nodes[lost - 1].alive = false;
     boss.ai.timer = Infinity;
     boss.ai.spit = 0;
-    let frenzies = 0;
-    for (let i = 0; i < 3; i++) { sim.step(DT, controls(sim)); frenzies += ofType(sim.drainEvents(), 'frenzy').length; }
+    for (let i = 0; i < 3; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
     assert.ok(Math.abs(boss.ai.spit - phaseOf(boss).spit * (1 - 0.1 * lost)) < 3 * DT, `${lost} lost: ${boss.ai.spit.toFixed(2)} s to its next spit`);
-    assert.equal(frenzies, lost === 4 ? 1 : 0);
+    assert.equal(boss.ai.frenzied, lost === 4);
     boss.ai.mode = 'charge';
     boss.ai.timer = DT / 2; // it runs out
     boss.flight.position.set(0, 0, -300);
@@ -830,13 +871,36 @@ test('each node lost takes a tenth off its rests between charges and spits; the 
   assert.deepEqual(events.filter((e) => ['leviathanCharge', 'lungeTell', 'leviathanLunge'].includes(e.type)).map((e) => e.type), ['leviathanCharge', 'lungeTell', 'leviathanLunge', 'lungeTell', 'leviathanLunge']);
 });
 
-test('a stun breaks its lunge off', () => {
+test('its rest after a lunge is its phase\'s, a tenth shorter for each node lost', () => {
+  for (const lost of [0, 3]) {
+    const { sim, boss } = poised();
+    boss.parts.filter((p) => p.role === 'node').slice(0, lost).forEach((p) => { p.alive = false; });
+    through(sim, boss);
+    assert.equal(boss.ai.mode, 'weave');
+    assert.ok(Math.abs(boss.ai.timer - phaseOf(boss).cooldown * (1 - 0.1 * lost)) < 2 * DT, `${lost} lost: ${boss.ai.timer.toFixed(2)} s`);
+  }
+});
+
+test('a strike ends LUNGE.past its prey, and in its frenzy it strikes again only at one still within LUNGE.again', () => {
   const { sim, boss } = poised();
-  boss.stun = 0.5;
-  sim.step(DT, controls(sim));
-  sim.drainEvents();
-  assert.equal(boss.ai.mode, 'weave');
-  assert.ok(boss.ai.timer > 5);
+  const from = sim.player.flight.position.clone().addScaledVector(boss.ai.line, 0), line = boss.ai.line.clone();
+  while (boss.ai.mode === 'poise') { sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); sim.drainEvents(); }
+  sim.player.flight.position.addScaledVector(new Vector3(0, 1, 0), 60); // off its line
+  through(sim, boss);
+  const past = boss.flight.position.clone().sub(from).dot(line);
+  assert.ok(past > LUNGE.past && past < LUNGE.past + 2 * LUNGE.speed * DT + 3, `ended ${past.toFixed(0)} past`);
+  for (const [off, again] of [[LUNGE.again - 60, 1], [LUNGE.again + 60, 0]]) {
+    const { sim: s2, boss: b2 } = poised();
+    for (const p of b2.parts) if (p.role === 'node') p.alive = false;
+    let tells = 0;
+    for (let i = 0; i < 6 / DT && b2.ai.mode !== 'weave'; i++) {
+      s2.player.flight.position.copy(b2.flight.position).addScaledVector(new Vector3(0, 1, 0), off);
+      s2.player.flight.velocity.set(0, 0, 0);
+      s2.step(DT, controls(s2));
+      tells += ofType(s2.drainEvents(), 'lungeTell').length;
+    }
+    assert.equal(tells, again, `${off} off`);
+  }
 });
 
 test('its tell runs from 0 to 1 over its second, and stays there through the strike: what its jaws are lit by', () => {
@@ -871,7 +935,20 @@ test('acid clings for 3 s once you are out of it, burning on at a third of the r
   assert.ok(Math.abs(at - CLING.time - p.dmg.regenDelay) < 3 * DT, `the refill began ${at.toFixed(2)} s after leaving it`);
 });
 
-test("the acid on you goes with its boss; a wingman takes no cling", () => {
+test("a shed's fresh skin takes the acid off you", () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = boss.ai.spit = Infinity;
+  const p = sim.player;
+  p.acid = CLING.time;
+  p.ability = { id: 'shed', active: 0 };
+  sim.step(DT, controls(sim));
+  assert.ok(p.acid > 0);
+  p.ability.active = 1;
+  sim.step(DT, controls(sim));
+  assert.equal(p.acid, 0);
+});
+
+test('the acid on you goes with its boss', () => {
   const { sim, boss } = lairArena();
   boss.ai.timer = boss.ai.spit = Infinity;
   sim.cloud.lay(sim.player.flight.position, WAKE_PUFF);

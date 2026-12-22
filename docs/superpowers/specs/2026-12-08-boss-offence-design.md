@@ -256,11 +256,11 @@ course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `t
 - **It lunges only down a line clear of a planet, moon or star's heat** (by 40), and stops short of one behind you. With
   one in the way it goes on with its charge, which no longer bites: beside a planet you are safe from the lunge.
 - **The spit**: four globs, 26 times the damage scale (30 at sector 3), at 130. *(Departure)* **They are spaced 24 apart
-  where they land, not by a fixed angle, and are at least 1 s in the air** (slower when close). By angle, all four
+  where they land, not by a fixed angle, and are led to be at least 1 s in the air** (slower when close; for 5 s at most, so one who outruns them is not chased for long). By angle, all four
   landed together from the coil's 75, half a second after they left: 57 globs a minute and no time to turn off.
 - *(Departure)* **The coil rests longer**: 11 s between charges and 6 between spits, for 6 and 4. With each hit two to
   four times heavier, the old pace cost the strafer 1,610 hull a minute there.
-- **The acid**: §5's as written. It is one number, `player.acid`, fed to the same drain; `SHED`'s fresh skin takes it off.
+- **The acid**: §5's as written. It is one number, `player.acid`, fed to the same drain, so what stops a drain stops it holding the refill too (the aegis bubble); `SHED`'s fresh skin takes it off.
 - **The nodes**: a tenth off both rests each; the last one gone, FRENZIED on the boss bar (no card) and two lunges in a
   row, each with its own tell.
 - **The tell is drawn by contrast**: its nodes and body go dark as its jaws light. A line down its path was tried and
@@ -269,9 +269,9 @@ course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `t
   limit of 62 (before: 58 by the test's three seeds, 62 by nine).
 - **Measured**, sector 3, a stock Wayfarer, hull a minute by phase (before in brackets): the strafer 168, 502 and 800
   (22, 55, 131), 490 averaged (69; floors 150 averaged, 60 in each); one who sits still 931, 1,138 and 1,066; the follower
-  392, 632 and 585; the ace 0, 0 and 1 (limit 10 kept, 15 asked), and 0 throughout against one in its frenzy. It lunges at
+  392, 632 and 585; the ace 0, 0 and 1 (limit 10 kept, 15 asked), and 0, 0 and 5 against one in its frenzy. It lunges at
   the ace 5 or 6 times a minute, 11 or 12 in the frenzy: over six seeds none landed. New ceilings: 900 for the strafer, 1,200 for
   one who sits still.
-- **Kill times**, sector 4 (before): pulse 55 s (53), rail 34 (37), needle 43 (37), scatter 42 (37), beam 38 (44), acid 47
+- **Kill times**, sector 4 (before): pulse 56 s (53), rail 35 (37), needle 43 (37), scatter 42 (37), beam 38 (44), acid 48
   (51), half-upgraded 45 (45), stock 174 (187).
 - **The ovarch** gains only the cling; its fight bands hold.

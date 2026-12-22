@@ -1506,7 +1506,7 @@ export function createHud(root) {
   const gauges = el('div', 'gauges', root);
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
   const shieldRow = gauges.lastElementChild;
-  el('span', 'gauge-acid', shieldRow, 'ACID'); // over its name while a boss's acid is on you: it cannot refill
+  el('span', 'gauge-acid', shieldRow, 'ACID'); // over its name while a boss's acid burns on you, holding its refill
   const hull = gauge(gauges, 'HULL', 'g-hull');
   const boost = gauge(gauges, 'BOOST', 'g-boost');
   const radar = createRadar(gauges); // above the gauges, rising with them

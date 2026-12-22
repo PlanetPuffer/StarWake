@@ -1810,3 +1810,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A hidden part is placed by the way it faces (`markSide`), so the coolant line at the fore end of the Bastion's canyon,
   which faces aft, reads `AT THE STERN`.
+
+## The leviathan's offence (its PR's review, deferred)
+
+- Wingmen inside a leviathan glob's burst now take its blast, where a glob used to strike one ship. By reading, not
+  measured: `wingshare.mjs` flies squadron sectors, which have no boss.
+- The aegis bubble soaks clinging acid, so a shield refills under it while the gauge says ACID (as under any drain).

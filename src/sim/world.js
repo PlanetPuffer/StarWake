@@ -138,7 +138,7 @@ export const EVENT_TYPES = [
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
-  'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'frenzy', 'spit', 'contact', 'sawRev',
+  'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
@@ -475,7 +475,7 @@ export const JAWS_GAP = 4.5;   // a lunging leviathan's head bites a player this
 /**
  * A leviathan spits GLOB_FAN acid globs, each at its own place GLOB_GAP along the player's path from the last, the
  * middle of them where the player will be (see spit). Each flies straight there at GLOB_SPEED, slower when that is
- * under GLOB_AIR seconds off (time to see it and turn off), and bursts there, on what it meets first or where it is
+ * under GLOB_AIR seconds off (time to see it and turn off), for GLOB_LIFE at most, and bursts there, on what it meets first or where it is
  * shot: GLOB_DAMAGE (times the damage scale) within GLOB_BLAST, as any blast, and a puff of acid (see splashAcid). At
  * most MAX_GLOBS fly: a spit past that fires fewer.
  */
@@ -483,6 +483,7 @@ export const GLOB_FAN = 4;
 export const GLOB_GAP = 24;
 export const GLOB_SPEED = 130;
 export const GLOB_AIR = 1;
+export const GLOB_LIFE = 5;
 export const GLOB_DAMAGE = 26;
 export const GLOB_BLAST = 10;
 const GLOB_RADIUS = 8;
@@ -6846,9 +6847,10 @@ export function createSim({
     const from = forwardOf(f.quaternion, new Vector3()).multiplyScalar(ship.radius + GLOB_RADIUS + 1).add(f.position);
     const aim = new Vector3();
     if (!leadCurve(from, p.position, p.velocity, ship.ai.turn, GLOB_SPEED, aim)) aim.copy(p.position);
-    let life = aim.distanceTo(from) / GLOB_SPEED;
+    let life = Math.min(GLOB_LIFE, aim.distanceTo(from) / GLOB_SPEED);
     if (life < GLOB_AIR) curveAhead(p.position, p.velocity, ship.ai.turn, life = GLOB_AIR, aim);
-    const dir = aim.clone().sub(from).normalize();
+    const dir = aim.sub(from).clone().normalize();
+    aim.clampLength(0, GLOB_SPEED * life).add(from); // one who outflies them is led no farther than they reach
     const across = p.velocity.clone().addScaledVector(dir, -p.velocity.dot(dir)); // their path, square to the line
     if (across.lengthSq() < 1e-6) across.crossVectors(dir, UP);
     if (across.lengthSq() < 1e-6) across.set(1, 0, 0);
@@ -6993,7 +6995,6 @@ export function createSim({
     },
     poise: (ship) => emit({ type: 'lungeTell', id: ship.id, pos: ship.flight.position.clone() }),
     lunge: (ship) => emit({ type: 'leviathanLunge', id: ship.id, pos: ship.flight.position.clone() }),
-    frenzy: (ship) => emit({ type: 'frenzy', id: ship.id, role: ship.role, pos: ship.flight.position.clone() }),
     brood: (ship) => {
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < fieldMax) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },

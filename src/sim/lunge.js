@@ -14,7 +14,8 @@ export const LUNGE = Object.freeze({
   from: 150, tell: 1, brake: 5, turn: 4, speed: 360, time: 1, past: 90, leave: 120, damage: 95, shove: 45, again: 320, clear: 40,
 });
 /** Its body draws up to this share shorter behind its head through the tell, and springs out again over this long. */
-export const GATHER = 0.3, SPRING = 0.25;
+export const GATHER = 0.3;
+const SPRING = 0.25;
 
 const UP = new Vector3(0, 1, 0), ORIGIN = new Vector3();
 const _q = new Quaternion(), _m = new Matrix4(), _way = new Vector3(), _up = new Vector3();
@@ -42,7 +43,7 @@ export const lunging = (ai) => ai.mode === 'poise' || ai.mode === 'lunge';
 export const lungeTell = (ai) => (ai.mode === 'lunge' ? 1 : ai.mode === 'poise' ? 1 - Math.max(0, ai.timer) / LUNGE.tell : 0);
 
 /** The share of its length a leviathan's body stands at now (see GATHER). */
-export const drawnUp = (ai) => 1 - GATHER * (ai.gather ?? 0);
+export const drawnUp = (ai) => 1 - GATHER * ai.gather;
 
 /** Where a leviathan poising now comes to a stop, into `out`. */
 export const stopsAt = (f, out) => out.copy(f.position).addScaledVector(f.velocity, 1 / LUNGE.brake);
