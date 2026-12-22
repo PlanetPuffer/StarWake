@@ -218,6 +218,9 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
 
   High is inside its 1.0; Low is at its 0.5, a filled screen a hair over. At load, about 50 ms for the noise (once, then
   kept) and 20 for a desert's height map: the first desert is about 10 over the 60 budgeted, every later one 20.
+- **The sim's step** on a desert goes from 0.012 to 0.052 ms (processor time, best of rounds against main): each tornado
+  looks at the ground at 13 points a step. A boss fight's step is about 0.17, and no other biome's changed, so
+  `npm run bench`, which flies no surface, was not run.
 - **No HUD text.** The waterspout has none (nothing in `ui/` reads its event), so the tornado is named in
   `docs/how-to-play.md` only.
 - **Shots.** `npm run shot -- storms --gpu`: twelve views, on High and then Low.
