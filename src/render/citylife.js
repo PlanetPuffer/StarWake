@@ -3,7 +3,7 @@
 // citylayout.js. Each frame it is handed three things, the time, where your ship is and the quality; every craft, light,
 // beam and puff moves in its vertex shader. Nothing is brighter than the bloom's threshold and nothing is red.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cloudTexture } from './textures.js';
 import { radialFog } from './fog.js';
 import { COUNTS, KINDS, VARIANT, planLife } from './citylayout.js';
@@ -20,12 +20,13 @@ const STEAM = { opacity: 0.3, rise: 120, from: 18, to: 80, spread: 16, last: [6,
 const POST = 9; // a street lamp's head over the road (citylayout.js's lamps): its post reaches down this far
 const BODY = 0xffffff, DARK = 0x30343a, GLASS = 0x45627a;
 
-/** `geo` as a part of a craft of `variant`: its colour, and the light on its faces (`lamp`, null for none). */
+/** `geo` as a part of a craft of `variant`: its colour, and the light on its faces (`lamp`, null for none). It carries no
+ * normals: the craft are flat-shaded, and without them their corners can be shared. */
 function part(geo, variant, color, lamp = null) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   if (g !== geo) geo.dispose();
   g.deleteAttribute('uv');
-  g.computeVertexNormals();
+  g.deleteAttribute('normal');
   const n = g.attributes.position.count, c = new THREE.Color(color);
   const fill = (size, value) => new THREE.BufferAttribute(Float32Array.from({ length: n * size }, (_, i) => value[i % size]), size);
   g.setAttribute('color', fill(3, [c.r, c.g, c.b]));
@@ -41,11 +42,15 @@ const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y,
 /** A lamp's face at (x, y, z), looking forward (`way` 1) or back (-1). */
 const face = (x, y, z, way) => new THREE.PlaneGeometry(0.55, 0.3).rotateY((way * Math.PI) / 2).translate(x, y, z);
 
-/** The three craft in one geometry, `part` saying which each corner is of: a car, a hauler with its round pod, a shuttle. */
+/**
+ * The three craft in one geometry, `part` saying which each corner is of: a car, a hauler with its round pod, a shuttle.
+ * Every craft runs every corner (the other two variants' collapse to nothing), so the corners are shared.
+ */
 export function craftGeometry() {
   const { car, hauler, shuttle } = VARIANT, parts = [];
   const lamps = (variant, front, back, y, z) => {
-    for (const side of [-z, z]) parts.push(part(face(front, y, side, 1), variant, BODY, COLOURS.head), part(face(back, y, side, -1), variant, BODY, COLOURS.tail));
+    // Black but for its light: what a lamp gives off is its colour alone, under the bloom's threshold.
+    for (const side of [-z, z]) parts.push(part(face(front, y, side, 1), variant, 0x000000, COLOURS.head), part(face(back, y, side, -1), variant, 0x000000, COLOURS.tail));
   };
   parts.push(
     part(hull([[-2.5, -0.45], [1.9, -0.45], [2.75, -0.05], [1.3, 0.3], [-2.2, 0.5], [-2.75, 0.15]], 2), car, BODY),
@@ -75,7 +80,9 @@ export function craftGeometry() {
   lamps(shuttle, 2.72, -2.8, 0, 0.14);
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
-  return merged;
+  const shared = mergeVertices(merged);
+  merged.dispose();
+  return shared;
 }
 
 /** Where a craft is now, which way it faces and how large it is drawn (0: not at all); shuttleAt's curve for a shuttle. */
@@ -182,7 +189,8 @@ function createTraffic(craft, look, uniforms) {
   const mesh = new THREE.InstancedMesh(geometry, material, craft.length);
   mesh.name = 'city traffic';
   mesh.frustumCulled = false;
-  const tints = [look.clad.spaceport[0], look.clad.downtown[1], look.clad.residential[2], look.accents[0], look.accents[1], 0xd8dad6].map((hex) => new THREE.Color(hex));
+  // Mostly the city's own walls' colours and pale grey, a few in its second accent: nothing that could read as an enemy.
+  const tints = [look.clad.spaceport[0], look.clad.downtown[1], look.clad.residential[2], look.clad.industrial[2], look.accents[1], 0xd8dad6, 0x9aa4ac].map((hex) => new THREE.Color(hex));
   craft.forEach((c, i) => mesh.setColorAt(i, tints[Math.floor(c.tint * tints.length)]));
   return mesh;
 }
@@ -210,9 +218,9 @@ function createGlows(craft, uniforms) {
 }
 
 function createLights(lights, look, uniforms) {
-  // The pads' chase in the palette's first accent, the rail's guides in its second.
-  const accent = (hex) => new THREE.Color(hex).toArray();
-  const colours = { ...COLOURS, pad: accent(look.accents[0]), rail: accent(look.accents[1]) };
+  // The pads' chase and the rail's guides in the palette's second accent, its cooler one.
+  const accent = new THREE.Color(look.accents[1]).toArray();
+  const colours = { ...COLOURS, pad: accent, rail: accent };
   const byKind = Object.entries(KINDS).reduce((out, [name, kind]) => Object.assign(out, { [kind]: colours[name] }), []);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', floats(lights, 3, (l) => l.pos));
@@ -272,7 +280,7 @@ function createLights(lights, look, uniforms) {
       float along = clamp(dot(q, vPost.xy) / dot(vPost.xy, vPost.xy), 0.0, 1.0);
       float post = 1.0 - smoothstep(0.03, 0.09, length(q - vPost.xy * along) / max(length(vPost.xy), 0.01) * 2.0);
       diffuseColor.rgb = mix(vec3(0.05, 0.05, 0.06), diffuseColor.rgb, head);
-      diffuseColor.a *= vA * max(head, 0.7 * post);
+      diffuseColor.a *= max(vA * head, 0.7 * post * (1.0 - head)); // the post stands as solid at a faint dusk
       if (diffuseColor.a < 0.01) discard;
     }`);
     shader.fragmentShader = f;
@@ -323,7 +331,7 @@ function createSteam(stacks, wind, horizon, uniforms) {
     let v = before(shader.vertexShader, 'void main() {', 'attribute vec2 aPuff;\nuniform float uTime;\nuniform vec3 uWind;\nvarying float vA;\nfloat age;');
     v = after(v, '#include <begin_vertex>', `
       age = fract(aPuff.x + uTime / aPuff.y);
-      transformed += uWind * age * aPuff.y + vec3(0.0, ${STEAM.rise.toFixed(1)} * pow(age, 0.85), 0.0);
+      transformed += uWind * age * aPuff.y + vec3(0.0, ${STEAM.rise.toFixed(1)} * pow(max(age, 0.0), 0.85), 0.0);
       // …each drifting off the plume's middle its own way as it climbs.
       transformed.xz += age * ${STEAM.spread.toFixed(1)} * vec2(sin(aPuff.x * 39.0), cos(aPuff.x * 71.0));
       vA = ${STEAM.opacity.toFixed(2)} * (1.0 - age) * smoothstep(0.0, 0.08, age);`);
@@ -333,7 +341,9 @@ function createSteam(stacks, wind, horizon, uniforms) {
     f = after(f, '#include <map_particle_fragment>', 'diffuseColor.a *= vA;\n  if (diffuseColor.a < 0.01) discard;');
     shader.fragmentShader = f;
   });
-  return points('city steam', geometry, material);
+  const steam = points('city steam', geometry, material);
+  steam.renderOrder = -1; // under the glows, so a plume never washes over a beacon (as effects.js's smoke)
+  return steam;
 }
 
 /**

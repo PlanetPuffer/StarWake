@@ -13,9 +13,10 @@ const { createSim } = await import('../src/sim/world.js');
 const { planLife, solidsOf, keepsOf, shuttleAt, COUNTS, KINDS, VARIANT } = await import('../src/render/citylayout.js');
 const { createCityLife, craftGeometry, COLOURS } = await import('../src/render/citylife.js');
 const { createSurfaceWorld } = await import('../src/render/surface.js');
-const { buildingsGeometry } = await import('../src/render/buildings.js');
+const { buildingsGeometry, setLook, withWindows } = await import('../src/render/buildings.js');
 const { LOOKS, cityLook } = await import('../src/render/palettes.js');
 const { controls, run } = await import('./simkit.js');
+const buildingsMaterial = () => withWindows(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 
 const citySim = (seed) => createSim({ seed, surface: { biome: 'city' }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
 /** Seeds with and without a convoy: the first few, then the first with one. */
@@ -25,18 +26,35 @@ while (!citySim(convoySeed).convoy) convoySeed++;
 const cities = [...SEEDS, convoySeed].map((seed) => { const sim = citySim(seed); return { seed, sim, life: planLife(sim) }; });
 const flat = (x, z, p) => Math.hypot(x - p.x, z - p.z);
 
+test('no two street lamps stand together: one at each corner, not two', () => {
+  for (const { seed, life } of cities) {
+    const cells = new Map();
+    for (const { kind, pos: [x, , z] } of life.lights.list) {
+      if (kind !== KINDS.lamp) continue;
+      const i = Math.floor(x / 10), j = Math.floor(z / 10);
+      for (let a = i - 1; a <= i + 1; a++) {
+        for (let b = j - 1; b <= j + 1; b++) for (const [ox, oz] of cells.get(`${a},${b}`) ?? []) assert.ok(Math.hypot(x - ox, z - oz) >= 8, `seed ${seed}: two lamps at ${Math.round(x)}, ${Math.round(z)}`);
+      }
+      if (!cells.has(`${i},${j}`)) cells.set(`${i},${j}`, []);
+      cells.get(`${i},${j}`).push([x, z]);
+    }
+  }
+});
+
 /** The nearest any of `solids` comes to (x, y, z), from its surface. */
 const gap = (solids, x, y, z) => solids.reduce((least, [sx, sy, sz, r]) => (Math.abs(sx - x) - r > least || Math.abs(sz - z) - r > least ? least : Math.min(least, Math.hypot(sx - x, sy - y, sz - z) - r)), Infinity);
 
 test('every lane keeps 15 off what is solid, 20 off the domes and 80 off the targets and generators, and is 120 long', () => {
   for (const { seed, sim, life } of cities) {
-    const solids = solidsOf(sim), keeps = keepsOf(sim);
+    const all = solidsOf(sim), keeps = keepsOf(sim);
     assert.ok(sim.domes.length && keeps.length > sim.domes.length, `seed ${seed} has no domes or targets to keep off`);
     assert.ok(life.lanes.length > 100, `seed ${seed}: ${life.lanes.length} lanes`);
     for (const [n, { a, b }] of life.lanes.entries()) {
       const long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       assert.ok(long >= 119.9, `a lane ${long.toFixed(0)} long`);
       if (n % 5) continue; // a fifth of them, finely
+      const beside = (i, v, r) => v + r + 20 >= Math.min(a[i], b[i]) && v - r - 20 <= Math.max(a[i], b[i]);
+      const solids = all.filter(([x, , z, r]) => beside(0, x, r) && beside(2, z, r));
       for (let d = 0; d <= long; d += 3) {
         const [x, y, z] = [0, 1, 2].map((i) => a[i] + ((b[i] - a[i]) * d) / long);
         assert.ok(gap(solids, x, y, z) >= 15, `seed ${seed}: a lane ${gap(solids, x, y, z).toFixed(1)} off a solid at ${[x, y, z].map(Math.round)}`);
@@ -202,20 +220,25 @@ test('no city light is red, and none is bright enough to bloom', () => {
 });
 
 test("the craft are small: 4 to 6 long, a shuttle two and a half times that, and each variant has a head and a tail", () => {
-  const geo = craftGeometry(), pos = geo.attributes.position, part = geo.attributes.part, lamp = geo.attributes.lamp;
+  const geo = craftGeometry(), pos = geo.attributes.position, part = geo.attributes.part, lamp = geo.attributes.lamp, color = geo.attributes.color;
   for (const [name, variant] of Object.entries(VARIANT)) {
-    let lo = Infinity, hi = -Infinity, head = false, tail = false, corners = 0;
+    let lo = Infinity, hi = -Infinity, head = false, tail = false;
     for (let i = 0; i < pos.count; i++) {
       if (part.getX(i) !== variant) continue;
-      corners++;
       lo = Math.min(lo, pos.getX(i));
       hi = Math.max(hi, pos.getX(i));
-      if (lamp.getX(i) > 0) { if (pos.getX(i) > 0) head = true; else tail = true; }
+      if (lamp.getX(i) > 0) {
+        if (pos.getX(i) > 0) head = true; else tail = true;
+        // A lamp's face takes no light and no tint, so all it gives off is its colour, under the bloom's threshold.
+        assert.equal(color.getX(i) + color.getY(i) + color.getZ(i), 0, `a ${name}'s lamp is lit by the scene too`);
+      }
     }
     assert.ok(hi - lo >= 4 && hi - lo <= 6.2, `a ${name} ${(hi - lo).toFixed(1)} long`);
     assert.ok(head && tail, `a ${name} without its lamps`);
-    assert.ok(corners / 3 <= 128, `a ${name} of ${corners / 3} triangles`);
   }
+  const corners = Object.values(VARIANT).map((v) => geo.index.array.filter((i) => part.getX(i) === v).length / 3);
+  assert.ok(corners.every((n) => n > 0 && n <= 128), `craft of ${corners} triangles`);
+  assert.ok(pos.count <= 450, `${pos.count} corners run for every craft`);
 });
 
 test("the craft's, lights', beams' and steam's shaders patch three's own", () => {
@@ -245,4 +268,39 @@ test('about a third of the signs come alive', () => {
     geo.dispose();
   }
   assert.ok(signs > 50 && alive > signs * 0.1 && alive < signs * 0.45, `${alive} of ${signs}`);
+});
+
+test('a cycling sign always has another colour to turn to', () => {
+  const material = buildingsMaterial();
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+  material.onBeforeCompile(shader);
+  for (const look of LOOKS) {
+    setLook(material.userData.windows, look);
+    const { uSignNext, uSignElse } = shader.uniforms;
+    assert.ok(!uSignNext.value.equals(uSignElse.value), `${look.name}: a sign of the second accent stays put`);
+  }
+  assert.ok(shader.fragmentShader.includes('uSignElse'));
+});
+
+test("on low quality the road's pools are only where its lamps are, every 80", () => {
+  const sim = cities[0].sim, root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene()), camera = new THREE.PerspectiveCamera();
+  const ground = root.children.find((m) => m.isMesh && m.geometry.index && m.geometry.attributes.position.count === 33 * 33).material;
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+  ground.onBeforeCompile(shader);
+  world.update(1, camera, 'high');
+  assert.equal(shader.uniforms.uLampEvery.value, 40);
+  world.update(2, camera, 'low');
+  assert.equal(shader.uniforms.uLampEvery.value, 80);
+  const life = cities[0].life, low = life.lights.list.slice(0, life.lights.low).filter((l) => l.kind === KINDS.lamp);
+  for (const { pos: [x, , z] } of low) {
+    const along = Math.abs(Math.abs(x % 160) - 18) < 1 || Math.abs(Math.abs(x % 160) - 142) < 1 ? z : x;
+    assert.ok(Math.abs((((along - 20) % 80) + 80) % 80) < 1, `a low lamp off its pool at ${x}, ${z}`);
+  }
+  world.dispose();
+});
+
+test('steam is drawn before the glows, so a plume never washes over a beacon', () => {
+  const life = createCityLife(cities[0].sim, LOOKS[1], cities[0].life);
+  assert.equal(life.object.getObjectByName('city steam').renderOrder, -1);
+  life.dispose();
 });

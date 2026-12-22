@@ -107,7 +107,8 @@ export function detailUniforms(terrain, landmark) {
     uGrowthPhases: { value: new THREE.Vector3(...(growth ? growth.lobes.map(([, , phase]) => phase) : [0, 0, 0])) },
     uGrowthColor: { value: new THREE.Color(...(d.growth?.color ?? [0, 0, 0])) },
     uGrowthFloor: { value: plan.liquid?.level ?? -1e6 }, // nothing grows under the liquid
-    uDusk: { value: 0 }, // how far a city's street lamps are lit
+    uDusk: { value: 0 }, // how far a city's street lamps are lit…
+    uLampEvery: { value: 40 }, // …and how far apart they stand (low quality keeps every other one: see citylayout.js)
     uTime: { value: 0 },
   };
 }
@@ -148,6 +149,7 @@ uniform vec3 uGrowthPhases;
 uniform vec3 uGrowthColor;
 uniform float uGrowthFloor;
 uniform float uDusk;
+uniform float uLampEvery;
 
 // Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
 float dhash(vec3 p) {
@@ -240,8 +242,8 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x)) * (1.0 - open);
     col = mix(col, vec3(0.85, 0.8, 0.55), max(dash.x, dash.y) * fade(6.0));
     if (uDusk > 0.0) {
-      // A warm pool under each lamp: both edges of every avenue, every 40 along it (the city's lights stand at them).
-      vec2 edgeOff = off - (uStreet.y * 0.5 - 2.0), alongOff = mod(p.zx, 40.0) - 20.0;
+      // A warm pool under each lamp: both edges of every avenue, along it where the city's lights stand them.
+      vec2 edgeOff = off - (uStreet.y * 0.5 - 2.0), alongOff = mod(p.zx - 20.0 + 0.5 * uLampEvery, uLampEvery) - 0.5 * uLampEvery;
       vec2 pool = 1.0 - smoothstep(vec2(0.0), vec2(15.0), sqrt(edgeOff * edgeOff + alongOff * alongOff));
       float lit = max(pool.x, pool.y);
       crackGlow += vec3(0.085, 0.058, 0.028) * uDusk * lit * lit * (1.0 - open) * fade(30.0) * step(max(abs(p.x), abs(p.z)), 1780.0);
@@ -299,7 +301,10 @@ groundDetail`;
   };
   return {
     material,
-    setQuality(quality) { uniforms.uFine.value = quality === 'low' ? 0 : 1; },
+    setQuality(quality) {
+      uniforms.uFine.value = quality === 'low' ? 0 : 1;
+      uniforms.uLampEvery.value = quality === 'low' ? 80 : 40;
+    },
     setTime(seconds) { uniforms.uTime.value = seconds; },
     setDusk(dusk) { uniforms.uDusk.value = dusk; },
   };

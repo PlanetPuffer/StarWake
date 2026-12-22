@@ -370,3 +370,10 @@ the street pools are in `grounddetail.js`, the signs and windows in `buildings.j
   are those round downtown, the works and the spaceport.
 - Also lit, steady and only at dusk: tank tops and hangar ridges.
 - A searchlight stands on the control tower as well as on downtown roofs.
+- A car, hauler or shuttle's lamp faces are black but for their light, so nothing sums past the bloom threshold.
+- Downtown weighs 7 (not 3) in where craft fly: at 3 it read as empty from where the fight starts.
+- The pads' chase and the rail's guides take the palette's second accent, the cooler one; no craft takes the first.
+- Steam puffs grow from 18 to 80 with a sideways spread, from 0.3 opacity (not 4 to 30 from 0.35): small ones read
+  as a chain of beads. It is drawn under the glows.
+- At a corner one lamp stands, not two. On low quality the road's pools follow the lamps, every 80.
+

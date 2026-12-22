@@ -430,27 +430,32 @@ const LOOK = (eye, at) => `(() => {
 const CRAFT_CLOSE = (variant) => `(() => {
   const mesh = starwake.gfx.scene.getObjectByName('city traffic');
   if (!mesh) return 'no traffic';
-  const { aFrom, aTo, aMove } = mesh.geometry.attributes, t = mesh.material.userData.uniforms.uTime.value + 0.5;
+  const { aFrom, aTo, aMove } = mesh.geometry.attributes;
   const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   let best = null;
-  for (let i = 0; i < mesh.count; i++) {
-    if (aMove.getZ(i) !== ${variant}) continue;
-    const a = [aFrom.getX(i), aFrom.getY(i), aFrom.getZ(i)], b = [aTo.getX(i), aTo.getY(i), aTo.getZ(i)], d = b.map((v, k) => v - a[k]);
-    let p, span = Math.hypot(...d);
-    if (${variant} === 2) {
-      const u = Math.min(1, Math.max(0, ((t * aMove.getY(i) + aMove.getX(i)) % 1 - 0.15) / 0.85));
-      if (u < 0.1 || u > 0.9) continue;
-      const rise = smooth(0, 0.45, u), out = Math.max(0, (u - 0.3) / 0.7) ** 1.5;
-      p = [a[0] + d[0] * out, a[1] + d[1] * rise, a[2] + d[2] * out];
-    } else {
-      const s = (aMove.getX(i) + t * aMove.getY(i)) % span;
-      if (s < 30 || s > span - 30) continue;
-      p = a.map((v, k) => v + (d[k] * s) / span);
+  // A shuttle waits on its pad a while between ways, so the view is run on until one of the kind is out.
+  for (let tries = 0; tries < 60 && !best; tries++) {
+    if (tries) starwake.view.frame(1, 1, starwake.sim.player.flight.quaternion);
+    const t = mesh.material.userData.uniforms.uTime.value + 0.5;
+    for (let i = 0; i < mesh.count; i++) {
+      if (aMove.getZ(i) !== ${variant}) continue;
+      const a = [aFrom.getX(i), aFrom.getY(i), aFrom.getZ(i)], b = [aTo.getX(i), aTo.getY(i), aTo.getZ(i)], d = b.map((v, k) => v - a[k]);
+      let p, span = Math.hypot(...d);
+      if (${variant} === 2) {
+        const u = Math.min(1, Math.max(0, ((t * aMove.getY(i) + aMove.getX(i)) % 1 - 0.15) / 0.85));
+        if (u < 0.1 || u > 0.9) continue;
+        const rise = smooth(0, 0.45, u), out = Math.max(0, (u - 0.3) / 0.7) ** 1.5;
+        p = [a[0] + d[0] * out, a[1] + d[1] * rise, a[2] + d[2] * out];
+      } else {
+        const s = (aMove.getX(i) + t * aMove.getY(i)) % span;
+        if (s < 30 || s > span - 30) continue;
+        p = a.map((v, k) => v + (d[k] * s) / span);
+      }
+      const score = Math.hypot(p[0], p[2]);
+      if (!best || score < best.score) best = { p, score, yaw: Math.atan2(d[2], d[0]) };
     }
-    const score = Math.hypot(p[0], p[2]);
-    if (!best || score < best.score) best = { p, score, yaw: Math.atan2(d[2], d[0]) };
   }
-  if (!best) return 'no craft of ${variant} out now';
+  if (!best) return 'FAIL: no craft of ${variant} out';
   const [x, y, z] = best.p, c = Math.cos(best.yaw), s = Math.sin(best.yaw), k = ${variant} === 2 ? 2.2 : 1;
   const eye = { x: x + (c * 13 - s * 11) * k, y: y + 6 * k, z: z + (s * 13 + c * 11) * k }, at = { x, y, z };
   return ${LOOK('eye', 'at')};
@@ -1536,7 +1541,7 @@ export const SCENARIOS = {
       const plan = planCity(seed), at = (kind) => plan.centres.find((c) => c.kind === kind);
       const ground = (x, z, up) => `{ x: ${x}, y: starwake.sim.terrain.heightAt(${x}, ${z}) + ${up}, z: ${z} }`;
       const view = (shot, eye, aim) => [{ call: LOOK(eye, aim) }, { shot }];
-      const D = plan.downtown, road = Math.round(D.x / 160) * 160, port = at('spaceport'), works = at('industrial');
+      const D = plan.downtown, road = Math.round(D.x / 480) * 480, port = at('spaceport'), works = at('industrial');
       const street = [ground(road + 9, D.z + 330, 52), ground(road - 4, D.z - 100, 34)];
       return [
         ...launchRun(side, 9), ...invincible,
@@ -1553,7 +1558,7 @@ export const SCENARIOS = {
         { call: CRAFT_CLOSE(0) }, { shot: 'car' },
         { call: CRAFT_CLOSE(1) }, { shot: 'hauler' },
         { call: CRAFT_CLOSE(2) }, { shot: 'shuttle' },
-        ...[1, 2, 3, 4, 5, 6].flatMap((n) => view(`move-${n}`, ...street)),
+        ...[1, 2, 3, 4, 5, 6].flatMap((n) => view(`move-${n}`, ground(road + 75, D.z + 190, 70), ground(road, D.z + 100, 32))), // over a thoroughfare
       ];
     },
   },

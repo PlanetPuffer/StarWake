@@ -236,7 +236,8 @@ uniform vec3 uWindow;   // the light in a lit window
 uniform vec4 uLit;      // the share of windows lit, by neighbourhood
 uniform vec3 uGlass;    // the palette's glass
 uniform vec3 uSky;      // what a curtain wall mirrors at a glancing angle: the sky's horizon
-uniform vec3 uSignNext; // the light a cycling sign turns to
+uniform vec3 uSignNext; // the light a cycling sign turns to…
+uniform vec3 uSignElse; // …or, where it is that colour already, this one
 uniform float uTime;
 vec3 windowGlow = vec3(0.0);
 
@@ -277,7 +278,10 @@ vec3 windows(vec3 base, vec3 p, vec3 n) {
 // A sign's light now: steady, or turning slowly to another accent and back, or flickering as a tired tube does.
 vec3 signGlow() {
   if (vFacade.x != 0.0 || vFacade.w < 0.5) return vGlow;
-  if (vFacade.w < 1.5) return mix(vGlow, uSignNext, smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(uTime * 0.4 + vFacade.z * 6.2832)));
+  if (vFacade.w < 1.5) {
+    vec3 next = distance(vGlow, uSignNext) < 0.01 ? uSignElse : uSignNext;
+    return mix(vGlow, next, smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(uTime * 0.4 + vFacade.z * 6.2832)));
+  }
   return vGlow * (whash(vec3(floor(uTime * 9.0), floor(vFacade.z * 997.0), 1.0)) < 0.07 ? 0.35 : 1.0);
 }
 `;
@@ -296,6 +300,7 @@ export function setLook(uniforms, look) {
   uniforms.uGlass.value.set(look.glass);
   uniforms.uSky.value.set(look.sky.horizon).multiplyScalar(0.7);
   uniforms.uSignNext.value.set(look.accents[1]).multiplyScalar(SIGN_GLOW);
+  uniforms.uSignElse.value.set(look.accents[0]).multiplyScalar(SIGN_GLOW);
 }
 
 /**
@@ -304,7 +309,7 @@ export function setLook(uniforms, look) {
  */
 export function withWindows(material, look = LOOKS[3]) {
   const before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey();
-  const uniforms = { uWindow: { value: new THREE.Color() }, uLit: { value: new THREE.Vector4() }, uGlass: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSignNext: { value: new THREE.Color() }, uTime: { value: 0 } };
+  const uniforms = { uWindow: { value: new THREE.Color() }, uLit: { value: new THREE.Vector4() }, uGlass: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSignNext: { value: new THREE.Color() }, uSignElse: { value: new THREE.Color() }, uTime: { value: 0 } };
   setLook(uniforms, look);
   material.userData.windows = uniforms;
   material.customProgramCacheKey = () => `${beforeKey}\nwindows`;

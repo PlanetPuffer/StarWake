@@ -10,7 +10,7 @@ import { NECK } from '../gen/formations.js';
 export const CLEAR = Object.freeze({ solid: 15, dome: 20, target: 80, plume: 100, beam: 200 });
 export const COUNTS = Object.freeze({
   high: Object.freeze({ craft: 480, lights: 6000, stacks: 40, puffs: 16 }),
-  low: Object.freeze({ craft: 160, lights: 3000, stacks: 40, puffs: 6 }),
+  low: Object.freeze({ craft: 160, lights: 3000, puffs: 6 }),
 });
 export const KINDS = Object.freeze({ lamp: 0, air: 1, strobe: 2, pad: 3, rail: 4, work: 5 });
 
@@ -21,7 +21,8 @@ const STEP = 4;             // how finely a lane is tried against what it must k
 const SAFE = 0.2;           // …and how much further off than asked, for what falls between two tries
 const LEVELS = [28, 45], OVER_RAIL = [25, 42], ACROSS = 3;
 const SKY = [110, 160], DIAGONAL = [180, 220], DIAGONALS = 6;
-const WEIGHT = { downtown: 3, residential: 2, spaceport: 1, industrial: 0.5 };
+// Downtown is where the fight starts and the eye rests, so it takes more than the spec's 3.
+const WEIGHT = { downtown: 7, residential: 2, spaceport: 1, industrial: 0.5 };
 // Every third avenue is a thoroughfare and takes most of its traffic: spread alike over them all it reads as empty.
 const MAIN = 6, SIDE = 0.5;
 const SPEED = { avenue: [26, 46], sky: [55, 80] };
@@ -148,7 +149,7 @@ function busyness(plan) {
     const i = Math.floor(x / CITY_BLOCK), j = Math.floor(z / CITY_BLOCK), key = i * 4096 + j;
     if (!hoods.has(key)) hoods.set(key, hoodAt(plan, i, j, { chance: () => false }));
     const hood = hoods.get(key), built = hood === 'spaceport' ? 1 : 1 - smooth(1300, 2100, Math.max(Math.abs(x), Math.abs(z)));
-    return { hood, weight: WEIGHT[hood] * (0.15 + 0.85 * built) };
+    return { hood, weight: WEIGHT[hood] * (0.03 + 0.97 * built) };
   };
 }
 
@@ -283,6 +284,8 @@ function planLights(sim, plan, keeps, r) {
         const off = k * CITY_BLOCK + side;
         for (let n = Math.ceil(-LAMP.reach / LAMP.every); n * LAMP.every + LAMP.every / 2 <= LAMP.reach; n++) {
           const t = n * LAMP.every + LAMP.every / 2, x = alongX ? t : off, z = alongX ? off : t;
+          // At a corner the two avenues' lamps would stand side by side: only the one along z stays.
+          if (alongX && Math.abs(t - Math.round(t / CITY_BLOCK) * CITY_BLOCK) <= LAMP.every / 2) continue;
           if (plots.some(([px, pz, pr]) => flat(x, z, px, pz) < pr) || keeps.some(([kx, , kz]) => flat(x, z, kx, kz) < LAMP.keep)) continue;
           lamps[n & 1].push({ kind: KINDS.lamp, pos: [x, sim.terrain.heightAt(x, z) + LAMP.up, z], phase: 0 });
         }
