@@ -391,7 +391,7 @@ each to its facts, its length and no "he" or "she".
 **How often a rival is heard: in about 3 or 4 runs of 10** (28 of 80; from none in ten to seven), the bounty ace or a
 Reaver in about 3 of 10. Who flies against you is not changed here: that is rival flights' job.
 
-## Built: more lines (PR 7, branch `squad-lines`)
+## Built: more lines (PR #285, branch `squad-lines`)
 
 The squad's lines go from 258 to 534 (276 new), and rivals' last words from 7 to 19. Every new one is under "More lines
 (PR 7)" in `2026-12-21-radio-voices-lines.md`, by call and voice. No approved line is changed, and no rule of the
