@@ -21,19 +21,18 @@ test('a raid card names its capital ship in the boss\'s place', () => {
   assert.equal(cardLines({ ...card, capital: null }, 8).at(-1).text, `BOSS · CARRIER · ${scoreText(bossPay('carrier', 8))} CREDITS`);
 });
 
-test('the phase line and the readout: its complement aboard, out and in repair, its bays and its guns; crippled, only that', () => {
+test('the phase line and the readout: the one thing to break next and its fighters out; crippled, only that', () => {
   const sim = raidSector();
   watch(sim, CAPITAL_ARRIVAL + 1);
-  assert.equal(phaseLabel(sim), 'DOWN ITS GUNS AND EVERY BAY');
+  assert.equal(phaseLabel(sim), 'BREAK ITS THREE SECTIONS');
   const s = sim.raidStatus();
-  assert.equal(raidLine(sim), `MERIDIAN CARRIER · FIGHTERS ${s.aboard} ABOARD · ${s.out} OUT · BAYS ${s.bays[0]}/${s.bays[1]} · GUNS ${s.guns[0]}/${s.guns[1]}`);
+  assert.equal(raidLine(sim), `${s.job.name} · BREAK THE SHIELD · 0 OF 2 · ON ITS RING, ONE EACH SIDE · ${s.out} FIGHTERS OUT`);
   const f = fightersOf(sim, sim.capitals[0])[0];
   f.dmg.shield = 0;
   f.dmg.hull = f.dmg.hullMax * (RETREAT_AT - 0.1);
   watch(sim, 0.1);
   assert.deepEqual(dockingFighters(sim), [f], 'marked DOCKING');
   watch(sim, 45, (ev) => ev.type === 'fighterDocked');
-  assert.match(raidLine(sim), / · 1 IN REPAIR · /);
   sim.skipWave();
   assert.equal(raidLine(sim), 'MERIDIAN CARRIER CRIPPLED');
 });

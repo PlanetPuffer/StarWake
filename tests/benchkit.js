@@ -140,6 +140,34 @@ export function capitalRaid({ seed = 7, seconds = 25, holder = 'compact' } = {})
 }
 
 /**
+ * The bench pilot over a surface: toward the nearest thing alive at CITY_HEIGHT over the ground (down among the roofs,
+ * where the spheres are), firing.
+ */
+function surfacePilot(sim) {
+  const p = sim.player.flight.position;
+  let near = null, best = Infinity;
+  for (const e of sim.enemies) if (e.alive && p.distanceTo(e.flight.position) < best) { near = e; best = p.distanceTo(e.flight.position); }
+  const aim = near ? near.flight.position.clone().sub(p).normalize() : forwardOf(sim.player.flight.quaternion);
+  const up = sim.terrain.heightAt(p.x, p.z) + CITY_HEIGHT - p.y;
+  aim.y += Math.max(-0.5, Math.min(0.5, up / 100));
+  return { ...pilot(sim), aimDir: aim.normalize(), throttle: 0.5, fire: true, secondary: false };
+}
+
+const CITY_HEIGHT = 60;
+
+/** A city's surface in sector BENCH_SECTOR, `seconds` in: its buildings, rail, guards and fliers, the player among them (see surfacePilot). */
+export function citySurface({ seed = 8, seconds = 8 } = {}) {
+  const sim = createSim({ seed, environment: 'belt', surface: { biome: 'city' }, sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
+  sim.invincible = true;
+  sim.benchPilot = surfacePilot;
+  for (let i = 0; i < seconds / DT; i++) {
+    sim.step(DT, surfacePilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+
+/**
  * Two capitals fighting in a fleet battle's sector, as PR 2 of the fleet battles design can stage them (no fleets
  * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, the `near` side's capital (the
  * Compact's Meridian or the Hegemony's Bastion) broadside 250 ahead of the player (about 50 clear of its widest flank)
@@ -228,11 +256,24 @@ export const median = (xs) => {
 };
 
 /**
- * Each sim's median milliseconds a step, over `chunks` chunks of `steps` steps taken in turn (so a slow patch of the
- * machine falls on all of them alike).
+ * The steps each fight's spare is run before anything is timed (see benchInTurn): where the ratios stop moving. On a
+ * squadron wave, a rival flight and a capital raid they settle by 900, and are no different at 1,800 or 3,600.
  */
-export function benchInTurn(sims, chunks = 20, steps = 30) {
+export const WARM_STEPS = 900;
+
+/**
+ * `fights` (each `() => sim`) timed: `{ ms, sims }`, each fight's median milliseconds a step over `chunks` chunks of
+ * `steps` steps taken in turn (so a slow patch of the machine falls on all of them alike), and the sims timed.
+ *
+ * It times a running game. Code the JIT has not compiled yet costs two or three times its own, by how much turning on
+ * the machine's load more than on the code, so first a spare of each fight is built and run WARM_STEPS, in turn and
+ * untimed. A spare, so that the fight timed is as built (a capital breaking up has its blasts still to come).
+ */
+export function benchInTurn(fights, chunks = 20, steps = 30) {
+  const spares = fights.map((make) => make());
+  for (let n = 0; n < WARM_STEPS; n += steps) for (const sim of spares) timeSteps(sim, steps);
+  const sims = fights.map((make) => make());
   const times = sims.map(() => []);
   for (let c = 0; c < chunks; c++) sims.forEach((sim, i) => times[i].push(timeSteps(sim, steps) / steps));
-  return times.map(median);
+  return { ms: times.map(median), sims };
 }

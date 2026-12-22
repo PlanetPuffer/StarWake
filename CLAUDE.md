@@ -46,7 +46,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, ground-lit, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, ground-lit, citylook, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
@@ -58,7 +58,15 @@ when the way of working changes (edit it in a PR like any other file).
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
   see-through layer, or the bloom.**
-- `node tests/tools/siteclear.mjs [<src folder>]`: planet surfaces' sites, how far a tour of their targets is, the
+- `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n]
+  [--taken]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a change to a
+  capital's parts, guns or steps (see that file); pass another checkout's `src` to compare.
+- `node tests/tools/raidband.mjs ['<fire intervals>'] [--tests <folder>]`: the difficulty model's raid figures against
+  their bands in seconds, for tuning a capital's fire intervals (see that file); `tests/curve.test.js` stays the
+  authority.
+- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n]`: what your capital's turrets land in a squadron
+  sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
+- `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
@@ -67,6 +75,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/wingshare.mjs [<hands>] [--seeds n] [--sectors ...] [--sides ...] [--tier ...]`: how much of a
   squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
   nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
+- `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
+  and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
+  alone (a cheaper step, a refactor); see that file.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   band and perf limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its

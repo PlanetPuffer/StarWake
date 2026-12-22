@@ -36,7 +36,7 @@ export const YOURS_AHEAD = 450;
  * down and its terraces shade its bays, so none of them sees a ship waiting off a bay (see the camping test).
  */
 export const COVER_REACH = 250;
-export const COVER_EVERY = 1.5;
+export const COVER_EVERY = 0.9;
 export const COVER_DAMAGE = 6;
 export const COVER_CONE = (80 * Math.PI) / 180;
 export const COVER_IDLE = 0.25;

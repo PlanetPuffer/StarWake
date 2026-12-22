@@ -105,7 +105,7 @@ test('the penetration missile is a kinetic lock-on, and a flare count rounds to 
 });
 
 test('the bosses, their parts (not an Ironmaw\'s flying shock machines), a capital ship\'s parts, the ground targets and defenses, the hostile satellites and the silo are big; nothing else is', () => {
-  const big = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'prism', 'ironmaw', 'capacitor', 'gear', 'scrap', 'turret', 'hangar', 'vent', 'broadside', 'node', 'pylon', 'plate', 'gland', 'maelstrom', 'clamp', 'reflector', 'shard', 'generator', 'flak', 'hive', 'spitter', 'eggsac', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'truck', 'railcar', 'crawler', 'relay', 'tender', 'pdturret', 'terracegun', 'bay', 'engine', 'emitter'];
+  const big = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'prism', 'ironmaw', 'capacitor', 'gear', 'scrap', 'turret', 'hangar', 'vent', 'broadside', 'node', 'pylon', 'plate', 'gland', 'maelstrom', 'clamp', 'reflector', 'shard', 'generator', 'flak', 'hive', 'spitter', 'eggsac', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'truck', 'railcar', 'crawler', 'relay', 'tender', 'pdturret', 'terracegun', 'bay', 'engine', 'emitter', 'firenode', 'coolant'];
   for (const role of Object.keys(ROLE_STATS)) assert.equal(ROLE_STATS[role].big === true, big.includes(role), role);
   for (const kind of Object.keys(STRUCTURES)) assert.equal(STRUCTURES[kind].big === true, kind === 'silo', kind);
 });

@@ -24,11 +24,12 @@ export const ROLE_RADIUS = {
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
   carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.1, 6.9],
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
-  // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick, and
-  // the Bastion's terrace battery on a sponson roof 64 across. Its guns, and a ringfort's, a leviathan's, a maelstrom's and
+  // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
+  // the Bastion's terrace battery on a sponson roof 64 across, a fire-control node and a coolant line. Its guns are few
+  // and big (the capital raid design, §2). Its guns, and a ringfort's, a leviathan's, a maelstrom's and
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).
-  pdturret: [4.2, 4.8], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [11.3, 12.5],
+  pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
@@ -2556,7 +2557,7 @@ const DESIGNS = {
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],

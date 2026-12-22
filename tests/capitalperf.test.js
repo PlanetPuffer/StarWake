@@ -17,7 +17,7 @@ const ADDED_SHARE = 0.5;     // the capital's own cost in it: under half the bus
 const STACKED_MARGIN = 0.4;  // the busiest fight with a capital in it too (no sector stacks them): at most 40% over
 
 test(`a sector with the Meridian carrier, or the Bastion, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, the capital's own share under ${ADDED_SHARE * 100}% of it`, () => {
-  const [base, meridian, bastion, without] = benchInTurn([bossFight(BUSIEST_BOSS), capitalSector(), capitalSector({ design: 'bastion' }), capitalSector({ capital: false })]);
+  const { ms: [base, meridian, bastion, without] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => capitalSector(), () => capitalSector({ design: 'bastion' }), () => capitalSector({ capital: false })]);
   const ms = (x) => `${x.toFixed(3)} ms a step`;
   for (const [name, sector] of [['the Meridian', meridian], ['the Bastion', bastion]]) {
     assert.ok(sector <= base * (1 + CAPITAL_MARGIN), `${name}: ${ms(sector)} against ${ms(base)}`);
@@ -26,8 +26,7 @@ test(`a sector with the Meridian carrier, or the Bastion, steps within ${CAPITAL
 });
 
 test(`a capital raid, the Meridian's or the Bastion's, with every part and its fighters out, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  const raids = [capitalRaid(), capitalRaid({ holder: 'hegemony' })];
-  const [base, meridian, bastion] = benchInTurn([bossFight(BUSIEST_BOSS), ...raids]);
+  const { ms: [base, meridian, bastion], sims: [, ...raids] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => capitalRaid(), () => capitalRaid({ holder: 'hegemony' })]);
   for (const [name, raid] of [['the Meridian', meridian], ['the Bastion', bastion]]) assert.ok(raid <= base * (1 + CAPITAL_MARGIN), `${name}: ${raid.toFixed(3)} ms a step against ${base.toFixed(3)}`);
   for (const sim of raids) {
     const [cap] = sim.capitals, off = sim.player.flight.position.distanceTo(cap.flight.position) - cap.hull.reach;
@@ -36,13 +35,13 @@ test(`a capital raid, the Meridian's or the Bastion's, with every part and its f
 });
 
 test(`the Meridian, or the Bastion, added to the ${BUSIEST_BOSS}'s fight costs it under ${STACKED_MARGIN * 100}%`, () => {
-  const [alone, meridian, bastion] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { capital: 'meridian' }), bossFight(BUSIEST_BOSS, { capital: 'bastion' })]);
+  const { ms: [alone, meridian, bastion] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => bossFight(BUSIEST_BOSS, { capital: 'meridian' }), () => bossFight(BUSIEST_BOSS, { capital: 'bastion' })]);
   for (const [name, stacked] of [['the Meridian', meridian], ['the Bastion', bastion]]) assert.ok(stacked <= alone * (1 + STACKED_MARGIN), `${name}: ${stacked.toFixed(3)} ms a step against ${alone.toFixed(3)}`);
 });
 
 test(`a squadron sector with your capital, the Meridian or the Bastion, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight through its waves, and its boss's fight within ${STACKED_MARGIN * 100}% (a capital on top of it)`, () => {
-  const sims = [yourSquadron(), yourSquadron({ side: 'hegemony' }), yourSquadron({ boss: true }), yourSquadron({ side: 'hegemony', boss: true })];
-  const [base, ...times] = benchInTurn([bossFight(BUSIEST_BOSS), ...sims]);
+  const squadrons = [{}, { side: 'hegemony' }, { boss: true }, { side: 'hegemony', boss: true }].map((opts) => () => yourSquadron(opts));
+  const { ms: [base, ...times], sims: [, ...sims] } = benchInTurn([() => bossFight(BUSIEST_BOSS), ...squadrons]);
   const cases = [['the Meridian, its waves', CAPITAL_MARGIN], ['the Bastion, its waves', CAPITAL_MARGIN], ['the Meridian, its boss', STACKED_MARGIN], ['the Bastion, its boss', STACKED_MARGIN]];
   cases.forEach(([name, margin], i) => {
     assert.ok(sims[i].home?.cap.alive && sims[i].wing.some((w) => w.alive && w.carrier === sims[i].home.cap.id), `${name}: your capital and its wing there`);

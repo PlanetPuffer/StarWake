@@ -1,6 +1,6 @@
 // A surface's convoy on screen (the ground sites design, §3): its road drawn on the ground so you can see where the
 // column is going and cut it off (a dirt track with its ruts, a rail on its sleepers, or on the alien world a glowing
-// root-vein trail), its bridges (a deck on piers over a gap), and its shelter (a hangar with a dark door, or on living
+// root-vein trail), its bridges (a deck on piers over a gap; a city's viaduct is its own, see gen/city.js), and its shelter (a hangar with a dark door, or on living
 // ground a burrow). All built once, when the surface's view is made: two meshes, the road and what stands, nothing
 // done a frame. The vehicles themselves are ground targets, drawn as ships are.
 import * as THREE from 'three';
@@ -87,7 +87,7 @@ export function standingGeometry(plan, terrain, road, biome) {
   }
   // Each bridge: a run of points with a deck.
   const deck = biome === 'alien' ? DECK.alien : DECK.color;
-  for (let i = 0; i < points.length;) {
+  for (let i = plan.viaduct ? points.length : 0; i < points.length;) {
     if (points[i].y === undefined) { i++; continue; }
     let j = i;
     while (j + 1 < points.length && points[j + 1].y !== undefined) j++;
@@ -104,7 +104,7 @@ export function standingGeometry(plan, terrain, road, biome) {
     }
     i = j + 1;
   }
-  parts.push(...shelterParts(plan.shelter));
+  if (plan.shelter.kind !== 'station') parts.push(...shelterParts(plan.shelter)); // a city's station is one of its buildings
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();

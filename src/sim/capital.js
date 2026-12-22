@@ -12,7 +12,7 @@ import { CLUSTER_SLACK, clustersOf, nearHull, shipHit, toLocal } from './boss.js
 import { solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
 import { doorsHull } from './capitaldoors.js';
-import { CRIPPLED_ROLL, DRIFT_DRAG } from './capitalraid.js';
+import { CRIPPLED_ROLL, DRIFT_DRAG, SECTION_ROLL_RATE, SECTION_SLOW } from './capitalraid.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, bodyGap, holdClear } from './bodyclear.js';
 import { work } from './work.js';
 import { breakupDrift } from './capitalbreak.js';
@@ -83,6 +83,9 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     id, design: plan.design, side, colors: plan.colors, plan, hull, doors, radius: hull.reach, alive: true, capital: true,
     hullBar: null,
     drive: 1,        // the share of its engines standing, its speed and its turn (see capitalraid.js driveOf)
+    // With parts (see capitalraid.js settle): the sections shielded, silent and fallen, the one you are engaged with,
+    // and how far it has yet to roll for the sections that have fallen.
+    shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, roll: 0,
     crippled: false, // with its parts (see the world's armParts): crippled, it drifts and rolls, its guns silent
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
@@ -170,6 +173,7 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
     return;
   }
   const turn = CAPITAL_TURN * cap.drive * dt;
+  if (!cap.battle) pace *= Math.max(0, 1 - SECTION_SLOW * cap.fallen.size);
   const slow = near.length ? offBody(cap, near, _off) : 1;
   if (slow < 1) {
     _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, _off, upOf(f.quaternion, _n))); // its nose (-Z) off the body
@@ -184,6 +188,19 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
   f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive * pace * slow);
   f.position.addScaledVector(f.velocity, dt);
   holdClear(cap, _was, _wasTurn, before, near, turn); // may swing it either way as far as it may turn, to keep it moving
+  if (cap.roll > 0) rollOn(cap, dt, Math.min(before, CAPITAL_KEEP), near);
+}
+
+/**
+ * A section of `cap`'s has fallen: it rolls a step on toward a fresh side, waiting while the roll would swing its hull
+ * into a body's harm (nearer than `floor` to one of `near`).
+ */
+function rollOn(cap, dt, floor, near) {
+  const f = cap.flight, by = Math.min(cap.roll, SECTION_ROLL_RATE * dt);
+  _wasTurn.copy(f.quaternion);
+  f.quaternion.multiply(_home.setFromAxisAngle(NOSE, by));
+  if (near.length && bodyClearance(cap.hull, f.position, f.quaternion, near, floor) < floor) f.quaternion.copy(_wasTurn);
+  else cap.roll -= by;
 }
 
 /**

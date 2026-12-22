@@ -46,9 +46,7 @@ test('the raid opens as the sector does: the capital with its parts, its escort 
   const s = sim.raidStatus();
   assert.equal(s.out, escort.length);
   assert.ok(s.aboard > escort.length, `most of it aboard: ${s.aboard}`);
-  const bays = partsOf(cap, 'bay').length;
-  assert.deepEqual(s.bays, [bays, bays]);
-  assert.deepEqual(s.guns, [partsOf(cap, 'pdturret').length, partsOf(cap, 'pdturret').length]);
+  assert.equal(s.job.id, 'shield');
 });
 
 test("its capital and its fighters fly for the side holding the space: the Hegemony's sends its own capital, the Bastion", () => {

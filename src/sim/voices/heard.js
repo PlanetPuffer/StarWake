@@ -5,7 +5,7 @@
 import { hashSeed } from '../../core/rng.js';
 
 /** The most lines remembered. */
-export const HEARD_MAX = 400;
+export const HEARD_MAX = 800;
 const RUN_MARK = '|';
 const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const KEY = 4;

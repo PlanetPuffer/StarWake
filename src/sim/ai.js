@@ -23,6 +23,7 @@ import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, j
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
+import { open, silenced } from './capitalraid.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
@@ -224,14 +225,17 @@ export const ROLE_STATS = {
   gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   // A capital ship's parts (see capitalraid.js): a point-defence turret, the aimed gun on each of its small mounts; a
-  // hangar bay, which launches and takes back its fighters; an engine, its drive; and a shield emitter on a ring, which
-  // keeps the turrets and bays of its ring's section from harm while it stands. None is a guard: its host has no hull to
-  // armour outside a fleet battle. A turret picks its shots, one every 4.7 s: there are 36 (the bands put the interval
-  // there, with the complement, see tests/curve.test.js).
-  pdturret: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: 4.7, flight: FLIGHT_DEFAULTS },
-  // The Bastion's terrace battery, over each of its bays (see gen/capitalplan.js): a heavy turret, firing the
-  // Hegemony's explosive shells (see sides.js fireKind); destroyed, it jams its bay's door open (see capitaldoors.js).
-  terracegun: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: 1, flight: FLIGHT_DEFAULTS },
+  // hangar bay, which launches and takes back its fighters; an engine, its drive; a shield emitter on a ring, which
+  // keeps the turrets, bays and node of its ring's section from harm while it stands; a section's fire-control node,
+  // whose loss silences its turrets; and a Bastion's coolant line. None is a guard: its host has no hull to armour
+  // outside a fleet battle. How often a capital's guns fire is its plan's `fireEvery`, not set here. A turret's shell
+  // bursts within `burst` of you (see the world's collideBolts).
+  pdturret: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: Infinity, burst: 10, flight: FLIGHT_DEFAULTS },
+  // The Bastion's terrace battery, over each pair of its bays (see gen/capitalplan.js): a heavy turret, firing the
+  // Hegemony's explosive shells (see sides.js fireKind); destroyed, it jams their doors open (see capitaldoors.js).
+  terracegun: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  firenode: { class: 'structure', big: true, hull: 300, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   emitter: { class: 'structure', big: true, hull: 100, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -750,14 +754,17 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
 /** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
 function push(ship, o, out) {
   if (o.alive === false) return;
-  const pos = ship.flight.position, vel = ship.flight.velocity;
-  _b.copy(o.pos).sub(pos);
-  const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
-  _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
-  _b.copy(_a).sub(o.pos);
+  // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
+  // them clear of its path.
+  const pos = ship.flight.position, vel = ship.flight.velocity, at = o.pos;
+  const vx = vel.x, vy = vel.y, vz = vel.z;
+  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD)));
+  const ahead = t * LOOKAHEAD;
+  const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
   const clearance = o.radius + ship.radius + AVOID_MARGIN;
-  const d = _b.length();
+  const d = Math.sqrt(x * x + y * y + z * z);
   if (d >= clearance) return;
+  _b.set(x, y, z);
   if (d < 1e-6) upOf(ship.flight.quaternion, _b);
   else _b.divideScalar(d);
   out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
@@ -1364,17 +1371,22 @@ const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.side === s
  */
 export function shelterOf(ship, sim) {
   const f = ship.flight, { ward } = ROLE_STATS[ship.role];
-  let best = null, most = -1, nearest = Infinity;
-  for (const e of sim.enemies) {
-    if (!shelters(e, ship)) continue;
-    const d = e.flight.position.distanceTo(f.position);
-    if (d > ALLY_RANGE) continue;
-    let n = 0;
-    for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= ward.radius) n++;
-    if (n > most || (n === most && d < nearest)) { best = e; most = n; nearest = d; }
+  // Who it may shelter, gathered once, and each pair of them measured once: every warder asks this every step.
+  let n = 0;
+  for (const e of sim.enemies) if (shelters(e, ship)) { _allies[n] = e; _around[n++] = 0; }
+  for (let i = 0; i < n; i++) {
+    const at = _allies[i].flight.position;
+    for (let j = i + 1; j < n; j++) if (_allies[j].flight.position.distanceTo(at) <= ward.radius) { _around[i]++; _around[j]++; }
   }
+  let best = null, most = -1, nearest = Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = _allies[i].flight.position.distanceTo(f.position);
+    if (d <= ALLY_RANGE && (_around[i] > most || (_around[i] === most && d < nearest))) { best = _allies[i]; most = _around[i]; nearest = d; }
+  }
+  _allies.length = 0; // held no longer than the call
   return best;
 }
+const _allies = [], _around = [];
 
 /**
  * A warder (a shield drone, an Aegis) shelters its ally (see shelterOf), sitting `gap` beyond it on the far side from
@@ -1722,6 +1734,12 @@ function lance(ship, sim, dt, pattern) {
   const d = _rel.length();
   stepBeam(beam, spec, pattern, d < 1e-6 ? null : _rel.divideScalar(d), d, dt, (out) => randomUnit(sim.rng, out));
   return false;
+}
+
+/** A capital's gun: silent once it is crippled, its core lies exposed, or its section's node or its section is down. */
+function capitalGun(ship, sim, dt) {
+  const cap = ship.mount.host;
+  return cap.crippled || cap.core || silenced(ship) ? HOLD : turret(ship, sim, dt);
 }
 
 /**
@@ -2664,7 +2682,8 @@ function endRake(ai) {
 }
 
 /** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss split into shards (its shards are its bodies). */
-export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted;
+export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted
+  && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -2847,7 +2866,7 @@ function roleState(role, rng) {
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside,
-  pdturret: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent, as are a battle capital's once its core lies exposed
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

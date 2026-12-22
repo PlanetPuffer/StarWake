@@ -23,13 +23,11 @@ import { flownOf, remembered } from '../../src/sim/memory.js';
 import { pastFor } from '../../src/sim/warpast.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { shipStats, startingProgress } from '../../src/sim/progress.js';
-import { BANK, RIVAL_BANK } from '../../src/sim/radio.js';
-import { EXCHANGES } from '../../src/sim/voices/rivals.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../../src/sim/run.js';
 import { STANDING_RANKS } from '../../src/sim/sides.js';
 import { squadronFor } from '../../src/sim/squadron.js';
 import { createSim } from '../../src/sim/world.js';
-import { repeats } from '../radiokit.js';
+import { lineOf, repeats } from '../radiokit.js';
 import { DT, controls } from '../simkit.js';
 
 const args = process.argv.slice(2);
@@ -90,13 +88,6 @@ function fly(sim, back, last) {
   return lines;
 }
 
-/** The line a said text was: its words before a name was filled in. */
-const LINE = [
-  ...Object.entries({ ...BANK, ...RIVAL_BANK }).flatMap(([what, lines]) => lines.map((l) => ({ what, text: l.text }))),
-  ...EXCHANGES.flatMap((x) => x.turns.map((t) => ({ what: x.call, text: t.text }))),
-].map((l) => ({ ...l, is: new RegExp(`^${l.text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`, 'i') }));
-const written = (ev) => ({ ...ev, text: LINE.find((l) => l.what === ev.what && l.is.test(ev.text)).text });
-
 const rank = { points: STANDING_RANKS[SLOTS_RANK - 1] };
 let progress = { ...startingProgress(SEED), side, standing: { compact: rank, hegemony: rank } };
 const runs = [];
@@ -130,15 +121,16 @@ for (let r = 0; r < RUNS; r++) {
   }
   sim.player.alive = false;
   progress = endRun(run, sim, progress).progress;
-  runs.push(said.filter((l) => !l.echo).map((l) => ({ ...written(l), foe: l.foe === true, side: l.side })));
+  runs.push(said.filter((l) => !l.echo).map((l) => ({ ...l, ...lineOf(l), foe: l.foe === true, side: l.side })));
   const { war } = progress;
   for (const p of Object.values(war.campaign.rosters).flat()) {
     const lines = remembered({ ...p, deeds: p.deeds?.filter((d) => d.at === flownOf(war)) }, war);
     if (lines.length > 0) print(`  [${p.side === side ? 'yours' : 'rival'} ${p.callsign} remembers: ${lines.join('; ')}]`);
   }
 }
-const { said, inRun, overall, arrivals } = repeats(runs.map((lines) => lines.filter((l) => !l.foe)));
-console.log(`\n${RUNS} runs: your squad ${said} lines, ${inRun} before in their run, ${overall} before in the ${RUNS}, ${arrivals} arrivals as the last; ${progress.heard.length} characters saved`);
+const percent = (n, of) => `${of ? Math.round((100 * n) / of) : 0}%`;
+const { said, inRun, overall, arrivals, plain } = repeats(runs.map((lines) => lines.filter((l) => !l.foe)));
+console.log(`\n${RUNS} runs: your squad ${said} lines, ${inRun} before in their run, ${overall} before in the ${RUNS}, ${arrivals} arrivals as the last, ${percent(plain, said)} plain; ${progress.heard.length} characters saved`);
 const theirs = repeats(runs.map((lines) => lines.filter((l) => l.foe)));
 const heardIn = (of) => runs.filter((lines) => lines.some(of)).length;
-console.log(`the other side ${theirs.said} lines, ${theirs.inRun} before in their run, ${theirs.overall} before in the ${RUNS}; a rival heard in ${heardIn((l) => l.foe && l.side !== 'rogue')} runs, an ace or a Reaver in ${heardIn((l) => l.foe && l.side === 'rogue')}`);
+console.log(`${percent(plain + theirs.plain, said + theirs.said)} of all heard plain\nthe other side ${theirs.said} lines, ${theirs.inRun} before in their run, ${theirs.overall} before in the ${RUNS}, ${percent(theirs.plain, theirs.said)} plain; a rival heard in ${heardIn((l) => l.foe && l.side !== 'rogue')} runs, an ace or a Reaver in ${heardIn((l) => l.foe && l.side === 'rogue')}`);

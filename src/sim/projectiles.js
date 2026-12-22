@@ -9,6 +9,8 @@ export function createProjectiles(max = 400) {
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, owner: 'player', life: 0, radius: 0,
+    clearOf: null, // the capital hull its whole flight is known to miss (its own, fired clear of it): not tested again
+    burst: 0,     // a shell bursts this far short of a ship it would pass (0: it must strike); walls still stop its `radius`
     kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun) or barb (a barbshell's)
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
@@ -38,7 +40,7 @@ export function createProjectiles(max = 400) {
   const api = {
     max,
     activeCount: 0,
-    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0 }) {
+    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, burst = 0, clearOf = null }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -50,6 +52,8 @@ export function createProjectiles(max = 400) {
       s.owner = owner;
       s.life = life;
       s.radius = radius;
+      s.burst = burst;
+      s.clearOf = clearOf;
       s.kind = kind;
       s.pierce = pierce;
       s.damageKind = damageKind;

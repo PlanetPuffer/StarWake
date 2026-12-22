@@ -57,6 +57,20 @@ test('a chunk is built for anything drawn short of the fog, wherever the camera 
   world.dispose();
 });
 
+test("a city's view draws the sim's own rail", () => {
+  const vertices = (sim) => {
+    const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene()), camera = new THREE.PerspectiveCamera();
+    camera.position.copy(sim.player.flight.position);
+    for (let f = 0; f < 200; f++) world.update(f / 60, camera, 'high');
+    let n = 0;
+    root.traverse((o) => { if (o.isMesh && o.geometry.attributes.facade) n += o.geometry.attributes.position.count; });
+    return n;
+  };
+  const sim = createSim({ seed: 3, surface: { biome: 'city' }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } }), whole = vertices(sim);
+  assert.ok(sim.rails.pieces.length > 0);
+  assert.ok(vertices({ ...sim, rails: { ...sim.rails, pieces: [] } }) < whole, 'the view planned a rail of its own');
+});
+
 test('each frame hands the ground and the sea the time and the quality', () => {
   const sim = surfaceSim('ocean');
   const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();

@@ -34,7 +34,7 @@ import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
 import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from '../src/sim/run.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
-import { BATTERY, BAY, CAPITALS, EMITTER, TURRETS } from '../src/sim/capitalraid.js';
+import { BATTERY, BAY, CAPITALS, COOLANT, EMITTER, NODE, TURRET } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { bloomIn, raiderSide } from '../src/sim/territory.js';
 import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
@@ -1103,43 +1103,58 @@ export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
   return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: SEEDS, gunLoss: 0 };
 }
 
+/** The orders a raid's three sections may be taken in. */
+const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+
 /**
- * A capital's parts as the work to cripple it, at hull multiplier 1, against `kind`: every terrace battery (a
- * Bastion's: each is the way to its bay, whose door it jams open), then the cheapest of its other turrets up to its
- * plan's `cripple`, every bay and every ring emitter (each bay sits in a section its ring shields), averaged over
- * `looks` looks; and `standing`, by turret role, how many stand on average while you break them: its batteries from all
- * to none, its others from all to all but those the cripple count takes.
+ * A capital's parts as the work to cripple it, at hull multiplier 1, against `kind` (the capital raid design, §2): each
+ * section's ring emitters, batteries or coolant lines, its fire control, and one bay of each pair that burns together,
+ * averaged over `looks` looks; and `standing`, by gun role, how many fire on average while you break them, the sections
+ * taken one at a time in any order: a section's batteries fire until they are broken, its turrets until its fire control
+ * is, the time each takes as its work.
  */
 export function capitalParts(design, { kind = STOCK.kind, looks = 6 } = {}) {
   const plan = CAPITAL_PLANS[design];
   let work = 0;
   const standing = {};
   for (let look = 1; look <= looks; look++) {
-    const parts = bossParts(plan, look), each = (match) => parts.filter((p) => match(p.role)).map((p) => soak(p.role, 1, kind));
-    const sum = (list) => list.reduce((a, b) => a + b, 0);
-    const batteries = each((r) => r === BATTERY), others = each((r) => TURRETS.has(r) && r !== BATTERY).sort((a, b) => a - b);
-    const rest = plan.cripple - batteries.length;
-    work += sum(batteries) + sum(others.slice(0, rest)) + sum(each((r) => r === BAY || r === EMITTER));
-    for (const role of TURRETS) {
-      const n = parts.filter((p) => p.role === role).length;
-      standing[role] = (standing[role] ?? 0) + (role === BATTERY ? n / 2 : n - rest / 2) / looks;
+    const parts = bossParts(plan, look), twins = new Set();
+    const sections = plan.sections.map((_, s) => {
+      const of = (...roles) => parts.filter((p) => roles.includes(p.role) && (p.mount.section ?? p.mount.shields) === s);
+      const sum = (list) => list.reduce((a, p) => a + soak(p.role, 1, kind), 0);
+      const bays = of(BAY).filter((p) => !twins.has(p.mount.twin) && twins.add(p.mount.twin));
+      return {
+        open: sum(of(EMITTER, BATTERY, COOLANT)), control: sum(of(NODE)), gut: sum(bays),
+        guns: { [TURRET]: of(TURRET).length, [BATTERY]: of(BATTERY).length },
+      };
+    });
+    const all = sections.reduce((n, x) => n + x.open + x.control + x.gut, 0);
+    work += all / looks;
+    for (const order of ORDERS) {
+      let done = 0;
+      for (const s of order) {
+        const x = sections[s];
+        const share = { [BATTERY]: (done + x.open) / all, [TURRET]: (done + x.open + x.control) / all };
+        for (const [role, n] of Object.entries(x.guns)) if (n) standing[role] = (standing[role] ?? 0) + (n * share[role]) / ORDERS.length / looks;
+        done += x.open + x.control + x.gut;
+      }
     }
   }
-  return { work: work / looks, standing };
+  return { work, standing };
 }
 
 /**
  * What a capital raid in sector `s` costs `player`, in a rival's space held by `holder`: cost over its fighters
  * (raidWaves) with its parts as the boss's work (capitalParts), and to its attrition the turrets' fire while you break
  * the parts (the time that work takes, alongside the fighters' own), TURRETS_ON_YOU of those standing on average, each
- * role a bolt each fire interval, typed by its side, at the sector's damage multiplier.
+ * role a bolt each fire interval, typed by its side, at the sector's damage multiplier. `fireEvery` tries other intervals than its plan's (see tests/tools/raidband.mjs).
  */
-export function raidCost(s, player, holder) {
+export function raidCost(s, player, holder, { fireEvery = CAPITAL_PLANS[CAPITALS[holder]].fireEvery } = {}) {
   const parts = capitalParts(CAPITALS[holder], { kind: player.kind });
   const c = cost(s, player, { waves: raidWaves(s, holder, { kind: player.kind }), boss: parts.work });
   let fire = 0, felt = 0;
   for (const [role, n] of Object.entries(parts.standing)) {
-    const dps = TURRETS_ON_YOU * n * at(BOLT, ROLE_STATS[role].fireInterval, 'bolt') * difficulty(s).damage;
+    const dps = TURRETS_ON_YOU * n * at(BOLT, fireEvery[role], 'bolt') * difficulty(s).damage;
     fire += dps;
     felt += dps / player.against(threatKind(role, holder));
   }
