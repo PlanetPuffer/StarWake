@@ -208,7 +208,7 @@ export const ROLE_STATS = {
   // role `into`) onto its hull, up to `most`, and while they stand its hull takes `cover` less a plate. Its one stolen
   // turret tracks its quarry wherever it flies (see reaverGuns). It never flees.
   reaver: {
-    class: 'armoured', hull: 110, shield: 20, fireInterval: 0.4,
+    class: 'armoured', hull: 130, shield: 20, fireInterval: 0.4,
     strip: Object.freeze({ range: 900, reach: 10, time: 3, left: 0.5 }),
     plating: Object.freeze({ into: 'scrap', most: 4, cover: 0.1 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 65, minSpeed: 0, accel: 35, pitchRate: 1.1, yawRate: 1.0, rollRate: 1.4, alignRate: 1.8 }, // it can hang still over a wreck it strips

@@ -9,7 +9,7 @@ import { createHulk, wreckClass } from '../src/sim/wreck.js';
 import { ESCORT_REACH, QUARRY_ROLES, QUARRY_YOU, REAVER_RANGE, REAVER_SIDE, ROLE_STATS } from '../src/sim/ai.js';
 import { OWN_SIDE, ROGUE_BOUNTY, ROGUE_RINGS, fireKind, ownSide } from '../src/sim/sides.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { SIDE_ROLES, planRole, planSideShip } from '../src/gen/sidekits.js';
+import { SCRAP_PLATE, SIDE_ROLES, planRole, planSideShip } from '../src/gen/sidekits.js';
 import { createRng } from '../src/core/rng.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { bountyFor } from '../src/sim/twists.js';
@@ -40,14 +40,15 @@ function steps(sim, seconds, at = new Vector3(), each = () => {}) {
   return events;
 }
 
-test("the Reaver's numbers: an armoured frigate, 110 hull and 20 shield, 400 points, its turret's reach and its station", () => {
-  assert.deepEqual([STATS.class, STATS.hull, STATS.shield, STATS.fireInterval], ['armoured', 110, 20, 0.4]);
+test("the Reaver's numbers: an armoured frigate, 130 hull and 20 shield, 400 points, its turret's reach and its station", () => {
+  assert.deepEqual([STATS.class, STATS.hull, STATS.shield, STATS.fireInterval], ['armoured', 130, 20, 0.4]);
   assert.equal(POINTS.reaver, 400);
   assert.deepEqual(STATS.strip, { range: 900, reach: 10, time: 3, left: 0.5 });
   assert.deepEqual(STATS.plating, { into: 'scrap', most: 4, cover: 0.1 });
   assert.ok(Object.isFrozen(STATS.strip) && Object.isFrozen(STATS.plating));
   assert.deepEqual([REAVER_RANGE, REAVER_SIDE], [450, 260]);
-  assert.deepEqual(ROLE_RADIUS.reaver, [5, 5.8]);
+  assert.deepEqual(ROLE_RADIUS.reaver, [7.5, 8.7]);
+  assert.ok(ROLE_RADIUS.reaver[0] >= 1.25 * ROLE_RADIUS.gunboat[1], 'a frigate among the raiders: the smallest well over the largest gunboat');
   assert.equal(wreckClass({ role: 'reaver', plan: { role: 'reaver' } }, true), 'big', 'a frigate: it leaves a wreck of its own');
   assert.ok(QUARRY_ROLES.includes('reaver'), 'it goes for the nearest hostile ship, any side');
   assert.equal(typeColor('reaver'), TYPE_COLORS.red, 'it shoots bolts');
@@ -69,7 +70,8 @@ test('its hit boxes do not make it a boss: it breaks no rock it meets, and is pu
 test('its scrap plate: an armoured part of 50 hull and no shield, 50 points', () => {
   assert.deepEqual([ROLE_STATS.scrap.class, ROLE_STATS.scrap.hull, ROLE_STATS.scrap.shield, ROLE_STATS.scrap.fireInterval], ['armoured', 50, 0, Infinity]);
   assert.equal(POINTS.scrap, 50);
-  assert.deepEqual(ROLE_RADIUS.scrap, [1.4, 1.7]);
+  assert.deepEqual(ROLE_RADIUS.scrap, [2.2, 2.5]);
+  for (const r of ROLE_RADIUS.reaver) assert.ok(r * SCRAP_PLATE > ROLE_RADIUS.scrap[0] - 0.05 && r * SCRAP_PLATE < ROLE_RADIUS.scrap[1] + 0.05, 'its range the shares of a Reaver\'s');
 });
 
 test('its bounty: three rings, more than an elite rogue and as many as the ace; 160 credits, between an elite and the ace', () => {
@@ -132,6 +134,7 @@ test('its plate slots: two mirrored pairs on its flanks, each facing out of it, 
       assert.ok(a.kind === 'scrap' && b.kind === 'scrap', at);
       assert.ok(Math.abs(a.pos[0] + b.pos[0]) < 1e-9 && a.pos[0] > 0 && a.pos[1] === b.pos[1] && a.pos[2] === b.pos[2], `${at}: pair ${k / 2} mirrored`);
       assert.deepEqual([a.normal, b.normal], [[1, 0, 0], [-1, 0, 0]], at);
+      assert.deepEqual([a.size, b.size], [SCRAP_PLATE, SCRAP_PLATE], `${at}: its plates its own size's share`);
     }
   }
   const plate = planShip(createRng(1), 'scrap');
@@ -211,7 +214,10 @@ test('it strips every wreck in range up to its four plates, and no more; the pla
   assert.equal(platesOf(r).length, STATS.plating.most);
   assert.equal(wrecks.filter((w) => w.stripped).length, STATS.plating.most, 'the fifth left whole');
   assert.equal(r.ai.wreck, null, 'full: it strips no more');
-  platesOf(r).forEach((p, i) => assert.deepEqual(p.mount.offset.toArray(), r.plan.slots[i].pos, `plate ${i} in slot ${i}`));
+  platesOf(r).forEach((p, i) => {
+    assert.deepEqual(p.mount.offset.toArray(), r.plan.slots[i].pos, `plate ${i} in slot ${i}`);
+    assert.ok(Math.abs(p.radius - SCRAP_PLATE * r.radius) < 1e-9, `plate ${i} the Reaver's share: ${p.radius.toFixed(2)} on ${r.radius.toFixed(2)}`);
+  });
 });
 
 test("it leaves alone the Bloom's wrecks (flesh), stripped ones and ones out of its range", () => {
@@ -437,7 +443,7 @@ test("a rival in reach draws them and its turret too, unprovoked; one of the rog
   friend.stun = 100;
   steps(sim, 3);
   assert.ok(escorts.every((e) => e.ai.guard === r && e.flight.position.distanceTo(r.flight.position) < 80), 'a rogue is no foe');
-  const rival = sim.spawnEnemy('dart', r.flight.position.clone().add(new Vector3(0, 0, -(ESCORT_REACH - 30))), undefined, 9, { side: 'hegemony' });
+  const rival = sim.spawnEnemy('gunboat', r.flight.position.clone().add(new Vector3(0, 0, -(ESCORT_REACH - 30))), undefined, 9, { side: 'hegemony' }); // a mark wide enough that their spread does not decide it
   rival.stun = 100; // it sits there, never firing back: nobody hurts the Reaver
   rival.dmg.hull = rival.dmg.hullMax = 1e6;
   let turret = 0, theirs = 0;
@@ -549,7 +555,7 @@ test('the Encounters tab: the Reaver among the Ships, beside the Aegis, its plat
   assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships')?.ids.slice(-3), ['aegis', 'reaver', 'tether']);
   assert.ok(isEncounter('reaver') && !isEncounter('scrap'));
   const f = encounterFacts('reaver');
-  assert.deepEqual([f.name, f.section, f.hull, f.shield, f.points, f.color], ['Reaver', 'Ships', 110, 20, 400, TYPE_COLORS.red]);
+  assert.deepEqual([f.name, f.section, f.hull, f.shield, f.points, f.color], ['Reaver', 'Ships', 130, 20, 400, TYPE_COLORS.red]);
   assert.equal(f.found.from, REAVER_FROM);
   assert.ok(f.found.places.some((p) => /raid/i.test(p)));
   assert.deepEqual(f.parts.map((p) => p.role), ['scrap']);

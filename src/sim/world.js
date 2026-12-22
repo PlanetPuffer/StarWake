@@ -7182,14 +7182,15 @@ export function createSim({
 
   /**
    * A plate bolted onto `ship` (see stepStrips): a part of its plating's role, in the first of its plan's slots with no
-   * plate standing, its look drawn from the ship's by how many it has bolted on, so the sim's own stream shifts not.
+   * plate standing, at the slot's share of the ship's radius (its `size`), its look drawn from the ship's by how many it
+   * has bolted on, so the sim's own stream shifts not.
    */
   function plate(ship) {
     const { into } = ROLE_STATS[ship.role].plating;
     ship.bolted++;
     const taken = new Set((ship.parts ?? []).filter((p) => p.alive && p.role === into).map((p) => p.slot));
-    const slot = ship.plan.slots.findIndex((_, i) => !taken.has(i));
-    const part = addPart(ship, planShip(createRng(ship.look).fork(`plate ${ship.bolted}`), into), ship.plan.slots[slot]);
+    const slot = ship.plan.slots.findIndex((_, i) => !taken.has(i)), mount = ship.plan.slots[slot];
+    const part = addPart(ship, planShip(createRng(ship.look).fork(`plate ${ship.bolted}`), into, ship.radius * mount.size), mount);
     part.slot = slot;
   }
 

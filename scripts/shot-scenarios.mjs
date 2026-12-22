@@ -26,6 +26,10 @@ const launchRun = (side, sector) => [
   { click: '#screen' },
   { click: SIDE_CHOICE(side) },
   { wait: 400 },
+  ...launchFromDock(sector),
+];
+/** The launch itself, from the dock (see launchRun). */
+const launchFromDock = (sector) => [
   { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'launched'; })()` },
   ...(sector > 1 ? [{ call: `starwake.jumpToSector(${sector}) || 'FAIL: jumpToSector refused'` }] : []),
   { settle: 1 },
@@ -228,6 +232,51 @@ const LOOK = (eye, at) => `(() => {
   return 'looking from ' + [e.x, e.y, e.z].map(Math.round) + ' at ' + [c.x, c.y, c.z].map(Math.round);
 })()`;
 
+const ROW_FOV = 18;
+/**
+ * A gunboat, a missile frigate, a Reaver and your own ship in an arc about the camera, `far` from it and each turned
+ * alike to it, nose three quarters on, the star behind the camera and the HUD hidden: their sizes side by side, through
+ * a long lens (ROW_FOV), which draws the ends of the row no wider than its middle. With
+ * `plates`, the Reaver first strips that many wrecks beside it.
+ */
+const SIZE_ROW = (far, plates = 0) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, you = sim.player, V = cam.position.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  sw.advance(1 / 60);
+  const mid = you.flight.position.clone(), away = mid.clone().add(new V(0, 0, 1200));
+  const hold = (ship, at) => { ship.flight.position.copy(at); ship.flight.velocity.set(0, 0, 0); };
+  const reaver = sim.spawnEnemy('reaver', mid, undefined, 3);
+  if (!reaver) return 'FAIL: no Reaver';
+  for (let n = 0; n < ${plates}; n++) {
+    sim.addWreck(reaver.flight.position.clone().add(new V(0, 0, -30)), 6, n % 2 ? 'hegemony' : 'compact');
+    for (let s = 0; s < 8; s++) { hold(you, away); sw.advance(1); }
+  }
+  const plated = (reaver.parts ?? []).filter((p) => p.alive).length;
+  if (plated !== ${plates}) return 'FAIL: ' + plated + ' plates';
+  for (const h of sim.wreckHulks) h.life = 0;
+  const row = [sim.spawnEnemy('gunboat', mid.clone().add(new V(0, 60, 0)), undefined, 3, { side: 'hegemony' }), sim.spawnEnemy('frigate', mid.clone().add(new V(0, -60, 0)), undefined, 3, { side: 'compact' }), reaver, you];
+  const star = sim.plan.star.pos, eye = mid.clone(), up = new V(0, 1, 0), look = eye.clone().sub(new V(...star)).setY(0).normalize();
+  for (const e of sim.enemies) if (!row.includes(e) && !e.mount) e.alive = false; // a wave that came meanwhile
+  for (let k = 0; k < 6; k++) {
+    row.forEach((ship, i) => {
+      const bearing = ((row.length - 1) / 2 - i) * 0.12;
+      hold(ship, look.clone().applyAxisAngle(up, bearing).multiplyScalar(${far}).add(eye));
+      ship.flight.quaternion.setFromAxisAngle(up, Math.atan2(-look.x, -look.z) + bearing - (2 * Math.PI) / 3);
+    });
+    sw.advance(1 / 60);
+    sim.projectiles.forEachActive((b) => sim.projectiles.kill(b)); // their bolts would cross each other's hulls
+  }
+  cam.position.copy(eye).add(new V(0, ${far} * 0.25, 0));
+  cam.up.set(0, 1, 0);
+  cam.lookAt(eye.clone().addScaledVector(look, ${far}));
+  cam.fov = ${ROW_FOV};
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  document.getElementById('hud').style.visibility = 'hidden';
+  return row.map((s) => (s === you ? 'you' : s.role) + ' ' + s.radius.toFixed(1)).join(', ') + ', from ' + ${far};
+})()`;
+
 /** The middle of site `pick` (a page expression over `sites`) and how far its parts spread, or null. */
 const SITE_VIEW = (pick, far, up) => {
   const site = `(() => {
@@ -414,6 +463,19 @@ export const SCENARIOS = {
   flight: {
     describe: 'a run started, invincible, in space',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { settle: 2 }, { shot: 'flight' }],
+  },
+  reaver: {
+    describe: "a Reaver beside a gunboat, a frigate and your ship at one distance, bare and with four plates, and its Encounters preview",
+    steps: ({ side, sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { call: `(() => { starwake.progress.defeated.reaver = 1; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
+      { click: '.enc-page-tab[data-page="rogue"]' }, { click: '.enc-tile[data-id="reaver"]' },
+      { wait: 6000 }, { shot: 'preview' },
+      ...launchFromDock(sector), ...invincible,
+      { call: SIZE_ROW(150) }, { shot: 'row' },
+      { call: SIZE_ROW(150, 4) }, { shot: 'row-plated' },
+    ],
   },
   needle: {
     describe: 'the Needle gun firing at three darts ahead, then a flak shell bursting among them (level 5 each)',

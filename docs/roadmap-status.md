@@ -258,7 +258,7 @@ the smallest required target); are fewer wings on escorts and intercepts fine (2
   most**, small ones on Sonnet, and say before starting a full one.
 - **Suggested order for the next builds** (the coordinating session's, not yet confirmed by the owner; all are
   approved work):
-  1. The warp gate opening inside a downed capital (`docs/backlog.md`, "From the owner's play, 2026-12-10"; small).
+  1. The warp gate opening inside a downed capital (built, #244).
   2. The ground radar and the other ground guards scaled up (below; small, on Opus as it touches the sim).
   3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
   4. The main batteries firing the broadsides (below; full).
@@ -266,9 +266,8 @@ the smallest required target); are fewer wings on escorts and intercepts fine (2
   6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5. Waits for the boss presence spec (below), which
      sets the order.
   7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
-  The other backlog bug of 2026-12-10, the Reaver's size, is small and fits between the larger builds (the Bloom
-  pilot's empty Encounters pilots, the capital previews and the carrier and dreadnought called capital ships are
-  fixed by the encounters-fixes PR).
+  The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
+  Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
 - **Watch:**
   - *The war's pace.* With a rival shot down worth 6 (`MOVES.rivalDowned`), weak play loses 19 wars of 30 where the
     test needs more than 15; it was 28. Rival flights PRs 2 and 3 must re-measure it.
