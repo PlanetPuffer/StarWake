@@ -257,7 +257,6 @@ export function createShowView({ compile = () => {}, ...options }) {
     if (capital) {
       pair.held.copy(capital.flight.position);
       dist = fitPoints(stage.outline, capital.flight.quaternion, from, aspect, pair.held);
-      pair.framed = true; // it is all a capital show frames, and it never dies, so nothing is eased from
     } else dist = fitDistance(pair.radius, aspect);
     const settle = 1 - Math.exp(-FOLLOW * dt);
     if (!ready) {

@@ -22,30 +22,58 @@ export function fitDistance(radius, aspect) {
 }
 
 const _point = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3();
+const _seen = []; // fitPoints': each point's place across, up and toward the camera (kept, so a frame allocates nothing)
+const PASSES = 4; // enough for centreOn to settle
+
+/**
+ * The least `east + west` of the points in _seen along `axis` (0 across, 1 up) at `slope`, and the middle between them:
+ * a camera `d` off looking at the middle holds them all within `slope` when `width` is no more than `2 * slope * d`.
+ */
+function sides(axis, slope, out) {
+  let east = -Infinity, west = -Infinity;
+  for (let i = 0; i < _seen.length; i += 3) {
+    const v = _seen[i + axis], z = _seen[i + 2];
+    if (v + slope * z > east) { east = v + slope * z; out.zEast = z; }
+    if (slope * z - v > west) { west = slope * z - v; out.zWest = z; }
+  }
+  out.width = east + west;
+  out.middle = (east - west) / 2;
+  return out;
+}
+
+const _sides = { width: 0, middle: 0, zEast: 0, zWest: 0 };
+
+/**
+ * Where across `axis` a camera `d` off looks so the points in _seen stand evenly either side of the view's middle:
+ * from `slope` (the view's own), narrows to the slope they just fill (the view's own on the axis that set `d`).
+ */
+function centreOn(axis, slope, d) {
+  let s = slope;
+  for (let i = 0; i < PASSES; i++) {
+    const { width, zEast, zWest } = sides(axis, s, _sides);
+    s = (width - s * (zEast + zWest)) / (2 * d - zEast - zWest);
+  }
+  return sides(axis, s, _sides).middle;
+}
 
 /**
  * How a camera looking back along the unit `from` (never straight down) holds every one of `points` (in a ship's frame,
- * the ship turned `turn` at `centre`) whole on a canvas of `aspect` at FOV, as near as it can: moves `centre` across
- * the view to the point to look at, and returns how far off along `from` to sit. Unlike a sphere round it (see
- * fitDistance), a long ship fills the view from any side.
+ * the ship turned `turn` at `centre`) whole on a canvas of `aspect` at FOV, as near as it can and in the middle: moves
+ * `centre` across the view to the point to look at, and returns how far off along `from` to sit. Unlike a sphere round
+ * it (see fitDistance), a long ship fills the view from any side.
  */
 export function fitPoints(points, turn, from, aspect, centre) {
   const tall = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * MARGIN, wide = tall * aspect;
   _right.set(from.z, 0, -from.x).normalize();
   _up.crossVectors(from, _right);
-  // Each side of the view, with the camera `d` off, is a plane: a point is inside it while its place across, plus the
-  // slope times how far it stands toward the camera, is under the slope times `d`.
-  let east = -Infinity, west = -Infinity, north = -Infinity, south = -Infinity;
+  _seen.length = 0;
   for (const p of points) {
     _point.copy(p).applyQuaternion(turn);
-    const x = _point.dot(_right), y = _point.dot(_up), z = _point.dot(from);
-    east = Math.max(east, x + wide * z);
-    west = Math.max(west, wide * z - x);
-    north = Math.max(north, y + tall * z);
-    south = Math.max(south, tall * z - y);
+    _seen.push(_point.dot(_right), _point.dot(_up), _point.dot(from));
   }
-  centre.addScaledVector(_right, (east - west) / 2).addScaledVector(_up, (north - south) / 2);
-  return Math.max((east + west) / (2 * wide), (north + south) / (2 * tall));
+  const d = Math.max(sides(0, wide, _sides).width / (2 * wide), sides(1, tall, _sides).width / (2 * tall));
+  centre.addScaledVector(_right, centreOn(0, wide, d)).addScaledVector(_up, centreOn(1, tall, d));
+  return d;
 }
 
 /**

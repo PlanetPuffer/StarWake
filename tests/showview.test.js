@@ -254,7 +254,7 @@ function capitalOnScreen(view) {
   return box;
 }
 
-test('a capital ship show, settled, holds the whole ship in the middle of the preview, filling most of its height', () => {
+test('a capital ship show, settled, holds the whole ship in the middle of the preview, filling most of it', () => {
   for (const id of ['meridian', 'bastion']) {
     for (const [width, height] of STAGES) {
       const view = createShowView(options(id));
@@ -264,7 +264,7 @@ test('a capital ship show, settled, holds the whole ship in the middle of the pr
         const box = capitalOnScreen(view), where = `${id} at ${width}x${height}, ${(frame * DT).toFixed(1)} s`;
         const mid = box.getCenter(new THREE.Vector2()), size = box.getSize(new THREE.Vector2()).multiplyScalar(0.5);
         assert.ok(box.min.x >= -1 && box.min.y >= -1 && box.max.x <= 1 && box.max.y <= 1, `${where}: not whole`);
-        assert.ok(Math.abs(mid.x) < 0.1 && Math.abs(mid.y) < 0.1, `${where}: off centre by ${mid.x.toFixed(2)}, ${mid.y.toFixed(2)}`);
+        assert.ok(Math.abs(mid.x) < 0.03 && Math.abs(mid.y) < 0.03, `${where}: off centre by ${mid.x.toFixed(2)}, ${mid.y.toFixed(2)}`);
         const fill = Math.max(size.x * width, size.y * height) / Math.min(width, height);
         assert.ok(fill > 0.6, `${where}: fills only ${fill.toFixed(2)} of the preview's shorter dimension`);
       }
