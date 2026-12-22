@@ -13,6 +13,7 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { POINTS } from '../src/sim/world.js';
+import { paidParts } from '../src/sim/capitalraid.js';
 import { MOVES, NO_TALLY, tallySector } from '../src/sim/campaign.js';
 import { advanceRun, createRun, endRun, masteryGained } from '../src/sim/run.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
@@ -53,7 +54,7 @@ test(`a battle pays ${BATTLE_PAY} times the top of the sector's boss-pay band; t
 test("the rival capital's parts share the battle's pay less the win's: all of them, half of it", () => {
   const sim = battle(0);
   const { theirs } = capitalsOf(sim);
-  const parts = theirs.parts.reduce((n, p) => n + POINTS[p.role], 0) * theirs.payScale;
+  const parts = paidParts(theirs).reduce((n, p) => n + POINTS[p.role], 0) * theirs.payScale;
   assert.ok(Math.abs(parts - 10 * battlePay(8) * (1 - BOSS_CLEAR_SHARE)) < 1e-6, `${parts}`);
 });
 
@@ -61,7 +62,7 @@ test("the rival capital's parts share the battle's pay less the win's: all of th
 const WHOLE = Math.round(10 * battlePay(8) * BOSS_CLEAR_SHARE) + Math.round(10 * battlePay(8) * (1 - BOSS_CLEAR_SHARE));
 /** What `cap`'s parts paid, to you and your fleet, over the events `seen`. */
 const partsPaid = (seen, cap) => {
-  const roles = new Set(cap.parts.map((p) => p.role));
+  const roles = new Set(paidParts(cap).map((p) => p.role)); // its small guns pay their points on top (see paidParts)
   return seen.filter((e) => e.type === 'kill' && roles.has(e.role)).reduce((n, e) => n + e.points, 0);
 };
 
@@ -96,7 +97,7 @@ test('won, finished by your capital\'s guns: the win without the finishing bonus
 test("won, the battle pays its whole however many parts were broken: the win pays what the parts left unpaid as it broke up", () => {
   for (const broken of [0, 4]) {
     const sim = battle(), { theirs } = capitalsOf(sim), seen = [];
-    for (const part of theirs.parts.filter((p) => p.alive && !p.hidden).slice(0, broken)) seen.push(...breakPart(sim, part));
+    for (const part of theirs.parts.filter((p) => p.alive && !p.hidden && p.role !== 'pdturret').slice(0, broken)) seen.push(...breakPart(sim, part));
     seen.push(...end(sim, theirs));
     const clear = seen.find((e) => e.type === 'sectorClear'), paid = partsPaid(seen, theirs);
     assert.equal(clear?.battle, 'won');

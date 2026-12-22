@@ -793,7 +793,7 @@ export function phaseLabel(sim, status) {
       return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
-    case 'raid': return 'DOWN ITS GUNS AND EVERY BAY';
+    case 'raid': return 'BREAK ITS THREE SECTIONS';
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
       return ((status === undefined ? sim.battleStatus?.() : status)?.theirs.core ?? null) === null ? 'BREAK ITS DEFENCES' : 'FINISH ITS CORE';
@@ -831,17 +831,22 @@ export function phaseLabel(sim, status) {
   }
 }
 
+/** What each step of a section asks, as the raid says it. */
+const STEP_ASKS = Object.freeze({
+  shield: 'BREAK THE SHIELD', batteries: 'SILENCE THE BATTERIES', coolant: 'CUT THE COOLANT', control: 'KNOCK OUT FIRE CONTROL', bay: 'WRECK ITS BAY',
+});
+
 /**
- * A capital raid's line (see the sim's raidStatus), or null with none: its ship and its complement, aboard, out and in
- * repair, its bays and guns standing; once crippled, only that.
+ * A capital raid's line (see the sim's raidStatus), or null with none: the section, the one thing to break there next and
+ * how much of it is done, where it is, and its fighters out; once crippled, only that.
  */
 export function raidLine(sim) {
   const s = sim.raidStatus?.();
   if (!s) return null;
-  const name = CAPITAL_NAMES[s.design];
-  if (s.crippled) return `${name} CRIPPLED`;
-  const repair = s.repair > 0 ? ` · ${s.repair} IN REPAIR` : '';
-  return `${name} · FIGHTERS ${s.aboard} ABOARD · ${s.out} OUT${repair} · BAYS ${s.bays[0]}/${s.bays[1]} · GUNS ${s.guns[0]}/${s.guns[1]}`;
+  if (s.crippled || !s.job) return `${CAPITAL_NAMES[s.design]} CRIPPLED`;
+  const { name, id, down, total, where } = s.job;
+  const out = s.out > 0 ? ` · ${s.out} ${s.out === 1 ? 'FIGHTER' : 'FIGHTERS'} OUT` : '';
+  return `${name} · ${STEP_ASKS[id]} · ${down} OF ${total} · ${where}${out}`;
 }
 
 /**
