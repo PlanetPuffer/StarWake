@@ -101,8 +101,9 @@ import {
   OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, YOUR_FIRE, battleDesign, gunScale, perkHull,
 } from './battle.js';
 import {
-  FLEET_OUT, FLEET_OUT_MOST, HEAVY, TURNING_POINT, createTask, createWar, fleetGroups, groupGap, nextGroup, onDuty, postOf, stepTasks, wasHit,
+  FLEET_OUT, FLEET_OUT_MOST, HEAVY, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
 } from './fleetjobs.js';
+import { LOOK_EVERY, THINK_EVERY, TURNING_POINT, broke, createCommander, order, viewOf, watch } from './commander.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
   freighterControls, planCall, planDistress, rescueFor,
@@ -137,7 +138,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -4281,6 +4282,7 @@ export function createSim({
     for (const door of part.mount.doors ?? []) jamDoor(cap, door);
     const fleet = fleetOf(cap);
     if (part.role === BAY && fleet) bayLost(fleet, part);
+    if (by === 'player' && fleet?.commander) broke(fleet.commander, sim.time);
     if (part.burnt) return; // a twin's: the part it burnt with does the rest
     if (part.mount.twin !== null) {
       for (const p of cap.parts) {
@@ -5489,13 +5491,14 @@ export function createSim({
   /**
    * A fleet (see capitalraid.js): capital `cap`'s fighters, at most `most` of them out at once (with the field's room,
    * see fieldMax), each fitted by `fit` as it comes out (a battle's, see fitFor). A capital raid has one, which calls
-   * its own out (see stepScramble), a fleet battle one a side: `hangar`, the groups aboard yet to leave, `leaving`, the
-   * one leaving a bay now, and `gap`, the seconds till the next may (see stepLaunches). Its repaired fighters are
-   * `stowed`, those lost with a bay `lost`, those docked so far `docked`, and those flying `out` (as of its step).
+   * its own out (see stepScramble), a fleet battle one a side: `hangar`, its reserve, the groups aboard yet to leave,
+   * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), and its `commander`,
+   * who picks it. Its fighters under repair are `stowed` (a raid's stay so till called), those lost with a bay `lost`,
+   * those docked so far `docked`, and those flying `out` (as of its step).
    */
-  function createFleet(cap, groups, { most = Infinity, fit = null } = {}) {
+  function createFleet(cap, groups, { most = Infinity, fit = null, commander = null } = {}) {
     const fleet = {
-      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, out: 0,
+      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, out: 0,
       bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part })),
     };
     fleets.push(fleet);
@@ -5698,7 +5701,8 @@ export function createSim({
    * A fleet battle opens (see battle.js): your side's capital (see battleDesign, in its paint) jumps in broadside
    * BATTLE_BESIDE behind where you came in, the rival's BATTLE_APART beyond it, flank to flank, each with a full hull
    * bar, its parts (a battle's, see armParts) and its fleet: its escort jumping in beside it toward the foe, the rest
-   * aboard for its bays, in groups that each have a job (see fleetjobs.js: yours with your rank's extra swarms).
+   * aboard for its bays, in groups that each have a job (see fleetjobs.js: yours with your rank's extra swarms), its
+   * commander's to send.
    * Your squadron warps in where you came in (see squadronArrival: every mate with the run, no anonymous wingmen), and
    * you open aboard your capital (see stepOpening). Null unless both capitals have room.
    */
@@ -5717,10 +5721,11 @@ export function createSim({
       for (const { role } of g.ships) if (!looks.has(role)) looks.set(role, battleRng.int(0, 0xffffffff));
       return { ...g, ships: g.ships.map((s) => ({ ...s, look: looks.get(s.role) })) };
     });
-    battle = { ships: new Map(), over: null, scatter: [], turned: false, reserves: false, ours: null, theirs: null, war: null };
-    battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks) });
-    battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null) });
+    battle = { ships: new Map(), over: null, scatter: [], look: 0, ours: null, theirs: null, war: null };
+    battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks), commander: createCommander(ours.side) });
+    battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null), commander: createCommander(theirs.side) });
     battle.war = createWar(battle.ours, battle.theirs);
+    lookAcross();
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);
     squadronArrival(MAX_WING, false); // where you came in, before you are aboard
@@ -5941,7 +5946,7 @@ export function createSim({
       if (!e) return;
       e.carrier = cap.id;
       e.elite = false;
-      fleet.fit(e, { role, kind: 'escort', lead: i === 0, elite: false, look: e.look });
+      fleet.fit(e, { role, kind: 'escort', job: 'escort', lead: i === 0, elite: false, look: e.look });
       warpIn(e);
     });
   }
@@ -5949,8 +5954,8 @@ export function createSim({
   /**
    * The battle a step on, once its fleets have: each capital's guns follow the tug of war (see battle.js gunScale); a
    * capital broken up takes its parts with it, unscored; the first bar down to TURNING_POINT is the battle's turning
-   * point, when each side may send its last groups and more at once; every fleet ship's task is stepped (see
-   * fleetjobs.js stepTasks); the battle ends as the rival's capital breaks up (won) or your
+   * point, when each side may have more out at once; every fleet ship's task is stepped (see
+   * fleetjobs.js stepTasks), and each side's commander looks across every LOOK_EVERY; the battle ends as the rival's capital breaks up (won) or your
    * capital's bar is down (lost), and the beaten fleet's ships warp out in turn.
    */
   function stepBattle() {
@@ -5968,12 +5973,10 @@ export function createSim({
         emit({ type: 'despawn', id: p.id });
       }
     }
-    if (!battle.turned && [a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) {
-      battle.turned = true;
-      battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
-    }
+    if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
     muster();
     stepTasks(battle.war, sim.time, player, openPart);
+    if (sim.time >= battle.look) lookAcross();
     if (!battle.over && b.finishedBy) endBattle('won', b);
     else if (!battle.over && a.hullBar.hp <= 0) endBattle('lost', a);
     for (let i = battle.scatter.length - 1; i >= 0; i--) {
@@ -5985,6 +5988,13 @@ export function createSim({
       emit({ type: 'fleetOut', id: e.id, pos: e.flight.position.clone() });
       emit({ type: 'despawn', id: e.id });
     }
+  }
+
+  /** Each side's commander looks across at the other (see commander.js); you aboard for the opening have not landed. */
+  function lookAcross() {
+    const { ours, theirs } = battle, you = sim.opening ? null : player;
+    battle.look = sim.time + LOOK_EVERY;
+    for (const [mine, foe] of [[ours, theirs], [theirs, ours]]) watch(mine.commander, viewOf(mine, foe, sim.time, you, mine.commander.seen.at(-1)));
   }
 
   /** The ship of id `id` that flies free in a battle (a fleet's, a named pilot, a mate), or null: never you, nor a capital's gun. */
@@ -6048,7 +6058,7 @@ export function createSim({
       return {
         design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? c.core.left : null,
         breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
-        aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + fleet.stowed.length + leaving(fleet),
+        aboard: fleet.hangar.reduce((n, g) => n + g.ships.length, 0) + fleet.stowed.length + leaving(fleet),
       };
     };
     return { ours: of(battle.ours), theirs: of(battle.theirs), over: battle.over };
@@ -6080,7 +6090,11 @@ export function createSim({
         if (fleet === raid && e.role === 'minelayer') haunt(fleet, e);
       }
       if (fleet === raid) stepScramble(fleet, dt);
-      else stepLaunches(fleet, dt);
+      else {
+        for (const s of fleet.stowed) if (s.repair === 0) rejoin(fleet.hangar, s);
+        fleet.stowed = fleet.stowed.filter((s) => s.repair > 0);
+        stepLaunches(fleet, dt);
+      }
     }
   }
 
@@ -6141,13 +6155,13 @@ export function createSim({
   }
 
   /**
-   * A battle's `fleet` sends its groups out (see fleetjobs.js), one at a time from one bay, its ships LAUNCH_RIPPLE
-   * apart: the next group due once the `gap` since the last is up (longer the fewer of its bays stand: see groupGap)
-   * and there is room for all of it (see `most` and fieldMax), its bay the next standing in turn. The repaired ships
-   * ready in that bay leave with it while there is room; with no group due they leave as one of their own. A bay
+   * A battle's `fleet` sends its groups out, one at a time from one bay, its ships LAUNCH_RIPPLE apart: once the `gap`
+   * since the last is up (longer the fewer of its bays stand: see groupGap) its commander says which goes, if any fits
+   * the room there is (see commander.js order; `most` and fieldMax), its bay the next standing in turn. A bay
    * behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out once it has swung open all
-   * the way, and holds it open while the group goes. The first of either fleet's last twelve to leave emits `reservesOut { id }`
-   * (its capital's), once a battle.
+   * the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, hunts }` (one of its
+   * last twelve; sent after you) as a group is sent, and before the first of its last twelve `reservesOut { id }` (its
+   * capital's).
    */
   function stepLaunches(fleet, dt) {
     const l = fleet.leaving;
@@ -6165,20 +6179,25 @@ export function createSim({
     fleet.gap = 0;
     const standing = fleet.bays.filter((b) => b.part.alive), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
     if (standing.length === 0 || room <= 0) return;
-    const at = nextGroup(fleet.hangar, battle.turned), ready = (b) => fleet.stowed.filter((s) => s.bay === b && s.repair === 0);
-    if (at >= 0 && fleet.hangar[at].count > room) return; // it waits for room for all of it
-    const turn = standing.findIndex((b) => fleet.bays.indexOf(b) > (fleet.last ?? -1)), inTurn = [...standing.slice(Math.max(turn, 0)), ...standing.slice(0, Math.max(turn, 0))];
-    const bay = at >= 0 ? inTurn[0] : inTurn.find((b) => ready(b).length > 0);
-    if (!bay) return;
-    if (at >= 0 && fleet.hangar[at].last && !battle.reserves) {
-      battle.reserves = true;
-      emit({ type: 'reservesOut', id: fleet.cap.id });
+    const out = { all: fleet.out, heavy: 0 }, { commander, cap } = fleet;
+    for (const e of sim.enemies) {
+      if (!e.alive || e.carrier !== cap.id) continue;
+      out[e.berth.job] = (out[e.berth.job] ?? 0) + 1;
+      if (e.bomber) out.heavy++;
     }
-    const group = at >= 0 ? fleet.hangar.splice(at, 1)[0].ships : [], back = ready(bay).slice(0, room - group.length);
-    fleet.stowed = fleet.stowed.filter((s) => !back.includes(s));
+    const spent = commander.spent, sent = order(commander, sim.time, fleet.hangar, out, room);
+    if (!sent) {
+      fleet.gap = THINK_EVERY;
+      return;
+    }
+    const { group, along, hunts } = sent, gone = [group, ...along], ships = gone.flatMap((g) => g.ships);
+    if (commander.spent && !spent) emit({ type: 'reservesOut', id: cap.id });
+    emit({ type: 'groupAway', capital: cap.id, job: group.job, count: ships.length, last: group.last, hunts });
+    fleet.hangar = fleet.hangar.filter((g) => !gone.includes(g));
+    const bay = standing.find((b) => fleet.bays.indexOf(b) > (fleet.last ?? -1)) ?? standing[0];
     fleet.last = fleet.bays.indexOf(bay);
-    openDoor(fleet.cap, bay.part.mount.bay);
-    fleet.leaving = { bay, ships: [...group, ...back], t: 0 };
+    openDoor(cap, bay.part.mount.bay);
+    fleet.leaving = { bay, ships: hunts ? ships.map((s) => (s.kind === 'hunt' ? { ...s, kind: 'chase' } : s)) : ships, t: 0 };
     fleet.gap = groupGap(standing.length, fleet.bays.length);
     emit({ type: 'scramble', id: bay.part.id, pos: bay.part.flight.position.clone() });
   }
@@ -6206,8 +6225,9 @@ export function createSim({
   }
 
   /**
-   * Bay part `part` of `fleet`'s is down: the fighters aboard it (repairing, ready or launching) go down with it, and
-   * any making for it turn for the nearest bay standing, or, with none, back to the fight.
+   * Bay part `part` of `fleet`'s is down: the fighters aboard it (repairing, ready or launching, and in a battle half
+   * its share of the reserve: see fleetjobs.js loseShare) go down with it, and any making for it turn for the nearest
+   * bay standing, or, with none, back to the fight.
    */
   function bayLost(fleet, part) {
     const b = fleet.bays.find((x) => x.part === part);
@@ -6224,6 +6244,7 @@ export function createSim({
       }
       fleet.calls = fleet.calls.filter((c) => c.bay !== b);
     }
+    else aboard += loseShare(fleet.hangar, fleet.bays.filter((x) => x === b || x.part.alive).length);
     fleet.lost += aboard;
     for (const e of sim.enemies) {
       if (e.dock?.bay !== b) continue;

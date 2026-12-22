@@ -156,31 +156,33 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
 
 /**
  * A battle flown to the first bar down (or LONGEST): `{ length (seconds from the capitals' arrival), margin (your bar less the
- * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, launches }`, the last three by side
- * (`ours`, `theirs`): the most and mean ships out in each half minute, the fleet ships lost in each minute, and `each` handed
- * the sim every step.
+ * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, sent, bare }`, the last four by side
+ * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
+ * count, last, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  */
 export function flyBattle({ hands = 'unaided', seed = 1, each = null, ...options } = {}) {
   const sim = battleFor({ hands, seed, ...options });
   const fly = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s);
-  const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() };
+  const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0;
   for (let i = 0; i < LONGEST / DT; i++) {
     sim.step(DT, fly(sim));
     if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
     if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) [caps, from] = [capitalsOf(sim), sim.time];
     const events = sim.drainEvents();
+    const t = caps ? sim.time - from : 0, home = caps ?? (sim.capitals.length === 2 ? capitalsOf(sim) : null);
+    for (const { type, capital, ...g } of events) if (type === 'groupAway') sent[capital === home.ours.id ? 'ours' : 'theirs'].push({ t, ...g });
     if (!caps) continue;
-    const t = sim.time - from;
     each?.(sim, t, events);
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
       for (const e of flying) launched[who].add(e.id);
+      if (!flying.some((e) => e.bomber)) bare[who] += 30 * DT;
       (out[who][Math.floor(t / 30)] ??= []).push(flying.length);
     }
     for (const ev of events) if (ev.type === 'explode') for (const who of ['ours', 'theirs']) if (launched[who].delete(ev.id)) wrecks[who][Math.floor(t / 60)] = (wrecks[who][Math.floor(t / 60)] ?? 0) + 1;
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const { ours, theirs } = caps;
-  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, out, wrecks };
+  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, out, wrecks, sent, bare };
 }

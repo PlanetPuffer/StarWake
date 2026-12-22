@@ -1,6 +1,6 @@
 // A battle fleet's ships and what each is for (see docs/superpowers/specs/2026-12-21-fleet-war-design.md §3 to §5, and
 // its "Built": build 2). A capital carries sixty, in groups that each have a job; its bays send them out one group at a
-// time in its side's fixed order, the last twelve once a hull bar has passed half. A ship with a goal holds it until something
+// time as its commander chooses (see commander.js), the last twelve when it spends them. A ship with a goal holds it until something
 // near shoots it, turns on that for a while, then takes its goal up again. What each group is and when it may leave, what
 // each ship goes for (stepTasks) and where it waits; the world launches them, flies them and does the damage (see
 // world.js stepLaunches and hurt). Pure: it reads the ships it is handed and writes only their tasks, quarries and posts.
@@ -28,26 +28,13 @@ export const JOBS = Object.freeze({
 /** The kinds that go for a capital's parts, and break them (see world.js hurt): they carry its missiles and heavy guns. */
 export const HEAVY = Object.freeze(new Set(['bomb', 'break', 'raid']));
 
-/**
- * The order each side's groups leave in, until a commander chooses (the design, §6): the Compact answers, its swarms and
- * interceptors first; the Hegemony hits first, its breakers and bombing runs. The same groups for both, and evenly
- * matched so (see tests/battlemodel.test.js): in one order for both the Compact won by about a seventh of a bar either
- * way round, since a Meridian's rings shield its guns while a Bastion's terraces stand open.
- */
-export const FLEET_ORDER = Object.freeze({
-  compact: Object.freeze([
-    'swarm', 'interceptors', 'bombing', 'guards', 'interceptors', 'navy', 'swarm', 'interceptors', 'breakers', 'swarm', 'raiders',
-    'bombing', 'breakers', 'swarm', 'guards', 'navy',
-  ]),
-  hegemony: Object.freeze([
-    'breakers', 'bombing', 'swarm', 'bombing', 'navy', 'breakers', 'interceptors', 'swarm', 'interceptors', 'guards', 'raiders',
-    'swarm', 'navy', 'interceptors', 'swarm', 'guards',
-  ]),
-});
-/** …and the last twelve, an elite leading each group, held until a hull bar has passed half: then they leave next. */
+/** The jobs that go for a capital's parts, a run of any of them a bomber out (see commander.js order), the likeliest first. */
+export const ATTACKS = Object.freeze(['bombing', 'breakers', 'raiders']);
+
+/** How many groups of each job a capital carries, its commander's to send (see commander.js)… */
+export const FLEET = Object.freeze({ interceptors: 3, swarm: 4, bombing: 2, breakers: 2, raiders: 1, guards: 2, navy: 2 });
+/** …and the last twelve, an elite leading each group, held until it spends them. */
 export const FLEET_LAST = Object.freeze(['bombing', 'breakers', 'raiders', 'interceptors']);
-/** The turning point: the first hull bar down to this share. */
-export const TURNING_POINT = 0.5;
 
 /** A group leaves this long after the one before at the quickest… */
 export const GROUP_EVERY = 14;
@@ -70,21 +57,59 @@ export const GUARD_POST = 350;
 /** The swarms hold the middle, between the two capitals: they take whoever is this near it. */
 export const MIDDLE_REACH = 650;
 
-/** The groups a capital of `side` carries, in the order they leave: each `{ job, ships, count, last }`; `extra` more swarms after the first (a General's: see the rank perks' `extraSquads`). */
+/** The groups a capital of `side` carries: each `{ job, ships, last }`, a ship its `role`, `kind`, `job` and place in it; `extra` more swarms (a General's: see the rank perks' `extraSquads`). */
 export function fleetGroups(side, extra = 0) {
-  const group = (job, last = false) => {
-    const flown = JOBS[job].map((s, i) => ({ ...s, role: s.role === 'navy' ? NAVY[side] ?? NAVY.compact : s.role, lead: i === 0, elite: last && i === 0, flank: (i >> 1) % 2 ? -1 : 1 }));
-    return { job, ships: flown, count: flown.length, last };
-  };
-  const own = FLEET_ORDER[side] ?? FLEET_ORDER.compact, first = own.indexOf('swarm') + 1;
-  const order = [...own.slice(0, first), ...Array(extra).fill('swarm'), ...own.slice(first)];
-  return [...order.map((job) => group(job)), ...FLEET_LAST.map((job) => group(job, true))];
+  const group = (job, last = false) => ({
+    job, last,
+    ships: JOBS[job].map((s, i) => ({ ...s, job, role: s.role === 'navy' ? NAVY[side] ?? NAVY.compact : s.role, lead: i === 0, elite: last && i === 0, flank: (i >> 1) % 2 ? -1 : 1 })),
+  });
+  return [
+    ...Object.entries(FLEET).flatMap(([job, n]) => Array.from({ length: n + (job === 'swarm' ? extra : 0) }, () => group(job))),
+    ...FLEET_LAST.map((job) => group(job, true)),
+  ];
 }
 
-/** The next of `groups` (those still aboard, in order) to leave, or -1: the last twelve go first once `turned`, and never before. */
-export function nextGroup(groups, turned) {
-  const last = groups.findIndex((g) => g.last);
-  return turned && last >= 0 ? last : groups.length > 0 && !groups[0].last ? 0 : -1;
+/** Whether group `g` can go: an attack only with a ship to make it (not its darts alone). */
+const manned = (g) => !ATTACKS.includes(g.job) || g.ships.some((s) => HEAVY.has(s.kind));
+
+/** The group of `groups` that goes when job `job` is sent, or null with none: one of the last twelve first once they are `spent`, never before; else the fullest. */
+export function groupFor(groups, job, spent) {
+  let best = null;
+  for (const g of groups) {
+    if (g.job !== job || !manned(g)) continue;
+    if (g.last) {
+      if (spent) return g;
+    } else if (!best || g.ships.length > best.ships.length) best = g;
+  }
+  return best;
+}
+
+/** Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you an interceptor again): in the first group short of one of its kind, else the first of a new one; the escort's together. */
+export function rejoin(groups, ship) {
+  if (ship.kind === 'chase') ship.kind = 'hunt';
+  const seats = (list) => list.reduce((n, s) => n + (s.kind === ship.kind), 0), full = JOBS[ship.job] ? seats(JOBS[ship.job]) : Infinity;
+  const g = groups.find((x) => x.job === ship.job && !x.last && seats(x.ships) < full);
+  if (g) g.ships.push(ship);
+  else groups.push({ job: ship.job, last: false, ships: [ship] });
+}
+
+/**
+ * One of a capital's `bays` standing is lost with half its share of the reserve `groups`: one ship at a time from the job
+ * with most aboard, the last twelve spared. Returns how many.
+ */
+export function loseShare(groups, bays) {
+  const lost = Math.round(groups.reduce((n, g) => n + g.ships.length, 0) / bays / 2);
+  let n = 0;
+  for (; n < lost; n++) {
+    const aboard = {};
+    for (const g of groups) if (!g.last) aboard[g.job] = (aboard[g.job] ?? 0) + g.ships.length;
+    const job = Object.keys(aboard).reduce((a, b) => (a === null || aboard[b] > aboard[a] ? b : a), null);
+    if (job === null) break;
+    const at = groups.findLastIndex((g) => g.job === job && !g.last);
+    groups[at].ships.pop();
+    if (groups[at].ships.length === 0) groups.splice(at, 1);
+  }
+  return n;
 }
 
 /** How long after a group the next may leave, with `standing` of the `bays` it came with: the fewer, the slower. */
@@ -93,7 +118,7 @@ export const groupGap = (standing, bays) => (standing > 0 ? GROUP_EVERY * Math.s
 /** What a fleet ship is about: its `kind`, the capital it flies from (`home`) and the other (`foe`), and its goal's state (see stepTasks). */
 export const createTask = (kind, home, foe) => ({
   kind, home, foe,
-  mark: null,       // what it holds: a part for the heavy kinds, a heavy ship for a hunter
+  mark: null,       // what it holds: a part for the heavy kinds, a heavy ship for a hunter (one sent after you holds you)
   on: null,         // who it has turned on…
   until: -Infinity, // …and until when
   deaf: -Infinity,  // it is turned by nobody before this
@@ -176,7 +201,7 @@ function nearestOf(ship, list, match) {
 /**
  * Every fleet ship's task a step on, before it thinks: `now` the sim's time, `you` the player and `open` the world's word
  * on a part. A ship on a goal (a heavy one's part, a hunter's bomber, breaker or raider) holds it (its `ai.quarry`, which
- * ai.js leaves to its task) until it is gone; hit from within TURN_REACH it turns on who hit it for TURN_TIME, or until
+ * ai.js leaves to its task) until it is gone; a hunter sent after you (`chase`) holds you while you can be fought; hit from within TURN_REACH it turns on who hit it for TURN_TIME, or until
  * they are down, docked or away; then it goes back, deaf for DEAF_TIME. The rest fight whoever is near what they keep: a
  * swarm the middle, the guards their capital, a run's darts the ship they fly with. With nobody there each waits at its
  * post (see postOf).
@@ -200,7 +225,7 @@ function goal(e, war, fleet, now, you, open) {
     t.on = null;
     t.deaf = now + DEAF_TIME;
   }
-  const held = HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'hunt' ? heavy(e, t, fleet, now) : null;
+  const held = HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
   if (held && hit && now >= t.deaf && fair(hit) && near(e, hit)) {
     t.on = hit;
     t.until = now + TURN_TIME;

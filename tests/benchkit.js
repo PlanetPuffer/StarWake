@@ -5,7 +5,8 @@
 // A test file that times steps with it is named `<name>perf.test.js`: `npm test` runs those after the rest, one file at
 // a time, so no other test file loads the machine while they time (load skews the ratios, not only the times).
 import assert from 'node:assert/strict';
-import { FLEET_OUT_MOST, TURNING_POINT } from '../src/sim/fleetjobs.js';
+import { FLEET_OUT_MOST } from '../src/sim/fleetjobs.js';
+import { TURNING_POINT } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { alarmed } from './capitalkit.js';
 import { Vector3 } from 'three';
