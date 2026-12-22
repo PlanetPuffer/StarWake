@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
-import { BUSIEST_BOSS, benchInTurn, bossFight } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, bossFight } from './benchkit.js';
 import { flightOf } from './flightkit.js';
 import { squadronSim } from './handskit.js';
 import { pilot } from './bosskit.js';
@@ -35,8 +35,9 @@ function flightOfFive() {
 }
 
 test(`a flight of five over a squadron wave with four wingmen steps within ${FLIGHT_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight`, (t) => {
-  const { ms: [base, flight], sims: [, sim] } = benchInTurn([() => bossFight(BUSIEST_BOSS), flightOfFive]);
+  const { ms: [base, flight] } = benchHeld([() => bossFight(BUSIEST_BOSS), flightOfFive], ({ ms: [base, flight], sims: [, sim] }) => {
+    assert.ok(sim.flightShips.every((e) => e.alive), 'the flight flew through the timing');
+    assert.ok(flight <= base * FLIGHT_SHARE, `${flight.toFixed(3)} ms a step against ${base.toFixed(3)}`);
+  });
   t.diagnostic(`${flight.toFixed(3)} ms a step against ${base.toFixed(3)}`);
-  assert.ok(sim.flightShips.every((e) => e.alive), 'the flight flew through the timing');
-  assert.ok(flight <= base * FLIGHT_SHARE, `${flight.toFixed(3)} ms a step against ${base.toFixed(3)}`);
 });

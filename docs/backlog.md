@@ -1356,6 +1356,9 @@ it), and add new deferred findings here in the PR that defers them.
   baseline step from about 0.19 ms to 0.62 to 0.98 ms, and slowed a squadron sector's more than that: the squadron
   case failed in 3 of 3 full runs on `main` at d472d475 and passed alone. The fleet battle's three tries, there only
   for load, are gone; no budget changed.
+- Load from outside the suite (other worktrees, other programs) still failed them by chance, so a test holds its
+  limits with `benchHeld`: one round, and more only while one is exceeded, each chunk judged on its least over the
+  rounds. A new timed test uses it too.
 - A new test file that times the sim (through `tests/benchkit.js`) must be named `<name>perf.test.js`, or it runs
   loaded. `tests/perf.test.js` (the frame probe's unit tests) times nothing and stays in the parallel pass.
 - `tests/scene.test.js` "generation over many seeds finishes quickly" is a wall-clock bound too, left in the parallel
