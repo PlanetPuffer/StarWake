@@ -301,7 +301,7 @@ test('with both bays down the reserve scrambles at once out of its hatches, up t
   for (const a of out) for (const b of out) if (a !== b) assert.ok(a.flight.position.distanceTo(b.flight.position) > a.radius + b.radius, 'clear of each other');
 });
 
-test('the reserve is topped up to six every 6 s, on the straight, an elite in each launch; only the first pays', () => {
+test('the reserve is topped up to six every 6 s, on the straight, an elite in each launch; only the first of each place in it pays', () => {
   const { sim, boss } = carrierArena({ off: 450 });
   for (const p of boss.parts) p.alive = false;
   const launches = [], pays = [];
@@ -334,6 +334,45 @@ test('the reserve is topped up to six every 6 s, on the straight, an elite in ea
   for (const p of pays.slice(1)) assert.deepEqual(p, { points: 0, drops: 0 }, 'its place is paid');
 });
 
+test('a stand held open is not worth farming: six fighters pay, one for each place in a launch, and no more', () => {
+  const { sim, boss } = carrierArena({ off: 450, bays: false });
+  let paid = 0, downed = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    const dart = sim.enemies.find((e) => e.alive && e.carrier === boss.id && e.arrival <= 0);
+    if (dart) {
+      const score = sim.score;
+      dart.dmg.shield = 0;
+      dart.dmg.hull = 1;
+      sim.projectiles.spawn({ pos: dart.flight.position.clone().add(new Vector3(0, -dart.radius - 3, 0)), vel: new Vector3(0, 420, 0), damage: 1e4, owner: 'player', life: 0.5, radius: 0.6 });
+      sim.step(DT, hold(sim)());
+      if (!dart.alive) { downed++; if (sim.score > score) paid++; }
+    }
+    sim.step(DT, hold(sim)());
+    sim.drainEvents();
+  }
+  assert.ok(downed > 20, `${downed} downed`);
+  assert.equal(paid, CARRIER_FIGHTERS);
+});
+
+test('a phase it enters in its last stand says so, having no bays to surge', () => {
+  for (const bays of [true, false]) {
+    const { sim, boss } = carrierArena({ bays });
+    run(sim, 0.2, hold(sim));
+    boss.dmg.hull = 0.5 * boss.dmg.hullMax;
+    const said = ofType(run(sim, 0.2, hold(sim)), 'bossPhase');
+    assert.deepEqual(said.map((e) => [e.phase, e.stands]), [[2, !bays]]);
+  }
+});
+
+test('its reserve waits for a live player', () => {
+  const { sim, boss } = carrierArena({ off: 450 });
+  sim.player.alive = false;
+  for (const p of boss.parts) p.alive = false;
+  const ev = run(sim, 2, () => controls(sim, {}));
+  assert.equal(ofType(ev, 'lastStand').length, 0);
+  assert.equal(sim.enemies.filter((e) => e.carrier === boss.id).length, 0);
+});
+
 test('its last stand opens the range to 600 on its course, its flak and flares at its last phase\'s pace whatever its hull', () => {
   const { sim, boss } = carrierArena({ off: 450, bays: false });
   const last = BOSS_PHASES.carrier.at(-1), gaps = [], high = [];
@@ -352,6 +391,8 @@ test('its last stand opens the range to 600 on its course, its flak and flares a
   assert.equal(boss.phase, 1);
   const every = all.slice(1).map((t, i) => t - all[i]).sort((a, b) => a - b);
   assert.ok(Math.abs(every[every.length >> 1] - last.flak) < 0.1, `a shell every ${every[every.length >> 1]?.toFixed(2)} s`);
+  assert.ok(every.at(-1) < 3 * last.flak, `silent for ${every.at(-1).toFixed(1)} s: its own guns reach as far as it stands off`);
+  assert.ok(all.length >= 0.85 * (100 / last.flak), `${all.length} shells in 100 s`);
 });
 
 test('two carriers of one seed fight the same fight, last stand and all', () => {

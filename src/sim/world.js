@@ -2139,9 +2139,10 @@ export function createSim({
   /**
    * A carrier's side flares: all SIDE_FLARES.count at once, out of the launchers along the flank its threat is on (see
    * threatSide), leaving it at FLARE_THROW on top of its own way. With no threat, or too little room in the pool to
-   * leave the player's (FLARE_RESERVE), it holds them, ready.
+   * leave the player's (FLARE_RESERVE), it holds them, and looks again SIDE_FLARES.look later.
    */
   function throwSideFlares(ship) {
+    ship.ai.flares = SIDE_FLARES.look;
     if (sim.flares.max - sim.flares.activeCount - queuedFlares() - SIDE_FLARES.count < FLARE_RESERVE) return;
     const side = threatSide(ship);
     if (side === 0) return;
@@ -4392,7 +4393,7 @@ export function createSim({
     const phase = bossPhase(boss.role, boss.dmg.hull / boss.dmg.hullMax);
     if (phase <= boss.phase) return;
     boss.phase = phase;
-    emit({ type: 'bossPhase', role: boss.role, phase });
+    emit({ type: 'bossPhase', role: boss.role, phase, stands: boss.role === 'carrier' && lastStand(boss) });
     const { staying } = boss.dmg;
     if (staying && !staged && !phaseOf(boss).shatters) {
       seal(staying);
@@ -4657,7 +4658,7 @@ export function createSim({
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
   }
 
-  /** Whether `ship` is a boss's part, or a carrier's reserve elite, whose place's share of its pay was paid (see pointsOf). */
+  /** Whether `ship` is a boss's part, or a carrier's reserve fighter, whose place's share of its pay was paid (see pointsOf). */
   const paidFor = (ship) => ship.place?.paid === true;
   /**
    * A scored kill of a boss's part, for `points`, pays its place's share; a capital's part adds them to what its parts
@@ -5835,12 +5836,12 @@ export function createSim({
 
   /**
    * A carrier's reserve scrambles in its last stand (see the carrier in ai.js): fighters drop out of its belly's hatches,
-   * one from each in turn, up to CARRIER_FIGHTERS out, the first of them an elite in a kit. The elites share one place
-   * (see paidFor): only the first of them you down pays, so a stand held open is not worth farming.
+   * one from each in turn, up to CARRIER_FIGHTERS out, the first of them an elite in a kit. Each place in a launch pays
+   * once (see paidFor), however many launches fill it, so a stand held open is not worth farming.
    */
   function launchReserve(host) {
     if (!host.reserve) {
-      host.reserve = { paid: false };
+      host.reserve = Array.from({ length: CARRIER_FIGHTERS }, () => ({ paid: false }));
       emit({ type: 'lastStand', id: host.id, role: host.role, pos: host.flight.position.clone() });
     }
     const f = host.flight, { hatches } = host.plan, down = upOf(f.quaternion, new Vector3()).negate();
@@ -5850,11 +5851,11 @@ export function createSim({
       if (!dart) return;
       dart.carrier = host.id;
       dart.flight.velocity.copy(down).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
+      dart.place = host.reserve[i];
       host.fighters++;
       if (i === 0) {
         makeElite(dart);
         armKit(dart, planKit(reserveRng, 'dart', null, gunsAtSector(sim.sector ?? 1)));
-        dart.place = host.reserve;
       }
       if (i < hatches.length) emit({ type: 'scramble', id: host.id, pos: pos.clone() });
     }

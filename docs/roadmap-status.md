@@ -319,8 +319,10 @@ focus (the owner may reorder them):
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.
   Its PR 1 (staying power, all eight) is **built in PR #269**, open; it merges together with the carrier's course and
-  boss offence PR 1, one build, **built in `carrier-course`**. For the owner: a flak shell does 10, where the spec guessed
-  30 (at 30 a stock pilot who never dodges dies in about 17 s).
+  boss offence PR 1, one build, **built in `carrier-course`**. For the owner, two readings of the flak: it
+  is aimed where you are heading, so it hits a pilot who flies straight on and misses one who turns off the ring, where the
+  spec said one who keeps moving takes none (unled, it never hit a moving pilot at all); and a shell does 10, where the spec
+  guessed 30 (at 30 a stock pilot who never dodges dies in about 17 s).
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,

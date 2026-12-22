@@ -302,7 +302,7 @@ function route(ev) {
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
       audio.bossAlarm();
       break;
-    case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.phase]}`, 2.5); break;
+    case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.stands ? 3 : ev.phase]}`, 2.5); break; // a carrier in its last stand has no bays to surge
     case 'lastStand':
       hud.message(`${BOSS_NAMES[ev.role]} · LAST STAND · RESERVE SCRAMBLING`, 3);
       audio.bossAlarm();

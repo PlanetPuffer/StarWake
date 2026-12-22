@@ -13,6 +13,8 @@ import { DT, controls, landed } from './simkit.js';
 /** The bosses that fly a course. */
 const COURSED = Object.keys(BOSS_PHASES).filter((role) => ROLE_STATS[role].course);
 const SEEDS = [1, 2, 3];
+// Where it arrives in open space, by seed: ahead, above to starboard, below astern, near overhead.
+const START = [new Vector3(0, 0, -600), new Vector3(420, 300, -300), new Vector3(-250, -420, 350), new Vector3(60, 580, 90)];
 const SIDE_ON = Math.cos(Math.PI / 4); // side-on: the player within 45° of straight off its flank
 const DEG = 180 / Math.PI;
 
@@ -32,7 +34,7 @@ const circling = circle(1);
 function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt', bare: {} } }) {
   const sim = createSim({ seed, ...options });
   sim.invincible = true;
-  const boss = landed(sim.spawnBoss(options.sector ? undefined : new Vector3(0, 0, -600), role)), f = boss.flight, me = sim.player.flight;
+  const boss = landed(sim.spawnBoss(options.sector ? undefined : START[seed % START.length].clone(), role)), f = boss.flight, me = sim.player.flight;
   const to = new Vector3(), was = me.position.clone().sub(f.position).normalize(), nose = new Vector3();
   const out = { sim, boss, round: 0, sideOn: 0, legs: [], near: Infinity, body: Infinity, edge: Infinity, speeds: [], turning: 0 };
   let leg = null;
@@ -113,6 +115,34 @@ for (const role of COURSED) {
       const r = fly(role, circling, { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
       assert.ok(r.body > 0, `${environment}, seed ${seed}: ${(-r.body).toFixed(0)} into a body`);
       assert.ok(r.edge > 0, `${environment}, seed ${seed}: ${(-r.edge).toFixed(0)} past the edge`);
+    }
+  });
+
+  test(`the ${role} gives a pilot parked on the arena's edge room, whatever else it is short of`, () => {
+    for (const environment of ENVIRONMENTS) for (const seed of SEEDS) {
+      const { near } = fly(role, (sim) => {
+        sim.player.flight.position.set(Math.cos(2 * seed), 0, Math.sin(2 * seed)).multiplyScalar(sim.plan.arena - 20);
+        return still(sim);
+      }, { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
+      assert.ok(near > 90, `${environment}, seed ${seed}: came to ${near.toFixed(0)}`);
+    }
+  });
+
+  test(`the ${role} keeps out of the bodies' harm about a pilot who hides by one`, (t) => {
+    for (const environment of ENVIRONMENTS) for (const seed of SEEDS) for (const off of [60, 200]) {
+      let spot = null;
+      const r = fly(role, (sim) => {
+        const me = sim.player.flight.position;
+        if (!spot && sim.bodies.length) { // beside the nearest body, on the arena's inside of it
+          const b = sim.bodies.reduce((a, c) => (a.pos.distanceTo(me) - a.harm < c.pos.distanceTo(me) - c.harm ? a : c));
+          spot = b.pos.clone().negate().normalize().multiplyScalar(b.harm + off).add(b.pos);
+        }
+        if (spot) me.copy(spot);
+        return still(sim);
+      }, { seed, seconds: 150, options: { environment, sector: { number: 1, boss: role } } });
+      if (r.body < 40 || r.edge < 40) t.diagnostic(`${environment}, seed ${seed}, ${off} off a body: ${r.body.toFixed(0)} from a body, ${r.edge.toFixed(0)} from the edge`);
+      assert.ok(r.body > 0, `${environment}, seed ${seed}, ${off} off a body: ${(-r.body).toFixed(0)} into a body`);
+      assert.ok(r.edge > 0, `${environment}, seed ${seed}, ${off} off a body: ${(-r.edge).toFixed(0)} past the edge`);
     }
   });
 }

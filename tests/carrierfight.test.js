@@ -37,12 +37,15 @@ test('the ace loses at most 15 hull a minute, in every phase and in its last sta
   assert.ok(bare('ace').hull <= 15, `last stand: ${bare('ace').hull.toFixed(1)} a minute`);
 });
 
-test('its flak is what the ring tells of: it lands on a pilot who flies on, and on an ace one time in five at most', () => {
+test('its flak is what the ring tells of: it lands on a pilot who flies on, and on an ace one time in five at most, or three in ten with its reserve on him too', () => {
   for (const phase of PHASES) {
     const on = of('strafer', phase), off = of('ace', phase);
     assert.ok(on.landed >= 0.9 * on.shells, `phase ${phase}: ${on.landed.toFixed(1)} of ${on.shells.toFixed(1)} on the strafer`);
     assert.ok(off.landed <= 0.2 * off.shells, `phase ${phase}: ${off.landed.toFixed(1)} of ${off.shells.toFixed(1)} on the ace`);
   }
+  const on = bare('strafer'), off = bare('ace');
+  assert.ok(on.landed >= 0.9 * on.shells, `last stand: ${on.landed.toFixed(1)} of ${on.shells.toFixed(1)} on the strafer`);
+  assert.ok(off.landed <= 0.3 * off.shells, `last stand: ${off.landed.toFixed(1)} of ${off.shells.toFixed(1)} on the ace`);
 });
 
 test('over a whole fight, as long as a stock ship takes, the ace keeps over half its hull; one who never dodges does not live it out', (t) => {

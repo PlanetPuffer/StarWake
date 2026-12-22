@@ -390,8 +390,8 @@ function fight(role, phase, name, seed, setup = () => {}) {
         if (rails.some((r) => onSegment(ev.pos, r.from, r.to))) railed++; // the rail's hit lands on its line
       }
       if (ev.type === 'ordnanceHit' && ev.targetId === id) missiles++;
-      if (ev.type === 'flakFire' && ev.owner === 'enemy') tally.shells++;
-      if (ev.type === 'burst' && ev.kind === 'flak' && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) landed++; // the pilots fire no flak
+      if (role === 'carrier' ? ev.type === 'flakMark' : ev.type === 'flakFire' && ev.owner === 'enemy') tally.shells++; // its own, not its reserve's elites'
+      if (ev.type === 'burst' && ev.kind === 'flak' && (role !== 'carrier' || ev.by === boss.id) && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) landed++; // the pilots fire no flak
       if (ev.type === 'flareOut' && ev.soaked && role === 'carrier' && shipGap(sim.player, ev.pos, 1) < ITEMS.flares.base.touch + 2) flared++;
       if (ev.type === 'spit' && ev.id === boss.id) tally.lobs++;
       if (ev.type === 'burst' && ev.kind === 'acid' && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) splashes++;

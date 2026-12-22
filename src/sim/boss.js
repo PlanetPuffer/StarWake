@@ -30,9 +30,10 @@ export const BEAMS = Object.freeze({
 export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
- * from the player. The carrier's: seconds between a bay's launches, between its
- * hull's flak shells and between its side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
- * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between missile salvos (Infinity: none). The leviathan's: seconds
+ * from the player. The carrier's: seconds between a bay's launches, between its hull's flak shells and between its
+ * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
+ * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between
+ * missile salvos (Infinity: none). The leviathan's: seconds
  * between charges, the spores its tail sheds as one starts, seconds between its spits, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);

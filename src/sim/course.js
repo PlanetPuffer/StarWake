@@ -14,21 +14,33 @@ const OFF = (30 * Math.PI) / 180;    // …until it is this far off it
 const CORNER = 90;     // a leg ends this short of its point, so the turn swings through it…
 const EASE = 90;       // …and the engines ease this long before that
 const BEHIND = 200;    // the player this much farther off than a leg ends: it makes its top speed after them
-const CLIMB = Math.tan((15 * Math.PI) / 180); // a leg climbs or dives no steeper than this to the player's level: a great ship does not dive
+const CLIMB = Math.tan((15 * Math.PI) / 180); // it climbs or dives no steeper than this to the player's level: a great ship does not dive
 const BERTH = 90;      // it passes no nearer the player than this past its own radius…
+const YIELD = 5;       // …and with no way that has room, being short of that counts this many times being short of any other: it never rams
 const SWING = 100;     // …nor a body's harm than this: the turn's room
 const EDGE = 120;      // a leg ends this far inside the arena
-const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another
+const OVERRUN = 250;   // …and leaves all that room this far straight on past its end too: the turn off it swings as wide
+const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another…
+const STIR = 40;       // …once they have moved this far since it began: it was laid with them where they were
 const WAYS = [1, 0.7, 1.35, 0.4, 1.7]; // shares of `round` tried, the first with room each way taken…
 const STEP = 1, STEPS = 30; // a leg is looked at this far on, s and steps of it
 const PASSING = 60;    // they fly across its line this fast before it goes the other way than its nose is on, to pass them
 const LEAN = 0.2;      // less than this of a level way to go on (it is over them, or its nose across their line): its axis gives one
 
 const _at = new Vector3(), _nose = new Vector3(), _vel = new Vector3();
-const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vector3(), _w = new Vector3();
+const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vector3(), _w = new Vector3(), _axis = new Vector3();
 
 /** A course not yet begun. `run`: on the straight; `legs` counts them; `phase` is the boss's phase as the leg began. */
 export const createCourse = () => ({ from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, legs: 0, phase: 0, spec: null, age: 0 });
+
+/** The way from `at` to `to`, into `out` and of length 1, climbing or diving no steeper than CLIMB; returns how far on the level. */
+function toward(at, to, out) {
+  out.copy(to).sub(at);
+  const far = Math.hypot(out.x, out.z);
+  out.y = Math.min(CLIMB * far, Math.max(-CLIMB * far, out.y));
+  if (out.lengthSq() > 1e-9) out.normalize();
+  return far;
+}
 
 /** How near the segment from `a` to `b` passes `p`. */
 function passes(a, b, p) {
@@ -40,29 +52,33 @@ function passes(a, b, p) {
 /**
  * The room a leg of `ship`'s to `to` leaves past what it asks (below 0: short of it) of the arena's edge, the bodies'
  * harm and the player at `mark`, along the way it would really fly there: its turn onto the leg swings wide, its path
- * following its nose late (its flight's own turn rate and `alignRate`), so that is flown out here a step at a time.
+ * following its nose late (its flight's own turn rate and `alignRate`), so that is flown out here a step at a time,
+ * and OVERRUN past its end: a leg that ends nose on to a body leaves no next one clear of it.
  */
 function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim) {
   const f = ship.flight, follow = 1 - Math.exp(-alignRate * STEP);
   const asks = (at) => {
-    let room = Math.min(sim.plan.arena - EDGE - at.length(), at.distanceTo(mark) - BERTH);
+    let room = sim.plan.arena - EDGE - at.length();
     for (const b of sim.bodies) room = Math.min(room, at.distanceTo(b.pos) - b.harm - SWING);
-    return room - ship.radius;
+    const berth = at.distanceTo(mark) - BERTH - ship.radius;
+    return Math.min(room - ship.radius, berth < 0 ? berth * YIELD : berth);
   };
   const at = _at.copy(f.position), nose = forwardOf(f.quaternion, _nose), vel = _vel.copy(f.velocity);
   let room = Infinity;
   for (let k = 0; k < STEPS; k++) {
-    _w.copy(to).sub(at);
-    if (_w.length() < CORNER) break;
-    _w.normalize();
+    if (toward(at, to, _w) < CORNER) break;
     const off = nose.angleTo(_w), turn = yawRate * STEP;
     if (off <= turn) nose.copy(_w);
-    else nose.lerp(_w, turn / off).normalize();
+    else {
+      _axis.crossVectors(nose, _w);
+      if (_axis.lengthSq() < 1e-9) _axis.set(0, 1, 0); // dead astern: it comes about on the level
+      nose.applyAxisAngle(_axis.normalize(), turn);
+    }
     vel.addScaledVector(_v.copy(nose).multiplyScalar(off < ONTO ? spec.run : spec.turn).sub(vel), follow);
     at.addScaledVector(vel, STEP);
     room = Math.min(room, asks(at));
   }
-  return room === Infinity ? asks(at) : room;
+  return Math.min(room, asks(at), asks(at.addScaledVector(nose, OVERRUN)));
 }
 
 /** `v` level and of length 1, or level along `ship`'s own axis, or any way, where there is too little of it. */
@@ -74,8 +90,7 @@ function level(v, ship) {
 
 /**
  * Begin a leg round the player at `mark`, flying at `going`: on the way it heads, or the way that passes them, `round`
- * further, or the first other with room, or the one with most. Legs are laid on the level, each climbing or diving
- * gently toward the player's.
+ * further, or the first other with room, or the one with most. Legs end on the player's level.
  */
 function begin(course, ship, mark, going, spec, params, sim) {
   const f = ship.flight;
@@ -87,8 +102,6 @@ function begin(course, ship, mark, going, spec, params, sim) {
     if (most >= 0) break;
     const angle = side * share * spec.round;
     _p.copy(mark).addScaledVector(_b, spec.reach * Math.cos(angle)).addScaledVector(_a, spec.reach * Math.sin(angle));
-    const climb = CLIMB * Math.hypot(_p.x - f.position.x, _p.z - f.position.z);
-    _p.y = Math.min(f.position.y + climb, Math.max(f.position.y - climb, mark.y));
     const room = roomFor(ship, _p, mark, spec, params, sim);
     if (room > most) {
       most = room;
@@ -104,21 +117,19 @@ function begin(course, ship, mark, going, spec, params, sim) {
 
 /**
  * `ship`'s course a step on round the player at `mark`, flying at `going`, to `spec`'s numbers and turning as its
- * flight's `params` say: sets `dir`, the way to steer, and `speed`. A new leg begins as the last is flown out, once the player has gone
- * `moved` from where it found them or come into its way, and as the boss's phase or its `spec` changes.
+ * flight's `params` say: sets `dir`, the way to steer, and `speed`. A new leg begins as the last is flown out, once the
+ * player has gone `moved` from where it found them or come into its way, and as the boss's phase or its `spec` changes.
  */
 export function stepCourse(course, ship, mark, going, spec, params, sim, dt) {
   const at = ship.flight.position;
   course.age += dt;
-  _v.copy(course.to).sub(at);
-  const left = _v.dot(course.dir);
-  const crossed = course.age > REST && left > 0 && passes(at, course.to, mark) < ship.radius + BERTH && _w.copy(mark).sub(at).dot(course.dir) > 0;
+  const left = toward(at, course.to, course.dir);
+  const crossed = course.age > REST && course.from.distanceTo(mark) > STIR
+    && passes(at, _p.copy(at).addScaledVector(course.dir, left), mark) < ship.radius + BERTH && _w.copy(mark).sub(at).dot(course.dir) > 0;
   if (course.spec !== spec || left < CORNER || crossed || course.phase !== ship.phase || course.from.distanceTo(mark) > spec.moved) {
     begin(course, ship, mark, going, spec, params, sim);
   }
-  course.dir.copy(course.to).sub(at);
-  const far = course.dir.length();
-  if (far > 1e-6) course.dir.divideScalar(far);
+  const far = toward(at, course.to, course.dir);
   const off = forwardOf(ship.flight.quaternion, _a).angleTo(course.dir);
   course.run = off < (course.run ? OFF : ONTO);
   course.speed = !course.run ? spec.turn : at.distanceTo(mark) > spec.reach + BEHIND ? Infinity : far > CORNER + EASE ? spec.run : spec.turn;

@@ -19,7 +19,7 @@ import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf, shipGap } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
@@ -470,17 +470,18 @@ export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach:
 const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it arrives
 /**
  * A carrier's hull flak: a shell from one of the four guns on its hull (every its phase's `flak`) at a player at most
- * `reach` off, for where they will be `tell` later if they fly on. It bursts there then, its warning ring drawn there
+ * `reach` off its hull, for where they will be `tell` later if they fly on. It bursts there then, its warning ring drawn there
  * till it does: all in its `blast` take up to `damage` (times the damage scale). It has no fuse, so one who turns off
- * the ring is clear of it, and one who flies on, or sits still, is not.
+ * the ring is clear of it, and one who flies on, or sits still, is not. It reaches past where its last stand holds.
  */
-export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 600, blast: 22, damage: 10 });
+export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 650, blast: 22, damage: 10 });
 /**
- * A carrier's side flares: `count` from the flank a threat is on (every its phase's `flares`), each burning `life`
+ * A carrier's side flares: `count` from the flank a threat is on (every its phase's `flares`; ready, it
+ * looks for one every `look` seconds), each burning `life`
  * seconds, at up to `speed` (between a ship's cruise and its boost), for a missile homing on the carrier or its parts
  * or an enemy of its within `leash` of its hull, which it strikes for `damage` (times the damage scale). They can be shot down.
  */
-export const SIDE_FLARES = Object.freeze({ count: 4, life: 3, leash: 250, speed: 120, damage: 15 });
+export const SIDE_FLARES = Object.freeze({ count: 4, look: 0.2, life: 3, leash: 250, speed: 120, damage: 15 });
 /** A carrier's last stand: its reserve topped up every `every` seconds, and the course it flies, farther off its foe. */
 export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ reach: 600, round: (50 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }) });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
@@ -1552,7 +1553,7 @@ function carrier(ship, sim, dt) {
   ai.flares = Math.max(0, ai.flares - dt);
   if (stands) {
     ai.reserve = Math.max(0, ai.reserve - dt);
-    if (ai.reserve === 0 && (!ai.stood || (ai.course.run && ship.fighters < CARRIER_FIGHTERS && sim.player.alive))) {
+    if (ai.reserve === 0 && sim.player.alive && (!ai.stood || (ai.course.run && ship.fighters < CARRIER_FIGHTERS))) {
       ai.stood = true;
       ai.reserve = LAST_STAND.every;
       return { ...c, act: 'reserve' };
@@ -1570,7 +1571,7 @@ function carrier(ship, sim, dt) {
 function hullFlak(ship, sim, every, dt) {
   const ai = ship.ai, t = target(sim), n = ship.pivots.length;
   ai.flak = Math.max(0, ai.flak - dt);
-  if (!visible(sim, ship) || t.position.distanceTo(ship.flight.position) > HULL_FLAK.reach) return false;
+  if (!visible(sim, ship) || shipGap(ship, t.position, 1) > HULL_FLAK.reach) return false;
   const at = _b.copy(t.position).addScaledVector(t.velocity, HULL_FLAK.tell);
   let on = -1;
   for (let i = 1; i <= n; i++) {
