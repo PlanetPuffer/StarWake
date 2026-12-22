@@ -186,6 +186,18 @@ const DAMAGE = `for (let i = 0; i < cap.parts.length; i += 3) cap.parts[i].alive
 const CRIPPLE = `for (const p of cap.parts) if (p.role === 'bay' || p.role === 'pdturret' || p.role === 'terracegun') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
 const EXPOSE = `cap.core ??= { hp: 400, left: 20, foe: -1 }; ${CLEAR_FIELD}`;
 
+/** Fails unless the right roster holds `cards` cards, all on screen, none over another part of the HUD that is showing. */
+const ROSTER_CLEAR = (cards) => `(() => {
+  const foes = document.querySelector('.foes'), shown = [...foes.querySelectorAll('.roster-card')].filter((c) => c.checkVisibility());
+  if (shown.length !== ${cards}) return 'FAIL: ' + shown.length + ' cards';
+  const rects = shown.map((c) => c.getBoundingClientRect()), hud = document.getElementById('hud');
+  const over = [...hud.querySelectorAll('*')].filter((el) => !foes.contains(el) && !el.contains(foes) && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('svg'))
+    .filter((el) => { const b = el.getBoundingClientRect(); return rects.some((r) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top); });
+  if (over.length > 0 || rects.some((r) => r.bottom > innerHeight || r.right > innerWidth)) return 'FAIL: over ' + over.map((el) => el.className || el.tagName).join(', ');
+  return 'ok, ' + shown.length + ' cards from ' + Math.round(rects[0].top) + ' to ' + Math.round(rects.at(-1).bottom) + ' of ' + innerHeight;
+})()`;
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -993,7 +1005,7 @@ export const SCENARIOS = {
         { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) },
         { call: FLY_UNTIL(`sim.wing.every((w) => !(w.arrival > 0))`) }, QUIET(6),
         { call: arrive },
-        { call: FLY_UNTIL(`sim.enemies.some((e) => e.role === 'rival' && !(e.arrival > 0))`) }, { wait: 500 }, { shot: 'arrival' },
+        { call: FLY_UNTIL(`sim.enemies.some((e) => e.role === 'rival' && !(e.arrival > 0))`) }, { wait: 500 }, { call: ROSTER_CLEAR(5) }, { shot: 'arrival' },
         QUIET(3), { wait: 300 }, { shot: 'joined' },
         { call: hurt('starwake.sim.wing[0]', 0.15) },
         { call: FLY_UNTIL(`sim.enemies.some((e) => e.order?.on)`) }, QUIET(3), { call: watch }, QUIET(0.4), { wait: 300 }, { shot: 'picked' },

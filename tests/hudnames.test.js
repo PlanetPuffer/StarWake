@@ -170,9 +170,19 @@ test('the right roster holds FOE_ROSTER_MAX at most; your target is never the on
   const rows = foeRows(sim);
   assert.equal(rows.length, FOE_ROSTER_MAX);
   assert.equal(rows.at(-1).id, many.at(-1).id);
-  assert.deepEqual(rows.map((r) => r.targeted), [false, false, false, true]);
+  assert.deepEqual(rows.map((r) => r.targeted), [false, false, false, false, true]);
   sim.player.target = many[0];
-  assert.deepEqual(foeRows(sim).map((r) => r.targeted), [true, false, false, false]);
+  assert.deepEqual(foeRows(sim).map((r) => r.targeted), [true, false, false, false, false]);
+});
+
+test('a whole rival flight has its cards, past aces and elites out before it, and the order stays', () => {
+  const flight = ['veteran', 'regular', 'regular', 'rookie', 'rookie'].map((tier, i) => foe(10 + i, { pilot: { tier, callsign: `P${i}`, rival: false } }));
+  const ace = foe(2, { ace: 'VEX' }), sim = field([foe(1), ace, ...flight]);
+  assert.deepEqual(foeRows(sim).map((r) => r.id), [10, 11, 12, 13, 14]);
+  sim.player.target = ace;
+  assert.deepEqual(foeRows(sim).map((r) => r.id), [10, 11, 12, 13, 2], 'your target still takes a place');
+  const two = field([foe(1), ace, ...flight.slice(0, 2)]);
+  assert.deepEqual(foeRows(two).map((r) => r.id), [2, 10, 11, 1], 'with room for all, the most dangerous first as before');
 });
 
 // ---- The page ----

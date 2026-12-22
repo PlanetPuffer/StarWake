@@ -852,7 +852,7 @@ In a squadron sector (the route's SQUADRON card), with three or four mates:
 Fly a squadron sector from 15 on, then bring a flight of five from the browser console:
 `starwake.sim.spawnFlight(starwake.run.war.pilots.slice(0,5))`.
 
-- They arrive together in a vee ahead of you, one news line (`FLIGHT OF 5`) and one hail.
+- They arrive together in a vee ahead of you, one news line (`FLIGHT OF 5`) and one hail; all five have a card at the right.
 - With a wingmate badly hurt, two of them turn on them within 12 s, marked `ON <NAME>`; hitting one of the two draws it off.
 - With no wingmates, two come for you and the rest circle without firing.
 - One shot down to under a quarter of its hull says `PULLS OUT`, turns away and jumps; no kill counts.

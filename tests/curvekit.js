@@ -304,7 +304,7 @@ export const RIVAL_SECONDS = Object.freeze({ rookie: 12.4, regular: 17.3, vetera
 /**
  * A sector with a rival flight is at most this many times the kill time and the attrition of the same sector without one
  * (§8), from FLIGHT_CEILING_FROM at the sizes it draws (below it a sector's own waves are too little to compare with).
- * The builder's recommendation: the owner's to pick.
+ * The coordinating session's choice (2026-12-22); the owner may change it.
  */
 export const FLIGHT_CEILING = 7, FLIGHT_CEILING_FROM = 4;
 

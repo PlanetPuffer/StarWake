@@ -730,8 +730,8 @@ export function pilotMarks(sim) {
   }));
 }
 
-/** The most enemy ships the right roster shows at once. */
-export const FOE_ROSTER_MAX = 4;
+/** The most enemy ships the right roster shows at once: a whole rival flight. */
+export const FOE_ROSTER_MAX = MAX_FLIGHT;
 
 /**
  * The most enemy cards a window `height` pixels tall has room for between the score and the bay: FOE_ROSTER_MAX, three
@@ -745,7 +745,8 @@ const foeRank = (e) => (e.ace || e.pilot?.tier === 'veteran' ? 3 : e.pilot?.tier
 /**
  * The right roster: the enemy's ships that carry a kit or a name (an elite, an ace, a named pilot), live, not on your
  * side and not hidden, the most dangerous first (see foeRank), then in the order they came; at most `max` (see
- * foeCap), your target taking the last place if it would be left out. Each its id, `name` (an ace's name, a pilot's callsign
+ * foeCap), named pilots getting the places first (a flight's all show), your target taking the last place not a
+ * pilot's (else the last) if it would be left out. Each its id, `name` (an ace's name, a pilot's callsign
  * with a rival starred, an elite's role), `tag` (ACE, a pilot's tier, ELITE), hull and shield (shares of their
  * maximums), its kit as chips and in words (kitChips, kitLine), its side `mark` (sidemarks.js; null: its own look) and
  * whether it is your target. None while your ship is destroyed.
@@ -754,8 +755,12 @@ export function foeRows(sim, max = FOE_ROSTER_MAX) {
   if (!sim.player.alive) return [];
   const foes = sim.enemies.filter((e) => e.alive && !e.friendly && !e.hidden && (e.kit || e.ace || e.pilot));
   foes.sort((a, b) => foeRank(b) - foeRank(a) || a.id - b.id);
-  const target = sim.player.target, shown = foes.slice(0, max);
-  if (target && foes.includes(target) && !shown.includes(target)) shown[shown.length - 1] = target;
+  const placed = [...foes].sort((a, b) => Boolean(b.pilot) - Boolean(a.pilot)).slice(0, max);
+  const target = sim.player.target, shown = foes.filter((e) => placed.includes(e));
+  if (target && foes.includes(target) && !shown.includes(target)) {
+    const other = shown.findLastIndex((e) => !e.pilot);
+    shown[other < 0 ? shown.length - 1 : other] = target;
+  }
   return shown.map((e) => ({
     id: e.id,
     name: e.ace ? e.ace : e.pilot ? `${e.pilot.callsign}${e.pilot.rival ? ' ★' : ''}` : encounterName(e.role).toUpperCase(),

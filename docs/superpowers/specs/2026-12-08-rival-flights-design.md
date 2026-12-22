@@ -387,7 +387,7 @@ the war's line 6 and is out 5 to 7 runs.
 - The mate picked on is marked by the pickers' names (`KITE · ON WREN`); radio calls for it are radio PR 4 and 5.
 - A flight of two picks on a mate with one, so the other can stay on you.
 - One held off you with no one else to go for circles you and holds fire; hitting it swaps it in.
-- A flight of one is as PR 1 built it: it breaks off for a while when hurt and comes back, and never pulls out. The
+- A flight of one is as PR 1 built it (agreed by the coordinating session, 2026-12-22): it breaks off for a while when hurt and comes back, and never pulls out. The
   squad's rules are for two or more. (Letting one alone jump away would let most flights escape the war's count.)
 - A pilot the Bloom fuses costs their flight no nerve until the fusion is shot down.
 - Hitting one that picks on your mate draws it onto you, and no other takes its place until they choose again.
@@ -396,7 +396,11 @@ the war's line 6 and is out 5 to 7 runs.
 
 **The draw** is seven draws for any sector that may bring a flight (whether, how many, five picks), where §2 said two.
 
-**The ceiling *K* (§8, recommended 7, the owner's to pick).** Modelled (`tests/curvekit.js flightCost`, held in
+**Big flights against a lone pilot keep their strength and size** (the owner, 2026-12-22: "Keep them deadly"): a flight
+is not smaller or weaker when you have no wingmen.
+
+**The ceiling *K* (§8) is 7, from sector 4.** The coordinating session's choice of 2026-12-22, following from the owner's
+answer above and the builder's recommendation; the owner has been told and may still change it. Modelled (`tests/curvekit.js flightCost`, held in
 `tests/curve.test.js`): leader a veteran and the rest regulars (fresh), or all veterans (seasoned), against the maxed
 reference pilot with no wingmen. Kill time / attrition of the sector with the flight over without it, at the largest
 size drawn there:
@@ -408,8 +412,26 @@ size drawn there:
 | 12 (4) | 2.54 / 3.17 | 2.54 / 3.83 |
 | 15 (5) | 3.21 / 3.79 | 3.78 / 6.15 |
 
-Sectors 1 to 3 cannot fit any sensible ratio: their waves fall to the reference pilot in about a second, so even a flight
-of one (as PR 1 ships it) is 25 times. They are held by the floor only.
+**Sectors 1 to 3 are outside the ceiling**, held by the floor only. The ceiling is a ratio to the sector's own waves, and
+the reference pilot (maxed) clears those early waves in seconds (about 1 s of fire at sector 1), so even one rival is
+several to 25 times them: no sensible *K* could hold there. What can turn up, measured:
+
+- **Size:** always one (the size table; no forced flight before sector 4).
+- **How often:** in 3,000 modelled runs, a flight flew in 3.8% of sector 1s, 5.4% of sector 2s and 5.7% of sector 3s
+  (under the table's 6.7, 8.7 and 10.7%, as sectors with no ordinary wave of theirs bring none); 14% of runs meet one
+  in the first three sectors.
+- **An average lone pilot against it**, the flight by itself with no waves, 96 fights a sector, 300 s at most (won /
+  lost / neither):
+
+| Sector | Stock ship (level 1) | Half upgraded (level 3) |
+|---|---|---|
+| 1 | 45 / 2 / 49 | 88 / 0 / 8 |
+| 2 | 45 / 4 / 47 | 88 / 0 / 8 |
+| 3 | 44 / 4 / 48 | 87 / 0 / 9 |
+
+  With the stock ship the median win takes 85 to 101 s and about half the fights are not over at 300 s; a rookie was
+  never the death of them (0 of 23 a sector), a veteran once or twice in 10. The scripted pilot never breaks away or
+  uses a consumable, and in play the sector's waves fire too.
 
 **Flown in the sim** (`tests/tools/flightfight.mjs`, a flight by itself, scripted pilots who never break away or use a
 consumable; 12 fights a cell, sector 8, fights won of 12 by size 1 to 5):

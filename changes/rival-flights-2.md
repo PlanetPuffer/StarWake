@@ -9,4 +9,6 @@
 
 ### Changed
 
+- **The enemy roster holds five.** A whole flight has its cards at the right; it showed four.
+
 - **A rival's fire on your wingmates does half damage.** They outgrow you by sector; your wingmates no longer pay for it.
