@@ -24,6 +24,11 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
 
   const high = createHighFrame();
 
+  // What is drawn once and kept (see `bake`): a lost context takes its pixels with it, and only three's own textures come
+  // back by themselves. three listens on the canvas first, so by this listener the renderer is ready again.
+  const bakes = new Set();
+  canvas.addEventListener('webglcontextrestored', () => { for (const draw of bakes) draw(renderer); });
+
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
   let gpuTimer = null; // only while the frame probe is on
@@ -53,6 +58,12 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       renderer.setRenderTarget(gfx.quality === 'high' ? high.target : null);
       renderer.compile(scene, camera);
       renderer.setRenderTarget(target);
+    },
+    /** Run `draw(renderer)` now, to draw something kept in a texture, and again after a lost context; returns what forgets it. */
+    bake(draw) {
+      bakes.add(draw);
+      draw(renderer);
+      return () => bakes.delete(draw);
     },
     setQuality(q) {
       gfx.quality = q;

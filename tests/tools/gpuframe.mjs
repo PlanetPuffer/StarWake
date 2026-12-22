@@ -27,7 +27,7 @@ const SEED = 7, SECTOR = 9;
 /** Page code: sector `n` again with `changes` (no planet, twist or battle unless they say so), then `seconds` of play. */
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
-  sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+  ready(); sw.advance(${seconds}); ${then}`;
 /** Page code: your ship held at \`at\` (a page expression for { x, y, z }) facing \`to\`, for half a second. */
 const FACE = (at, to) => `{
   const f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
@@ -44,7 +44,7 @@ const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 
   if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
-  sw.sim.invincible = true; sw.advance(2); ${then}`;
+  ready(); sw.advance(2); ${then}`;
 const XYZ = ([x, y, z]) => ({ x, y, z });
 const AT = (arr) => `(${XYZ})(${arr})`;
 /** Page code: your ship \`far\` off the middle of the first capital ship that \`pick\` holds for, looking at its side. */
@@ -52,16 +52,16 @@ const BY_CAPITAL = (pick, far) => FACE(
   `(() => { const c = sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]; return c.flight.position.clone().add(c.flight.position.clone().set(${far}, ${far * 0.3}, ${far * 0.35}).applyQuaternion(c.flight.quaternion)); })()`,
   `(sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]).flight.position`);
 
-/** Each scene: page code over `sw` (window.starwake) and `key(code, shift)`; every one starts from its own sector. */
+/** Each scene: page code over `sw` (window.starwake), `key(code, shift)` and `ready()` (see setScene); every one starts from its own sector. */
 const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.star.pos'))),
   nebula: SPACE('nebula', 8),
   wrecks: SPACE('wrecks', 8),
-  battle: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(14);`,
-  capital: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
-  bastion: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
+  battle: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(14);`,
+  capital: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
+  bastion: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
@@ -119,8 +119,10 @@ async function openGame(browser, file, o) {
 }
 
 const setScene = (tab, code) => tab.evaluate(`(() => {
-  __shotReseed(${SEED});
   const sw = starwake;
+  // three draws its objects' ids from Math.random, so two builds that make a different number of them would then scatter
+  // their sparks differently: the numbers start again once a sector is built.
+  const ready = () => { sw.sim.invincible = true; __shotReseed(${SEED}); };
   const key = (code, shiftKey = false) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code, shiftKey })); };
   if (sw.gfx.quality !== 'high') sw.gfx.setQuality('high');
   ${code}
