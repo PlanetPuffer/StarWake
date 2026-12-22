@@ -7,7 +7,7 @@ import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, emitterOf, shipGap,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, emitterOf, shipGap,
 } from '../src/sim/boss.js';
 import { SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
@@ -417,7 +417,7 @@ test('a salvo due on the step a charge starts goes the step after', () => {
 
 // ---------- the guards ----------
 
-test('while a vent stands the hull takes 40% of the damage; each vent destroyed breaches 12%; the bar shows ARMORED until both are gone', () => {
+test('while a vent stands the hull takes 40% of the damage; each vent destroyed tears its half of 12% off it; the bar shows ARMORED until both are gone', () => {
   const { sim, boss } = beamArena();
   boss.dmg.shield = 0;
   boss.dmg.regenTimer = Infinity; // no shield comes back to soak a hit
@@ -432,20 +432,20 @@ test('while a vent stands the hull takes 40% of the damage; each vent destroyed 
   };
   const max = boss.dmg.hullMax;
   let before = total(boss.dmg);
-  shoot(boss.flight.position, 100);
-  assert.ok(Math.abs(before - total(boss.dmg) - 100 * BOSS_ARMOR) < 1e-6, `took ${before - total(boss.dmg)}`);
+  shoot(boss.flight.position, 30); // light enough to land in full (see staying.js)
+  assert.ok(Math.abs(before - total(boss.dmg) - 30 * BOSS_ARMOR) < 1e-6, `took ${before - total(boss.dmg)}`);
   for (const [i, v] of vents.entries()) {
     before = boss.dmg.hull;
     v.dmg.shield = 0;
     v.dmg.hull = 1;
     shoot(v.flight.position, 10);
     assert.equal(v.alive, false);
-    assert.ok(Math.abs(before - boss.dmg.hull - GUARD_TEAR * max) < 1e-6, `vent ${i} breached ${before - boss.dmg.hull}`);
+    assert.ok(Math.abs(before - boss.dmg.hull - (GUARD_TEARS / vents.length) * max) < 1e-6, `vent ${i} breached ${before - boss.dmg.hull}`);
   }
   assert.equal(bossBar(sim).armored, false);
   before = total(boss.dmg);
-  shoot(boss.flight.position, 100);
-  assert.ok(Math.abs(before - total(boss.dmg) - 100) < 1e-6, 'full damage once the vents are gone');
+  shoot(boss.flight.position, 10);
+  assert.ok(Math.abs(before - total(boss.dmg) - 10) < 1e-6, 'full damage once the vents are gone');
 });
 
 // ---------- the boss stage ----------

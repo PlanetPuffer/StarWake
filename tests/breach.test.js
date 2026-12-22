@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from '../src/sim/breach.js';
-import { BOSS_ARMOR, GUARD_TEAR } from '../src/sim/boss.js';
+import { BOSS_ARMOR, GUARD_TEARS } from '../src/sim/boss.js';
 import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
@@ -203,9 +203,9 @@ test("a segment's hit reaches a breached head boosted", () => {
   const coils = boss.parts.filter((p) => p.role === 'coil');
   const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
   const before = boss.dmg.hull + boss.dmg.shield;
-  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 100, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
-  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
-  close(before - boss.dmg.hull - boss.dmg.shield, 100 * 0.5 * BOSS_ARMOR * 1.5 * FACTOR, 1e-6);
+  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 40, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
+  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); } // light enough to land in full (see staying.js)
+  close(before - boss.dmg.hull - boss.dmg.shield, 40 * 0.5 * BOSS_ARMOR * 1.5 * FACTOR, 1e-6);
 });
 
 test('a breached structure takes the factor from every player hit', () => {
@@ -231,7 +231,7 @@ test("a guard's death tears the same share of its boss as before, breach or not"
   sim.projectiles.spawn({ pos: bay.flight.position.clone().addScaledVector(out, 40), vel: out.clone().negate().multiplyScalar(500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
   run(sim, 0.3, () => controls(sim));
   assert.equal(bay.alive, false, 'the bolt missed the bay');
-  close(boss.dmg.hull, hull - GUARD_TEAR * hullMax);
+  close(boss.dmg.hull, hull - (GUARD_TEARS / 2) * hullMax);
 });
 
 test('a timed breach runs down in the sim', () => {

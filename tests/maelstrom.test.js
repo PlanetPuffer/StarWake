@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { MAEL_TURRET, ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, hullGap } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, hullGap } from '../src/sim/boss.js';
 import { MAELSTROM_TURN, ROLE_STATS } from '../src/sim/ai.js';
 import { bentLead } from '../src/sim/wells.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -85,18 +85,18 @@ test('it arrives with its nine parts, ten ships, and while a clamp stands its hu
   assert.equal(sim.enemies.length, 10);
   for (const t of turrets) assert.ok(Math.abs(t.radius - MAEL_TURRET * boss.radius) < 1e-9, 'a turret at its scale');
   const before = boss.dmg.hull, hull = boss.flight.position.clone().add(new Vector3(0, 30, 0));
-  shootAt(sim, hull.clone().add(new Vector3(0, 60, 0)), boss.flight.position, 100);
-  assert.ok(Math.abs(before - boss.dmg.hull - 100 * BOSS_ARMOR) < 1e-6, `took ${before - boss.dmg.hull}`);
+  shootAt(sim, hull.clone().add(new Vector3(0, 60, 0)), boss.flight.position, 40); // light enough to land in full (see staying.js)
+  assert.ok(Math.abs(before - boss.dmg.hull - 40 * BOSS_ARMOR) < 1e-6, `took ${before - boss.dmg.hull}`);
   for (const [k, c] of clamps.entries()) {
     const was = boss.dmg.hull;
     c.dmg.hull = 1;
     shootAt(sim, c.flight.position.clone().addScaledVector(c.mount.up, 30), c.flight.position, 10);
     assert.equal(c.alive, false, `clamp ${k} fell`);
-    assert.ok(Math.abs(was - boss.dmg.hull - GUARD_TEAR * boss.dmg.hullMax) < 1e-6, `clamp ${k} tore ${was - boss.dmg.hull}`);
+    assert.ok(Math.abs(was - boss.dmg.hull - (GUARD_TEARS / clamps.length) * boss.dmg.hullMax) < 1e-6, `clamp ${k} tore ${was - boss.dmg.hull}`);
   }
   const was = boss.dmg.hull;
-  shootAt(sim, hull.clone().add(new Vector3(0, 60, 0)), boss.flight.position, 100);
-  assert.ok(Math.abs(was - boss.dmg.hull - 100) < 1e-6, 'no longer armoured');
+  shootAt(sim, hull.clone().add(new Vector3(0, 60, 0)), boss.flight.position, 10);
+  assert.ok(Math.abs(was - boss.dmg.hull - 10) < 1e-6, 'no longer armoured');
 });
 
 test('it holds station: far off it drifts after the player, near it slows and turns slowly about its axis', () => {

@@ -4,7 +4,8 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../src/sim/world.js';
-import { GUARD_TEAR, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
+import { GUARD_TEARS, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
+import { SEAL_TIME } from '../src/sim/staying.js';
 import { rightOf, upOf } from '../src/sim/flight.js';
 import { DT, arena, controls, killPlayer, run, landed } from './simkit.js';
 import { checkBoxes, halfAt, pilot, structure, samples } from './bosskit.js';
@@ -199,7 +200,7 @@ test('a bolt dropped onto any structural part of the carrier hits it, and one 2 
   }
 });
 
-test('while a bay stands the hull takes 40% of the damage; a bay destroyed breaches 12% of the hull past the shield', () => {
+test('while a bay stands the hull takes 40% of the damage; a bay destroyed tears its half of 12% of the hull, past the shield', () => {
   const { sim, boss, parts } = bossArena();
   let before = total(boss.dmg);
   intoBow(sim, boss, 100);
@@ -215,7 +216,7 @@ test('while a bay stands the hull takes 40% of the damage; a bay destroyed breac
   assert.equal(bay.alive, false);
   // outside a run a boss pays as in sector 1: the carrier 150, half in its kills, 750 points split 2000 : 4 × 100 : 2 × 250
   assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['hangar', 65]]);
-  assert.ok(Math.abs(boss.dmg.hull - (hull - GUARD_TEAR * hullMax)) < 1e-9, 'the breach');
+  assert.ok(Math.abs(boss.dmg.hull - (hull - (GUARD_TEARS / 2) * hullMax)) < 1e-9, 'the breach');
   assert.equal(boss.dmg.shield, shield, 'past the shield');
 
   other.dmg.shield = 0;
@@ -225,9 +226,9 @@ test('while a bay stands the hull takes 40% of the damage; a bay destroyed breac
   assert.equal(other.alive, false);
   boss.dmg.shield = 0;
   before = total(boss.dmg);
-  intoBow(sim, boss, 100);
+  intoBow(sim, boss, 10); // light enough to land in full (see staying.js)
   run(sim, 0.3, hold(sim));
-  assert.ok(Math.abs(before - total(boss.dmg) - 100) < 1e-9, 'unarmoured with both bays down');
+  assert.ok(Math.abs(before - total(boss.dmg) - 10) < 1e-9, 'unarmoured with both bays down');
 });
 
 test('bays launch pairs of fighters out of their mouths, never more than six at once', () => {
@@ -283,6 +284,8 @@ test('at 60% and 30% of its hull the carrier enters a new phase, and its turrets
   boss.dmg.shield = 0;
   boss.dmg.hull = boss.dmg.hullMax * 0.6 + 1;
   assert.deepEqual(ofType(nudge(), 'bossPhase').map((e) => e.phase), [2]);
+  run(sim, SEAL_TIME, keep); // sealed at its mark, its shield coming back meanwhile
+  boss.dmg.shield = 0;
   boss.dmg.hull = boss.dmg.hullMax * 0.3 + 1;
   assert.deepEqual(ofType(nudge(), 'bossPhase').map((e) => e.phase), [3]);
   assert.equal(boss.phase, 3);

@@ -6,7 +6,7 @@ import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import {
   ARRIVE_TIME, JAWS_GAP, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_DAMAGE, GLOB_FAN, GLOB_SPEED, GLOB_SPREAD, MAX_GLOBS, createSim,
 } from '../src/sim/world.js';
-import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
 import { COIL_TURN, ROLE_STATS, WEAVE_WIDTH, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { CLOUD_STEP, WAKE_PUFF } from '../src/sim/cloud.js';
@@ -223,8 +223,8 @@ test('a hit on a segment passes half to the head (armoured while a node stands) 
   boss.ai.timer = Infinity; // no charge
   const coil = boss.parts.filter((p) => p.role === 'coil')[0];
   const before = total(boss.dmg), coilBefore = total(coil.dmg);
-  shoot(sim, coil.flight.position, 100);
-  assert.ok(Math.abs(before - total(boss.dmg) - 100 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
+  shoot(sim, coil.flight.position, 60); // light enough to land in full (see staying.js)
+  assert.ok(Math.abs(before - total(boss.dmg) - 60 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
   assert.equal(total(coil.dmg), coilBefore);
   assert.equal(coil.alive, true);
 });
@@ -235,9 +235,9 @@ test('a rail slug fired down the body hurts the head once, as the first segment 
   const coils = boss.parts.filter((p) => p.role === 'coil');
   const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
   const before = total(boss.dmg);
-  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 100, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4 });
+  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 60, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4 });
   for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
-  assert.ok(Math.abs(before - total(boss.dmg) - 100 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
+  assert.ok(Math.abs(before - total(boss.dmg) - 60 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
 });
 
 test('a blast on the body hurts the head once, by the segment it lands hardest on', () => {
@@ -317,7 +317,7 @@ test('the head breaks the rocks it flies through', () => {
   assert.equal(rock.alive, false);
 });
 
-test('each node destroyed breaches 12% of the head; with all four gone the head takes full damage', () => {
+test('each node destroyed tears its quarter of 12% off the head; with all four gone the head takes full damage', () => {
   const { sim, boss } = lairArena();
   boss.ai.timer = Infinity;
   const max = boss.dmg.hullMax;
@@ -326,12 +326,12 @@ test('each node destroyed breaches 12% of the head; with all four gone the head 
     n.dmg.hull = 1;
     shoot(sim, n.flight.position, 10);
     assert.equal(n.alive, false, `node ${k} blew`);
-    assert.ok(Math.abs(before - boss.dmg.hull - GUARD_TEAR * max) < 1e-6, `node ${k} breached ${before - boss.dmg.hull}`);
+    assert.ok(Math.abs(before - boss.dmg.hull - (GUARD_TEARS / 4) * max) < 1e-6, `node ${k} breached ${before - boss.dmg.hull}`);
   }
   assert.equal(bossBar(sim).armored, false);
   const before = total(boss.dmg);
-  shoot(sim, boss.flight.position, 100);
-  assert.ok(Math.abs(before - total(boss.dmg) - 100) < 1e-6, `took ${before - total(boss.dmg)}`);
+  shoot(sim, boss.flight.position, 10);
+  assert.ok(Math.abs(before - total(boss.dmg) - 10) < 1e-6, `took ${before - total(boss.dmg)}`);
 });
 
 test("the leviathan charges when its cooldown is up: announced, boosting, it bites once for 30 and weaves again for its phase's cooldown", () => {
