@@ -23,10 +23,11 @@ For building and running the game, see the [README](../README.md).
 | M | Sound on / off (off until you turn it on; the toggle is also in the top-right corner of the menus and on the pause screen) |
 | `` ` `` | Tuning panel |
 
-Every action keeps working while you hold Shift. Two things a page cannot stop: five quick taps of Shift open
-Windows' Sticky Keys prompt (Windows' settings can turn it off), and Firefox opens its menu on a right click, the
-secondary's trigger, with Shift held. Or bind another key to **Slow down** in the pause screen's Controls. Shift is
-the one modifier you can bind, and only to slowing down.
+Every action keeps working while you hold Shift. A few things a page cannot stop: on Windows, five quick taps of
+Shift open the Sticky Keys prompt and the right Shift held for 8 seconds the Filter Keys one (its settings can turn
+both off), and Firefox opens its menu on a right click, the secondary's trigger, with Shift held. If they get in your
+way, bind another key to **Slow down** in the pause screen's Controls. Shift is the one modifier you can bind, and
+only to slowing down.
 
 ## A run
 

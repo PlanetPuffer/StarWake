@@ -629,6 +629,7 @@ test("a held Tab silences your actions, and a key pressed with it stays silent u
   assert.deepEqual([held.modules, held.ability, held.useConsumable, held.nextConsumable, held.select], [[false, false, false], false, false, false, null]);
   assert.deepEqual([held.throttle, held.boost, held.brake], [1, true, true]);
   up('Tab'); // let go before the key it was held with
+  assert.equal(win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'Quote', repeat: true })), false, 'nor as it repeats after');
   const after = c();
   assert.deepEqual([after.modules, after.ability], [[false, false, false], false], 'no press as Tab comes up first');
   for (const code of ['KeyX', 'KeyQ']) {

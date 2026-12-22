@@ -333,6 +333,22 @@ test('the brake neither ends a siege lock nor counts as a move, nor does a Space
   assert.equal(f.boosting, true);
 });
 
+test('a boost held until it ran dry stays spent through a siege lock, as it does without one', () => {
+  const sim = fitted('siegelock', 'hegemony');
+  const f = sim.player.flight;
+  run(sim, 0.5, () => controls(sim, { boost: true }));
+  f.boost = DT; // nearly dry
+  run(sim, 0.1, () => controls(sim, { boost: true }));
+  assert.equal(f.boosting, false);
+  run(sim, 3 * DT, press(sim, 1, { boost: true }));
+  assert.ok(sim.player.ability.active > 0);
+  f.boost = sim.playerParams.boostMax;
+  sim.player.ability.active = DT / 2;
+  run(sim, 0.2, () => controls(sim, { boost: true }));
+  assert.equal(sim.player.ability.active, 0);
+  assert.equal(f.boosting, false);
+});
+
 test('the brake reaches the ship through the world', () => {
   const sim = fitted('siegelock', 'hegemony');
   const f = sim.player.flight;

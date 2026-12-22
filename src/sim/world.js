@@ -2792,7 +2792,7 @@ export function createSim({
   /**
    * Whether a running siege lock holds the ship this step, decided before it flies: a thrust or boost pressed since the
    * lock (see abilities.js freshMove) ends it instead, and the ship flies. A held ship flies with neither throttle nor
-   * boost (no gauge burns, it is not boosting; a boost press the brake has spent stays spent) and is put back where it
+   * boost (no gauge burns, it is not boosting; a spent boost press stays spent) and is put back where it
    * stopped after (see pinAnchor).
    */
   function siegeHolds(controls) {

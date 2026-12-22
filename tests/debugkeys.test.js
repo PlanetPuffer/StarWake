@@ -2,6 +2,12 @@
 // fires no action with it, none with Shift, and the dock between runs keeps Shift+C.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Quaternion } from 'three';
+import { installDom } from './domkit.js';
+import { createInput, controlsFromInput } from '../src/input/input.js';
+import { createAimFrame } from '../src/input/aimframe.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DEBUG_KEYS, DEBUG_ROWS, debugCommand } from '../src/input/debugkeys.js';
 import { ACTIONS, DEBUG_CODES, keyLabel } from '../src/input/bindings.js';
 
@@ -47,4 +53,32 @@ test('the list names each chord by Tab and its keys', () => {
     for (const code of [codes[0], codes.at(-1)]) assert.ok(label.includes(keyLabel(code)), `${label}: ${code}`);
   });
   assert.deepEqual(DEBUG_KEYS.filter((row) => row.join().includes('Shift')).map(([label]) => label), ['Tab+C'], 'only the dock keeps a Shift key');
+});
+
+test('main.js does every command the table names', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const table = main.slice(main.indexOf('const DEBUG_COMMANDS = {'), main.indexOf('};', main.indexOf('const DEBUG_COMMANDS = {')));
+  const does = [...table.matchAll(/^  (\w+):/gm)].map(([, name]) => name).sort();
+  assert.deepEqual(does, [...new Set([...chords, ...plain].map(([, [name]]) => name))].sort());
+});
+
+test('no chord is an action too, whatever its key is bound to', () => {
+  installDom();
+  const win = new EventTarget();
+  Object.assign(globalThis, { window: Object.assign(win, { innerWidth: 800, innerHeight: 600 }) });
+  globalThis.document.addEventListener ??= () => {};
+  const canvas = new EventTarget();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const send = (type, code) => win.dispatchEvent(Object.assign(new Event(type), { code, shiftKey: false, repeat: false }));
+  const player = { alive: true, flight: { quaternion: new Quaternion() }, secondaries: [0, 1, 2, 3].map((slot) => ({ slot })), selected: 0 };
+  for (const [code] of chords) for (const first of ['Tab', code]) {
+    send('keydown', 'Tab');
+    send('keydown', code);
+    send('keyup', first);
+    const c = controlsFromInput(input, createAimFrame(), player, TUNING_DEFAULTS, 1 / 60);
+    assert.deepEqual([c.modules, c.ability, c.select, c.emptySlot, c.useConsumable, c.nextConsumable], [[false, false, false], false, null, null, false, false], code);
+    send('keyup', code);
+    send('keyup', 'Tab');
+  }
 });

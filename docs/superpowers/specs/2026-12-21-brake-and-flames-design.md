@@ -155,7 +155,8 @@ Rulings:
 - **The wheel reads whichever axis moved more**, with Shift or without, so a sideways swipe on a trackpad picks too.
 - **Two Shifts held**: letting one go brakes on. Windows sends no event for the first of two let go, so a Shift coming up
   with none left down clears both.
-- **A siege lock:** a Space held with the brake stays spent past the lock's end too. A fresh W with Shift held still ends
+- **A siege lock:** a Space held with the brake stays spent past the lock's end too, and so does one held until the boost
+  ran dry, which a lock used to give back (the one change for a pilot who never brakes). A fresh W with Shift held still ends
   the lock: it is a thrust.
 - **While landing** the stick is the game's, so the brake does nothing there.
 - `O` (the battle-size sector) had no line in the tuning panel's list; it has one now.

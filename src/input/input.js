@@ -189,7 +189,7 @@ export function createInput(element, { tuning, aim }) {
     // Keep bound keys and the arrows from doing their browser default (scrolling, Quick Find on / and '), but leave
     // form fields (the tuning panel) alone.
     if (e.target.closest?.('input, textarea, select, button')) return;
-    if (action !== null || (tab && !browsers) || e.code.startsWith('Arrow')) e.preventDefault();
+    if (action !== null || (chorded.has(e.code) && !browsers) || e.code.startsWith('Arrow')) e.preventDefault();
   });
   const letGo = (code) => {
     down.delete(code);
