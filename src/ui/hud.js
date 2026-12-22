@@ -43,6 +43,7 @@ import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
 import { createRadar } from './radar.js';
+import { setAttr, setHidden, setText } from './write.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
@@ -563,7 +564,7 @@ function gauge(parent, label, cls) {
   return (v, max) => {
     const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
     fill.style.transform = `scaleX(${t})`;
-    value.textContent = gaugeText(v);
+    setText(value, gaugeText(v));
     row.classList.toggle('low', t < 0.25);
   };
 }
@@ -975,7 +976,7 @@ function edgeArrow(arrow, s, cx, cy) {
   const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
   edgeAt.cos = Math.cos(ang); edgeAt.sin = Math.sin(ang);
   edgeAt.x = cx + edgeAt.cos * k; edgeAt.y = cy + edgeAt.sin * k;
-  arrow.setAttribute('transform', `translate(${edgeAt.x},${edgeAt.y}) rotate(${(ang * 180) / Math.PI + 90})`);
+  setAttr(arrow, 'transform', `translate(${edgeAt.x},${edgeAt.y}) rotate(${(ang * 180) / Math.PI + 90})`);
 }
 
 const tinted = new WeakMap();
@@ -1241,7 +1242,7 @@ export function createHud(root) {
     if (layout !== state.shown) {
       state.shown = layout;
       box.replaceChildren();
-      box.hidden = rows.length === 0;
+      setHidden(box, rows.length === 0);
       state.ui = rows.map((r) => {
         const ui = rosterCard(box, r);
         dress?.(ui.line, r);
@@ -1252,10 +1253,10 @@ export function createHud(root) {
       const ui = state.ui[i];
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
-      ui.left.textContent = r.left ?? '';
+      setText(ui.left, r.left ?? '');
       ui.line.classList.toggle('taken', Boolean(r.taken || r.lost)); // a rider holds it, or the Bloom has it for good
       ui.line.classList.toggle('targeted', Boolean(r.targeted));
-      if (ui.pips) ui.pips.textContent = '●'.repeat(r.chips.find((c) => c.id === 'flares')?.pips ?? 0); // a flares module's throws count down
+      if (ui.pips) setText(ui.pips, '●'.repeat(r.chips.find((c) => c.id === 'flares')?.pips ?? 0)); // a flares module's throws count down
     });
   }
   const rosterState = { shown: '', ui: [] }, foeState = { shown: '', ui: [] };
@@ -1319,9 +1320,9 @@ export function createHud(root) {
     }
     rows.forEach((r, i) => {
       const ui = moduleUi[i];
-      ui.cell.dataset.state = r.state;
+      setAttr(ui.cell, 'data-state', r.state);
       ui.dial.style.setProperty('--sweep', r.sweep.toFixed(3));
-      ui.time.textContent = r.state === 'ready' ? '' : moduleTime(r.left);
+      setText(ui.time, r.state === 'ready' ? '' : moduleTime(r.left));
     });
   }
 
@@ -1345,17 +1346,17 @@ export function createHud(root) {
       supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar) : null;
     }
     if (supplyNext) {
-      supplyNext.hidden = rows.filter((r) => !r.out).length < 2; // the next key switches, when there is a choice
+      setHidden(supplyNext, rows.filter((r) => !r.out).length < 2); // the next key switches, when there is a choice
       const next = keyText('nextConsumable'); // read each frame: a rebind changes no layout here
-      if (supplyNext.textContent !== next) supplyNext.textContent = next;
+      setText(supplyNext, next);
     }
     const use = keyText('useConsumable');
     rows.forEach((r, i) => {
       const ui = supplyUi[i];
       ui.cell.classList.toggle('selected', r.selected);
       ui.cell.classList.toggle('out', r.out);
-      ui.cell.dataset.key = r.selected ? use : '';
-      ui.count.textContent = `×${r.count}`;
+      setAttr(ui.cell, 'data-key', r.selected ? use : '');
+      setText(ui.count, `×${r.count}`);
     });
   }
 
@@ -1369,7 +1370,7 @@ export function createHud(root) {
       const sp = projectToScreen(at, camera, width, height);
       const t = s.lockT / s.stats.lockTime;
       const size = (bracketSize(at.distanceTo(camera.position)) / 2) * (LOCK_OPEN + (0.9 - LOCK_OPEN) * t);
-      lockMark.setAttribute('transform', `translate(${sp.x},${sp.y}) scale(${size})`);
+      setAttr(lockMark, 'transform', `translate(${sp.x},${sp.y}) scale(${size})`);
       lockMark.classList.toggle('locked', s.phase === 'locked');
       lockMark.style.display = sp.inFront ? '' : 'none';
     }
@@ -1381,7 +1382,7 @@ export function createHud(root) {
         return;
       }
       const sp = projectToScreen(view.poseOf(e).position, camera, width, height);
-      mark.setAttribute('transform', `translate(${sp.x},${sp.y - 22}) scale(5)`);
+      setAttr(mark, 'transform', `translate(${sp.x},${sp.y - 22}) scale(5)`);
       mark.style.display = sp.inFront ? '' : 'none';
     });
     const charge = chargeState(s);
@@ -1398,9 +1399,9 @@ export function createHud(root) {
   /** Ring `el` of radius `r` about (`cx`, `cy`), drawn clockwise from the top to `share` of the way round. */
   function sweep(el, r, share, cx, cy) {
     const len = 2 * Math.PI * r;
-    el.setAttribute('cx', cx); el.setAttribute('cy', cy);
-    el.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
-    el.setAttribute('stroke-dasharray', `${(len * share).toFixed(1)} ${len.toFixed(1)}`);
+    setAttr(el, 'cx', cx); setAttr(el, 'cy', cy);
+    setAttr(el, 'transform', `rotate(-90 ${cx} ${cy})`);
+    setAttr(el, 'stroke-dasharray', `${(len * share).toFixed(1)} ${len.toFixed(1)}`);
   }
 
   /** What the board holds, on screen. Only when something joined, changed or left. */
@@ -1459,8 +1460,8 @@ export function createHud(root) {
     },
     /** The frame probe's line under the FPS, or null to hide it. */
     setProbe(text) {
-      probeEl.hidden = text === null;
-      if (text !== null) probeEl.textContent = text;
+      setHidden(probeEl, text === null);
+      if (text !== null) setText(probeEl, text);
     },
     /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered). */
     setEntry(level) {
@@ -1491,59 +1492,59 @@ export function createHud(root) {
      */
     update(sim, view, camera, fps, dt, input, { lock, incoming }) {
       const width = window.innerWidth, height = window.innerHeight;
-      overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      setAttr(overlay, 'viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
       shield(p.dmg.shield, p.dmg.shieldMax);
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
-      sector.textContent = runLabel(sim);
+      setText(sector, runLabel(sim));
       const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
-      phase.textContent = phaseLabel(sim, battle);
-      twist.textContent = twistTag(sim);
-      callsEl.textContent = callsText(sim);
+      setText(phase, phaseLabel(sim, battle));
+      setText(twist, twistTag(sim));
+      setText(callsEl, callsText(sim));
       const readout = raidLine(sim);
-      capitalsEl.hidden = readout === null;
-      if (readout !== null) capitalsEl.textContent = readout;
+      setHidden(capitalsEl, readout === null);
+      if (readout !== null) setText(capitalsEl, readout);
       const bay = bayLine(sim);
-      bayEl.textContent = bay.text;
+      setText(bayEl, bay.text);
       bayEl.classList.toggle('fast', bay.fast);
-      score.textContent = scoreText(sim.score);
-      comboEl.textContent = comboText(sim);
+      setText(score, scoreText(sim.score));
+      setText(comboEl, comboText(sim));
       comboRow.classList.toggle('on', sim.comboTimer > 0);
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       lowEl.classList.toggle('on', sim.low?.on === true);
-      lockWarnEl.textContent = lockWarning(sim);
-      missileWarnEl.textContent = missileWarning(incoming);
+      setText(lockWarnEl, lockWarning(sim));
+      setText(missileWarnEl, missileWarning(incoming));
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
-      tractorWarnEl.textContent = tractorWarning(sim);
-      latchWarnEl.textContent = p.alive ? latchWarning(sim) : '';
-      launchWarnEl.textContent = p.alive ? launchWarning(sim) : '';
-      fpsEl.textContent = `${Math.round(fps)} FPS`;
+      setText(tractorWarnEl, tractorWarning(sim));
+      setText(latchWarnEl, p.alive ? latchWarning(sim) : '');
+      setText(launchWarnEl, p.alive ? launchWarning(sim) : '');
+      setText(fpsEl, `${Math.round(fps)} FPS`);
       const bar = bossBar(sim);
-      bossEl.hidden = bar === null;
+      setHidden(bossEl, bar === null);
       if (bar) {
         if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
-        bossName.textContent = bar.name;
-        bossTag.hidden = !bar.armored;
+        setText(bossName, bar.name);
+        setHidden(bossTag, !bar.armored);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
-        bossFuse.hidden = bar.fuse === null;
+        setHidden(bossFuse, bar.fuse === null);
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
       }
       const bars = battleBars(sim, battle);
-      battleEl.hidden = bars === null;
+      setHidden(battleEl, bars === null);
       status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
       card.classList.toggle('under-bars', bars !== null);
       if (bars) {
         for (const [box, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
-          box.name.textContent = b.name;
-          box.state.textContent = b.state;
+          setText(box.name, b.name);
+          setText(box.state, b.state);
           box.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
         }
       }
 
       const cx = width / 2, cy = height / 2;
-      aimCircle.setAttribute('cx', cx); aimCircle.setAttribute('cy', cy);
+      setAttr(aimCircle, 'cx', cx); setAttr(aimCircle, 'cy', cy);
       overlay.classList.toggle('dead', !p.alive);
 
       // Unlocked (and no lock on its way): the cursor steers, so it is drawn as a dot in place of the hidden pointer.
@@ -1552,18 +1553,18 @@ export function createHud(root) {
       const marks = steerMarks(input);
       document.body.toggleAttribute('data-unlocked', marks.dot);
       const said = lockNotice(input);
-      noticeEl.textContent = said;
+      setText(noticeEl, said);
       noticeEl.classList.toggle('show', notice.step(said, dt));
       const hint = steerHint(input);
-      hintEl.textContent = hint;
+      setText(hintEl, hint);
       hintEl.classList.toggle('show', hint !== '');
       hintEl.style.top = `${steerHintTop(width, height)}px`;
       const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
-      deadZone.setAttribute('cx', cx); deadZone.setAttribute('cy', cy); deadZone.setAttribute('r', dz);
+      setAttr(deadZone, 'cx', cx); setAttr(deadZone, 'cy', cy); setAttr(deadZone, 'r', dz);
       deadZone.style.display = marks.ring ? '' : 'none';
       const c = marks.dot ? input.cursor : null;
       steer.style.display = c ? '' : 'none';
-      if (c) { steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y); }
+      if (c) { setAttr(steer, 'cx', c.x); setAttr(steer, 'cy', c.y); }
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
       // and has shown itself (a dormant mimic has not), as many as the pool holds: the field's room and the sector's
@@ -1593,7 +1594,7 @@ export function createHud(root) {
         }
         if (scan && seen) {
           const ring = scanMarks[scanned++];
-          ring.setAttribute('cx', s.x); ring.setAttribute('cy', s.y);
+          setAttr(ring, 'cx', s.x); setAttr(ring, 'cy', s.y);
           ring.classList.toggle('hidden', scan === 'hidden');
           tint(ring, markOf(e, sim));
           ring.style.display = '';
@@ -1609,15 +1610,15 @@ export function createHud(root) {
       gateMark.style.display = gateSeen ? '' : 'none';
       gateArrow.style.display = gateOn && !gateSeen ? '' : 'none';
       if (gateSeen) {
-        gateMark.setAttribute('transform', `translate(${gs.x},${gs.y})`);
-        gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole);
+        setAttr(gateMark, 'transform', `translate(${gs.x},${gs.y})`);
+        setText(gateLabel, gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
       const heading = approachOf(sim), bs = heading ? projectToScreen(heading.mouth, camera, width, height) : null;
       const baySeen = heading !== null && onScreen(bs, width, height);
       bayMark.style.display = baySeen ? '' : 'none';
       if (baySeen) {
-        bayMark.setAttribute('transform', `translate(${bs.x},${bs.y})`);
+        setAttr(bayMark, 'transform', `translate(${bs.x},${bs.y})`);
         bayMark.classList.toggle('fast', heading.fast);
       }
 
@@ -1632,8 +1633,8 @@ export function createHud(root) {
       planetMark.classList.toggle('shut', mark?.open === false);
       planetArrow.classList.toggle('shut', mark?.open === false);
       if (planetSeen) {
-        planetMark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
-        planetLabel.textContent = mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal);
+        setAttr(planetMark, 'transform', `translate(${ps.x},${ps.y})`);
+        setText(planetLabel, mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal));
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
       // Each standing objective target, then each relay powering a dome over one, then each radar (see groundMark): a
@@ -1650,8 +1651,8 @@ export function createHud(root) {
         mark.style.display = seen ? '' : 'none';
         arrow.style.display = seen ? 'none' : '';
         if (seen) {
-          mark.setAttribute('transform', `translate(${s.x},${s.y})`);
-          label.textContent = kind === 'radar' ? radarText(at.distanceTo(me.position)) : targetText(at.distanceTo(me.position));
+          setAttr(mark, 'transform', `translate(${s.x},${s.y})`);
+          setText(label, kind === 'radar' ? radarText(at.distanceTo(me.position)) : targetText(at.distanceTo(me.position)));
         } else edgeArrow(arrow, s, cx, cy);
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';
@@ -1662,7 +1663,7 @@ export function createHud(root) {
         const e = docking[i], s = e ? projectToScreen(view.poseOf(e).position, camera, width, height) : null;
         const seen = Boolean(e) && onScreen(s, width, height);
         mark.style.display = seen ? '' : 'none';
-        if (seen) mark.setAttribute('transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
+        if (seen) setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
       });
 
       // Each bomber on its run: its mark in view.
@@ -1673,7 +1674,7 @@ export function createHud(root) {
         mark.style.display = seen ? '' : 'none';
         if (!seen) return;
         mark.classList.toggle('ours', b.ours);
-        mark.setAttribute('transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(b.ship).position.distanceTo(camera.position)) / 2})`);
+        setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(b.ship).position.distanceTo(camera.position)) / 2})`);
       });
 
       // Each wreck the Bloom is claiming: its ring and seconds left, in view.
@@ -1683,8 +1684,8 @@ export function createHud(root) {
         const seen = Boolean(w) && onScreen(s, width, height);
         mark.style.display = seen ? '' : 'none';
         if (!seen) return;
-        mark.setAttribute('transform', `translate(${s.x},${s.y})`);
-        label.textContent = `WAKING ${w.left}`;
+        setAttr(mark, 'transform', `translate(${s.x},${s.y})`);
+        setText(label, `WAKING ${w.left}`);
       });
 
       // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.
@@ -1695,8 +1696,8 @@ export function createHud(root) {
       aceMark.style.display = aceSeen ? '' : 'none';
       aceArrow.style.display = ace && !aceSeen ? '' : 'none';
       if (aceSeen) {
-        aceMark.setAttribute('transform', `translate(${as.x},${as.y})`);
-        aceLabel.textContent = aceName(ace);
+        setAttr(aceMark, 'transform', `translate(${as.x},${as.y})`);
+        setText(aceLabel, aceName(ace));
         tint(aceLabel, markOf(ace, sim));
         foeName(aceLabel, aceLabel.textContent, as.x, as.y + ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position));
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
@@ -1710,8 +1711,8 @@ export function createHud(root) {
         mark.style.display = seen ? '' : 'none';
         arrow.style.display = m && !seen ? '' : 'none';
         if (seen) {
-          mark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
-          label.textContent = m.label;
+          setAttr(mark, 'transform', `translate(${ps.x},${ps.y})`);
+          setText(label, m.label);
           tint(label, markOf(m.ship, sim));
           foeName(label, m.label, ps.x, ps.y + ACE_LABEL_Y, view.poseOf(m.ship).position.distanceTo(me.position));
         } else if (m) edgeArrow(arrow, ps, cx, cy);
@@ -1729,12 +1730,12 @@ export function createHud(root) {
         arrow.style.display = !seen && at.distanceTo(me.position) < ALLY_ARROW_RANGE ? '' : 'none';
         if (seen) {
           const top = s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2, far = at.distanceTo(me.position);
-          mark.setAttribute('transform', `translate(${s.x},${top})`);
+          setAttr(mark, 'transform', `translate(${s.x},${top})`);
           const said = wingLabel(w, far);
-          label.textContent = said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign;
+          setText(label, said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign);
           mark.classList.toggle('taken', said.taken || said.lost); // in the Bloom's mark colour, a rider on it
           second.style.display = said.elite ? '' : 'none';
-          label.setAttribute('y', said.elite ? -15 : -10); // above the doubled chevron
+          setAttr(label, 'y', said.elite ? -15 : -10); // above the doubled chevron
           label.style.opacity = said.alpha.toFixed(2);
           named(label, label.textContent, s.x, top + (said.elite ? -15 : -10), far);
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
@@ -1758,26 +1759,26 @@ export function createHud(root) {
         m.mark.style.display = oSeen ? '' : 'none';
         m.arrow.style.display = m.arrowLabel.style.display = oSeen ? 'none' : '';
         if (oSeen) {
-          m.mark.setAttribute('transform', `translate(${os.x},${os.y})`);
+          setAttr(m.mark, 'transform', `translate(${os.x},${os.y})`);
           let base = COURIER_LABEL_Y;
           if (!isCourier) {
             const half = bracketSize(at.distanceTo(camera.position)) / 2 + 8;
-            m.corners.setAttribute('d', freighterBox(half));
-            m.track.setAttribute('x', -half); m.track.setAttribute('y', half + 5);
-            m.hull.setAttribute('x', -half); m.hull.setAttribute('y', half + 5);
-            m.track.setAttribute('width', 2 * half);
-            m.hull.setAttribute('width', 2 * half * (o.dmg.hull / o.dmg.hullMax));
+            setAttr(m.corners, 'd', freighterBox(half));
+            setAttr(m.track, 'x', -half); setAttr(m.track, 'y', half + 5);
+            setAttr(m.hull, 'x', -half); setAttr(m.hull, 'y', half + 5);
+            setAttr(m.track, 'width', 2 * half);
+            setAttr(m.hull, 'width', 2 * half * (o.dmg.hull / o.dmg.hullMax));
             base = half + 22;
           }
           const w = m.label.textContent.length * LABEL_CHAR + 4; // labels never overlap: a later one in the list (lane order) steps down a line
           const y = stackedY(placedX, placedY, placedW, placed, os.x, os.y + base, w);
           placedX[placed] = os.x; placedY[placed] = y; placedW[placed++] = w;
-          m.label.setAttribute('y', y - os.y);
+          setAttr(m.label, 'y', y - os.y);
         } else {
           edgeArrow(m.arrow, os, cx, cy);
           const inward = isCourier ? 30 : 24, wide = 46; // the label sits inside the arrow, clear of the edge it is pinned to
-          m.arrowLabel.setAttribute('x', edgeAt.x - edgeAt.cos * (inward + wide * Math.abs(edgeAt.cos)));
-          m.arrowLabel.setAttribute('y', edgeAt.y - edgeAt.sin * inward + 4);
+          setAttr(m.arrowLabel, 'x', edgeAt.x - edgeAt.cos * (inward + wide * Math.abs(edgeAt.cos)));
+          setAttr(m.arrowLabel, 'y', edgeAt.y - edgeAt.sin * inward + 4);
         }
       }
       if (!courierDrawn) courierMark.mark.style.display = courierMark.arrow.style.display = courierMark.arrowLabel.style.display = 'none';
@@ -1792,7 +1793,7 @@ export function createHud(root) {
       const lockSeen = locker && onScreen(ls, width, height);
       lockChevron.style.display = lockSeen ? '' : 'none';
       lockArrow.style.display = locker && !lockSeen ? '' : 'none';
-      if (lockSeen) lockChevron.setAttribute('transform', `translate(${ls.x},${ls.y - 22 - bracketSize(view.poseOf(locker).position.distanceTo(camera.position)) / 2})`);
+      if (lockSeen) setAttr(lockChevron, 'transform', `translate(${ls.x},${ls.y - 22 - bracketSize(view.poseOf(locker).position.distanceTo(camera.position)) / 2})`);
       else if (locker) edgeArrow(lockArrow, ls, cx, cy);
 
       missileMarks.forEach(({ mark, arrow }, i) => {
@@ -1804,7 +1805,7 @@ export function createHud(root) {
         if (!m) return;
         mark.classList.toggle('urgent', m.urgent);
         arrow.classList.toggle('urgent', m.urgent);
-        if (seen) mark.setAttribute('transform', `translate(${ms.x},${ms.y})${m.urgent ? ' scale(1.4)' : ''}`);
+        if (seen) setAttr(mark, 'transform', `translate(${ms.x},${ms.y})${m.urgent ? ' scale(1.4)' : ''}`);
         else edgeArrow(arrow, ms, cx, cy);
       });
 
@@ -1814,7 +1815,7 @@ export function createHud(root) {
         // Drawn where the guns converge: the lead point's range with a target, as the sim aims them.
         const range = target && p.hasLead ? p.lead.distanceTo(p.flight.position) : CONVERGE_RANGE;
         const s = projectToScreen(boresight(me.position, me.quaternion, range, aimPoint), camera, width, height);
-        sight.setAttribute('transform', `translate(${s.x},${s.y})`);
+        setAttr(sight, 'transform', `translate(${s.x},${s.y})`);
         sight.classList.toggle('hot', p.onTarget);
       }
 
@@ -1822,18 +1823,18 @@ export function createHud(root) {
         rel.copy(target.flight.velocity).sub(p.flight.velocity);
         const s = projectToScreen(targetAt, camera, width, height);
         const size = bracketSize(targetAt.distanceTo(camera.position));
-        bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
-        bracket.setAttribute('width', size); bracket.setAttribute('height', size);
+        setAttr(bracket, 'x', s.x - size / 2); setAttr(bracket, 'y', s.y - size / 2);
+        setAttr(bracket, 'width', size); setAttr(bracket, 'height', size);
         bracket.style.display = '';
         tint(bracket, markOf(target, sim));
-        plateText.textContent = targetLine(target, sim);
+        setText(plateText, targetLine(target, sim));
         tint(plateText, markOf(target, sim));
-        plateText.setAttribute('x', s.x); plateText.setAttribute('y', s.y + Math.max(size / 2, target.ace || target.pilot ? ACE_LABEL_Y : 0) + 14); // under an ace's or a pilot's name
+        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, target.ace || target.pilot ? ACE_LABEL_Y : 0) + 14); // under an ace's or a pilot's name
         plateText.style.display = '';
         const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
         if (aim) {
           const l = projectToScreen(aim, camera, width, height);
-          lead.setAttribute('transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);
+          setAttr(lead, 'transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);
           lead.style.display = '';
         } else lead.style.display = 'none';
       } else {
