@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
-import { newWar, toggleMate } from '../src/sim/campaign.js';
+import { castFor, newWar, toggleMate } from '../src/sim/campaign.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { PILOT_BREAK } from '../src/sim/ai.js';
 import { WAKE_PUFF } from '../src/sim/cloud.js';
@@ -372,4 +372,23 @@ test('the radio changes nothing of the fight: a sector flown with it, silenced, 
   const past = fly(undefined, bankHeard('', heard.said.map((t) => Object.values(BANK).flat().find((l) => l.text === t)?.key ?? '').join('')));
   assert.notDeepEqual(past.said, heard.said, 'another past, other words');
   assert.deepEqual({ ...past, said: 0 }, { ...heard, said: 0 });
+});
+
+test('nor does what is remembered: a remembered rival flown against, the radio on and silenced, ends the same', () => {
+  const [pilot] = castFor(newWar(8).campaign, 'compact');
+  const mates = matesOf(3).map((m) => ({ ...m, deeds: [{ what: 'fell', who: pilot.id, name: pilot.callsign, at: 1 }] }));
+  const fly = (change = () => {}) => {
+    const sim = sector(3, mates, 11, attack(3));
+    sim.invincible = false;
+    change(sim);
+    sim.spawnRival(pilot, sim.player.flight.position.clone().add(new Vector3(0, 0, -900)));
+    const events = run(sim, 30, (i) => controls(sim, { fire: i % 3 === 0 }));
+    return {
+      said: callouts(events).map((c) => c.what), score: sim.score, hull: sim.player.dmg.hull, rng: sim.rng.next(),
+      ships: [...sim.enemies, ...sim.wing].map((s) => [s.id, s.alive, s.flight.position.toArray().map((n) => n.toFixed(6))]),
+    };
+  };
+  const heard = fly(), silent = fly((sim) => { sim.radio = { say: () => null, third: () => false }; });
+  assert.ok(heard.said.includes('rivalIn'), `the set-up: the rival is spoken of (${heard.said})`);
+  assert.deepEqual({ ...silent, said: 0 }, { ...heard, said: 0 });
 });

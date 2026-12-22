@@ -12,7 +12,7 @@ import { FACTS, NO_AIR, asking, killsOf } from '../src/sim/voices/facts.js';
 import { HEARD_MAX, heardRuns, mergeHeard } from '../src/sim/voices/heard.js';
 import { LINES } from '../src/sim/voices/lines.js';
 import { createSim } from '../src/sim/world.js';
-import { NO_TALLY, bankWar, newWar, toggleMate } from '../src/sim/campaign.js';
+import { NO_TALLY, bankWar, castFor, newWar, toggleMate } from '../src/sim/campaign.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -33,7 +33,7 @@ test('every line: 60 characters at most with the longest names in it, no "he" or
   }
   assert.equal(new Set(ALL.map((l) => l.text)).size, ALL.length, 'no two alike');
   assert.equal(new Set(ALL.map((l) => l.key)).size, ALL.length, 'no two of one hash (voices/heard.js)');
-  const named = { down: ['who'], rival: ['foe'], count: ['n'] };
+  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who'], rival: ['foe', 'who'], count: ['n'] };
   for (const { what, text } of ALL) for (const [, k] of text.matchAll(/\{(\w+)\}/g)) assert.ok(named[what]?.includes(k), `${what} knows no {${k}}: ${text}`);
 });
 
@@ -47,8 +47,8 @@ test("every line's voice is one there is, and every fact it asks for is known", 
   assert.deepEqual(Object.keys(FACTS).filter((f) => !used.has(f)), [], 'no fact nobody speaks of');
 });
 
-test('every call has something to say from every kind of pilot, whatever the facts; but a save, which says only what it did for you', () => {
-  for (const what of Object.keys(CALLS).filter((w) => w !== 'save')) {
+test('every call has something to say from every kind of pilot, whatever the facts; but a save, which says only what it did for you, and a rival arriving, said only of one remembered', () => {
+  for (const what of Object.keys(CALLS).filter((w) => !['save', 'rivalIn'].includes(w))) {
     for (const habit of HABIT_IDS) for (const nerve of [0.1, 0.5]) for (const aggression of [0.5, 0.9]) for (const background of Object.values(BACKGROUNDS).flat()) {
       const by = { habit, background, traits: { nerve, aggression } };
       assert.ok(BANK[what].some((l) => speaks(by, l) && l.needs.length === 0), `${what}: ${habit} ${background}`);
@@ -89,7 +89,7 @@ function flown({ mates = matesOf(2), run = {}, war = {}, wing = 3 } = {}) {
   const base = createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates);
   const it = { ...base, sector: 5, planet: false, twist: null, territory: HEGEMONY_SPACE, mix: { kind: 'squadron', role: 'attack', wing }, ...run, war: { ...base.war, ...war } };
   const options = sectorOptions(it), sim = createSim({ ...options, ship: shipStats({ ...startingProgress(7), side: 'compact' }) });
-  return { sim, air: options.sector.radio, w: sim.wing.find((s) => s.mate), run: it };
+  return { sim, air: { ...NO_AIR, ...options.sector.radio }, w: sim.wing.find((s) => s.mate), run: it }; // the air as the world has it
 }
 /** Whether `fact` holds in `f` (flown's), of `about`. */
 const holds = (f, fact, about = {}) => asking({ sim: f.sim, air: f.air, ...about })(fact, f.w);
@@ -299,4 +299,47 @@ test('what a run has heard goes with it over its sectors, into the next run, and
 
 test('a radio with no run behind it knows nothing of one', () => {
   assert.deepEqual(createRadio(createRng(1), NO_AIR).carried, { said: '', turns: {} });
+});
+
+test('a line of what is remembered is said only while it is so', () => {
+  const [a, b] = matesOf(2), deed = (what, id, more = {}) => ({ what, who: what === 'lost' ? 'pdead' : id, ...(what === 'lost' ? { by: id, name: 'LARK' } : {}), at: 1, ...more });
+  const f = (deeds, past = { fallen: null, knew: [], changedSides: false }) => flown({ mates: [{ ...a, deeds }, b], war: { past } });
+  const about = { rival: 'pfoe' };
+  for (const [fact, what] of [['putMeDown', 'fell'], ['iPutThemDown', 'got'], ['killedFriend', 'lost'], ['avenged', 'lost']]) {
+    assert.ok(holds(f([deed(what, 'pfoe')]), fact, about), fact);
+    assert.ok(holds(f([deed(what, 'pfoe')]), 'remembers', about), fact);
+    assert.ok(!holds(f([deed(what, 'pother')]), fact, about), `${fact}: another rival`);
+    assert.ok(!holds(f([]), fact, about), `${fact}: nothing remembered`);
+  }
+  assert.ok(!holds(f([]), 'remembers', about));
+  assert.ok(holds(f([], { fallen: 'LARK', knew: [a.id], changedSides: false }), 'slotEmpty') && !holds(f([]), 'slotEmpty'));
+  assert.ok(!holds(f([], { fallen: 'LARK', knew: ['pother'], changedSides: false }), 'slotEmpty'), 'one who never flew with them');
+  assert.ok(holds(f([], { fallen: null, knew: [], changedSides: true }), 'changedSides') && !holds(f([]), 'changedSides'));
+  assert.ok(!holds(flown(), 'slotEmpty') && !holds(flown(), 'changedSides'), 'a run with no war remembered');
+});
+
+test('a rival one of the wing remembers is spoken of as they arrive and as they fall; an unknown one only as they fall', () => {
+  const [a, b] = matesOf(2), c = picked(2), [pilot] = castFor(c, 'compact');
+  const heard = (deeds) => {
+    const f = flown({ mates: [{ ...a, deeds }, { ...b, deeds: [] }] });
+    f.sim.enemies.length = 0;
+    const lines = [];
+    const step = (n) => {
+      for (let i = 0; i < n; i++) {
+        f.sim.step(1 / 60, still(f.sim));
+        for (const ev of f.sim.drainEvents()) if (ev.type === 'callout') lines.push(ev);
+      }
+    };
+    step(600); // past the arrival's line and its gaps
+    lines.length = 0;
+    f.sim.spawnRival(pilot, new Vector3(0, 0, -1500));
+    step(300);
+    return lines.filter((l) => l.what === 'rivalIn');
+  };
+  const foe = pilot.callsign[0] + pilot.callsign.slice(1).toLowerCase();
+  const [line, ...more] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }]);
+  assert.equal(more.length, 0);
+  assert.equal(line.id, a.id, 'the one who remembers');
+  assert.ok([`${foe}. I know that paint.`, `That's ${foe}. Everyone act natural.`, `${foe}. That's the one who got Lark.`].includes(line.text), line.text);
+  assert.deepEqual(heard([]), []);
 });

@@ -114,3 +114,14 @@ test("a Bloom pilot fights both navies, so both Pilots pages show their rosters"
     assert.equal(page.tiles.length, progress.war.campaign.rosters[side].length, side);
   }
 });
+
+test("a dossier: what a pilot remembers, once they remember anything; where a pilot of yours is from", () => {
+  const at = (p) => dossier(progress, `pilot:${p.id}`).lines;
+  const [mate] = mine, [rival] = theirs;
+  assert.ok(!at(mate).some(([k]) => k === 'Remembers'), 'nothing yet');
+  assert.match(Object.fromEntries(at(mate)).From, /^(Raised|From|Writes) /);
+  assert.ok(!at(rival).some(([k]) => k === 'From'), "a rival's past is not yours to read");
+  const war = { ...progress.war, flown: 1, campaign: { ...progress.war.campaign, rosters: { ...progress.war.campaign.rosters, hegemony: [{ ...rival, deeds: [{ what: 'fell', who: 'you', at: 1, front: progress.war.campaign.front.name, sector: 8 }] }, ...theirs.slice(1)] } } };
+  const remembers = Object.fromEntries(dossier({ ...progress, war }, `pilot:${rival.id}`).lines).Remembers;
+  assert.deepEqual(remembers, [`Shot down by you at the ${war.campaign.front.name}, sector 8, last time out`]);
+});

@@ -21,6 +21,42 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
 /**
+ * Two pilots given something to remember (memory.js), as a few banked runs would leave them: the first of the side you
+ * fight shot down by you and shooting you down, and the first of your own after losing a friend to them.
+ */
+const REMEMBERED = `(() => {
+  const war = starwake.progress.war, c = war.campaign, mine = starwake.progress.side;
+  const [mate] = c.rosters[mine], [foe, friend] = c.rosters[c.sides.find((s) => s !== mine)];
+  const here = { front: c.front.name };
+  war.flown = 7;
+  foe.record = { runs: 7, kills: 5, downed: 2, you: { kills: 1, downed: 2, wing: 0 } };
+  mate.record = { runs: 7, kills: 12, downed: 1, you: { kills: 0, downed: 0, wing: 5 } };
+  foe.deeds = [
+    { what: 'got', who: 'you', at: 7, ...here, sector: 9 },
+    { what: 'fell', who: 'you', at: 5, ...here, sector: 8, n: 2 },
+    { what: 'got', who: mate.id, name: mate.callsign, at: 2, front: 'A front long gone', sector: 6 },
+  ];
+  mate.deeds = [
+    { what: 'got', who: friend.id, name: friend.callsign, at: 6, ...here, sector: 4 },
+    { what: 'lost', who: 'gone', name: 'LARK', by: foe.id, at: 5, ...here, sector: 8 },
+    { what: 'fell', who: foe.id, name: foe.callsign, at: 2, ...here, sector: 6 },
+  ];
+  return 'ok';
+})()`;
+
+/** Press the `n`th `selector`, then scroll the dossier it opens into view. */
+const OPEN_DOSSIER = (selector, box) => ({ call: `(async () => {
+  const t = document.querySelector('${selector}');
+  if (!t) return 'FAIL: no ${selector}';
+  t.click();
+  await new Promise((r) => setTimeout(r, 200));
+  const d = document.querySelector('${box}');
+  if (!d || !d.textContent.includes('Remembers')) return 'FAIL: nothing remembered in ${box}';
+  d.querySelector('.dossier').scrollIntoView({ block: 'center' });
+  return 'ok';
+})()` });
+
+/**
  * Launch a run from the dock: the seeded random numbers restart at `seed` in the same breath as the click, and the loop
  * is paused at once, so the sector's seed and everything after it come from game steps only, not from frame timing.
  */
@@ -797,6 +833,17 @@ export const SCENARIOS = {
         ]),
       ];
     },
+  },
+  memory: {
+    describe: "what pilots remember, in their dossier: the War tab's front page (a rival) and squadron page (one of yours)",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { call: REMEMBERED },
+      { click: '.dock-tab[data-tab="war"]' }, { wait: 600 },
+      OPEN_DOSSIER(`.war-roster ~ .war-roster .war-pilot`, '#war-dossier'), { wait: 900 }, { shot: 'rival' },
+      { click: '.war-page[data-page="squadron"]' }, { wait: 400 },
+      OPEN_DOSSIER('.squad-pick', '#squad-detail'), { wait: 400 }, { shot: 'squadron' },
+    ],
   },
   flight: {
     describe: 'a run started, invincible, in space',

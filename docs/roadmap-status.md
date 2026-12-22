@@ -195,18 +195,16 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
 6 to 10 ms a frame), #262 (the desert's storms), #267 (the Reaver bigger), #255 (the bounty ace), #270 (the tools), #265
-(the Shift brake, debug keys on Tab), #271 (ground targets lit), and the specs #245, #249 to #254, #256, #259, #261, #263.
+(the Shift brake, debug keys on Tab), #271 (ground targets lit), #268 (the run-over screen), #273 (a save too big for the
+server is refused cleanly), #274 (engine flames), #276 (messages in flight), #277 (the 60 frames a second limit), #278 (the
+squad's voices, radio PR 1), and the specs #245, #249 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `run-over-screen` (#268) | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
-| `boss-staying` (#269) | Bosses harden and seal (boss presence PR 1) | built and checked; merge together with `carrier-course`, not before |
-| `carrier-course` | The carrier's course and weapons (boss presence PR 2, offence PR 1) | stacked on `boss-staying` |
-| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
-| `engine-flames` (#274) | Flames tied to speed and ship size (brake spec, build 2) | built, awaiting the owner's merge; the carrier's course can sit on its rule |
-| `squad-wing` (#279) | The wing (squadron duel PR 1) | built, awaiting merge; no band loosened |
+| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269), which is closed when it lands; waits for the owner's answers below, then merges main again (#277 clashes in `hud.js` and `gpuframe.mjs`) |
+| `squad-wing` (#279) | The wing (squadron duel PR 1) | built and checked, no band loosened; **accepted as built by the owner on 2026-12-22** (the settings beyond §8, the longer sectors, and 56 to 62% of the kills beside a strong four), to be judged by playing. Lands before the carrier (#275), which then resolves the clash in `hud.js`, `main.js` and two test files, and runs the bands again |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -217,11 +215,11 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
      --sheet` and reports of at most 25 lines (CLAUDE.md, Commands).
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
-2. Messages in flight (run-over spec, build 2), then the radio's PR 1 (it speaks through it).
+2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. Boss presence PR 2: the carrier's course with boss offence PR 1; merge with PR 1.
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
-5. The wing (squadron duel PR 1), then rival flights PR 2 as amended, then the duel.
-6. Engine flames (brake spec, build 2); living capitals PR 1 and on.
+5. Rival flights PR 2 as amended, once the wing (#279) is in, then the duel.
+6. Living capitals PR 1 and on. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
@@ -233,12 +231,22 @@ Most of these edit `world.js`: at most two of them at a time, the rest render or
 
 **Watch**: `tests/capitalperf.test.js` fails about one run in three on main under load and sits close to its limit: run it
 alone on a quiet machine and look at it. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
-bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that build stops and asks if they cannot hold.
+bands hold with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
+change to a squadron sector measures them again.
 
-**Open with the owner**: should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under
-the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%);
-should strong and weak hits still show on a hardened boss, going dull only while it is sealed (recommended: a fully
-upgraded ship sees dull hits for about 93% of a sector 1 carrier fight in #269); is the mauve convoy paint too colourful.
+**Open with the owner** (the coordinating session's pick first):
+
+- *The carrier (#275), which waits on these four*: its flak leads you (keep); a burst does 10, where the spec guessed 30
+  (keep 10); each launch of its last stand brings another elite (keep); strong and weak hits show on a hardened boss as on
+  any, dull only while it is sealed (change to that: as built, a fully upgraded ship sees dull hits for about 93% of a
+  sector 1 carrier fight).
+- *The radio (#278)*: a guardian's "on the one shooting at you" said half as often, or every time as now; the extra lines
+  (PR 7) sooner, or in the planned order. Lines heard in an earlier run are at 59 over ten runs, against a target of 60.
+- *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
+  so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
+- *Flames (#274)*: should they differ more between the player's own six ships (yes).
+- Should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under the smallest required
+  target); are fewer wings on escorts and intercepts fine (27%, was 43%); is the mauve convoy paint too colourful.
 
 ### Handover, 2026-12-11
 
@@ -347,16 +355,14 @@ focus (the owner may reorder them):
   PR 2, the flames, **built in PR #274**.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
-  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268** (branch
-  `run-over-screen`); then the messages (before the chat's builds, which speak through it), **built on
-  `flight-messages`** (PR open, not merged).
+  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268**;
+  then the messages, which the chat's builds speak through, **built in PR #276**.
 - **Voices on the radio** (`2026-12-21-radio-voices-design.md`, its finished lines in `2026-12-21-radio-voices-lines.md`;
   the owner, 2026-12-21: the pilots' chat repeats itself, the enemy's pilots should talk and remember you, and mechanics
   behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
-  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**
-  (branch `radio-voices`; open, not merged).
+  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**; PR 2, memory, built (branch `radio-memory`).
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
