@@ -11,6 +11,7 @@
 
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
+import { playHail } from './hail.js';
 
 const MASTER = 0.7;
 const MUSIC_LEVEL = 0.32;       // the band under the effects, about -10 dB
@@ -24,7 +25,7 @@ const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning c
 const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
-  'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
+  'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
   'flak', 'shellWarn', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
   'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
@@ -412,6 +413,9 @@ function buildSound(ctx, every) {
       if (t - lastMissileWarn < MISSILE_WARN_GAP[urgent ? 1 : 0]) return;
       lastMissileWarn = t;
       tone('sine', 2400, 1300, t, 0.08, 0.06);
+    },
+    hail(side) {
+      playHail(side, ctx.currentTime, tone, burst);
     },
     lockTone() {
       const t = ctx.currentTime;

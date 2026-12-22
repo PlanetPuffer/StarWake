@@ -1,0 +1,378 @@
+// The other side on the radio (docs/superpowers/specs/2026-12-21-radio-voices-design.md §3): when a rival hails you and
+// which of their lines fits what is between you, the exchanges with your squad, what they say in the fight, the call from
+// the ward, the ace, the Reaver, the echo of a mate the Bloom took and the word the run-over screen quotes. The lines are
+// in rivals.js; the radio (radio.js) picks them and keeps the air. The world tells it what happens (`saw`, each event;
+// `struck`, each hit) and steps it after the fight (`step`); it only reads the sim and emits `callout` events, on its own
+// stream, so it changes nothing of the fight.
+import { backgroundOf } from './background.js';
+import { asking } from './facts.js';
+import { EXCHANGES, HAIL_TIME, RIVAL_CALLS } from './rivals.js';
+import { nameOf } from '../radio.js';
+import { ago, deedWith } from '../memory.js';
+import { ACE_FLYING } from '../pilots.js';
+
+/** A hit that takes this share of a rival's hull within HARD_TIME seconds is hard. */
+const HARD_SHARE = 0.25, HARD_TIME = 3;
+/** A taunt comes this many seconds after its speaker arrives… */
+const TAUNT_AFTER = [8, 20];
+/** …a silence's remark this long after their hail, the ward's call this long into the sector. */
+const SILENCE_AFTER = 5, WARD_AFTER = 6;
+/** The echo comes this long after the Bloom takes them, and a mate answers it this long after. */
+const ECHO_AFTER = 2, ECHOED_AFTER = 3;
+/** What waits for the air is asked for again this many seconds on, not every frame. */
+const RETRY = 0.25;
+/** A source's blow counts as what killed a ship only this fresh. */
+const FRESH = 0.1;
+
+const SEEN = new Set(['pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse']);
+const UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** A count in words; past ninety-nine, "a hundred and more". */
+export const inWords = (n) => (n < 20 ? UNITS[n] : n < 100 ? `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${UNITS[n % 10]}` : ''}` : 'a hundred and more');
+
+/** `names` with its callsign said as a name. */
+const spelled = ({ who, ...names }) => (who ? { ...names, who: nameOf(who) } : names);
+
+/** A mate's line as the Bloom sends it back: the start of its first sentence, broken. */
+export function broken(text) {
+  const words = text.split(/(?<=[.!?])\s/)[0].replace(/[.!?,:;"]/g, '').toLowerCase().split(/\s+/).slice(0, 3);
+  const last = words.pop(), first = words.join(' ') || last;
+  return words.length > 0 ? `${first}... ${last}. ${first}. ${last}.` : `${last}... ${last}. ${last}.`;
+}
+
+/**
+ * The other side's radio for `sim` (the world's), with `air` (run.js airOf: `rivals` is warpast.js rivalPast's), drawing
+ * from `rng`; `emit` takes its events and `voices()` is your mates who may speak.
+ */
+export function createOnAir({ sim, air, rng, emit, voices }) {
+  const past = air.rivals ?? {};
+  const speakers = new Map(); // a ship's id: the rival, ace or Reaver flying as it
+  const lastBy = new Map();   // your ship's or a mate's id: `{ source, at }` of the last blow on it
+  const inbox = [];
+  let pending = [];           // `{ at, until, ask }`: asked from `at` until it says yes, or `until`
+  let started = false;
+
+  const notes = () => sim.radio.notes ?? {};
+  const sector = () => sim.sector ?? 0;
+  const later = (after, wait, ask) => pending.push({ at: sim.time + after, until: sim.time + after + wait, ask });
+  /** `what` comes `after` seconds, at its chance, asked again while the air is taken. */
+  const due = (what, ask, after = 0) => {
+    const { chance, wait } = RIVAL_CALLS[what] ?? { chance: 1, wait: 10 };
+    if (chance >= 1 || rng.chance(chance)) later(after, wait, ask);
+  };
+
+  /** What a `callout` of speaker `s` carries beside the line. */
+  const marks = (s) => ({ side: s.pilot.side, foe: true, rival: s.rival });
+  /** Speaker `s` calls `what`, the facts `facts` holding; `more` for the radio, `event` for the HUD. The line, or null. */
+  function say(s, what, facts = new Set(), more = {}, event = {}) {
+    const line = sim.radio.say({ what, from: [s], is: (f) => facts.has(f), ...more }, sim.time);
+    if (!line) return null;
+    const { turns, ...said } = line;
+    emit({ type: 'callout', ...said, ...marks(s), ...event });
+    return line;
+  }
+  /** The Bloom does not speak: whoever it has turned or taken for good is silent while it has them. */
+  const theirOwn = (s) => !s.ship || (s.ship.side !== 'bloom' && !s.ship.fusion);
+  /** `s` is still there to speak. */
+  const here = (s) => !s.ship || (s.ship.alive && theirOwn(s));
+
+  const speaker = (ship, pilot, kind, rival = false) => {
+    const s = { ship, pilot, kind, rival, hull: ship.dmg.hull, drops: [], yours: false, said: new Set() };
+    speakers.set(ship.id, s);
+    return s;
+  };
+  const flying = (id) => voices().find((w) => w.mate.id === id);
+
+  /**
+   * What is between rival `s` and you: `{ facts, names, counts }`, `relations` those with a squadmate (each the facts,
+   * names and the mate concerned), and `category`, the strongest thing: 'score', 'mate', 'turned' or 'own'.
+   */
+  function between(s) {
+    const { foes = {}, mine = [], fronts = [], at = 0 } = past;
+    const f = foes[s.pilot.id] ?? {}, deeds = f.deeds ?? [];
+    const placeOf = (d) => (d?.front && fronts.includes(d.front) ? `the ${d.front}` : d?.sector ? `sector ${inWords(d.sector)}` : null);
+    const agoOf = (d) => (d ? ago(Math.max(0, at - d.at)) : null);
+    const youShot = f.downed ?? 0, theyShot = f.kills ?? 0, wing = f.wing ?? 0;
+    const relations = [];
+    const relate = (w, facts, who, place = null) => relations.push({ facts: new Set(facts.filter(Boolean)), names: { who, place }, mate: w });
+    for (const d of deeds) { // newest first
+      if (d.who === 'you' || d.what === 'lost') continue;
+      const w = flying(d.who), place = placeOf(d);
+      if (d.what === 'fell') {
+        if (w) relate(w, ['mateGotThem', place && 'mateGotThemAt'], w.pilot.callsign, place);
+        else if (mine.includes(d.who) && !(air.squadron ?? []).includes(d.who)) relate(null, ['mateGotThemAway'], d.name);
+      } else if (w) relate(w, ['gotMate'], w.pilot.callsign);
+    }
+    for (const w of voices()) {
+      const lost = deedWith(w.mate, 'lost', s.pilot.id);
+      // Their place "looks empty" only while it is (warpast.js `fallen`: the last killed with you, the place unpicked).
+      if (lost) relate(w, ['killedFriend', air.fallen === lost.name && 'killedMate'], lost.name);
+    }
+    const category = youShot > 0 || theyShot > 0 ? 'score' : relations.length > 0 ? 'mate' : wing > 0 ? 'turned' : 'own';
+    const facts = new Set([category]), names = {}, counts = {};
+    if (category === 'score') {
+      const fell = deeds.find((d) => d.what === 'fell' && d.who === 'you'), got = deeds.find((d) => d.what === 'got' && d.who === 'you');
+      if (youShot > 0) {
+        facts.add('youShot').add(youShot === 1 ? 'youShotOnce' : 'youShotMany');
+        counts.downed = inWords(youShot);
+        const kind = { kinetic: 'bySlugs', energy: 'byBeam', explosive: 'byBlast' }[fell?.kind];
+        if (kind) facts.add(kind);
+      }
+      if (theyShot > 0) facts.add('theyShot');
+      if (youShot === 1 && theyShot === 1) facts.add('oneEach');
+      // Your downing of them names its own place and time ({place}, {ago}), theirs of you its own ({there}, {since}).
+      Object.assign(names, { place: placeOf(fell), ago: agoOf(fell), there: placeOf(got), since: agoOf(got) });
+      if (youShot > 0 && names.place) facts.add('youShotAt');
+      if (youShot > 0 && names.ago) facts.add('youShotAgo');
+      if (theyShot > 0 && names.there) facts.add('theyShotAt');
+      if (theyShot > 0 && names.since) facts.add('theyShotAgo');
+    }
+    if (category === 'mate') {
+      for (const x of relations[0].facts) facts.add(x);
+      Object.assign(names, relations[0].names);
+    }
+    if (category === 'turned') {
+      facts.add('turned');
+      if (wing > 1) facts.add('turnedMany');
+      counts.wing = inWords(wing);
+    }
+    if (category === 'own') ownVoice(s, facts);
+    return { category, facts, names, counts, relations };
+  }
+
+  /** The facts of `s`'s own voice: a rookie's, and that this is neither navy's space. */
+  function ownVoice(s, facts) {
+    facts.add('own');
+    if (s.pilot.tier === 'rookie') facts.add('isRookie');
+    if (sim.territory?.kind === 'border' || sim.territory?.kind === 'open') facts.add('abroad');
+    return facts;
+  }
+
+  /** The exchanges of `call` that fit: each set of facts with its names and the mate who would answer. */
+  function talksFor(call, s, sets, counts) {
+    if (notes().exchangedIn === sector()) return [];
+    return EXCHANGES.filter((x) => x.call === call).flatMap((x) => sets.flatMap(({ facts, names, mate }) => {
+      const mates = voices(), w = mate ?? (mates.length > 0 ? mates[rng.int(0, mates.length - 1)] : null);
+      if (!w || !x.needs.every((f) => facts.has(f))) return [];
+      return [{ turns: x.turns.map((t) => ({ by: t.by === 'them' ? s : w, text: t.text, after: t.after, names: spelled(names), count: x.count })) }];
+    }));
+  }
+
+  /** The turns of exchange `talk` still to come, each said in its time while its speaker is there; `first` waits longer. */
+  function follow(turns, talk, first) {
+    const [turn, ...rest] = turns;
+    if (!turn) return;
+    later(Math.max(turn.after, first), 1, () => {
+      const by = turn.by, theirs = speakers.has(by.ship?.id);
+      if (!(theirs ? here(by) : by.alive && by.pilot)) return true;
+      const said = sim.radio.turn?.(turn, sim.time);
+      if (said) emit({ type: 'callout', ...said, ...(theirs ? marks(by) : {}), talk: { id: talk, last: rest.length === 0 } });
+      follow(rest, talk, 0);
+      return true;
+    });
+  }
+
+  /** `what`, or an exchange in its place: whether something was said. `history` takes the centre, the first in a sector. */
+  function open(s, what, facts, sets, counts, names, history) {
+    const talks = talksFor(what, s, sets, counts);
+    const hail = history && notes().hailedIn !== sector();
+    const id = `${sector()}:${s.pilot.id}`;
+    const line = sim.radio.say({ what, from: [s], is: (f) => facts.has(f), names: spelled(names), who: names.who ?? null, counts, talks }, sim.time);
+    if (!line) return false;
+    const { turns, ...said } = line;
+    const theirs = line.id === s.pilot.id, card = hail && theirs;
+    emit({
+      type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(card ? { hail: true } : {}),
+    });
+    if (card) notes().hailedIn = sector();
+    if (turns) {
+      notes().exchangedIn = sector();
+      follow(turns, id, card ? HAIL_TIME + 0.1 : 0);
+    }
+    return { exchange: Boolean(turns) };
+  }
+
+  function hail(s) {
+    let talk = null;
+    later(0, RIVAL_CALLS.hail.wait, () => {
+      if (!here(s)) return true;
+      const b = between(s), foe = s.pilot.callsign;
+      // Nothing left unsaid of what is between you: their own voice.
+      if (b.category !== 'own' && sim.radio.left && !sim.radio.left('hail', s, (f) => b.facts.has(f))) ownVoice(s, b.facts);
+      const sets = b.category === 'mate' ? b.relations : [{ facts: b.facts, names: b.names }];
+      talk = open(s, 'hail', b.facts, sets.map((x) => ({ ...x, names: { ...x.names, foe: nameOf(foe) } })), b.counts, b.names, b.category !== 'own');
+      if (talk && !talk.exchange) due('silence', () => !here(s) || Boolean(say(s, 'silence', b.facts, { counts: b.counts })), SILENCE_AFTER);
+      return Boolean(talk);
+    });
+    if (notes().tauntedIn !== sector() && rng.chance(RIVAL_CALLS.taunt.chance)) {
+      notes().tauntedIn = sector();
+      later(rng.range(...TAUNT_AFTER), RIVAL_CALLS.taunt.wait, () => !here(s) || s.ship.pilot.breakT > 0 || Boolean(say(s, 'taunt')));
+    }
+  }
+
+  function arrived(ev) {
+    const ship = sim.enemies.find((e) => e.id === ev.id);
+    if (!ship || !sim.player.alive) return; // nobody left to speak to
+    if (ev.type === 'pilotArrive') {
+      const p = ship.pilot;
+      hail(speaker(ship, { id: p.id, callsign: p.callsign, habit: p.habit, traits: p.traits, side: p.side, tier: p.tier, background: backgroundOf(p.seed, p.side) }, 'rival', p.rival));
+    } else if (ev.type === 'aceArrive') {
+      const s = speaker(ship, { id: `ace ${ev.name}`, callsign: ev.name, habit: ACE_FLYING.habit, traits: ACE_FLYING.traits, side: 'rogue' }, 'ace');
+      due('aceArrive', () => {
+        const facts = new Set(sim.wing.some((w) => w.alive) ? [] : ['alone']); // who flies beside you as it is said
+        return !here(s) || Boolean(open(s, 'aceArrive', facts, [{ facts: new Set(), names: {} }], {}, {}, false));
+      });
+    } else {
+      const s = speaker(ship, { id: 'reaver', callsign: 'REAVER', traits: { nerve: 0.5, aggression: 0.5 }, side: 'rogue' }, 'reaver');
+      due('reaverArrive', () => !here(s) || Boolean(say(s, 'reaverArrive')));
+    }
+  }
+
+  function rivalDown(s, ev) {
+    if (s.kind !== 'rival' || !theirOwn(s)) return;
+    const falls = (past.foes?.[s.pilot.id]?.falls ?? 0) + 1;
+    const facts = new Set([s.yours && 'shot', ev.how === 'burned' && 'burned', falls >= 3 && 'thirdFall'].filter(Boolean));
+    due('lastWords', () => Boolean(say(s, 'lastWords', facts, { counts: { falls: inWords(falls) } })));
+    if (!s.yours) return; // a mate of theirs answers for it to you only when it was you or your wing
+    for (const other of speakers.values()) {
+      if (other === s || other.kind !== 'rival' || !here(other) || !sim.pilotLog[other.pilot.id]?.flight?.includes(s.pilot.id)) continue;
+      due('mateLost', () => !here(other) || Boolean(say(other, 'mateLost', new Set(), { who: s.pilot.callsign })));
+    }
+  }
+
+  /** You are down, by `by` (a named pilot's callsign) or whoever struck last: their word, said and kept. */
+  function youDown(by) {
+    pending = [];
+    const blow = lastBy.get(sim.player.id);
+    const s = [...speakers.values()].find((x) => (by ? x.kind === 'rival' && x.pilot.callsign === by : blow && sim.time - blow.at <= FRESH && x.ship.id === blow.source));
+    if (!s || s.kind === 'reaver' || !here(s)) return; // a bolt may land after whoever fired it is gone
+    if (s.kind === 'ace') {
+      say(s, 'acePaid');
+      return;
+    }
+    const f = past.foes?.[s.pilot.id] ?? {}, deeds = f.deeds ?? [];
+    const fell = deeds.find((d) => d.what === 'fell' && d.who === 'you');
+    const friend = deeds.find((d) => d.what === 'lost' && (d.by === 'you' || (air.squadron ?? []).includes(d.by)));
+    const place = fell?.front && past.fronts?.includes(fell.front) ? `the ${fell.front}` : fell?.sector ? `sector ${inWords(fell.sector)}` : null;
+    const facts = new Set([place && 'youShotAt', friend && 'friendOwed'].filter(Boolean));
+    const line = say(s, 'downsYou', facts, { names: { place }, who: friend?.name ?? null });
+    if (line) notes().word = { callsign: s.pilot.callsign, side: s.pilot.side, text: line.text };
+  }
+
+  function mateDown(ev) {
+    const blow = lastBy.get(ev.id);
+    const s = blow && sim.time - blow.at <= FRESH ? [...speakers.values()].find((x) => x.ship.id === blow.source && x.kind === 'rival') : null;
+    if (s && ev.name) due('gloat', () => !here(s) || Boolean(say(s, 'gloat', new Set(), { who: ev.callsign })));
+  }
+
+  /** The Bloom has taken mate `w` for good: their last line comes back, and somebody hears it for what it is. */
+  function echo(w) {
+    const { id, callsign } = w.mate;
+    later(ECHO_AFTER, 20, () => {
+      if (!w.alive || !notes().lastSaid?.[id]) return true;
+      const last = sim.radio.echo(id, sim.time);
+      if (!last) return false;
+      emit({ type: 'callout', what: 'echo', id, name: nameOf(callsign), text: broken(last.text), echo: true });
+      later(ECHOED_AFTER, 10, () => {
+        const from = voices();
+        if (from.length === 0) return true;
+        const line = sim.radio.say({ what: 'echoed', from, who: callsign, is: asking({ sim, air }) }, sim.time);
+        if (line) emit({ type: 'callout', ...line });
+        return Boolean(line);
+      });
+      return true;
+    });
+  }
+
+  function handle(ev) {
+    switch (ev.type) {
+      case 'pilotArrive': case 'aceArrive': case 'reaverArrive': return arrived(ev);
+      case 'pilotDown': {
+        const s = speakers.get(ev.id);
+        return s && rivalDown(s, ev);
+      }
+      case 'explode': {
+        const s = speakers.get(ev.id);
+        return s?.kind === 'ace' && due('aceFalls', () => Boolean(say(s, 'aceFalls')));
+      }
+      case 'wingDown': return mateDown(ev);
+      case 'playerDestroyed': return youDown(ev.by);
+      default: { // riderFuse
+        const w = sim.wing.find((x) => x.id === ev.host);
+        return w?.mate && echo(w);
+      }
+    }
+  }
+
+  /** What is seen of the other side's ships as they fly: a hard hit, and a rival breaking off. */
+  function watch() {
+    for (const s of speakers.values()) {
+      if (!here(s) || s.kind === 'reaver') continue;
+      const hull = s.ship.dmg.hull;
+      if (hull < s.hull && s.yours && !s.said.has('hit')) {
+        s.drops.push({ at: sim.time, by: s.hull - hull });
+        while (sim.time - s.drops[0].at > HARD_TIME) s.drops.shift();
+        if (s.drops.reduce((n, d) => n + d.by, 0) >= HARD_SHARE * s.ship.dmg.hullMax) {
+          s.said.add('hit');
+          const what = s.kind === 'ace' ? 'aceHit' : 'hitHard';
+          due(what, () => !here(s) || Boolean(say(s, what)));
+        }
+      }
+      s.hull = hull;
+      if (s.kind === 'rival' && s.ship.pilot?.breakT > 0 && !s.said.has('break')) {
+        s.said.add('break');
+        due('breakOff', () => !here(s) || Boolean(say(s, 'breakOff')));
+      }
+    }
+  }
+
+  /** A rival you know who is recovering calls anyway, entering a sector of theirs, once a run. */
+  function ward() {
+    if (notes().warded || sim.territory?.kind !== 'rival') return;
+    const known = (past.ward ?? []).filter((p) => sim.territory.sides.includes(p.side));
+    if (known.length === 0) return;
+    const p = known[rng.int(0, known.length - 1)];
+    const s = { ship: null, rival: true, kind: 'ward', pilot: { ...p, background: backgroundOf(p.seed, p.side) } };
+    const counts = { out: inWords(p.out) };
+    later(WARD_AFTER, RIVAL_CALLS.ward.wait, () => {
+      if (!say(s, 'ward', new Set(p.out > 1 ? ['outMany'] : []), { counts })) return false;
+      notes().warded = true;
+      return true;
+    });
+  }
+
+  return {
+    /** An event of the sim's, kept for the next step. */
+    saw(ev) {
+      if (SEEN.has(ev.type)) inbox.push(ev);
+    },
+    /** A hit on `ship` by side `by` (see the world's destroy) from ship `source` (its id; -1: none). */
+    struck(ship, by, source) {
+      if (ship === sim.player || ship.mate) lastBy.set(ship.id, { source, at: sim.time });
+      const s = speakers.get(ship.id);
+      if (s) s.yours = by === 'player' || by === 'wing'; // whether "good shot" is yours to hear
+      if (by !== 'player') return;
+      const reaver = speakers.get((ship.mount?.host ?? ship).id);
+      if (reaver?.kind === 'reaver' && !reaver.said.has('turned')) {
+        reaver.said.add('turned');
+        due('reaverTurn', () => !here(reaver) || Boolean(say(reaver, 'reaverTurn')));
+      }
+    },
+    /** After the sim's step: what was seen is answered, and what waits for the air is asked for. */
+    step() {
+      if (!started) {
+        started = true;
+        ward();
+      }
+      for (const ev of inbox) handle(ev);
+      inbox.length = 0;
+      watch();
+      for (let i = 0; i < pending.length; i++) {
+        const p = pending[i];
+        if (sim.time < p.at) continue;
+        if (p.ask() || sim.time >= p.until) pending.splice(pending.indexOf(p), 1), i--;
+        else p.at = sim.time + RETRY;
+      }
+    },
+  };
+}

@@ -695,7 +695,7 @@ export function planComplement(rng, s) {
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. `past` is what the radio takes of the war's memory (memory.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
 export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
@@ -738,7 +738,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (memory.js pastFor)
+    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
 }
@@ -1146,9 +1146,21 @@ export function endRun(run, sim, progress) {
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
-      word: null, // a named pilot's line, from the radio's build (docs/superpowers/specs/2026-12-21-radio-voices-design.md)
+      word: wordOf(run, sim),
     },
   };
+}
+
+/**
+ * The run-over screen's one quoted line (the radio voices design, §6): the rival who shot you down, else the last thing
+ * a mate who came home had to say of what was done, else nothing.
+ */
+function wordOf(run, sim) {
+  const kept = sim.radio?.carried ?? run.radio;
+  if (kept?.word) return kept.word;
+  const met = metWith(run, sim);
+  const q = kept?.quotes?.findLast((x) => !met[x.id]?.downed);
+  return q ? { callsign: q.callsign, side: run.side, text: q.text } : null;
 }
 
 /**

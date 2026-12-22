@@ -33,7 +33,7 @@ test('every line: 60 characters at most with the longest names in it, no "he" or
   }
   assert.equal(new Set(ALL.map((l) => l.text)).size, ALL.length, 'no two alike');
   assert.equal(new Set(ALL.map((l) => l.key)).size, ALL.length, 'no two of one hash (voices/heard.js)');
-  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who'], rival: ['foe', 'who'], count: ['n'] };
+  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'] };
   for (const { what, text } of ALL) for (const [, k] of text.matchAll(/\{(\w+)\}/g)) assert.ok(named[what]?.includes(k), `${what} knows no {${k}}: ${text}`);
 });
 
@@ -320,9 +320,11 @@ test('a line of what is remembered is said only while it is so', () => {
 
 test('a rival one of the wing remembers is spoken of as they arrive and as they fall; an unknown one only as they fall', () => {
   const [a, b] = matesOf(2), c = picked(2), [pilot] = castFor(c, 'compact');
-  const heard = (deeds) => {
+  const heard = (deeds, { exchanged = true } = {}) => {
     const f = flown({ mates: [{ ...a, deeds }, { ...b, deeds: [] }] });
     f.sim.enemies.length = 0;
+    // The sector's one exchange had, unless it is that asked about: a hail alone leaves the mate their word.
+    if (exchanged) f.sim.radio.notes.exchangedIn = f.sim.sector;
     const lines = [];
     const step = (n) => {
       for (let i = 0; i < n; i++) {
@@ -334,7 +336,7 @@ test('a rival one of the wing remembers is spoken of as they arrive and as they 
     lines.length = 0;
     f.sim.spawnRival(pilot, new Vector3(0, 0, -1500));
     step(300);
-    return lines.filter((l) => l.what === 'rivalIn');
+    return lines.filter((l) => l.what === 'rivalIn' || l.talk);
   };
   const foe = pilot.callsign[0] + pilot.callsign.slice(1).toLowerCase();
   const [line, ...more] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }]);
@@ -342,4 +344,8 @@ test('a rival one of the wing remembers is spoken of as they arrive and as they 
   assert.equal(line.id, a.id, 'the one who remembers');
   assert.ok([`${foe}. I know that paint.`, `That's ${foe}. Everyone act natural.`, `${foe}. That's the one who got Lark.`].includes(line.text), line.text);
   assert.deepEqual(heard([]), []);
+  // Not had yet: the mate speaks first in an exchange with them instead, and says it once.
+  const [first, ...rest] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }], { exchanged: false });
+  assert.deepEqual([first.what, first.id, first.text], ['hail', a.id, `That's ${foe}. That's the one who got Lark.`]);
+  assert.ok(rest.every((l) => l.what === 'hail'), rest.map((l) => l.text).join());
 });
