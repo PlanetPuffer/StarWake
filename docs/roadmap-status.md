@@ -292,7 +292,7 @@ focus (the owner may reorder them):
   line, so not beside a build open on the verify checklist); then PR 2, the flames, after the capital parts build.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
-  **Spec drafted, awaiting the owner,** with mock-ups in `docs/mockups/run-over/`. Then two small builds: the screen; the
+  **Spec drafted, awaiting the owner,** with mock-ups in `docs/mockups/run-over/`. Then two builds: the screen; the
   messages (before the chat's builds, which speak through it).
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said

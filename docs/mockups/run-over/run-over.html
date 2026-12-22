@@ -92,7 +92,7 @@ body[data-dir=b] #world::after { content:""; position:absolute; inset:0; backgro
 /* The reveal: each step fades up in turn; a click or a key ends it at once. */
 body:not([data-still]) .step { animation:rise .5s cubic-bezier(.2,.8,.3,1) both; animation-delay:calc(var(--s) * .34s); }
 body:not([data-still]) h1.step { animation-name:land; animation-duration:.6s; }
-@keyframes rise { from { opacity:0; transform:translateY(14px); } } @keyframes land { from { opacity:0; letter-spacing:.5em; } }
+@keyframes rise { from { opacity:0; transform:translateY(14px); } } @keyframes land { from { opacity:0; transform:scale(1.12); } }
 @media (prefers-reduced-motion:reduce) { body .step { animation:none !important; } }
 @media (max-width:820px) {
   .b .board { grid-template-columns:minmax(0,1fr); } .b .right { border-left:0; border-top:1px solid var(--hud-dim); }
