@@ -3,7 +3,7 @@
 Designed 2026-12-21 from the owner's requests of that day. Builds on `2026-11-26-capital-ships-design.md` (the raid),
 `2026-11-26-fleet-battles-design.md` (the core and the break-up), `2026-12-21-living-capitals-design.md` (its lights and
 wounds) and `2026-12-21-run-over-and-messages-design.md` (the words in flight). Checked against the code by a builder.
-**Awaits the owner's approval.** Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec;
+**Approved by the owner on 2026-12-21** with the recommended answers. Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec;
 *(Ruling)* a detail settled here.
 
 ## Intent
@@ -221,7 +221,7 @@ PR 1 needs only #258 (merged), PR 2 the messages build. PRs 1 to 4 are in `world
   **The fleet war's build should start after PR 1**, which gives it the parts and `open`; honest targeting too. Living
   capitals PRs 1 to 3 can go beside PRs 2 to 4 (not 1 or 5, in the same drawing files), its PR 4 after PR 4.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **Half as many small guns, each half again as big and firing faster?** Recommended: yes. It is what you asked of "so
    many and so small", and it is also what makes the battle cheaper to run.
