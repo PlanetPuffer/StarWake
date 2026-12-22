@@ -164,7 +164,7 @@ export function destinationTag(card, zone, view) {
     attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: 'BLOOM', open: 'OPEN',
   }[zone];
   const kind = card.mix?.kind;
-  const tag = kind && kind !== 'solo' && kind !== 'squadron' ? `${word} · ${kind.toUpperCase()}` : word;
+  const tag = card.mix?.duel ? `${word} · DUEL` : kind && kind !== 'solo' && kind !== 'squadron' ? `${word} · ${kind.toUpperCase()}` : word;
   return bossSector(card) ? `${tag} · BOSS` : tag;
 }
 

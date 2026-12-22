@@ -19,6 +19,7 @@
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
+import { SQUAD, breaks } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
@@ -538,7 +539,7 @@ export function showLines(box, list, shown, build, dress) {
 }
 
 /** The radar's shapes as a voice line opens with them. */
-const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', lozenge: '♦', cross: '✕' });
+export const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', lozenge: '♦', cross: '✕' });
 
 /** A voice line's node: its speaker's side mark and callsign (a rival of yours starred), then the words. */
 function voiceNode(line) {
@@ -586,7 +587,7 @@ const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
  * opens, when nothing more is called (only a relay stands in space, where the gate opens).
  */
 const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
-export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' ? CALLS_LINES[sim.calls] : '');
+export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' && sim.phase !== 'formup' && sim.phase !== 'duel' ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The HUD's bay line heading for a mouth of your side's capital (see landing.js approachOf): the bay, whether your
@@ -824,6 +825,8 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
+    case 'formup': return `FORM UP · THEIR SQUADRON IN ${clock(sim.phaseTimer)}`;
+    case 'duel': return sim.duel.over ? DUEL_ENDS[sim.duel.over] : `BREAK THEIR SQUADRON · ${theirsIn(sim.duel)} LEFT`;
     case 'raid': return raidGoal(raid === undefined ? sim.raidStatus?.() : raid);
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
@@ -847,7 +850,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       if (m.done) return `${m.won ? 'COURIER DOWN' : 'COURIER ESCAPED'} · CLEAR THE ESCORT`;
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
     }
-    case 'gate': return sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
+    case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
@@ -1097,6 +1100,41 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }
 
+/** The goal line once a duel is decided. */
+const DUEL_ENDS = Object.freeze({ won: 'THEY BREAK OFF', lost: 'WE BREAK OFF', drawn: 'BOTH BREAK OFF' });
+
+/** How many of theirs still fight. */
+function theirsIn(d) {
+  let n = 0;
+  for (const s of d.squad.ships) if (s.alive && !d.theirs.leaving.has(s.id)) n++;
+  return n;
+}
+
+/**
+ * A squadron duel's two bars once their squadron is in (see duelfight.js), else null: `{ ours, theirs }`, each side's
+ * `name`, its nerve's share `hull` (it breaks at half), its `state` (how many it has left, and how near it is to
+ * breaking: NEAR BREAKING when one more shot down would do it) and its `pilots`, `{ name, state }`: 'in', 'leaving' or
+ * 'gone'.
+ */
+export function duelBars(sim) {
+  const d = sim.duel;
+  if (!d?.theirs) return null;
+  const bar = (name, side, pilots, held) => {
+    const left = pilots.filter((p) => p.state === 'in').length;
+    const near = side.nerve < side.size && breaks(side.nerve - SQUAD.loss, side.size); // one more lost would do it
+    // A side that won jumps too (see duelfight.js), and held: its flag is no break.
+    return { name, hull: side.size > 0 ? Math.max(0, side.nerve / side.size) : 0, pilots, state: held ? 'HELD' : side.broken ? 'BROKEN' : `${left} LEFT${near ? ' · NEAR BREAKING' : ''}` };
+  };
+  const stateOf = (ship, leaving) => (!ship?.alive ? 'gone' : leaving ? 'leaving' : 'in');
+  return {
+    ours: bar('YOUR SQUADRON', d.ours, d.mates.map((m) => {
+      const w = sim.wing.find((s) => s.mate?.id === m.id);
+      return { name: m.callsign, state: stateOf(w, w?.leaving) };
+    }), false),
+    theirs: bar('THEIRS', d.theirs, d.foes.map((p, i) => ({ name: p.callsign, state: stateOf(d.squad.ships[i], d.theirs.leaving.has(d.squad.ships[i].id)) })), d.over === 'lost'),
+  };
+}
+
 /** A changed gun strength counts to its new value over this long. */
 export const BROADSIDE_COUNT = 0.8;
 
@@ -1170,7 +1208,7 @@ export function dockingFighters(sim) {
 export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');
 
 /** The gate marker's label: what it is (a gate, or a fleet battle's warp hole) and its distance in whole units. */
-export const gateText = (distance, hole = false) => `${hole ? 'WARP HOLE' : 'GATE'} ${Math.round(distance)}`;
+export const gateText = (distance, hole = false, breakOff = false) => `${breakOff ? 'BREAK OFF' : hole ? 'WARP HOLE' : 'GATE'} ${Math.round(distance)}`; // a duel's way out
 
 /** A ground target marker's label: its distance in whole units. */
 export const targetText = (distance) => `${Math.round(distance)}`;
@@ -1494,8 +1532,10 @@ export function createHud(root) {
     const box = el('div', `battle-side ${kind}`, battleEl);
     const head = el('div', 'battle-head', box);
     const name = el('span', 'battle-name', head), state = el('span', 'battle-state', head);
-    const fill = el('div', 'battle-hull', el('div', 'battle-track', box));
-    return { box, name, state, fill, broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
+    const track = el('div', 'battle-track', box);
+    const fill = el('div', 'battle-hull', track);
+    el('div', 'duel-break', track); // a duel's side breaks at half
+    return { box, name, state, fill, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
   let next = null, halfHullSaid = false; // the part a fleet battle marks NEXT (see battlenext.js), and its turning point told
@@ -1892,8 +1932,10 @@ export function createHud(root) {
         setHidden(bossFuse, bar.fuse === null);
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
       }
-      const bars = battleBars(sim, battle);
+      const duel = duelBars(sim), bars = duel ?? battleBars(sim, battle);
       setHidden(battleEl, bars === null);
+      battleEl.classList.toggle('duel', duel !== null);
+      status.classList.toggle('under-duel', duel !== null);
       status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
       card.classList.toggle('under-bars', bars !== null);
       if (bars) {
@@ -1901,12 +1943,21 @@ export function createHud(root) {
           setText(side.name, b.name);
           setText(side.state, b.state);
           side.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
+          if (duel) {
+            setText(side.broadside, '');
+            const key = b.pilots.map((q) => `${q.name} ${q.state}`).join();
+            if (side.shown === key) continue; // rebuilt only as someone leaves
+            side.shown = key;
+            side.who.replaceChildren();
+            for (const q of b.pilots) el('span', `duel-pilot ${q.state}`, side.who, q.name);
+            continue;
+          }
           if (side.count.step(b.broadside, dt)) restart(side.broadside, 'changed'); // a part's fall, felt in the broadsides
           setText(side.broadside, side.count.text);
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
         }
-        if (!halfHullSaid && !battle.over && halfHullDue(bars)) {
+        if (!duel && !halfHullSaid && !battle.over && halfHullDue(bars)) {
           halfHullSaid = true;
           messages.show(halfHullMessage(bars.ours.hull <= bars.theirs.hull));
         }
@@ -1980,7 +2031,7 @@ export function createHud(root) {
       gateArrow.style.display = gateOn && !gateSeen ? '' : 'none';
       if (gateSeen) {
         setAttr(gateMark, 'transform', `translate(${gs.x},${gs.y})`);
-        setText(gateLabel, gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole));
+        setText(gateLabel, gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole, sim.gate.breakOff));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
       const heading = approachOf(sim), bs = heading ? projectToScreen(heading.mouth, camera, width, height) : null;

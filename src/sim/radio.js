@@ -72,6 +72,7 @@ export const CALLS = Object.freeze({
   back: call(1, 0.6, { small: true, answers: 'break' }),
   down: call(URGENT, 1),
   clear: call(2, 0.7),
+  rout: call(2, 1),
   lastHull: call(2, 1),
   boss: call(2, 0.8),
   bossDown: call(1, 0.4), // else the all-clear, which comes with it

@@ -79,6 +79,8 @@ import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_C
 import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
+import { DUEL, duelists, halfWave } from './duel.js';
+import { createDuelFight } from './duelfight.js';
 import { drawFlight } from './seating.js';
 import { offsetOf } from './squad.js';
 import { createRivalSquad, squadLost, squadScored, stepRivalSquad } from './rivalsquad.js';
@@ -863,6 +865,14 @@ export function createSim({
   const battleRival = sector && !terrain && stage === null ? sector.battle?.rival ?? null : null;
   if (battleRival && !ship.side) throw new Error('a fleet battle needs a side to fly for: an unaligned pilot has no capital');
   const flying = flyingMates(sector?.squadron ?? [], mix), veterans = waveWorth(flying); // the veterans flying (see squadron.js waveWorth)
+  // A squadron duel's sector (see duel.js): who flies it, from its own stream, or null. It opens on half a wave and
+  // ends on a squadron against a squadron (see duelfight.js): no boss, twist, flight or distress call.
+  const dueling = sector && !terrain && stage === null && mix?.duel && SIDE_IDS.includes(ship.side)
+    ? duelists(createRng(seed).fork('duel'), {
+      squadron: sector.squadron ?? [], cast: sector.pilots?.cast ?? [], places: wingOf(mix), theirs: mix.duel.theirs,
+      sector: sector.number, side: ship.side, rank: ship.perks?.rank,
+    })
+    : null;
   // An escort sector (see escort.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
   const escort = sector && !terrain && stage === null && mix?.kind === 'escort'
     ? planEscort(createRng(seed).fork('convoy'), curve, { territory, mix, veterans })
@@ -880,7 +890,7 @@ export function createSim({
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
-  const finale = Boolean(sector) && !sector.boss && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const finale = Boolean(sector) && !sector.boss && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
   const endsOnSurface = sector?.planet === true && !sector.boss;
   // A planet sector's space waves before its descent (its card's flow, see run.js planetFlow; one where none is
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
@@ -895,11 +905,11 @@ export function createSim({
     })
     : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
-  const flown = sector?.pilots && !terrain ? drawFlight(createRng(seed).fork('flight'), sector.number, planned, sector.pilots) : null;
-  const waves = flown?.waves ?? planned;
+  const flown = sector?.pilots && !terrain && !dueling ? drawFlight(createRng(seed).fork('flight'), sector.number, planned, sector.pilots) : null;
+  const waves = dueling ? [halfWave(planned[0])] : flown?.waves ?? planned;
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
   // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see battle.js SIDE_CAP).
-  const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0);
+  const fieldMax = battleRival ? 2 * SIDE_CAP : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0);
   const reserveRng = createRng(seed).fork('carrier reserve'); // a carrier's reserve's kits, so they shift no other draw
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
@@ -921,7 +931,7 @@ export function createSim({
   const fieldOf = (environment) => (ship.side === 'bloom' ? null : environment);
   // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
   const freighted = !ship.side || SIDE_IDS.includes(ship.side);
-  const callable = freighted && Boolean(sector) && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
+  const callable = freighted && Boolean(sector) && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
@@ -938,6 +948,7 @@ export function createSim({
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
+  let duel = null;      // a squadron duel's flying (see duelfight.js), else null
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
@@ -1025,6 +1036,7 @@ export function createSim({
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
     waveIndex: 0,
     waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : interception ? interception.attacks.length : waves.length,
+    duel: null,         // a squadron duel's state (see duelfight.js createDuelFight), else null
     gate: null,         // { pos, normal, radius, hole } once the boss is down; a warp hole (`hole`) once a fleet battle is lost (see directBattle)
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
@@ -1130,7 +1142,7 @@ export function createSim({
     /** A rival flight of `pilots`, the leader first, arrives as a sector brings one (see spawnFlight), at `position` (else ahead of you) as spawnRival's. */
     spawnFlight(pilots, position = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(FLIGHT_AHEAD_OF_YOU).add(player.flight.position), quaternion) {
       const aim = player.alive ? player.flight.position : startPoint;
-      return spawnFlight(pilots, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
+      return spawnFlight(pilots, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null).ships;
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or about BOSS_AHEAD from the player, off the nose but in view, inside the
@@ -1445,6 +1457,10 @@ export function createSim({
         else crippleNow(raid.cap);
         return;
       }
+      if (sim.phase === 'formup' || sim.phase === 'duel') {
+        duel.skip();
+        return;
+      }
       if (sim.phase === 'boss') {
         if (sim.boss) destroy(forget(sim.boss), null);
         else sim.phaseTimer = 0;
@@ -1630,12 +1646,37 @@ export function createSim({
   const homeDesign = stage === null && !terrain ? capitalOf(mix) : null; // your side's capital: never a planet's leg
   if (homeDesign) sim.home = standYourCapital(homeDesign);
   if (defend) sim.station = standStation(); // a defend's station, there before its wing arrives to guard it
+  if (dueling) duel = createDuelFight(sim, duelWorld(), dueling); // before the wing arrives: it flies the duel's mates
   if (winged && (stage ?? 'space') === 'space') { // the sector's first leg: your side's wing (your squadron first) is here as you arrive, or launches from your capital
     const came = squadronArrival(wingOf(mix), true, sim.home ? { carrier: sim.home.cap.id } : {});
     if (sim.home) sim.home.count = came.length;
   }
   if (escort) arriveConvoy(); // and an escort's convoy beside you
   if (interception) arriveCourier(); // and an intercept's courier at its route's start
+
+  /** What a squadron duel does in the world (see duelfight.js createDuelFight). */
+  function duelWorld() {
+    return {
+      arena: plan.arena, emit, warpOut, gateRoom, findGateSpot, openGate,
+      spawnFlight: (pilots, at, quaternion) => spawnFlight(pilots, at, quaternion, 1).squad,
+      facing: (from, to) => lookRotation(from, to, new Quaternion()),
+      closeWayOut() { sim.gate = null; },
+      openBreakOff(pos) { // the way out: a warp hole you may leave by, the duel going on
+        const normal = player.flight.position.clone().sub(pos).normalize();
+        sim.gate = { pos, normal, radius: GATE_RADIUS, hole: true, breakOff: true };
+        emit({ type: 'gateOpen', pos: pos.clone(), hole: true, breakOff: true });
+      },
+      routed: () => callout('rout', voices()), // your side breaking, said once
+      pulls(w) { // one of yours turns away hurt
+        emit({ type: 'pilotPulls', id: w.id, callsign: w.callsign, mine: true });
+        callout('break', [w]);
+      },
+      pay() {
+        payClear(0, null, null, { duel: true });
+        deliver(supplyKind(), 'boss');
+      },
+    };
+  }
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
@@ -3201,7 +3242,7 @@ export function createSim({
   function squadronArrival(count, anonymous = true, marks = {}) {
     const held = [...sim.wing.filter((w) => w.alive).map((w) => w.mate?.id), ...(sim.home?.stowed.map((s) => s.spec.pilot?.id) ?? [])];
     const flying = new Set(held), room = Math.min(count, wingRoom());
-    const mates = (sector?.squadron ?? []).filter((m) => !flying.has(m.id) && !sim.pilotLog[m.id]?.downed);
+    const mates = (duel?.mates ?? sector?.squadron ?? []).filter((m) => !flying.has(m.id) && !sim.pilotLog[m.id]?.downed); // a duel's: your reserves too
     const named = arrive(mates.slice(0, room).map((m) => ({ ship: m.ship, look: m.look, callsign: m.callsign, temper: { ...m.temper }, kit: m.kit, pilot: m, ...marks })));
     const came = anonymous && count > named.length ? [...named, ...wingArrival(count - named.length, marks)] : named;
     callout('arrive', named, { who: air.fallen }); // a squadmate lost may be named
@@ -3317,8 +3358,8 @@ export function createSim({
   function addRival(pilot, at, quaternion, wave, flight = [pilot]) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
     const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
-    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning);
-    const dmg = createDamageable({ hull: t.hull, shield: t.shield, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
+    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning), tough = duel ? DUEL.tough : 1;
+    const dmg = createDamageable({ hull: t.hull * tough, shield: t.shield * tough, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
     const params = scaledParams(tuning, wingShip(shipId));
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
@@ -3326,7 +3367,8 @@ export function createSim({
       pilot: { ...pilot, broke: false, breakT: 0 }, flying: createFlying(pilot, rivalFlying, 1),
     });
     const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
-    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0, ...(others.length > 0 ? { flight: others } : {}) };
+    if (duel) e.pilot.broke = true; // a duel's nerve rules alone pull them out (see squad.js)
+    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0, ...(pilot.reserve ? { reserve: true } : {}), ...(others.length > 0 ? { flight: others } : {}) };
     pilotShips.set(e.id, e.pilot);
     sim.enemies.push(e);
     emit({ type: 'spawn', ship: e });
@@ -3351,8 +3393,9 @@ export function createSim({
         ?? at.clone().addScaledVector(upOf(quaternion, new Vector3()), i * FLIGHT_STACK);
       return addRival(p, spot, quaternion.clone(), wave, pilots);
     });
-    if (ships.length > 1) squads.push(createRivalSquad(ships));
-    return ships;
+    const squad = ships.length > 1 ? createRivalSquad(ships) : null;
+    if (squad) squads.push(squad);
+    return { ships, squad };
   }
 
   /** Each rival flight's mind a step on: who pulls out, whether it breaks, and who jumps away, unscored. */
@@ -4634,6 +4677,7 @@ export function createSim({
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     onAir?.struck(ship, by, source);
+    if (duel && by === 'player' && ship.role === 'rival') duel.answer(ship); // you answered a mate's call
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
       ship.attackedAt = sim.time;
@@ -4679,14 +4723,15 @@ export function createSim({
    */
   function downPilot(e, share, by, last) {
     // A mate is your own pilot: one you shot down was a rider's (turned), never your rival's, so the Bloom's doing.
-    const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' && !e.mate ? 'you' : 'other', ...last };
-    sim.pilotLog[p.id].downed = downed;
+    const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...last };
     squadLost(squads, e);
-    if (!e.mate) emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: downed.how, by: downed.by }); // a mate's wingDown says it (see destroy)
+    const spared = duel?.downed(e) === true; // a duel puts out two a side at most: a third got out
+    if (!spared) sim.pilotLog[p.id].downed = downed;
+    if (!e.mate) emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: spared ? 'gotOut' : downed.how, by: downed.by }); // a mate's wingDown says it (see destroy)
   }
 
   /** What a wingDown says of a squadron mate (`ship.mate`): their `name` and how they went down (see downPilot); nothing of an anonymous wingman. */
-  const mateDown = (ship) => (ship.mate ? { name: fullName(ship.mate), how: sim.pilotLog[ship.mate.id].downed.how } : null);
+  const mateDown = (ship) => (ship.mate ? { name: fullName(ship.mate), how: sim.pilotLog[ship.mate.id].downed?.how ?? 'gotOut' } : null);
 
   /**
    * A gear a hit would have broken (see the gear's role) jams what its mount drives for its role's `jam` instead: a part
@@ -5325,10 +5370,10 @@ export function createSim({
   function seatMate(w, mate) {
     w.mate = mate;
     const was = mateFlying.get(mate.id); // relaunched from your capital's bay: the same sector, so the same pilot's state
-    w.pilot = was?.pilot ?? { ...mate, broke: false, breakT: 0 };
+    w.pilot = was?.pilot ?? { ...mate, broke: Boolean(duel), breakT: 0 }; // in a duel its nerve rules alone pull them out (see duelfight.js)
     w.flying = was?.flying ?? createFlying(mate, pilotFlying, sim.lead ? 1 : null); // they dodge in a squadron sector (see wing.js DODGE)
     mateFlying.set(mate.id, { pilot: w.pilot, flying: w.flying });
-    sim.pilotLog[mate.id] ??= { downed: null, killedYou: false, kills: 0 };
+    sim.pilotLog[mate.id] ??= { downed: null, killedYou: false, kills: 0, ...(mate.reserve ? { reserve: true } : {}) };
     mateShips.set(w.id, w);
     if (was) callout('relaunch', [w]); // the wing's arrival is one call (see squadronArrival)
   }
@@ -5340,7 +5385,7 @@ export function createSim({
    * in the fight reads the radio, and it draws from its own stream.
    */
   function callout(what, from, about = {}) {
-    const heard = from.filter((w) => w.alive && w.mate && w.pilot && w.side === player.side);
+    const heard = from.filter((w) => w.alive && w.mate && !w.mate.reserve && w.pilot && w.side === player.side);
     const line = heard.length > 0 ? sim.radio.say({ what, from: heard, ...about, is: asking({ sim, air, ...about }) }, sim.time) : null;
     if (line) emit({ type: 'callout', ...line });
     return line;
@@ -8410,6 +8455,10 @@ export function createSim({
 
   function clearWave() {
     emit({ type: 'waveClear', index: sim.waveIndex, total: sim.waveTotal });
+    if (duel) {
+      duel.formUp();
+      return;
+    }
     if (sim.waveIndex + 1 === sim.waveTotal && sector.planet) {
       sim.phase = 'descend';
       emit({ type: 'descent' });
@@ -8520,6 +8569,10 @@ export function createSim({
     }
     if (sim.phase === 'battle') {
       if (battle.over && !player.landing) directBattle();
+      return;
+    }
+    if (sim.phase === 'formup' || sim.phase === 'duel') {
+      duel.step(dt);
       return;
     }
     if (sim.phase === 'raid') { // cleared once its capital is crippled, then its finisher; its fighters fight on
@@ -9939,6 +9992,7 @@ export function createSim({
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.gate && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
       for (const f of sim.freighters) if (f.alive && !isConvoy(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
+      if (sim.duel && !sim.duel.over) sim.duel.over = 'left'; // through the way out, the duel not decided
       sim.phase = 'warped';
       emit({ type: 'warp' });
       return;

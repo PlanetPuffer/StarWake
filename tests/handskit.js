@@ -36,7 +36,7 @@ const PASS_NEAR = 70, PASS_TIME = 1.4; // they fly on past a foe this close, for
 const KEEP = 0.4;                      // and keep the foe they are on unless another is this much nearer
 
 /** The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander. */
-function shooter({ wander, lag, cone, reach }, seed) {
+export function shooter({ wander, lag, cone, reach }, seed) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
   const aim = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
   let foe = null, pass = 0, started = false;

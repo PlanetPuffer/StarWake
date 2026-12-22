@@ -374,8 +374,10 @@ export const RECKONING = 0.11;
 export function foldMet(met, log) {
   const out = { ...met };
   for (const [id, m] of Object.entries(log)) {
+    if (m.reserve) continue; // a duel's unnamed pilot (duel.js): on no roster, so on no books
     const had = out[id];
     out[id] = had ? { ...had, ...m, downed: m.downed ?? had.downed, killedYou: had.killedYou || m.killedYou, kills: had.kills + m.kills } : { ...m };
+    if (had?.duelXp) out[id].duelXp = had.duelXp + (m.duelXp ?? 0);
   }
   return out;
 }
@@ -443,9 +445,9 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         flew.add(p.id);
         p.record.kills += m.kills + (m.killedYou ? 1 : 0);
         p.record.you.kills += m.killedYou ? 1 : 0;
-        p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0);
+        p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0) + (m.duelXp ?? 0); // and the duel their side won
         if (m.downed?.by === 'you') p.record.you.downed++;
-        if (m.downed) lose(p, m.downed.how, m.downed.by === 'you');
+        if (m.downed) lose(p, m.downed.how, m.downed.by === 'you' && !m.downed.duel); // a duel's is out as your own are
         else p.xp += MET_XP;
       } else if (s === side && flew.has(p.id) && !mate) {
         delete p.last;
