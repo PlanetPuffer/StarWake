@@ -269,31 +269,38 @@ export const WARM_STEPS = 900;
 /**
  * `fights` (each `() => sim`) timed, a round at a time without end: each round builds them afresh, takes `chunks` chunks
  * of `steps` steps from them in turn (so a slow patch of the machine falls on all of them alike) and yields `{ ms, sims }`:
- * each fight's median milliseconds a step over its chunks, each chunk the least any round so far took for it, and the
- * round's sims.
+ * each fight's median milliseconds a step over its chunks, each chunk the least any round so far took for it (with
+ * `countSpares`, any run of it, the warm-up's too), and the round's sims.
  *
- * The least, chunk by chunk: the sim is seeded, so a chunk does the same work every round, and what else the machine
+ * The least, chunk by chunk: the sim is seeded, so a chunk does the same work every time, and what else the machine
  * runs can only slow it (on a loaded one a quarter of the chunks took 1.3 to 9 times their least). A fight's chunks do not cost
  * alike, so those slow ones move its median further than a steady fight's, and one round's ratio with it (a squadron
  * boss's fight read 1.21 to 1.40 times the prism's in eight rounds of the same code, its limit 1.4).
  *
  * It times a running game. Code the JIT has not compiled yet costs two or three times its own, by how much turning on
- * the machine's load more than on the code, so first a spare of each fight is built and run WARM_STEPS, in turn and
- * untimed. A spare, so that the fight timed is as built (a capital breaking up has its blasts still to come).
+ * the machine's load more than on the code, so first a spare of each fight is built and run WARM_STEPS, in turn,
+ * with nothing judged on it alone. A spare, so that the fight timed is as built (a capital breaking up has its blasts
+ * still to come). The spare's chunks are the fight's own: with `countSpares` they count toward the least, so where the
+ * warm-up covers every chunk (30 steps a chunk, 20 chunks: it does) even the first round has a second run of each, at
+ * no cost, and a cold one, being slower, only loses.
  */
-function* benchRounds(fights, chunks, steps) {
-  const spares = fights.map((make) => make());
-  for (let n = 0; n < WARM_STEPS; n += steps) for (const sim of spares) timeSteps(sim, steps);
+function* benchRounds(fights, chunks, steps, countSpares) {
   const least = fights.map(() => new Array(chunks).fill(Infinity));
+  const take = (sims, c) => sims.forEach((sim, i) => {
+    const ms = timeSteps(sim, steps) / steps;
+    if (c < chunks && (countSpares || !spares.includes(sim))) least[i][c] = Math.min(least[i][c], ms);
+  });
+  const spares = fights.map((make) => make());
+  for (let c = 0; c * steps < WARM_STEPS; c++) take(spares, c);
   for (;;) {
     const sims = fights.map((make) => make());
-    for (let c = 0; c < chunks; c++) sims.forEach((sim, i) => { least[i][c] = Math.min(least[i][c], timeSteps(sim, steps) / steps); });
+    for (let c = 0; c < chunks; c++) take(sims, c);
     yield { ms: least.map(median), sims };
   }
 }
 
-/** `fights` timed over one round (see benchRounds): `{ ms, sims }`. */
-export const benchInTurn = (fights, chunks = 20, steps = 30) => benchRounds(fights, chunks, steps).next().value;
+/** `fights` timed over one round (see benchRounds), as `npm run bench` prints them: `{ ms, sims }`. */
+export const benchInTurn = (fights, chunks = 20, steps = 30) => benchRounds(fights, chunks, steps, false).next().value;
 
 /** The most rounds benchHeld times before a limit still exceeded stands. */
 export const BENCH_ROUNDS = 6;
@@ -306,7 +313,7 @@ export const BENCH_ROUNDS = 6;
  */
 export function benchHeld(fights, holds) {
   let round = 0;
-  for (const timed of benchRounds(fights, 20, 30)) {
+  for (const timed of benchRounds(fights, 20, 30, true)) {
     try {
       holds(timed);
       return timed;

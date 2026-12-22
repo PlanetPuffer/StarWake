@@ -32,11 +32,15 @@ test('benchHeld throws the assertion that still fails after its last round, and 
   assert.equal(rounds, 1);
 });
 
-test('benchHeld judges each chunk on the least any round took for it', () => {
-  let built = 0;
-  const seen = [];
-  // the first build is the warm-up's spare; the second, the first round's, is slow, as on a loaded machine
-  judged(({ ms: [ms] }) => { seen.push(ms); assert.ok(seen.length === 3); }, () => spinning(++built === 2 ? 0.1 : 0));
-  assert.ok(seen[0] >= 0.1, `the slow round: ${seen[0]}`);
-  assert.ok(seen[1] < 0.1 && seen[2] <= seen[1], `and after it: ${seen.slice(1)}`);
+test('benchHeld judges each chunk on the least any run of it took, the warm-up spare\'s among them', () => {
+  const first = (slow) => {
+    let built = 0;
+    const seen = [];
+    judged(({ ms: [ms] }) => { seen.push(ms); assert.ok(seen.length === 2); }, () => spinning(slow.includes(++built) ? 0.1 : 0));
+    return seen;
+  };
+  // the builds: the warm-up's spare, then a fight a round
+  assert.ok(first([2])[0] < 0.1, "a slow first round, as on a loaded machine: the spare's chunks stand");
+  const [one, two] = first([1, 2]);
+  assert.ok(one >= 0.1 && two < 0.1, `slow until the second round: ${one} then ${two}`);
 });
