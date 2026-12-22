@@ -125,7 +125,7 @@ export function rosterTiles(progress) {
         const out = p.out > 0 ? `, recovering, ${times(p.out, 'run')}` : '';
         return {
           id: `pilot:${p.id}`, label: p.callsign, rival, note: p.out > 0 ? `OUT ${p.out}` : rival ? '★' : null,
-          line: nemesis ? `${cap(nemesis.title)} · ${nemesis.falls} of ${NEMESIS.lives}` : sworn ? `Sworn · ${sworn}` : null,
+          line: nemesis ? `${cap(nemesis.title)} · ${nemesis.falls}/${NEMESIS.lives}` : sworn ? `Sworn · ${sworn}` : null,
           spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${nemesis ? `, your nemesis, ${nemesis.title}, beaten ${nemesis.falls} of ${NEMESIS.lives}` : rival ? ', a rival of yours' : ''}${sworn ? `, sworn to ${sworn}` : ''}${out}`,
         };
       }),

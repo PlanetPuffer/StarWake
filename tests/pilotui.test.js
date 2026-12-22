@@ -120,7 +120,7 @@ test("the War tab and the dossier say who is your nemesis, and who is sworn to y
   })) } } };
   const with3 = { ...progress, war }, [ours, rivals] = rosterTiles(with3);
   assert.deepEqual(rivals.tiles.slice(0, 4).map((t) => [t.id.slice(6), t.line]), [
-    [theirs[3].id, 'The Closer · 1 of 3'], [theirs[0].id, null], [theirs[1].id, `Sworn · ${mine[1].callsign}`], [theirs[2].id, null],
+    [theirs[3].id, 'The Closer · 1/3'], [theirs[0].id, null], [theirs[1].id, `Sworn · ${mine[1].callsign}`], [theirs[2].id, null],
   ], 'the nemesis first; one after a pilot who does not fly with you is no threat');
   assert.match(rivals.tiles[0].spoken, /, your nemesis, the Closer, beaten 1 of 3, sworn to you/);
   assert.ok(ours.tiles.every((t) => t.line === null));

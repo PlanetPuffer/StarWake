@@ -404,8 +404,8 @@ focus (the owner may reorder them):
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
   PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices (#278), PR 2, memory (#281), PR 3, rivals on the air
-  (#284), and PR 7, more lines (#285), with a plainer batch after it (#288), are **built**. The owner, 2026-12-22: a
-  guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). Left: PRs 4 to 6.
+  (#284), PR 4, a score to settle and the nemesis (branch `radio-nemesis`), and PR 7, more lines (#285), with a plainer batch after it (#288), are **built**. The owner, 2026-12-22: a
+  guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). Left: PRs 5 and 6.
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the

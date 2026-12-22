@@ -991,3 +991,16 @@ In a raid (Tab+Z), and J to open its finisher.
 - [ ] Shoot a shielded turret: does the ripple say "turned away" without glaring?
 - [ ] Close to a ring on the ring run: are the light line and the coupling easy to pick out?
 - [ ] The forge's fires and the wreck after the break-up: alive, and not too orange?
+
+## A score to settle and the nemesis (radio-nemesis)
+
+Fly for a navy until a rival has shot you down and you have shot them down (two dealings make a nemesis at the bank).
+
+- [ ] Meet a rival you last shot down: do the hail's card (`RIVAL · SWORN · YOU`) and the words under their name say
+      plainly that they are after you, without clutter in a flight of five?
+- [ ] They do not break off when hurt. Fair, alone against a flight?
+- [ ] A squadmate they once shot down swears back: can you see them go for that rival?
+- [ ] The War tab after a run that names a nemesis: the title at the head of the rivals, the news on the run-over screen.
+- [ ] The third victory over a nemesis: their last words, a few quiet seconds, then one of yours. Does it land?
+- [ ] The bars on your hull afterwards, in the dock and from behind in flight: seen, and not too bright, on your ships?
+- [ ] The new lines, listed in the PR: any you would cut or reword?

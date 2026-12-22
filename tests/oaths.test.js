@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { TITLES } from '../src/sim/story.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { castFor, newWar } from '../src/sim/campaign.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { createSim } from '../src/sim/world.js';
 import { flightOf } from './flightkit.js';
 import { squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
@@ -191,4 +195,22 @@ test('nothing in the fight reads the radio: silenced, a sworn flight against a s
     return [...sim.enemies, ...sim.wing].map((s) => [s.id, s.dmg.hull, s.dmg.shield, ...s.flight.position.toArray()].join(' ')).join('\n');
   };
   assert.equal(end(false), end(true));
+});
+
+test('what the war remembers changes nothing where no rival comes and no squadmate flies', () => {
+  const fly = (told) => {
+    const { campaign } = newWar(4), [foe] = campaign.rosters.hegemony;
+    if (told) Object.assign(foe, { nemesis: { title: TITLES.closer, falls: 1 }, deeds: [deed('fell', 'you', { name: '' })] });
+    const war = { history: [], ...newWar(4), campaign, ...(told ? { beaten: [{ name: 'A B', callsign: 'PYRE', side: 'hegemony', title: TITLES.patient, front: 'x', at: 1 }] } : {}) };
+    const progress = { ...startingProgress(4), side: 'compact', war };
+    const run = { ...createRun(4, [], 'wayfarer', 'compact', {}, 0, castFor(campaign, 'compact')), sector: 4, planet: false, boss: null, twist: null };
+    const sim = createSim({ ...sectorOptions(run), ship: shipStats(progress) });
+    for (let i = 0; i < 40 / DT; i++) sim.step(DT, controls(sim, { throttle: 0.6, fire: i % 40 < 20 }));
+    assert.ok(!sim.enemies.some((e) => e.role === 'rival') && sim.enemies.length > 0, 'the set-up: a plain fight');
+    const events = sim.drainEvents().map((e) => e.type);
+    return { bars: sim.player.plan.parts.filter((p) => p.material === 'bar').length, events, rng: sim.rng.next(), ships: [sim.player, ...sim.enemies].map((s) => [s.id, s.dmg.hull, ...s.flight.position.toArray()]) };
+  };
+  const plain = fly(false), told = fly(true);
+  assert.deepEqual([plain.bars, told.bars], [0, 1]);
+  assert.deepEqual({ ...told, bars: 0 }, plain);
 });

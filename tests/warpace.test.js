@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { LINE_END, LOSS_PAY, WIN_PAY } from '../src/sim/campaign.js';
 import { TIER_XP, UPGRADE_MAX } from '../src/sim/pilots.js';
 import { runCredits } from './economykit.js';
-import { ORDINARY, STRONG, WEAK, campaign, rosters } from './warkit.js';
+import { ORDINARY, STRONG, WEAK, campaign, rosters, stories } from './warkit.js';
 
 test('duels leave both rosters manned over a war, at weak, ordinary and strong play (the squadron duel design, §5)', (t) => {
   for (const [name, play] of [['weak', WEAK], ['ordinary', ORDINARY], ['strong', STRONG]]) {
@@ -94,4 +94,15 @@ test('a roster with everything bought from the first run still takes at least fo
   t.diagnostic(`runs to resolve: mean ${mean.toFixed(2)}, median ${runs[Math.floor(runs.length / 2)]}, least ${runs[0]}`);
   assert.ok(runs[0] >= 4, `the quickest took ${runs[0]}`);
   assert.ok(mean >= 6, `mean ${mean}`);
+});
+
+test('a score to settle and the nemesis happen about as often as they were meant to (the radio voices design, §4.1 and §4.2)', (t) => {
+  for (const [name, play] of [['ordinary', ORDINARY], ['strong', STRONG]]) {
+    const s = stories(play), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const firsts = s.first.filter((n) => n !== null).sort((a, b) => a - b), named = firsts.length / s.careers;
+    t.diagnostic(`${name}: sworn to you ${(s.toYou / s.runs).toFixed(2)} a run; a nemesis in ${firsts.length} of ${s.careers} careers, first at run ${firsts[firsts.length >> 1]}, met ${mean(s.met).toFixed(1)} times in 30 runs, finished ${mean(s.ended).toFixed(2)}`);
+    assert.ok(named >= 0.85, `${name}: named in ${named}`);
+    assert.ok(mean(s.met) >= 3 && mean(s.met) <= 9, `${name}: met ${mean(s.met)}`);
+    assert.ok(mean(s.ended) >= 0.4 && mean(s.ended) <= 2, `${name}: finished ${mean(s.ended)}`);
+  }
 });

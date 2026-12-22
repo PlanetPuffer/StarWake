@@ -5,7 +5,7 @@
 //
 // A line never states what is not so: one with a detail of the fight in it `needs` that fact (facts.js), and is offered
 // only while it holds ('!' before a fact: while it does not). `{who}` is the mate down, `{foe}` a rival, `{n}` a count
-// in words. Rivals' lines are in rivals.js; the spec's for a nemesis, help, trust and the warning come with their builds.
+// in words. Rivals' lines are in rivals.js; the spec's for help, trust and the warning come with their builds.
 
 const asLine = (line) => (typeof line === 'string' ? { text: line } : line);
 /** `line`, offered only while each of `facts` (names of facts.js FACTS, spaced) holds. */

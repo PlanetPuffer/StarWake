@@ -1602,7 +1602,8 @@ export const SCENARIOS = {
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
         { call: NEMESIS(3) },
-        { click: '.dock-tab[data-tab="war"]' }, { wait: 900 }, { shot: 'war' },
+        { click: '.dock-tab[data-tab="war"]' }, { wait: 900 },
+        { call: `(document.querySelector('.war-standing').scrollIntoView({ block: 'center' }), 'ok')` }, { wait: 300 }, { shot: 'war' },
         OPEN_DOSSIER('.war-roster ~ .war-roster .war-pilot', '#war-dossier'), { wait: 500 }, { shot: 'dossier' },
         ...launchFromDock(n), ...invincible, jump(n), QUIET(10),
         { call: arrive }, QUIET(0.5), { wait: 500 }, { shot: 'hail' },

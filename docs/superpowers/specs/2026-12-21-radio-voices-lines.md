@@ -806,6 +806,114 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 ## reaverTurn (rivals)
 - **new** any: You fire on us, we fire on you.
 
+# A score to settle and the nemesis (PR 4): every one here is new to the game
+
+The appendix's own for them (under "hail: sworn, and nemesis", "they down you", "last words", "rival" and exchange 10) are
+among them. In brackets, what must be so for it to be said (`src/sim/voices/facts.js` and `rivals.js`).
+
+## rivalIn
+
+- [nemesis] Lead, it's {foe} again.
+- [nemesis] It's {foe}. It had to be.
+- [nemesis] There's {foe}. That one is yours, lead.
+- [nemesis] They call {foe} {title} now.
+- [nemesis] {foe} again. You two should just talk. *(wry)*
+- [afterYou] It's you {foe} wants, lead.
+- [afterYou] {foe} is after you, lead. Watch yourself.
+- [afterMe] It's me {foe} wants. Keep an eye out, lead.
+- [afterMe] {foe} is here for me. I'd be flattered.
+
+## swear
+
+- {foe} is mine, lead.
+- Leave {foe} to me.
+- That's {foe}. This one's personal.
+- I had a speech ready for {foe}. Never mind. *(wry)*
+- I've been waiting for {foe}.
+- [shaky] It's {foe}. I'm scared. I want them anyway.
+- [bold] {foe}! You and me!
+- [putMeDown] {foe} shot me down. I haven't forgotten.
+- [putMeDown] Not this time, {foe}.
+- [putMeDown] I owe {foe} for last time.
+- [putMeDown] {foe} and I have unfinished paperwork. *(wry)*
+- [killedFriend] {foe} killed {who}. I'm not letting that go.
+- [killedFriend] I haven't forgotten {who}. {foe} is mine.
+
+## finished
+
+- They'll have to give that name to someone else.
+- That's the last of {foe}, lead.
+- Three times, lead. It's over.
+- {foe} won't be back.
+- Quiet out here without {foe}.
+- I'll miss {foe}. No, I won't. *(wry)*
+
+## rival
+
+- [putMeDown] That's {foe}. We're even now.
+- [putMeDown] {foe} is down. That one mattered to me.
+
+## hail (rivals)
+
+- [swornYou] Everyone else can leave. I'm here for you.
+- [swornYou] I promised someone your ship. Don't make a liar of me. *(wry)*
+- [swornYou] You shot me down. I came back for you.
+- [swornYou] This is between you and me.
+- [swornYou] I have no business with the others. Only with you.
+- [swornYou] I have thought about last time. I am ready now.
+- [swornYou] I will not turn back this time.
+- [swornYou] You beat me, and I have not stopped thinking about it.
+- [swornYou] I owe you one ship, slightly used. *(wry)*
+- [swornYou, leads] Flight, spread out. The quiet one's mine. *(wry)*
+- [swornMate] No war today. Just you, {who}.
+- [swornMate] {who}. You shot me down. My turn.
+- [swornMate] I am here for {who}. The rest of you can go.
+- [swornMate] {who}, I have been looking for you.
+- [swornMate] {who}. I hoped you would be here.
+- [swornMate] {who}. You still owe me a ship. *(wry)*
+- [nemesis] You know who this is.
+- [nemesis] They gave me a name because of you. I'd have kept my own. *(wry)*
+- [nemesis] People ask about us, you know. *(wry)*
+- [nemesis] It is me again.
+- [nemesis] We keep meeting. It ends with one of us.
+- [nemesis] Here we are again.
+- [nemesis] I knew it would be you.
+- [nemesis] They call me {title} now. That is your doing.
+- [nemesisOnce] They named me, and you beat me anyway. Not this time.
+- [nemesisTwice] Every ship they give me ends up with your holes in it. Come on, then. *(wry)*
+- [nemesisTwice] If I lose this one, I am done.
+- [nemesisTwice] You have beaten me twice. This is the last time.
+- [leadsAlone] {n} of us, one of you. I did ask for a fair fight. *(wry)*
+- [leadsAlone] {n} of us are here. You are on your own.
+
+## gloat (rivals)
+
+- [settled] That was for last time, {who}.
+- [settled] I came for {who}. That is done.
+- [settled] {who} and I are even. I feel better. *(wry)*
+
+## downsYou (rivals)
+
+- [nemesis] I thought I'd feel something.
+- [nemesis] It is done, then.
+- [nemesis] So that is how it ends.
+- [swornYou] That was for last time.
+- [swornYou] That is what I came for.
+
+## nemesisEnd (rivals)
+
+- Who's going to chase you now? *(wry)*
+- I had a line ready for this. It's gone. *(wry)*
+- That is three. I am finished.
+- I think I always knew it would be you.
+- No more after this one. Goodbye.
+- You win. That is the end of it.
+
+## exchanges
+
+- [nemesis, oldFriend] them: People ask about us, you know. / mate: What do you tell them? / them: That lead still drifts left when it matters.
+- [swornMate] them: You shot me down, {who}. / mate: You would have done the same. / them: I am about to.
+
 # Nemesis titles
 
 Drawn once, from what the two of you have done: *the Twice-Buried* (shot down twice by you) · *the Unfinished* (let go)
