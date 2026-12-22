@@ -1,0 +1,166 @@
+// Proof that a change to the sim changes nothing that happens in it: the same fights flown in this checkout and in
+// another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every shot
+// in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
+//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]
+// The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
+// prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
+// once. Three seeds of every scenario, 40 s each, take some ten minutes in one process.
+import { resolve, join } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const args = process.argv.slice(2);
+const flag = (name, otherwise) => {
+  const i = args.indexOf(name);
+  return i < 0 ? otherwise : +args.splice(i, 2)[1];
+};
+const SEEDS = flag('--seeds', 3), SECONDS = flag('--seconds', 40);
+const [other, filter = ''] = args;
+if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]');
+
+/** The sim, kits and pilot of the checkout at `root`. */
+async function load(root) {
+  const m = (p) => import(pathToFileURL(join(root, p)).href);
+  const [bench, simkit, bosskit, hands, rivals, run, world, territory, loadout] = await Promise.all([
+    'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'src/sim/run.js',
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js'].map(m));
+  const { newWar, castFor } = await m('src/sim/campaign.js');
+  const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
+  return { bench, simkit, bosskit, hands, rivals, rivalKit, run, world, territory, loadout };
+}
+
+/**
+ * A sector of a run flying for `side`, as the run would build it: `mix` in `slot`'s space, `number` deep, with
+ * `more` of the run's own fields over it (a boss, a planet's surface), and `mates` squadron mates of `tier`.
+ */
+function sector(k, seed, { side = 'compact', number = 8, mix = { kind: 'solo' }, slot = 'rival1', mates = 0, tier = 'regular', more = {}, biome = null }) {
+  const squad = mates ? k.hands.matesAt(side, tier, mates, seed) : [];
+  const run = {
+    ...k.run.createRun(seed, [], 'wayfarer', side, {}, 0, [], squad),
+    sector: number, boss: null, planet: false, twist: null, territory: k.territory.fillTerritory(slot, side, side === 'compact' ? 'hegemony' : 'compact'), mix, ...more,
+  };
+  return k.world.createSim({ ...k.run.sectorOptions(run, { biome }), loadout: k.loadout.mergeLoadout({}) });
+}
+
+/**
+ * A squadron attack with `n` of the other side's named veterans met in it (rivals, as the world brings one), mates of
+ * yours beside you; with `ace`, the sector's ace (see rivalkit.js aceOf) met alone in a solo sector instead.
+ */
+function named(k, seed, { side = 'compact', n = 2, ace = false }) {
+  const sim = sector(k, seed, ace ? { side, number: 14 } : { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing: 4 }, mates: 4 });
+  const at = (i) => sim.player.flight.position.clone().set(i * 60, 0, -500).add(sim.player.flight.position);
+  if (ace) {
+    const foe = k.rivals.aceOf(14, seed);
+    const e = sim.spawnEnemy(foe.role, at(0), undefined, undefined, { side: 'rogue' });
+    sim.makeAce(e);
+    sim.armKit(e, foe.kit);
+  } else {
+    for (let i = 0; i < n; i++) sim.spawnRival({ ...k.rivals.rivalOf({ tier: 'veteran', kit: k.rivalKit(seed + i), habit: HABITS[i % HABITS.length], seed: seed + i }), id: `rv${i}`, side: side === 'compact' ? 'hegemony' : 'compact' }, at(i));
+  }
+  return sim;
+}
+const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
+
+/** The scenarios: a name, and `(k, seed) => sim` in the checkout `k`. */
+const SCENARIOS = [];
+const add = (name, make) => SCENARIOS.push([name, make]);
+for (const side of ['compact', 'hegemony']) {
+  for (const number of [2, 8, 12, 18]) add(`solo ${side} ${number}`, (k, seed) => sector(k, seed, { side, number }));
+  for (const slot of ['rival2', 'border']) add(`solo ${side} ${slot}`, (k, seed) => sector(k, seed, { side, number: 12, slot }));
+  for (const wing of [2, 3, 4]) add(`squadron ${side} wing ${wing}`, (k, seed) => sector(k, seed, { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing } }));
+  add(`squadron ${side} mates`, (k, seed) => sector(k, seed, { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing: 4 }, mates: 4 }));
+  add(`squadron ${side} veterans`, (k, seed) => sector(k, seed, { side, number: 18, mix: { kind: 'squadron', role: 'attack', wing: 4 }, mates: 4, tier: 'veteran' }));
+  add(`squadron ${side} defence`, (k, seed) => sector(k, seed, { side, number: 8, mix: { kind: 'squadron', role: 'defend', wing: 3 }, slot: 'yours' }));
+  for (const [kind, slot] of [['escort', 'rival1'], ['defend', 'yours'], ['intercept', 'rival1']]) {
+    for (const wing of [0, 3]) add(`${kind} ${side} wing ${wing}`, (k, seed) => sector(k, seed, { side, number: 10, mix: { kind, wing }, slot, mates: wing }));
+  }
+}
+for (const side of ['compact', 'hegemony']) {
+  add(`rivals ${side}`, (k, seed) => named(k, seed, { side, n: 3 }));
+  add(`ace ${side}`, (k, seed) => named(k, seed, { side, ace: true }));
+}
+add('reaver and its escorts', (k, seed) => {
+  const sim = sector(k, seed, { number: 14, slot: 'open' });
+  sim.spawnGroup('reaver', sim.player.flight.position.clone().set(0, 0, -600).add(sim.player.flight.position), Infinity, undefined, undefined, { side: 'rogue' });
+  return sim;
+});
+add('squadron bloom space', (k, seed) => sector(k, seed, { number: 12, slot: 'rival2', mix: { kind: 'squadron', role: 'attack', wing: 3 } }));
+for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien']) {
+  add(`surface ${biome}`, (k, seed) => sector(k, seed, { number: 10, biome, more: { planet: true, leg: 'surface' } }));
+}
+add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
+for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
+  add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
+}
+for (const boss of ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']) {
+  add(`boss ${boss}`, (k, seed) => k.bench.bossFight(boss, { seed }));
+}
+add('boss with a capital', (k, seed) => k.bench.bossFight('carrier', { seed, capital: true }));
+for (const holder of ['compact', 'hegemony']) add(`raid ${holder}`, (k, seed) => k.bench.capitalRaid({ seed, holder }));
+add('capital sector', (k, seed) => k.bench.capitalSector({ seed }));
+add('capital exchange', (k, seed) => k.bench.capitalExchange({ seed, breakUp: true }));
+add('fleet battle', (k, seed) => k.bench.fleetBattle({ seed, seconds: 20 }));
+for (const side of ['compact', 'hegemony']) add(`your squadron ${side}`, (k, seed) => k.bench.yourSquadron({ seed, side }));
+
+/** A number to the last bit, -0 and NaN included. */
+const num = (v) => (Object.is(v, -0) ? '-0' : String(v));
+const vec = (v) => (v ? `${num(v.x)},${num(v.y)},${num(v.z)}${v.w === undefined ? '' : `,${num(v.w)}`}` : '');
+const dmg = (d) => (d ? `${num(d.hull)}/${num(d.shield)}` : '');
+const ship = (s) => `${s.id} ${s.role} ${s.side} ${s.alive} ${vec(s.flight?.position)} ${vec(s.flight?.quaternion)} ${vec(s.flight?.velocity)} ${dmg(s.dmg)}`;
+
+/** The sim as it stands, a line a thing. */
+function state(sim) {
+  const out = [`${sim.phase} ${num(sim.time)} ${sim.waveIndex} ${num(sim.score)}`, `player ${ship(sim.player)}`];
+  for (const list of ['enemies', 'wing', 'freighters', 'capitals', 'structures']) {
+    for (const s of sim[list] ?? []) out.push(`${list} ${ship(s)}`);
+  }
+  if (sim.station) out.push(`station ${ship(sim.station)}`);
+  sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
+  sim.ordnance.forEachActive((p) => out.push(`ordnance ${p.kind} ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
+  return out;
+}
+
+/** An event in full: every field, numbers to the last bit; a ship it names by its id. */
+function written(value, depth = 0) {
+  if (typeof value === 'number') return num(value);
+  if (value === null || typeof value !== 'object') return String(value);
+  if (depth > 0 && value.flight) return `#${value.id}`;
+  if (depth > 3) return '…';
+  return `{${Object.keys(value).map((key) => `${key}:${written(value[key], depth + 1)}`).join(' ')}}`;
+}
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const [here, there] = await Promise.all([load(root), load(resolve(other))]);
+let differing = 0, flown = 0;
+const roles = new Set(); // every kind of ship that was in a fight, to read the coverage by
+for (const [name, make] of SCENARIOS) {
+  if (!name.includes(filter)) continue;
+  let different = null, steps = 0, events = 0, most = 0;
+  for (let seed = 1; seed <= SEEDS && !different; seed++) {
+    const kits = [here, there];
+    const sims = kits.map((k) => make(k, seed));
+    // Every other seed you can be hurt and shot down.
+    for (const sim of sims) sim.invincible = seed % 2 === 1;
+    for (let i = 0; i < SECONDS / here.simkit.DT; i++) {
+      const [a, b] = sims.map((sim, j) => {
+        sim.step(kits[j].simkit.DT, (sim.benchPilot ?? kits[j].bosskit.pilot)(sim));
+        const got = sim.drainEvents().map((ev) => `event ${written(ev)}`);
+        events += j === 0 ? got.length : 0;
+        return [...state(sim), ...got];
+      });
+      steps++;
+      most = Math.max(most, sims[0].enemies.length + sims[0].wing.length);
+      for (const e of sims[0].enemies) roles.add(e.role);
+      const at = a.length === b.length ? a.findIndex((line, n) => line !== b[n]) : Math.min(a.length, b.length);
+      if (at >= 0) {
+        different = `seed ${seed}, step ${i}\n  here  ${a[at]}\n  there ${b[at]}`;
+        break;
+      }
+    }
+  }
+  flown++;
+  if (different) differing++;
+  console.log(different ? `DIFFERS ${name}: ${different}` : `same    ${name}: ${steps} steps, ${events} events, up to ${most} ships`);
+}
+console.log(`ships seen: ${[...roles].sort().join(' ')}`);
+console.log(`${flown - differing} of ${flown} scenarios the same`);
+process.exit(differing || !flown ? 1 : 0);

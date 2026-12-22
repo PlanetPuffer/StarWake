@@ -110,13 +110,10 @@ export function matesAt(side, tier, n, seed = 8) {
 }
 
 /**
- * A squadron attack of `wing` places in sector `number`, boss-less, `mates` of tier `tier` flying it for `side` (none
- * at 0 `mates`; solo at 0 `wing`), the first pilots of campaign `roster`'s, flown by `hands` (PILOTS) for at most
- * `seconds`: `{ clear (seconds, or null), wave (the last begun, from 0), you, wing (kills), onTarget (the share of the
- * time the pilot had a foe lined up while one was out), lost (mates shot down) }`.
+ * The sim of flySquadron's sector, flown for `side` in sector `number` with a ship and loadout at `level`, nothing run.
  */
-export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', hands = 'average', seed = 1, roster = seed, seconds = 300 } = {}) {
-  const rival = SIDE_IDS.find((s) => s !== side), level = levelOf(hands), item = (id) => ({ id, level });
+export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed } = {}) {
+  const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
   const start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, wayfarer: { ...start.fleet.wayfarer, tracks } } });
@@ -126,6 +123,17 @@ export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wi
     sector: number, boss: null, planet: false, twist: null, territory: fillTerritory('rival1', side, rival), mix,
   };
   const sim = createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
+  return sim;
+}
+
+/**
+ * A squadron attack of `wing` places in sector `number`, boss-less, `mates` of tier `tier` flying it for `side` (none
+ * at 0 `mates`; solo at 0 `wing`), the first pilots of campaign `roster`'s, flown by `hands` (PILOTS) for at most
+ * `seconds`: `{ clear (seconds, or null), wave (the last begun, from 0), you, wing (kills), onTarget (the share of the
+ * time the pilot had a foe lined up while one was out), lost (mates shot down) }`.
+ */
+export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', hands = 'average', seed = 1, roster = seed, seconds = 300 } = {}) {
+  const sim = squadronSim({ side, number, wing, mates, tier, level: levelOf(hands), seed, roster });
   const fly = PILOTS[hands](seed), p = sim.player;
   const out = { clear: null, wave: 0, you: 0, wing: 0, onTarget: 0, lost: 0 };
   let on = 0, busy = 0;

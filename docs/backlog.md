@@ -1768,3 +1768,18 @@ it), and add new deferred findings here in the PR that defers them.
 - **The lines about the past are seldom heard** until rivals are met more often (rival flights PR 2). If still seldom
   then, the forced flight could count a rival who has a deed with a squadmate as one with a score to settle
   (`campaign.js castFor`'s `rival`). That changes what flies against you, so it was not done here.
+
+## A cheaper step (step-cost)
+
+- **Ratios against the prism's fight tightened.** The grid change takes about 28% off the prism's step and 12 to 18%
+  off a squadron's, so every limit set against `BUSIEST_BOSS` has less room: `tests/capitalperf.test.js`'s "your capital's
+  squadron, its boss's fight within 40%", already failing 2 runs of 4 on a busy machine on main, failed 4 of 4 here, and
+  `fleetperf.test.js`'s battle and `capitalperf.test.js`'s raid each failed once. The owner's choice: time against a warmed
+  pair of fights, set the baseline to the busiest boss as it now measures (`npm run bench` named the Ironmaw once), or
+  leave the grid change out.
+- **The timing tests time code the JIT has not compiled.** A first chunk costs two to three times a warmed one, more
+  under load. `tests/squadronperf.test.js` runs spare copies of both fights first; `benchInTurn` and the other perf
+  tests do not.
+- **The sim is not what heats the computer.** A squadron fight's step is about 0.1 ms, under 1% of one core at 60
+  steps a second; look at drawing (`npm run heat`).
+
