@@ -316,6 +316,7 @@ Where it leaves the sections above, and what it settles:
 - A shot turned away is told by the ripple alone; the bubble a shield flash drew round the part is gone for capital parts.
 - A dead section keeps a third of its paint's colour and floor light or less, so it still reads as a hull.
 - On your own side's capital the sleeve is drawn at 45%.
+- The Encounters preview shows its capitals at rest, with no sleeve.
 - Close to a ring, the lane, the arcs and the glow fade with their distance from the eye, so the coupling shows.
 - A varying fed to `exp` or `pow` is clamped: on a grazed triangle it is carried past its corners, and one overflowed
   pixel bloomed the whole frame white.

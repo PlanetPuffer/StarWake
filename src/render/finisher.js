@@ -137,7 +137,7 @@ void main() {
 #include <color_pars_fragment>
 varying vec3 vNormalV, vView;
 void main() {
-  float edge = 1.0 - abs( dot( normalize( vNormalV ), normalize( vView ) ) );
+  float edge = 1.0 - clamp( abs( dot( normalize( vNormalV ), normalize( vView ) ) ), 0.0, 1.0 );
   gl_FragColor = vec4( vColor * ( 0.55 * edge * edge * edge ), 1.0 );
   #include <colorspace_fragment>
 }`,

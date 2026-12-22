@@ -714,7 +714,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   function add(cap, quality) {
     const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
     root.add(mesh);
-    const shield = cap.parts && cap.plan.rings.length ? createShield(cap) : null;
+    const shield = !atRest && cap.parts && cap.plan.rings.length ? createShield(cap) : null;
     if (shield) mesh.add(shield.mesh);
     drawn.set(cap.id, {
       shield,
