@@ -2,7 +2,7 @@
 // a few seconds: careers of ten runs replayed through the real radio (tests/radiokit.js, which says what is recorded and
 // what is assumed; tests/radiorepeat.test.js holds the targets and stays the authority).
 //
-//   node tests/tools/radiorepeat.mjs [careers]     (60 by default)
+//   node tests/tools/radiorepeat.mjs [careers]     (200 by default)
 //
 // Each block: the lines said in ten runs, how many a minute with a wing, those said before in their own run, and those said
 // before in the ten; then the lines by call. The spec's targets in ten ordinary runs: none in a run, at most 60 over the
@@ -10,7 +10,7 @@
 // sounds like, fly some: tests/tools/radiorun.mjs.
 import { REACH, career, repeats } from '../radiokit.js';
 
-const careers = Number(process.argv[2] ?? 60);
+const careers = Number(process.argv[2] ?? 200);
 for (const [name, reach] of Object.entries(REACH)) {
   const flown = Array.from({ length: careers }, (_, i) => career(500 + i, reach));
   const sum = { said: 0, inRun: 0, overall: 0, arrivals: 0 }, calls = {};

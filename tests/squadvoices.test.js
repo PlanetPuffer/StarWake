@@ -11,6 +11,7 @@ import { createRng } from '../src/core/rng.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { PILOT_BREAK } from '../src/sim/ai.js';
+import { WAKE_PUFF } from '../src/sim/cloud.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { BANK, STREAK_TIME, createRadio, nameOf } from '../src/sim/radio.js';
@@ -130,6 +131,47 @@ test("a mate's kill: of the one shooting at you a save; of a rival pilot, the ri
   assert.deepEqual([count.what, count.n], ['count', 'fifty']);
 });
 
+test('a save is said once its enemy is gone: with nobody left near you, your six is clear and so are you', () => {
+  const sim = sector(1, matesOf(1));
+  step(sim);
+  const [w] = sim.wing, asks = asked(sim);
+  for (const e of sim.enemies) e.alive = false;
+  for (const [dir, clear] of [[new Vector3(0, 0, 1), ['behindYou', 'sixClear', 'youClear']], [new Vector3(0, 0, -1), ['youClear']]]) {
+    const e = foeAt(sim, sim.player.flight.position, dir.applyQuaternion(sim.player.flight.quaternion), 300);
+    e.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), sim.player.flight.position.clone().sub(e.flight.position).normalize());
+    sim.hurtYou.by = e.id;
+    sim.hurtYou.at = sim.time;
+    asks.length = 0;
+    shoot(sim, e, 1e6, 'wing', w.id);
+    step(sim);
+    const save = asks.find((a) => a.what === 'save');
+    assert.deepEqual(['behindYou', 'sixClear', 'youClear'].filter((f) => save.true.includes(f)), clear);
+  }
+});
+
+test("a part shot off a ship is no kill to speak of, a mate's or yours", () => {
+  const sim = sector(2, matesOf(2), 7, { ...attack(2), boss: 'dreadnought' });
+  step(sim);
+  for (let i = 0; i < 80 && !sim.boss; i++) {
+    sim.skipWave();
+    step(sim, 0.5);
+  }
+  const parts = () => sim.enemies.filter((e) => e.alive && e.mount), asks = asked(sim);
+  assert.ok(parts().length >= 6, `the set-up: a boss with parts (${parts().length})`);
+  let shot = 0;
+  for (const owner of ['wing', 'player']) {
+    for (const part of parts()) {
+      const before = parts().length;
+      if (before <= (owner === 'wing' ? 4 : 0)) break; // some left for you
+      shoot(sim, part, part.dmg.hull + 1, owner, owner === 'wing' ? sim.wing[0].id : undefined);
+      step(sim);
+      shot += before - parts().length;
+    }
+  }
+  assert.ok(shot >= 4, `the set-up: parts shot off (${shot})`);
+  assert.deepEqual(whats(asks).filter((w) => ['kill', 'streak', 'count', 'save', 'spree', 'saved'].includes(w)), []);
+});
+
 test('your kill of the one shooting at a mate is thanked, by the mate it was; your third in a moment is noticed; a rival you down is named', () => {
   const sim = sector(2, matesOf(2));
   step(sim);
@@ -171,6 +213,15 @@ test('your hull under a third is said, once as it goes', () => {
   assert.equal(hit(0.05), 0);
   assert.equal(hit(0.2), 1);
   assert.equal(hit(0.05), 0, 'already said');
+  d.hull = 0.34 * d.hullMax; // a drain does it too: no hit, but the hull goes
+  d.shield = 0;
+  asks.length = 0;
+  run(sim, 1, () => {
+    sim.cloud.lay(sim.player.flight.position.clone(), WAKE_PUFF);
+    return controls(sim);
+  });
+  assert.ok(d.hull < d.hullMax / 3 && d.hull > 0, 'the set-up: an acid cloud eats at you');
+  assert.deepEqual(whats(asks).filter((w) => w === 'lastHull'), ['lastHull']);
 });
 
 test('a mate hit hard says so; one of little nerve breaks off instead, says so, and says so again coming back', () => {
@@ -218,6 +269,18 @@ test('a mate down is said by another; a grudge-holder hit says so; a guardian tu
   const down = asks.find((x) => x.what === 'down');
   assert.deepEqual([down?.who, down?.from], [a.callsign, [b.pilot.id]], 'said by the other');
   assert.ok(down.true.includes('shot') && down.true.includes('brokeUp') && down.true.includes('oneDown'), down.true.join());
+  // A rock's blow is nobody's to swear at, nor is yours, at a mate the Bloom had turned.
+  for (const [owner, source, side] of [['enemy', -1, 'compact'], ['player', undefined, 'hegemony']]) {
+    const s = sector(2, matesOf(2));
+    step(s);
+    const [gone] = s.wing, said = asked(s);
+    gone.side = side;
+    gone.attackedAt = -Infinity;
+    shoot(s, gone, 1e6, owner, source ?? s.player.id);
+    step(s);
+    const line = said.find((x) => x.what === 'down');
+    assert.ok(line && !line.true.includes('shot'), `${owner}: ${line?.true.join()}`);
+  }
   const again = sector(2, matesOf(2));
   step(again);
   const [lost, left] = again.wing;

@@ -6,12 +6,15 @@
 //
 // What an invincible pilot sees little of is added at assumed odds, the spec's: a mate hit hard 0.4, breaking off 0.15,
 // down 0.12, saved by you 0.25 or 0.1 more once hit; two to four waves; your hull under a third 0.3; a boss half the time;
-// and once a sector on average your third kill in a moment. So the kills, their times and who made them are measured, and
+// and once a sector on average your third kill in a moment; a rival down three sectors in ten. The recorded pilots had neither
+// a guardian nor a grudge-holder among them, so one of those is asked as often as 18 more such sectors flown with one had
+// them asked: a guardian turning on the one shooting at you 2 to 10 times (6 a sector on average), a grudge taken 0 to 3 (1.5).
+// A pilot's 25th, 50th and 100th kills are counted from their record. So the kills, their times and who made them are measured, and
 // the rarer moments' odds are assumed; so is what holds of a moment (`factsAt`), since a recording has no sim to ask.
 import { readFileSync } from 'node:fs';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
-import { createRadio } from '../src/sim/radio.js';
+import { KILL_COUNTS, createRadio } from '../src/sim/radio.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ORDINARY_REACH, drawMix, wingOf } from '../src/sim/sectormix.js';
 import { squadronFor } from '../src/sim/squadron.js';
@@ -23,8 +26,12 @@ const RECORDED = JSON.parse(readFileSync(new URL('./tools/radiorepeat.json', imp
 export const REACH = Object.freeze({ ordinary: ORDINARY_REACH, deep: Object.freeze([10, 16]) });
 export const RUNS = 10;
 
-/** The asks of a sector of `D` seconds with `places` mates, `{ t, what, by (a mate's place, or null for the wing), ...about }`, in order. */
-function asksOf(rng, places, D) {
+/** How often a pilot of a habit makes its own call in a sector, `[call, fewest, most]` (see above). */
+const HABIT_ASKS = Object.freeze({ guardian: ['guard', 2, 10], grudge: ['grudge', 0, 3] });
+
+/** The asks of a sector of `D` seconds with the mates `flying` (their wingmen), `{ t, what, by (a mate's place, or null for the wing), ...about }`, in order. */
+function asksOf(rng, flying, D) {
+  const places = flying.length;
   const { asks } = rng.pick(RECORDED.filter((r) => r.places === places));
   const out = [{ t: 0, what: 'arrive', by: null }, ...asks.filter(([t]) => t < D).map(([t, what, by]) => ({ t, what, by }))];
   const waves = rng.int(2, 4);
@@ -41,8 +48,11 @@ function asksOf(rng, places, D) {
     }
     if (rng.chance(0.12)) out.push({ t: rng.range(40, D - 5), what: 'down', by: null, lost: by });
     if (rng.chance(0.25)) out.push({ t: rng.range(20, D), what: 'saved', by });
+    const own = HABIT_ASKS[flying[by].pilot.habit];
+    if (own) for (let i = rng.int(own[1], own[2]); i > 0; i--) out.push({ t: rng.range(5, D), what: own[0], by });
   }
   for (let i = rng.int(0, 2); i > 0; i--) out.push({ t: rng.range(10, D), what: 'spree', by: null });
+  if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: 'rival', by: rng.int(0, places - 1) });
   if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: 'lastHull', by: null });
   if (rng.chance(0.5)) out.push({ t: D - 40, what: 'boss', by: null }, { t: D, what: 'bossDown', by: null });
   out.push({ t: D, what: 'clear', by: null });
@@ -63,7 +73,7 @@ function factsAt(sector, a) {
     ion: twist === 'ion', ambush: twist === 'ambush', salvage: twist === 'salvage', bounty: twist === 'bounty', quiet: twist !== 'ambush',
     corona: place === 'corona', nebula: place === 'nebula', wrecks: place === 'wrecks', ringed: place === 'ringed',
     ourSpace: ours, theirSpace: !ours, ourCapital: home, firstRun: run === 0, tenthRun: run === 9,
-    noneLost: lost === 0, everyoneHome: lost === 0, oneDown: lost === 1, twoDown: lost >= 2, second: a.index === 1, last: a.last === true,
+    allHere: lost === 0, everyoneHome: lost === 0, oneDown: lost === 1, twoDown: lost >= 2, second: a.index === 1, last: a.last === true,
   };
   const odds = (f) => (Object.hasOwn(ODDS, f) ? ODDS[f] : 0.5);
   // A fact of the sector or the run holds all through it; one of the moment, for that moment.
@@ -81,6 +91,7 @@ export function career(seed, reach = REACH.ordinary) {
   c = { ...c, squadron: { ...c.squadron, compact: [] } };
   for (const p of c.rosters.compact.slice(0, 4)) c = toggleMate(c, 'compact', p.id, 4);
   const mates = squadronFor(c, 'compact', rankPerks(9)).map((pilot) => ({ pilot }));
+  const kills = Object.fromEntries(mates.map(({ pilot }) => [pilot.id, pilot.kills]));
   const runs = [];
   let heard = '', seconds = 0, sectors = 0;
   for (let run = 0; run < RUNS; run++) {
@@ -92,15 +103,23 @@ export function career(seed, reach = REACH.ordinary) {
       const D = rng.range(150, 210), radio = createRadio(createRng(hashSeed(seed, run, s)).fork('radio'), { heard, ...carried });
       const sector = { twist: rng.pick(TWISTS), place: rng.pick(PLACES), ours: rng.chance(0.5), home: rng.chance(0.4), lost: 0, run, roll: hashSeed(seed, run, s, 'facts') };
       const flying = new Set(mates.slice(0, places));
-      for (const a of asksOf(rng, places, D)) {
+      for (const a of asksOf(rng, mates.slice(0, places), D)) {
         if (a.what === 'down') {
           if (!flying.delete(mates[a.lost])) continue;
           sector.lost++;
         }
         const from = a.by === null ? [...flying] : [mates[a.by]].filter((w) => flying.has(w));
-        const what = a.what === 'kill' && from.length > 0 && radio.third(from[0].pilot.id, a.t) ? 'streak' : a.what;
+        let { what } = a, n = null;
+        if (['kill', 'save'].includes(what) && from.length > 0) {
+          const { id } = from[0].pilot, third = radio.third(id, a.t);
+          kills[id]++;
+          if (what === 'kill') {
+            n = KILL_COUNTS[kills[id]] ?? null;
+            what = n ? 'count' : third ? 'streak' : 'kill';
+          }
+        }
         // Whoever is down is named the same, so a line about one mate counts as the same line about another.
-        const line = radio.say({ what, from, who: 'MATE', is: factsAt(sector, a) }, a.t);
+        const line = radio.say({ what, from, who: 'MATE', foe: 'RIVAL', n, is: factsAt(sector, a) }, a.t);
         if (line) lines.push({ ...line, sector: s, t: a.t });
       }
       carried = radio.carried;

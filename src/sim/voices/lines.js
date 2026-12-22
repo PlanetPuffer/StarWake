@@ -32,7 +32,7 @@ export const LINES = Object.freeze({
     yard: ["Checked your welds while you slept. You're welcome.", "It'll hold. I've seen worse seams fly."],
     galley: ["I left something on the heat. Let's be quick.", 'Nobody fights well hungry. I ate twice.'],
     mine: [needs('!corona', 'Dark out. I grew up in darker.'), "Stay close. That's how you get out of a deep hole."],
-    ledger: [needs('noneLost', 'One squadron, present and counted.'), "Fuel signed for. Guns signed for. Let's spend them."],
+    ledger: [needs('allHere', 'One squadron, present and counted.'), "Fuel signed for. Guns signed for. Let's spend them."],
     letters: ['Dear Tilde: still alive. More later.', "Dear Tilde: you'd hate it here. Love, me."],
     facts: {
       ion: ["Storm's eating my shields. Make this quick.", "My teeth are humming. That's the ion, right?"],

@@ -17,8 +17,8 @@ const FAR = 0.6;
 const SOUND = 0.8;
 /** …and low under this. */
 const LOW = 0.25;
-/** …and one within that and heading this near straight at you (the cosine) is after you. */
-const AT_YOU = 0.9;
+/** One within this (a sniper's reach and more), heading this near straight at you (the cosine), is after you. */
+const AFTER_YOU = 1500, AT_YOU = 0.9;
 /** A wave of this many ships or more is a lot of them. */
 const MANY = 11;
 
@@ -35,8 +35,8 @@ const inWave = (test) => ({ groups }) => groups.some(test);
 /** Of a wave's first group, which is here as it is called; the rest come after it. */
 const firstIn = (test) => ({ groups }) => groups.length > 0 && test(groups[0]);
 const leads = (g) => Boolean(g.elite || g.lead || g.ace);
-/** An enemy that could still be on you: free, whole, and near. */
-const nearYou = (sim) => sim.enemies.filter((e) => e.alive && !e.friendly && !e.mount && e.side !== sim.player.side && near(sim.player, e, SIX));
+/** The enemies within `reach` of you that are free to turn on you: no part of a ship. */
+const foesWithin = (sim, reach) => sim.enemies.filter((e) => e.alive && !e.friendly && !e.mount && e.side !== sim.player.side && near(sim.player, e, reach));
 const headsFor = (e, s) => forwardOf(e.flight.quaternion, _nose).dot(_to.copy(s.flight.position).sub(e.flight.position).normalize()) >= AT_YOU;
 const ships = (groups) => groups.reduce((n, g) => n + g.count, 0);
 /** Your mates shot down in this sector (this leg of it). */
@@ -68,7 +68,8 @@ export const FACTS = Object.freeze({
   // You
   yourHullSound: ({ sim }) => hullShare(sim.player) >= SOUND,
   yourHullLow: ({ sim }) => hullShare(sim.player) < LOW,
-  flawless: ({ sim }) => sim.flawless,
+  /** Untouched here, and nothing left on you from the sectors before. */
+  flawless: ({ sim }) => sim.flawless && hullShare(sim.player) >= 1,
   // The one speaking, and the runs behind you both (squadron.js squadronFor)
   firstRun: ({ w }) => w.mate.wing === 0,
   tenthRun: ({ w }) => w.mate.wing === 9,
@@ -78,7 +79,8 @@ export const FACTS = Object.freeze({
   unhurt: ({ w }) => hullShare(w) >= SOUND,
   beside: ({ sim, w }) => near(w, sim.player, BESIDE),
   // The squadron
-  noneLost: ({ sim, air }) => air.lost === 0 && down(sim, air) === 0,
+  /** All your squadron who launched, flying here: none lost, none without a place in this sector. */
+  allHere: ({ sim, air }) => air.squadron.every((id) => sim.wing.some((s) => s.alive && s.mate?.id === id)),
   /** Nobody of yours lost, named or not. A planet sector's later legs do not know who fell in the first. */
   everyoneHome: ({ sim, air }) => sim.stage === null && sim.wingLost === 0 && air.lost === 0 && down(sim, air) === 0,
   oneDown: ({ sim, air }) => down(sim, air) === 1,
@@ -99,8 +101,8 @@ export const FACTS = Object.freeze({
   creature: ({ enemy }) => enemy.class === 'creature',
   carrier: ({ enemy }) => enemy.role === 'carrier',
   behindYou: ({ sim, enemy }) => behind(sim.player, enemy),
-  sixClear: ({ sim, enemy }) => behind(sim.player, enemy) && !nearYou(sim).some((e) => behind(sim.player, e)),
-  youClear: ({ sim }) => !nearYou(sim).some((e) => headsFor(e, sim.player)),
+  sixClear: ({ sim, enemy }) => behind(sim.player, enemy) && !foesWithin(sim, SIX).some((e) => behind(sim.player, e)),
+  youClear: ({ sim }) => !foesWithin(sim, AFTER_YOU).some((e) => headsFor(e, sim.player)),
   behindThem: ({ w, enemy }) => behind(w, enemy),
   theirFoe: ({ w, enemy }) => w.mind.foe === enemy,
   // The mate shot down (`lost`), and whether a shot did it (`shot`)

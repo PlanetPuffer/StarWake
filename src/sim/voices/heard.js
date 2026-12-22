@@ -25,8 +25,8 @@ export const heardRuns = (heard) => heard.split(RUN_MARK).filter(Boolean).map(ke
 /** `heard` once a run that heard `said` banks: its lines the newest, one heard before no longer where it was, the last HEARD_MAX kept. A run that heard nothing is no run of it. */
 export function bankHeard(heard, said) {
   if (!said) return heard;
-  const now = keysIn(said), again = new Set(now);
-  const runs = [...heardRuns(heard).map((run) => run.filter((k) => !again.has(k))), now];
+  const now = new Set(keysIn(said));
+  const runs = [...heardRuns(heard).map((run) => run.filter((k) => !now.has(k))), [...now]];
   let over = runs.reduce((n, run) => n + run.length, 0) - HEARD_MAX;
   for (const run of runs) if (over > 0) over -= run.splice(0, over).length;
   return runs.filter((run) => run.length > 0).map((run) => run.join('')).join(RUN_MARK);

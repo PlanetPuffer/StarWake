@@ -6,8 +6,8 @@
 //   e.g. node tests/tools/radiorun.mjs --runs 3 --seed 1
 //
 // A career: each run launched, routed at random and banked as the game does (createRun, routeCards, advanceRun, endRun), so
-// the squadron grows, dies and recovers, and what was heard is remembered. Only the sectors your mates fly in are flown (in
-// any other nobody speaks), each to its gate, a planet's descent or FLIGHT_MAX. The pilot is no person: it weaves, aims
+// the squadron grows, dies and recovers, and what was heard is remembered. Only the sectors your mates arrive in are flown (in
+// any other nobody speaks; a fleet battle, where they come late, is skipped), each to its gate, a planet's descent or FLIGHT_MAX. The pilot is no person: it weaves, aims
 // at its target and fires; its hull stops at a tenth, so it sees every kind of moment and never dies, and the run ends, shot
 // down, in the last sector it reaches (4 to 10, evenly). --quiet prints the counts alone.
 import { Vector3 } from 'three';

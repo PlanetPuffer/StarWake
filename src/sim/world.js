@@ -4037,7 +4037,7 @@ export function createSim({
       if (!ship.fusion) {
         emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...mateDown(ship) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
-        if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot: ship.attackedAt === sim.time }); // said by another
+        if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot: by !== 'player' && ship.attackedAt === sim.time }); // said by another
       } else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
         sim.kills++;
         scoreKill(ship);
@@ -4443,8 +4443,6 @@ export function createSim({
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
-      const thin = LAST_HULL * ship.dmg.hullMax;
-      if (hullWas >= thin && ship.dmg.hull < thin && !r.destroyed) callout('lastHull', voices());
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     if (ship.role === 'wingman' && source >= 0) {
@@ -4469,13 +4467,11 @@ export function createSim({
         else log.kills++;
       }
       const mate = ship !== player && !ship.wing ? mateShips.get(source)?.pilot : null; // a squadron mate's kill, while they fly for you
-      if (mate) {
-        sim.pilotLog[mate.id].kills++;
-        mateKill(mateShips.get(source), ship);
-      }
+      if (mate) sim.pilotLog[mate.id].kills++;
       fleetKill = fleetShot;
       destroy(ship, by, killer, r.hullDamage / ship.dmg.hullMax);
       fleetKill = false;
+      if (mate) mateKill(mateShips.get(source), ship);
     }
   }
   let fleetKill = false; // the kill being scored is your fleet's (see hurt and scoreWingKill)
@@ -4563,11 +4559,13 @@ export function createSim({
   /**
    * What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova;
    * the hull falling to the ship's second wind, the first time in the sector, refills the shield (Second wind), and a
-   * shield refilled so is not announced down, though the hit broke it.
+   * shield refilled so is not announced down, though the hit broke it. Your squadron says so as the hull falls under
+   * LAST_HULL (radio.js), whatever took it there.
    */
   function afterPlayerDamage(r) {
     if (r.hullDamage > 0 || r.fleshDamage > 0) sim.flawless = false; // flesh is hull (a Bloom pilot's, see sides.js)
-    const d = player.dmg;
+    const d = player.dmg, thin = LAST_HULL * d.hullMax;
+    if (d.hull < thin && d.hull + r.hullDamage >= thin && !d.dead) callout('lastHull', voices());
     const secondWind = r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind;
     if (secondWind) {
       player.perkUses.secondWind = true;
@@ -5173,9 +5171,10 @@ export function createSim({
 
   /**
    * Squadron mate `w` killed `e`: of a named rival pilot, their name; of the one shooting at you, a save; one of
-   * KILL_COUNTS on their record, or their third in a moment, that; else a plain kill.
+   * KILL_COUNTS on their record, or their third in a moment, that; else a plain kill. A part of a ship is none of these.
    */
   function mateKill(w, e) {
+    if (e.mount) return;
     const h = sim.hurtYou, save = e.id === h.by && sim.time - h.at <= GUARD_TIME;
     const n = KILL_COUNTS[killsOf(sim, air, w)], third = sim.radio.third(w.pilot.id, sim.time);
     callout(e.pilot ? 'rival' : save ? 'save' : n ? 'count' : third ? 'streak' : 'kill', [w], { enemy: e, foe: e.pilot?.callsign ?? null, n });

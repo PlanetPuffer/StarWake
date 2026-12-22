@@ -394,7 +394,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  * - a pilot recovering counts down a run, and flies none;
  * - each mate of yours who launched with the run (not recovering) counts a run on your wing (`record.you.wing`), and
  *   keeps how it went (`last`: `fate` 'home' or 'downed', `up` a tier reached in it, `saw` whether they were still
- *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js);
+ *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js), unless they were fit and left behind since;
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives), a survivor out
  *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
@@ -444,7 +444,10 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         if (m.downed?.by === 'you') p.record.you.downed++;
         if (m.downed) lose(p, m.downed.how, m.downed.by === 'you');
         else p.xp += MET_XP;
-      } else if (s === side && flew.has(p.id) && !mate && rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
+      } else if (s === side && flew.has(p.id) && !mate) {
+        delete p.last;
+        if (rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
+      }
     }
     for (const p of roster) {
       if (!flew.has(p.id) || gone.has(p.id)) continue;

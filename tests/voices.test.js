@@ -15,7 +15,7 @@ import { createSim } from '../src/sim/world.js';
 import { NO_TALLY, bankWar, newWar, toggleMate } from '../src/sim/campaign.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { rankPerks } from '../src/sim/ranks.js';
-import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 
 const ALL = Object.entries(BANK).flatMap(([what, lines]) => lines.map((l) => ({ what, ...l })));
@@ -69,6 +69,7 @@ test('what was heard is saved in a few characters, repaired, and kept through a 
   assert.equal(startingProgress(1).heard, '');
   assert.equal(mergeProgress({}, 1).heard, '');
   for (const junk of [null, 7, {}, 'abc', 'ab cd', '||', 'éééé']) assert.equal(mergeHeard(junk), '', JSON.stringify(junk));
+  assert.equal(mergeHeard('AAAABBBBAAAA'), 'AAAABBBB', 'nor twice in one run');
   assert.equal(mergeHeard('AAAABBBB|xyz|CCCCAAAA'), 'BBBB|CCCCAAAA', 'a broken run dropped, a line twice kept once');
   const long = Array.from({ length: 600 }, (_, i) => String(i).padStart(4, '0')).join('');
   assert.equal(heardRuns(mergeHeard(long)).flat().length, HEARD_MAX);
@@ -118,6 +119,11 @@ test('facts of the sector: its twist, its place, whose space it is, and the fron
 test('facts of your ship: sound, low, untouched', () => {
   const f = flown(), d = f.sim.player.dmg;
   assert.ok(holds(f, 'yourHullSound') && !holds(f, 'yourHullLow') && holds(f, 'flawless'));
+  d.hull = 0.9 * d.hullMax;
+  assert.ok(!holds(f, 'flawless'), 'a mark from an earlier sector is a mark');
+  d.hull = d.hullMax;
+  f.sim.flawless = false;
+  assert.ok(!holds(f, 'flawless'));
   d.hull = 0.5 * d.hullMax;
   assert.ok(!holds(f, 'yourHullSound') && !holds(f, 'yourHullLow'));
   d.hull = 0.2 * d.hullMax;
@@ -141,10 +147,10 @@ test('facts of the pilot: their runs with you, and how the last one went, said t
 test('how a run went is written as it banks: down or home, a tier reached, and whether they saw you fall; an old save has none', () => {
   const c = picked(2), w = { ...newWar(8), campaign: c }, mates = squadronFor(c, 'compact', rankPerks(9));
   const [a, b] = mates, log = (downed) => ({ downed, killedYou: false, kills: 0 });
+  const find = (roster, id) => roster.find((p) => p.id === id);
   for (let seed = 0; seed < 12; seed++) {
     const run = { side: 'compact', sector: 6, seed, war: { line: 0, squadron: mates } };
     const out = (fell) => bankWar(w, run, NO_TALLY, { [a.id]: log({ how: 'burned', by: 'other' }), [b.id]: log(null) }, undefined, fell).war.campaign.rosters.compact;
-    const find = (roster, id) => roster.find((p) => p.id === id);
     const hurt = find(out(true), a.id); // unless they died of it
     if (hurt) assert.deepEqual([hurt.last.fate, hurt.last.saw], ['downed', false], 'down themselves, they saw nothing');
     assert.deepEqual([find(out(true), b.id).last.fate, find(out(true), b.id).last.saw], ['home', true]);
@@ -154,6 +160,15 @@ test('how a run went is written as it banks: down or home, a tier reached, and w
   const near = { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((p) => (p.id === b.id ? { ...p, xp: 3 } : p)) } };
   const rose = bankWar({ ...w, campaign: near }, { side: 'compact', sector: 6, seed: 1, war: { line: 0, squadron: squadronFor(near, 'compact', rankPerks(9)) } }, NO_TALLY, { [b.id]: { ...log(null), kills: 3 } }).war.campaign.rosters.compact.find((p) => p.id === b.id);
   assert.equal(rose.last.up, true, 'by kills or by the run');
+  // Fit and left behind for a run, they have flown nothing with you lately to speak of; still in the ward, they do.
+  const past = { fate: 'downed', up: true, saw: true }, [x, y] = c.rosters.compact.slice(2, 4);
+  const idle = { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((p) => (p.id === x.id ? { ...p, last: past } : p.id === y.id ? { ...p, last: past, out: 1 } : p)) } };
+  const after = bankWar({ ...w, campaign: idle }, { side: 'compact', sector: 6, seed: 1, war: { line: 0, squadron: mates } }, NO_TALLY, {}).war.campaign.rosters.compact;
+  assert.deepEqual([find(after, x.id)?.last, find(after, y.id).last], [undefined, past]);
+  // And what a mate brings to a run is their record.
+  const known = squadronFor({ ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((p) => (p.id === a.id ? { ...p, last: past, record: { ...p.record, kills: 31, you: { ...p.record.you, wing: 4 } } } : p)) } }, 'compact', rankPerks(9))[0];
+  assert.deepEqual([known.id, known.kills, known.wing, known.last], [a.id, 31, 4, past]);
+  assert.equal(b.last, null);
   const rookie = newRookie(3, 'compact', 0, [], []);
   assert.ok(!('last' in mergePilot(rookie, 'compact')));
   assert.deepEqual(mergePilot({ ...rookie, last: { fate: 'downed', up: true, saw: 1, junk: 2 } }, 'compact').last, { fate: 'downed', up: true, saw: false });
@@ -162,13 +177,15 @@ test('how a run went is written as it banks: down or home, a tier reached, and w
 
 test('facts of the squadron: who is missing, in this sector and in the run', () => {
   const f = flown(), [a, b] = f.run.war.squadron.map((m) => m.id);
-  assert.ok(holds(f, 'noneLost') && holds(f, 'everyoneHome') && !holds(f, 'oneDown'));
+  assert.ok(holds(f, 'allHere') && holds(f, 'everyoneHome') && !holds(f, 'oneDown'));
+  assert.ok(!holds(flown({ mates: matesOf(4) }), 'allHere'), 'a place short: one of the squadron is not here');
+  f.w.alive = false;
   f.sim.pilotLog[a].downed = { how: 'burned', by: 'other' };
-  assert.ok(!holds(f, 'noneLost') && !holds(f, 'everyoneHome') && holds(f, 'oneDown') && !holds(f, 'twoDown'));
+  assert.ok(!holds(f, 'allHere') && !holds(f, 'everyoneHome') && holds(f, 'oneDown') && !holds(f, 'twoDown'));
   f.sim.pilotLog[b].downed = { how: 'burned', by: 'other' };
   assert.ok(!holds(f, 'oneDown') && holds(f, 'twoDown'));
   const mates = matesOf(3), later = flown({ mates, war: { met: { [mates[2].id]: { downed: { how: 'burned', by: 'other' }, killedYou: false, kills: 0 } } } });
-  assert.ok(!holds(later, 'noneLost') && !holds(later, 'everyoneHome'), 'one lost sectors ago is still lost');
+  assert.ok(!holds(later, 'allHere') && !holds(later, 'everyoneHome'), 'one lost sectors ago is still lost');
   const anon = flown();
   const nobody = anon.sim.wing.find((w) => !w.mate);
   assert.ok(nobody, 'the set-up: an unnamed wingman flies');
@@ -177,7 +194,7 @@ test('facts of the squadron: who is missing, in this sector and in the run', () 
   anon.sim.projectiles.spawn({ pos: nobody.flight.position.clone(), vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'enemy', life: 1, radius: 5, source: -1 });
   for (let i = 0; i < 30 && nobody.alive; i++) anon.sim.step(1 / 60, still(anon.sim));
   assert.ok(!nobody.alive, 'the set-up: down');
-  assert.ok(holds(anon, 'noneLost') && !holds(anon, 'everyoneHome'), 'everyone means the unnamed too');
+  assert.ok(holds(anon, 'allHere') && !holds(anon, 'everyoneHome'), 'everyone means the unnamed too');
 });
 const still = (sim) => ({ aimDir: new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, fire: false, secondary: false, roll: 0, strafe: 0 });
 
@@ -198,6 +215,9 @@ test('facts of a wave: what is in it, and whether it is the last', () => {
   assert.ok(wave([g('dart')], 1)('second') && !wave([g('dart')], 2)('second'));
   assert.ok(wave([g('dart')], total - 1)('last') && !wave([g('dart')], total - 2)('last'));
   const planet = flown({ run: { planet: true, leg: 'space', spaceWaves: 2 } });
+  const relay = f.sim.spawnEnemy('relay', new Vector3(0, 0, -900));
+  assert.ok(!wave([g('dart')], total - 1)('last'), 'something here calls more');
+  relay.alive = false;
   assert.ok(!holds(planet, 'last', { groups: [g('dart')], index: planet.sim.waveTotal - 1 }), "a planet's fight goes on below");
 });
 
@@ -218,6 +238,10 @@ test('facts of a kill: what it was, where, and who was fighting it', () => {
   facing.flight.quaternion.copy(p.flight.quaternion);
   ahead.flight.quaternion.copy(p.flight.quaternion);
   assert.ok(holds(f, 'youClear', { enemy: astern }), 'the others fly away');
+  const sniper = foe(sim, from(p, [0, 1, 0], 1200));
+  sniper.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), p.flight.position.clone().sub(sniper.flight.position).normalize());
+  assert.ok(!holds(f, 'youClear', { enemy: astern }), 'one lined up from afar');
+  sniper.alive = false;
   assert.ok(holds(f, 'behindThem', { enemy: foe(sim, from(w, [0, 0, 1], 50)) }) && !holds(f, 'behindThem', { enemy: foe(sim, from(w, [0, 0, -1], 50)) }));
   w.mind.foe = ahead;
   assert.ok(holds(f, 'theirFoe', { enemy: ahead }) && !holds(f, 'theirFoe', { enemy: astern }));
@@ -264,6 +288,13 @@ test('what a run has heard goes with it over its sectors, into the next run, and
   const sim2 = createSim({ ...sectorOptions(next), ship: shipStats(progress) });
   assert.equal(endRun(next, sim2, progress).progress.heard, `AAAA|${sim2.radio.carried.said}`);
   assert.ok(sim2.radio.carried.said.startsWith(said));
+  assert.deepEqual(foldLeg(run, sim, 'surface').radio, { heard: 'AAAA', ...sim.radio.carried }, "and down a planet's legs");
+  // Who saw you fall is told by how the run ended.
+  const war = { ...newWar(8), campaign: picked(3) }, saw = (alive) => {
+    sim2.player.alive = alive;
+    return endRun({ ...next, over: false }, sim2, { ...progress, war }).progress.war.campaign.rosters.compact.find((p) => p.id === mates[0].id).last.saw;
+  };
+  assert.deepEqual([saw(false), saw(true)], [true, false]);
 });
 
 test('a radio with no run behind it knows nothing of one', () => {

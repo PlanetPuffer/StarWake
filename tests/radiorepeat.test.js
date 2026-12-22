@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { REACH, career, repeats } from './radiokit.js';
 
-const CAREERS = 60;
+const CAREERS = 200;
 
 test('no line is said twice in a run, and at most 60 again in ten ordinary runs; no wing arrives as it last did', () => {
   for (const [name, reach] of Object.entries(REACH)) {

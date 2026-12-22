@@ -66,6 +66,21 @@ test('a line about a fact is said only while it holds, and is likelier than the 
   assert.ok(Math.abs(ion / 300 - share) < 0.09, `${ion / 300} against ${share}`);
 });
 
+test("a pilot's own line is twice as likely as one anyone might say", () => {
+  const w = mate(), fits = BANK.hurt.filter((l) => l.needs.length === 0 && speaks(w.pilot, l));
+  const own = new Set(fits.filter((l) => l.voice !== 'any').map((l) => l.text)), all = fits.length - own.size;
+  assert.ok(own.size > 0 && all > 0, 'the set-up');
+  let said = 0, mine = 0;
+  for (let s = 0; s < 3000; s++) {
+    const line = radio(s).say({ what: 'hurt', from: [w], is: () => false }, 0);
+    if (!line) continue;
+    said++;
+    if (own.has(line.text)) mine++;
+  }
+  const share = (2 * own.size) / (2 * own.size + all);
+  assert.ok(Math.abs(mine / said - share) < 0.04, `${mine / said} against ${share}`);
+});
+
 test('a line says who speaks, and fills in who is down, which rival fell and a count', () => {
   assert.equal(nameOf('KITE'), 'Kite');
   assert.equal(nameOf('SEAGLASS'), 'Seaglass');

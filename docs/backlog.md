@@ -1736,9 +1736,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Voices for the squad (radio-voices)
 
-- **A guardian and a grudge-holder talk more than the rest.** Their two calls (turning on whoever is shooting at you, and
-  being hit) are always said, as before the overhaul, so a run with one of them can be a third their voice. Odds of a
-  half in `CALLS` (`src/sim/radio.js`) would even it out; the spec gives them none, so it is the owner's call.
+- **A guardian talks more than the rest.** They turn on whoever is shooting at you about six times a sector, and get most of
+  the saves too, so a run with one can be a third their voice. That call is said whenever the air is clear, as before the
+  overhaul, and the spec gives it no odds; a half (`CALLS` in `src/sim/radio.js`) would space it out, though it hardly
+  moves the repeats (57 to 56 in ten ordinary runs). The owner's call.
 - **The count, streak and spree calls have two lines or one each**, so over ten runs they are what you hear again first.
   The spec's PR 7 (the squad's lines doubled) should start with them.
 - **A promotion from kills is not in the news.** `pilots.js settlePilots` reports a pilot as promoted only when the run's
