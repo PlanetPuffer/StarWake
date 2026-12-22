@@ -225,7 +225,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
-3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
+3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
 4. Capital raid PR 1 (the parts and sections) is built (#290); then its PRs 2 and 3.
 5. *(Rival flights PR 2 as amended is built.)* Then the duel.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).

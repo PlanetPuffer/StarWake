@@ -33,7 +33,8 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * from the player. The carrier's: seconds between a bay's launches, between its hull's flak shells and between its
  * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
  * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between
- * missile salvos (Infinity: none). The leviathan's: seconds
+ * missile salvos (Infinity: none); it flies a course too, and in a phase that `closes` it bears down on you for its
+ * beam, to that near (see ai.js sail). The leviathan's: seconds
  * between charges, the spores its tail sheds as one starts, seconds between its spits, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
@@ -56,9 +57,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, launch: 4, fire: 0.5, flak: 1.5, flares: 5 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1, range: 510 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7, range: 510 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, range: 390 }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1 }),
+    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, closes: 250 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),

@@ -4,7 +4,8 @@
 // once they have moved far from there, or come into its way. Its numbers are a spec, its role's (`course` in ai.js
 // ROLE_STATS) or one a moment of its fight flies: `reach`, how far from the player a leg ends; `round`, how far round
 // them (radians); `moved`, how far they may go from where a leg found them; `run` and `turn`, its speeds along a leg and
-// in the turn between (its top speed is kept for catching up). Pure but for the ship's own `ai.course`: ai.js steers by
+// in the turn between (its top speed is kept for catching up); `swing`, the room its turn asks of a body, for a great
+// ship that turns wider than most. Pure but for the ship's own `ai.course`: ai.js steers by
 // its `dir` and `speed`.
 import { Vector3 } from 'three';
 import { forwardOf } from './flight.js';
@@ -13,15 +14,16 @@ const ONTO = (20 * Math.PI) / 180;   // its nose this near the leg, its engines 
 const OFF = (30 * Math.PI) / 180;    // …until it is this far off it
 const CORNER = 90;     // a leg ends this short of its point, so the turn swings through it…
 const EASE = 90;       // …and the engines ease this long before that
-const BEHIND = 200;    // the player this much farther off than a leg ends: it makes its top speed after them
+export const BEHIND = 200;    // the player this much farther off than a leg ends: it makes its top speed after them
 const CLIMB = Math.tan((15 * Math.PI) / 180); // it climbs or dives no steeper than this to the player's level: a great ship does not dive
 const BERTH = 90;      // it passes no nearer the player than this past its own radius…
 const YIELD = 5;       // …and with no way that has room, being short of that counts this many times being short of any other: it crowds them last
-const SWING = 100;     // …nor a body's harm than this: the turn's room
+const SWING = 100;     // …nor a body's harm than this: the turn's room, unless its spec's `swing` asks more
 const EDGE = 120;      // a leg ends this far inside the arena
 const OVERRUN = 250;   // …and leaves all that room this far straight on past its end too: the turn off it swings as wide
 const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another
 const WAYS = [1, 0.7, 1.35, 0.4, 1.7]; // shares of `round` tried, the first with room each way taken…
+const WAY_AHEAD = 450;  // the player in its way counts this far ahead
 const STEP = 1, STEPS = 30; // a leg is looked at this far on, s and steps of it
 const PASSING = 60;    // they fly across its line this fast before it goes the other way than its nose is on, to pass them
 const LEAN = 0.2;      // less than this of a level way to go on (it is over them, or its nose across their line): its axis gives one
@@ -58,7 +60,7 @@ function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim) {
   const f = ship.flight, follow = 1 - Math.exp(-alignRate * STEP);
   const asks = (at) => {
     let room = sim.plan.arena - EDGE - at.length();
-    for (const b of sim.bodies) room = Math.min(room, at.distanceTo(b.pos) - b.harm - SWING);
+    for (const b of sim.bodies) room = Math.min(room, at.distanceTo(b.pos) - b.harm - (spec.swing ?? SWING));
     const berth = at.distanceTo(mark) - BERTH - ship.radius;
     return Math.min(room - ship.radius, berth < 0 ? berth * YIELD : berth);
   };
@@ -78,6 +80,12 @@ function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim) {
     room = Math.min(room, asks(at));
   }
   return Math.min(room, asks(at), asks(at.addScaledVector(nose, OVERRUN)));
+}
+
+/** Whether the player at `mark` is ahead of `ship` along `way` (of length 1) and in its path, by the berth it gives them. */
+export function inWay(ship, way, mark) {
+  const at = ship.flight.position;
+  return _w.copy(mark).sub(at).dot(way) > 0 && passes(at, _p.copy(at).addScaledVector(way, WAY_AHEAD), mark) < ship.radius + BERTH;
 }
 
 /** `v` level and of length 1, or level along `ship`'s own axis, or any way, where there is too little of it. */
