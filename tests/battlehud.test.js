@@ -32,7 +32,7 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
 });
 
 test('the battle opening says who fights whom, how it is won, and, as it opens in your bay, how to launch at once', () => {
-  const opens = (rival, side) => cardSaid({ type: 'battleOpen', rival }, { ship: { side } });
+  const opens = (rival, side) => cardSaid({ type: 'battleOpen', rival }, { sector: 9, plan: { environment: 'belt' }, ship: { side } });
   assert.equal(opens('hegemony', 'compact'), 'FLEET BATTLE / Compact against Hegemony');
   assert.equal(opens('compact', 'hegemony'), 'FLEET BATTLE / Hegemony against Compact');
   assert.equal(launchWarning({ opening: { phase: 'bay' } }), 'FIRE TO LAUNCH'); // how it is won is the status line's

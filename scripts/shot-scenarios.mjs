@@ -725,6 +725,7 @@ export const SCENARIOS = {
         { wait: 500 }, { shot: 'hail' },
         { call: JUMP(n, BATTLE_SECTOR(side), `true`) },
         { call: FLY_UNTIL('sim.time > 0.4') }, { wait: 500 }, { shot: 'battle-open' },
+        { call: FLY_UNTIL(`sim.opening?.phase === 'bay'`) }, { wait: 500 }, { shot: 'battle-bay' },
         { call: FLY_UNTIL('!sim.opening') }, QUIET(10),
         { call: INJECT(`[{ type: 'fighterDocked', first: true }, ...${NEWS_EVENTS}, ...${JSON.stringify([LINE('Xenon', 'That one was on your tail, lead. Was.'), LINE('Sable', 'Enjoy it, Xenon. I am coming for you.', { side: 'hegemony', foe: true })])}]`) },
         { wait: 500 }, { shot: 'battle' },

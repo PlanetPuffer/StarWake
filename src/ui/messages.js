@@ -214,16 +214,19 @@ export function twistNote(twist) {
 
 const TWIST_TONES = { ion: 'bad', elite: 'money', bounty: 'bad', salvage: 'good' };
 
+const whereText = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
+
 /**
  * A sector (or a leg of one) arriving: its card names the sector and its kind (a squadron's, an objective's, a planet
  * sector's) or, an ordinary one, its place; who attacks and the twist are news. What to do is the status line's
  * (arrivalGoal).
  */
 export function arrivalMessage(sim) {
-  const where = `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
+  const where = whereText(sim);
   const role = isSquadron(sim.mix) ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
   const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? `SQUADRON ${role}` : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
-  const centre = kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
+  // A fleet battle's opening card says where it is (see battleOpen): one card, not two.
+  const centre = sim.opening ? undefined : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
   const lines = [];
   if (role) {
     const holder = shortName(sim.territory.sides[0]).toUpperCase();
@@ -365,7 +368,7 @@ export function messageFor(ev, sim) {
     case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { under: CAPITAL_NAMES[ev.design] }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;
     case 'fightersLost': return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
-    case 'battleOpen': return { centre: chapter('FLEET BATTLE', { under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
+    case 'battleOpen': return { centre: chapter('FLEET BATTLE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'bossWarning': return { centre: turning(BOSS_NAMES[ev.role], { style: 'danger', under: 'Inbound' }) };
