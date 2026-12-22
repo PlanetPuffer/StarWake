@@ -1,0 +1,108 @@
+// What a run's radio sounds like: flies whole runs in the sim and prints everything your squadron said, in order, with the
+// moments around it. For reading as a person would, and for counting what is said again over a career, which
+// tests/tools/radiorepeat.mjs only models. About a minute of machine time a run.
+//
+//   node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side compact|hegemony] [--reach 4-10] [--quiet]
+//   e.g. node tests/tools/radiorun.mjs --runs 3 --seed 1
+//
+// A career: each run launched, routed at random and banked as the game does (createRun, routeCards, advanceRun, endRun), so
+// the squadron grows, dies and recovers, and what was heard is remembered. Only the sectors your mates arrive in are flown (in
+// any other nobody speaks; a fleet battle, where they come late, is skipped), each to its gate, a planet's descent or FLIGHT_MAX. The pilot is no person: it weaves, aims
+// at its target and fires; its hull stops at a tenth, so it sees every kind of moment and never dies, and the run ends, shot
+// down, in the last sector it reaches (4 to 10, evenly). --quiet prints the counts alone.
+import { Vector3 } from 'three';
+import { createRng, hashSeed } from '../../src/core/rng.js';
+import { castFor, lineFor, toggleMate } from '../../src/sim/campaign.js';
+import { upOf } from '../../src/sim/flight.js';
+import { mergeLoadout } from '../../src/sim/loadout.js';
+import { shipStats, startingProgress } from '../../src/sim/progress.js';
+import { BANK } from '../../src/sim/radio.js';
+import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../../src/sim/run.js';
+import { wingOf } from '../../src/sim/sectormix.js';
+import { STANDING_RANKS } from '../../src/sim/sides.js';
+import { squadronFor } from '../../src/sim/squadron.js';
+import { createSim } from '../../src/sim/world.js';
+import { repeats } from '../radiokit.js';
+import { DT, controls } from '../simkit.js';
+
+const args = process.argv.slice(2);
+const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+const RUNS = Number(option('--runs', 3)), SEED = Number(option('--seed', 1)), SIDE = option('--side', 'compact'), QUIET = args.includes('--quiet');
+const REACH = option('--reach', '4-10').split('-').map(Number);
+const SLOTS_RANK = 5; // the standing rank flown at: four squadron slots
+const FLIGHT_MAX = 300; // seconds
+const print = (text) => { if (!QUIET) console.log(text); };
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/** The pilot's controls: at its target, weaving, firing when on it. */
+function pilot(sim, i) {
+  const p = sim.player, f = p.flight, e = p.target;
+  if (!e) return controls(sim, { throttle: 0.6 });
+  const aimUp = upOf(f.quaternion, new Vector3());
+  const aimDir = (p.hasLead ? p.lead.clone() : e.flight.position.clone()).sub(f.position).normalize().applyAxisAngle(aimUp, 0.12 * Math.sin(i * DT * 1.3));
+  return controls(sim, { aimDir, aimUp, throttle: 0.6, fire: p.onTarget });
+}
+
+/** What happened, in a few words, or null for what is not worth a line of the transcript. */
+function moment(ev) {
+  switch (ev.type) {
+    case 'waveStart': return `wave ${ev.index + 1} of ${ev.total}`;
+    case 'bossArrive': return `${ev.role} arrives`;
+    case 'wingDown': return `${ev.callsign} is shot down`;
+    case 'pilotArrive': return `rival ${ev.callsign} arrives`;
+    case 'pilotDown': return `rival ${ev.callsign} is shot down`;
+    case 'sectorClear': return 'sector clear';
+    default: return null;
+  }
+}
+
+/** Fly `sim` out: its lines, each with the key of the line it was, printed with the moments round them. */
+function fly(sim) {
+  const lines = [];
+  sim.player.dmg.floor = 0.1;
+  for (let i = 0; i < FLIGHT_MAX / DT; i++) {
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'callout') {
+        lines.push(ev);
+        print(`  ${clock(sim.time)}  ${ev.name.toUpperCase()}: ${ev.text}`);
+      } else if (moment(ev)) print(`  ${clock(sim.time)}      (${moment(ev)})`);
+    }
+    if (sim.phase === 'gate' || sim.phase === 'descend') break;
+    sim.step(DT, pilot(sim, i));
+  }
+  return lines;
+}
+
+/** The line a said text was: its words before a name was filled in. */
+const LINE = Object.entries(BANK).flatMap(([what, lines]) => lines.map((l) => ({ what, text: l.text, is: new RegExp(`^${l.text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`) })));
+const written = (ev) => ({ ...ev, text: LINE.find((l) => l.what === ev.what && l.is.test(ev.text)).text });
+
+let progress = { ...startingProgress(SEED), side: SIDE, standing: { [SIDE]: { points: STANDING_RANKS[SLOTS_RANK - 1] } } };
+const runs = [];
+for (let r = 0; r < RUNS; r++) {
+  const { perks } = shipStats(progress);
+  let { campaign } = progress.war;
+  for (const p of campaign.rosters[SIDE]) if (p.out === 0 && campaign.squadron[SIDE].length < perks.squadSlots) campaign = toggleMate(campaign, SIDE, p.id, perks.squadSlots) ?? campaign;
+  progress = { ...progress, war: { ...progress.war, campaign } };
+  const rng = createRng(hashSeed(SEED, 'radio run', r)), reach = rng.int(...REACH);
+  const mates = squadronFor(campaign, SIDE, perks), loadouts = { wayfarer: mergeLoadout({}) };
+  let run = createRun(hashSeed(SEED, 'run', r), [], 'wayfarer', SIDE, loadouts, lineFor(campaign, SIDE), castFor(campaign, SIDE), mates, progress.heard);
+  print(`\nRUN ${r + 1}, to sector ${reach}. With you: ${mates.map((m) => `${m.callsign} (${m.tier}, ${m.habit}, ${m.background})`).join(', ')}`);
+  const said = [];
+  let sim;
+  for (;;) {
+    sim = createSim({ loadout: loadouts.wayfarer, ship: shipStats(progress, 'wayfarer'), ...sectorOptions(run) });
+    if (wingOf(run.mix) > 0 && sim.wing.some((w) => w.mate)) {
+      print(`\nSector ${run.sector}, ${run.mix.kind}${run.mix.role ? ` ${run.mix.role}` : ''}, ${sim.plan.environment}${run.twist ? `, ${run.twist}` : ''}${run.planet ? ', a planet' : ''}`);
+      said.push(...fly(sim));
+    }
+    sim.cleared = true;
+    if (run.sector >= reach) break;
+    run = advanceRun(run, sim, rng.pick(routeCards(run, perks)));
+  }
+  sim.player.alive = false;
+  progress = endRun(run, sim, progress).progress;
+  runs.push(said.map(written));
+}
+const { said, inRun, overall, arrivals } = repeats(runs);
+console.log(`\n${RUNS} runs: ${said} lines said, ${inRun} before in their run, ${overall} before in the ${RUNS}, ${arrivals} arrivals as the last; ${progress.heard.length} characters saved`);

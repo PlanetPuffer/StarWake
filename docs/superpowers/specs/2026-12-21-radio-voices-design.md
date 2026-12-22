@@ -264,3 +264,47 @@ version bump: new behaviour, and old saves read unchanged.
    difficulty has almost no room for better aim.
 5. **Is the Bloom's echo right?** *Recommended: yes*: it never speaks, and a pilot it takes repeats their last words.
 6. **A short tone for the centre hail?** *Recommended: yes, that one only*; ordinary lines stay silent, as ruled before.
+
+## Built: voices for the squad (PR #278, branch `radio-voices`)
+
+§2 as written, for squadmates only. The lines are `src/sim/voices/lines.js`, the facts `facts.js`, the backgrounds
+`background.js`, the saved memory `heard.js` (`progress.heard`), and the choosing `src/sim/radio.js`.
+
+**Measured** (200 careers of ten runs, `tests/tools/radiorepeat.mjs`; and 8 careers flown whole in the sim by a bot, old radio
+and new on the same seeds, `tests/tools/radiorun.mjs`):
+
+| Ten runs of | | Lines said | Repeats inside a run | Repeats over the ten |
+|---|---|---|---|---|
+| Ordinary play, replayed | before | 223 | 100 | 187 |
+| | target | | 0 | at most 60 |
+| | **built** | 159 | **0** | **59** |
+| Deep play, replayed | before | 483 | 282 | 442 |
+| | **built** | 296 | **0** | 165 |
+| Ordinary play, flown by a bot | before | 161 | 95 | 136 |
+| | **built** | 98 | **0** | **28** |
+
+The replay's rarer moments (hits, saves, bosses) come at assumed odds (`tests/radiokit.js`), so a player's own count will
+differ; the flown runs have a bot that never dies until its last sector. §2.4's recording had no guardian or
+grudge-holder in it, so its figures (today's and the prototype's) leave out their calls; the built rows count them, which
+is why they stand near the limit of 60 and above the prototype's 47.
+
+**Rulings while building**
+- Which PR a line is for: the help, warning, trust and memory lines are not in yet, nor a mate's lines as a rival arrives
+  (PR 3 owns that moment). "A rival falls" is in, and is also said when you down them.
+- A streak, a count, your spree and a boss's fall are calls of their own, with the appendix's fact lines under kill and boss
+  as their words. A boss's fall is said 4 times in 10: the all-clear comes in the same moment, and one is said.
+- No approved line was reworded. The guard, grudge and relaunch lines are today's, as sentences, and "I see him, lead" is
+  "I see them, lead".
+- **Some lines the appendix gives as general state something**, so they ask for it: "You're clear, lead" that nothing near
+  is heading for you, "Your six is clear" that nothing is behind you, "Got the one on your tail" that it was there, "One of
+  them guessed right" that a shot did it and not a rock, "You're on fire" that the hull is low enough to burn, and some
+  twenty more (every `needs` in `lines.js`).
+- A wave's sniper, minelayer or leader is called only if it comes in with the wave's first group.
+- "Just promoted", "back from recovery" and "they saw you fall" are kept as each pilot's `last`, written as a run banks.
+  Clocks and deeds are PR 2's.
+- A part shot off a ship is no kill to speak of. "One squadron, present and counted" needs all who launched to be flying,
+  and "Not a mark on you" a whole hull.
+- A mate fit but left behind for a run forgets how their last one with you went, so nobody is "back from the ward" late.
+- A run in which nobody spoke does not count towards the last three.
+- **The fight is unchanged**: 12 sectors of six kinds flown for two minutes on `main` and here gave the same events, ships
+  and random numbers.

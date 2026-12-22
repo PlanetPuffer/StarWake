@@ -13,6 +13,7 @@ import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
+import { mergeHeard } from './voices/heard.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -211,13 +212,14 @@ export function startingProgress(shipSeed) {
     war: newWar(shipSeed), // the war's campaign and its history (see campaign.js)
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
+    heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
   };
 }
 
 /**
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
- * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, none of
- * which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
+ * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
+ * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience).
  */
 export function resetProgress(progress, shipSeed) {
@@ -225,7 +227,7 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon },
+    battlesWon: { ...progress.battlesWon }, heard: progress.heard,
   };
 }
 
@@ -388,6 +390,7 @@ export function mergeProgress(saved, shipSeed) {
     elites: mergeElites(src.elites),
     sideDefeats: mergeSideDefeats(src.sideDefeats),
     battlesWon: mergeBattlesWon(src.battlesWon),
+    heard: mergeHeard(src.heard),
   };
 }
 
