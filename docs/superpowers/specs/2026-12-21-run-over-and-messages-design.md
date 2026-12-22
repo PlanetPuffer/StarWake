@@ -294,4 +294,6 @@ Rulings:
 - **In a fleet battle the card's top** is 15% down but never above 112 px, so it clears the status lines there.
 - **The pointer-lock notice** moved to the foot of the window: the card stood on it.
 - **One hail a sector** holds across a planet sector's legs.
+- **A card with a total** (SECTOR CLEAR, CAPITAL CRIPPLED, TARGETS DOWN) cut short or never shown says it as news.
+- **The log is 42% of a window 860 px wide or less** (not §2.4's 372 px), so it stays clear of the reticle.
 

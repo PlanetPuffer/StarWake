@@ -196,6 +196,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .voice-mark, .voice-name, .voice-star { color: var(--mark); }
 .voice.friend .voice-mark, .voice.friend .voice-name { color: #7cb2ff; } /* the ally azure, lifted to read on the strip */
 .voice-name { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+@media (max-width: 860px) { .log { width: 42vw; } } /* clear of the reticle */
 @media (max-width: 580px) { .log { width: 50vw; } .voice { font-size: 14px; } }
 
 /* The left column, bottom left: the gauges, the radar above them and, while a wing is out, the roster atop. */

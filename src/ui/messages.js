@@ -274,6 +274,9 @@ function clearedBy(ev) {
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
 }
 
+/** A card that carries a total: cut short or never shown, what it said goes to the news (see createBoard's spill). */
+const totalled = (card) => ({ ...card, total: news('good', `${card.head} · ${card.under}`, { ends: true }) });
+
 /**
  * A sector cleared: SECTOR CLEAR over what it paid (the clear bonus, the boss's and a surface's targets'), what did it
  * and anything taken off as news. A lost battle's half clear (your capital fallen, the rival's crippled after) is no
@@ -282,7 +285,7 @@ function clearedBy(ev) {
 function clearMessage(ev) {
   if (ev.battle === 'lost') {
     return {
-      centre: turning('CAPITAL CRIPPLED', { under: `Half clear bonus · +${scoreText(ev.bonus + ev.boss)}` }),
+      centre: totalled(turning('CAPITAL CRIPPLED', { under: `Half clear bonus · +${scoreText(ev.bonus + ev.boss)}` })),
       news: news('good', clearedBy(ev), { ends: true }),
     };
   }
@@ -290,7 +293,7 @@ function clearMessage(ev) {
   const pay = failed ? ev.bonus : ev.bonus + ev.boss + (ev.surface ?? 0);
   const cost = (o?.deduction ?? 0) + (ev.surfaceCost ?? 0); // an objective's deduction, or what a convoy's escapes took
   return {
-    centre: turning('SECTOR CLEAR', { under: `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}` }),
+    centre: totalled(turning('SECTOR CLEAR', { under: `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}` })),
     news: news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true }),
   };
 }
@@ -399,7 +402,7 @@ export function messageFor(ev, sim) {
     case 'domeBack': return ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
     case 'domeDown': return ev.guarding ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
-      return { centre: chapter('TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` }) };
+      return { centre: totalled(chapter('TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
     case 'descent': return { centre: chapter('DESCEND', { under: 'Destroy the ground targets' }) };
     case 'gateOpen': // a hole's fight already over (the rival crippled) says nothing more
       return { centre: ev.hole ? chapter('WARP HOLE OPEN', { under: 'or stay and fight', still: () => sim.phase === 'battle' }) : chapter('WARP GATE OPEN') };
@@ -523,8 +526,14 @@ export function createBoard() {
     if (card.voice) addVoice(card.voice);
     card.voice = null;
   }
+  /** A card's total as news, once. */
+  function spill(card) {
+    if (card.total) addNews(card.total);
+    card.total = null;
+  }
   /** A card that never got the centre: what it has to say goes elsewhere. */
   function drop(card) {
+    spill(card);
     if (card.lost) addNews(card.lost);
     leave(card);
   }
@@ -543,8 +552,10 @@ export function createBoard() {
     }
     if (!cur) up(card);
     else if (card.weight > cur.weight) {
+      spill(cur); // cut before its time
       leave(cur);
       if (card.weight === DEATH) { // clears all
+        if (waiting) spill(waiting);
         waiting = null;
         board.reticle = [];
         board.kit = [];

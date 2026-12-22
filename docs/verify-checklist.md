@@ -753,6 +753,6 @@ Seen by the builder only as stills with injected events (`npm run shot -- messag
 - [ ] The log in a fight: readable at a glance, friend and foe told apart, lines not gone before they are read.
 - [ ] Dangers (beam, rail, TURN BACK) still catch the eye; a rider or leech warning stays under the reticle while it lasts.
 - [ ] A rival arrives: the card reads as a story beat, not an interruption.
-- [ ] On an 800×600 window the log's strips reach the reticle: is that in the way?
+- [ ] On an 800×600 window: is the narrower log still easy to read?
 - [ ] With a screen reader, cards and dangers are read, not every news line at once.
 - [ ] Refuse the mouse lock (Esc, then click at once): the notice, now at the foot of the window, reads clear of the gauges.

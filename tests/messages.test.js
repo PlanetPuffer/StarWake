@@ -390,3 +390,36 @@ test("a planet sector's next leg keeps the sector's one hail; the next sector ha
   hail('SABLE');
   assert.equal(board.centre.head, 'SABLE');
 });
+
+const newsOf = (board) => board.news.map((n) => n.text);
+const clearOf = () => messageFor({ type: 'sectorClear', battle: null, role: null, bonus: 1200, boss: 300, flawless: true }, {});
+const turnBack = () => messageFor({ type: 'boundary', inside: false }, {});
+const paid = 'SECTOR CLEAR · +1,500 · FLAWLESS';
+
+test('a card with a total cut short, waiting or never shown says it as news, once; one that had its time says nothing more', () => {
+  const uncut = createBoard();
+  uncut.show(clearOf());
+  uncut.step(3);
+  uncut.show(turnBack());
+  assert.ok(!newsOf(uncut).includes(paid));
+
+  const cut = createBoard();
+  cut.show(clearOf());
+  cut.step(1);
+  cut.show(turnBack());
+  cut.show(turnBack());
+  assert.equal(cut.centre.head, 'TURN BACK');
+  assert.equal(newsOf(cut).filter((t) => t === paid).length, 1);
+  assert.ok(!cut.news.some((n) => n.text.includes('×')));
+
+  const under = createBoard(); // behind a danger already up, and death clears what waits
+  under.show(turnBack());
+  under.show(clearOf());
+  under.show(messageFor({ type: 'playerDestroyed', by: null }, {}));
+  assert.ok(newsOf(under).includes(paid));
+
+  const targets = createBoard();
+  targets.show(messageFor({ type: 'objectiveDone', bonus: 1200, deduction: 0 }, {}));
+  targets.show(turnBack());
+  assert.ok(newsOf(targets).includes('TARGETS DOWN · +1,200'));
+});
