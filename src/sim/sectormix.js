@@ -69,12 +69,14 @@ export const ATTACK_SWING = 0.4;
 export const SQUADRON_WING = Object.freeze([2, 4]);
 /**
  * A squadron sector is a bigger battle: its waves are 1 + SQUADRON_BASE + SQUADRON_STEP a wingman times a solo
- * sector's, and its field holds SQUADRON_FIELD more enemies at once (over world.js MAX_ENEMIES) for each wingman, who
+ * sector's (an objective sector's with a wing, 1 + OBJECTIVE_BASE: its wing fights on its own, a squadron's waits for
+ * you, see pairs.js, so leaves more of the work to you), and its field holds SQUADRON_FIELD more enemies at once (over world.js MAX_ENEMIES) for each wingman, who
  * keep them busy. (The sides design's front line. Most of the size is in the base, little in the step, so a wing of
  * two still fights a battle big enough for the gunned floor and a wing of four's stays inside the kill-time ceiling,
  * with no room on the field beyond the wing's own: see the objective sectors design, "Built: the sector mix".)
  */
-export const SQUADRON_BASE = 0.08;
+export const SQUADRON_BASE = 0.035;
+export const OBJECTIVE_BASE = 0.08;
 export const SQUADRON_STEP = 0.02;
 export const SQUADRON_FIELD = 1;
 /**
@@ -124,12 +126,12 @@ export const isSquadron = (mix) => mix?.kind === 'squadron';
 export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
- * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE + SQUADRON_STEP a wingman where a wing flies, with
+ * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (OBJECTIVE_BASE in an objective's) + SQUADRON_STEP a wingman where a wing flies, with
  * VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM); else 1.
  */
 export const waveScale = (mix, veterans = 0) => {
   const wing = wingOf(mix);
-  return wing > 0 ? 1 + SQUADRON_BASE + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
+  return wing > 0 ? 1 + (isSquadron(mix) ? SQUADRON_BASE : OBJECTIVE_BASE) + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
 };
 
 /** The room your squadron's `mates` flying in a wing of `wing` places add (see MATE_ROOM). */

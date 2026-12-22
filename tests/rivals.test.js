@@ -154,7 +154,7 @@ test('a dodge is the same for the same seed', () => {
     }
   }
   assert.deepEqual(a.e.flight.position.toArray(), b.e.flight.position.toArray());
-  assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, pace: 1 });
+  assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, by: -1, pace: 1 });
 });
 
 test("the floor's seeds fly every one of the six ships", () => {

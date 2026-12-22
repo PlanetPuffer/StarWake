@@ -45,6 +45,7 @@ import { createRadar } from './radar.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
+import { goingIn } from '../sim/pairs.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { DEFEND_TIME, stationHealth } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
@@ -401,6 +402,8 @@ export function declutter(boxes) {
 export const FREIGHTER_NAME = 'FREIGHTER';
 /** The roster's name for a defend's station. */
 export const STATION_NAME = 'STATION';
+/** What the roster says by one of your squadron's wing as their turn to hunt comes. */
+export const GOING_IN = 'GOING IN';
 /** The name on an intercept's courier's mark. */
 export const COURIER_NAME = 'COURIER';
 const CONVOY_NAMES = Object.freeze(Array.from({ length: CONVOY_SIZE }, (_, i) => `${FREIGHTER_NAME} ${i + 1}`));
@@ -432,7 +435,8 @@ export const objectiveLabel = (name, distance) => `${name} ${Math.round(distance
  * The roster: one row per live wingman, in the wing's order, then each live freighter: its id, callsign (a distress
  * call's FREIGHTER_NAME, a convoy's numbered by its lane), hull and shield (shares of their maximums), what it has left
  * as the roster shows it (a beacon wingman's seconds, or a distress call's freighter's seconds to its jump, rounded up,
- * as '13 S'; a convoy freighter's share of its route flown, as '45%'; null for a wingman the beacon did not bring), an
+ * as '13 S'; a convoy freighter's share of its route flown, as '45%'; GOING_IN for one of your squadron as their turn to
+ * hunt comes, see sim/pairs.js; null for any other wingman the beacon did not bring), an
  * elite's kit as chips (see kitChips) and in words for its card's title (kitLine; '' and none for a plain wingman and a
  * freighter), its `tag` (a squadron mate's tier, an anonymous elite's ELITE; null for anyone else) and a squadron
  * mate's `name` (null for anyone else); last a defend's standing station, STATION_NAME, with the seconds left on its timer (rounded up, as '84 S';
@@ -445,7 +449,7 @@ export function rosterRows(sim) {
     kit: kitLine(s), chips: kitChips(s), tag: s.mate ? s.mate.tier.toUpperCase() : s.kit ? 'ELITE' : null, // the mate's record: a fused mate has no pilot
     taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
-  const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
+  const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : goingIn(w, sim) ? GOING_IN : null));
   for (const f of sim.freighters) {
     if (!f.alive) continue;
     if (f.convoy === undefined) rows.push(row(f, objectiveName(sim, f), `${Math.ceil(f.left)} S`));

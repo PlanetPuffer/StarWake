@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { EVENT_TYPES, FUSE_TIME, LIMP_TIME, createSim } from '../src/sim/world.js';
-import { ATTACKER_TIME, ELITE_WING_SHIELD, GUARD_REACH, MATE_ROAM, NUDGE, WING_HULL, think, wingControls, wingGrowth } from '../src/sim/wing.js';
+import { ATTACKER_TIME, ELITE_WING_SHIELD, GUARD_REACH, MATE_ROAM, NUDGE, WING_HULL, createDodge, think, wingControls, wingGrowth } from '../src/sim/wing.js';
 import { GUARD_TIME } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -56,9 +56,9 @@ test("mates flying bring one more enemy onto the field for every MATE_ROOM of th
   assert.equal(sector(attack(2), matesOf(3)).sim.fieldMax, bare.fieldMax + Math.ceil(2 / MATE_ROOM), 'two places: two mates fly');
   const solo = { territory: HEGEMONY_SPACE, mix: SOLO };
   assert.equal(sector(solo, matesOf(2)).sim.fieldMax, sector(solo, []).sim.fieldMax, 'none fly solo');
-  const ten = (mates, seed) => sector(attack(2), mates, { number: 10, seed }).sim.waves;
-  const veterans = matesOf(2, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular' }));
-  const differ = Array.from({ length: 12 }, (_, seed) => seed).filter((seed) => JSON.stringify(ten(veterans, seed)) !== JSON.stringify(ten(regulars, seed)));
+  const wavesAt = (mates, number) => sector(attack(4), mates, { number }).sim.waves;
+  const veterans = matesOf(4, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular' }));
+  const differ = [8, 9, 10, 11, 12].filter((number) => JSON.stringify(wavesAt(veterans, number)) !== JSON.stringify(wavesAt(regulars, number))); // whole ships: not in every sector
   assert.ok(differ.length > 0, 'veterans flying size the waves (see planWaves veterans)');
 });
 
@@ -137,7 +137,7 @@ test("a mate flies their own ship in your side's paint with their marking, at th
     assert.ok(w.plan.parts.some((p) => p.material === 'mark'), 'their personal marking');
     assert.equal(w.palette.mark, markPaint('compact'));
     assert.deepEqual(w.flying.fly, pilotFlying(m.traits));
-    assert.equal(w.flying.dodge, null, 'a mate does not dodge: theirs is a build of its own (the owner, 2026-12-08)');
+    assert.deepEqual(w.flying.dodge, createDodge(), 'they dodge in a squadron sector (the squadron duel design, §2)');
   }
 });
 
@@ -304,6 +304,7 @@ function habitual(habit, traits = {}) {
   const { sim } = sector(attack(1), [{ ...m, habit, traits: { ...m.traits, ...traits } }]);
   const w = onShot(sim);
   for (const e of sim.enemies) e.alive = false;
+  sim.lead.shotAt = sim.time; // you are fighting, so a wing of one hunts (see pairs.js)
   run(sim, DT, () => controls(sim));
   return { sim, w };
 }

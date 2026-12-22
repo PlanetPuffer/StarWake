@@ -148,17 +148,17 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* The roster, left edge while a wing is out, atop the left column (over the radar and the gauges): a card a ship, in
    its side's mark (--mark; yours the ally azure). Its callsign, a hull bar under a thin shield line and a beacon's
-   seconds left on one line; under them an elite's tag (a mate's tier) and its kit as chips: a gun's, a secondary's and a
+   seconds left (or GOING IN, as a squadron mate's turn to hunt comes) on one line; under them an elite's tag (a mate's tier) and its kit as chips: a gun's, a secondary's and a
    shield's short name, a module's icon (a flares module's throws as dots). A plain ship's card is its one line. */
 .roster { order: -1; display: grid; gap: 4px; width: min(230px, 40vw); margin-bottom: 6px; }
-.roster-card { --mark: var(--ally); display: grid; grid-template-columns: minmax(0, 72px) minmax(0, 1fr) 30px; align-items: center; gap: 3px 6px; padding: 3px 6px; border-left: 2px solid var(--mark); background: rgba(4, 12, 24, 0.68); }
+.roster-card { --mark: var(--ally); display: grid; grid-template-columns: minmax(0, 72px) minmax(0, 1fr) minmax(30px, auto); align-items: center; gap: 3px 6px; padding: 3px 6px; border-left: 2px solid var(--mark); background: rgba(4, 12, 24, 0.68); }
 .roster-card.taken { --mark: #00d0b0; } /* taken by a rider, or lost to the Bloom: the Bloom's mark colour */
 .roster-card.targeted { box-shadow: inset 0 0 0 1px var(--mark); } /* your target, on the enemy's roster */
 .roster-name { grid-column: 1; font: 700 11px var(--font-mono); letter-spacing: 0.1em; color: var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .roster-track { grid-column: 2; position: relative; height: 6px; background: rgba(159, 226, 255, 0.1); }
 .roster-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--mark); transform-origin: left; transition: transform 0.15s linear; }
 .roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
-.roster-left { grid-column: 3; font: 500 10px var(--font-mono); text-align: right; color: var(--hud-dim); }
+.roster-left { grid-column: 3; font: 500 10px var(--font-mono); text-align: right; white-space: nowrap; color: var(--hud-dim); }
 .roster-tag { grid-column: 1; grid-row: 2; justify-self: start; padding: 0 3px; font: 700 8px/12px var(--font-mono); letter-spacing: 0.1em; color: var(--void); background: var(--mark); }
 .roster-kit { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { display: inline-flex; align-items: center; gap: 2px; height: 12px; padding: 0 3px; border: 1px solid rgba(159, 226, 255, 0.3); font: 600 8px/1 var(--font-mono); letter-spacing: 0.06em; color: var(--ink); }

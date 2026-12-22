@@ -7,7 +7,7 @@ import { createRng, hashSeed } from '../src/core/rng.js';
 import {
   DEDUCTION, OBJECTIVES, OBJECTIVE_FROM, isObjective, objectiveBonus, objectiveCard, objectiveSizing, settleObjective,
 } from '../src/sim/objectives.js';
-import { MAX_FIELD_ROOM, MIX_FROM, ORDINARY_REACH, SECTOR_MIX, SOLO, SPECIAL_KINDS, drawMix, fieldRoom, mixOdds, waveScale, wingOf } from '../src/sim/sectormix.js';
+import { MAX_FIELD_ROOM, MIX_FROM, OBJECTIVE_BASE, ORDINARY_REACH, SECTOR_MIX, SOLO, SQUADRON_BASE, SQUADRON_STEP, SPECIAL_KINDS, drawMix, fieldRoom, mixOdds, waveScale, wingOf } from '../src/sim/sectormix.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { NO_TALLY, tallySector } from '../src/sim/campaign.js';
 import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
@@ -47,7 +47,9 @@ test("a sector's wing is its squadron's or its escort's: the waves' size reads i
   assert.equal(wingOf(null), 0);
   assert.equal(wingOf({ kind: 'squadron', role: 'attack', wing: 3 }), 3);
   assert.equal(wingOf({ kind: 'escort', wing: 4 }), 4);
-  assert.equal(waveScale({ kind: 'escort', wing: 3 }), waveScale({ kind: 'squadron', role: 'attack', wing: 3 }));
+  const scale = (kind) => waveScale({ kind, role: 'attack', wing: 3 });
+  assert.ok(Math.abs(scale('escort') - scale('squadron') - (OBJECTIVE_BASE - SQUADRON_BASE)) < 1e-9, "by their own bases: a squadron's wing waits for you, so its waves are smaller");
+  assert.equal(OBJECTIVE_BASE, 0.08);
   assert.equal(waveScale(ESCORT), 1);
   const { rival, open } = OBJECTIVES.escort.sizing;
   assert.equal(fieldRoom(RIVAL, ESCORT), rival.field, "an escort's field has its space's room");
@@ -233,7 +235,7 @@ test("a defend card is your space against one rival, as a squadron's defence is:
   assert.deepEqual(objectiveSizing(DEFEND, YOURS), { weight: yours.weight, field: yours.field + OBJECTIVES.defend.wingField }, 'its wing always comes');
   assert.equal(yours.wingWeight, undefined, 'its wing guards the station: its attacks as a squadron of two would bring');
   assert.equal(fieldRoom(YOURS, DEFEND), yours.field + OBJECTIVES.defend.wingField);
-  assert.equal(waveScale(DEFEND), waveScale({ kind: 'squadron', role: 'defence', wing: DEFEND.wing }), 'its waves sized as a squadron of its wing');
+  assert.equal(waveScale(DEFEND), 1 + OBJECTIVE_BASE + SQUADRON_STEP * DEFEND.wing, 'its waves sized by its wing');
   assert.ok(MAX_FIELD_ROOM >= yours.field + OBJECTIVES.defend.wingField);
 });
 
@@ -353,7 +355,7 @@ test("an intercept's sizing is its space's, both sides alike; a wing flying with
   assert.equal(sizing.border.wingWeight, undefined, "a border's Bloom groups take the wing's fire as much as yours: its attacks as a squadron of two would bring");
   assert.ok(sizing.rival.field < 0 && sizing.open.field < 0, 'no charge draws fire and no creatures fight in it: a smaller field');
   assert.equal(wingField, 4);
-  assert.equal(waveScale({ kind: 'intercept', wing: 2 }), waveScale({ kind: 'squadron', role: 'attack', wing: 2 }));
+  assert.equal(waveScale({ kind: 'intercept', wing: 2 }), 1 + OBJECTIVE_BASE + SQUADRON_STEP * 2);
   assert.equal(waveScale(INTERCEPT), 1);
 });
 
