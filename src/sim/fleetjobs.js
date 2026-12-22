@@ -69,13 +69,11 @@ export const GUARD_REACH = 700;
 export const GUARD_POST = 350;
 /** The swarms hold the middle, between the two capitals: they take whoever is this near it. */
 export const MIDDLE_REACH = 650;
-/** Your distance counts as this many times itself to a fleet's ship choosing whom to fight. */
-export const FLEET_YOU = 1;
 
 /** The groups a capital of `side` carries, in the order they leave: each `{ job, ships, count, last }`; `extra` more swarms after the first (a General's: see the rank perks' `extraSquads`). */
 export function fleetGroups(side, extra = 0) {
   const group = (job, last = false) => {
-    const flown = JOBS[job].map((s, i) => ({ ...s, role: s.role === 'navy' ? NAVY[side] ?? NAVY.compact : s.role, lead: i === 0, elite: last && i === 0 }));
+    const flown = JOBS[job].map((s, i) => ({ ...s, role: s.role === 'navy' ? NAVY[side] ?? NAVY.compact : s.role, lead: i === 0, elite: last && i === 0, flank: (i >> 1) % 2 ? -1 : 1 }));
     return { job, ships: flown, count: flown.length, last };
   };
   const own = FLEET_ORDER[side] ?? FLEET_ORDER.compact, first = own.indexOf('swarm') + 1;
@@ -121,13 +119,13 @@ const ORDERS = Object.freeze({
 /**
  * What a heavy ship of `kind` at `from` goes for among capital `cap`'s parts: of the standing ones it can hurt (`open`,
  * the world's), the nearest of those its kind goes for first, one facing it before one facing away (its own hull
- * between: see targeting.js facing); a raider the bay `berth` (by its slot) before any other. Null with none.
+ * between: see targeting.js facing). Null with none.
  */
-export function partFor(kind, cap, from, open, berth = null) {
+export function partFor(kind, cap, from, open) {
   let best = null, bestOrder = Infinity, bestD = Infinity;
   for (const p of cap.parts) {
     if (!p.alive || p.hidden || !open(p)) continue;
-    const k = kind === 'raid' && berth !== null && p.role === BAY && p.mount.bay === berth ? -1 : ORDERS[kind](p);
+    const k = ORDERS[kind](p);
     if (k > bestOrder) continue;
     const d = p.flight.position.distanceToSquared(from) * (facing(p, from) ? 1 : FACING_AWAY ** 2);
     if (k < bestOrder || d < bestD) [best, bestOrder, bestD] = [p, k, d];
@@ -153,12 +151,12 @@ export { onDuty };
 /** Whether `ship` can be fought: flying and seen, neither in a bay nor making for one. */
 const fair = (s) => s.alive && !s.dock && !s.landing && !s.unseen;
 
-/** The nearest to `ship` of `foes` that can be fought within `reach` of `centre` (you at FLEET_YOU of your distance), or null. */
-function nearest(ship, foes, you, centre = null, reach = Infinity) {
+/** The nearest to `ship` of `foes` that can be fought within `reach` of `centre`, or null. */
+function nearest(ship, foes, centre = null, reach = Infinity) {
   let best = null, bestD = Infinity;
   for (const f of foes) {
     if (!fair(f) || (centre && f.flight.position.distanceToSquared(centre) > reach * reach)) continue;
-    const d = f.flight.position.distanceTo(ship.flight.position) * (f === you ? FLEET_YOU : 1);
+    const d = f.flight.position.distanceToSquared(ship.flight.position);
     if (d < bestD) [best, bestD] = [f, d];
   }
   return best;
@@ -208,18 +206,19 @@ function goal(e, war, fleet, now, you, open) {
     t.until = now + TURN_TIME;
     return hit;
   }
-  return held ?? company(e, t, war, fleet, now, you);
+  return held ?? company(e, t, war, fleet, now);
 }
 
 const near = (e, s) => e.flight.position.distanceToSquared(s.flight.position) <= TURN_REACH * TURN_REACH;
 
-/** The part heavy ship `e` holds: the one it has while it stands open, else its kind's next (see partFor), or null with none. */
+/** The part heavy ship `e` holds: the one it has while it stands open, else its kind's next (see partFor), or null with none; a raider the bay you are docked in before any other, while it can hurt it. */
 function part(e, t, you, open) {
   const cap = t.foe;
   if (!cap.alive || cap.hullBar.hp <= 0) return (t.mark = null);
-  const berth = t.kind === 'raid' && you?.landing?.cap === cap ? cap.plan.bays.indexOf(you.landing.bay) : null;
-  if (t.mark?.alive && open(t.mark) && !(berth !== null && t.mark.mount.bay !== berth)) return t.mark;
-  return (t.mark = partFor(t.kind, cap, e.flight.position, open, berth));
+  const berth = t.kind === 'raid' && you?.landing?.cap === cap ? cap.parts.find((p) => p.role === BAY && p.alive && cap.plan.bays[p.mount.bay] === you.landing.bay) : null;
+  if (berth && open(berth)) return (t.mark = berth);
+  if (t.mark?.alive && open(t.mark)) return t.mark;
+  return (t.mark = partFor(t.kind, cap, e.flight.position, open));
 }
 
 /** The bomber, breaker or raider hunter `e` holds: until it is gone or makes for a bay, then the nearest, looked for every QUARRY_EVERY. */
@@ -230,7 +229,7 @@ function heavy(e, t, fleet, now) {
 }
 
 /** Whom `e`, with no goal, fights: looked for every QUARRY_EVERY, and at once when the last is gone. */
-function company(e, t, war, fleet, now, you) {
+function company(e, t, war, fleet, now) {
   if (t.kind === 'screen') {
     if (!t.charge || !fair(t.charge)) t.charge = nearestOf(e, fleet.ships, (kind) => HEAVY.has(kind));
     e.ai.guard = t.charge; // it flies off its flank with nobody near (see ai.js dart)
@@ -238,8 +237,8 @@ function company(e, t, war, fleet, now, you) {
   const q = e.ai.quarry;
   if (now < t.look && (q === null || (fair(q) && !q.mount))) return q;
   t.look = now + QUARRY_EVERY;
-  if (t.kind === 'swarm') return nearest(e, fleet.foes, you, war.middle.position, MIDDLE_REACH);
-  if (t.kind === 'guard') return nearest(e, fleet.foes, you, t.home.flight.position, GUARD_REACH);
-  if (t.charge) return nearest(e, fleet.foes, you, t.charge.flight.position, SCREEN_REACH);
-  return nearest(e, fleet.foes, you);
+  if (t.kind === 'swarm') return nearest(e, fleet.foes, war.middle.position, MIDDLE_REACH);
+  if (t.kind === 'guard') return nearest(e, fleet.foes, t.home.flight.position, GUARD_REACH);
+  if (t.charge) return nearest(e, fleet.foes, t.charge.flight.position, SCREEN_REACH);
+  return nearest(e, fleet.foes);
 }

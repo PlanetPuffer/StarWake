@@ -167,7 +167,7 @@ job and its count, with the section's steps under it, ticked as they fall; it re
 
 - **Shared**: the sections, their parts and steps, `open`, the marks and the jobs. A battle has no required order;
   breaking a node there silences six guns for good value, which answers "its defenses, hangar bay, all seems protected". A
-  silenced gun counts as down for `defencesDown`; `bombTarget` puts emitters, batteries and nodes first.
+  silenced gun counts as down for `defencesDown`; `bombTarget` (now `fleetjobs.js` `partFor`) puts emitters, batteries and nodes first.
 - **Dark is read from the parts, and latches only in a raid** *(Ruling)*: so a battle's repairs, or the paid repair the
   owner asked for, bring a section back with its emitter or node, and `crippled` lifts.
 - **The finishers there** *(Proposal)*: a bar at zero opens the finisher, whatever its sections. The window goes from 20

@@ -135,7 +135,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -5878,7 +5878,7 @@ export function createSim({
     e.task = createTask(s.kind, home, foe);
     e.post = postOf(battle.war, home, s.kind);
     e.ai.quarry = null;
-    if (e.role === 'dart') e.ai.flank = e.id % 2 ? 1 : -1; // the flank it flies on the ship it screens (see ai.js escort)
+    if (e.role === 'dart') e.ai.flank = s.flank; // the flank it flies on the ship it screens (see ai.js escort)
     if (HEAVY.has(s.kind)) e.bomber = foe;
     if (s.elite) makeElite(e);
     const k = perkHull(e.role, perks, s.lead && !s.elite, s.kind === 'escort');
@@ -5942,7 +5942,6 @@ export function createSim({
     }
   }
 
-  /** Debug: capital `cap` crippled, unscored: every part but its engines down. */
   /** The ship of id `id` that flies free in a battle (a fleet's, a named pilot, a mate), or null: never you, nor a capital's gun. */
   function shipOf(id) {
     if (id < 0) return null;
@@ -5956,6 +5955,7 @@ export function createSim({
     return (sim.wing.find((w) => w.id === source) ?? sim.enemies.find((e) => e.id === source))?.flight.position;
   }
 
+  /** Debug: capital `cap` crippled, unscored: every part but its engines down. */
   function crippleNow(cap) {
     for (const p of cap.parts) if (p.alive && p.role !== ENGINE) destroy(p, null);
     compactEnemies();

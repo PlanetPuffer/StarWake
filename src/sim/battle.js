@@ -51,8 +51,7 @@ export const SCATTER_GAP = 0.25;
  * A battle capital's part waits this many seconds after a hit before its shield comes back (3 elsewhere). Bombers'
  * fire is sparse: at 3 the Meridian's shielded ring emitters, which guard its turrets, healed between hits and the
  * Hegemony's bombers broke almost nothing (the Meridian won by about a tenth of a bar, either way round); at 5 the
- * Meridian against the Bastion holds the even bands both ways round, leaning about 0.035 of a bar the Meridian's way
- * (see tests/battlemodel.test.js). It slows the shield back on every battle part, so your fire breaks them faster too.
+ * two hold the even bands both ways round (see tests/battlemodel.test.js). It slows the shield back on every battle part, so your fire breaks them faster too.
  */
 export const PART_REGEN_DELAY = 5;
 

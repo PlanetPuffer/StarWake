@@ -194,17 +194,38 @@ test('swarms fight what is near the middle, guards what is near their capital, a
   assert.equal(guard.ai.quarry, foe);
 });
 
-test('each heavy kind goes for its own first: a run the open guns and nodes, then the bays; breakers what opens a section; raiders the bays, yours first', () => {
+test('each heavy kind goes for its own first: a run the open guns and nodes, then the bays; breakers what opens a section; raiders the bays', () => {
   const cap = capital('hegemony', 900), open = () => true, from = new Vector3();
-  const gun = part(cap, 'pdturret', 700), emitter = part(cap, 'emitter', 600), engine = part(cap, 'engine', 500), bay = part(cap, 'bay', 650, 0, 0), berth = part(cap, 'bay', 890, 0, 1);
+  const gun = part(cap, 'pdturret', 700), emitter = part(cap, 'emitter', 600), engine = part(cap, 'engine', 500), bay = part(cap, 'bay', 650, 0, 0);
   assert.equal(partFor('bomb', cap, from, open), gun);
   assert.equal(partFor('bomb', cap, from, (p) => p !== gun), bay);
   assert.equal(partFor('break', cap, from, open), emitter);
   assert.equal(partFor('break', cap, from, (p) => p !== emitter), gun, 'with nothing to open, it bombs');
   assert.equal(partFor('raid', cap, from, open), bay);
-  assert.equal(partFor('raid', cap, from, open, 1), berth);
   assert.equal(partFor('bomb', cap, from, (p) => p === engine), engine, 'an engine last');
   assert.equal(partFor('bomb', cap, from, () => false), null);
+});
+
+test('a raider goes for the bay you are docked in while it can hurt it, and else keeps the one it holds', () => {
+  const s = war(), cap = s.theirs.cap, near = part(cap, 'bay', 650, 0, 0), yours = part(cap, 'bay', 890, 0, 1), far = part(cap, 'bay', 880, 300, 2);
+  cap.plan.bays.push({});
+  const raider = s.add('compact', 'raid', 0);
+  s.step(0);
+  assert.equal(raider.ai.quarry, near);
+  s.you.landing = { cap, bay: cap.plan.bays[1] };
+  s.shut.add(yours);
+  raider.flight.position.copy(far.flight.position);
+  s.step(1);
+  assert.equal(raider.ai.quarry, near, 'yours is shut: held, whatever is nearer');
+  s.shut.delete(yours);
+  s.step(2);
+  assert.equal(raider.ai.quarry, yours);
+});
+
+test('two darts screening one frigate fly either flank of it', () => {
+  for (const g of fleetGroups('compact').filter((x) => x.job === 'bombing')) {
+    assert.deepEqual(g.ships.filter((x) => x.role === 'dart').map((x) => x.flank).sort(), [-1, 1]);
+  }
 });
 
 test('a goal is given up with nothing of it left: a heavy ship with no part to hurt fights as any', () => {

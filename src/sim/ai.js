@@ -424,8 +424,11 @@ const COIL_CLOSE = 60;         // …but never faster than this
  * path following its nose faster, and its boost never running out.
  */
 const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: COIL_TURN, yawRate: COIL_TURN, alignRate: 3, boostDrain: 0 });
-/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), or a leviathan's in a phase that coils (see coil). */
-export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT : ROLE_STATS[ship.role].flight);
+/** A battle fleet's Aegis flies as fast as this, to keep by the frigate it shelters (75 at most, and it slows to aim its lance): at its own 70 it falls behind. */
+const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
+/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), or a battle fleet's Aegis's. */
+export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
+  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
 const BROADSIDE_RANGE = 650;   // a dreadnought's battery fires at a player this close on its flank…
 export const VOLLEY_SHOTS = 3; // …in volleys of this many bolts…
@@ -1198,7 +1201,7 @@ function closeOn(ship, sim, point, velocity, params, avoidWeight) {
  */
 function lancer(ship, sim, dt, station) {
   const ai = ship.ai, f = ship.flight, duty = onDuty(ship), t = duty ? quarry(ship, sim) : target(sim);
-  const { flight: params, lance } = ROLE_STATS[ship.role];
+  const { lance } = ROLE_STATS[ship.role], params = flightOf(ship);
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   if (ai.mode === 'aim') {
@@ -1247,12 +1250,12 @@ function sniper(ship, sim, dt) {
 /**
  * An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see
  * lancer). A battle fleet's keeps by its charge, the ship of a bombing run its task names (see fleetjobs.js): AEGIS_GAP
- * off it, away from whom it aims at, at the ship's own speed; with none to shelter, it waits at its post.
+ * off it, away from whom it aims at, fast enough to stay (see FLEET_AEGIS_FLIGHT); with none to shelter, it waits at its post.
  */
 const aegis = (ship, sim, dt) => lancer(ship, sim, dt, aegisStation);
 function aegisStation(ship, sim) {
   if (!onDuty(ship)) return shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
-  const { charge } = ship.task, { flight } = ROLE_STATS.aegis;
+  const { charge } = ship.task, flight = flightOf(ship);
   if (!charge) return closeOn(ship, sim, ship.post.position, ship.post.velocity, flight, 1.5);
   const c = charge.flight, foe = ship.ai.quarry;
   _b.copy(c.position).sub(foe ? foe.flight.position : ship.flight.position).normalize();

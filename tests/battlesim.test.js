@@ -189,6 +189,71 @@ test(`both capitals send their fleets out in groups, ${GROUP_EVERY} s apart (a d
   assert.ok(fleetOf(sim, ours).some((e) => e.bomber === theirs), 'your bombers fly');
 });
 
+test('a bay broken while its group is leaving takes the ones still in it, and the next group leaves from another', () => {
+  const sim = opened({ side: 'hegemony', rival: 'compact' }), { theirs } = capitalsOf(sim), bays = new Set(theirs.parts.filter((p) => p.role === 'bay').map((p) => p.id));
+  const total = () => { const { out, aboard } = sim.battleStatus().theirs; return out + aboard; };
+  for (const p of theirs.parts.filter((x) => x.role === 'emitter')) breakPart(sim, p); // its rings' shields first
+  let bay = null, first = false;
+  fly(sim, 40, (ev) => {
+    if (ev.type === 'scramble' && bays.has(ev.id)) bay = theirs.parts.find((p) => p.id === ev.id);
+    else if (bay && ev.type === 'spawn') first = true;
+    return first;
+  });
+  const before = total();
+  const ev = breakPart(sim, bay), lost = ev.filter((e) => e.type === 'fightersLost');
+  assert.equal(bay.alive, false);
+  assert.equal(lost.length, 1);
+  assert.ok(lost[0].count >= 1, 'the ships still in it');
+  assert.equal(total(), before - lost[0].count);
+  let next = null;
+  fly(sim, GROUP_EVERY * 2, (e) => { if (e.type === 'scramble' && bays.has(e.id)) next = e.id; return next !== null; });
+  assert.ok(next !== null && next !== bay.id, 'the next, from another bay');
+});
+
+test('a swarm with nobody near the middle flies to its post there and leaves you alone', () => {
+  const sim = opened({ side: 'hegemony', rival: 'compact' }), { ours, theirs } = capitalsOf(sim);
+  const swarm = () => fleetOf(sim, theirs).filter((e) => e.task.kind === 'swarm'), gap = (e) => e.flight.position.distanceTo(e.post.position);
+  const clear = () => { // none of yours out, and you behind your own capital
+    for (const e of fleetOf(sim, ours)) e.alive = false;
+    sim.player.flight.position.copy(ours.flight.position).addScaledVector(ours.flight.position.clone().sub(theirs.flight.position).normalize(), 300);
+    sim.player.flight.velocity.set(0, 0, 0);
+  };
+  for (let i = 0; i < 1 / DT; i++) { clear(); fly(sim, DT); }
+  const out = swarm(), was = out.map(gap);
+  assert.equal(out.length, 4);
+  for (let i = 0; i < 4 / DT; i++) {
+    clear();
+    fly(sim, DT);
+    for (const e of out) assert.equal(e.ai.quarry, null);
+  }
+  out.forEach((e, i) => assert.ok(gap(e) < was[i] - 100, `${gap(e).toFixed(0)} off its post, from ${was[i].toFixed(0)}`));
+});
+
+test("over four minutes: an Aegis keeps its bombing run's frigate under its ward for a good part of the time, and repaired ships go out again on their own jobs", (t) => {
+  let steps = 0, warded = 0;
+  const again = new Set();
+  for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+    const sim = opened({ side, rival, seed: 4 });
+    for (let i = 0; i < 240 / DT; i++) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      for (const e of sim.enemies) {
+        if (e.berth?.repair === 0 && e.alive && !again.has(e.id)) {
+          again.add(e.id);
+          assert.equal(e.task.kind, e.berth.kind);
+          assert.equal(e.dmg.hull, e.dmg.hullMax, 'whole');
+        }
+        if (e.role !== 'aegis' || !e.alive || !e.task?.charge?.alive) continue;
+        steps++;
+        if (e.task.charge.wardedBy === e.id) warded++;
+      }
+    }
+  }
+  t.diagnostic(`${((100 * warded) / steps).toFixed(0)}% of its time with a charge`);
+  assert.ok(again.size > 0, 'none went out again');
+  assert.ok(steps > 60 / DT && warded / steps > 0.2, `${((100 * warded) / steps).toFixed(0)}% of ${(steps * DT).toFixed(0)} s`);
+});
+
 test('a hull bar down to half is the turning point: the last groups leave, an elite at the head of each, and more may be out', () => {
   const sim = opened(), { ours, theirs } = capitalsOf(sim);
   fly(sim, 20);
