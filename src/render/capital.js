@@ -472,6 +472,42 @@ const BASTION_DETAIL = {
   },
 };
 
+/**
+ * `material` with a fill (a plan's `fill`): a share of its own paint given off as light, most from what faces the view.
+ * Space lights a shaded flank with next to nothing, so a dark hull's would show as black; this tells its faces, seams
+ * and bronze apart there, and hardly shows where the star lights it.
+ */
+function filled(material, fill) {
+  material.userData.fill = { value: fill };
+  material.onBeforeCompile = fillPatch;
+  return material;
+}
+function fillPatch(shader) { // one function for every fill, so they share one program (as ships.js rimPatch)
+  shader.uniforms.uFill = this.userData.fill;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform float uFill;')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * ( 0.4 + 0.6 * saturate( dot( normal, normalize( vViewPosition ) ) ) );');
+}
+const hullMaterial = (fill) => filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill);
+const doorMaterial = (color, fill) => filled(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill);
+
+/** Hidden meshes in a capital's hull and door materials, for the view to compile as it is built: one arriving mid-fight then compiles nothing. */
+export function capitalSwatches() {
+  const object = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1);
+  object.visible = false;
+  box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
+  const hull = new THREE.Mesh(box, hullMaterial(0)), doors = new THREE.InstancedMesh(box, doorMaterial(0xffffff, 0), 1);
+  object.add(hull, doors);
+  return {
+    object,
+    dispose() {
+      doors.dispose();
+      box.dispose();
+      for (const mesh of object.children) mesh.material.dispose();
+    },
+  };
+}
+
 /** What each design draws of its own: its markings, structure, lights and marker lamps. */
 const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL };
 
@@ -497,7 +533,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const lit = high ? windows(plan, ship, panes, colors) : 0;
   const group = new THREE.Group();
   group.name = 'capital';
-  const hull = new THREE.Mesh(mergeGeometries(hullPieces), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }));
+  const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill));
   hull.name = 'hull';
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   glow.color.setScalar(GLOW_BOOST);
@@ -519,7 +555,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
  */
 function doorMesh(plan) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
+  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), doorMaterial(plan.colors.door, plan.fill), plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;

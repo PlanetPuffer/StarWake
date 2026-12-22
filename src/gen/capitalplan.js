@@ -178,6 +178,7 @@ export const MERIDIAN = freeze({
     hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
+  fill: 0, // ivory shows by what little light its shaded side has
   partColors: { body: 0x1f56a8, accent: 0xd4ecff, dark: 0x16233a, glow: 0x28d2ff, rim: 0x28d2ff }, // azure and ice on its ivory, lit cyan
 });
 
@@ -322,10 +323,11 @@ export const BASTION = freeze({
   guns: [[B_BASE.half[0] + 1, 0, -265], [B_BASE.half[0] + 1, 0, -40], [B_BASE.half[0] + 1, 0, 40], [B_BASE.half[0] + 1, 0, 295]],
   core: B_CORE, // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the canyon
   colors: {
-    hull: 0x4a5058, stripe: 0xc8964a, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x2c3036,
-    gun: 0x5a5148, panel: 0x1e2125, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
-    forge: 0xff7a26, door: 0x3a3f46,
+    hull: 0x70777f, stripe: 0xe8a94e, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x4e545c,
+    gun: 0x86684a, panel: 0x1c1f24, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
+    forge: 0xff7a26, door: 0x8a6236,
   },
+  fill: 0.18, // graphite: dark enough that its shaded side needs a light of its own (see render/capital.js filled)
   partColors: { body: 0xd8a04c, accent: 0x7a2420, dark: 0x1c1d20, glow: 0xffa21e, rim: 0xffa21e }, // polished bronze and oxblood on its graphite, lit amber
 });
 
