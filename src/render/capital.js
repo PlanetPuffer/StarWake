@@ -186,7 +186,7 @@ function mountPieces(m, { body, accent, dark }) {
 }
 
 /**
- * The outward box faces that carry plating, panel lines and windows: every side and top of the Meridian's spine blocks
+ * The outward box faces that carry plating and panel lines: every side and top of the Meridian's spine blocks
  * and the Bastion's keep, keel, terraces, prongs and sponsons, their decks and bulkheads, the engine block and the
  * bridge (not the Meridian's core, whose faces the decks share), as `{ c, n, u, v, hu, hv, spec }`: its centre, outward
  * normal, the axes along it (u × v = n) and its half-sizes along them.
@@ -322,7 +322,7 @@ const MERIDIAN_DETAIL = {
     const out = [];
     engineAndBayLights(plan, sides, c, out);
     for (const r of plan.rings) {
-      for (const side of [1, -1]) out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + 2 * LAYER), 0, r.z)); // running lights, over the windows' layer
+      for (const side of [1, -1]) out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + 2 * LAYER), 0, r.z)); // running lights, standing off its face
       for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - LAYER, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
     }
     for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
@@ -349,22 +349,25 @@ const extent = (s, i) => [s.center[i] - s.half[i], s.center[i] + s.half[i]];
 
 /**
  * A pale edge along the top and the foot of each of the Bastion's blocks, down its flanks and across its ends: graphite
- * takes no shape from the fill alone, so its edges draw it on the shaded side.
+ * takes no shape from the fill alone, so its edges draw it on the shaded side. A sponson is drawn as one block: its back
+ * wall gives its ends' edges (its flank is inside its bays), its top deck only the top ones and its bottom deck only the
+ * foot's, so no line crosses a bay's mouth.
  */
 function deckEdges(plan, batch) {
   const c = new THREE.Color(plan.colors.edge);
   for (const s of plan.solids.filter((d) => EDGED.has(d.part))) {
-    const [foot, top] = extent(s, 1);
-    for (const y of [foot + 0.8, top - 0.8]) { // clear of the bronze over and under
+    const [foot, top] = extent(s, 1), bay = s.part === 'deck' ? Math.sign(s.center[1] - plan.bays[0].center[1]) : 0;
+    for (const [y, end] of [[foot + 0.8, -1], [top - 0.8, 1]]) { // clear of the bronze over and under
+      if (bay && bay !== end) continue;
       for (const side of [1, -1]) {
-        flankMark(batch, c, side, s.center[0] + side * (s.half[0] + MARK), y, s.center[2], 0.8, s.half[2]);
+        if (s.part !== 'sponson') flankMark(batch, c, side, s.center[0] + side * (s.half[0] + MARK), y, s.center[2], 0.8, s.half[2]);
         if (s.part === 'prong' && side < 0) continue; // nothing drawn past its nose
         batch.add(new THREE.Vector3(s.center[0], y, s.center[2] + side * (s.half[2] + MARK)), side > 0 ? AX : AY, side > 0 ? AY : AX, side > 0 ? s.half[0] : 0.8, side > 0 ? 0.8 : s.half[0], c);
       }
     }
   }
 }
-const EDGED = new Set(['keep', 'keel', 'terrace', 'deck', 'engine', 'prong', 'bridge']);
+const EDGED = new Set(['keep', 'keel', 'terrace', 'sponson', 'deck', 'engine', 'prong', 'bridge']);
 
 const BASTION_DETAIL = {
   /**
@@ -387,7 +390,7 @@ const BASTION_DETAIL = {
       flankMark(batch, c, side, edge + side * MARK, b.center[1] + b.half[1] + 3, b.center[2], 1.25, b.half[2]);
     }
     deckEdges(plan, batch);
-    for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face, a layer over it (no plates or windows there)
+    for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face, a layer over it (no plates there)
       const [, top] = extent(s, 1), [front] = extent(s, 2);
       batch.add(new THREE.Vector3(s.center[0], top - 13, front - LAYER), AY, AX, 2, s.half[0] - 4, c);
     }
@@ -435,7 +438,7 @@ const BASTION_DETAIL = {
     for (const z of [-40, 40]) for (const side of [1, -1]) out.push(paint(block(27.5, LAYER, 1.5), c.forge).translate(fx + side * 72.5, floor + LAYER, fz + z));
     for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
       const side = Math.sign(s.center[0]), [, top] = extent(s, 1), [front] = extent(s, 2);
-      out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 2 * LAYER), top - 4, front + 5)); // over the windows' layer
+      out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 2 * LAYER), top - 4, front + 5)); // standing off its face
     }
     return out;
   },
@@ -558,6 +561,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const panes = buildWindows(plan, ship);
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
   windows.name = 'windows';
+  windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
   const inside = new THREE.Mesh(buildBays(plan, pd, high), bayMaterial(uniforms));
   inside.name = 'bays';
   const near = new THREE.LOD(); // its bays' insides, a few pixels from far off

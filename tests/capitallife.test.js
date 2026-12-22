@@ -7,7 +7,7 @@ import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { createCapital } from '../src/sim/capital.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import {
-  BAY_FAR, FALL_DARK, LAMP, LAYER, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
+  BAY_FAR, FALL_DARK, LAMP, LAYER, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, LOOKS, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
 } from '../src/render/capitallife.js';
 import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
 import { hullOf } from '../src/sim/boss.js';
@@ -235,19 +235,26 @@ const drawables = (group) => {
   return n;
 };
 
+/** How far apart two colours are. */
+const off = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
+
 /** A capital's window strips: each its middle, its length, its height, and whether the alarm shows under it. */
 function strips(group) {
   const g = group.getObjectByName('windows').geometry, p = g.attributes.position, info = g.attributes.aStrip, out = [];
   for (let i = 0; i < p.count; i += 4) {
     const corner = (k) => new THREE.Vector3().fromBufferAttribute(p, i + k);
     const [a, b, c, d] = [corner(0), corner(1), corner(2), corner(3)];
-    out.push({ middle: a.clone().add(c).multiplyScalar(0.5), length: a.distanceTo(b), height: a.distanceTo(d), alarm: info.getZ(i) >= 100 });
+    out.push({
+      middle: a.clone().add(c).multiplyScalar(0.5), length: a.distanceTo(b), height: a.distanceTo(d), alarm: info.getZ(i) >= 100,
+      normal: new THREE.Vector3().fromBufferAttribute(g.attributes.normal, i), along: b.clone().sub(a).normalize(), up: d.clone().sub(a).normalize(),
+      from: info.getX(i), to: info.getX(i + 1),
+    });
   }
   return out;
 }
 
 test('within its budget: windows, bays and lamps a draw each, few enough to leave the hull mostly plain', () => {
-  for (const [plan, windows] of [[MERIDIAN, 3200], [BASTION, 2200]]) {
+  for (const [plan, windows] of [[MERIDIAN, 2700], [BASTION, 2000]]) {
     for (const [quality, lamps] of [['high', 340], ['low', 160]]) {
       const group = buildCapitalMesh(plan, quality);
       assert.ok(drawables(group) <= 7, `${plan.name} at ${quality}: ${drawables(group)} draws`);
@@ -265,16 +272,66 @@ test('its windows are in groups with bare hull between, never a row down its len
     const rows = strips(buildCapitalMesh(plan, 'high'));
     for (const r of rows) assert.ok(r.length <= 72, `${plan.name}: a row ${r.length.toFixed(0)} long`);
     for (const side of [1, -1]) { // along each flank, level by level, more bare than glazed
-      const x = plan.design === 'meridian' ? 80 : 130, level = new Map();
+      const faces = plan.design === 'meridian' ? [80] : [130, 100, 60, 194], level = new Map();
       for (const r of rows) {
-        if (Math.abs(r.middle.x - side * (x + 2 * LAYER)) > 0.1) continue;
-        const k = Math.round(r.middle.y / 4);
+        const x = faces.find((f) => Math.abs(r.middle.x - side * (f + 2 * LAYER)) < 0.1);
+        if (!x) continue;
+        const k = `${x} ${Math.round(r.middle.y / 4)}`;
         level.set(k, (level.get(k) ?? 0) + r.length);
       }
       assert.ok(level.size > 0);
-      for (const [k, lit] of level) assert.ok(lit < 0.55 * 700, `${plan.name}: ${lit.toFixed(0)} of the flank glazed at height ${k * 4}`);
+      for (const [k, lit] of level) assert.ok(lit < 0.55 * 700, `${plan.name}: ${lit.toFixed(0)} glazed at ${k}`);
     }
   }
+});
+
+test('every pane can be seen: hull behind it, nothing laid over it, no other row across it, none cut to a sliver', () => {
+  for (const plan of PLANS) {
+    const group = buildCapitalMesh(plan, 'high'), rows = strips(group), hull = group.getObjectByName('hull'), ray = new THREE.Raycaster();
+    group.updateMatrixWorld(true);
+    const panel = new THREE.Color(plan.colors.panel), colour = new THREE.Color(), pitch = LOOKS[plan.design].pitch, colours = hull.geometry.attributes.color;
+    const hidden = [], unbacked = [];
+    for (const r of rows) {
+      for (const share of [0.05, 0.5, 0.95]) {
+        const at = r.middle.clone().addScaledVector(r.along, (share - 0.5) * r.length).addScaledVector(r.up, 0.13 * r.height); // the middle of its panes
+        ray.set(at.clone().addScaledVector(r.normal, 8), r.normal.clone().negate());
+        ray.far = 10;
+        // A buttress is a pillar standing before its deck's windows, as it should.
+        const hit = ray.intersectObject(hull).find((h) => off(colour.fromBufferAttribute(colours, h.face.a), panel) > 1e-3 || h.distance > 8);
+        if (!hit) unbacked.push(at.toArray().map(Math.round).join(' '));
+        else if (hit.distance < 7.99) hidden.push(at.toArray().map(Math.round).join(' '));
+      }
+      for (const x of [r.from, r.to]) assert.ok(Math.abs(x / pitch - Math.round(x / pitch)) < 0.02 , `${plan.name}: a row cut mid-window at ${x}`);
+    }
+    assert.deepEqual([...new Set(unbacked)].slice(0, 6), [], `${plan.name}: panes with no hull behind them`);
+    assert.deepEqual([...new Set(hidden)].slice(0, 6), [], `${plan.name}: panes under something`);
+    for (let i = 0; i < rows.length; i++) {
+      for (let j = i + 1; j < rows.length; j++) {
+        const a = rows[i], b = rows[j];
+        if (a.normal.dot(b.normal) < 0.999) continue;
+        const d = b.middle.clone().sub(a.middle);
+        const apart = Math.abs(d.dot(a.normal)) > 0.1 || Math.abs(d.dot(a.along)) >= (a.length + b.length) / 2 - 0.1 || Math.abs(d.dot(a.up)) >= a.height - 0.1;
+        assert.ok(apart, `${plan.name}: rows across each other at ${a.middle.toArray().map(Math.round)}`);
+      }
+    }
+  }
+});
+
+test('no ring is glazed most of the way round', () => {
+  const rows = strips(buildCapitalMesh(MERIDIAN, 'high'));
+  for (const ring of MERIDIAN.rings) {
+    for (const end of [1, -1]) {
+      const round = rows.filter((r) => Math.abs(r.middle.z - (ring.z + end * (ring.half + 2 * LAYER))) < 0.1);
+      assert.ok(round.length > 0);
+      assert.ok(round.reduce((n, r) => n + r.length, 0) < 3 * 0.4 * 2 * Math.PI * (ring.inner + 18), `ring at ${ring.z}`);
+    }
+  }
+});
+
+test('its windows are drawn after all that is solid and before any smoke or glow', () => {
+  const windows = buildCapitalMesh(MERIDIAN, 'high').getObjectByName('windows');
+  assert.ok(windows.material.transparent && !windows.material.depthWrite);
+  assert.ok(windows.renderOrder < -1, 'under the smoke (-1, see effects.js)');
 });
 
 test('the alarm shows only round its bays and its bridge, and clear of the bronze over a bay', () => {

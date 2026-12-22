@@ -152,7 +152,7 @@ graphics build's work, and **this waits for it**.
 |---|---|---|
 | GPU, one ship / a battle's two | 0.5 / 0.8 ms | 0.3 / 0.5 ms |
 | Draws, a ship (as PR 1 is built) | 7 | 7 |
-| Windows (one draw; groups of rows as strips, panes cut in the shader) | 3,200 Meridian, 2,200 Bastion | the same, no people behind them |
+| Windows (one draw; groups of rows as strips, panes cut in the shader) | 2,700 Meridian, 2,000 Bastion | the same, no people behind them |
 | Bays (one merged mesh) | 11,000 triangles | the same |
 | Craft, crates, trams, cranes | 80 | 30, no crates or trams |
 | Figures on hull and deck | 70 | none |
@@ -234,9 +234,13 @@ windows covered ship. Yes calm the red".
 - **Windows are in groups** (`WINDOWS` in `capitallife.js`): the bridge or citadel, over each bay, a few crew decks
   along the flanks or terraces, short arcs on the Meridian's ring sides. The rest of the plate is bare. Only the panes
   are drawn, so the hull's plating shows between them.
-- **3,081 windows on a Meridian, 2,120 on a Bastion** (40,899 and 25,162 before). Lit pane area is about 13% and 21%
+- **2,658 windows on a Meridian, 1,984 on a Bastion** (40,899 and 25,162 before). Lit pane area is about 12% and 20%
   of what it was: under the third first aimed at, chosen by eye.
 - **The red is a short dim bar** under the lowest row over each bay and round the bridge, and the bays themselves,
   less strongly than before. There are no red lines along the hull. A shutter still leaves its slit of light.
 - **The Bastion reads by its hull**: a pale edge along the top and foot of its blocks, its graphite a shade lighter.
   It is still the darker of the two on the shaded side.
+- **Every pane can be seen**: a row stands only where hull is behind it and nothing is over it, no two rows cross, and
+  none is cut mid-window (tested by casting a ray at the panes). A buttress may stand before its deck's windows.
+- **The windows are a see-through layer** (only the panes are drawn), drawn after the solid ship and before smoke and
+  glow.

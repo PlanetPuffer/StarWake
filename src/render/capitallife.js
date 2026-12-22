@@ -159,7 +159,7 @@ uniform vec2 uShare;${POWER}${HASH}`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += windowGlow;');
 }
 
-/** The windows' material for a ship of `design`: the hull's own paint between the glass, with `fill` (see fill.js). */
+/** The windows' material for a ship of `design`, its panes lit in the hull's `fill` (see fill.js) over its own plating. */
 export function windowMaterial(design, colors, fill, uniforms) {
   const look = LOOKS[design];
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2, transparent: true, depthWrite: false }); // what is between the panes is the hull's own
@@ -244,7 +244,7 @@ function clearOfSolids(solids, gap) {
  * Where each design's windows are: a few groups where people would be (its bridge or citadel, over its bays' mouths, a
  * crew deck here and there), the rest of its plate bare. `flat(x, y, z, nx, nz, length, rows)` is a group on an upright
  * face at (x, y, z) facing (nx, 0, nz); `arc(z, facing, radius, angle, length, rows)` one bent round a ring's side.
- * The bridge's and the bays' groups carry the alarm (\`alarm\`).
+ * The bridge's and the bays' groups carry the alarm (`alarm`).
  */
 const WINDOWS = Object.freeze({
   meridian(plan, flat, arc) {
@@ -253,7 +253,9 @@ const WINDOWS = Object.freeze({
     for (const end of [1, -1]) flat(0, by + bh - 13, bz + end * bd, 0, end, 2 * bx - 8, 5, true);
     for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 12, b.center[2], b.open[0], 0, 2 * b.half[2], 3, true);
     for (const side of [1, -1]) {
-      for (const [z, y, length, rows] of [[-330, 10, 60, 7], [-290, -28, 44, 4], [-224, -34, 56, 4], [-135, 34, 68, 5], [-40, -34, 46, 4], [48, 34, 52, 4], [134, -34, 68, 5], [308, 14, 64, 7], [360, -26, 40, 4]]) {
+      // Low on the fore block (its hull code is above); on the upper deck plates between the bays' groups, clear of the
+      // guns abeam (at 135); along the lower plates; and either side of the aft block's band.
+      for (const [z, y, length, rows] of [[-326, -24, 60, 5], [-274, -32, 36, 3], [-226, -34, 48, 4], [-228, 36, 40, 4], [228, 36, 40, 4], [-44, 34, 40, 4], [-46, -34, 40, 4], [44, 34, 40, 3], [46, -34, 44, 4], [226, -34, 48, 3], [312, 22, 60, 5], [350, -24, 40, 4]]) {
         flat(side * 80, y, z, side, 0, length, rows);
       }
     }
@@ -265,8 +267,8 @@ const WINDOWS = Object.freeze({
   bastion(plan, flat) {
     const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;
     for (const side of [1, -1]) flat(side * bx, by + bh - 15, bz, side, 0, 2 * bd - 10, 5, true);
-    for (const end of [1, -1]) flat(0, by + bh - 15, bz + end * bd, 0, end, 2 * bx - 10, 4, true);
-    for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 12, b.center[2], b.open[0], 0, 2 * b.half[2], 3, true);
+    for (const end of [1, -1]) flat(0, by + bh - 31, bz + end * bd, 0, end, 2 * bx - 10, 4, true); // under its fore face's band
+    for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 10, b.center[2], b.open[0], 0, 2 * b.half[2], 2, true); // under the sponson's roof
     const [upper, lower] = plan.terraces;
     for (const side of [1, -1]) {
       for (const [z, length, rows] of [[-212, 56, 5], [-112, 34, 3], [152, 62, 5]]) flat(side * upper.half, upper.top - 21, z, side, 0, length, rows);
@@ -293,31 +295,35 @@ function layWindows(plan, ship) {
   const look = LOOKS[plan.design], batch = stripBatch(look.pitch);
   const color = new THREE.Color(plan.colors.hull);
   const mounts = plan.mounts.map((m) => new THREE.Vector3(...m.pos));
-  const proud = 2 * LAYER, open = clearOfSolids(ship.hull.solids, proud * 0.5), clear = (p) => open(p) && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
-  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3();
+  const proud = 2 * LAYER, open = clearOfSolids(ship.hull.solids, proud * 0.5), outside = clearOfSolids(ship.hull.solids, 0);
+  const clear = (p) => open(p) && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), behind = new THREE.Vector3();
   let row = 0;
   /**
    * One row along `point(s, out)` (the row's middle line, 0 to `length`), sampled every `step`, facing `normal(s)`, its
-   * height along `up(s)`: each clear run of it a strip per `piece` units, the alarm under it where \`alarm\`.
+   * height along `up(s)`: each clear run of it, trimmed to whole windows, a strip per `piece` windows, the alarm under it
+   * where `alarm`.
    */
   function lay(length, step, piece, point, normal, up, alarm) {
     const number = (row++ % 97) + (alarm ? 100 : 0);
     let start = null;
     const flush = (end) => {
-      if (start === null || end - start < 2 * look.pitch) { start = null; return; }
-      const pieces = Math.max(1, Math.ceil((end - start) / piece - 1e-6)), size = (end - start) / pieces;
-      for (let k = 0; k < pieces; k++) {
-        const s0 = start + k * size, s1 = s0 + size;
+      if (start === null) return;
+      const first = Math.ceil(start / look.pitch - 1e-6), last = Math.floor(end / look.pitch + 1e-6); // whole windows
+      start = null;
+      if (last - first < 2) return;
+      for (let k = first; k < last; k += piece) {
+        const s0 = k * look.pitch, s1 = Math.min(last, k + piece) * look.pitch;
         point(s0, a);
         point(s1, b);
         batch.add(a, b, normal((s0 + s1) / 2), up((s0 + s1) / 2), s0, number, shutterDelay(plan.design, ship.hull, a.y, a.z, row), shutterDelay(plan.design, ship.hull, b.y, b.z, row), color);
       }
-      start = null;
     };
+    /** Whether a window can stand at `s`: nothing over it, and hull behind it. */
     const ok = (s) => {
       point(s, p);
-      const u = up(s);
-      return [-STRIP / 2, STRIP / 2].every((k) => clear(t.copy(p).addScaledVector(u, k)));
+      const u = up(s), n = normal(s);
+      return [-STRIP / 2, STRIP / 2].every((k) => clear(t.copy(p).addScaledVector(u, k)) && !outside(behind.copy(t).addScaledVector(n, -proud - 0.2)));
     };
     let last = 0;
     for (let s = 0; s <= length + 1e-9; s += step) {
@@ -329,13 +335,13 @@ function layWindows(plan, ship) {
     flush(last);
   }
 
-  /** How far the \`j\`th of \`rows\` rows of a group stands over its middle, and how long it is: ragged, so no group is a slab. */
+  /** How far the `j`th of `rows` rows of a group stands over its middle, and how long it is: ragged, so no group is a slab. */
   const shape = (j, rows, length) => [(j - (rows - 1) / 2) * look.rows, length * (0.65 + 0.35 * scatter(row * 3 + j))];
   const flat = (x, y, z, nx, nz, length, rows, alarm = false) => {
     const n = new THREE.Vector3(nx, 0, nz), across = new THREE.Vector3().crossVectors(UP, n); // so across × up = the face's normal
     for (let j = 0; j < rows; j++) {
       const [over, long] = shape(j, rows, length);
-      lay(long, 0.8, 1e9, (s, out) => out.set(x, y + over, z).addScaledVector(across, s - long / 2).addScaledVector(n, proud), () => n, () => UP, alarm && j === 0);
+      lay(long, 0.8, Infinity, (s, out) => out.set(x, y + over, z).addScaledVector(across, s - long / 2).addScaledVector(n, proud), () => n, () => UP, alarm && j === 0);
     }
   };
   const radial = (angle, out) => out.set(Math.cos(angle), Math.sin(angle), 0);
@@ -344,7 +350,7 @@ function layWindows(plan, ship) {
     const normal = new THREE.Vector3(0, 0, facing);
     for (let j = 0; j < rows; j++) {
       const [over, long] = shape(j, rows, length), r = radius + over, at = (s) => angle - (facing * (s - long / 2)) / r;
-      lay(long, 1.2, 8, (s, out) => radial(at(s), out).multiplyScalar(r).setZ(z + facing * proud), () => normal, (s) => radial(at(s), upV), false);
+      lay(long, 1.2, 4, (s, out) => radial(at(s), out).multiplyScalar(r).setZ(z + facing * proud), () => normal, (s) => radial(at(s), upV), false);
     }
   };
   WINDOWS[plan.design](plan, flat, arc);
