@@ -1,0 +1,215 @@
+// How long a boss lasts (not a test file itself): the survey's scripted pilot and loadouts (the boss presence design,
+// §1), a boss fought from the first shot to the last in open space. Read by tests/bosstime.test.js and
+// tests/tools/bossfights.mjs.
+import { Vector3 } from 'three';
+
+/** The gap the pilot closes to, off the hull it shoots (less for a gun that reaches less, see STAND)… */
+const HOLD = 380;
+const STAND = 0.8;    // …this share of its gun's range…
+const NEAR = 80;      // …and the gap at which it breaks away, round to a new side…
+const CLEAR = 260;    // …until it is this far off again, or for…
+const SLOW_TURN = 0.5; // a boss that turns slower than this (radians a second) never brings a turned-away guard round itself
+const FACING = 0.1;   // a guard is turned away with the line to it further off the guard's outward way than this (the cosine): it is flown round to…
+const FACED = 0.6;    // …until it is this near it
+const ROUND = 140;    // …flying round the hull this far off it
+const BREAK = 2.5;    // …this long; it then stays on its mark at least…
+const PRESS = 4;      // …this long, however near
+const STALE = 3;      // firing this long with nothing off its mark (a ringfort's rings in the way, or the hull a guard is behind), it breaks round too
+const AHEAD = 420;    // the boss starts this far off its nose
+const NOSE = 3 * (Math.PI / 180); // it fires its gun with its nose this near its lead…
+const BODY = 0.7;     // …or inside this share of its mark's radius
+const MISSILES = 700; // it holds a secondary's trigger inside this
+const HOLD_MOST = 4;  // it lets a secondary go after holding it this long, ready or not
+const DEEP = 1e7;     // its hull, so it never falls
+const FLAT_OUT = 5;   // every track's and item's level, fully upgraded
+
+const item = (id, level) => ({ id, level });
+const armed = (primary, secondaries, level) => ({
+  primary: item(primary, level), secondarySlots: secondaries.length, secondaries: secondaries.map((id) => item(id, level)),
+  shield: item('standard', level), moduleSlots: 1, modules: [item('overdrive', level)],
+});
+const RACK = ['penetrator', 'seeker', 'swarm'], LANCED = ['penetrator', 'lance', 'seeker'];
+const full = (primary, secondaries, side = null) => ({ level: FLAT_OUT, side, loadout: armed(primary, secondaries, FLAT_OUT) });
+
+/** The eight fully upgraded loadouts a boss is held to: 30 to 60 s against each (see tests/bosstime.test.js). */
+export const LOADOUTS = Object.freeze({
+  pulse: full('pulse', RACK),
+  rail: full('rail', RACK),
+  needle: full('needlegun', RACK),
+  scatter: full('scatter', RACK),
+  beam: full('beamcarbine', RACK, 'compact'),
+  acid: full('acidsprayer', RACK, 'bloom'),
+  'rail+lance': full('rail', LANCED),
+  'driver+lance': full('massdriver', LANCED, 'hegemony'),
+});
+/** Two lighter ships: half upgraded, and stock, the ship you start with. */
+export const LIGHTER = Object.freeze({
+  half: { level: 3, side: null, loadout: armed('rail', ['penetrator', 'seeker'], 3) },
+  stock: { level: 1, side: null, loadout: {} },
+});
+
+/** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM): where it is measured, and at 12. */
+export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, ringfort: 4, maelstrom: 8, ovarch: 8, prism: 8, ironmaw: 8 });
+
+/** The poorest of `times` over the best. */
+export const spreadOf = (times) => Math.max(...times) / Math.min(...times);
+
+const _aim = new Vector3(), _to = new Vector3(), _rel = new Vector3(), _fwd = new Vector3(), _best = new Vector3();
+
+/**
+ * The fights over one checkout's `src`, whose modules `m` holds (the tool compares two). `fight(role, name, options)`
+ * flies one and `quickest` the better of the two ways: straight at the hull, and its guards first.
+ */
+export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning }) {
+  const { TUNING_DEFAULTS } = tuning;
+
+  /** The Wayfarer at `level` on every track, flying for `side`. */
+  const shipAt = (level, side) => {
+    const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
+    return progress.shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 3, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
+  };
+
+  /** Where on `ship` to aim (into `out`): its middle, or the middle of its nearest solid to `from` where its middle is hollow (a maelstrom's). */
+  function markOn(ship, from, out) {
+    out.copy(ship.flight.position);
+    if (!ship.hull || B.hullGap(ship, out) <= 0) return out;
+    let near = Infinity;
+    for (const s of ship.hull.solids) {
+      const d = B.hullPoint(ship, s.center, _to).distanceTo(from);
+      if (d < near) { near = d; _best.copy(_to); }
+    }
+    return out.copy(_best);
+  }
+
+  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, else its hull. */
+  function targetOf(sim, boss, guards) {
+    const from = sim.player.flight.position;
+    let best = null, near = Infinity;
+    for (const p of boss.parts) {
+      if (!p.alive || p.hidden || !(boss.split ? boss.split.shards.includes(p) : guards && ai.ROLE_STATS[p.role].guard)) continue;
+      const d = p.flight.position.distanceTo(from);
+      if (d < near) { near = d; best = p; }
+    }
+    if (best) return best;
+    if (guards) for (const p of boss.parts) if (p.alive && p.role === 'plate') return p; // an ovarch's glands lie under its plates
+    return boss;
+  }
+
+  /** The secondary to hold or let go this step: each in turn, held till it is ready, then released. */
+  function secondary(sim, mind, onIt, range, dt) {
+    const list = sim.player.secondaries, s = list[mind.slot];
+    if (mind.held) {
+      mind.heldFor += dt;
+      const ready = s.use === 'lock' ? s.phase === 'locked' : s.use === 'paint' ? s.painted.length >= s.stats.targets || mind.heldFor > 1.8
+        : s.chargeT >= s.stats.chargeTime + (s.stats.overchargeTime ?? 0) - 1e-9 && onIt;
+      if (!ready && mind.heldFor < HOLD_MOST) return { select: mind.slot, secondary: true };
+      mind.held = false;
+      return { select: mind.slot, secondary: false };
+    }
+    if (range > MISSILES) return { select: mind.slot, secondary: false };
+    const next = list.findIndex((x) => x.charges > 0); // in the rack's order: the penetrator first, whenever it has one
+    if (next < 0) return { select: mind.slot, secondary: false };
+    if (next !== mind.slot) { mind.slot = next; return { select: next, secondary: false }; }
+    mind.held = true;
+    mind.heldFor = 0;
+    return { select: mind.slot, secondary: true };
+  }
+
+  /** The hull and shield left on `boss` and its parts. */
+  const standing = (boss) => boss.parts.reduce((n, p) => n + (p.alive ? p.dmg.hull + p.dmg.shield : 0), boss.dmg.hull + boss.dmg.shield);
+
+  /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
+  const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
+    && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING);
+
+  /** The way to a spot ROUND out from `part` along its outward way, kept off the hull by `gap` (into `out`). */
+  function comeRound(boss, part, f, gap, out) {
+    out.copy(part.flight.position).addScaledVector(part.mount.up, ROUND).sub(f.position).normalize();
+    _to.copy(f.position).sub(boss.flight.position).normalize();
+    const inward = Math.min(0, out.dot(_to));
+    out.addScaledVector(_to, gap < ROUND ? 0.3 - inward : 0).normalize();
+    return out;
+  }
+
+  /** The way round to a new side of what lies along `aim` (which it takes for its own): off to `side` and a little back. */
+  function round(f, aim, side) {
+    flight.upOf(f.quaternion, _to).cross(aim).multiplyScalar(side).normalize();
+    return aim.multiplyScalar(-0.5).add(_to).normalize();
+  }
+
+  /**
+   * Seconds from the first shot to `role`'s fall, flown with loadout `name` at `sector`: `{ time, taken, guarded }`, with
+   * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull. `watch(sim, boss, t)` each step.
+   */
+  function fight(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, watch = null }) {
+    const { level, side, loadout } = LOADOUTS[name] ?? LIGHTER[name];
+    const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
+    sim.difficulty = run.difficulty(sector);
+    sim.invincible = false;
+    const boss = sim.spawnBoss(new Vector3(0, 0, -AHEAD).applyQuaternion(sim.player.flight.quaternion).add(sim.player.flight.position), role);
+    boss.arrival = 0;
+    for (const p of boss.parts) p.arrival = 0;
+    const me = sim.player, d = me.dmg, f = me.flight;
+    d.hull = d.hullMax = DEEP;
+    const shot = guns.primaryShot(me.primary, TUNING_DEFAULTS, null, sim.ship), reach = shot.speed * shot.life;
+    const hold = Math.min(HOLD, STAND * reach), near = Math.min(NEAR, 0.6 * hold), clear = Math.min(CLEAR, 0.9 * hold);
+    const guarded = boss.parts.some((p) => ai.ROLE_STATS[p.role].guard);
+    const mind = { slot: 0, held: false, heldFor: 0, away: 0, press: 0, stale: 0, left: Infinity, on: null, side: 1, come: false };
+    let first = -1, taken = 0;
+    for (let i = 0; ; i++) {
+      const t = i * dt;
+      if (first >= 0 && t - first >= limit) return { time: Infinity, taken, guarded };
+      if (first < 0 && t > 30) return { time: Infinity, taken, guarded };
+      const target = targetOf(sim, boss, guards), body = target.mount && !target.mount.free ? boss : target;
+      markOn(target, f.position, _aim);
+      const range = _aim.distanceTo(f.position), gap = B.shipGap(body, f.position, 1);
+      _rel.copy(target.flight.velocity).sub(f.velocity);
+      _aim.copy(ai.leadTarget(f.position, _aim, _rel, shot.speed, _to) ?? _aim).sub(f.position).normalize();
+      flight.forwardOf(f.quaternion, _fwd);
+      const onIt = _fwd.angleTo(_aim) < Math.max(NOSE, Math.atan((BODY * target.radius) / Math.max(1, range))), left = target === boss ? standing(boss) : target.dmg.hull + target.dmg.shield;
+      mind.stale = left < mind.left || target !== mind.on || (boss.dmg.staying?.seal ?? 0) > 0 ? 0 : mind.stale + (onIt && !mind.come ? dt : 0);
+      mind.left = left;
+      mind.on = target;
+      mind.press -= dt;
+      if (mind.away > 0) {
+        mind.away = gap > clear && mind.stale === 0 ? 0 : mind.away - dt;
+        if (mind.away <= 0) { mind.press = PRESS; mind.stale = 0; }
+      } else if ((gap < near && mind.press <= 0) || mind.stale > STALE) {
+        mind.away = BREAK;
+        mind.side = -mind.side;
+      }
+      const away = mind.away > 0, fire = !away && onIt && range < reach + (target === boss ? target.radius : 0);
+      const second = away && !mind.held ? { select: mind.slot, secondary: false } : secondary(sim, mind, onIt, range, dt);
+      const come = !away && turnedAway(boss, target, f, mind.come);
+      mind.come = come;
+      if (come) comeRound(boss, target, f, gap, _aim);
+      if (first < 0 && fire && !come) first = t;
+      const before = d.hull + d.shield;
+      sim.step(dt, {
+        aimDir: away ? round(f, _aim, mind.side) : _aim, aimUp: flight.upOf(f.quaternion, _to), throttle: away || come || gap > hold ? 1 : -1, boost: come,
+        fire: fire && !come, modules: [first >= 0], ...second,
+      });
+      taken += Math.max(0, before - d.hull - d.shield);
+      sim.drainEvents();
+      watch?.(sim, boss, t);
+      if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded };
+    }
+  }
+
+  /** The quicker of the two ways (see fight), the second flown no longer than the first took: `{ time, way, taken }`. */
+  function quickest(role, name, options) {
+    const straight = fight(role, name, { ...options, guards: false });
+    if (!straight.guarded) return { ...straight, way: 'hull' };
+    const first = fight(role, name, { ...options, guards: true, limit: Math.min(options.limit ?? 240, straight.time) });
+    return first.time < straight.time ? { ...first, way: 'guards' } : { ...straight, way: 'hull' };
+  }
+
+  return { fight, quickest };
+}
+
+/** The modules bossFights reads, by the path of each in `src`, and `load(path)` to import one. */
+export async function loadFights(load) {
+  const paths = { world: 'sim/world.js', boss: 'sim/boss.js', ai: 'sim/ai.js', run: 'sim/run.js', loadout: 'sim/loadout.js', progress: 'sim/progress.js', guns: 'sim/guns.js', flight: 'sim/flight.js', tuning: 'sim/tuning.js' };
+  const mods = await Promise.all(Object.entries(paths).map(async ([k, p]) => [k, await load(p)]));
+  return bossFights(Object.fromEntries(mods));
+}

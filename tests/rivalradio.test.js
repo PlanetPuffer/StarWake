@@ -509,3 +509,60 @@ test("a returning rival with nothing left unsaid between you hails in their own 
   assert.match(texts[0], /not flying today/);
   assert.ok(texts[1] && texts[2], JSON.stringify(texts));
 });
+
+test('"Only you turned up" is the ace\'s only when nobody flies beside you', () => {
+  const said = (mates) => {
+    const out = new Set();
+    for (let seed = 1; seed <= 60; seed++) {
+      const sim = createSim(sectorOptions({ ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 8, twist: 'bounty', planet: false, mix: { kind: 'squadron', role: 'attack', wing: mates.length } }));
+      sim.invincible = true;
+      for (let i = 0; i < 80 && !sim.enemies.some((e) => e.ace); i++) {
+        sim.killAllEnemies();
+        for (const c of theirs(run(sim, 1, () => controls(sim)))) if (c.what === 'aceArrive') out.add(c.text);
+      }
+      for (const c of theirs(run(sim, 3, () => controls(sim)))) if (c.what === 'aceArrive') out.add(c.text);
+      if (out.has('Both your navies want me dead. Only you turned up.')) break;
+    }
+    return [...out].join('\n');
+  };
+  const beside = said(matesOf(2));
+  assert.match(beside, /\S/, 'the set-up: the ace still has something to say');
+  assert.doesNotMatch(beside, /Only you turned up/);
+  assert.match(said([]), /Only you turned up/);
+});
+
+test('a mate of theirs is answered for to you only when you or your wing shot them down', () => {
+  const answered = (owner, source, side) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = sector({ seed });
+      for (const w of sim.wing) w.stun = 1e3;
+      const a = bring(sim, CAST[0]), b = bring(sim, CAST[1], -1100);
+      sim.pilotLog[CAST[1].id] = { ...sim.pilotLog[CAST[1].id], flight: [CAST[0].id, CAST[1].id] };
+      hold(sim, 4);
+      shoot(sim, a, 1e6, owner, source ?? sim.player.id, side);
+      n += theirs(hold(sim, 10)).filter((c) => c.what === 'mateLost').length;
+      assert.ok(b.alive);
+    }
+    return n;
+  };
+  assert.ok(answered('player') > 0, 'yours');
+  assert.equal(answered('enemy', 99999, 'bloom'), 0, "the Bloom's");
+});
+
+test('the echo in the running sim: what the taken mate really said comes back, and another answers', () => {
+  const sim = sector({ mates: matesOf(2), quiet: 6 });
+  const spoke = sim.early.find((e) => e.type === 'callout');
+  const w = sim.wing.find((x) => x.mate.id === spoke.id), other = sim.wing.find((x) => x !== w);
+  other.stun = 1e3;
+  const rider = sim.spawnEnemy('rider', w.flight.position.clone().add(new Vector3(0, 0, -20)));
+  const events = [];
+  for (let t = 0; t < 45; t++) {
+    for (const e of sim.enemies) if (e !== rider) e.alive = false;
+    w.stun = 1e3;
+    events.push(...run(sim, 1, () => controls(sim)));
+  }
+  const last = [spoke, ...callouts(events)].filter((c) => c.id === w.mate.id && c.what !== 'echo').at(-1);
+  assert.deepEqual(callouts(events).filter((c) => c.what === 'echo').map((c) => [c.id, c.text]), [[w.mate.id, broken(last.text)]]);
+  assert.equal(callouts(events).find((c) => c.what === 'echoed')?.id, other.mate.id);
+});

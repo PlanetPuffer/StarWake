@@ -9,7 +9,8 @@ import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
 import { CONVOY_FROM } from '../gen/convoys.js';
-import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
+import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, SIDE_FLARES, WARD_FACTOR } from './ai.js';
+import { BOSS_PHASES } from './boss.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
@@ -19,6 +20,7 @@ import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, ac
 import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
+import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITALS, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
 import { DOOR_HOLD } from './capitaldoors.js';
@@ -222,8 +224,8 @@ const ENTRIES = {
     tip: 'Explosives make short work of it.',
   },
   carrier: {
-    name: 'Carrier', description: 'A command ship that circles you while its parts fight: turrets on its hull, and two hangar bays launching fighters.',
-    tip: 'Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull.',
+    name: 'Carrier', description: 'A command ship that parades past you on long straight runs, surging along each and slowing to swing wide onto the next. Its turrets fire, its two hangar bays launch fighters on the straight, and flak guns on its hull burst shells where you are heading, each in a ring drawn before it lands. Come near its flanks and it throws flares at you, which meet your missiles too. With both bays down it makes a last stand: it opens the range and scrambles its reserve from hatches in its belly, an elite among them.',
+    tip: `Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull. When a red ring appears ahead, turn off it at once: fly on, or sit still, and the shell bursts on you. Its flares burn ${SIDE_FLARES.life} seconds and only chase you within ${SIDE_FLARES.leash} of its hull: stay outside, shoot them down or boost clear.`,
   },
   dreadnought: {
     name: 'Dreadnought', description: 'A command ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',
@@ -488,10 +490,18 @@ function partsOf(id) {
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
+/** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
+function stayingOf(id) {
+  const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
+  const at = phases.filter((p) => !p.shatters).map((p) => `${p.at * 100}%`).join(' and again at ');
+  return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
+    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`;
+}
+
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
  * for none) and base hull, shield and points (a boss's: its whole pay where it is first found); its weaknesses layer by
- * layer (the matchup table's); where it is found and from which sector; for a host (a boss, a machine with parts), its
+ * layer (the matchup table's); what makes a boss's hull last (null on the rest); where it is found and from which sector; for a host (a boss, a machine with parts), its
  * parts; and for a kit role, its elites (see eliteOf).
  */
 export function encounterFacts(id) {
@@ -503,7 +513,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

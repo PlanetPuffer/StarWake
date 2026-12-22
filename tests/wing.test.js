@@ -778,6 +778,7 @@ test('a boss the wing finishes still clears the sector in full; only its own poi
   const sim = atBoss(3, 'carrier');
   const boss = sim.boss;
   assert.equal(boss?.role, 'carrier');
+  boss.dmg.hull = 1; // its last point: no blow takes a boss past its phase marks (see staying.js)
   sim.ordnance.spawn({ kind: 'mine', pos: boss.flight.position.clone(), vel: new Vector3(), damage: 1e7, blast: 400, fuse: 400, arm: 0, life: 5, owner: 'wing' });
   const ev = run(sim, 0.2, () => controls(sim));
   assert.equal(boss.alive, false);

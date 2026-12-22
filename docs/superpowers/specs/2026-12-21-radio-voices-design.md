@@ -374,6 +374,12 @@ extra lines (PR 7) are the next radio build.
   and "a long way from home" a sector that is neither navy's.
 - A rival with nothing left unsaid between you hails in their own voice.
 - A hail and last words cut in on the squad's small talk; a hail's words hold the card 2.5 s at least.
+- On the centre's card a hail yields to every turning point of the fight (a boss inbound, LAST STAND, a sector clear): it
+  is cut to the log rather than holding one back or pushing one out.
+- "Only you turned up" needs nobody flying beside you; "a flight mate lost" needs the downing to be yours or your wing's,
+  as every one of its lines answers you for it.
+- The echo needs the taken mate to have said something in the run; one who never spoke sends nothing back (13 of 18
+  takings echoed in scripted sectors, the other 5 had never spoken).
 
 **Adding lines**: a line goes in its call's list in `rivals.js` or `lines.js` (an exchange in `EXCHANGES`); the tests hold
 each to its facts, its length and no "he" or "she".

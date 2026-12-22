@@ -12,7 +12,7 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -24,6 +24,7 @@ import { ITEMS, PRIMARY_IDS, abilitiesOf, statsFor } from '../src/sim/arsenal.js
 import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
 import { LINE_END } from '../src/sim/campaign.js';
+import { SEAL_TIME } from '../src/sim/staying.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { WAKE_CAP } from '../src/sim/wake.js';
 
@@ -131,6 +132,25 @@ test("the rider costs your gun, not your hull: a share of it lost while one ride
   assert.ok(Math.abs(c.dps - MAXED.dps * (1 - waves.gunLoss)) < 1e-9, 'your damage less what the riders take');
   const boss = cost(12, MAXED, { waves, boss: 1000 });
   assert.ok(Math.abs(boss.bossTime - boss.bossWork / MAXED.dps) < 1e-9, 'on the boss your gun is whole: no rider comes with it');
+});
+
+// A boss's time (the boss presence design, §3 and §5): the model knows its hull hardens and seals; a capital raid's
+// parts, given as plain work, do neither.
+test("the model's boss hardens and seals, and a capital raid's parts do not", (t) => {
+  for (const { s, boss, stock, maxed } of model) {
+    t.diagnostic(`sector ${s}: a boss lasts ${stock.bossTime.toFixed(0)} s to a stock pulse, ${maxed.bossTime.toFixed(0)} s to a maxed one`);
+    const { hull } = difficulty(s);
+    assert.ok(maxed.bossTime > maxed.bossWork / MAXED.dps + SEAL_TIME, `sector ${s}`);
+    for (const b of boss.pool) {
+      const cap = b.share / ((b.knee + b.free) * b.mul) + b.seals * SEAL_TIME; // however much fire: its hull no faster than this
+      assert.ok(bossSeconds(b, hull, 1e9) > cap && bossSeconds(b, hull, 1e9) < cap * 1.01, `${b.role}: its hull's own pace`);
+      assert.ok(bossSeconds(b, hull, MAXED.dps) < bossSeconds(b, hull, STOCK.dps));
+      const soft = bossSeconds({ ...b, free: Infinity, seals: 0 }, 1, 100); // all of it landing in full
+      assert.ok(Math.abs(soft - b.work / 100) < 1e-6, `${b.role}: the work it is`);
+    }
+  }
+  const raid = raidCost(12, MAXED, 'hegemony');
+  assert.ok(Math.abs(raid.bossTime - raid.bossWork / MAXED.dps) < 1e-9);
 });
 
 // Wrecks waking (the creature expansion, §1; see curvekit.js claimsOf): where the Bloom is, the first WAKE_CAP ships of

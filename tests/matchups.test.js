@@ -279,9 +279,9 @@ test("a kinetic bolt on a leviathan's segment hurts the head as a creature", () 
   const coils = boss.parts.filter((p) => p.role === 'coil');
   const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
   const before = boss.dmg.hull + boss.dmg.shield;
-  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 100, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
-  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
-  close(before - boss.dmg.hull - boss.dmg.shield, 100 * 0.5 * BOSS_ARMOR * 1.5, 1e-6);
+  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 60, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
+  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); } // light enough to land in full (see staying.js)
+  close(before - boss.dmg.hull - boss.dmg.shield, 60 * 0.5 * BOSS_ARMOR * 1.5, 1e-6);
 });
 
 test('a structure takes its class entry from a missile, a bolt and a blast', () => {

@@ -218,7 +218,10 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       hail(speaker(ship, { id: p.id, callsign: p.callsign, habit: p.habit, traits: p.traits, side: p.side, tier: p.tier, background: backgroundOf(p.seed, p.side) }, 'rival', p.rival));
     } else if (ev.type === 'aceArrive') {
       const s = speaker(ship, { id: `ace ${ev.name}`, callsign: ev.name, habit: ACE_FLYING.habit, traits: ACE_FLYING.traits, side: 'rogue' }, 'ace');
-      due('aceArrive', () => !here(s) || Boolean(open(s, 'aceArrive', new Set(), [{ facts: new Set(), names: {} }], {}, {}, false)));
+      due('aceArrive', () => {
+        const facts = new Set(sim.wing.some((w) => w.alive) ? [] : ['alone']); // who flies beside you as it is said
+        return !here(s) || Boolean(open(s, 'aceArrive', facts, [{ facts: new Set(), names: {} }], {}, {}, false));
+      });
     } else {
       const s = speaker(ship, { id: 'reaver', callsign: 'REAVER', traits: { nerve: 0.5, aggression: 0.5 }, side: 'rogue' }, 'reaver');
       due('reaverArrive', () => !here(s) || Boolean(say(s, 'reaverArrive')));
@@ -230,9 +233,10 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     const falls = (past.foes?.[s.pilot.id]?.falls ?? 0) + 1;
     const facts = new Set([s.yours && 'shot', ev.how === 'burned' && 'burned', falls >= 3 && 'thirdFall'].filter(Boolean));
     due('lastWords', () => Boolean(say(s, 'lastWords', facts, { counts: { falls: inWords(falls) } })));
+    if (!s.yours) return; // a mate of theirs answers for it to you only when it was you or your wing
     for (const other of speakers.values()) {
       if (other === s || other.kind !== 'rival' || !here(other) || !sim.pilotLog[other.pilot.id]?.flight?.includes(s.pilot.id)) continue;
-      due('mateLost', () => !here(other) || Boolean(say(other, 'mateLost', new Set(s.yours ? ['shot'] : []), { who: s.pilot.callsign })));
+      due('mateLost', () => !here(other) || Boolean(say(other, 'mateLost', new Set(), { who: s.pilot.callsign })));
     }
   }
 

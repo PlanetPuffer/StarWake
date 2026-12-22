@@ -163,7 +163,8 @@ test('bolts at the edge between two plates, at its points, and at its back land 
     const a = from ?? new Vector3(0, tip, -300), b = to ?? new Vector3(0, tip, 0);
     const hull = boss.dmg.hull, mirror = plates.map((p) => p.dmg.hull);
     shot(sim, boss, hold, a, b);
-    assert.equal(hull - boss.dmg.hull, 10, `${what}: the body took the bolt`);
+    const took = hull - boss.dmg.hull;
+    assert.ok(took > 9.5 && took <= 10, `${what}: the body took the bolt (${took.toFixed(2)}: it hardens from the first)`);
     assert.deepEqual(plates.map((p) => p.dmg.hull), mirror, `${what}: no mirror touched`);
     assert.equal(backs(sim), 0, `${what}: nothing came back`);
   }

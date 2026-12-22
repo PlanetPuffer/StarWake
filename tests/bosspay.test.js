@@ -134,6 +134,7 @@ function killBoss(role, s) {
     assert.ok(boss.split, `${role}: it never shattered`);
     for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss.split.shards.find((x) => x.alive));
   }
+  boss.dmg.hull = Math.min(boss.dmg.hull, 1); // its last point: no blow takes a boss past its phase marks (see staying.js)
   for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss);
   assert.equal(boss.alive, false, `${role}: the boss survived`);
   const kills = ofType(events, 'kill').filter((k) => k.role !== 'dart');

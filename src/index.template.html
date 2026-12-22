@@ -293,7 +293,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .boss-tags { display: flex; gap: 10px; }
 .boss-note { color: var(--hull); }
 .boss-track { position: relative; height: 10px; background: rgba(255, 85, 71, 0.12); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
-.boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--danger); transform-origin: left; transition: transform 0.15s linear; }
+.boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--danger); transform-origin: left; transition: transform 0.15s linear, background 0.3s; }
+.boss.sealed .boss-hull { background: var(--hud); } /* nothing gets through: it stops reading as damage to do */
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }
 .battle { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: min(720px, 70vw); display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }

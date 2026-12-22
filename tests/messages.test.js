@@ -55,6 +55,7 @@ const HOMES = [
   ...['dreadnought', 'prism', 'shard'].map((role) => [{ type: 'beamCharge', role }, ['centre']]),
   [{ type: 'railCharge' }, ['centre']],
   [{ type: 'leviathanCharge' }, ['centre']],
+  [{ type: 'lastStand', role: 'carrier' }, ['centre']],
   [{ type: 'bossShatter', role: 'prism' }, ['centre']],
   [{ type: 'shardsFusing' }, ['centre']],
   [{ type: 'bossFuse', role: 'prism' }, ['news']],
@@ -371,6 +372,14 @@ test('what rides you and the bay you wait in are warned of while true', () => {
   assert.equal(launchWarning(simOf({ opening: { phase: 'warp' } })), '');
 });
 
+test('a carrier with no bays left says its last stand, and no phase of it says its bays are surging', () => {
+  const { head, over, under, style } = messageFor({ type: 'lastStand', role: 'carrier' }, {}).centre;
+  assert.deepEqual([over, head, under, style], ['CARRIER', 'LAST STAND', 'Reserve scrambling', 'danger']);
+  const note = (stands) => messageFor({ type: 'bossPhase', role: 'carrier', phase: 2, stands }, {}).boss.text;
+  assert.equal(note(false), 'LAUNCH BAYS SURGING');
+  assert.equal(note(true), 'ALL GUNS');
+});
+
 test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {
   const b = createBoard();
   b.show(slotMessage(5, { secondarySlots: 1 }, 'gunship'));
@@ -443,4 +452,25 @@ test('a card with a total cut short, waiting or never shown says it as news, onc
   targets.show(messageFor({ type: 'objectiveDone', bonus: 1200, deduction: 0 }, {}));
   targets.show(turnBack());
   assert.ok(newsOf(targets).includes('TARGETS DOWN · +1,200'));
+});
+
+test("a hail yields to a boss's turning points: neither a LAST STAND nor a boss inbound is hidden, held or cut by it", () => {
+  for (const ev of [{ type: 'lastStand', role: 'carrier' }, { type: 'bossWarning', role: 'carrier' }]) {
+    const hail = () => line('Direwolf', { foe: true, side: 'compact', rival: true, hail: true });
+    const head = messageFor(ev, simOf()).centre.head;
+    const upFirst = createBoard(); // the hail on the card as the boss's comes
+    say(upFirst, arrive('DIREWOLF'));
+    upFirst.show(hail());
+    say(upFirst, ev);
+    assert.deepEqual([card(upFirst), upFirst.centre.style, upFirst.centre.seconds], [head, 'danger', 2.5]);
+    assert.deepEqual(voices(upFirst), ['DIREWOLF'], 'and the hail is in the log');
+
+    const bossFirst = createBoard(); // the boss's card up as the hail comes, then another behind it
+    say(bossFirst, { type: 'sectorClear', role: 'dreadnought', bonus: 10, boss: 10, flawless: false });
+    say(bossFirst, ev);
+    say(bossFirst, arrive('DIREWOLF'));
+    bossFirst.show(hail());
+    run(bossFirst, 2.6);
+    assert.equal(card(bossFirst), head, 'what waited was not pushed out by the hail');
+  }
 });

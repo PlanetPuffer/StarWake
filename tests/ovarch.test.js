@@ -7,7 +7,8 @@ import { bossParts } from '../src/sim/bossparts.js';
 import {
   ARRIVE_TIME, CLOUD_DPS, FIN_NIP, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
 } from '../src/sim/world.js';
-import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, hullGap } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, hullGap } from '../src/sim/boss.js';
+import { SEAL_TIME } from '../src/sim/staying.js';
 import { ACID_FIRST, ACID_LOB, ACID_STREAM, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, SHOAL_RUN, SHOAL_SIZE, targetable } from '../src/sim/ai.js';
 import { CLOUD_LIFE, LOB_PUFF } from '../src/sim/cloud.js';
 import { bossPool } from '../src/sim/run.js';
@@ -165,13 +166,13 @@ test("a plate's fall bares its gland, which then takes hits as itself; the plate
   assert.equal(gland.dmg.hull, g0 - 10);
 });
 
-test('while any gland stands, covered or bare, the ovarch is armoured; each gland destroyed tears 12% off it', () => {
+test('while any gland stands, covered or bare, the ovarch is armoured; each gland destroyed tears its quarter of 12% off it', () => {
   const { sim, boss, plates, glands } = ovarchArena();
   quiet(boss);
   const from = boss.flight.position.clone().addScaledVector(nose(boss), 120);
   let before = boss.dmg.hull;
-  shootAt(sim, from, boss.flight.position, 100);
-  assert.ok(Math.abs(before - boss.dmg.hull - 100 * BOSS_ARMOR) < 1e-6, `armoured from the start: took ${before - boss.dmg.hull}`);
+  shootAt(sim, from, boss.flight.position, 30); // light enough to land in full (see staying.js)
+  assert.ok(Math.abs(before - boss.dmg.hull - 30 * BOSS_ARMOR) < 1e-6, `armoured from the start: took ${before - boss.dmg.hull}`);
   for (const p of plates) p.alive = false;
   for (const g of glands) g.hidden = false;
   for (const [k, g] of glands.entries()) {
@@ -179,12 +180,12 @@ test('while any gland stands, covered or bare, the ovarch is armoured; each glan
     g.dmg.hull = 1;
     shootAt(sim, above(g, 40), g.flight.position, 10);
     assert.equal(g.alive, false, `gland ${k} fell`);
-    assert.ok(Math.abs(before - boss.dmg.hull - GUARD_TEAR * boss.dmg.hullMax) < 1e-6, `gland ${k} tore ${before - boss.dmg.hull}`);
+    assert.ok(Math.abs(before - boss.dmg.hull - (GUARD_TEARS / glands.length) * boss.dmg.hullMax) < 1e-6, `gland ${k} tore ${before - boss.dmg.hull}`);
   }
   assert.equal(bossBar(sim).armored, false);
   before = boss.dmg.hull;
-  shootAt(sim, from, boss.flight.position, 100);
-  assert.ok(Math.abs(before - boss.dmg.hull - 100) < 1e-6, 'bare once they are gone');
+  shootAt(sim, from, boss.flight.position, 10);
+  assert.ok(Math.abs(before - boss.dmg.hull - 10) < 1e-6, 'bare once they are gone');
 });
 
 test('its phases are announced as its hull falls; at 30% it sheds every plate left, unscored, and every gland is bare', () => {
@@ -198,6 +199,7 @@ test('its phases are announced as its hull falls; at 30% it sheds every plate le
   assert.ok(plates.every((p) => p.alive), 'phase 2 keeps its plates');
   plates[0].alive = false; // one already broken
   glands[0].hidden = false;
+  steps(sim, SEAL_TIME); // sealed at its mark
   boss.dmg.hull = boss.dmg.hullMax * 0.3 + 1;
   const kills = sim.kills;
   events = shootAt(sim, from, boss.flight.position, 10);

@@ -52,12 +52,36 @@ test('one shader program serves every rim, whatever its colour', () => {
   assert.notDeepEqual(compiled(a).uniforms.uRim.value.toArray(), compiled(b).uniforms.uRim.value.toArray());
 });
 
+test("a braced boss's hull glows in its seams, and a skin blanches; a hull not braced looks as it did", () => {
+  for (const [role, faction, flesh] of [['carrier', 'raider', false], ['ovarch', 'creature', true]]) {
+    const mesh = buildShipMesh(planBuilt(createRng(3), role), pickPalette(createRng(3), faction, role));
+    const shaders = painted(mesh).map(compiled), brace = shaders[0].uniforms.uBrace;
+    assert.deepEqual(brace.value.toArray(), [0, 0, 0], 'as built');
+    assert.match(shaders[0].fragmentShader, flesh ? /mix\( diffuseColor/ : /uBrace \* \( BRACE_FLUSH/);
+    mesh.userData.setBrace(0.5);
+    const half = brace.value.r;
+    assert.ok(half > 0 && brace.value.r > brace.value.b, 'hot metal');
+    for (const s of shaders) assert.deepEqual(s.uniforms.uBrace.value.toArray(), brace.value.toArray(), 'the whole hull together');
+    mesh.userData.setBrace(1);
+    assert.equal(brace.value.r, 2 * half);
+    mesh.userData.setBrace(1, true);
+    assert.ok(brace.value.b > brace.value.r, 'white-hot while it is sealed');
+    const sealed = brace.value.b;
+    mesh.userData.setBrace(1, true, 2);
+    assert.equal(brace.value.b, 2 * sealed);
+    mesh.userData.setBrace(0);
+    assert.deepEqual(brace.value.toArray(), [0, 0, 0]);
+  }
+});
+
 test('your ship has no rim, and a fixed ground target a black one', () => {
   for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'wayfarer'), wornPalette(createRng(2), null)))) {
     assert.equal(compiled(m).uniforms.uRim, undefined, m.name);
   }
   for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'flak'), pickPalette(createRng(2), 'raider', 'flak'), { ground: true }))) {
-    assert.equal(compiled(m).uniforms.uRim.value.getHex(), 0, m.name);
+    const { uRim, uBrace } = compiled(m).uniforms;
+    assert.equal(uRim.value.getHex(), 0, m.name);
+    assert.equal(uBrace?.value.getHex(), 0, `${m.name}: every colour its program reads is there`);
   }
 });
 

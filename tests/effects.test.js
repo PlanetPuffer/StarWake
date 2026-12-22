@@ -78,6 +78,10 @@ test('a strong hit throws more and bigger sparks than a plain one, and a weak hi
     const strong = count((fx, p) => hit(fx, p, 'strong')), plain = count((fx, p) => hit(fx, p, null)), weak = count((fx, p) => hit(fx, p, 'weak'));
     assert.ok(strong > plain && plain > weak, `${name}: strong ${strong}, plain ${plain}, weak ${weak}`);
   }
+  const sealed = createEffects(new Group());
+  sealed.hullHit(new Vector3(), 'sealed');
+  assert.ok(sealed.liveParticles > 0 && sealed.liveParticles < count((fx, p) => fx.hullHit(p, null)), "a boss's sealed hull: fewer than a plain one…");
+  assert.equal(sealed.liveSmoke, 0, '…and no smoke: nothing gave');
 });
 
 test('one explosion stays in budget; a bigger one is bigger and smokes', () => {
@@ -384,4 +388,21 @@ test("a particle keeps its size in the scene whatever the camera's field of view
   assert.ok(Math.abs(scale(70) - 720 * 0.9) < 1e-6, 'the game camera\'s particles changed size');
   const focal = (fov) => 1 / Math.tan((fov * Math.PI) / 360);
   assert.ok(Math.abs(scale(30) / scale(70) - focal(30) / focal(70)) < 1e-9, 'a narrow camera draws particles smaller than its meshes');
+});
+
+test("a carrier's flak ring stands at its full size from the first frame till the shell is due, one closing on it from within", () => {
+  const scene = new Group(), view = createOrdnanceView(scene, createEffects(scene), 4);
+  view.flakMark(new Vector3(1, 2, 3), 22, 0.8);
+  const rings = () => named(scene, 'ring').filter((r) => r.visible);
+  const inner = [];
+  for (let i = 0; i < 7; i++) {
+    view.update(0.1, camera);
+    assert.equal(rings().length, 2);
+    const [small, big] = rings().map((r) => r.scale.x).sort((a, b) => a - b);
+    assert.equal(big, 22);
+    inner.push(small);
+  }
+  assert.ok(inner.every((v, i) => i === 0 || v > inner[i - 1]) && inner.at(-1) > 15);
+  view.update(0.11, camera);
+  assert.equal(rings().length, 0, 'gone as it bursts');
 });

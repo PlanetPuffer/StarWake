@@ -694,6 +694,24 @@ are there from the start.
 - [ ] From sector 10 its roster card shows both secondaries (seen in the shot), and you are locked or shelled by both.
 - [ ] The Encounters tab's Elite badge on the gunboat (after you have downed a kitted one) reads well with the ace's levels.
 
+## Bosses that last (boss-staying)
+
+Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened, sealing, sealed, cooled).
+
+- [ ] Fight a carrier with your own ship (Tab+9 brings one): does it feel like a boss now, and is it over in half a
+      minute to a minute? Does the hull hardening read as the boss bracing (its seams glowing hot, HARDENED), and never
+      as your gun being broken?
+- [ ] Take it to 60%: the bar stops at the mark and turns blue, SEALED counts 5 down, the hull flares white. Is it plain
+      that you should turn on its parts or get into place, and does 5 s feel right?
+- [ ] With the sound on: the knock of a hit on a sealed hull against a plain hit's crunch, and the slam and low note as
+      it seals.
+- [ ] A creature (leviathan or ovarch): its hide paling reads as the same thing. The ringfort, the maelstrom and the
+      prism in motion: their seams glow without shimmering as they turn.
+- [ ] Break a vent or a bay while it is SEALED: panels tear off and the bar drops as the seal ends.
+- [ ] Encounters, Bosses, any boss: the Hull line reads well under Weaknesses.
+- [ ] With a fully upgraded ship a boss's hull is HARDENED for most of the fight: a strong and a weak weapon still look
+      and sound like it, and with a strong one's bright sparks the glowing seams still show.
+
 ## The brake, and the debug keys on Tab (shift-brake)
 
 - [ ] Hold Shift at full throttle, and from a boost: the ship slows hard to its least speed, the two retro jets by the
@@ -709,6 +727,20 @@ are there from the start.
 - [ ] Tab as the debug layer under your hand: Tab+X, Tab+9, Tab+1 (little finger on Tab). Letting go of Tab before the
       letter fires no ability or module.
 - [ ] On Windows: both Shift keys pressed and let go one at a time leave no brake stuck on.
+
+## The carrier, whole (carrier-course)
+
+- [ ] Tab+9 brings a carrier (sector 1 is a good place). Fly beside it: does it read as a great ship going somewhere,
+      its plume long on a straight and short in the turn? At 400 off it is small on the screen: is that far enough away
+      to be stately, or too far to be grand?
+- [ ] The flak ring: does it appear in time to turn off it, and is a ring round you too thick or in the way of the
+      fight? With the sound on, the falling whistle comes with it and is not tiresome at a shell every 1.5 s.
+- [ ] Sit still and let the flak land for a minute, then dodge it for a minute. Is the difference plain?
+- [ ] Fly in along its flank: the flares come off the side you are on, chase you a little and give up. Fire a missile at it: the flares meet it.
+- [ ] Shoot both bays: LAST STAND, the hatches underneath open, an elite dart leads the reserve out, and the
+      carrier draws off. Is it a finish, or does it drag?
+- [ ] Park in front of its bow: it goes round you.
+- [ ] Encounters, Bosses, Carrier: the page and its tip fit and read well.
 
 ## Ground targets lit (lit-targets)
 
@@ -794,7 +826,10 @@ Seen by the builder as stills (`npm run shot -- rivals`) and as transcripts; not
 - [ ] A rival with a history arrives: is the card at the centre rare and short enough, and its two notes soft enough under
       the lock and missile tones? Compact and Hegemony should sound apart.
 - [ ] An exchange in the log: can you follow who is answering whom while fighting?
-- [ ] After being shot down by a rival, and after a run that went well: does the quoted line on the run-over screen fit?
+- [ ] After being shot down by a rival: does their quoted line on the run-over screen fit?
+- [ ] After a run no rival ended, the screen quotes a squadmate who came home: their last remark about something done (a
+      sector cleared, a boss or rival down, a count). Keep it, or quote only the rival? (Left for your play, 2026-12-22.)
+- [ ] A carrier's LAST STAND or a boss inbound takes the centre from a hail at once (the hail goes to the log): right?
 - [ ] Lose a mate to the Bloom for good: does the echo read as theirs, and as wrong?
 - [ ] A dozen runs: how often did a rival say anything at all, and did any line wear thin?
 

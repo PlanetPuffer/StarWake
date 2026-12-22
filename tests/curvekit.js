@@ -20,6 +20,8 @@ import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
+import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
@@ -1118,17 +1120,34 @@ export function raidCost(s, player, holder) {
   return { ...c, attrition: c.attrition + c.bossTime * felt, turretFire: fire };
 }
 
-/** The boss's soak in sector `s` at hull multiplier 1: host and parts, averaged over its pool and `looks` looks each. */
+/**
+ * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool and `looks` looks each: `work`, host and
+ * parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
+ * harden, and what a prism's shards have), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and
+ * free share, and the `seals` its hull stops at.
+ */
 export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
-  const pool = bossPool(s);
-  let total = 0;
-  for (const role of pool) {
-    for (let look = 1; look <= looks; look++) {
-      const plan = planShip(createRng(look), role);
-      total += soak(role, 1, kind) + bossParts(plan, look).reduce((n, p) => n + soak(p.role, 1, kind), 0);
-    }
-  }
-  return total / (pool.length * looks);
+  const pool = bossPool(s).map((role) => {
+    const { class: cls, hull, knee, free = FREE } = ROLE_STATS[role], phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
+    const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
+    let parts = 0;
+    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role), look).reduce((n, p) => n + soak(p.role, 1, kind), 0) / looks;
+    const whole = soak(role, 1, kind), hard = ((1 - broken) * hull) / mul;
+    return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
+  });
+  return { work: pool.reduce((n, b) => n + b.work, 0) / pool.length, pool };
+}
+
+/**
+ * Seconds boss `b` (one of bossSoak's `pool`) lasts at hull multiplier `tough` under `dps`: its soft work at the whole
+ * of it, its hull at what steady fire takes off a hardened one (see staying.js: the free share, and past it `knee` over
+ * `knee` and the excess), and its seals. Like the rest of the model it leaves out the armour its guards give and the
+ * tears they leave, and every weapon but the gun.
+ */
+export function bossSeconds(b, tough, dps) {
+  const fire = dps / (b.hull * tough), past = Math.max(0, fire - b.free); // shares of its full hull a second
+  const taken = (Math.min(fire, b.free) + (past * b.knee) / (b.knee + past)) * b.mul;
+  return (b.soft * tough) / dps + b.share / taken + b.seals * SEAL_TIME;
 }
 
 /**
@@ -1139,7 +1158,8 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
  * `bossTime`, and `attrition`: for each wave its kill time times the threat of the field it keeps, full or not, over
  * the player's effective hull against each kind of it. The player's damage on the waves is less what riders on it take
  * (the waves' `gunLoss`); on the boss it is whole, as no rider comes with a boss. An index to compare sectors by, not a prediction of deaths.
- * `waves` and `boss` reuse a sectorWaves and a bossSoak.
+ * `waves` and `boss` reuse a sectorWaves and a bossSoak; `boss` may be plain work instead, which never hardens nor seals
+ * (a capital raid's parts; 0 for no boss).
  */
 export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }), boss = bossSoak(s, { kind: player.kind }) } = {}) {
   const { hull, damage } = difficulty(s);
@@ -1152,11 +1172,13 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
   }
   work = (work * hull) / waves.plans;
   exposure = (exposure * hull) / waves.plans;
+  const bossWork = (boss.work ?? boss) * hull;
+  const bossTime = boss.pool ? boss.pool.reduce((n, b) => n + bossSeconds(b, hull, bossDps), 0) / boss.pool.length : bossWork / bossDps;
   const perSlot = waves.perSlot * damage;
   const hullsPerSlot = Object.entries(waves.perSlotBy).reduce((n, [k, v]) => n + (v * damage) / player.against(k === 'none' ? null : k), 0);
   return {
-    work, bossWork: boss * hull, threat: perSlot * waves.field,
-    killTime: work / dps, bossTime: (boss * hull) / bossDps,
+    work, bossWork, threat: perSlot * waves.field,
+    killTime: work / dps, bossTime,
     attrition: (exposure / dps) * hullsPerSlot, dps,
   };
 }

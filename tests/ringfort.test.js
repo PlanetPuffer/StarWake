@@ -5,7 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
-import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, solidContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, solidContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
 import { bossPool } from '../src/sim/run.js';
@@ -410,11 +410,11 @@ test('a shot clear of the rings reaches the core, armoured while a pylon stands'
   boss.dmg.shield = 0;
   boss.dmg.regenTimer = 10;
   const before = boss.dmg.hull;
-  shootAt(sim, boss.flight.position.clone().addScaledVector(axis, 120), boss.flight.position, 100);
-  assert.ok(Math.abs(before - boss.dmg.hull - 100 * BOSS_ARMOR) < 1e-6, `took ${before - boss.dmg.hull}`);
+  shootAt(sim, boss.flight.position.clone().addScaledVector(axis, 120), boss.flight.position, 30); // light enough to land in full (see staying.js)
+  assert.ok(Math.abs(before - boss.dmg.hull - 30 * BOSS_ARMOR) < 1e-6, `took ${before - boss.dmg.hull}`);
 });
 
-test('each pylon destroyed tears 12% off the core; with all three gone it is not armoured', () => {
+test('each pylon destroyed tears its third of 12% off the core; with all three gone it is not armoured', () => {
   const { sim, boss, pylons } = fortArena();
   boss.ai.timer = Infinity;
   for (const [k, p] of pylons.entries()) {
@@ -423,7 +423,7 @@ test('each pylon destroyed tears 12% off the core; with all three gone it is not
     p.dmg.shield = 0;
     shootAt(sim, p.flight.position.clone().addScaledVector(p.mount.up, 30), p.flight.position, 10);
     assert.equal(p.alive, false, `pylon ${k} fell`);
-    assert.ok(Math.abs(before - boss.dmg.hull - GUARD_TEAR * boss.dmg.hullMax) < 1e-6, `pylon ${k} tore ${before - boss.dmg.hull}`);
+    assert.ok(Math.abs(before - boss.dmg.hull - (GUARD_TEARS / pylons.length) * boss.dmg.hullMax) < 1e-6, `pylon ${k} tore ${before - boss.dmg.hull}`);
   }
   assert.equal(bossBar(sim).armored, false);
 });

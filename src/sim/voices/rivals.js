@@ -107,7 +107,7 @@ export const RIVAL_LINES = Object.freeze({
   },
   breakOff: { any: ['Another time.', "This isn't running. It's scheduling.", 'I know when to leave a party.'] },
   mateLost: {
-    any: ["{who}! ...You'll answer for {who}.", needs('shot', 'That was my friend you just shot.')],
+    any: ["{who}! ...You'll answer for {who}.", 'That was my friend you just shot.'],
     bold: ['{who} owed me money. Now you do.'],
   },
   gloat: {
@@ -130,7 +130,7 @@ export const RIVAL_LINES = Object.freeze({
       thirdFall: [counting('falls', 'thirdFall', "That's {n} ships. They'll start charging me.")],
     },
   },
-  aceArrive: { any: ['{me}. No flag, no friends, no refunds.', "Nothing personal. It's barely even professional.", 'Both your navies want me dead. Only you turned up.', "Someone's paying for you. Not much. Don't be hurt."] },
+  aceArrive: { any: ['{me}. No flag, no friends, no refunds.', "Nothing personal. It's barely even professional.", "Someone's paying for you. Not much. Don't be hurt.", needs('alone', 'Both your navies want me dead. Only you turned up.')] },
   aceHit: { any: ["Careful. That's the resale value."] },
   aceFalls: { any: ["How much was I worth? ...That's insulting.", 'Keep the change.'] },
   acePaid: { any: ['Paid. Next.'] },
@@ -145,7 +145,7 @@ export const HAIL_TIME = 3.5;
 export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
-  'killedMate', 'killedFriend', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
+  'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */

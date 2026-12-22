@@ -267,6 +267,8 @@ function route(ev) {
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
     case 'bossWarning': audio.bossAlarm(); break;
+    case 'lastStand': audio.bossAlarm(); break;
+    case 'bossSeal': audio.bossSeal(Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // its hull takes nothing for a while: the bar says SEALED and for how long
     case 'beamCharge': case 'railCharge': audio.lockTone(); break;
     case 'bossShatter': audio.explosion(2, falloff(ev.pos)); break;
     case 'bossFuse': audio.arrival(1); break; // as a boss jumping in is heard
@@ -342,6 +344,7 @@ function route(ev) {
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
     case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
     case 'spores': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
     case 'barrierStop': audio.hit(true, 0.6); break;
