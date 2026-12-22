@@ -11,7 +11,7 @@ const unique = (b) => new Set(codes(b)).size === ACTION_IDS.length;
 test("the defaults are today's keys, one per action, none shared", () => {
   const d = defaultBindings();
   assert.deepEqual(d, {
-    throttleUp: 'KeyW', throttleDown: 'KeyS', rollLeft: 'KeyA', rollRight: 'KeyD', boost: 'Space',
+    throttleUp: 'KeyW', throttleDown: 'KeyS', rollLeft: 'KeyA', rollRight: 'KeyD', boost: 'Space', brake: 'ShiftLeft',
     module1: 'KeyQ', module2: 'KeyE', module3: 'KeyC', ability: 'KeyX', useConsumable: 'KeyF', nextConsumable: 'KeyR',
     secondary1: 'Digit1', secondary2: 'Digit2', secondary3: 'Digit3', secondary4: 'Digit4',
     pause: 'Escape', sound: 'KeyM', tuning: 'Backquote',
@@ -53,7 +53,12 @@ test("rebinding an action to its own key changes nothing", () => {
 test('reserved keys and presses are refused, each with its reason', () => {
   const d = defaultBindings();
   const cases = [
-    ['throttleUp', press('ShiftLeft', { shiftKey: true }), /modifier/i],
+    ['throttleUp', press('ShiftLeft', { shiftKey: true }), /shift.*slow down/i],
+    ['module1', press('ShiftRight', { shiftKey: true }), /shift.*slow down/i],
+    ['brake', press('ControlLeft', { ctrlKey: true }), /modifier/i],
+    ['brake', press('AltRight', { altKey: true }), /modifier/i],
+    ['brake', press('MetaLeft', { metaKey: true }), /modifier/i],
+    ['brake', press('Tab'), /tab/i],
     ['throttleUp', press('ControlRight', { ctrlKey: true }), /modifier/i],
     ['throttleUp', press('CapsLock'), /modifier/i],
     ['throttleUp', press('KeyG', { shiftKey: true }), /single key/i],
@@ -83,6 +88,35 @@ test('a swap that would hand Esc to another action is refused', () => {
   const moved = rebind(defaultBindings(), 'pause', 'KeyZ').bindings;
   assert.equal(moved.pause, 'KeyZ');
   assert.equal(rebind(moved, 'pause', 'Escape').bindings.pause, 'Escape');
+});
+
+test('Shift, either one, binds to the brake and reads as one key; the brake may move off it and back', () => {
+  const moved = rebind(defaultBindings(), 'brake', press('KeyB')).bindings;
+  assert.equal(moved.brake, 'KeyB');
+  for (const code of ['ShiftLeft', 'ShiftRight']) {
+    const back = rebind(moved, 'brake', press(code, { shiftKey: true }));
+    assert.equal(back.refused, undefined, code);
+    assert.deepEqual(back.bindings, defaultBindings(), code);
+    assert.equal(keyLabel(code), 'Shift');
+    assert.equal(rebind(defaultBindings(), 'brake', press(code, { shiftKey: true })).swapped, null, 'its own key already');
+  }
+});
+
+test('a swap that would hand Shift to another action is refused, in its own words', () => {
+  const r = rebind(defaultBindings(), 'brake', press('KeyQ'));
+  assert.match(r.refused, /Q is Module 1's key, and Shift can only slow down/);
+  assert.doesNotMatch(r.refused, /pause/i);
+  assert.deepEqual(r.bindings, defaultBindings());
+  assert.match(rebind(defaultBindings(), 'pause', 'KeyQ').refused, /Esc can only pause/);
+});
+
+test('an old save, with no brake, gets the default and keeps the rest', () => {
+  const { brake, ...old } = rebind(defaultBindings(), 'boost', 'KeyB').bindings;
+  assert.equal(brake, 'ShiftLeft');
+  assert.deepEqual(mergeBindings(old), { ...old, brake: 'ShiftLeft' });
+  // The brake alone saved, on a key another action has by default: Shift is all that is left for it, so the defaults.
+  assert.deepEqual(mergeBindings({ brake: 'KeyQ' }), defaultBindings());
+  assert.equal(mergeBindings({ ...old, brake: 'ShiftRight' }).brake, 'ShiftLeft', 'either Shift is the one key');
 });
 
 test('reset is the defaults, a fresh copy', () => {
@@ -142,11 +176,13 @@ test('a corrupt save naming no real key falls back to the default', () => {
   assert.match(pressRefusal('boost', press('banana')), /.+/);
 });
 
-test('a press is its action only unmodified: a Shift, Ctrl, Alt or Meta chord is no action (the debug layer)', () => {
+test("a press is its action with Shift held too (the brake), but no Ctrl, Alt or Meta chord is one (the browser's)", () => {
   setBindings(rebind(defaultBindings(), 'sound', 'KeyC').bindings);
   try {
     assert.equal(pressAction(press('KeyC')), 'sound');
-    for (const mod of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey']) assert.equal(pressAction(press('KeyC', { [mod]: true })), null, mod);
+    assert.equal(pressAction(press('KeyC', { shiftKey: true })), 'sound');
+    for (const code of ['ShiftLeft', 'ShiftRight']) assert.equal(pressAction(press(code, { shiftKey: true })), 'brake', code);
+    for (const mod of ['ctrlKey', 'altKey', 'metaKey']) assert.equal(pressAction(press('KeyC', { [mod]: true })), null, mod);
     assert.equal(pressAction(press('KeyZ')), null);
   } finally {
     setBindings(defaultBindings());

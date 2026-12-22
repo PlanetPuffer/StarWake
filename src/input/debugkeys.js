@@ -1,0 +1,58 @@
+// The debug keys: which key is which command in which mode, and the list the tuning panel shows. main.js holds what
+// each command does. The plain keys are never bound to an action (bindings.js DEBUG_CODES); the rest are chords with
+// Tab held, in flight only, on their physical keys whatever is bound there (input.js keeps those presses from the
+// game's actions). In the dock between runs Tab moves the focus, so the credits key there is Shift+C.
+
+export const CHEAT_CREDITS = 1000;
+
+/** Each row its label, what it does, and its keys, code to command (`[name, argument]`); `tab`: a chord with Tab. */
+export const DEBUG_ROWS = Object.freeze([
+  { label: 'I', keys: { KeyI: ['invincible'] }, text: 'Invincible on / off' },
+  { tab: true, label: 'Tab+1', keys: { Digit1: ['spawn', 'dart'] }, text: 'Spawn a dart pack ahead' },
+  { tab: true, label: 'Tab+2', keys: { Digit2: ['spawn', 'strafer'] }, text: 'Spawn a strafer ahead' },
+  { tab: true, label: 'Tab+3', keys: { Digit3: ['spawn', 'rammer'] }, text: 'Spawn a rammer ahead' },
+  { tab: true, label: 'Tab+4–8', keys: { Digit4: ['spawn', 'sniper'], Digit5: ['spawn', 'minelayer'], Digit6: ['spawn', 'frigate'], Digit7: ['spawn', 'shielder'], Digit8: ['spawn', 'gunboat'] }, text: 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead' },
+  { tab: true, label: 'Tab+, / Tab+. / Tab+/', keys: { Comma: ['spawn', 'pulsedrone'], Period: ['spawn', 'scavenger'], Slash: ['spawn', 'buzzsaw'] }, text: 'Spawn a pulse drone / a scavenger / a buzzsaw ahead' },
+  { tab: true, label: 'Tab+Y', keys: { KeyY: ['spawn', 'aegis'] }, text: "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)" },
+  { tab: true, label: 'Tab+F', keys: { KeyF: ['spawn', 'skimmer'] }, text: "Spawn a skimmer shoal ahead: the Bloom's own fighters" },
+  { tab: true, label: 'Tab+E', keys: { KeyE: ['rider'] }, text: 'Spawn a rider ahead, with a gunboat of the raiders beyond it for it to take (it rides you if it reaches you first)' },
+  { tab: true, label: 'Tab+K', keys: { KeyK: ['wake'] }, text: "Wreck a gunboat and a dart of the raiders ahead for the Bloom, anywhere in space: their growth creeps over the wrecks for 6 s, then they rise as fusions unless you shoot it first" },
+  { tab: true, label: "Tab+'", keys: { Quote: ['reaver'] }, text: 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip' },
+  { tab: true, label: 'Tab+U', keys: { KeyU: ['spawn', 'tether'] }, text: "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)" },
+  { tab: true, label: 'Tab+9 / Tab+0 / Tab+− / Tab+= / Tab+[ / Tab+] / Tab+\\ / Tab+;', keys: { Digit9: ['boss', 'carrier'], Digit0: ['boss', 'dreadnought'], Minus: ['boss', 'leviathan'], Equal: ['boss', 'ringfort'], BracketLeft: ['boss', 'ovarch'], BracketRight: ['boss', 'ironmaw'], Backslash: ['boss', 'maelstrom'], Semicolon: ['boss', 'prism'] }, text: 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)' },
+  { tab: true, label: 'Tab+H', keys: { KeyH: ['capital'] }, text: "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)" },
+  { tab: true, label: 'Tab+Z', keys: { KeyZ: ['raid'] }, text: "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector" },
+  { tab: true, label: 'Tab+X', keys: { KeyX: ['battle'] }, text: "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector" },
+  { tab: true, label: 'Tab+O', keys: { KeyO: ['objective'] }, text: "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again as an intercept in your rival's space: its courier to destroy before it jumps; again for a plain sector (flying for a side)" },
+  { label: 'K', keys: { KeyK: ['killAll'] }, text: 'Destroy all enemies' },
+  { label: 'J', keys: { KeyJ: ['skipWave'] }, text: "Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in a fleet battle, drop the rival capital's bar to its last broadside, or once yours has fallen cripple it; in an escort, a defend or an intercept, win it if it is not lost yet, and clear the attackers)" },
+  { tab: true, label: 'Tab+J', keys: { KeyJ: ['loseBattle'] }, text: "In a fleet battle, drop your capital's bar to its last broadside, so it falls in moments: the battle lost, the warp hole open" },
+  { label: 'N', keys: { KeyN: ['nextSector'] }, text: 'Jump to the next sector, by its first route card (no clear bonus)' },
+  { tab: true, label: 'Tab+N', keys: { KeyN: ['environment'] }, text: 'Rebuild this sector as the next environment type' },
+  { label: 'T', keys: { KeyT: ['twist'] }, text: 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)' },
+  { label: 'Y', keys: { KeyY: ['territory'] }, text: "Rebuild this sector as the next kind (squadron defence and attack with your side's capital launching your wing, the two without it, rival space, Bloom space even while the route sends no one there, border, open space)" },
+  { label: 'O', keys: { KeyO: ['arena'] }, text: "Rebuild this sector in a fleet battle's larger arena; again: back to the normal one" },
+  { label: 'L', keys: { KeyL: ['surface'] }, text: "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a sector with none, a raid's, a battle's or an objective's included, ends on the surface, its gate over the ground once the targets are down), or N or Tab+N for space" },
+  { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },
+  { tab: true, label: 'Tab+R', keys: { KeyR: ['fill'] }, text: 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)' },
+  { tab: true, label: 'Tab+B', keys: { KeyB: ['beacon', {}] }, text: 'Call a beacon wing, spending no beacon (an elite one at its odds)' },
+  { tab: true, label: 'Tab+V', keys: { KeyV: ['beacon', { elite: true }] }, text: 'Call an elite beacon wing, spending no beacon' },
+  { tab: true, label: 'Tab+G', keys: { KeyG: ['distress'] }, text: 'Bring a distress call now: a freighter and its raid (in a sector, in space)' },
+  { label: 'P', keys: { KeyP: ['probe'] }, text: 'Frame probe on / off: the worst recent frame, split by part' },
+]);
+
+/** The list as the tuning panel shows it: [keys, what they do]. */
+export const DEBUG_KEYS = DEBUG_ROWS.map(({ label, text }) => [label, text]);
+
+const keysOf = (tab) => Object.assign({}, ...DEBUG_ROWS.filter((r) => (r.tab === true) === tab).map((r) => r.keys));
+const PLAIN = keysOf(false), CHORDS = keysOf(true);
+
+/**
+ * The debug command key press `e` is in `mode` (main.js), with Tab held or not (`tab`): `[name, argument]`, or null.
+ * With Tab, a key with no chord is its plain command.
+ */
+export function debugCommand(e, mode, tab) {
+  if (mode === 'hangar') return e.shiftKey && e.code === 'KeyC' ? CHORDS.KeyC : null;
+  if (mode !== 'playing') return null;
+  return (tab ? CHORDS[e.code] : null) ?? PLAIN[e.code] ?? null;
+}

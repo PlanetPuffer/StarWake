@@ -153,7 +153,7 @@ test('a rival capital already crippled as yours falls: the crippled clear comes 
   assert.equal(sim.phase, 'gate');
 });
 
-test('debug: J after your capital has fallen cripples the rival (unscored); Shift+J drops your capital\'s bar so it falls', () => {
+test('debug: J after your capital has fallen cripples the rival (unscored); Tab+J drops your capital\'s bar so it falls', () => {
   const sim = battle();
   const { ours, theirs } = capitalsOf(sim);
   sim.loseBattle();

@@ -295,7 +295,7 @@ search; the pad's markings; the steam's texture use; which pinned seeds and rout
 
 1. **Structure, neighbourhoods and palettes** (§1–§5, §8's palette rule): the plan, the new shapes, small detail,
    steady signs, the palettes and per-building windows, the elevated rail fitted to the city train. Full tier (it
-   moves the sim's spheres). Adds a debug key, **Shift+L**, that redraws a city's view in the next palette (the view
+   moves the sim's spheres). Adds a debug key, **Tab+L**, that redraws a city's view in the next palette (the view
    only; the sim untouched).
 2. **Life** (§6–§9): traffic and shuttles, street lights, city lights and blinking, searchlights, steam, animated signs
    and windows, the budgets per quality. Full tier (new per-frame drawing), render-only.

@@ -4,10 +4,11 @@ Things built without anyone looking at them in a browser, for the owner to check
 owner cannot use a browser until about 2026-12-05, so everything built until then lands here. Each build appends its
 own items when it merges; tick an item or note what was wrong.
 
-How to reach things: start a run for a side; the debug keys are listed on the title screen (`DEBUG_KEYS` in
-`src/main.js`). The ones used below: Shift+H your side's capital, Shift+X a full fleet battle, Shift+Z a capital
-raid (J cripples it), O a battle-size sector, Y cycle the sector's territory, Shift+Y an Aegis, Shift+U a Tether,
-Shift+' a Reaver.
+How to reach things: start a run for a side; the debug keys are listed in the tuning panel (`DEBUG_ROWS` in
+`src/input/debugkeys.js`): hold Tab for the ones written Tab+, in flight; in the dock the credits key is Shift+C.
+The ones used below: Tab+H your side's capital, Tab+X a full fleet battle, Tab+Z a capital
+raid (J cripples it), O a battle-size sector, Y cycle the sector's territory, Tab+Y an Aegis, Tab+U a Tether,
+Tab+' a Reaver.
 
 ## Browser pass, 2026-12-06 (partial, by Claude)
 
@@ -27,15 +28,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - Intercept: the arrival line with `1:15`, `ITS ESCORT` then `ITS REARGUARD`, `COURIER CHARGING ITS JUMP`, both
   `COURIER ESCAPED` lines and the clear.
 - Fleet battles: both hull bars, the opening's `FIRE TO LAUNCH`, the core's countdown, `BATTLE WON · SECTOR CLEAR`, the
-  break-up; Shift+J's `BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS`, the phase line, `WARP HOLE OPEN · FLY
+  break-up; Tab+J's `BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS`, the phase line, `WARP HOLE OPEN · FLY
   THROUGH TO LEAVE · OR STAY AND FIGHT`; J after it, `MERIDIAN CARRIER CRIPPLED · HALF CLEAR BONUS`. The Meridian
   against the Bastion as a Compact pilot, the mates (Cirrus, Zephyr) jumping in with you.
-- Capital raids on the Meridian and the Bastion (fighters out and aboard on the HUD, J cripples), Shift+H's Bastion and
+- Capital raids on the Meridian and the Bastion (fighters out and aboard on the HUD, J cripples), Tab+H's Bastion and
   its bay cue, a landing through bay 1 and the hangar panel (repair, rearm, loadout, launch).
 - Y through every kind: the arrival lines, including `… LAUNCH FROM THE BASTION` with your capital. O's battle arena.
 - L through every biome, the alien world included (veins, spore weather); the squadron follows you down.
 - The Tether: tractor lock, boosting breaks it at exactly 1 s, hull 110 and arms 50. The rider takes a gunboat (it turns
-  Bloom, then is overgrown about 15 s on). Shift+K: `WRECK WAKING · SHOOT THE GROWTH`, the 6 s count, `WRECK WOKEN`.
+  Bloom, then is overgrown about 15 s on). Tab+K: `WRECK WAKING · SHOOT THE GROWTH`, the 6 s count, `WRECK WOKEN`.
 - Key rebinding: a swap (`Throttle down swapped to W`), a refused debug key, reset to defaults.
 - The War tab's map, campaign and squadron; the Encounters page bar with pages per side and the Pilots pages.
 
@@ -55,15 +56,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - With your ship idle, the station held (it fell to about half) on its two wingmen alone.
 - Debug-key runs now move the war and earn standing like any other (owner, 2026-12-08), so promotions, the
   summary's war, squadron and map rows, and old mates returning as rivals can be reached with the keys.
-- Debug I (invincible) ends with the sector: every rebuild (N, Y, O, Shift+X …) turns it off.
+- Debug I (invincible) ends with the sector: every rebuild (N, Y, O, Tab+X …) turns it off.
 
 ## Sides
 
 - [ ] The side-choice screen on a fresh save, and switching sides in the Shop's Side section.
 - [ ] Your ship's and your wingmen's paint for each side; the refits feel different (Compact shield, Hegemony hull).
-- [ ] Your wingmen in your side's refit (Shift+B for a beacon wing): flying for the Compact their roster shield bars
+- [ ] Your wingmen in your side's refit (Tab+B for a beacon wing): flying for the Compact their roster shield bars
       outlast a plain wing's a little and their hull gives sooner; for the Hegemony their hull lasts longer.
-- [ ] A wing over a surface (L to drop to the planet, again for the next biome; rocky is the hardest, then Shift+B):
+- [ ] A wing over a surface (L to drop to the planet, again for the next biome; rocky is the hardest, then Tab+B):
       fly low, dive at the ground and run along a canyon or between spires. The wing should follow and climb out of
       the ground's way, never scrape it; does a wingman's climb-out look abrupt or twitchy? Enemies diving at you
       there should pull out too.
@@ -74,14 +75,14 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] The six abilities per side on key X: each one's effect, look and sound (many sounds are reused ones).
       Compact: arc burst, phase blink, beam surge, aegis bubble, call Needles, barrier.
       Hegemony: tractor clamp, armour surge, mortar strike, ram prow, call Talons, siege lock.
-- [ ] The Aegis (Shift+Y): the ring's ward on nearby ships, the beam lance's warning, the "WARDED · AEGIS" line.
-- [ ] The Tether (Shift+U): the tractor's warning and pull, boosting free in about a second, shooting an arm off. It
-      is now tougher (110 hull, 30 shield; arms 50): it should take noticeably longer to kill than an Aegis (Shift+Y)
+- [ ] The Aegis (Tab+Y): the ring's ward on nearby ships, the beam lance's warning, the "WARDED · AEGIS" line.
+- [ ] The Tether (Tab+U): the tractor's warning and pull, boosting free in about a second, shooting an arm off. It
+      is now tougher (110 hull, 30 shield; arms 50): it should take noticeably longer to kill than an Aegis (Tab+Y)
       and less than a gunboat, and an arm should still come off quickly. Its waves bring fewer other ships.
-- [ ] The Reaver's size (Shift+', with a gunboat beside it, Shift+8): half as big again as it was (its plates with it),
+- [ ] The Reaver's size (Tab+', with a gunboat beside it, Tab+8): half as big again as it was (its plates with it),
       it should read as a frigate among the raiders; whether it now feels too easy to hit, mostly for a scatter gun up
       close (its hull went from 110 to 130 so that other guns take as long as before).
-- [ ] The Reaver (Shift+'): stripping a wreck and a derelict hulk, plates appearing, its escorts coming for you within
+- [ ] The Reaver (Tab+'): stripping a wreck and a derelict hulk, plates appearing, its escorts coming for you within
       about 450 without being shot, the bounty.
 
 ## Territory, the route and ranks
@@ -100,7 +101,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A Colonel's dress paint and marking on all six ships; a Brigadier's fourth route card (now only after a squadron's
       defence, the one sector in your own space: does it come up often enough?).
 - [ ] The run summary announcing a promotion.
-- [ ] An escort (Shift+O flying for a side; again for one with a wing of two; again for a plain sector): the arrival
+- [ ] An escort (Tab+O flying for a side; again for one with a wing of two; again for a plain sector): the arrival
       line `ESCORT · GET THE CONVOY THROUGH`, the three freighters in your side's paint warping in beside you, their
       boxes and hull bars, their edge arrows, their radar squares, the roster's `FREIGHTER 1` to `3` with the share of
       the route flown; the HUD line `ESCORT · 0/3 THROUGH · N%`; each `ATTACK n/N · FROM …` message, the attackers
@@ -112,7 +113,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] An escort's route card: `HEGEMONY SPACE · ESCORT` (or `OPEN SPACE · ROGUES · ESCORT`), `2 WINGMEN GUARD THE
       CONVOY` when it brings one, and `3 FREIGHTERS · N CREDITS AT STAKE` in the boss's place, with their icons and
       colours (the convoy's in the ally azure, the stake's in the gate's colour).
-- [ ] A defend (Shift+O flying for a side, the third press; again for a plain sector): the station in your side's look
+- [ ] A defend (Tab+O flying for a side, the third press; again for a plain sector): the station in your side's look
       (the Compact's ring-and-spine station, the Hegemony's terraced keep: does each read clearly as a station and not
       a ship, at high and low quality?), you starting beside it facing out; the arrival line `DEFEND · HOLD THE
       STATION 2:30 · 2 WINGMEN GUARD IT`; the HUD line `DEFEND · m:ss · STATION n%` counting down; the station's box,
@@ -126,7 +127,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       round the station with an attack out.
 - [ ] A defend's route card: `YOUR SPACE · DEFEND`, `2 WINGMEN GUARD THE STATION`, `THE STATION · N CREDITS AT STAKE`
       (its icon is still the convoy's vee: see docs/backlog.md).
-- [ ] An intercept (Shift+O flying for a side, the fourth press; again for a plain sector): you start off the
+- [ ] An intercept (Tab+O flying for a side, the fourth press; again for a plain sector): you start off the
       courier's line facing where it warps in; the arrival line `INTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS ·
       1:15`; the courier warping in with its escort, in the rival's kit and paint (does it read as a courier, long and
       gunless with its cargo racks and jump ring, not as a fighter, at high and low quality?); the HUD line `INTERCEPT
@@ -175,7 +176,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         jinker weaving with an enemy on its tail; a hunter on your target.
   - [ ] A mate shot down: "KITE DOWN · ANWEN SOLL · BURNING" (or BROKE UP); they do not come back in the next
         squadron sector of the run; the run summary's Squadron row ("came home", "shot down, out 2 runs", "killed").
-  - [ ] A fleet battle (Shift+X): your mates jump in with you, no anonymous wingmen.
+  - [ ] A fleet battle (Tab+X): your mates jump in with you, no anonymous wingmen.
   - [ ] A squadron sector with your capital: your mates launch from its bays first ("KITE AND ORCA LAUNCH FROM THE
         MERIDIAN"); one hurt flies in, and comes out again as themselves.
   - [ ] An escort that brings a wing: your first two mates hold stations on the convoy.
@@ -238,20 +239,20 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         it fit an 800-wide window?
   - [ ] Your ship as a fusion: its flesh lumps and veins over each of the six ships, the violet and sea-green paint,
         the living green engines; the same in the dock's ship view. A Colonel's dress paint and marking for the Bloom.
-  - [ ] Your wingmen (Shift+B) overgrown and fused, in the ally colour's lights; the roster's hull bars with their flesh.
+  - [ ] Your wingmen (Tab+B) overgrown and fused, in the ally colour's lights; the roster's hull bars with their flesh.
   - [ ] The HUD's hull bar with flesh on top: does +40% read as more hull, and does its healing (once unhit for the
         shield's wait) show?
-  - [ ] A run: no creature in the waves; Shift+H, Shift+X and Shift+O each refuse (the Bloom has no capital, no
+  - [ ] A run: no creature in the waves; Tab+H, Tab+X and Tab+O each refuse (the Bloom has no capital, no
         objectives); no distress call; the War tab and the Shop's cards saying the war waits.
 - **The Bloom's first three abilities (creature expansion PR 4b).** Nothing of it was looked at in a browser. Fly for
   the Bloom (Shop, Switch side), Shift+C for credits, buy Rider and Wake (rank 1) and Shoal (rank 2: standing from a
   run or two) in the Shop's side category, and fit one in the Loadout's ability slot (key X).
   - [ ] The three HUD icons (an arrow leaping under a hook, a broken hull with an arrow rising, three small mantas):
         readable at the ability row's size? The Loadout's numbers for each (Rides, Fights, Rises at, Skimmers).
-  - [ ] Rider (Shift+2 for a strafer ahead, target it, X): the lime-green leap, the rider on its hull with its slow
-        throb, the ship turning on its mates in the ally mark, and letting go after 6 s. Too far, a boss (Shift+9) or
+  - [ ] Rider (Tab+2 for a strafer ahead, target it, X): the lime-green leap, the rider on its hull with its slow
+        throb, the ship turning on its mates in the ally mark, and letting go after 6 s. Too far, a boss (Tab+9) or
         nothing targeted: the refusal lines. Does a ship of yours read as yours (no target bracket, the ally colour)?
-  - [ ] Wake (Shift+1 for a dart pack, shoot one, X within 20 s): the burst, the overgrown dart rising and fighting
+  - [ ] Wake (Tab+1 for a dart pack, shoot one, X within 20 s): the burst, the overgrown dart rising and fighting
         for you, then falling apart after 10 s. Is 20 s long enough to use it, and is "NO FRESH WRECK NEAR" clear?
   - [ ] Shoal (X in a wave): three skimmers bursting from your tail, hunting, keeping about you with nothing to hunt
         (do they swarm you in a way that reads as an attack?), scattering at the end. Their kills' +points.
@@ -264,11 +265,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         chevron): readable at the ability row's size? The Loadout's numbers for each (Hull regrown, Burn, Husk lasts).
   - [ ] Regrow (take some hits, X): the green ring and fling of droplets, the hull bar filling, "REGROW"; X again at full:
         "NOTHING TO REGROW". Does a quarter of the hull every minute feel worth the slot?
-  - [ ] Acid spit (Shift+1 for a dart pack, face it close, X): the green gout out to its reach, the darts struck and
+  - [ ] Acid spit (Tab+1 for a dart pack, face it close, X): the green gout out to its reach, the darts struck and
         fuming for 3 s after (green droplets every 0.4 s), the kills yours. Does its reach (200 to 260) read from the
         gout? Is the cone forgiving enough to hit with?
-  - [ ] Shed (Shift+1, let them come, X): the husk tumbling behind you (a violet lattice over a green glow), the darts
-        turning on it for 2.5 to 3 s, then fading. In a leviathan's acid cloud (Shift+−): no damage while it runs.
+  - [ ] Shed (Tab+1, let them come, X): the husk tumbling behind you (a violet lattice over a green glow), the darts
+        turning on it for 2.5 to 3 s, then fading. In a leviathan's acid cloud (Tab+−): no damage while it runs.
         Many darts burning at once (a gout through a pack): does the fuming hold the frame rate?
         (Nothing latches onto a Bloom pilot today, so its shedding of leeches and riders cannot be seen on one.)
 - **The Bloom's gear (creature expansion PR 5).** Nothing of it was looked at in a browser. Fly for the Bloom, Shift+C
@@ -276,13 +277,13 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   gear", its two gear items before its six abilities), and fit them in the Loadout (its numbers for each: Fire rate,
   Damage per droplet, Droplets, Burn, Burns for, Range; Damage a second inside, Cloud radius, Lingers, Range, Charges,
   Recharge).
-  - [ ] The sprayer (Shift+1 for a dart pack): the fat green droplets and the green muzzle flash, the wet hiss (does it
+  - [ ] The sprayer (Tab+1 for a dart pack): the fat green droplets and the green muzzle flash, the wet hiss (does it
         tire the ear at 9 to 12 pulls a second?), its short reach (380: does it read as a stream, not a gun?), the darts
         fuming green as they burn on after you sweep off them, the kills yours.
-  - [ ] Against shields (Shift+Y for an Aegis, or a navy's border): the shield bar going fast.
+  - [ ] Against shields (Tab+Y for an Aegis, or a navy's border): the shield bar going fast.
   - [ ] The spore pod (right click, a pack ahead): the pulsing mauve sac, the flak's thump, the burst (a mauve ring, a
         soft burst sound), the mauve cloud hanging 5 s and fading, never read as a leviathan's green acid cloud; ships
-        inside losing their shields and not getting them back. With your wing (Shift+B) flying through it: no harm.
+        inside losing their shields and not getting them back. With your wing (Tab+B) flying through it: no harm.
   - [ ] The Encounters tab: every layer's weakness line now shows acid (strong on shields, weak on armour).
 
 - [ ] The alien world (a planet descent; about one in ten from sector 3 until Bloom space ties it to Bloom territory):
@@ -296,26 +297,26 @@ so no frame-rate reading means anything. The items below stay unticked for the o
         haze: do the stalk groves read at distance, and does the fog's far edge stay soft (it now starts at 800)?
   - [ ] The frame rate on the alien world at High and Low against lava's (one more noise per ground pixel there only).
 - [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).
-- [ ] The rider (Shift+E, a gunboat beyond it): its look (claws, veins, lime light) and its slow throb while it holds
+- [ ] The rider (Tab+E, a gunboat beyond it): its look (claws, veins, lime light) and its slow throb while it holds
       a ship; the gunboat going limp, turning on you, and overgrown after 15 s (the refit); shooting the rider off.
-- [ ] A rider on your wingman (Shift+B for a wing, then Shift+E): the TAKEN / FREED / LOST messages, the chevron,
+- [ ] A rider on your wingman (Tab+B for a wing, then Tab+E): the TAKEN / FREED / LOST messages, the chevron,
       roster line and radar dot in the Bloom's aqua.
 - [ ] A rider on you: the aim drift (does it feel like a fight for the controls, not a broken stick?), the misfire
       clunk, boosting it off in about a second.
-- [ ] Wrecks waking (Shift+K: a gunboat and a dart ahead, wrecked for the Bloom): the growth swelling and glowing over
+- [ ] Wrecks waking (Tab+K: a gunboat and a dart ahead, wrecked for the Bloom): the growth swelling and glowing over
       the dart's spot and on the gunboat's largest drifting hulk (showing over the hulk from the first second?), the
       WAKING ring and its seconds, the edge arrow's warning, the HUD's WRECK WAKING / WRECK WOKEN / WAKE STOPPED, the rise (a burst, the ship back overgrown and
       flying erratically). Is 6 s long enough to turn and shoot it, and is the growth easy to see and hit? In a real
-      border (Y to the border, from sector 7), wingmen's wrecks rising against you (Shift+B, let one die).
+      border (Y to the border, from sector 7), wingmen's wrecks rising against you (Tab+B, let one die).
 
 ## Capital ships, landing and fleet battles
 
-- [ ] The Meridian carrier at 900 long (Shift+H): does it feel big enough, is the detail right, frame rate around it.
+- [ ] The Meridian carrier at 900 long (Tab+H): does it feel big enough, is the detail right, frame rate around it.
 - [ ] Landing: flying into a bay at cruise speed, "TOO FAST TO LAND" when boosting, the HUD's bay cue.
 - [ ] Aboard: repair, rearm, refit (new gear arrives spent), changing ship, launching; the panel on a short window.
-- [ ] The capital raid (Shift+Z): turrets firing, ring emitters shielding their section, fighters launching in view
+- [ ] The capital raid (Tab+Z): turrets firing, ring emitters shielding their section, fighters launching in view
       and returning to repair, the fighter count on the HUD, the crippled look; frame rate with everything out.
-- [ ] A fleet battle (Shift+X, flying for a side; again for a plain sector): your capital jumping in beside you and
+- [ ] A fleet battle (Tab+X, flying for a side; again for a plain sector): your capital jumping in beside you and
       the rival's far off, the battle-open message, both hull bars at the top (yours azure on the left, theirs red on
       the right) through the battle, broadsides, both fleets launching and docking, the BOMBER marks (azure yours,
       red theirs) on their runs at the parts, your fleet's ships never bracketed as targets, the exposed core's glow,
@@ -323,7 +324,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step, after
       the performance pass: about the prism's fight run alone, +35 to +48% in `npm run bench`, down from
       1.2 times and +71 to +81% before it; see the spec's Built: the performance pass).
-- [ ] A fleet battle on the route (flying for a side, from sector 7; Shift+X for one at once): the card's FLEET BATTLE ·
+- [ ] A fleet battle on the route (flying for a side, from sector 7; Tab+X for one at once): the card's FLEET BATTLE ·
       AGAINST line and two-hull icon, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
       on the front map, the destination on the line in the middle, tagged FLEET BATTLE, in the boost colour with its
       heavier border. Does one in about ten sectors from 7 feel "not rare, not frequent"?
@@ -335,32 +336,32 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       the standing and mastery after the run; the Encounters tab's side page saying "Fleet battles won against the …".
 - [ ] The sector after a fleet battle (fly one from the route, then warp on): it should feel one sector harder than
       the one before the battle, not two; its SECTOR number on the HUD still counts the battle.
-- [ ] Losing (Shift+J in a battle drops your capital's bar): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, then
+- [ ] Losing (Tab+J in a battle drops your capital's bar): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, then
       WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT; the warp hole (violet, no struts, its disc throbbing)
       and its WARP HOLE marker or edge arrow; the phase line BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR
       CAPITAL; the fight going on round you (your fleet's ships fighting on, none docking, the rival's still
       launching); your capital breaking up about 20 s later. Fly through the hole:
       the next sector's route, no clear, the front line moved back after the run. Again, landed aboard as it falls
-      (land, then Shift+J): launched at once, BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED, and no bay cue on it after. Again,
+      (land, then Tab+J): launched at once, BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED, and no bay cue on it after. Again,
       staying: J (or breaking every turret and bay yourself) cripples the rival: BASTION (or MERIDIAN CARRIER)
       CRIPPLED · HALF CLEAR BONUS · +N, the phase line WARP HOLE OPEN, the hole where it was. Does staying feel worth
       it, and is half a raid's clear right?
 - [ ] Does a battle feel like the game's biggest fight with six of a side out at once (`SIDE_CAP`), and does breaking
       the rival's parts visibly move the bars?
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.
-- [ ] The Bastion (Shift+H as a Hegemony pilot): the terraced fortress's look and detail at high and low quality, the
+- [ ] The Bastion (Tab+H as a Hegemony pilot): the terraced fortress's look and detail at high and low quality, the
       forge glowing in its canyon, the terrace batteries' size on their roofs; frame rate around it. Land through a
       door it opens for you as you line up on a bay.
-- [ ] A Bastion raid (Shift+Z as a Compact pilot): the doors sliding open to launch and shut a few seconds after, a
+- [ ] A Bastion raid (Tab+Z as a Compact pilot): the doors sliding open to launch and shut a few seconds after, a
       shut bay sparking off your fire, a battery destroyed jamming its door open; frame rate with everything out.
-- [ ] The Meridian against the Bastion in a fleet battle (Shift+X; as a Compact pilot the rival is the Bastion):
+- [ ] The Meridian against the Bastion in a fleet battle (Tab+X; as a Compact pilot the rival is the Bastion):
       broadsides from the Bastion's flank, its doors opening for its fleet, its forge core struck from above once
       exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
-- [ ] No flicker on a capital's hull (Shift+H for your side's, Shift+Z for the other's; Shift+X for both at once):
+- [ ] No flicker on a capital's hull (Tab+H for your side's, Tab+Z for the other's; Tab+X for both at once):
       fly slowly along the Meridian's back between its rings (its plates and the blue stripe on a pale hull, no dark
       patches shimmering through), past its flanks' windows and stripes, its rings' ribs and spokes, its gun muzzles
       and its stern's engine mouths; along the Bastion's flanks, into a bay (its back wall's glow, the lamp over its
-      mouth) and past a door sliding open and shut (a Bastion raid, Shift+Z as a Compact pilot), over its forge
+      mouth) and past a door sliding open and shut (a Bastion raid, Tab+Z as a Compact pilot), over its forge
       canyon's glowing floor; and from a fleet battle's far side, the rival's hull at about 2000 (some shimmer may
       return past that: see the backlog). Markings now stand 1.5 off the hull and an open door leaves a 1-unit lip at
       its mouth's top and bottom: check neither looks wrong at a glancing angle.
@@ -369,15 +370,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       bays (a Bastion's doors opening for them); a hurt wingman flying back in and out again after its repair; the
       turrets' bolts (drawn and heard as the wing's) reading as your capital's; enemies not waiting at the bay's mouth
       while you are aboard; frame rate through the waves and the boss.
-- [ ] Capitals clear of the bodies (Shift+H facing a planet or a corona's star from near it; Shift+Z and Shift+X in a
-      sector with a planet near the middle, Shift+N for a ringed giant or a corona): the capital arrives clear of the
+- [ ] Capitals clear of the bodies (Tab+H facing a planet or a corona's star from near it; Tab+Z and Tab+X in a
+      sector with a planet near the middle, Tab+N for a ringed giant or a corona): the capital arrives clear of the
       body, its nose flipped or turned away when the plain broadside would not be, and still in view; crawling, it turns
       off a planet ahead and slides past it; crippled (J in a raid) beside a planet, its drift stops short of it. Does a
       capital turned well off your heading still read as arriving ahead of you?
 
 ## Sector environments
 
-- [ ] Pilots and a star's heat (Shift+N to a corona; fly along the edge of the star's heat with enemies on you, then
+- [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
       with a squadron): enemies and your wing turn off the heat rather than chase you through it, at most grazing it,
       and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
       your own autopilot home from past the edge. Does a fight by the star still feel fair (none of them hiding in it)?
@@ -385,7 +386,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 ## The HUD
 
 - **HUD names (names over ships, roster cards, the enemy's roster).** Seen in a browser by the builder at 800×600,
-  800×520 and 560×500 (an elite beacon wing, an elite wave, a bounty's ace, a boss with elites out, Shift+X, Shift+Z):
+  800×520 and 560×500 (an elite beacon wing, an elite wave, a bounty's ace, a boss with elites out, Tab+X, Tab+Z):
   see docs/mockups/hud-names/. Not seen:
   - [ ] A squadron sector (Y) with three or four mates and anonymous wingmen flying close together: do the callsigns
         over them stay readable, and does a name hide cleanly (its chevron staying) when two would overlap?
@@ -431,7 +432,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Look and rendering
 
-- [ ] No black square when an enemy missile lands (the owner's report, 2026-12-07): from sector 3, or Shift+6 a few
+- [ ] No black square when an enemy missile lands (the owner's report, 2026-12-07): from sector 3, or Tab+6 a few
       times for missile frigates, let their missiles land on your shield and on your hull; no black square, the shield
       bubble flashes blue as before. Also glance at a planet's rim, a city's shield domes (L until a city biome), a danger
       zone's shell and the sea (L until a sea biome): their edge glow looks as before. Not reproducible on the M2 Pro it was built on, so a missing square there
@@ -532,7 +533,7 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## Boss arrival spot
 
-- [ ] A boss reached in a run (the sector's boss timer; the Shift+9 etc. debug keys still place one 350 dead ahead on purpose) arrives in view but off your cursor, to a different side each
+- [ ] A boss reached in a run (the sector's boss timer; the Tab+9 etc. debug keys still place one 350 dead ahead on purpose) arrives in view but off your cursor, to a different side each
       time, never dead ahead; the warning, the warp-in flash and the arrival message are as before.
 
 ## Screenshot tool (shot-tool)
@@ -590,21 +591,21 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## Bay clock (bay-timer)
 
-- [ ] Land on your capital (Shift+H's carrier): the bay panel shows "Bay clears you out in 60 s" and counts down once a
+- [ ] Land on your capital (Tab+H's carrier): the bay panel shows "Bay clears you out in 60 s" and counts down once a
       second. Open Loadout: the same countdown shows in the dock's header. Does it read clearly, and is a minute enough to
       repair, rearm and refit without feeling rushed?
 - [ ] Let it run out in the bay panel and, again, in the Loadout: you are flung out as with Launch, the panel closes,
       `THE BAY CLEARED YOU OUT · LAUNCHED` shows, a refit made beforehand is still fitted. Pause (Esc) while aboard and
       wait: the clock must not move.
-- [ ] A fleet battle's opening (Shift+X-style battle sector) still launches you by itself after about 1.5 s with no
+- [ ] A fleet battle's opening (Tab+X-style battle sector) still launches you by itself after about 1.5 s with no
       bay panel.
 
 ## Objective markers (objective-markers)
 
-- [ ] An intercept in a nebula (Shift+O to the intercept, Shift+N until the environment is a nebula): with the courier
+- [ ] An intercept in a nebula (Tab+O to the intercept, Tab+N until the environment is a nebula): with the courier
       in view, is the red ring with four ticks unmistakable against the gas, with COURIER and its distance under it? Turn
       away: the larger red edge arrow carries the same label. Does it read at the very start, when it is far?
-- [ ] An escort (Shift+O): each freighter's azure box shows FREIGHTER 1 to 3 and its distance; turn away and each
+- [ ] An escort (Tab+O): each freighter's azure box shows FREIGHTER 1 to 3 and its distance; turn away and each
       azure arrow carries its name. Do the names crowd when the three fly close together, and does the one that gives
       way (a nearer name covering it) matter?
 - [ ] An edge arrow's label in the lower-left corner can sit over the radar: does that bother you?
@@ -642,7 +643,7 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## Capital and boss parts, and the Bastion's hull (capital-parts)
 
-- [ ] Shift+Z (a capital raid), at attack range (300 to 600): do the Meridian's azure and the Bastion's bronze turrets,
+- [ ] Tab+Z (a capital raid), at attack range (300 to 600): do the Meridian's azure and the Bastion's bronze turrets,
       bays, engines and emitters stand out from the hull at a glance, without looking like a required target's beacon? The Bastion's parts glow
       nearly the amber of a ship that hurts on contact (a Rammer): confusing on guns bolted to a hull, or not?
 - [ ] The Bastion from its star's side and from its shaded side, near and 900 out: its terraces, buttresses, bronze
@@ -654,10 +655,10 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## High quality's cost (high-perf)
 
-- [ ] High quality on the MacBook Pro, full screen: a space sector, a fleet battle (Shift+X), a surface (L) and a city
+- [ ] High quality on the MacBook Pro, full screen: a space sector, a fleet battle (Tab+X), a surface (L) and a city
       hold the frame rate; P shows the worst frame, its GPU part well under 16 ms.
 - [ ] The sky while turning slowly all the way round and over the top, on High and Low: no seams between its parts, no
-      steps in the dark clouds, the stars as sharp as before; the same in a nebula sector (Shift+N until one).
+      steps in the dark clouds, the stars as sharp as before; the same in a nebula sector (Tab+N until one).
 - [ ] A planet sector's opening, flying down to the planet: its ground stays as sharp as before right up to the clouds.
 - [ ] Switching High and Low back and forth in the pause screen, and resizing the window, on both: no black or stretched frame.
 
@@ -694,7 +695,7 @@ are there from the start.
 
 Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened, sealing, sealed, cooled).
 
-- [ ] Fight a carrier with your own ship (Shift+9 brings one): does it feel like a boss now, and is it over in half a
+- [ ] Fight a carrier with your own ship (Tab+9 brings one): does it feel like a boss now, and is it over in half a
       minute to a minute? Does the hull hardening read as the boss bracing (its seams glowing hot, dull sparks, HARDENED), and never
       as your gun being broken?
 - [ ] Take it to 60%: the bar stops at the mark and turns blue, SEALED counts 5 down, the hull flares white. Is it plain
@@ -707,3 +708,19 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
 - [ ] Encounters, Bosses, any boss: the Hull line reads well under Weaknesses.
 - [ ] With a fully upgraded ship a boss's hull is HARDENED for most of the fight, and its hits then all look dull, a
       strong weapon's too. Is that right, or should a strong or weak hit still show through it?
+
+## The brake, and the debug keys on Tab (shift-brake)
+
+- [ ] Hold Shift at full throttle, and from a boost: the ship slows hard to its least speed, the two retro jets by the
+      nose burn the whole time it slows, and the engine's note falls (sound on). Let go: it picks up to the speed you
+      had. Is twice the usual rate enough to make a chaser overshoot, and not too much for an ordinary slow-down?
+- [ ] On a planet (L), hold Shift flying level near the ground: the ship slows and keeps its height, never dropping.
+- [ ] Shift held while you fight: the mouse, Q, E, C, X, F, R, 1 to 4, right click and the wheel (a mouse's, and a
+      trackpad's two-finger swipe) all still answer. A sideways swipe on a trackpad now changes the secondary too.
+- [ ] Safari, by hand: Shift slows the ship, the wheel picks a secondary with it held, and Tab+X starts a fleet battle
+      without the focus leaving the game.
+- [ ] Firefox, by hand: the same, and braking with a right click: its menu may open (a page cannot stop it); neither the
+      brake nor the secondary stays stuck on after. Tab+' and Tab+/ open no Quick Find.
+- [ ] Tab as the debug layer under your hand: Tab+X, Tab+9, Tab+1 (little finger on Tab). Letting go of Tab before the
+      letter fires no ability or module.
+- [ ] On Windows: both Shift keys pressed and let go one at a time leave no brake stuck on.

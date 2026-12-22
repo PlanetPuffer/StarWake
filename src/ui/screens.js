@@ -15,7 +15,7 @@ const keysOf = (...actions) => actions.map(keyText).join(' / ');
 
 /**
  * The bound keys the controls list names, per row: the secondary and module slots a ship can have, the side ability,
- * the consumables' use and switch, throttle, roll, boost, pause (Esc always pauses, so a rebound pause key shows
+ * the consumables' use and switch, throttle, roll, boost, the brake, pause (Esc always pauses, so a rebound pause key shows
  * beside it), sound and the tuning panel.
  */
 export function controlKeys() {
@@ -27,6 +27,7 @@ export function controlKeys() {
     throttle: keysOf('throttleUp', 'throttleDown'),
     roll: keysOf('rollLeft', 'rollRight'),
     boost: keysOf('boost'),
+    brake: keysOf('brake'),
     pause: keyOf('pause') === 'Escape' ? 'Esc' : `${keyText('pause')} / Esc`,
     sound: keysOf('sound'),
     tuning: keysOf('tuning'),

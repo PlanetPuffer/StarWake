@@ -71,6 +71,8 @@ test('a refused key says why and keeps waiting; Esc cancels and changes nothing'
   assert.match(status.textContent, /debug key/i);
   assert.equal(button('throttleUp').getAttribute('aria-pressed'), 'true', 'still waiting');
   press('ShiftLeft', { shiftKey: true });
+  assert.match(status.textContent, /shift can only slow down/i);
+  press('ControlLeft', { ctrlKey: true });
   assert.match(status.textContent, /modifier/i);
   assert.equal(press('Escape'), false, 'Esc while waiting went to the game (it would pause)');
   assert.equal(button('throttleUp').getAttribute('aria-pressed'), 'false');
@@ -148,4 +150,19 @@ test('Esc with nothing waiting, or Done, closes the section', () => {
   controls.open();
   root.querySelector('.controls-done').click();
   assert.equal(closed(), 2);
+});
+
+test('the brake: Shift binds to it, a taken key is refused in its own words, and the note says so', () => {
+  const { root, button, status, press, saved } = open();
+  assert.equal(button('brake').getAttribute('aria-label'), 'Slow down (hold): Shift');
+  assert.match(root.querySelector('.controls-note').textContent, /Shift can only slow down/);
+  button('brake').click();
+  press('KeyQ');
+  assert.match(status.textContent, /Shift can only slow down: give Module 1 another key first/);
+  press('KeyB');
+  assert.equal(currentBindings().brake, 'KeyB');
+  button('brake').click();
+  press('ShiftRight', { shiftKey: true });
+  assert.equal(currentBindings().brake, 'ShiftLeft');
+  assert.equal(saved.at(-1).brake, 'ShiftLeft');
 });

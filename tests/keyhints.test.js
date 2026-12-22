@@ -39,14 +39,15 @@ test("the HUD secondary panel's keys follow a rebind", () => {
 test('the controls list names every bound key, and Esc beside a rebound pause key', () => {
   assert.deepEqual(controlKeys(), {
     secondaries: '1 / 2 / 3 / 4 · wheel', modules: 'Q / E / C', ability: 'X', consumables: 'F / R',
-    throttle: 'W / S', roll: 'A / D', boost: 'Space', pause: 'Esc', sound: 'M', tuning: '`',
+    throttle: 'W / S', roll: 'A / D', boost: 'Space', brake: 'Shift', pause: 'Esc', sound: 'M', tuning: '`',
   });
-  withBound([['throttleUp', 'ArrowUp'], ['pause', 'KeyZ'], ['useConsumable', 'KeyG'], ['secondary1', 'Numpad1']], () => {
+  withBound([['throttleUp', 'ArrowUp'], ['pause', 'KeyZ'], ['useConsumable', 'KeyG'], ['secondary1', 'Numpad1'], ['brake', 'KeyB']], () => {
     const k = controlKeys();
     assert.equal(k.throttle, 'Up / S');
     assert.equal(k.pause, 'Z / Esc');
     assert.equal(k.consumables, 'G / R');
     assert.equal(k.secondaries, 'Num 1 / 2 / 3 / 4 · wheel');
+    assert.equal(k.brake, 'B');
   });
 });
 

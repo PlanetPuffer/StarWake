@@ -10,14 +10,14 @@ import { BIOMES, WILDS, groundPalettes } from './terrain.js';
 
 export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
 
-/** In Shift+N order. */
+/** In Tab+N order. */
 export const ENVIRONMENTS = ['belt', 'ringed', 'corona', 'nebula', 'wrecks'];
 export const ENVIRONMENT_NAMES = {
   belt: 'Asteroid belt', ringed: 'Ringed giant', corona: 'Star corona', nebula: 'Nebula', wrecks: 'Wreck field',
 };
 const WEIGHTS = { belt: 0.3, ringed: 0.175, corona: 0.175, nebula: 0.175, wrecks: 0.175 };
 
-/** The environment after `env` in Shift+N order, wrapping round. */
+/** The environment after `env` in Tab+N order, wrapping round. */
 export const nextEnvironment = (env) => ENVIRONMENTS[(ENVIRONMENTS.indexOf(env) + 1) % ENVIRONMENTS.length];
 
 export const ROCK_MATERIALS = ['rock', 'ice', 'metal', 'carbon'];
@@ -85,7 +85,7 @@ export function environmentOf(seed) {
 // Each seed misses a given environment with odds of at most 0.825, so this many misses in a row never happen.
 const SEED_SEARCH = 1000;
 
-/** The first seed from `start` on whose own sector is `environment`, so a sector reached by Shift+N comes back from its seed alone. */
+/** The first seed from `start` on whose own sector is `environment`, so a sector reached by Tab+N comes back from its seed alone. */
 export function seedFor(environment, start) {
   checkEnvironment(environment);
   for (let i = 0; i < SEED_SEARCH; i++) {

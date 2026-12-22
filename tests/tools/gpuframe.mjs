@@ -58,7 +58,7 @@ const BY_CAPITAL = (pick, far) => FACE(
   `(() => { const c = sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]; return c.flight.position.clone().add(c.flight.position.clone().set(${far}, ${far * 0.3}, ${far * 0.35}).applyQuaternion(c.flight.quaternion)); })()`,
   `(sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]).flight.position`);
 
-/** Each scene: page code over `sw` (window.starwake) and `key(code, shift)`; every one starts from its own sector. */
+/** Each scene: page code over `sw` (window.starwake) and `chord(code)`, a debug key with Tab held; every one starts from its own sector. */
 const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
@@ -74,9 +74,9 @@ const SCENES = {
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);
     sw.advance(0.25);
   }`),
-  battle: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(14);`,
-  capital: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
-  bastion: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
+  battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
+  capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
+  bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
@@ -151,7 +151,12 @@ async function openGame(browser, file, o) {
 const setScene = (tab, code) => tab.evaluate(`(() => {
   const sw = starwake;
   __shotReseed(${SEED});
-  const key = (code, shiftKey = false) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code, shiftKey })); };
+  const send = (type, code, more) => window.dispatchEvent(new KeyboardEvent(type, { code, ...more }));
+  const chord = (code) => { // marked Shift too, the debug layer of the builds before Tab (--html before=…)
+    send('keydown', 'Tab');
+    for (const type of ['keydown', 'keyup']) send(type, code, { shiftKey: true });
+    send('keyup', 'Tab');
+  };
   if (sw.gfx.quality !== 'high') sw.gfx.setQuality('high');
   ${code}
   sw.loop.setPaused(true);
