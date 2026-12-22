@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Merges a build's PR and tidies up after it. It never decides to merge: the owner, or the coordinating session on the
+# owner's say, runs it. Run from any checkout of the repository.
+#
+#   scripts/merge-pr.sh <n> [title] [--dry]      --dry checks and says what it would do, changing nothing
+#
+# Refuses unless PR <n> is open, mergeable and into main, a worktree has its branch at the PR's head with nothing
+# uncommitted, and the main checkout is on main. Then: squash, confirm MERGED, pull main in the main checkout, rebuild
+# it, remove the worktree, delete the local and the remote branch. A step that fails stops the script there.
+set -euo pipefail
+
+refuse() { echo "merge-pr: $*" >&2; exit 1; }
+ghp() { GH_TOKEN="$token" gh "$@"; }
+pr_fields() { ghp pr view "$n" --json state,mergeable,headRefName,headRefOid,baseRefName --jq '[.state,.mergeable,.headRefName,.headRefOid,.baseRefName]|@tsv'; }
+
+main() {
+  local dry='' title='' a
+  n=''
+  for a in "$@"; do
+    case "$a" in
+      --dry) dry=1 ;;
+      -*) refuse "unknown option $a" ;;
+      *) if [ -z "$n" ]; then n="$a"; elif [ -z "$title" ]; then title="$a"; else refuse 'too many arguments (quote the title)'; fi ;;
+    esac
+  done
+  [[ "$n" =~ ^[0-9]+$ ]] || refuse 'usage: scripts/merge-pr.sh <n> [title] [--dry]'
+
+  local root state mergeable branch oid base tree on
+  root="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+  cd "$root"
+  token="$(gh auth token --user PlanetPuffer)" || refuse 'no gh token for PlanetPuffer'
+  IFS=$'\t' read -r state mergeable branch oid base < <(pr_fields) || refuse "cannot read PR #$n"
+  [ "$state" = OPEN ] || refuse "PR #$n is $state, not OPEN"
+  [ "$mergeable" = MERGEABLE ] || refuse "PR #$n is $mergeable, not MERGEABLE (UNKNOWN: GitHub is still working it out; try again)"
+  [ "$base" = main ] || refuse "PR #$n is into $base, not main"
+  on="$(git rev-parse --abbrev-ref HEAD)"
+  [ "$on" = main ] || refuse "the main checkout is on $on, not main"
+  tree="$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==ref{print w}')"
+  [ -n "$tree" ] || refuse "no worktree has $branch"
+  [ "$(git -C "$tree" rev-parse HEAD)" = "$oid" ] || refuse "the PR's head is ${oid:0:7}, $tree is at $(git -C "$tree" rev-parse --short HEAD): push or pull first"
+  local loose
+  loose="$(git -C "$tree" status --porcelain)"
+  [ -z "$loose" ] || refuse "$tree is not clean:"$'\n'"$(head -5 <<<"$loose")"
+
+  local subject=()
+  if [ -n "$title" ]; then
+    [[ "$title" == *"(#$n)"* ]] || title="$title (#$n)"
+    subject=(--subject "$title")
+  fi
+
+  if [ -n "$dry" ]; then
+    echo "PR #$n passes: $branch at ${oid:0:7}. Would, in order:"
+    echo "  squash it${title:+ as \"$title\"} and confirm it is MERGED"
+    echo "  pull main in $root and build it (npm run build)"
+    echo "  remove the worktree $tree"
+    echo "  delete branch $branch, here and on origin"
+    return 0
+  fi
+
+  step=''
+  trap 'code=$?; [ $code -eq 0 ] || echo "merge-pr: failed at: $step. The steps after it were not run." >&2' EXIT
+  step='squash'
+  ghp pr merge "$n" --squash --match-head-commit "$oid" ${subject[@]+"${subject[@]}"}
+  step='confirm MERGED'
+  local i after=''
+  for i in 1 2 3 4 5; do
+    after="$(pr_fields | cut -f1)"
+    [ "$after" = MERGED ] && break
+    sleep 2
+  done
+  [ "$after" = MERGED ] || { echo "merge-pr: PR #$n reads $after" >&2; return 1; }
+  step='pull main'
+  local before
+  before="$(git rev-parse HEAD)"
+  git pull -q --ff-only origin main
+  step='rebuild'
+  if ! git diff --quiet "$before" HEAD -- package-lock.json; then npm ci --silent; fi
+  npm run --silent build
+  step='check nothing was committed meanwhile'
+  [ "$(git rev-parse "refs/heads/$branch")" = "$oid" ] || { echo "merge-pr: $branch has commits the PR did not have; they are not merged" >&2; return 1; }
+  step='remove the worktree'
+  git worktree remove "$tree"
+  step='delete the local branch'
+  git branch -q -D "$branch"
+  step='delete the remote branch'
+  local found=0
+  git ls-remote --exit-code --heads origin "$branch" >/dev/null || found=$?
+  if [ "$found" -eq 0 ]; then
+    git push -q --force-with-lease="$branch:$oid" origin ":$branch"
+  elif [ "$found" -ne 2 ]; then # 2: already gone (GitHub deletes it when the repository is set to)
+    return "$found"
+  fi
+  echo "merged PR #$n ($(git log -1 --format=%h) is main's head), rebuilt, removed $tree and $branch"
+}
+
+main "$@"; exit

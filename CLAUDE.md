@@ -10,7 +10,11 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
-- `npm test`: the full suite, about 10 minutes and over 4,000 tests. Always run it in the background.
+- `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
+  across every worktree on this machine, first come first served: **the way to run it** (in the background; never wait
+  for a quiet machine yourself). Ten lines of result, the whole output in a log it names; a failed timing test is rerun
+  once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
+  fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
@@ -33,7 +37,8 @@ when the way of working changes (edit it in a PR like any other file).
   ace) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's); `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
-  missing, before touching the shared browser.
+  missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
+  (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
 - `npm run gpuframe` (`-- --scenes a,b --quality high,low --html before=x.html,after=y.html --shots dir`): the GPU's
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
@@ -44,6 +49,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare.
+- `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
+  band and perf limit changes, tests and the related ones run, what it did not check (see that file).
+- `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
+  refusals (see that file). Only on the owner's say to merge.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
 
 ## Where the state lives (read these, not old chats)
@@ -60,7 +69,8 @@ when the way of working changes (edit it in a PR like any other file).
 **The coordinating session** (talks to the owner):
 
 - Designs with the owner, writes or commissions specs, dispatches builds, verifies their PRs, and merges only when
-  the owner says so (squash), then pulls `main`, rebuilds, and removes the build's worktree and branch.
+  the owner says so (squash), then pulls `main`, rebuilds, and removes the build's worktree and branch. Check with
+  `node scripts/check-pr.mjs <n>`, merge with `scripts/merge-pr.sh <n>`.
 - One build agent per PR, each in its own git worktree cut from current `origin/main`, with its own browser port.
   Brief it with `docs/build-brief.md` filled in; never retell `docs/build-rules.md` in the brief.
 - Every brief says **DO NOT MERGE**: the agent opens its PR and stops.
@@ -86,10 +96,15 @@ when the way of working changes (edit it in a PR like any other file).
 - **Brief narrowly:** name the spec file and the section(s) the build needs, the files likely touched, and what
   done looks like. Do not paste specs or code into briefs; the agent reads them.
 - **Use the tools in the repo** instead of rebuilding them in a scratchpad: `scripts/new-build.sh` (worktree,
-  branch, `npm ci`), `tests/tools/squadmix.mjs`, `scripts/fold-changes.mjs`.
+  branch, `npm ci`), `tests/tools/squadmix.mjs`, `scripts/fold-changes.mjs`, `npm run test:queue`,
+  `scripts/check-pr.mjs` (instead of reading a PR's whole diff first), `scripts/merge-pr.sh`, `npm run shot --
+  <scenario> --sheet`.
+- **Pictures:** the coordinating session copies them out of a worktree (to its scratchpad) before opening them: opening
+  a file inside a worktree loads that worktree's `CLAUDE.md` again each time.
+- **Short reports:** a build reports in at most 25 lines (see `docs/build-brief.md`); the rest is in the PR body.
 - **Changelog fragments:** builds write `changes/<branch>.md`, not `CHANGELOG.md` directly, so parallel PRs do not
   conflict. Fold them when cutting a release.
-- **Do not poll.** Background agents and `npm test` notify when done.
+- **Do not poll.** Background agents and `npm run test:queue` notify when done.
 
 ## Build tools into the codebase
 
@@ -118,7 +133,7 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
   for every code PR (Sonnet on small, Opus on full). A cheaper model is fine for a small build; a skipped check is
   not.
 - **Frame rate:** the game must stay smooth. Anything that adds per-frame work (meshes, particles, shaders,
-  post-processing, per-ship AI) runs the perf tests (`tests/*perf.test.js`, part of `npm test`) and, for a large
+  post-processing, per-ship AI) runs the perf tests (`tests/*perf.test.js`, part of `npm run test:queue`) and, for a large
   change, `npm run bench`, and says the result in the PR. Never raise a perf baseline without saying why in the
   report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
 - **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly

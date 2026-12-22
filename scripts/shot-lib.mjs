@@ -11,7 +11,7 @@ export const SIDES = Object.freeze(['compact', 'hegemony', 'bloom']);
 const PORT_SEARCH = 100; // how many ports past the first are tried
 
 export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
-       [--port N] [--gpu]
+       [--port N] [--gpu] [--sheet] [--before dir]
        npm run shot -- --list`;
 
 const int = (text, what, min, max) => {
@@ -26,10 +26,10 @@ export const isOwnerPort = (port) => OWNER_PORTS.includes(port);
 
 /**
  * `argv` (the words after the script name) as options: `{ scenario, side, seed, sector, size: {width, height}, out,
- * port, gpu, list }`. Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
+ * port, gpu, list, sheet, before }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
  */
 export function parseArgs(argv) {
-  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, list: false };
+  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, list: false, sheet: false, before: null };
   const list = [...argv];
   const value = (flag) => {
     const v = list.shift();
@@ -67,6 +67,11 @@ export function parseArgs(argv) {
         break;
       }
       case '--gpu': o.gpu = true; break;
+      case '--sheet': o.sheet = true; break;
+      case '--before':
+        o.before = value(flag);
+        o.sheet = true;
+        break;
       case '--list': o.list = true; break;
       default:
         if (flag.startsWith('-')) throw new Error(`unknown option ${flag}`);
@@ -177,3 +182,23 @@ export function imageStats(rgba) {
   const spread = Math.sqrt(Math.max(0, (n ? sumSq / n : 0) - mean * mean));
   return { blank: n === 0 || spread < 2 || mean < 3, mean, spread };
 }
+
+/** The contact sheet's limits: its width in pixels and its file's size in bytes. */
+export const SHEET = Object.freeze({ width: 1600, bytes: 300 * 1024, label: 28 });
+
+/**
+ * Where each picture goes on a contact sheet of `count` shots of `size`: two to a row (one alone has the row), or, when
+ * `paired`, one shot a row with before on the left and after on the right. Cells are `{x, y, w, h}` (the picture, its
+ * label in the SHEET.label pixels above it), in order: before and after of each shot when paired.
+ */
+export function sheetLayout(count, size, paired = false) {
+  const n = paired ? count * 2 : count;
+  const columns = n === 1 ? 1 : 2;
+  const w = columns === 1 ? Math.min(SHEET.width, size.width) : SHEET.width / columns;
+  const h = Math.round((w * size.height) / size.width);
+  const cells = Array.from({ length: n }, (_, i) => ({ x: (i % columns) * w, y: Math.floor(i / columns) * (h + SHEET.label) + SHEET.label, w, h }));
+  return { width: w * columns, height: Math.ceil(n / columns) * (h + SHEET.label), cells };
+}
+
+/** The JPEG settings to try, best first, until the sheet is under SHEET.bytes: lower quality, then a smaller picture. */
+export const sheetTries = () => [1, 0.8, 0.64, 0.5, 0.4, 0.3].flatMap((scale) => [0.82, 0.68, 0.54, 0.4].map((quality) => ({ scale, quality })));

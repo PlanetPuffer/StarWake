@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test \"tests/!(*?perf).test.js\" && node --test --test-concurrency=1 \"tests/*?perf.test.js\"",
+    "test": "node --max-old-space-size=8192 --test \"tests/!(*?perf).test.js\" && node --max-old-space-size=8192 --test --test-concurrency=1 \"tests/*?perf.test.js\"",
+    "test:queue": "node scripts/test-queue.mjs",
     "serve": "node serve.mjs",
     "bench": "node bench/step.mjs",
     "shot": "node scripts/shot.mjs",

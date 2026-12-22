@@ -210,21 +210,11 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
-0. **Tools that save the coordinating session's tokens and the Mac's time** (the owner asked for it on 2026-12-21; one
-   small Sonnet build, first after the 5-hour limit resets):
-   - *A queue for full test runs* (`npm run test:queue`): one full suite at a time across all worktrees, in order, with its
-     log and a five-line result. Tonight several ran at once (load over 100), perf tests failed falsely, and two builds
-     idled for an hour waiting for a gap.
-   - *A merge script* (`scripts/merge-pr.sh <n>`): refuses unless the PR is open, mergeable and its worktree clean; then
-     squash, pull, rebuild, remove the worktree and branch. Done by hand a dozen times tonight.
-   - *A check script* (`scripts/check-pr.mjs <n>`): in under 40 lines: files by area, authors, any attribution line, any
-     difficulty band or perf limit touched, tests changed, the related test files run, what the PR says it did not check.
-   - *One contact sheet for screenshots* (`npm run shot -- <scenario> --sheet`): before and after side by side in one small
-     picture, not six large ones.
-   - *Fewer docs conflicts*: git's union merge for files that are only appended to (`docs/verify-checklist.md`,
-     `docs/backlog.md`), if it proves safe.
-   - *Shorter reports*: `docs/build-brief.md` asks for at most 25 lines in a fixed order (PR, result, numbers against
-     target, not checked, owner's questions); the rest belongs in the PR.
+0. **Tools that save the coordinating session's tokens and the Mac's time** (the owner asked for it on 2026-12-21),
+   built on `saver-tools`. Git's union merge was tried and left out: a bullet deleted or ticked by one build comes back
+   or doubles when another appends.
+   - What it added: `npm run test:queue`, `scripts/merge-pr.sh`, `scripts/check-pr.mjs`, `npm run shot -- <scenario>
+     --sheet` and reports of at most 25 lines (CLAUDE.md, Commands).
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
 2. Messages in flight (run-over spec, build 2), then the radio's PR 1 (it speaks through it).

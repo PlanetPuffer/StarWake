@@ -2,7 +2,7 @@
 // No browser here: `npm run shot` is run by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OWNER_PORTS, chromeCandidates, findChrome, imageStats, isOwnerPort, parseArgs, pickPort } from '../scripts/shot-lib.mjs';
+import { OWNER_PORTS, SHEET, chromeCandidates, findChrome, imageStats, isOwnerPort, parseArgs, pickPort, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
 import { SCENARIOS } from '../scripts/shot-scenarios.mjs';
 
 test('parseArgs: defaults and every option', () => {
@@ -70,4 +70,23 @@ test('every scenario is a function of the options returning steps with a known v
     assert.ok(steps.length > 0 && steps.some((x) => x.shot), `${name} takes a shot`);
     for (const step of steps) assert.ok(verbs.some((v) => v in step), `${name}: ${JSON.stringify(step)}`);
   }
+});
+
+test('--sheet and --before (which implies it) are read', () => {
+  assert.equal(parseArgs(['boss']).sheet, false);
+  assert.equal(parseArgs(['boss', '--sheet']).sheet, true);
+  const o = parseArgs(['boss', '--before', '../x/shots']);
+  assert.deepEqual([o.sheet, o.before], [true, '../x/shots']);
+  assert.throws(() => parseArgs(['boss', '--before']), /needs a value/);
+});
+
+test('a contact sheet is at most 1600 wide, two to a row, or before beside after', () => {
+  const size = { width: 1280, height: 720 };
+  assert.deepEqual([sheetLayout(1, size).width, sheetLayout(3, size).width, sheetLayout(3, size).cells.length], [1280, SHEET.width, 3]);
+  const paired = sheetLayout(2, size, true);
+  assert.equal(paired.width, SHEET.width);
+  assert.equal(paired.cells.length, 4);
+  assert.equal(paired.cells[0].y, paired.cells[1].y);
+  assert.deepEqual([paired.cells[0].x, paired.cells[1].x], [0, 800]);
+  assert.ok(sheetTries()[0].scale === 1 && sheetTries().at(-1).scale < 0.5);
 });
