@@ -31,6 +31,25 @@ const circle = (way) => (sim, boss) => {
 };
 const circling = circle(1);
 
+/** Parked 20 inside the arena's edge, where `seed` puts it. */
+const edged = (seed) => (sim, boss) => {
+  sim.player.flight.position.set(Math.cos(2 * seed), 0, Math.sin(2 * seed)).multiplyScalar(sim.plan.arena - 20);
+  return still(sim, boss);
+};
+/** Hidden `off` from the harm of the body nearest the start, on the arena's inside of it. */
+const hiding = (off) => {
+  let spot = null;
+  return (sim, boss) => {
+    const me = sim.player.flight.position;
+    if (!spot && sim.bodies.length) {
+      const b = sim.bodies.reduce((a, c) => (a.pos.distanceTo(me) - a.harm < c.pos.distanceTo(me) - c.harm ? a : c));
+      spot = b.pos.clone().negate().normalize().multiplyScalar(b.harm + off).add(b.pos);
+    }
+    if (spot) me.copy(spot);
+    return still(sim, boss);
+  };
+};
+
 /** `seconds` of a `role` boss unhurt about `pilot`, in open space or, with `sector`, among a real one's bodies, arriving where it would: what it did. */
 function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt', bare: {} } }) {
   const sim = createSim({ seed, ...options });
@@ -121,10 +140,7 @@ for (const role of COURSED) {
 
   test(`the ${role} gives a pilot parked on the arena's edge room, whatever else it is short of`, () => {
     for (const environment of ENVIRONMENTS) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const { near } = fly(role, (sim) => {
-        sim.player.flight.position.set(Math.cos(2 * seed), 0, Math.sin(2 * seed)).multiplyScalar(sim.plan.arena - 20);
-        return still(sim);
-      }, { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
+      const { near } = fly(role, edged(seed), { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
       assert.ok(near > 90, `${environment}, seed ${seed}: came to ${near.toFixed(0)}`);
     }
   });
@@ -151,16 +167,7 @@ for (const role of COURSED) {
 
   test(`the ${role} keeps out of the bodies' harm about a pilot who hides by one`, (t) => {
     for (const environment of ENVIRONMENTS) for (const seed of SEEDS) for (const off of [60, 200]) {
-      let spot = null;
-      const r = fly(role, (sim) => {
-        const me = sim.player.flight.position;
-        if (!spot && sim.bodies.length) { // beside the nearest body, on the arena's inside of it
-          const b = sim.bodies.reduce((a, c) => (a.pos.distanceTo(me) - a.harm < c.pos.distanceTo(me) - c.harm ? a : c));
-          spot = b.pos.clone().negate().normalize().multiplyScalar(b.harm + off).add(b.pos);
-        }
-        if (spot) me.copy(spot);
-        return still(sim);
-      }, { seed, seconds: 150, options: { environment, sector: { number: 1, boss: role } } });
+      const r = fly(role, hiding(off), { seed, seconds: 150, options: { environment, sector: { number: 1, boss: role } } });
       if (r.body < 40 || r.edge < 40) t.diagnostic(`${environment}, seed ${seed}, ${off} off a body: ${r.body.toFixed(0)} from a body, ${r.edge.toFixed(0)} from the edge`);
       assert.ok(r.body > 0, `${environment}, seed ${seed}, ${off} off a body: ${(-r.body).toFixed(0)} into a body`);
       assert.ok(r.edge > 0, `${environment}, seed ${seed}, ${off} off a body: ${(-r.edge).toFixed(0)} past the edge`);
@@ -218,22 +225,23 @@ test('the dreadnought swings its flank to you while its hull is sealed', () => {
       }
       if (sealed < 5) { boss.dmg.staying.seal = 1; sealed += DT; to = noseOff(sim, boss); }
     }), { seed, seconds: 20 });
-    assert.ok(from < 5 && to > 35, `seed ${seed}: ${from.toFixed(0)}° to ${to.toFixed(0)}° off its nose`);
+    assert.ok(from < 5 && to > 65, `seed ${seed}: ${from.toFixed(0)}° to ${to.toFixed(0)}° off its nose`);
   }
 });
 
 test('in its last phase the dreadnought bears in on you through its lance from farther than it closes', () => {
   const { closes } = BOSS_PHASES.dreadnought[2];
   for (const seed of SEEDS) {
-    const turns = [];
+    const turns = [], offs = [];
     let was = 'idle', start = null;
     fly('dreadnought', inPhase(3, (sim, boss) => {
       const { mode } = boss.ai.beam, far = boss.flight.position.distanceTo(sim.player.flight.position);
       if (mode === 'sweep' && was === 'charge') start = far > closes ? far : null;
-      if (mode === 'idle' && was === 'sweep' && start !== null) turns.push(start - far);
+      if (mode === 'idle' && was === 'sweep' && start !== null) { turns.push(start - far); offs.push(noseOff(sim, boss)); }
       was = mode;
     }), { seed });
     assert.ok(turns.length >= 2 && mean(turns) > 0, `seed ${seed}: ${turns.map((x) => x.toFixed(0))}`);
+    assert.ok(Math.min(...offs) < 45, `seed ${seed}: never bow-on, ${offs.map((x) => x.toFixed(0))}° off its nose as its sweeps end`);
   }
 });
 
@@ -251,6 +259,15 @@ test('the dreadnought never rams and keeps out of bodies and the arena in its la
     for (const environment of ENVIRONMENTS) for (const seed of SEEDS) {
       const r = fly('dreadnought', inPhase(phase, () => {}, circling), { seed, seconds: 120, options: { environment, sector: { number: 1, boss: 'dreadnought' } } });
       assert.ok(r.body > 0 && r.edge > 0, `phase ${phase}, ${environment}, seed ${seed}: ${r.body.toFixed(0)} from a body, ${r.edge.toFixed(0)} from the edge`);
+    }
+    for (const environment of ENVIRONMENTS) for (const seed of [1, 2, 3, 7, 8]) {
+      const options = { environment, sector: { number: 1, boss: 'dreadnought' } };
+      for (const [name, pilot] of [['hiding 60 off a body', hiding(60)], ['hiding 200 off a body', hiding(200)], ['on the edge', edged(seed)]]) {
+        const r = fly('dreadnought', inPhase(phase, () => {}, pilot), { seed, seconds: 120, options });
+        // a pilot on the edge may sit in a body's harm (the corona's star, seed 7), leaving no leg clear of it: there its middle stays out
+        const clear = name === 'on the edge' ? -r.boss.radius : 0;
+        assert.ok(r.body > clear && r.edge > 0, `phase ${phase}, ${environment}, seed ${seed}, ${name}: ${r.body.toFixed(0)} from a body, ${r.edge.toFixed(0)} from the edge`);
+      }
     }
   }
 });
@@ -271,5 +288,21 @@ test('with a capital ship in the sector the dreadnought never flies into its hul
     }, { seed, seconds: 90, options: { environment: 'belt', sector: { number: 5, boss: 'dreadnought' } } });
     assert.ok(opened && checked > 0, 'no capital came');
     assert.equal(inside, 0, `${design}, seed ${seed}: ${inside.toFixed(1)} s inside it`);
+  }
+});
+
+test('a seal does not drive the dreadnought into one close on its bow', (t) => {
+  for (const phase of [2, 3]) for (const seed of SEEDS) for (const ahead of [200, 250, 300]) { // as close as the parked pilot above comes
+    let parked = null, sealed = 0;
+    const r = fly('dreadnought', inPhase(phase, (sim, boss) => {
+      if (sim.time <= 12) return;
+      if (!parked) {
+        parked = forwardOf(boss.flight.quaternion, new Vector3()).multiplyScalar(ahead).add(boss.flight.position);
+        sim.player.flight.position.copy(parked);
+      }
+      if (sealed < 5) { boss.dmg.staying.seal = 1; sealed += DT; }
+    }), { seed, seconds: 30 });
+    t.diagnostic(`phase ${phase}, seed ${seed}, ${ahead} ahead: came to ${r.near.toFixed(0)}`);
+    assert.ok(r.near > 20, `phase ${phase}, seed ${seed}, ${ahead} ahead: came to ${r.near.toFixed(0)}`);
   }
 });

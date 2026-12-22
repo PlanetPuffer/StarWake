@@ -25,6 +25,7 @@ const REST = 3;        // s it keeps a leg the player has come into the way of b
 const WAYS = [1, 0.7, 1.35, 0.4, 1.7]; // shares of `round` tried, the first with room each way taken…
 const WAY_AHEAD = 450;  // the player in its way counts this far ahead
 const STEP = 1, STEPS = 30; // a leg is looked at this far on, s and steps of it
+const HELD = 10;        // …and a heading held off a leg this many
 const PASSING = 60;    // they fly across its line this fast before it goes the other way than its nose is on, to pass them
 const LEAN = 0.2;      // less than this of a level way to go on (it is over them, or its nose across their line): its axis gives one
 
@@ -54,19 +55,20 @@ function passes(a, b, p) {
  * The room a leg of `ship`'s to `to` leaves past what it asks (below 0: short of it) of the arena's edge, the bodies'
  * harm and the player at `mark`, along the way it would really fly there: its turn onto the leg swings wide, its path
  * following its nose late (its flight's own turn rate and `alignRate`), so that is flown out here a step at a time,
- * and OVERRUN past its end: a leg that ends nose on to a body leaves no next one clear of it.
+ * and OVERRUN past its end: a leg that ends nose on to a body leaves no next one clear of it. With no `mark`, the room
+ * of bodies and the edge alone, over `steps` of it.
  */
-function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim) {
+function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim, steps = STEPS) {
   const f = ship.flight, follow = 1 - Math.exp(-alignRate * STEP);
   const asks = (at) => {
     let room = sim.plan.arena - EDGE - at.length();
     for (const b of sim.bodies) room = Math.min(room, at.distanceTo(b.pos) - b.harm - (spec.swing ?? SWING));
-    const berth = at.distanceTo(mark) - BERTH - ship.radius;
+    const berth = mark ? at.distanceTo(mark) - BERTH - ship.radius : Infinity;
     return Math.min(room - ship.radius, berth < 0 ? berth * YIELD : berth);
   };
   const at = _at.copy(f.position), nose = forwardOf(f.quaternion, _nose), vel = _vel.copy(f.velocity);
   let room = Infinity;
-  for (let k = 0; k < STEPS; k++) {
+  for (let k = 0; k < steps; k++) {
     if (toward(at, to, _w) < CORNER) break;
     const off = nose.angleTo(_w), turn = yawRate * STEP;
     if (off <= turn) nose.copy(_w);
@@ -80,6 +82,15 @@ function roomFor(ship, to, mark, spec, { yawRate, alignRate }, sim) {
     room = Math.min(room, asks(at));
   }
   return Math.min(room, asks(at), asks(at.addScaledVector(nose, OVERRUN)));
+}
+
+/**
+ * Whether `ship` has room of the bodies and the arena's edge to leave its leg and head along `way` (level, of length 1)
+ * for as far as `far`, flying at `spec`'s speeds, and to turn off that again.
+ */
+export function roomAlong(ship, way, far, spec, params, sim) {
+  _p.copy(ship.flight.position).addScaledVector(way, far + CORNER);
+  return roomFor(ship, _p, null, spec, params, sim, HELD) >= 0;
 }
 
 /** Whether the player at `mark` is ahead of `ship` along `way` (of length 1) and in its path, by the berth it gives them. */

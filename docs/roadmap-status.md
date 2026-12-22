@@ -211,7 +211,6 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `squadron-duel` | The squadron duel (squadron against squadron, PR 3) | in `world.js`; report win rates against its spec §4.1; new radio lines go to the owner to read |
-| `dreadnought-course` | Boss presence PR 3, the dreadnought's course | in `boss.js` |
 | `raid-finishers` | Capital raid PR 3, the ring run and the forge | in `world.js` |
 | `honest-targeting` | The auto-target picks only what you can hit | before fleet war build 1 |
 

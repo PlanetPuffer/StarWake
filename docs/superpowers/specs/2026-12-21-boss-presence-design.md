@@ -364,7 +364,8 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
 - **The course** (`ROLE_STATS.dreadnought.course`): legs ending 440 from you and 80° further round, 40 along them and 38
   in the turn, top speed 40, turn rate 0.18, `alignRate` 0.35 (the carrier: 0.2 and 0.4). A leg's turn keeps 160 off a
   body's harm, not 100: it turns wider than the carrier. The old `range` of its three phases is gone.
-- **The steadying**: from 1 s before its lance is ready until the last pass is swept it flies a leg of its own at 12,
+- **The steadying**: from 1 s before its lance is ready, at a pilot within 640 (farther off it is catching up, and
+  lances from a leg at speed), until the last pass is swept it flies a leg of its own at 12,
   and as that ends another, on which it surges. It steadies the same way for a pilot in its path.
 - **Where it left §2, and why.** §2 had a surge of about 30, a steadying of about 10 begun 2.5 s ahead, legs of about
   470 and an ease to about 20 in the turn. With those it went round a still pilot well under §5's 200° a minute (about
@@ -375,27 +376,31 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
 - **Its engines hold it against the bodies' pull** (`ROLE_STATS.dreadnought.holds`, one line in `world.js` `pull`).
   Following its nose this late, near a star it stalled sideways, gravity cancelling what its turn made, and sat in the
   heat. The carrier still feels the pull.
-- **The seal** (§3): while sealed it turns its flank to you at its turning speed, about 40° or more in the 5 s from
-  bow-on.
+- **The seal** (§3): while sealed it turns its flank to you at its turning speed, about 70° off its bow in the 5 s
+  from bow-on.
 - **Phase 3** (`closes: 250`, centre to centre): farther off than that as it lances, it brings its bow round and bears
-  in. A pilot who never moves sees its hull come within about 70 of them (150 before).
+  in. A pilot who stays on it sees its hull come within about 70 of them (150 before); one who sits still, 140 (310).
+- **It leaves its leg for the seal or the bearing-in only with room to** (`course.js` `roomAlong`), and takes a new
+  leg when it is done.
+- **What still is not held**: a pilot sitting inside a star's heat by the arena's edge leaves it no leg clear of the
+  heat, and it can dip its hull, never its middle, into it (the carrier's course does the same).
 - **Measured** (`bossflight.mjs`, three seeds, 90 s a phase; before → after, a pilot who stays on it):
 
   | phase | side-on % | speed slow/mean/fast | round you, °/min | lance hits % | battery bolts /min | hull lost /min |
   | --- | --- | --- | --- | --- | --- | --- |
   | 1 | 5 → 90 | 14/14/14 → 12/23/40 | 90 → 305 | 100 → 100 | 40 → 99 | 86 → 510 |
   | 2 | 5 → 90 | 14 → 12/20/34 | 90 → 297 | 100 → 100 | 58 → 138 | 282 → 1112 |
-  | 3 | 76 → 87 | 14 → 12/17/31 | 127 → 270 | 100 → 100 | 108 → 183 | 809 → 1622 |
+  | 3 | 76 → 87 | 14 → 12/17/31 | 127 → 272 | 100 → 100 | 108 → 185 | 809 → 1634 |
 
-  A still pilot: side-on 73 to 95%, hull 34/151/597 → 294/822/1278. One circling it: side-on 85 to 92%, hull
-  60/262/478 → 34/450/417, the lance's hits in phase 3 60% → 40%. The lance fires as often as before (5.3, 6 and 9.3
+  A still pilot: side-on 71 to 95%, hull 34/151/597 → 294/822/1295. One circling it: side-on 85 to 92%, hull
+  60/262/478 → 34/450/438, the lance's hits in phase 3 60% → 40%. The lance fires as often as before (5.3, 6 and 9.3
   passes a minute).
-- **The fight's bands** hold (`dreadnoughtfight.test.js`, sector 1): the strafer loses 47, 413 and 454 hull a minute by
-  phase (43, 199, 427 before) and takes the lance on 4.3, 5.7 and 5.3 passes (3.2, 3.5, 5); the ace loses none.
+- **The fight's bands** hold (`dreadnoughtfight.test.js`, sector 1): the strafer loses 47, 413 and 490 hull a minute by
+  phase (43, 199, 427 before) and takes the lance on 4.3, 5.7 and 5.5 passes (3.2, 3.5, 5); the ace loses none.
 - **Kill times** (`bossfights.mjs`), seconds, before → after:
 
   | sector | the eight fully upgraded | half upgraded | stock (limit 90 at sector 1) |
   | --- | --- | --- | --- |
-  | 1 | 33 to 44 → 31 to 43 | 42 → 40 | 65 → 69 |
-  | 12 | 37 to 57 → 38 to 50 | 51 → 45 | 98 → 81 |
+  | 1 | 33 to 44 → 31 to 43 | 42 → 39 | 65 → 69 |
+  | 12 | 37 to 57 → 38 to 50 | 51 → 45 | 98 → 80 |
 
