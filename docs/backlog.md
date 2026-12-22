@@ -1788,3 +1788,10 @@ it), and add new deferred findings here in the PR that defers them.
 - The marks' keep-out boxes are estimates of where the HUD's words stand; only the goal line, steps and card are held to
   the real styles (`tests/capitalraidlayout.test.js`).
 
+## City life (city look PR 2), deferred from review
+
+- `render/citylayout.js`'s `busyness()` repeats `HEART` and `OUTSKIRTS` of `gen/city.js` (1300, 2100), which are not
+  exported: export and use them.
+- Past the light budget the outskirts have road pools with no lamp over them.
+- The high view over a city costs more GPU time than before (see the spec's Built section): if the laptop runs hot,
+  the steam's size and the craft count are the places to cut.

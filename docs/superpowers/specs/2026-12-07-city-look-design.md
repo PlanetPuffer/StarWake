@@ -347,3 +347,38 @@ either order), clearing in 69 s and 100 s (main 57 and 101).
 - Step time: `tests/cityperf.test.js` holds a city surface within 2.5 times the busiest boss fight (main measured
   1.5 to 2 times, up to 2.7 on a loaded machine; the branch the same).
 - Building a city surface (seeds 1 to 40, sector 9): 50 ms on average, 80 at most (main 58 and 176), on the descent.
+
+## Built: PR 2 (life)
+
+View only; no file under `src/sim/` or `src/gen/` changed. `render/citylayout.js` plans it (lanes, shuttles, lights,
+steaming stacks, searchlights) from what the sim has built, on the `city life` stream; `render/citylife.js` draws it;
+the street pools are in `grounddetail.js`, the signs and windows in `buildings.js`. Shot scenario `citylife`;
+`gpuframe` and `heat` scenes `cityhigh`, `cityport`, `cityday`.
+
+**Rulings**, where the build differs from the text above:
+
+- The planning is under `render/`, not `gen/`, since PR 2 changes nothing there.
+- Every third avenue is a thoroughfare with twelve times a side street's traffic: spread alike over every avenue, 480
+  craft read as none.
+- An avenue lane follows its ground (or the deck) in straight pieces, within 8, none over 1,600.
+- A convoy's whole road counts as a required target, so no lane runs within 80 of its train.
+- Shuttles (two, one where only one way is clear) climb off a pad and leave at 300 over the mean ground, above the sky
+  lanes, on a straight way of their own, not along a sky lane.
+- The craft are a car, a hauler with a round pod and a round liner for a shuttle, of 64 to 128 triangles (not about
+  20): at 20 they were boxes up close. All three are in one mesh, each instance drawing its own.
+- A street lamp has a post, drawn in the lamp's own point sprite, so no draw is added. Past the budget the lamps kept
+  are those round downtown, the works and the spaceport.
+- Also lit, steady and only at dusk: tank tops and hangar ridges.
+- A searchlight stands on the control tower as well as on downtown roofs.
+- A car, hauler or shuttle's lamp faces are black but for their light, so nothing sums past the bloom threshold.
+- Downtown weighs 7 (not 3) in where craft fly: at 3 it read as empty from where the fight starts.
+- The pads' chase and the rail's guides take the palette's second accent, the cooler one; no craft takes the first.
+- Steam puffs grow from 18 to 80 with a sideways spread, from 0.3 opacity (not 4 to 30 from 0.35): small ones read
+  as a chain of beads. It is drawn under the glows.
+- At a corner one lamp stands, not two. On low quality the road's pools follow the lamps, every 80.
+
+**Measured** (ratio 2, High, before and after): 6.0 to 6.4 ms a frame on the GPU in the city scenes (`gpuframe`),
+within 0.2 ms of `main`. `heat`: the high view over the city costs about 12 to 27% more GPU time a second in three
+runs; the other city screens are within the noise. Planning the life takes about 25 to 45 ms on arriving at a city.
+`heat` and `gpuframe` stand in for the debug-P frame probe, which was not run.
+

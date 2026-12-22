@@ -178,10 +178,18 @@ function part(geo, tone, facade, glow) {
 const NO_GLOW = [0, 0, 0];
 const SIGN_GLOW = 0.45; // a sign's light, a share of its accent: well under the bloom's threshold
 
+/**
+ * The facade of a sign at `at`: blank, and for a third of them alive: `z` its own phase, `w` 1 (it cycles between the
+ * palette's accents) or 2 (it flickers).
+ */
+function signFacade([x, y, z]) {
+  return hash(x, z, y) < 1 / 3 ? [0, 1, hash(z, y, x), hash(y, x, z) < 0.5 ? 1 : 2] : BLANK;
+}
+
 /** One piece of small detail (see citydetail.js) as a part. */
-function detailPart({ at, size, yaw, color, glow }) {
+function detailPart({ kind, at, size, yaw, color, glow }) {
   const colour = new THREE.Color(color), light = glow === undefined ? NO_GLOW : new THREE.Color(glow).multiplyScalar(SIGN_GLOW).toArray();
-  return part(new THREE.BoxGeometry(...size).rotateY(-yaw).translate(...at), () => colour, BLANK, light);
+  return part(new THREE.BoxGeometry(...size).rotateY(-yaw).translate(...at), () => colour, kind === 'sign' ? signFacade(at) : BLANK, light);
 }
 
 /**
@@ -228,6 +236,9 @@ uniform vec3 uWindow;   // the light in a lit window
 uniform vec4 uLit;      // the share of windows lit, by neighbourhood
 uniform vec3 uGlass;    // the palette's glass
 uniform vec3 uSky;      // what a curtain wall mirrors at a glancing angle: the sky's horizon
+uniform vec3 uSignNext; // the light a cycling sign turns to…
+uniform vec3 uSignElse; // …or, where it is that colour already, this one
+uniform float uTime;
 vec3 windowGlow = vec3(0.0);
 
 float whash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -252,13 +263,26 @@ vec3 windows(vec3 base, vec3 p, vec3 n) {
   float pane = step(edge.x, f.x) * step(f.x, edge.y) * step(edge.z, f.y) * step(f.y, edge.w);
   int hood = int(vFacade.z + 0.5);
   float share = hood == 0 ? uLit.x : hood == 1 ? uLit.y : hood == 2 ? uLit.z : uLit.w;
-  float lit = step(1.0 - share, whash(vec3(floor(cell), floor(dot(n.xz, vec2(3.0, 7.0))))));
+  vec3 window = vec3(floor(cell), floor(dot(n.xz, vec2(3.0, 7.0))));
+  // Each window is drawn again every 133 s, at a moment of its own: about 2% of them change in any 20 s.
+  window.z += 17.0 * floor(uTime / 133.0 + whash(window + 5.0));
+  float lit = step(1.0 - share, whash(window));
   float sharp = 1.0 - smoothstep(0.5, 1.0, footprint / min(size.x, size.y));
   float glass = mix(mix(0.35, 0.75, glassy), pane, sharp) * facing;
   windowGlow = uWindow * 0.45 * facing * mix(0.4 * share, pane * lit, sharp);
   vec3 wall = mix(base, mix(base * 0.6, uGlass, 0.3 + 0.5 * glassy), glass * 0.65);
   float glance = 1.0 - clamp(abs(dot(n, normalize(cameraPosition - p))), 0.0, 1.0);
   return mix(wall, uSky, glassy * facing * glance * glance * glance * 0.6);
+}
+
+// A sign's light now: steady, or turning slowly to another accent and back, or flickering as a tired tube does.
+vec3 signGlow() {
+  if (vFacade.x != 0.0 || vFacade.w < 0.5) return vGlow;
+  if (vFacade.w < 1.5) {
+    vec3 next = distance(vGlow, uSignNext) < 0.01 ? uSignElse : uSignNext;
+    return mix(vGlow, next, smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(uTime * 0.4 + vFacade.z * 6.2832)));
+  }
+  return vGlow * (whash(vec3(floor(uTime * 9.0), floor(vFacade.z * 997.0), 1.0)) < 0.07 ? 0.35 : 1.0);
 }
 `;
 
@@ -275,6 +299,8 @@ export function setLook(uniforms, look) {
   uniforms.uLit.value.set(lit.downtown, lit.residential, lit.industrial, lit.spaceport);
   uniforms.uGlass.value.set(look.glass);
   uniforms.uSky.value.set(look.sky.horizon).multiplyScalar(0.7);
+  uniforms.uSignNext.value.set(look.accents[1]).multiplyScalar(SIGN_GLOW);
+  uniforms.uSignElse.value.set(look.accents[0]).multiplyScalar(SIGN_GLOW);
 }
 
 /**
@@ -283,7 +309,7 @@ export function setLook(uniforms, look) {
  */
 export function withWindows(material, look = LOOKS[3]) {
   const before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey();
-  const uniforms = { uWindow: { value: new THREE.Color() }, uLit: { value: new THREE.Vector4() }, uGlass: { value: new THREE.Color() }, uSky: { value: new THREE.Color() } };
+  const uniforms = { uWindow: { value: new THREE.Color() }, uLit: { value: new THREE.Vector4() }, uGlass: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSignNext: { value: new THREE.Color() }, uSignElse: { value: new THREE.Color() }, uTime: { value: 0 } };
   setLook(uniforms, look);
   material.userData.windows = uniforms;
   material.customProgramCacheKey = () => `${beforeKey}\nwindows`;
@@ -295,7 +321,7 @@ export function withWindows(material, look = LOOKS[3]) {
     shader.vertexShader = v;
     let f = patch(shader.fragmentShader, 'void main() {', `${WINDOW_FRAGMENT_PARS}\nvoid main() {`);
     f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = windows(diffuseColor.rgb, vBuildingPos, normalize(vBuildingNormal));');
-    f = patch(f, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += windowGlow + vGlow;\n\ttotalEmissiveRadiance += diffuseColor.rgb * ${FILL};`);
+    f = patch(f, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += windowGlow + signGlow();\n\ttotalEmissiveRadiance += diffuseColor.rgb * ${FILL};`);
     shader.fragmentShader = f;
   };
   return material;

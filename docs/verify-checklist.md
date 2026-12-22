@@ -909,3 +909,13 @@ In a capital raid (Tab+Z; flying for either side, both ships):
 - [ ] The scramble card at each new section: welcome, or one card too many?
 - [ ] The frame rate and the Mac's heat with eight fighters out beside the capital on High.
 
+## The city's life (city-life)
+
+Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns it to the next palette.
+
+- **Traffic**: does it read as traffic, never as an enemy, a shot or a target? Is there enough downtown? Fly into a
+  lane: the craft should part round you and never fill the screen.
+- **A target's beacon and HUD marker** at attack height over a Neon noir downtown and a White and teal one.
+- **Street lamps** by night and at dusk: the posts, and the pools on the road, from street level and from high up.
+- **Searchlights** (Neon noir, Sandstone): quiet enough? **Steam** over the works: smoke, not beads or blobs?
+- **Heat and frame rate** on the MacBook: ten minutes in a Neon noir city, on High.

@@ -12,6 +12,7 @@ import { buildingsGeometry, setLook, withWindows } from './buildings.js';
 import { LOOKS, cityLook } from './palettes.js';
 import { BUILDING_SHAPES } from '../gen/formations.js';
 import { createWater } from './water.js';
+import { createCityLife } from './citylife.js';
 import { radialFog } from './fog.js';
 import { NOISE_GLSL } from './glsl.js';
 
@@ -159,7 +160,8 @@ const SKY_FRAGMENT = /* glsl */ `
  * the ground's detail for the quality, streams the chunks, moves the sky, liquid and clouds with the camera and turns
  * the sky to dust by `dust`, how deep in a wall of it the camera is (0 to 1, see storm.js);
  * `dispose()` frees what it built. A city wears a palette (see palettes.js): `look` is the one it wears (null
- * elsewhere), its sky over the plan's in this view alone, and `nextLook()` (a debug key) redraws it in the next.
+ * elsewhere), its sky over the plan's in this view alone, and `nextLook()` (a debug key) redraws it in the next. A city
+ * also has its life (see citylife.js): traffic, lights, searchlights and steam.
  */
 export function createSurfaceWorld(sim, root, scene) {
   const { terrain } = sim;
@@ -205,6 +207,9 @@ export function createSurfaceWorld(sim, root, scene) {
   const standsOf = () => buildingsGeometry(sim.stands, { look, detail: false }); // no detail nor light on a stand: its target's beacon is the only one
   const stands = sim.stands?.length ? new THREE.Mesh(standsOf(), buildingMaterial) : null;
   if (stands) root.add(stands);
+  let life = look ? createCityLife(sim, look) : null;
+  if (life) root.add(life.object);
+  detail.setDusk(look?.dusk ?? 0); // a city's street lamps light the road at dusk
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
 
@@ -290,6 +295,11 @@ export function createSurfaceWorld(sim, root, scene) {
       scene.fog.color.copy(horizon);
       setLook(buildingMaterial.userData.windows, look);
       for (const { sprite } of clouds) sprite.material.color.set(0xffffff).multiplyScalar(0.8).lerp(horizon, 0.3);
+      detail.setDusk(look.dusk);
+      root.remove(life.object);
+      life.dispose();
+      life = createCityLife(sim, look, life.layout);
+      root.add(life.object);
       for (const meshes of chunks.values()) for (const mesh of meshes) { root.remove(mesh); mesh.geometry.dispose(); }
       chunks.clear();
       build(Infinity);
@@ -304,6 +314,8 @@ export function createSurfaceWorld(sim, root, scene) {
       detail.setTime(time);
       water?.setQuality(quality);
       water?.setTime(time);
+      buildingMaterial.userData.windows.uTime.value = time;
+      life?.update(time, sim.player.flight.position, quality);
       const p = camera.position;
       want(p.x, p.z);
       build(BUILDS);
@@ -327,6 +339,7 @@ export function createSurfaceWorld(sim, root, scene) {
       chunks.clear();
       ruins?.geometry.dispose();
       stands?.geometry.dispose();
+      life?.dispose();
       ground.dispose();
       buildingMaterial.dispose();
       scene.fog = null;

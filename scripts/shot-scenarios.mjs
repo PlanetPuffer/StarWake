@@ -465,6 +465,44 @@ const LOOK = (eye, at) => `(() => {
   return 'looking from ' + [e.x, e.y, e.z].map(Math.round) + ' at ' + [c.x, c.y, c.z].map(Math.round);
 })()`;
 
+/**
+ * A city craft of `variant` (0 a car, 1 a hauler, 2 a shuttle) seen from close by: where its shader has it half a
+ * second on (the steps LOOK takes), its traffic read off the scene.
+ */
+const CRAFT_CLOSE = (variant) => `(() => {
+  const mesh = starwake.gfx.scene.getObjectByName('city traffic');
+  if (!mesh) return 'no traffic';
+  const { aFrom, aTo, aMove } = mesh.geometry.attributes;
+  const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  let best = null;
+  // A shuttle waits on its pad a while between ways, so the view is run on until one of the kind is out.
+  for (let tries = 0; tries < 60 && !best; tries++) {
+    if (tries) starwake.view.frame(1, 1, starwake.sim.player.flight.quaternion);
+    const t = mesh.material.userData.uniforms.uTime.value + 0.5;
+    for (let i = 0; i < mesh.count; i++) {
+      if (aMove.getZ(i) !== ${variant}) continue;
+      const a = [aFrom.getX(i), aFrom.getY(i), aFrom.getZ(i)], b = [aTo.getX(i), aTo.getY(i), aTo.getZ(i)], d = b.map((v, k) => v - a[k]);
+      let p, span = Math.hypot(...d);
+      if (${variant} === 2) {
+        const u = Math.min(1, Math.max(0, ((t * aMove.getY(i) + aMove.getX(i)) % 1 - 0.15) / 0.85));
+        if (u < 0.1 || u > 0.9) continue;
+        const rise = smooth(0, 0.45, u), out = Math.max(0, (u - 0.3) / 0.7) ** 1.5;
+        p = [a[0] + d[0] * out, a[1] + d[1] * rise, a[2] + d[2] * out];
+      } else {
+        const s = (aMove.getX(i) + t * aMove.getY(i)) % span;
+        if (s < 30 || s > span - 30) continue;
+        p = a.map((v, k) => v + (d[k] * s) / span);
+      }
+      const score = Math.hypot(p[0], p[2]);
+      if (!best || score < best.score) best = { p, score, yaw: Math.atan2(d[2], d[0]) };
+    }
+  }
+  if (!best) return 'FAIL: no craft of ${variant} out';
+  const [x, y, z] = best.p, c = Math.cos(best.yaw), s = Math.sin(best.yaw), k = ${variant} === 2 ? 2.2 : 1;
+  const eye = { x: x + (c * 13 - s * 11) * k, y: y + 6 * k, z: z + (s * 13 + c * 11) * k }, at = { x, y, z };
+  return ${LOOK('eye', 'at')};
+})()`;
+
 const ROW_FOV = 18;
 /**
  * A gunboat, a missile frigate, a Reaver and your own ship in an arc about the camera, `far` from it and each turned
@@ -1540,6 +1578,33 @@ export const SCENARIOS = {
           return 'ok';
         })()` },
         { call: LOOK('window.__rail.eye', 'window.__rail.at') }, { shot: 'rail' },
+      ];
+    },
+  },
+  citylife: {
+    describe: "a city's life (--seed is the city's, as citylook's): from high up, down a downtown avenue, over the works and the spaceport, by a traffic lane close up, and six frames half a second apart",
+    steps: ({ side, seed }) => {
+      const plan = planCity(seed), at = (kind) => plan.centres.find((c) => c.kind === kind);
+      const ground = (x, z, up) => `{ x: ${x}, y: starwake.sim.terrain.heightAt(${x}, ${z}) + ${up}, z: ${z} }`;
+      const view = (shot, eye, aim) => [{ call: LOOK(eye, aim) }, { shot }];
+      const D = plan.downtown, road = Math.round(D.x / 480) * 480, port = at('spaceport'), works = at('industrial');
+      const street = [ground(road + 9, D.z + 330, 52), ground(road - 4, D.z - 100, 34)];
+      return [
+        ...launchRun(side, 9), ...invincible,
+        { call: `starwake.jumpToSector(9, { sectorSeed: ${seed} }) || 'FAIL: jumpToSector refused'` },
+        { key: 'KeyL' },
+        { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === 'city'`, max: 12 },
+        { call: `starwake.sim.seed === ${seed} ? 'ok' : 'FAIL: the surface is seed ' + starwake.sim.seed` },
+        { settle: 8 },
+        ...view('high', ground(D.x + 620, D.z + 800, 520), ground(D.x, D.z, 0)),
+        ...view('downtown', ground(D.x + 200, D.z + 270, 130), ground(D.x, D.z, 60)),
+        ...view('street', ...street),
+        ...view('works', ground(works.x + 170, works.z + 220, 95), ground(works.x, works.z, 40)),
+        ...view('spaceport', ground(port.x + 180, port.z + 230, 110), ground(port.x, port.z, 20)),
+        { call: CRAFT_CLOSE(0) }, { shot: 'car' },
+        { call: CRAFT_CLOSE(1) }, { shot: 'hauler' },
+        { call: CRAFT_CLOSE(2) }, { shot: 'shuttle' },
+        ...[1, 2, 3, 4, 5, 6].flatMap((n) => view(`move-${n}`, ground(road + 75, D.z + 190, 70), ground(road, D.z + 100, 32))), // over a thoroughfare
       ];
     },
   },
