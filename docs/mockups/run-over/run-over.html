@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run over: two directions</title>
+<!-- A mock-up of the run-over screen (docs/superpowers/specs/2026-12-21-run-over-and-messages-design.md). Open it in a
+     browser: the strip at the top picks the direction, the run and the backdrop. The address keeps the choice
+     (#a-record-lava); add -still for the end of the reveal, -bare to hide the strip. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root { --void:#04060c; --ink:#e6edf7; --soft:#b4c6da; --hud:#9fe2ff; --hud-dim:rgba(159,226,255,.32); --gold:#ffb24a; --danger:#ff6a5c; --good:#8dffb0; --ally:#6ea8ff; --ally-fill:#3d8bff; --boost:#c4a2ff;
+  --disp:"Chakra Petch","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; }
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+html,body { height:100%; margin:0; overflow:hidden; background:var(--void); color:var(--ink); font-family:var(--disp); }
+#world { position:fixed; inset:0; background:center/cover no-repeat; }
+body[data-bg=lava] #world { background-image:url(bg-lava.jpg); } body[data-bg=bright] #world { background-image:url(bg-bright.jpg); }
+button { font:600 13px/1 var(--disp); letter-spacing:.14em; text-transform:uppercase; color:var(--hud); background:rgba(4,8,16,.72); border:1px solid var(--hud-dim); padding:13px 22px; cursor:pointer; }
+button:hover { border-color:var(--hud); } button:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+.go { color:var(--void); background:var(--hud); border-color:var(--hud); padding:15px 54px; font-size:15px; } .go:hover { background:var(--ink); }
+#strip { position:fixed; z-index:9; left:0; right:0; top:0; display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:center; padding:5px; background:rgba(0,0,0,.72); }
+#strip button { padding:5px 8px; font-size:10px; letter-spacing:.06em; } #strip button[aria-pressed=true] { background:var(--hud); color:var(--void); }
+body[data-bare] #strip { display:none; }
+
+/* Shared: the title as it is today, the wake, the pieces */
+#screen { position:fixed; inset:0; display:grid; grid-template-rows:minmax(0,1fr) auto; }
+h1 { margin:0 -.3em 0 0; font-size:clamp(40px,min(8vw,12.5vh),96px); line-height:1; font-weight:700; letter-spacing:.3em; text-shadow:0 0 30px rgba(159,226,255,.35),0 2px 18px rgba(4,6,12,.8); white-space:nowrap; }
+.label { font:500 12px/1.3 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--soft); }
+.wake { display:flex; align-items:center; height:22px; }
+.wake i { flex:1 1 0; height:2px; background:var(--hud); opacity:calc(.25 + .75 * var(--t)); }
+.wake b { flex:none; width:9px; height:9px; transform:rotate(45deg); background:var(--hud); box-shadow:0 0 10px var(--hud); opacity:calc(.45 + .55 * var(--t)); }
+.wake.many b { width:5px; height:5px; }
+.wake .end { width:15px; height:15px; opacity:1; background:none; border:2.5px solid var(--danger); box-shadow:0 0 16px var(--danger); }
+.wake .ahead { flex:3 1 0; background:repeating-linear-gradient(90deg,rgba(255,106,92,.6) 0 4px,transparent 4px 10px); opacity:.6; -webkit-mask:linear-gradient(90deg,#000,transparent); mask:linear-gradient(90deg,#000,transparent); }
+.wake .lead { flex:3 1 0; opacity:1; background:linear-gradient(90deg,transparent,rgba(159,226,255,.25)); }
+.score { font-weight:700; text-transform:uppercase; white-space:nowrap; line-height:.95; letter-spacing:.01em; font-variant-numeric:tabular-nums; text-shadow:0 0 44px rgba(159,226,255,.45),0 2px 20px rgba(4,6,12,.9); }
+.best .score { color:var(--gold); text-shadow:0 0 54px rgba(255,178,74,.6),0 2px 20px rgba(4,6,12,.9); }
+.crown { font-weight:700; letter-spacing:.3em; text-transform:uppercase; color:var(--gold); }
+.under { font-size:16px; color:var(--soft); } .under b { color:var(--ink); font-weight:600; }
+.num { display:grid; gap:4px; } .num strong { font-size:clamp(28px,4.6vh,42px); line-height:1; font-weight:600; font-variant-numeric:tabular-nums; }
+.num.pay strong { color:var(--gold); } .num.owed strong { color:var(--danger); }
+.word { margin:0; font-size:19px; font-weight:500; line-height:1.35; } .word q { quotes:"\201C" "\201D"; }
+.word cite { font-style:normal; font-weight:700; letter-spacing:.08em; margin-left:.5em; } .word .mk { margin-right:.35em; }
+.mk { display:inline-block; width:11px; height:11px; background:currentColor; vertical-align:-1px; }
+.mk.compact { clip-path:polygon(50% 0,100% 100%,0 100%); } .mk.hegemony { clip-path:polygon(0 0,100% 0,50% 100%); } .mk.bloom { clip-path:polygon(50% 0,80% 50%,50% 100%,20% 50%); } .mk.ally { border-radius:50%; }
+.c-compact { color:#eef3ff; } .c-hegemony { color:#e9ae97; } .c-bloom { color:#2fe0c4; } .c-ally { color:var(--ally); }
+.gain h3,.war h3,.crew h3 { margin:0; }
+.gain { display:grid; gap:7px; align-content:start; } .gain h3 { font-size:19px; line-height:1.1; font-weight:600; letter-spacing:.03em; } .gain.up h3 { color:var(--gold); }
+.gain p,.war p { margin:0; font-size:14px; line-height:1.35; color:var(--soft); }
+.bar { height:6px; background:rgba(159,226,255,.16); position:relative; } .bar i { position:absolute; inset:0 auto 0 0; background:var(--hud); } .bar em { position:absolute; top:0; bottom:0; background:var(--ink); } .up .bar i { background:var(--gold); }
+.war { display:grid; gap:7px; align-content:start; } .war h3 { font-size:19px; line-height:1.1; font-weight:600; letter-spacing:.03em; } .war.fwd h3 { color:var(--good); } .war.back h3 { color:var(--danger); }
+.line { position:relative; height:14px; } .line .us,.line .them,.line .moved { position:absolute; top:4px; height:6px; } .line .us { left:0; background:var(--ally-fill); opacity:.75; } .line .them { right:0; background:var(--rival); opacity:.45; }
+.line .moved { background:repeating-linear-gradient(115deg,var(--sw) 0 4px,rgba(4,6,12,.55) 4px 7px); } .line .now { position:absolute; top:0; bottom:0; width:3px; margin-left:-1.5px; background:#fff; box-shadow:0 0 10px #fff; }
+.ends { display:flex; justify-content:space-between; font:500 11px var(--mono); letter-spacing:.06em; color:var(--soft); text-transform:uppercase; }
+.mate { display:grid; gap:3px; padding:9px 12px; border-left:3px solid var(--ally-fill); background:rgba(4,10,20,.66); } .mate b { font-size:18px; letter-spacing:.06em; line-height:1; } .mate small { font-size:13px; color:var(--soft); } .mate span { font-size:14px; }
+.mate.downed { border-color:var(--gold); } .mate.downed span { color:var(--gold); } .mate.killed { border-color:var(--danger); border-left-style:double; } .mate.killed b { color:var(--soft); } .mate.killed span { color:var(--danger); font-weight:600; }
+.news { margin:0; font-size:14.5px; line-height:1.45; color:var(--soft); } .news b { color:var(--ink); font-weight:600; letter-spacing:.04em; }
+#details { position:fixed; z-index:5; inset:0; display:grid; place-items:center; padding:16px; background:rgba(4,6,12,.6); }
+#details section { width:min(560px,100%); max-height:100%; overflow:auto; padding:20px 24px 22px; background:#0a111d; border:1px solid var(--hud-dim); box-shadow:inset 0 2px 0 var(--hud); }
+#details h2 { margin:0 0 12px; font-size:15px; letter-spacing:.2em; text-transform:uppercase; } #details h4 { margin:16px 0 6px; font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--hud); }
+#details dl { display:grid; grid-template-columns:auto auto; justify-content:start; gap:5px 22px; margin:0; font-size:14.5px; } #details dt { color:var(--soft); } #details dd { margin:0; font-family:var(--mono); text-align:right; }
+#details p { margin:14px 0 0; } #details button { margin-top:18px; }
+
+/* A: the cinematic column. Dark behind the words whatever is there, the scene left open at both sides. */
+#a { position:relative; overflow:hidden; } #a[data-on] { display:grid; }
+body[data-dir=a] #world::after { content:""; position:absolute; inset:0; background:
+  linear-gradient(90deg,transparent calc(50% - 780px),rgba(4,6,12,.7) calc(50% - 500px),rgba(4,6,12,.74) 50%,rgba(4,6,12,.7) calc(50% + 500px),transparent calc(50% + 780px)),linear-gradient(rgba(4,6,12,.5),rgba(4,6,12,.26) 45%,rgba(4,6,12,.5)); }
+.a { overflow:auto; display:grid; justify-items:center; align-content:safe center; gap:clamp(8px,1.9vh,20px); padding:clamp(14px,3vh,44px) 24px clamp(8px,1.6vh,18px); text-align:center; }
+main { -webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent); mask:linear-gradient(#000 calc(100% - 22px),transparent); } /* what runs on below fades, so it says there is more */
+.a .wake { width:min(760px,100%); }
+.a .far { margin:0; font-size:clamp(17px,2.5vh,22px); font-weight:500; letter-spacing:.06em; color:var(--soft); } .a .far b { color:var(--ink); font-weight:700; }
+.a .hero { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; width:min(1040px,100%); column-gap:clamp(18px,3.4vw,52px); }
+.a .mid { display:grid; justify-items:center; gap:clamp(4px,1vh,10px); padding:clamp(4px,1vh,12px) 0; }
+.a .hero::before { content:""; position:absolute; z-index:-1; left:50%; top:38%; width:min(1240px,98vw); height:2px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,var(--flare,rgba(159,226,255,.55)) 8%,transparent 13%,transparent 87%,var(--flare,rgba(159,226,255,.55)) 92%,transparent); box-shadow:0 0 60px 26px var(--halo,rgba(159,226,255,.08)); border-radius:50%; }
+.a .best { --flare:rgba(255,178,74,.75); --halo:rgba(255,178,74,.1); }
+.a .score { font-size:clamp(56px,min(15.5vh,16vw),148px); } .a .crown { font-size:clamp(16px,2.6vh,24px); margin-right:-.3em; } .a .words .score { font-size:clamp(44px,min(12.5vh,11vw),116px); letter-spacing:.04em; }
+.a .num strong { font-size:clamp(30px,6vh,56px); } .a .num:first-child { text-align:right; } .a .num:last-child { text-align:left; }
+.a .gains { display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:14px 34px; width:min(calc(var(--n) * 300px),100%); max-width:900px; text-align:left; border-top:1px solid var(--hud-dim); padding-top:clamp(10px,1.8vh,18px); }
+.a .crew { display:grid; grid-template-columns:repeat(var(--m),minmax(0,220px)); justify-content:center; gap:10px; width:min(920px,100%); text-align:left; } .a .news { grid-column:1/-1; text-align:center; }
+.foot { display:flex; justify-content:center; align-items:center; gap:14px; padding:10px 24px clamp(14px,2.8vh,30px); }
+
+/* B: the debrief. The title across the top, a framed board under it: the result at the left, what it brought at the right. */
+body[data-dir=b] #world::after { content:""; position:absolute; inset:0; background:linear-gradient(rgba(4,6,12,.72),rgba(4,6,12,.5)); }
+.b { overflow:auto; display:grid; justify-items:center; align-content:safe center; gap:clamp(12px,2.4vh,26px); padding:clamp(14px,3vh,40px) 24px 8px; } .b h1 { text-align:center; }
+.b .board { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); width:min(1120px,100%); background:rgba(6,12,22,.9); border:1px solid var(--hud-dim); box-shadow:inset 0 2px 0 var(--hud); }
+.b .left { padding:24px 26px; display:grid; gap:clamp(12px,2vh,20px); align-content:start; } .b .right { border-left:1px solid var(--hud-dim); display:grid; align-content:start; }
+.b .right > * { padding:16px 22px; border-bottom:1px solid rgba(159,226,255,.16); } .b .right > :last-child { border-bottom:0; }
+.b .far { margin:0; font-size:20px; color:var(--soft); } .b .far b { color:var(--ink); } .b .score { font-size:clamp(48px,min(10vh,8vw),88px); } .b .crown { font-size:17px; } .b .hero { display:grid; grid-template-columns:auto 1fr; gap:14px 34px; } .b .mid { display:grid; gap:6px; grid-column:1/-1; grid-row:1; } .b .words .score { font-size:clamp(40px,6vw,64px); } .b .bare > div:empty { display:none; } .b .war { grid-column:1/-1; }
+.b .gains { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px 26px; } .b .crew { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; } .b .news { grid-column:1/-1; }
+.b .foot { padding:0; }
+
+/* The reveal: each step fades up in turn; a click or a key ends it at once. */
+body:not([data-still]) .step { animation:rise .5s cubic-bezier(.2,.8,.3,1) both; animation-delay:calc(var(--s) * .34s); }
+body:not([data-still]) h1.step { animation-name:land; animation-duration:.6s; }
+@keyframes rise { from { opacity:0; transform:translateY(14px); } } @keyframes land { from { opacity:0; transform:scale(1.12); } }
+@media (prefers-reduced-motion:reduce) { body .step { animation:none !important; } }
+@media (max-width:820px) {
+  .b .board { grid-template-columns:minmax(0,1fr); } .b .right { border-left:0; border-top:1px solid var(--hud-dim); }
+  body[data-dir=a] #world::after { background:rgba(4,6,12,.8); }
+  .a .gains { grid-template-columns:minmax(0,1fr); width:min(440px,100%); } .a .crew { grid-template-columns:repeat(min(var(--m),2),minmax(0,220px)); }
+}
+@media (max-width:520px) { h1 { letter-spacing:.14em; margin-right:-.14em; } .a,.b { padding-left:16px; padding-right:16px; align-content:start; } .a .hero { grid-template-columns:1fr 1fr; row-gap:12px; } .a .mid { grid-column:1/-1; grid-row:1; } .a .num:first-child { text-align:center; } .a .num:last-child { text-align:center; } .a .bare > div:empty { display:none; } .num .label { letter-spacing:.04em; } .a .crew { grid-template-columns:minmax(0,1fr); } .word { font-size:17px; } .foot { padding-left:16px; padding-right:16px; } .foot .go { flex:1; padding-left:10px; padding-right:10px; } }
+@media (max-height:760px) and (min-width:821px) { .gain h3,.war h3 { font-size:18px; } .mate { padding:7px 11px; } .mate b { font-size:16px; } .word { font-size:17px; } }
+</style>
+</head>
+<body>
+<div id="world"></div>
+<div id="screen"></div>
+<div id="details" hidden></div>
+<nav id="strip" aria-label="Mock-up"></nav>
+<script>
+const mate = (callsign, name, kills, fate, out) => ({ callsign, name, kills, fate, out });
+const RUNS = {
+  poor: { label: 'Poor run', side: 'hegemony', rival: 'compact', sector: 1, cleared: 0, kills: 0, score: 0, best: 57393, credits: 0,
+    war: { name: 'Varga Shoals', from: -7, to: -12, runs: 3 }, word: { by: 'VESPER', side: 'compact', text: 'Out already? I barely got my guns warm.' },
+    gains: [], crew: [mate('QUENCH', 'Radomir Ashgrave', 0, 'flew'), mate('BRASS', 'Wilmar Ulmgard', 0, 'flew')], news: [['TIDEMARK', 'is now a veteran']],
+    pay: [], why: [['7 pilots of yours', '+16.25'], ['8 rival pilots', '−21.25'], ['A short run', '×0.25']] },
+  record: { label: 'Record run', side: 'compact', rival: 'hegemony', sector: 14, cleared: 13, kills: 212, score: 84210, best: 84210, was: 57393, credits: 6480,
+    war: { name: 'Varga Shoals', from: 22, to: 36, runs: 9 }, word: { by: 'DIREWOLF', side: 'hegemony', text: 'Fourteen sectors. I had to come and end it myself.' },
+    gains: [{ up: 1, h: 'Promoted to Captain', p: '46 standing to Major', from: 0, to: 8 }, { up: 1, h: 'Gunship mastery 2', p: '18 points to mastery 3', from: 0, to: 40 }],
+    crew: [mate('KITE', 'Ana Voss', 11, 'flew'), mate('XENON', 'Piers Hallam', 7, 'downed', 2), mate('PLUMB', 'Odile Marsh', 4, 'killed'), mate('WREN', 'Tomas Reyl', 9, 'flew')],
+    news: [['DIREWOLF', 'of the Hegemony is now a veteran'], ['SABLE', 'joined your side, a rookie']], more: 3,
+    pay: [['Score', '+4,210'], ['Sectors cleared', '+1,950'], ['Chips', '+640'], ['Twists and bounties', '+830'], ['Rescues', '+300'], ['Warp shop', '−1,450']], why: [['4 rival sectors cleared', '+8'], ['Fleet battle won', '+6'], ['Rival shot down', '+6'], ['8 rival pilots', '−6']], best_: 1 },
+  won: { label: 'War won', side: 'compact', rival: 'hegemony', sector: 9, cleared: 8, kills: 121, score: 41870, best: 57393, credits: 6120,
+    war: { name: 'Varga Shoals', from: 91, to: 100, runs: 17, won: true, next: 'Cinder Reach' }, word: { by: 'KITE', side: 'ally', text: "That's their line gone, lead. Take us home." },
+    gains: [{ h: 'Captain', p: '22 standing to Major', from: 38, to: 56 }], crew: [mate('KITE', 'Ana Voss', 6, 'flew'), mate('WREN', 'Tomas Reyl', 3, 'flew')], news: [],
+    pay: [['Score', '+2,090'], ['Sectors cleared', '+1,200'], ['The war', '+4,000'], ['Warp shop', '−1,170']], why: [['2 rival sectors cleared', '+4'], ['Capital raided', '+5']] },
+  lost: { label: 'War lost', side: 'compact', rival: 'hegemony', sector: 4, cleared: 3, kills: 38, score: 6240, best: 57393, credits: -346,
+    war: { name: 'Varga Shoals', from: -94, to: -100, runs: 22, won: false, next: 'Cinder Reach' }, word: { by: 'DIREWOLF', side: 'hegemony', text: 'Varga is ours. Tell them who took it.' },
+    gains: [{ h: 'Gunship mastery 1', p: '6 points to mastery 2', from: 50, to: 70 }], crew: [mate('KITE', 'Ana Voss', 2, 'killed')], news: [],
+    pay: [['Score', '+312'], ['Sectors cleared', '+250'], ['The war', '+500'], ['Warp shop', '−1,408']], why: [['Front line lost', '−4'], ['8 rival pilots', '−2']] },
+  alone: { label: 'No side', side: null, sector: 5, cleared: 4, kills: 47, score: 9120, best: 12400, credits: 611, war: null, word: null, gains: [{ h: 'Wayfarer mastery 1', p: '11 points to mastery 2', from: 20, to: 45 }], crew: [], news: [],
+    pay: [['Score', '+456'], ['Sectors cleared', '+140'], ['Chips', '+15']], why: [] },
+};
+const SIDE = { compact: 'The Compact', hegemony: 'The Hegemony', bloom: 'The Bloom' };
+const RIVAL = { compact: '#eef3ff', hegemony: '#d89880' };
+const n = (x) => Math.abs(x).toLocaleString('en-US'), sign = (x) => (x < 0 ? '−' : '+') + n(x);
+const some = (k, one, many = one + 's') => (k === 1 ? one : many);
+let S = 0; const step = () => `class="step" style="--s:${S++}"`;
+const cls = (c, extra = '') => `class="step ${c}" style="--s:${S++};${extra}"`;
+
+const wake = (r) => { const many = r.sector > 18, k = Math.min(r.sector, 40); let h = '<i class="lead"></i>';
+  for (let i = 1; i < k; i++) { const t = (i / k).toFixed(2); h += `<b style="--t:${t}"></b><i style="--t:${t}"></i>`; }
+  return `<div ${cls('wake' + (many ? ' many' : ''))} aria-hidden="true">${h}<b class="end"></b><i class="ahead"></i></div>`; };
+const far = (r) => (r.score === 0 && !(r.war && r.war.won !== undefined) ? '' : `<p ${cls('far')}>You reached <b>sector ${r.sector}</b></p>`);
+const num = (c, to, l) => (to ? `<div class="num ${c}"><strong data-to="${to}"${c ? ' data-sign' : ''}>${c ? sign(to) : n(to)}</strong><span class="label">${l}</span></div>` : '<div></div>');
+const hero = (r) => { const best = r.was !== undefined, w = r.war, ended = w && w.won !== undefined;
+  const mid = ended ? `<div class="score"${w.won ? '' : ' style="color:var(--danger)"'}>${w.won ? 'War won' : 'War lost'}</div><div class="under"><b>${w.name}</b> ${w.won ? 'is yours' : 'has fallen'} after ${w.runs} runs. Next front: <b>${w.next}</b>.<br>Score <b>${n(r.score)}</b>${best ? ', a new best' : ''}</div>`
+    : r.score === 0 ? `<div class="score">Sector ${r.sector}</div><div class="under">Your best score is <b>${n(r.best)}</b></div>`
+    : `${best ? '<div class="crown">New best</div>' : ''}<div class="score" data-to="${r.score}">${n(r.score)}</div><div class="under">${best ? `<b>${n(r.score - r.was)}</b> more than your last best` : `Your best is <b>${n(r.best)}</b>`}</div>`;
+  return `<div ${cls('hero' + (best || (ended && w.won) ? ' best' : '') + (ended || !r.score ? ' words' : '') + (r.kills || r.credits ? '' : ' bare'))}>${num('', r.kills, some(r.kills, 'kill'))}<div class="mid">${mid}</div>${num(r.credits < 0 ? 'owed' : 'pay', r.credits, 'credits')}</div>`; };
+const word = (r) => r.word ? `<p ${cls('word')}><q>${r.word.text}</q><cite class="c-${r.word.side}"><i class="mk ${r.word.side}"></i>${r.word.by}</cite></p>` : '';
+const gain = (g) => `<div class="gain${g.up ? ' up' : ''}"><h3>${g.h}</h3><div class="bar"><i style="width:${g.to}%"></i>${g.from ? `<em style="left:${g.from}%;width:2px"></em>` : ''}</div><p>${g.p}</p></div>`;
+const war = (r) => { const w = r.war; if (!w || w.won !== undefined) return ''; const d = w.to - w.from, at = (x) => (x + 100) / 2, lo = Math.min(at(w.from), at(w.to)), hi = Math.max(at(w.from), at(w.to));
+  return `<div class="war ${d > 0 ? 'fwd' : d < 0 ? 'back' : ''}" style="--rival:${RIVAL[r.rival]};--sw:${d > 0 ? '#8dffb0' : '#ff6a5c'}"><h3>${d > 0 ? `The front moved forward ${d}` : d < 0 ? `The front fell back ${-d}` : 'The front held'}</h3>
+  <div class="line"><span class="us" style="width:${lo}%"></span><span class="them" style="width:${100 - hi}%"></span><span class="moved" style="left:${lo}%;width:${hi - lo}%"></span><span class="now" style="left:${at(w.to)}%"></span></div><div class="ends"><span>Yours</span><span>${w.name}</span><span>${SIDE[r.rival].replace('The ', '')}</span></div></div>`; };
+const gains = (r) => { const parts = [...r.gains.map(gain), war(r)].filter(Boolean); return parts.length ? `<div ${cls('gains', `--n:${parts.length}`)}>${parts.join('')}</div>` : ''; };
+const FATE = { flew: () => 'Came home', downed: (m) => `Shot down, back in ${m.out} ${some(m.out, 'run')}`, killed: () => 'Killed' };
+const crew = (r) => r.crew.length + r.news.length ? `<div ${cls('crew', `--m:${Math.max(1, r.crew.length)}`)}>${r.crew.map((m) => `<div class="mate ${m.fate}"><b>${m.callsign}</b><small>${m.name}${m.kills ? ` · ${m.kills} ${some(m.kills, 'kill')}` : ''}</small><span>${FATE[m.fate](m)}</span></div>`).join('')}${r.news.length ? `<p class="news">${r.news.map(([c, t]) => `<b>${c}</b> ${t}`).join(' · ')}${r.more ? ` · and ${r.more} more` : ''}</p>` : ''}</div>` : '';
+const foot = () => `<div class="foot"><button type="button" class="go">Continue</button><button type="button" class="more">Details</button></div>`;
+
+const DIR = {
+  a: (r) => `<main class="a"><h1 ${step()}>RUN OVER</h1>${wake(r)}${far(r)}${hero(r)}${word(r)}${gains(r)}${crew(r)}</main>${foot()}`,
+  b: (r) => `<main class="b"><h1 ${step()}>RUN OVER</h1><div ${cls('board')}><div class="left">${wake(r)}${far(r)}${hero(r)}${word(r)}</div>${(() => { const g = gains(r) + crew(r); return g ? `<div class="right">${g}</div>` : ''; })()}</div></main>${foot()}`,
+};
+const st = { dir: 'a', run: 'record', bg: 'lava', still: false, bare: false };
+for (const p of location.hash.slice(1).split('-')) { if (DIR[p]) st.dir = p; else if (RUNS[p]) st.run = p; else if (p === 'bright' || p === 'lava') st.bg = p; else if (p === 'still' || p === 'bare') st[p] = true; }
+let raf = 0; const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const settle = () => { document.body.dataset.still = ''; cancelAnimationFrame(raf); document.querySelectorAll('[data-to]').forEach((e) => { const v = +e.dataset.to; e.textContent = 'sign' in e.dataset ? sign(v) : n(v); }); };
+function draw(still) {
+  S = 0; const r = RUNS[st.run]; document.body.dataset.dir = st.dir; document.body.dataset.bg = st.bg; if (st.bare) document.body.dataset.bare = '';
+  document.getElementById('screen').innerHTML = DIR[st.dir](r); history.replaceState(null, '', `#${st.dir}-${st.run}-${st.bg}${st.still ? '-still' : ''}${st.bare ? '-bare' : ''}`);
+  document.querySelector('.go').focus({ preventScroll: true }); document.querySelector('.more').onclick = () => details(r);
+  if (still || reduced) settle(); else { delete document.body.dataset.still; count(); }
+  const strip = [['dir', 'a', 'A · Cinematic'], ['dir', 'b', 'B · Debrief'], ...Object.entries(RUNS).map(([k, v]) => ['run', k, v.label]), ['bg', 'lava', 'Lava'], ['bg', 'bright', 'Bright planet']];
+  document.getElementById('strip').innerHTML = strip.map(([k, v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${st[k] === v}">${l}</button>`).join('') + '<button data-k="again">Reveal again</button>';
+}
+function count() { const els = [...document.querySelectorAll('[data-to]')].map((e) => ({ e, to: +e.dataset.to, at: 340 * +(e.closest('.step').style.getPropertyValue('--s')) })), t0 = performance.now();
+  const tick = (t) => { let busy = false; for (const { e, to, at } of els) { const k = Math.max(0, Math.min(1, (t - t0 - at) / 900)), v = Math.round(to * (1 - (1 - k) ** 3)); e.textContent = 'sign' in e.dataset ? sign(v) : n(v); busy ||= k < 1; } if (busy) raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick); }
+function details(r) { const d = document.getElementById('details'), rows = (x) => `<dl>${x.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+  d.innerHTML = `<section role="dialog" aria-modal="true" aria-label="Details"><h2>Details</h2>${r.pay.length ? `<h4>Credits ${sign(r.credits)}</h4>${rows(r.pay)}` : '<h4>Credits</h4><p class="news" style="margin:0">Nothing earned this time.</p>'}${r.war ? `<h4>The front · ${r.war.name}</h4>${rows([...r.why, ['The line now', `${r.war.to === 0 ? '0' : sign(r.war.to)} of 100`]])}` : ''}<button type="button">Close</button></section>`;
+  d.hidden = false; const b = d.querySelector('button'); b.focus(); b.onclick = () => { d.hidden = true; document.querySelector('.more').focus(); }; }
+document.getElementById('strip').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.dataset.k !== 'again') st[b.dataset.k] = b.dataset.v; draw(false); };
+addEventListener('pointerdown', (e) => { if (!e.target.closest('#strip')) settle(); }); addEventListener('keydown', settle);
+draw(st.still);
+</script>
+</body>
+</html>
