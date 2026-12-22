@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome, isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
-import { seedFor } from '../../src/gen/scene.js';
+import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SEED = 7, SECTOR = 9;
@@ -31,7 +31,7 @@ const SPACE = (environment, seconds, then = '') => `
 /** Page code: your ship held at \`at\` (a page expression for { x, y, z }) facing \`to\`, for half a second. */
 const FACE = (at, to) => `{
   const f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  for (let k = 0; k < 40; k++) {
+  for (let step = 0; step < 40; step++) {
     const a = ${at}, b = ${to};
     f.position.set(a.x, a.y, a.z); f.velocity.set(0, 0, 0);
     f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(b.x, b.y, b.z), new V(0, 1, 0)));
@@ -56,9 +56,18 @@ const BY_CAPITAL = (pick, far) => FACE(
 const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
-  star: SPACE('corona', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.star.pos'))),
+  star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
+  orbit: `
+    if (!sw.jumpToSector(${SECTOR}, { planet: true, spaceWaves: 0, twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+    ready(); sw.advance(1);
+    { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
   wrecks: SPACE('wrecks', 8),
+  blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
+    const f = sw.sim.player.flight, V = f.position.constructor;
+    for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);
+    sw.advance(0.25);
+  }`),
   battle: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(14);`,
   capital: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
@@ -69,6 +78,7 @@ const SCENES = {
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
   city: SURFACE('city', 60),
+  dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };

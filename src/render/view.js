@@ -32,12 +32,13 @@ function createSpaceWorld(sim, root, gfx) {
   const { scene } = gfx;
   const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
   root.add(backdrop.object);
-  const forgetBake = gfx.bake(backdrop.bake);
   const { fog } = sim.plan;
   scene.fog = fog ? new THREE.FogExp2(fog.color, fog.density) : null;
   const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
   root.add(clouds.object);
-  for (const planet of sim.plan.planets) root.add(createPlanet(planet, sim.plan.star.pos));
+  const planets = sim.plan.planets.map((p) => createPlanet(p, sim.plan.star.pos));
+  root.add(...planets.map((p) => p.object));
+  const kept = [backdrop, ...planets], forget = kept.map((body) => gfx.bake(body.bake)); // their noise, drawn once
   const star = createStar(sim.plan.star);
   root.add(star.object);
 
@@ -66,8 +67,8 @@ function createSpaceWorld(sim, root, gfx) {
       dust.update(camera);
     },
     dispose() {
-      forgetBake();
-      backdrop.dispose();
+      for (const f of forget) f();
+      for (const body of kept) body.dispose();
       asteroids.dispose();
       satellites.dispose();
       wrecks.dispose();

@@ -2,6 +2,7 @@
 // carry an atmosphere halo, and gas giants often have rings, which lie in the
 // plane square to the planet's axis (its bands run the same way).
 import * as THREE from 'three';
+import { createCubeBake } from './cubebake.js';
 import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
 import { RING_INNER, RING_OUTER } from '../gen/scene.js';
@@ -32,51 +33,93 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
+// The noises a planet's type is drawn from, `f` (each an fbm, by channel), worked out in two parts that this one list
+// keeps the same: their broad octaves, too soft for the cube map to blur, are baked as the sector loads (PLANET_BAKE),
+// and the finer ones, which the map would smear when the planet fills the view, are drawn live over them. FIELD's last
+// two numbers are the fbm's octaves and how many of them are baked: those up to about 40 a radian, and one less where a
+// thin line is cut from them. `p` is the direction from the middle, moved by the seed.
+const PLANET_FIELDS = /* glsl */ `
+uniform int uType;
+uniform float uSeed;
+${NOISE_GLSL}
+#ifdef PLANET_BAKE
+#define FIELD(channel, at, count, baked) f.channel = octaves(at, 0, baked);
+#else
+#define FIELD(channel, at, count, baked) f.channel = (f.channel + octaves(at, baked, count)) * fbmNorm(count);
+#endif
+vec4 fields(vec3 p, vec4 f) {
+  if (uType == 2) { // gas: the bands' turbulence, the fine bands' break-up
+    FIELD(x, p * vec3(1.5, 6.0, 1.5), 5, 3)
+    FIELD(y, p * 5.0, 4, 4)
+    return f;
+  }
+  FIELD(x, p * 2.2, 7, 5) // the land's height
+  FIELD(y, p * 14.0, 4, 2) // its grain
+  if (uType == 0) { FIELD(z, p * 7.0 + 4.0, 3, 3) } // rocky: craters
+  else if (uType == 1) { FIELD(z, p * 5.0 + 2.0, 4, 3) } // ice: cracks
+  else if (uType == 3) { FIELD(z, p * 3.0, 4, 4) } // desert: the dunes' drift
+  else if (uType == 4) { FIELD(z, p * 4.0 + 1.0, 4, 3) } // lava: flows
+  else if (uType == 6) { // city: districts, and where in them the lights are on
+    FIELD(z, p * 3.0 + 7.0, 4, 4)
+    FIELD(w, p * 24.0, 3, 1)
+  }
+  else if (uType == 7) { FIELD(z, p * 6.0 + 3.0, 4, 3) } // alien: veins
+  return f;
+}`;
+
+const planetBake = /* glsl */ `
+#define PLANET_BAKE
+varying vec3 vLocal;
+${PLANET_FIELDS}
+void main() {
+  gl_FragColor = fields(vLocal + uSeed, vec4(0.0));
+}`;
+
 const planetFragment = /* glsl */ `
 uniform vec3 uC0;
 uniform vec3 uC1;
 uniform vec3 uC2;
 uniform vec3 uAtmo;
 uniform vec3 uLightDir;
-uniform int uType;
-uniform float uSeed;
+uniform samplerCube uBroad; // the fields' baked octaves
 varying vec3 vLocal;
 varying vec3 vNormalW;
 varying vec3 vWorld;
-${NOISE_GLSL}
+${PLANET_FIELDS}
 void main() {
   vec3 p = vLocal + uSeed;
+  vec4 f = fields(p, textureCube(uBroad, vLocal));
   vec3 col;
   vec3 glow = vec3(0.0); // lit from within: a lava world's flows show on its night side too
   vec3 lights = vec3(0.0); // a city's lights, seen on its night side only
   if (uType == 2) {
-    float turb = fbm(p * vec3(1.5, 6.0, 1.5), 5);
+    float turb = f.x;
     float bands = sin(vLocal.y * 22.0 + turb * 4.0) * 0.5 + 0.5;
     float fine = sin(vLocal.y * 70.0 + turb * 9.0) * 0.5 + 0.5;
     col = mix(uC0, uC1, bands);
-    col = mix(col, uC2, smoothstep(0.55, 0.95, fine * 0.6 + fbm(p * 5.0, 4) * 0.5));
+    col = mix(col, uC2, smoothstep(0.55, 0.95, fine * 0.6 + f.y * 0.5));
     float storm = smoothstep(0.82, 0.95, 1.0 - length((vLocal - normalize(vec3(0.6, -0.25, 0.75))) * vec3(1.0, 2.2, 1.0)));
     col = mix(col, uC1 * 1.25, storm);
   } else {
-    float h = fbm(p * 2.2, 7);
-    float detail = fbm(p * 14.0, 4);
+    float h = f.x;
+    float detail = f.y;
     if (uType == 0) {
       col = mix(uC2, uC0, smoothstep(-0.35, 0.15, h));
       col = mix(col, uC1, smoothstep(0.2, 0.55, h + detail * 0.1));
-      float crater = smoothstep(0.55, 0.7, fbm(p * 7.0 + 4.0, 3));
+      float crater = smoothstep(0.55, 0.7, f.z);
       col *= 1.0 - crater * 0.35;
     } else if (uType == 1) { // ice: blue basins in the steep colour, rising through the low to the high snow
       col = mix(uC2, uC0, smoothstep(-0.45, -0.05, h));
       col = mix(col, uC1, smoothstep(0.15, 0.5, h + detail * 0.1));
-      float cracks = 1.0 - smoothstep(0.0, 0.025, abs(fbm(p * 5.0 + 2.0, 4)));
+      float cracks = 1.0 - smoothstep(0.0, 0.025, abs(f.z));
       col = mix(col, uC2, cracks * 0.7);
     } else if (uType == 3) { // desert: sand in long dune bands, darker mesas on the heights
-      float dunes = sin(dot(p, vec3(9.0, 3.0, 5.0)) + fbm(p * 3.0, 4) * 3.0) * 0.5 + 0.5;
+      float dunes = sin(dot(p, vec3(9.0, 3.0, 5.0)) + f.z * 3.0) * 0.5 + 0.5;
       col = mix(uC0, uC1, smoothstep(-0.25, 0.45, h) * 0.7 + dunes * 0.3);
       col = mix(col, uC2, smoothstep(0.32, 0.48, h) * 0.65);
     } else if (uType == 4) { // lava: a dark crust split by glowing flows
       col = mix(uC2, uC1, smoothstep(-0.3, 0.4, h));
-      float flow = 1.0 - smoothstep(0.0, 0.05, abs(fbm(p * 4.0 + 1.0, 4)));
+      float flow = 1.0 - smoothstep(0.0, 0.05, abs(f.z));
       float pools = smoothstep(-0.3, -0.45, h);
       glow = vec3(1.0, 0.36, 0.08) * max(flow, pools) * 1.4;
       col *= 1.0 - max(flow, pools) * 0.6;
@@ -85,13 +128,13 @@ void main() {
       col = mix(col, uC1, smoothstep(0.1, 0.5, h + detail * 0.1));
       vec3 cell = fract(vLocal * 90.0);
       float street = 1.0 - smoothstep(0.0, 0.08, min(min(cell.x, cell.y), cell.z));
-      float district = smoothstep(0.05, 0.35, fbm(p * 3.0 + 7.0, 4));
+      float district = smoothstep(0.05, 0.35, f.z);
       col *= 1.0 - street * 0.25 * district;
-      lights = vec3(1.0, 0.72, 0.38) * district * (0.35 + 0.65 * street) * smoothstep(0.3, 0.7, fbm(p * 24.0, 3) + 0.4) * 1.3;
+      lights = vec3(1.0, 0.72, 0.38) * district * (0.35 + 0.65 * street) * smoothstep(0.3, 0.7, f.w + 0.4) * 1.3;
     } else if (uType == 7) { // alien: violet flesh and deep green growth, veined with a faint aqua glow
       col = mix(uC0, uC1, smoothstep(-0.2, 0.35, h + detail * 0.15));
       col = mix(col, uC2, smoothstep(0.45, 0.65, h) * 0.6);
-      float vein = 1.0 - smoothstep(0.0, 0.03, abs(fbm(p * 6.0 + 3.0, 4)));
+      float vein = 1.0 - smoothstep(0.0, 0.03, abs(f.z));
       glow = vec3(0.2, 0.95, 0.8) * vein * 0.55;
       col *= 1.0 - vein * 0.3;
     } else { // ocean: water over the lows, beaches and green land above
@@ -152,6 +195,10 @@ void main() {
   gl_FragColor = vec4(col, alpha);
 }`;
 
+/**
+ * `planet` (a sector plan's) lit from `starPos`: `object` goes in the scene; `bake(renderer)` draws its broad noise,
+ * before the first frame and again if the GPU loses it; `dispose()` frees that.
+ */
 export function createPlanet(planet, starPos) {
   const group = new THREE.Group();
   group.position.fromArray(planet.pos);
@@ -160,13 +207,16 @@ export function createPlanet(planet, starPos) {
   const [c0, c1, c2] = planet.colors.map((c) => new THREE.Color(c));
   const axis = new THREE.Vector3().fromArray(planet.axis);
 
+  const sphere = new THREE.SphereGeometry(planet.radius, 128, 96);
+  const kind = { uType: { value: PLANET_TYPES[planet.type] }, uSeed: { value: (planet.radius % 17) * 0.37 } };
+  const broad = createCubeBake(sphere, { vertexShader: planetVertex, fragmentShader: planetBake, uniforms: kind });
   const surface = new THREE.Mesh(
-    new THREE.SphereGeometry(planet.radius, 128, 96),
+    sphere,
     new THREE.ShaderMaterial({
       vertexShader: planetVertex, fragmentShader: planetFragment,
       uniforms: {
         uC0: { value: c0 }, uC1: { value: c1 }, uC2: { value: c2 }, uAtmo: { value: atmo },
-        uLightDir: { value: lightDir }, uType: { value: PLANET_TYPES[planet.type] }, uSeed: { value: (planet.radius % 17) * 0.37 },
+        uLightDir: { value: lightDir }, uBroad: { value: broad.texture }, ...kind,
       },
     }),
   );
@@ -195,7 +245,7 @@ export function createPlanet(planet, starPos) {
     ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis); // a RingGeometry faces +z
     group.add(ring);
   }
-  return group;
+  return { object: group, bake: broad.bake, dispose: broad.dispose };
 }
 
 const starFragment = /* glsl */ `

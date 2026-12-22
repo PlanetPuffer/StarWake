@@ -1,4 +1,4 @@
-// Shared GLSL: 3D simplex noise (Ashima Arts / Stefan Gustavson, MIT) and fbm.
+// Shared GLSL: 3D simplex noise (Ashima Arts / Stefan Gustavson, MIT) and fbm, whole or in parts.
 export const NOISE_GLSL = /* glsl */ `
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -43,15 +43,17 @@ float snoise(vec3 v) {
   m = m * m;
   return 105.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
 }
-float fbm(vec3 p, int octaves) {
-  float sum = 0.0, amp = 0.5, norm = 0.0;
+// Octaves from..to - 1 of an fbm of p, summed: with fbmNorm, an fbm in parts.
+float octaves(vec3 p, int from, int to) {
+  float sum = 0.0, amp = 0.5;
   for (int i = 0; i < 8; i++) {
-    if (i >= octaves) break;
-    sum += amp * snoise(p);
-    norm += amp;
+    if (i >= to) break;
+    if (i >= from) sum += amp * snoise(p);
     p = p * 2.03 + vec3(1.7, 9.2, 3.1);
     amp *= 0.5;
   }
-  return sum / norm;
+  return sum;
 }
+float fbmNorm(int count) { return 1.0 / (1.0 - exp2(-float(count))); }
+float fbm(vec3 p, int count) { return octaves(p, 0, count) * fbmNorm(count); }
 `;

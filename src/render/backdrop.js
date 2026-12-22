@@ -1,13 +1,13 @@
 // The sky: an inside-out sphere that follows the camera, drawing a hashed starfield over an fbm nebula in the sector's
 // two colours. The nebula never changes within a sector and costs eighteen octaves of noise a pixel, so it is worked out
-// once, into a cube map, as the sector loads (`bake`); the stars, finer than any map of the sky, are drawn afresh each
+// once, into a cube map, as the sector loads (see cubebake.js); the stars, finer than any map of the sky, are drawn afresh each
 // frame. The sky is drawn after everything solid, so only where nothing covers it. Inside a nebula it mixes toward the
 // scene's fog exactly as three fogs its own materials, so distant things fade into it seamlessly at either quality.
 import * as THREE from 'three';
+import { createCubeBake } from './cubebake.js';
 import { NOISE_GLSL } from './glsl.js';
 
-const FACE = 1024; // the cube map's face, in pixels: its finest wisp is about eight of them across
-const LAST = 100;  // renderOrder: after every other opaque thing (the see-through ones come after those whatever theirs)
+const LAST = 100; // renderOrder: after every other opaque thing (the see-through ones come after those whatever theirs)
 
 const vertexShader = /* glsl */ `
 varying vec3 vDir;
@@ -89,9 +89,16 @@ void main() {
  */
 export function createBackdrop(nebula, seed) {
   const offset = new THREE.Vector3((seed % 97) * 1.37, (seed % 89) * 2.11, (seed % 83) * 0.71);
-  // Half floats, as the frame it is drawn into: the clouds' darkest shades would band in bytes.
-  const map = new THREE.WebGLCubeRenderTarget(FACE, { type: THREE.HalfFloatType, depthBuffer: false });
   const geometry = new THREE.SphereGeometry(1000, 64, 32);
+  const map = createCubeBake(geometry, {
+    vertexShader, fragmentShader: nebulaShader,
+    uniforms: {
+      uColorA: { value: new THREE.Color(nebula.colors[0]) },
+      uColorB: { value: new THREE.Color(nebula.colors[1]) },
+      uDensity: { value: nebula.density },
+      uOffset: { value: offset },
+    },
+  });
   const object = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     vertexShader, fragmentShader: skyShader, side: THREE.BackSide, depthWrite: false, fog: true,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNebula: { value: map.texture } },
@@ -100,21 +107,7 @@ export function createBackdrop(nebula, seed) {
   object.renderOrder = LAST;
   return {
     object,
-    bake(renderer) {
-      const material = new THREE.ShaderMaterial({
-        vertexShader, fragmentShader: nebulaShader, side: THREE.BackSide, depthTest: false, depthWrite: false,
-        uniforms: {
-          uColorA: { value: new THREE.Color(nebula.colors[0]) },
-          uColorB: { value: new THREE.Color(nebula.colors[1]) },
-          uDensity: { value: nebula.density },
-          uOffset: { value: offset },
-        },
-      });
-      const inside = new THREE.Mesh(geometry, material);
-      inside.frustumCulled = false;
-      new THREE.CubeCamera(1, 2000, map).update(renderer, inside);
-      material.dispose();
-    },
+    bake: map.bake,
     dispose() {
       map.dispose();
       geometry.dispose();

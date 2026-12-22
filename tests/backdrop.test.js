@@ -62,20 +62,24 @@ test('the sky is drawn after everything solid, at the far plane, so only where n
   assert.equal(object.material.depthWrite, false);
 });
 
-test('a sector bakes its sky once as it loads, whatever is drawn after, and lets go of it when it ends', () => {
+test('a sector bakes its sky and planets once as it loads, whatever is drawn after, and lets go of them when it ends', () => {
   const baked = [], renderer = { ...recorder(), domElement: { height: 400 } };
   const gfx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer, quality: 'high', compile() {}, render() {},
     bake(draw) { draw(renderer); baked.push(draw); return () => baked.splice(baked.indexOf(draw), 1); },
   };
-  const view = createView(createSim({ seed: 3 }), gfx);
+  const sim = createSim({ seed: 4 }), bodies = 1 + sim.plan.planets.length;
+  assert.ok(bodies > 1, 'no planet in this sector');
+  const view = createView(sim, gfx);
   for (let i = 0; i < 3; i++) view.frame(1 / 60, 1, new THREE.Quaternion());
   gfx.quality = 'low';
   view.redraw();
-  assert.equal(renderer.draws.length, 6, 'more than one map of the sky');
-  assert.equal(baked.length, 1, 'a lost context would leave the sky black');
+  assert.equal(renderer.draws.length, 6 * bodies, 'not one map each');
+  assert.equal(baked.length, bodies, 'a lost context would leave one black');
+  const maps = new Set(renderer.draws.map((d) => d.target));
+  assert.equal(maps.size, bodies);
   let freed = 0;
-  renderer.draws[0].target.addEventListener('dispose', () => freed++);
+  for (const map of maps) map.addEventListener('dispose', () => freed++);
   view.dispose();
-  assert.deepEqual([freed, baked.length], [1, 0]);
+  assert.deepEqual([freed, baked.length], [bodies, 0]);
 });
