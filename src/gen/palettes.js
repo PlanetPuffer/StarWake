@@ -55,6 +55,9 @@ const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
 /** Side `side`'s marking paint (its dress's): a Colonel's own marking, and each squadron mate's. Null for none. */
 export const markPaint = (side) => DRESS[side]?.mark ?? null;
 
+/** The paint of the bars on your ship, one a nemesis finished (playerlook.js tally): a dull terracotta that reads on every side's paint and is none of theirs. */
+export const BAR_PAINT = 0xb06a48;
+
 /** Side `side`'s worn paints (null: the independents'), copies, for showing them (the side-choice screen). */
 export const wornPaints = (side) => WORN[side ?? 'none'].map((p) => ({ ...p }));
 

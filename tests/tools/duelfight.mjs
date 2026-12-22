@@ -1,12 +1,12 @@
 // Squadron duels fought in the sim, for tuning (the squadron duel design, §4.1): win rates by roster and pilot, the
 // pilots shot down and pulled out, and how long they last. `node tests/tools/duelfight.mjs [--n 24] [--side compact]
-// [--hands average] [--roster 0] [--from 1]`, or one duel's events with `--log --seed 3`.
+// [--hands average] [--roster 0] [--from 1] [--sworn]` (their leader and your first mate each with a score to settle), or one duel's events with `--log --seed 3`.
 import { parseArgs } from 'node:util';
 import { DUEL_HANDS, DUEL_ROSTERS, fightDuel } from '../duelkit.js';
 
 const { values: v } = parseArgs({ options: {
   n: { type: 'string', default: '24' }, from: { type: 'string', default: '1' }, side: { type: 'string' }, hands: { type: 'string' },
-  roster: { type: 'string' }, seed: { type: 'string', default: '1' }, log: { type: 'boolean', default: false },
+  roster: { type: 'string' }, seed: { type: 'string', default: '1' }, log: { type: 'boolean', default: false }, sworn: { type: 'boolean', default: false },
 } });
 const sides = v.side ? [v.side] : ['compact', 'hegemony'];
 const hands = v.hands ? [v.hands] : Object.keys(DUEL_HANDS);
@@ -14,7 +14,7 @@ const rosters = v.roster === undefined ? Object.entries(DUEL_ROSTERS) : [Object.
 
 if (v.log) {
   const shown = new Set(['waveStart', 'formUp', 'gateOpen', 'pilotArrive', 'pilotPulls', 'pilotDown', 'pilotOut', 'wingDown', 'wingOut', 'callout', 'radio', 'flightBreaks', 'wingBreaks', 'duelOver', 'sectorClear', 'playerDestroyed']);
-  const { sim, ...r } = fightDuel({ ...rosters[0][1], side: sides[0], hands: hands[0], seed: Number(v.seed), log: (ev, t) => {
+  const { sim, ...r } = fightDuel({ ...rosters[0][1], side: sides[0], hands: hands[0], seed: Number(v.seed), sworn: v.sworn, log: (ev, t) => {
     if (shown.has(ev.type)) console.log(`${t.toFixed(1).padStart(6)}  ${ev.type.padEnd(16)} ${[ev.callsign, ev.line ?? ev.text, ev.how, ev.result].filter(Boolean).join('  ')}`);
   } });
   console.log(r);
@@ -27,7 +27,7 @@ if (v.log) {
       const all = [];
       for (const side of sides) {
         for (let seed = from; seed < from + n; seed++) {
-          const { sim, ...r } = fightDuel({ ...roster, side, hands: h, seed });
+          const { sim, ...r } = fightDuel({ ...roster, side, hands: h, seed, sworn: v.sworn });
           all.push(r);
         }
       }

@@ -45,6 +45,23 @@ const REMEMBERED = `(() => {
   return 'ok';
 })()`;
 
+/**
+ * A score to settle and a nemesis (story.js), over REMEMBERED: the first of the side you fight is your nemesis, twice
+ * beaten, and comes for you; the second, a mate of yours; and `n` nemeses are finished before them.
+ */
+const NEMESIS = (n) => `(() => {
+  ${REMEMBERED};
+  const war = starwake.progress.war, c = war.campaign, mine = starwake.progress.side, theirs = c.sides.find((s) => s !== mine);
+  const [mate] = c.rosters[mine], [foe, second] = c.rosters[theirs];
+  c.squadron[mine] = c.rosters[mine].slice(0, 3).map((p) => p.id);
+  foe.nemesis = { title: 'the Closer', falls: 2 };
+  foe.deeds = [{ what: 'fell', who: 'you', at: 7, front: c.front.name, sector: 9 }, ...foe.deeds.slice(0, 2)];
+  second.deeds = [{ what: 'fell', who: mate.id, name: mate.callsign, at: 6, front: c.front.name, sector: 4 }];
+  const titles = ['the Patient', 'Wingtaker', 'the Regular', 'One-Each', 'the Old Friend', 'the Long Memory'];
+  war.beaten = titles.slice(0, ${n}).map((title, i) => ({ name: 'Magnar Kolvane', callsign: ['PYRE', 'SABLE', 'VESPER', 'RUNE', 'TIDE', 'SLAG'][i], side: theirs, title, front: 'Varga Shoals', at: 6 - i }));
+  return 'ok';
+})()`;
+
 /** Press the `n`th `selector`, then scroll the dossier it opens into view. */
 const OPEN_DOSSIER = (selector, box) => ({ call: `(async () => {
   const t = document.querySelector('${selector}');
@@ -1521,6 +1538,58 @@ export const SCENARIOS = {
       OPEN_DOSSIER(`.war-roster ~ .war-roster .war-pilot`, '#war-dossier'), { wait: 900 }, { shot: 'rival' },
       { click: '.war-page[data-page="squadron"]' }, { wait: 400 },
       OPEN_DOSSIER('.squad-pick', '#squad-detail'), { wait: 400 }, { shot: 'squadron' },
+    ],
+  },
+  nemesis: {
+    describe: "a score to settle and the nemesis: the War tab with them at the head of the rivals and their dossier, the hail's card, the names under the ships, the nemesis beaten a last time, the run-over screen's news, and the bars painted on each of your ships",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 9), theirs = side === 'compact' ? 'hegemony' : 'compact';
+      const news = (callsign, what) => ({ id: callsign, side: theirs, name: 'Magnar Kolvane', callsign, what, title: 'the Closer' });
+      const over = RUN_OVERS.record;
+      const jump = (k) => ({ call: JUMP(k, JSON.stringify({ territory: fillTerritory('rival1', side, theirs), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) });
+      const arrive = `(() => {
+        const sim = starwake.sim, f = sim.player.flight, cast = starwake.run.war.pilots;
+        ${CLEAR_FIELD}
+        sim.phaseTimer = Infinity;
+        const at = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(260).add(f.position);
+        const flight = [cast.find((p) => p.nemesis), cast.find((p) => p.owes && p.owes !== 'you'), cast.find((p) => !p.owes)];
+        return flight.every(Boolean) && sim.spawnFlight(flight, at).length === 3 ? 'ok' : 'FAIL: not all of them are in the cast';
+      })()`;
+      const FALL = `(() => {
+        const sim = starwake.sim, e = sim.enemies.find((x) => x.alive && x.pilot?.nemesis), p = e.flight.position;
+        e.dmg.shield = 0;
+        sim.projectiles.spawn({ pos: p.clone().setY(p.y + e.radius + 3), vel: p.clone().set(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6, source: sim.player.id });
+        for (let i = 0; i < 40; i++) starwake.advance(1 / 60);
+        return e.alive ? 'FAIL: missed' : 'ok';
+      })()`;
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+        { call: NEMESIS(3) },
+        { click: '.dock-tab[data-tab="war"]' }, { wait: 900 }, { shot: 'war' },
+        OPEN_DOSSIER('.war-roster ~ .war-roster .war-pilot', '#war-dossier'), { wait: 500 }, { shot: 'dossier' },
+        ...launchFromDock(n), ...invincible, jump(n), QUIET(10),
+        { call: arrive }, QUIET(0.5), { wait: 500 }, { shot: 'hail' },
+        QUIET(6), { wait: 300 }, { shot: 'names' },
+        { call: FALL }, { wait: 300 }, { shot: 'finished' },
+        QUIET(11), { wait: 300 }, { shot: 'after' },
+        { call: `starwake.showRunOver(${JSON.stringify({ ...over, war: { ...over.war, side, pilots: [news('CINDER', 'beaten'), ...over.war.pilots] } })}, { still: true }) ?? 'ok'` },
+        { wait: 300 }, { shot: 'run-over' },
+      ];
+    },
+  },
+  bars: {
+    describe: 'the bars on your hull, one a nemesis finished: each of your ships with six from the chase camera and from above, and one in the dock',
+    steps: ({ side, sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, { call: NEMESIS(6) },
+      { click: '.dock-tab[data-tab="war"]' }, { click: '.dock-tab[data-tab="shop"]' }, { wait: 2500 }, { shot: 'dock' }, // drawn anew
+      ...launchFromDock(sector), ...invincible,
+      ...PLAYER_SHIPS.flatMap((id) => [
+        { call: `(() => { starwake.run.ship = '${id}'; return starwake.jumpToSector(starwake.run.sector) && starwake.sim.player.plan.parts.filter((p) => p.material === 'bar').length === 6 ? 'ok' : 'FAIL: no bars'; })()` },
+        QUIET(3), { wait: 200 }, { shot: `${id}-chase` },
+        { call: `(() => { const sw = starwake, cam = sw.gfx.camera, f = sw.sim.player.flight, V = f.position.constructor;
+          cam.position.copy(new V(-3.2, 5, 5).applyQuaternion(f.quaternion).add(f.position)); cam.up.set(0, 1, 0).applyQuaternion(f.quaternion); cam.lookAt(f.position); cam.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` },
+        { shot: `${id}-close` },
+      ]),
     ],
   },
   flight: {

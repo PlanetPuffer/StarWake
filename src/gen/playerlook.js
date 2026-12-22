@@ -1,9 +1,10 @@
 // The player's ship as it looks: one plan and one livery from the ship's seed, with what it is armed with. The sim
 // flies it and the dock shows it, so the two can never disagree. A side's Colonel (see sim/ranks.js) flies in the
 // side's dress paint with a personal marking: a look, nothing more. Flying for the Bloom, it wears the fusion look
-// over its own hull (the creature expansion, §5; see fusion.js overgrow), from a draw of its own.
+// over its own hull (the creature expansion, §5; see fusion.js overgrow), from a draw of its own. Any of them carries a
+// painted bar for each nemesis you have finished (sim/story.js).
 import { createRng } from '../core/rng.js';
-import { halfAt, planShip } from './shipplan.js';
+import { halfAt, planShip, topAt } from './shipplan.js';
 import { part } from './parts.js';
 import { wornPalette } from './palettes.js';
 import { overgrow } from './fusion.js';
@@ -24,8 +25,50 @@ export function markHull(plan, rng) {
   }
 }
 
+/** A bar's size, how far each is from the next, and the most there is room for. */
+const BAR = Object.freeze({ wide: 0.44, tall: 0.05, deep: 0.09, apart: 0.2, most: 6 });
+
+/** Where part `p` begins and ends along the ship at `x`: a plate's outline there, else its whole length. */
+function chordAt(p, x) {
+  const zs = [];
+  if (p.outline) {
+    p.outline.forEach(([ax, az], i) => {
+      const [bx, bz] = p.outline[(i + 1) % p.outline.length], t = (x - p.pos[0] - ax) / (bx - ax);
+      if (t >= 0 && t <= 1) zs.push(p.pos[2] + az + t * (bz - az));
+    });
+  } else zs.push(p.pos[2] - p.size[2] / 2, p.pos[2] + p.size[2] / 2);
+  return [Math.min(...zs), Math.max(...zs)];
+}
+
 /**
- * `ship` as shipStats gives it (its `id`, `seed`, `side` and rank `perks` are read: the livery is its side's)
+ * `n` painted bars on `plan`, a row of them back along the left wing where it is longest clear of what stands on it (a
+ * ship without wings: along the top of its hull). Nothing is drawn for them, and the ship's size is as it was.
+ */
+function tally(plan, n) {
+  const wing = plan.parts.find((p) => p.kind === 'wing' && p.mirror), on = wing ?? plan.parts.find((p) => p.kind === 'hull');
+  const top = (x, z) => (on.outline ? on.pos[1] + on.size[1] / 2 : topAt(on, x, z));
+  // What stands on it, on the wing's own side: the row keeps clear of all of it.
+  const over = plan.parts.filter((p) => p !== on && p.kind !== 'greeble' && p.kind !== 'patch' && p.pos[1] + p.size[1] / 2 > on.pos[1] + on.size[1] / 2 + 0.03);
+  let row = null;
+  const [inner, outer] = wing ? [on.pos[0] - on.size[0] / 2 + BAR.wide / 2, on.pos[0] + on.size[0] / 2 - BAR.wide / 2] : [0, 0];
+  for (let x = inner; x <= outer + 1e-9; x += 0.05) {
+    const [a, b] = [x - BAR.wide / 2, x, x + BAR.wide / 2].map((at) => chordAt(on, at)).reduce(([a, b], [c, d]) => [Math.max(a, c), Math.min(b, d)]);
+    const here = over.filter((p) => Math.abs(Math.abs(p.pos[0]) - x) < (p.size[0] + BAR.wide) / 2).map((p) => [p.pos[2] - p.size[2] / 2, p.pos[2] + p.size[2] / 2]).sort((p, q) => p[0] - q[0]);
+    let from = a;
+    for (const [near, far] of [...here, [b, b]]) {
+      if (!row || Math.min(near, b) - from > row.to - row.from) row = { x, from, to: Math.min(near, b) };
+      from = Math.max(from, far);
+    }
+  }
+  const apart = Math.min(BAR.apart, (row.to - row.from) / (BAR.most + 0.5)), deep = Math.min(BAR.deep, apart * 0.5);
+  for (let k = 0; k < Math.min(n, BAR.most); k++) {
+    const z = row.from + apart * (k + 0.75);
+    plan.parts.push(part('stripe', 'box', [BAR.wide, BAR.tall, deep], [wing ? -row.x : row.x, top(row.x, z) + BAR.tall / 2 - 0.01, z], { material: 'bar' }));
+  }
+}
+
+/**
+ * `ship` as shipStats gives it (its `id`, `seed`, `side`, rank `perks` and `bars` are read: the livery is its side's)
  * carrying `loadout` (armed): `{ plan, palette }`.
  */
 export function playerLook(ship, loadout) {
@@ -34,5 +77,6 @@ export function playerLook(ship, loadout) {
   const { dress } = ship.perks;
   if (dress) markHull(built, createRng(ship.seed).fork('marking'));
   const plan = ship.side === 'bloom' ? overgrow(built, createRng(ship.seed).fork('overgrowth')) : built;
+  if (ship.bars > 0) tally(plan, ship.bars);
   return { plan, palette: wornPalette(rng, ship.side, false, dress) };
 }

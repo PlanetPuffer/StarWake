@@ -12,7 +12,7 @@ import { playerLook } from '../src/gen/playerlook.js';
 import { REARM_PRICE, hullPointPrice, landingFactor, rearmPrice } from '../src/sim/landing.js';
 
 import { RANK_TITLES, SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
-import { mergeProgress, shipStats, startingProgress } from '../src/sim/progress.js';
+import { SHIPS, mergeProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 
 const NONE_TAKEN = { callsigns: [], spots: [] };
 const flying = (side, points) => ({ ...startingProgress(3), side, standing: points > 0 ? { [side]: { points } } : {} });
@@ -209,6 +209,24 @@ test("the marking is the pilot's own: the same on every launch of a ship, and va
   assert.deepEqual(look(5), look(5));
   const seen = new Set(Array.from({ length: 12 }, (_, i) => JSON.stringify(look(i).map((p) => [p.pos[2].toFixed(3), p.size[2].toFixed(3)]))));
   assert.ok(seen.size > 1);
+});
+
+test('a bar a finished nemesis is painted on your ship: six at most, on its left, clear of what stands there, and it is otherwise the same', () => {
+  const bars = (look) => look.plan.parts.filter((p) => p.material === 'bar');
+  for (const id of Object.keys(SHIPS)) for (const side of SIDE_IDS) for (const seed of [1, 2, 3]) {
+    const ship = { ...shipStats({ ...flying(side, 0), shipSeed: seed }), id }, plain = playerLook({ ...ship, bars: 0 }, null);
+    assert.equal(bars(plain).length, 0);
+    for (const n of [1, 6]) {
+      const look = playerLook({ ...ship, bars: n }, null), on = bars(look), at = `${id} ${side} ${seed}`;
+      assert.equal(on.length, n, at);
+      assert.deepEqual(look.plan.parts.filter((p) => p.material !== 'bar'), plain.plan.parts, at);
+      assert.equal(look.plan.radius, plain.plan.radius);
+      assert.deepEqual(look.palette, plain.palette);
+      assert.ok(on.every((p) => Math.hypot(...p.pos) < look.plan.radius), `${at}: on the ship`);
+      for (let i = 1; i < n; i++) assert.ok(on[i].pos[2] - on[i - 1].pos[2] > on[i].size[2] * 1.2, `${at}: apart`);
+    }
+  }
+  assert.equal(shipStats({ ...flying('compact', 0), war: { ...flying('compact', 0).war, beaten: [{}, {}] } }).bars, 2);
 });
 
 test('the dress is yours alone: a Colonel\'s wingmen wear the worn ally paint', () => {
