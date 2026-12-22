@@ -14,7 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
-import { createSim, ARRIVE_TIME, BOSS_DELAY } from './sim/world.js';
+import { createSim } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -24,7 +24,7 @@ import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, raidCapital } from './sim/capitalraid.js';
-import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -37,8 +37,8 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, BAY_CLEARED_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, aceArriveText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escapedText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
-import { LINE_DRAIN } from './sim/domes.js';
+import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, incomingMissiles } from './ui/hud.js';
+import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -63,22 +63,7 @@ const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
-const BOSS_PHASE_NOTES = {
-  carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
-  dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
-  leviathan: { 2: 'ENRAGED', 3: 'COILING' },
-  ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
-  maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
-  ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
-  ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
-  prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
-};
-const BEAM_NOTES = { dreadnought: 'DREADNOUGHT · BEAM CHARGING', prism: 'PRISM · LANCE CHARGING', shard: 'SHARD · LANCE CHARGING' }; // as a swept beam starts its charge
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
-const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
-const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
-const RESCUE_NOTE = 2.2;       // a saved freighter's pay is shown this long, then its consumable as long
-const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
 const WING_SHOT = 0.4; // a wingman's shot sounds as loud as the drone's, close by, and fades with distance
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
@@ -220,7 +205,8 @@ function buildSector({ biome } = {}) {
   const loadout = armedLoadout(progress, run.loadouts[run.ship] ?? null, run.ship);
   show(createSim({ tuning, loadout, ship: shipStats(progress, run.ship), ...sectorOptions(run, { biome }) }));
   hud.blinkTarget(null, 0, 0); // a blink is its sector's: ids and the clock start again in the next
-  if (sim.terrain || run.leg !== 'orbit') hud.message(arrivalText(sim), ARRIVE_TIME);
+  hud.clear();
+  if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim));
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -241,6 +227,7 @@ function falloff(pos) {
 }
 
 function route(ev) {
+  if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
       if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
@@ -257,69 +244,27 @@ function route(ev) {
     case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
     case 'explode':
       audio.explosion(ev.size, falloff(ev.pos));
-      if (Object.hasOwn(HOSTILE_DOWN, ev.role)) hud.message(HOSTILE_DOWN[ev.role], 2.5);
       break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
-    case 'shieldDown':
-      hud.message('SHIELDS DOWN', 1.5);
-      audio.shieldDown();
-      break;
+    case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
       timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
       passage = null;
-      hud.message(destroyedText(ev), SUMMARY_DELAY);
       after(SUMMARY_DELAY, finishRun);
       break;
-    case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
-    case 'waveStart':
-      hud.message(waveText(ev), 2);
-      audio.waveHorn();
-      break;
-    case 'bounty': hud.message(bountyText(ev), ev.name ? 2.5 : 1.2); break; // a rogue's is small change, said briefly
-    case 'rogueRaid': hud.message(RAID_TEXT, 2.5); break;
-    case 'reaverArrive': hud.message(reaverText(ev), 3); break;
+    case 'waveStart': audio.waveHorn(); break;
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break; // a wreck torn apart
-    case 'aceArrive': hud.message(aceArriveText(ev), 3); break;
-    case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
-    case 'pilotArrive': hud.message(pilotArriveText(ev), 3); break;
-    case 'pilotDown': hud.message(pilotDownText(ev), 2.5); break;
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
-    case 'landing': hud.message('LANDING', GLIDE_TIME); break;
     case 'landed': enterBay(); break;
-    case 'launch': if (ev.forced) thrownOut(); break;
-    case 'bayClear': bayCleared(); break;
-    case 'bayRefused': hud.message('TOO FAST TO LAND', 1.5); break;
+    case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
+    case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
-    case 'sectorClear': hud.message(clearText(ev), GATE_NOTE_DELAY); break;
-    case 'capitalRaid': hud.message(raidText(ev), 3.5); break;
-    case 'fighterDocked': if (ev.first) hud.message(DOCK_TEXT, 3); break;
-    case 'fightersLost': hud.message(lostText(ev), 2.5); break;
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
-    case 'battleOpen': hud.message(battleOpenText(ev, sim.ship.side), 3.5); break;
-    case 'battleOver': if (battleOverText(ev)) hud.message(battleOverText(ev), GATE_NOTE_DELAY); break; // won, the clear says it
-    case 'bossWarning':
-      hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
-      audio.bossAlarm();
-      break;
-    case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.phase]}`, 2.5); break;
-    case 'beamCharge':
-      hud.message(BEAM_NOTES[ev.role], 1.8);
-      audio.lockTone();
-      break;
-    case 'railCharge':
-      hud.message('IRONMAW · RAIL CHARGING', 1.8);
-      audio.lockTone();
-      break;
-    case 'bossShatter':
-      hud.message(`${BOSS_NAMES[ev.role]} SHATTERED · DESTROY THE SHARDS`, 2.5);
-      audio.explosion(2, falloff(ev.pos));
-      break;
-    case 'shardsFusing': hud.message('SHARDS FUSING', 2); break;
-    case 'bossFuse':
-      hud.message(`${BOSS_NAMES[ev.role]} FUSED`, 2);
-      audio.arrival(1); // as a boss jumping in is heard
-      break;
+    case 'bossWarning': audio.bossAlarm(); break;
+    case 'beamCharge': case 'railCharge': audio.lockTone(); break;
+    case 'bossShatter': audio.explosion(2, falloff(ev.pos)); break;
+    case 'bossFuse': audio.arrival(1); break; // as a boss jumping in is heard
     case 'railLock': audio.lockTone(); break;
     case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
@@ -335,65 +280,34 @@ function route(ev) {
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
     case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
     case 'leechLatch': // a leech on another ship (a rival, a wingman) is no warning of yours
-      if (!ev.you) break;
-      hud.message('LEECH · BOOST TO SHAKE IT OFF', 2);
-      audio.hit(true);
+      if (ev.you) audio.hit(true);
       break;
     case 'leechShed': if (ev.you) audio.hit(false, 0.6); break;
-    case 'riderLatch': case 'riderFree': case 'riderFuse': { // on you, or on a wingman: a rival's is no warning of yours
-      const text = riderText(ev);
-      if (!text) break;
-      hud.message(text, 2);
-      if (ev.type === 'riderLatch') audio.hit(true);
-      break;
-    }
+    case 'riderLatch': if (ev.you || ev.callsign) audio.hit(true); break; // on you, or on a wingman: a rival's is no warning of yours
     case 'riderShed': if (ev.you) audio.hit(false, 0.6); break;
-    case 'wakeClaim': case 'wakeRise': case 'wakeStop': { // the Bloom claiming a wreck, its rising, or its growth shot away
-      const text = wakeText(ev);
-      if (text) hud.message(text, 2);
-      if (ev.type === 'wakeClaim') audio.breach(falloff(ev.pos));
-      if (ev.type === 'wakeRise') audio.explosion(0.6, falloff(ev.pos));
-      break;
-    }
+    case 'wakeClaim': audio.breach(falloff(ev.pos)); break; // the Bloom claiming a wreck
+    case 'wakeRise': audio.explosion(0.6, falloff(ev.pos)); break;
     case 'misfire': audio.hit(false, 0.3, 'weak'); break; // a rider on you jammed the shot: a dull clunk where it would have fired
     case 'tractorCue': if (ev.you) audio.lockTone(); break; // a Tether aims its tractor at you
     case 'tractor': if (ev.you) audio.hit(true); break; // and takes hold (the HUD's warning says how to break it)
     case 'tractorBreak': if (ev.you) audio.hit(false, 0.6); break;
     case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
     case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
-    case 'leviathanCharge':
-      hud.message('LEVIATHAN · CHARGING', 1.5);
-      audio.lockTone();
-      break;
+    case 'leviathanCharge': audio.lockTone(); break;
     case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
-    case 'targetDown': if (ev.left > 0) hud.message(targetDownText(ev.left), DOME_NOTE_DELAY); break;
-    case 'vehicleEscaped': if (ev.left > 0) hud.message(escapedText(ev), 2.5); break; // the last one's cost is said in the objective's line
     case 'domeHit':
       audio.hit(true, falloff(ev.pos) * 0.5);
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
         domeTaught = true;
         const relays = ev.sources.filter((id) => sim.enemies.some((e) => e.id === id && e.relay)).length; // once a run
-        hud.message(shieldedText({ generator: relays < ev.sources.length, relays }), 4);
+        hud.show(messageFor({ ...ev, generator: relays < ev.sources.length, relays }, sim));
         hud.blinkTarget(ev.sources, GENERATOR_BLINK, sim.time);
       }
       break;
-    case 'domeBreak':
-      audio.explosion(1, falloff(ev.pos));
-      hud.message(DOME_BREAK_TEXT, 2.5);
-      break;
-    case 'domeBack':
-      audio.hit(true, falloff(ev.center));
-      if (ev.guarding) hud.message(DOME_BACK_TEXT, 2); // over a target already destroyed, nothing worth saying
-      break;
-    case 'domeDown':
-      if (!ev.broken) audio.explosion(1.2, falloff(ev.center)); // a broken one is already gone
-      if (ev.guarding) after(DOME_NOTE_DELAY - LINE_DRAIN, () => hud.message(DOME_DOWN_TEXT, 2.5)); // as its generator's target-down message ends: its line drained meanwhile
-      break;
-    case 'objectiveDone':
-      hud.message(objectiveText(ev.bonus, ev.deduction), 3);
-      audio.gateChime();
-      break;
-    case 'descent': hud.message('DESCEND · DESTROY THE GROUND TARGETS', 3); break;
+    case 'domeBreak': audio.explosion(1, falloff(ev.pos)); break;
+    case 'domeBack': audio.hit(true, falloff(ev.center)); break;
+    case 'domeDown': if (!ev.broken) audio.explosion(1.2, falloff(ev.center)); break; // a broken one is already gone
+    case 'objectiveDone': audio.gateChime(); break;
     case 'atmosphere':
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
       passage = 0;
@@ -404,36 +318,14 @@ function route(ev) {
         passage = ENTRY_SWAP; // the clouds clear over the new leg
       });
       break;
-    case 'gateOpen':
-      audio.gateChime();
-      after(GATE_NOTE_DELAY, () => { if (!ev.hole || sim.phase === 'battle') hud.message(gateOpenText(ev), 3); }); // a hole's fight already over (the rival crippled) says nothing more
-      break;
+    case 'gateOpen': audio.gateChime(); break;
     case 'warp':
       hud.warpFlash();
       audio.warp();
       enterRoute();
       break;
-    case 'pickup':
-      hud.message(pickupText(ev), 1.2);
-      audio.pickup(ev.kind);
-      break;
-    case 'supply': { // the boss's, as the sector clears, between the clear's line and the gate's; a freighter's after its pay
-      const boss = ev.from === 'boss';
-      after(boss ? SUPPLY_NOTE_DELAY : RESCUE_NOTE, () => {
-        hud.message(supplyText(ev.id, ev.stowed), boss ? GATE_NOTE_DELAY - SUPPLY_NOTE_DELAY : RESCUE_NOTE);
-        audio.pickup('consumable');
-      });
-      break;
-    }
-    case 'distress': hud.message(distressText(ev), 2.5); break;
-    case 'freighterLost': hud.message(ev.left === null ? distressText(ev) : escortText(ev), 2.5); break; // a convoy's says how many are left
-    case 'convoySafe': hud.message(escortText(ev), 2); break;
-    case 'convoyThrough': case 'convoyLost': hud.message(escortText(ev), 3); break;
-    case 'stationWarn': hud.message(defendText(ev), 2); break;
-    case 'stationHeld': case 'stationLost': hud.message(defendText(ev), 3); break;
-    case 'courierCharge': hud.message(interceptText(ev), 2); break;
-    case 'courierDown': case 'courierJump': hud.message(interceptText(ev), 3); break;
-    case 'freighterSafe': hud.message(distressText(ev), RESCUE_NOTE); break;
+    case 'pickup': audio.pickup(ev.kind); break;
+    case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
@@ -451,34 +343,26 @@ function route(ev) {
     case 'refract': audio.hit(true, 1, 'strong'); break;
     case 'burst':
       audio.explosion(ev.radius / 15, falloff(ev.pos));
-      if (ev.kind === 'nova') hud.message('NOVA', 1);
       break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(); break; // a minelayer's are seen, not heard
     case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
     case 'emp': audio.emp(); break;
     case 'geyser': audio.explosion(0.7, falloff(ev.pos)); break;
     case 'rockfall': case 'rockLand': audio.explosion(0.35, falloff(ev.pos)); break; // boulders loosed and landing
-    case 'cloak':
-      audio.cloak(ev.on);
-      hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);
-      break;
+    case 'cloak': audio.cloak(ev.on); break;
     case 'kitModule': // an elite's repair or overdrive starting, heard by how far off it is
       if (!ev.on) break;
       if (ev.item === 'repair') audio.repair(falloff(ev.pos));
       else audio.overdrive(falloff(ev.pos));
       break;
     case 'consumable':
-      hud.message(consumableText(ev), 1.6);
       hud.consumableUsed(ev.id);
       if (ev.id === 'repairkit') audio.repair();
       else if (ev.id === 'overcharge') audio.overdrive();
       else audio.pickup(ev.id);
       break;
-    case 'consumableRefused': hud.message(consumableText(ev), 1.2); break;
-    case 'abilityRefused': hud.message(abilityText(ev), 1.2); break;
-    case 'ability': // your side ability: its name as it starts, and a sound of its kind
+    case 'ability': // your side ability, a sound of its kind as it starts
       if (!ev.on) break;
-      hud.message(abilityText(ev), 1);
       if (ev.id === 'arcburst') audio.emp();
       else if (ev.id === 'phaseblink') audio.cloak(true);
       else if (ev.id === 'armoursurge') audio.overdrive();
@@ -496,8 +380,6 @@ function route(ev) {
       else if (ev.id === 'acidspit') audio.breach(1.3); // the acid's hiss, as an ovarch's stream
       else if (ev.id === 'shed') audio.explosion(0.3); // a skin torn away
       break;
-    case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
-    case 'callout': hud.callout(ev); break; // a squadron mate on the radio: the comms feed, never the message slot
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
@@ -551,7 +433,7 @@ function toggleProbe() {
     return;
   }
   probe = { stats: createFrameStats(), simMs: 0, shown: 0 };
-  if (!gfx.probeGpu(true)) hud.message('GPU TIMING UNAVAILABLE IN THIS BROWSER', 1.6);
+  if (!gfx.probeGpu(true)) hud.debug('GPU TIMING UNAVAILABLE IN THIS BROWSER');
 }
 
 function recordFrame(interval, frameMs, events) {
@@ -575,7 +457,7 @@ function step(dt) {
   if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
   if (sim.player.landing) aim.reset(sim.player.flight.quaternion); // the stick is the game's: the view looks where the ship does
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
-  if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout, run.ship), 1.8);
+  if (controls.emptySlot !== null && sim.player.alive) hud.show(slotMessage(controls.emptySlot, sim.loadout, run.ship));
   sim.step(dt, controls);
   if (passage !== null && (passage += dt) >= ENTRY_TIME) passage = null;
   if (probe) probe.simMs += performance.now() - t0;
@@ -636,18 +518,6 @@ function enterBay() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   bay.open(bayModel(run, sim, progress));
-}
-
-/** Thrown out of the bay by the capital breaking up (see world.js flingOut): flying again, the panel closed if it was open. */
-function thrownOut() {
-  hud.message(THROWN_OUT_TEXT, 2.5);
-  leaveBay();
-}
-
-/** The bay's clock ran out (see landing.js BAY_TIME): the sim has launched you as Launch does; flying again, whatever panel was open closed, a refit kept. */
-function bayCleared() {
-  hud.message(BAY_CLEARED_TEXT, 2.5);
-  leaveBay();
 }
 
 /** Out of the bay by the sim's doing, not the player's Launch: flying again, the bay panel or the dock over it closed. */
@@ -717,7 +587,7 @@ function swapInBay(id) {
   const r = swapAboard(run, sim, progress, id);
   if (!r.ok || !sim.changeShip(r.ship, r.loadout, r.consumables)) return;
   run = r.run;
-  hud.message(`${SHIPS[id].name.toUpperCase()} · READY`, 1.5);
+  hud.show(swapMessage(id));
   audio.repair();
   bay.update(bayModel(run, sim, progress));
 }
@@ -837,7 +707,7 @@ function spawnAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(SPAWN_AHEAD).add(p.flight.position);
-  if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+  if (sim.spawnGroup(role, at).length === 0) hud.debug(`ENEMY LIMIT · ${sim.fieldMax}`);
 }
 
 /** Debug (Tab+'): a Reaver and its escorts ahead, a Compact and a Hegemony wreck either side of it to strip. */
@@ -846,7 +716,7 @@ function reaverAhead() {
   if (!p.alive) return;
   const f = p.flight, at = forwardOf(f.quaternion, new Vector3()).multiplyScalar(SPAWN_AHEAD).add(f.position);
   if (sim.spawnGroup('reaver', at).length === 0) {
-    hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+    hud.debug(`ENEMY LIMIT · ${sim.fieldMax}`);
     return;
   }
   const right = rightOf(f.quaternion, new Vector3());
@@ -860,7 +730,7 @@ function riderAhead() {
   if (!p.alive) return;
   const f = p.flight, ahead = forwardOf(f.quaternion, new Vector3());
   const prey = sim.spawnGroup('gunboat', ahead.clone().multiplyScalar(SPAWN_AHEAD + RIDER_PREY).add(f.position));
-  if (prey.length === 0 || sim.spawnGroup('rider', ahead.multiplyScalar(SPAWN_AHEAD).add(f.position)).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+  if (prey.length === 0 || sim.spawnGroup('rider', ahead.multiplyScalar(SPAWN_AHEAD).add(f.position)).length === 0) hud.debug(`ENEMY LIMIT · ${sim.fieldMax}`);
 }
 
 /** Debug (Tab+K): a gunboat and a dart of the raiders ahead, wrecked at once for the Bloom to claim (see wake.js). */
@@ -870,7 +740,7 @@ function wakeAhead() {
   const f = p.flight, ahead = forwardOf(f.quaternion, new Vector3()), right = rightOf(f.quaternion, new Vector3());
   const at = ahead.multiplyScalar(SPAWN_AHEAD).add(f.position);
   const wrecks = [...sim.spawnGroup('gunboat', at.clone().addScaledVector(right, 40), 1), ...sim.spawnGroup('dart', at.clone().addScaledVector(right, -40), 1)];
-  if (wrecks.length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+  if (wrecks.length === 0) hud.debug(`ENEMY LIMIT · ${sim.fieldMax}`);
   for (const e of wrecks) sim.wakeWreck(e);
 }
 
@@ -880,7 +750,7 @@ function spawnBossAhead(role) {
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
   if (sim.spawnBoss(at, role)) return;
-  hud.message(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
+  hud.debug(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`);
 }
 
 /**
@@ -892,15 +762,15 @@ function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
   if (sim.ship.side && !CAPITALS[sim.ship.side]) { // the Bloom has no capital ship yet (the Hive-ark is capital ships PR 5)
-    hud.message(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`, 1.5);
+    hud.debug(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`);
     return;
   }
   const design = CAPITALS[sim.ship.side] ?? 'meridian', { position, quaternion } = sim.capitalSpot(CAPITAL_AHEAD_DEBUG, design);
   if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, design, { side: sim.ship.side })) { // your side's, so you can land on it
-    hud.message(`${CAPITAL_NAMES[design]} INBOUND`, 2);
+    hud.debug(`${CAPITAL_NAMES[design]} INBOUND`);
     return;
   }
-  hud.message(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES', 1.5);
+  hud.debug(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES');
 }
 
 /**
@@ -913,7 +783,7 @@ function warpCapitalAhead() {
 function debugBattle() {
   if (!sim.player.alive) return;
   if (!run.battle && !CAPITALS[run.side]) { // unaligned, or the Bloom: no capital to fight it with
-    hud.message(run.side ? `THE ${SIDES[run.side].short.toUpperCase()} HAS NO CAPITAL SHIP` : 'A FLEET BATTLE NEEDS A SIDE TO FLY FOR', 1.5);
+    hud.debug(run.side ? `THE ${SIDES[run.side].short.toUpperCase()} HAS NO CAPITAL SHIP` : 'A FLEET BATTLE NEEDS A SIDE TO FLY FOR');
     return;
   }
   if (run.battle) run = restartSector(run, { battle: null, arena: ARENA_RADIUS, mix: SOLO });
@@ -922,7 +792,7 @@ function debugBattle() {
     run = restartSector(run, { battle: { rival: territory.sides[0] }, arena: BATTLE_ARENA_RADIUS, capital: null, twist: null, planet: false, mix: BATTLE_MIX, territory });
   }
   buildSector();
-  hud.message(run.battle ? 'FLEET BATTLE' : 'NO FLEET BATTLE', 1.5);
+  hud.debug(run.battle ? 'FLEET BATTLE' : 'NO FLEET BATTLE');
 }
 
 /**
@@ -965,7 +835,7 @@ function debugTwist() {
   const order = [...TWIST_IDS, null];
   run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
-  if (!run.twist) hud.message('NO TWIST', 1.5);
+  if (!run.twist) hud.debug('NO TWIST');
 }
 
 /**
@@ -982,7 +852,7 @@ function debugCapitalRaid() {
     ? restartSector(run, { capital: null })
     : restartSector(run, { capital: raidCapital(run.side, territory.sides[0]), battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO, territory });
   buildSector();
-  hud.message(run.capital ? 'CAPITAL RAID' : 'NO CAPITAL RAID', 1.5);
+  hud.debug(run.capital ? 'CAPITAL RAID' : 'NO CAPITAL RAID');
 }
 
 /**
@@ -995,7 +865,7 @@ function debugCapitalRaid() {
 function debugObjective() {
   if (!sim.player.alive) return;
   if (!SIDE_IDS.includes(run.side)) {
-    hud.message(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE', 1.5);
+    hud.debug(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE');
     return;
   }
   const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side);
@@ -1008,7 +878,7 @@ function debugObjective() {
     ? restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) }) // never a solo sector in your space
     : restartSector(run, { mix: next.mix, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: next.territory });
   buildSector();
-  hud.message(next === null ? 'NO OBJECTIVE' : next.says, 1.5);
+  hud.debug(next === null ? 'NO OBJECTIVE' : next.says);
 }
 
 /**
@@ -1042,7 +912,7 @@ function debugTerritory() {
   const [label, slot, mix] = kinds[(kinds.findIndex(same) + 1) % kinds.length];
   run = restartSector(run, { territory: held(slot), mix, capital: isSquadron(mix) ? null : run.capital }); // a raid is solo
   buildSector();
-  hud.message(slot === 'rival2' && !bloomHeld(run.territory) ? 'RIVAL SPACE' : label, 1.5); // unaligned, rival 2 is a side
+  hud.debug(slot === 'rival2' && !bloomHeld(run.territory) ? 'RIVAL SPACE' : label); // unaligned, rival 2 is a side
 }
 
 /**
@@ -1055,7 +925,7 @@ function debugArena() {
   const arena = sim.plan.arena === ARENA_RADIUS ? BATTLE_ARENA_RADIUS : ARENA_RADIUS;
   run = restartSector(run, { arena });
   buildSector();
-  hud.message(`${arena === ARENA_RADIUS ? 'NORMAL' : 'BATTLE'} ARENA · ${arena.toLocaleString('en')}`, 1.5);
+  hud.debug(`${arena === ARENA_RADIUS ? 'NORMAL' : 'BATTLE'} ARENA · ${arena.toLocaleString('en')}`);
 }
 
 /** Debug: fill the carry with the first kinds the ship can carry, the most of each, the first selected. */
@@ -1064,7 +934,7 @@ function debugFill() {
   const { kinds, each } = sim.ship.carry;
   sim.player.consumables = CONSUMABLE_IDS.slice(0, kinds).map((id) => ({ id, count: each }));
   sim.player.pick = 0;
-  hud.message('CONSUMABLES FILLED', 1.2);
+  hud.debug('CONSUMABLES FILLED');
 }
 
 /** Debug: more credits, in the dock between runs or in flight. */
@@ -1072,7 +942,7 @@ function debugCredits() {
   progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
   saveProgress();
   if (mode === 'hangar') dock.refresh(progress, loadouts);
-  else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
+  else hud.debug(`+${scoreText(CHEAT_CREDITS)} CREDITS`);
 }
 
 /** Debug: a beacon wing called, spending no beacon; its use or refusal shows as a carried one's does. */
@@ -1083,12 +953,12 @@ function debugBeacon(how) {
 /** Debug: a freighter's distress call at once, or why not. */
 function debugDistress() {
   if (!sim.player.alive) return;
-  if (!sim.callDistress()) hud.message(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
+  if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
 }
 
 function debugInvincible() {
   sim.invincible = !sim.invincible;
-  hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
+  hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
 }
 
 /**

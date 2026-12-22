@@ -2,10 +2,12 @@
 // the battle, the bombers on their runs marked, the phase line, and the end said plainly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMBER_MARKS, THROWN_OUT_TEXT, battleBars, battleOpenText, battleOverText, bombersOnRun, clearText, gateText, gateOpenText, phaseLabel } from '../src/ui/hud.js';
+import { BOMBER_MARKS, battleBars, bombersOnRun, gateText, phaseLabel } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { arena } from './simkit.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
+import { cardSaid, newsSaid } from './messagekit.js';
+import { launchWarning, messageFor } from '../src/ui/messages.js';
 
 test('both hull bars through the battle, yours and the rival\'s, each with its name and state; none without a battle', () => {
   assert.equal(battleBars(arena()), null);
@@ -30,14 +32,16 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
 });
 
 test('the battle opening says who fights whom, how it is won, and, as it opens in your bay, how to launch at once', () => {
-  assert.equal(battleOpenText({ rival: 'hegemony' }, 'compact'), 'FLEET BATTLE · COMPACT AGAINST HEGEMONY · BREAK ITS DEFENCES · FIRE TO LAUNCH');
-  assert.equal(battleOpenText({ rival: 'compact' }, 'hegemony'), 'FLEET BATTLE · HEGEMONY AGAINST COMPACT · BREAK ITS DEFENCES · FIRE TO LAUNCH');
+  const opens = (rival, side) => cardSaid({ type: 'battleOpen', rival }, { ship: { side } });
+  assert.equal(opens('hegemony', 'compact'), 'FLEET BATTLE / Compact against Hegemony');
+  assert.equal(opens('compact', 'hegemony'), 'FLEET BATTLE / Hegemony against Compact');
+  assert.equal(launchWarning({ opening: { phase: 'bay' } }), 'FIRE TO LAUNCH'); // how it is won is the status line's
 });
 
 test('the phase line says the battle and how it is won', () => {
   const sim = battleSector();
   fly(sim, CAPITAL_ARRIVAL + 0.5);
-  assert.equal(phaseLabel(sim), 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE');
+  assert.equal(phaseLabel(sim), 'BREAK ITS DEFENCES');
 });
 
 test(`the bombers on their runs are marked, both sides', nearest first, at most ${BOMBER_MARKS}`, () => {
@@ -60,23 +64,27 @@ test(`the bombers on their runs are marked, both sides', nearest first, at most 
 });
 
 test('the end is said plainly: won as the sector clears, with the pay and whether you finished it; lost as your capital goes, with no clear', () => {
-  assert.equal(clearText({ battle: 'won', finished: false, role: null, bonus: 1200, boss: 6750, flawless: false }), 'BATTLE WON · SECTOR CLEAR · +7,950');
-  assert.equal(clearText({ battle: 'won', finished: true, role: null, bonus: 1200, boss: 10125, flawless: true }), 'BATTLE WON · YOU FINISHED IT · SECTOR CLEAR · +11,325 · FLAWLESS');
-  assert.equal(clearText({ battle: null, role: 'meridian', bonus: 1200, boss: 300, flawless: true }), 'MERIDIAN CARRIER CRIPPLED · SECTOR CLEAR · +1,500 · FLAWLESS');
-  assert.equal(battleOverText({ won: false }), 'BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS');
-  assert.equal(battleOverText({ won: true }), null, 'won, the clear says it');
+  const clear = (ev) => [cardSaid({ type: 'sectorClear', ...ev }), newsSaid({ type: 'sectorClear', ...ev })];
+  assert.deepEqual(clear({ battle: 'won', finished: false, role: null, bonus: 1200, boss: 6750, flawless: false }), ['SECTOR CLEAR / +7,950', 'BATTLE WON']);
+  assert.deepEqual(clear({ battle: 'won', finished: true, role: null, bonus: 1200, boss: 10125, flawless: true }), ['SECTOR CLEAR / +11,325 · FLAWLESS', 'BATTLE WON · YOU FINISHED IT']);
+  assert.deepEqual(clear({ battle: null, role: 'meridian', bonus: 1200, boss: 300, flawless: true }), ['SECTOR CLEAR / +1,500 · FLAWLESS', 'MERIDIAN CARRIER CRIPPLED']);
+  assert.equal(cardSaid({ type: 'battleOver', won: false }), 'BATTLE LOST / Your capital is down');
+  assert.equal(newsSaid({ type: 'battleOver', won: false }), 'NO CLEAR BONUS');
+  assert.equal(messageFor({ type: 'battleOver', won: true }, {}), null, 'won, the clear says it');
 });
 
-test('your capital fallen: the phase line points to the warp hole or the rival to cripple; its marker says WARP HOLE; the crippled clear says half', () => {
-  assert.equal(phaseLabel({ phase: 'battle', battleOver: 'lost' }), 'BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR CAPITAL');
-  assert.equal(phaseLabel({ phase: 'battle', battleOver: null }), 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE');
+test('your capital fallen: the phase line points to the warp hole; its marker says WARP HOLE; the crippled clear says half', () => {
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: 'lost' }), 'LEAVE BY THE WARP HOLE');
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: null }), 'BREAK ITS DEFENCES');
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: null, battleStatus: () => ({ theirs: { core: 12 } }) }), 'FINISH ITS CORE', 'its core exposed');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: true } }), 'WARP HOLE OPEN');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: false } }), 'GATE OPEN');
   assert.equal(gateText(399.6, true), 'WARP HOLE 400');
   assert.equal(gateText(399.6, false), 'GATE 400');
-  assert.equal(clearText({ battle: 'lost', crippled: true, role: 'bastion', bonus: 2000, boss: 2250, flawless: false }), 'BASTION CRIPPLED · HALF CLEAR BONUS · +4,250');
-  assert.equal(gateOpenText({ hole: true }), 'WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT');
-  assert.equal(gateOpenText({ hole: false }), 'WARP GATE OPEN · FLY THROUGH IT');
-  // Launched as your capital falls, in the same frame as the loss: the one message says both (the break-up is 20 s off).
-  assert.equal(THROWN_OUT_TEXT, 'BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED');
+  const half = { type: 'sectorClear', battle: 'lost', crippled: true, role: 'bastion', bonus: 2000, boss: 2250, flawless: false };
+  assert.deepEqual([cardSaid(half), newsSaid(half)], ['CAPITAL CRIPPLED / Half clear bonus · +4,250', 'BASTION CRIPPLED']);
+  assert.equal(cardSaid({ type: 'gateOpen', hole: true }), 'WARP HOLE OPEN / or stay and fight');
+  assert.equal(cardSaid({ type: 'gateOpen', hole: false }), 'WARP GATE OPEN');
+  // Launched as your capital falls, in the same frame as the loss (the card says that), its news that you are out.
+  assert.equal(newsSaid({ type: 'launch', forced: true }), 'YOUR CAPITAL IS DOWN · LAUNCHED');
 });

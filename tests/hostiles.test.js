@@ -7,6 +7,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { DART_PACK } from '../src/sim/run.js';
 import { callsText } from '../src/ui/hud.js';
 import { DT, controls } from './simkit.js';
+import { newsSaid } from './messagekit.js';
 
 /** A space sector of a run: sector `number` in a belt, against the carrier, with no twist. */
 function sectorSim(number = 3, seed = 3) {
@@ -262,8 +263,7 @@ test('the relay and the tender: green and orange, entries in the Satellites sect
   const { typeColor } = await import('../src/gen/palettes.js');
   const { ENCOUNTER_SECTIONS } = await import('../src/sim/encounters.js');
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
-  const { HOSTILE_DOWN } = await import('../src/ui/hud.js');
-  assert.equal(typeColor('relay').name, 'Green');
+    assert.equal(typeColor('relay').name, 'Green');
   assert.equal(typeColor('tender').name, 'Orange');
   assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict', 'relay', 'tender']);
   const relay = encounterFacts('relay'), tender = encounterFacts('tender');
@@ -271,7 +271,7 @@ test('the relay and the tender: green and orange, entries in the Satellites sect
   assert.deepEqual([tender.hull, tender.shield, tender.points, tender.found.from], [60, 10, 250, 5]);
   assert.match(relay.tip, /RELAY ACTIVE/);
   assert.match(tender.found.places[0], /asteroid belt and wreck field/);
-  assert.deepEqual(HOSTILE_DOWN, { relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });
+  assert.deepEqual(['relay', 'tender'].map((role) => newsSaid({ type: 'explode', role })), ['RELAY DOWN · REINFORCEMENTS CUT', 'MINE TENDER DOWN']);
   const sim = sectorSim(5);
   const e = sim.spawnEnemy('relay', new Vector3(0, 0, -300));
   sim.drainEvents();

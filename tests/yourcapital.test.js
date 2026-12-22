@@ -11,7 +11,6 @@ import { isObjective } from '../src/sim/objectives.js';
 import { isBattle } from '../src/sim/battleroute.js';
 import { YOUR_CAPITAL_ODDS, capitalOf, yourCapital } from '../src/sim/yourcapital.js';
 import { cardLines } from '../src/ui/routemodel.js';
-import { squadronNote } from '../src/ui/hud.js';
 
 const DEFENCE = Object.freeze({ kind: 'squadron', role: 'defence', wing: 3 });
 const ATTACK = Object.freeze({ kind: 'squadron', role: 'attack', wing: 3 });
@@ -76,15 +75,12 @@ test("the capital's draw moves nothing else on a card: its mix is the sector mix
   }
 });
 
-test('the card and the arrival line say your capital is there', () => {
+test('the route card says your capital is there', () => {
   const territory = { kind: 'yours', sides: ['hegemony'] };
   const card = { territory, mix: { ...DEFENCE, capital: 'meridian' }, environment: 'belt', planet: false, boss: 'carrier', twist: null, capital: null };
   const lines = cardLines(card, 8);
   assert.deepEqual(lines.find((l) => l.kind === 'yourcapital'), { kind: 'yourcapital', text: 'YOUR CAPITAL · MERIDIAN CARRIER' });
   assert.equal(cardLines({ ...card, mix: DEFENCE }, 8).find((l) => l.kind === 'yourcapital'), undefined);
-  const wing = [1, 2, 3].map(() => ({ alive: true, beacon: false, kit: null }));
-  const sim = { mix: { ...ATTACK, capital: 'bastion' }, territory: { kind: 'rival', sides: ['compact'] }, wing };
-  assert.equal(squadronNote(sim), 'SQUADRON · ATTACK · INTO COMPACT SPACE · 3 WINGMEN LAUNCH FROM THE BASTION');
 });
 
 test("your capital's squadron sector holds CAPITAL_FIELD more enemies at once, by its design, its waves no larger", () => {

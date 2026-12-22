@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearText, escapedText, lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, descentShut, twistTag, twistNote, waveText, bountyText, aceArriveText, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { slotHint, twistNote } from '../src/ui/messages.js';
+import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
+
+/** A wave's card, as it starts. */
+const wave = (ev) => cardSaid({ type: 'waveStart', ...ev });
 import { createSim } from '../src/sim/world.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
@@ -123,7 +128,7 @@ test("a sector's place reads as its environment, or on a surface as its biome", 
 
 test('the phase line says where the sector stands', () => {
   const at = (phase, waveIndex = 0) => phaseLabel({ phase, waveIndex, waveTotal: 3 });
-  assert.equal(at('arrive'), 'ARRIVING');
+  assert.equal(at('arrive'), 'CLEAR 3 WAVES');
   assert.equal(at('wave', 0), 'WAVE 1/3');
   assert.equal(at('wave', 2), 'WAVE 3/3');
   assert.equal(at('breather', 1), 'WAVE 2/3');
@@ -182,13 +187,14 @@ test('in a run on a surface the phase line counts the ground targets destroyed, 
 
 test('ground target markers show their distance; the messages count down and pay out', () => {
   assert.equal(targetText(819.6), '820');
-  assert.equal(targetDownText(3), 'TARGET DESTROYED · 3 LEFT');
-  assert.equal(targetDownText(1), 'TARGET DESTROYED · 1 LEFT');
-  assert.equal(objectiveText(1200), 'GROUND TARGETS DESTROYED · +1,200');
-  assert.equal(objectiveText(2400, 1200), 'GROUND TARGETS DESTROYED · +2,400 · −1,200 ESCAPED'); // a convoy's escapes' share
-  assert.equal(escapedText({ kind: 'trucks', first: true, cost: 600 }), 'CONVOY ESCAPED · −600 BONUS');
-  assert.equal(escapedText({ kind: 'brood', first: true, cost: 600 }), 'BROOD ESCAPED · −600 BONUS');
-  assert.equal(escapedText({ kind: 'train', first: false, cost: 450 }), 'ANOTHER ESCAPED · −450 BONUS');
+  assert.equal(newsSaid({ type: 'targetDown', left: 3 }), 'TARGET DESTROYED · 3 LEFT');
+  assert.equal(newsSaid({ type: 'targetDown', left: 1 }), 'TARGET DESTROYED · 1 LEFT');
+  assert.equal(cardSaid({ type: 'objectiveDone', bonus: 1200, deduction: 0 }), 'TARGETS DOWN / +1,200');
+  assert.equal(cardSaid({ type: 'objectiveDone', bonus: 2400, deduction: 1200 }), 'TARGETS DOWN / +2,400 · −1,200 escaped'); // a convoy's escapes' share
+  const escaped = (kind, first, cost) => newsSaid({ type: 'vehicleEscaped', left: 2, kind, first, cost });
+  assert.equal(escaped('trucks', true, 600), 'CONVOY ESCAPED · −600 BONUS');
+  assert.equal(escaped('brood', true, 600), 'BROOD ESCAPED · −600 BONUS');
+  assert.equal(escaped('train', false, 450), 'ANOTHER ESCAPED · −450 BONUS');
 });
 
 test('on a surface the run label names the biome, not the space environment', () => {
@@ -251,16 +257,17 @@ const planetLeg = (phase, { stage = 'space', alive = true, spaceWaves = 1, boss 
   return { ...sim, phase, player: { ...sim.player, alive } };
 };
 
-test('a planet sector says on arrival how to descend: its waves first, or straight down; a boss-less one that it has none', () => {
-  assert.equal(arrivalText(planetLeg('arrive')), 'SECTOR 3 · PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND');
-  assert.equal(arrivalText(planetLeg('arrive', { spaceWaves: 2 })), 'SECTOR 3 · PLANET SECTOR · CLEAR 2 WAVES, THEN DESCEND');
-  assert.equal(arrivalText(planetLeg('descend', { spaceWaves: 0 })), 'SECTOR 3 · PLANET SECTOR · DESCEND');
-  assert.equal(arrivalText(planetLeg('arrive', { spaceWaves: 2, boss: null })), 'SECTOR 3 · PLANET SECTOR · CLEAR 2 WAVES, THEN DESCEND · NO BOSS');
+test('a planet sector says on arrival how to descend: its waves first, or straight down', () => {
+  const said = (sim) => { const a = arrivalSaid(sim); return [a.card, a.goal]; };
+  const planet = `SECTOR 3 · ${placeLabel(planetLeg('arrive'))} / PLANET SECTOR`;
+  assert.deepEqual(said(planetLeg('arrive')), [planet, 'CLEAR THE WAVE, THEN DESCEND']);
+  assert.deepEqual(said(planetLeg('arrive', { spaceWaves: 2 })), [planet, 'CLEAR 2 WAVES, THEN DESCEND']);
+  assert.deepEqual(said(planetLeg('descend', { spaceWaves: 0 })), [planet, 'DESCEND']);
+  assert.equal(phaseLabel(planetLeg('arrive', { spaceWaves: 2 })), 'CLEAR 2 WAVES, THEN DESCEND', 'the goal stands on the status line in place of ARRIVING');
   const ground = (boss) => ({ ...planetLeg('surface', { boss }), stage: 'surface', terrain: { plan: { biome: 'jungle' } } });
-  assert.equal(arrivalText(ground(null)), 'SECTOR 3 · JUNGLE SURFACE · NO BOSS · THE SECTOR ENDS HERE');
-  assert.equal(arrivalText(ground('dreadnought')), 'SECTOR 3 · JUNGLE SURFACE');
+  for (const boss of [null, 'dreadnought']) assert.equal(arrivalSaid(ground(boss)).card, 'SECTOR 3 / JUNGLE SURFACE', 'no boss: the route card said');
   const space = planetLeg('arrive', { stage: null });
-  assert.equal(arrivalText(space), `SECTOR 3 · ${placeLabel(space)}`);
+  assert.equal(arrivalSaid(space).card, `SECTOR 3 / ${placeLabel(space)}`);
 });
 
 test('its wave reads WAVE 1/1 · THEN DESCEND', () => {
@@ -315,42 +322,44 @@ test('the elite wave reads ELITE WAVE on the phase line', () => {
 });
 
 test('an ace is called as it arrives, by name and hull', () => {
-  assert.equal(aceArriveText({ name: 'VEX', role: 'gunboat' }), 'ACE VEX · GUNBOAT');
+  assert.equal(newsSaid({ type: 'aceArrive', name: 'VEX', role: 'gunboat' }), 'ACE VEX · GUNBOAT');
 });
 
 test('a wave says an ambush or an elite wave as it starts; a bounty says what the ace paid', () => {
-  assert.equal(waveText({ index: 1, total: 3 }), 'WAVE 2/3');
-  assert.equal(waveText({ index: 0, total: 3, ambush: true }), 'AMBUSH · WAVE 1/3');
-  assert.equal(waveText({ index: 2, total: 3, elite: true }), 'ELITE WAVE 3/3');
-  assert.equal(bountyText({ name: 'VEX', credits: 300 }), 'BOUNTY · VEX DOWN · +300 CREDITS');
+  assert.equal(wave({ index: 1, total: 3 }), 'WAVE 2/3');
+  assert.equal(wave({ index: 0, total: 3, ambush: true }), 'AMBUSH / Wave 1/3');
+  assert.equal(wave({ index: 2, total: 3, elite: true }), 'ELITE WAVE 3/3');
+  assert.equal(newsSaid({ type: 'bounty', name: 'VEX', credits: 300 }), 'BOUNTY · VEX DOWN · +300 CREDITS');
 });
 
 // The boss odds design, §5: a boss-less sector ends on a final wave led by an elite, and says so.
-test("a boss-less sector says NO BOSS on arrival, and its final wave says itself as it starts and on the phase line", () => {
+test("a boss-less sector's final wave says itself as it starts and on the phase line; its arrival leaves NO BOSS to the route card", () => {
   const sim = createSim({ seed: 11, sector: { number: 3, boss: null, hull: null, score: 0, slot: 0 } });
-  assert.equal(arrivalText(sim), `SECTOR 3 · ${placeLabel(sim)} · NO BOSS`);
-  const boss = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
-  assert.equal(arrivalText(boss), `SECTOR 3 · ${placeLabel(boss)}`);
-  assert.equal(waveText({ index: 2, total: 3, finale: true }), 'FINAL WAVE · ELITE-LED');
-  assert.equal(waveText({ index: 2, total: 3, finale: true, elite: true }), 'ELITE FINAL WAVE');
+  assert.equal(arrivalSaid(sim).card, `SECTOR 3 / ${placeLabel(sim)}`);
+  assert.equal(wave({ index: 2, total: 3, finale: true }), 'FINAL WAVE / Elite-led');
+  assert.equal(wave({ index: 2, total: 3, finale: true, elite: true }), 'ELITE FINAL WAVE');
   const at = (waveIndex, extra = {}) => phaseLabel({ phase: 'wave', waveIndex, waveTotal: 3, finale: true, ...extra });
   assert.equal(at(1), 'WAVE 2/3');
   assert.equal(at(2), 'FINAL WAVE 3/3');
   assert.equal(at(2, { phase: 'breather' }), 'FINAL WAVE 3/3');
   assert.equal(at(2, { twist: 'elite' }), 'ELITE FINAL WAVE 3/3');
   assert.equal(phaseLabel({ phase: 'wave', waveIndex: 2, waveTotal: 3 }), 'WAVE 3/3', 'a boss sector has no final wave');
-  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, flawless: true }), 'FINAL WAVE DOWN · SECTOR CLEAR · +1,200 · FLAWLESS');
+  const clear = (ev) => {
+    const event = { type: 'sectorClear', battle: null, role: null, bonus: 1200, boss: 0, ...ev };
+    return [cardSaid(event), newsSaid(event)];
+  };
+  assert.deepEqual(clear({ flawless: true }), ['SECTOR CLEAR / +1,200 · FLAWLESS', 'FINAL WAVE DOWN']);
   // A boss-less planet sector's surface (the boss odds design, §4): its ground targets, the surface bonus in the sum.
-  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 2400, flawless: false }), 'GROUND TARGETS DOWN · SECTOR CLEAR · +3,600');
-  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 0, flawless: true }), 'SURFACE CLEAR · SECTOR CLEAR · +1,200 · FLAWLESS');
-  assert.equal(clearText({ battle: null, role: null, bonus: 1200, boss: 0, surface: 1800, surfaceCost: 600, flawless: false }), 'GROUND TARGETS DOWN · SECTOR CLEAR · +3,000 · −600');
+  assert.deepEqual(clear({ surface: 2400, flawless: false }), ['SECTOR CLEAR / +3,600', 'GROUND TARGETS DOWN']);
+  assert.deepEqual(clear({ surface: 0, flawless: true }), ['SECTOR CLEAR / +1,200 · FLAWLESS', 'SURFACE CLEAR']);
+  assert.deepEqual(clear({ surface: 1800, surfaceCost: 600, flawless: false }), ['SECTOR CLEAR / +3,000', 'GROUND TARGETS DOWN · −600']);
 });
 
-test("a twisted sector's arrival says what its twist does on a second line, inside the arrival", () => {
+test("a twisted sector's arrival says what its twist does as news", () => {
   const sim = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ion' } });
-  assert.equal(arrivalText(sim), `SECTOR 3 · ${placeLabel(sim)}\nION STORM · SHIELDS RECHARGE AT HALF RATE`);
+  assert.deepEqual(arrivalSaid(sim).news, ['ION STORM · SHIELDS RECHARGE AT HALF RATE']);
   const ambush = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ambush' } });
-  assert.equal(arrivalText(ambush), `SECTOR 3 · ${placeLabel(ambush)}`, 'an ambush says itself with its wave');
+  assert.deepEqual(arrivalSaid(ambush).news, [], 'an ambush says itself with its wave');
 });
 
 test('the calls line shows only while a radar dish or a relay stands', () => {

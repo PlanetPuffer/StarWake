@@ -22,10 +22,12 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { radarBlips, createBlips } from '../src/ui/radarmodel.js';
 import { markOf, sidesPresent, SIDE_MARKS, MARK_BIT } from '../src/ui/sidemarks.js';
-import { riderText, rosterRows, wingLabel } from '../src/ui/hud.js';
+import { rosterRows, wingLabel } from '../src/ui/hud.js';
+import { riderText } from '../src/ui/messages.js';
 import { DT, arena, controls, landed, placeAhead, run } from './simkit.js';
 import { RIDER_FROM, RIDER_ODDS, planWaves } from '../src/sim/run.js';
 import { BORDER_FROM } from '../src/sim/territory.js';
+import { latchWarning, messageFor } from '../src/ui/messages.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
@@ -508,7 +510,8 @@ test('a rider on you never takes your ship: the HUD warns, your aim drifts and y
   const { sim, rider, ev } = riddenYou();
   const [latch] = ofType(ev, 'riderLatch');
   assert.equal(latch.you, true);
-  assert.equal(riderText(latch), 'RIDER · BOOST TO THROW IT OFF');
+  assert.equal(latchWarning(sim), 'RIDER · BOOST TO THROW IT OFF');
+  assert.equal(messageFor(latch, sim), null, 'the reticle warns while it holds on');
   assert.equal(sim.player.side, null);
   assert.equal(sim.player.taken ?? null, null);
   assert.ok(!(sim.player.stun > 0));

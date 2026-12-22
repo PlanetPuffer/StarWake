@@ -670,10 +670,66 @@ const flameShots = (side, sector) => [
   ...['meridian', 'bastion'].flatMap((design) => [{ call: CAPITAL_AT(design, 900, 1, true) }, { wait: 500 }, { shot: `${design}-stern` }]),
 ];
 
+/**
+ * Events handed to the game as the sim's own, so the HUD says them as in play: `events` is a page expression over `sim`
+ * giving the list. One frame is drawn.
+ */
+const INJECT = (events) => `(() => {
+  const sim = starwake.sim, drain = sim.drainEvents;
+  sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), ...(${events})]; };
+  starwake.advance(1 / 60);
+  return 'ok';
+})()`;
+/** Fly on until the page expression `until` over `sim` holds, a frame a step, so the HUD's clocks run with the sim's. */
+const FLY_UNTIL = (until, seconds = 40) => `(() => {
+  const sim = starwake.sim;
+  for (let i = 0; i < ${seconds} * 60; i++) { if (${until}) return 'ok'; starwake.advance(1 / 60); }
+  return 'FAIL: not in ${seconds} s (' + sim.phase + ')';
+})()`;
+/** Let what the HUD says run out: `seconds` of frames. */
+const QUIET = (seconds = 8) => ({ call: `(() => { for (let i = 0; i < ${seconds} * 60; i++) starwake.advance(1 / 60); return 'ok'; })()` });
+/** A pilot's line on the radio, as the sim's `callout` with what the radio build adds. */
+const LINE = (name, text, more = {}) => ({ type: 'callout', what: 'kill', id: name, name, text, ...more });
+const RIVAL = { side: 'hegemony', foe: true, rival: true };
+const NEWS_EVENTS = `[{ type: 'wingDown', callsign: 'TALLOW' }, { type: 'wingDown', callsign: 'BRINE' }, { type: 'bounty', credits: 120 }, { type: 'bounty', credits: 120 }]`;
+const EXCHANGE = [
+  LINE('Direwolf', 'You put me down at Varga. My turn.', { ...RIVAL, talk: { id: 't1' } }),
+  LINE('Xenon', 'He remembers you, lead. Stay close.', { talk: { id: 't1' } }),
+  LINE('Direwolf', 'I have looked at that scar every morning since. Then you, Xenon.', { ...RIVAL, talk: { id: 't1', last: true } }),
+];
+const PILOT_IN = { type: 'pilotArrive', id: 9001, ship: 'gunship', tier: 'veteran', name: 'Magnar Kolvane', callsign: 'PYRE', rival: true, side: 'hegemony' };
+const MESSAGES_SECTOR = (side) => JSON.stringify({ territory: fillTerritory('yours', side, 'hegemony'), mix: { kind: 'squadron', role: 'defence', wing: 4 }, planet: false, twist: 'elite', capital: null, battle: null });
+const BATTLE_SECTOR = (side) => JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: 'hegemony' } });
+
 export const SCENARIOS = {
   flames: {
     describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
+  },
+  messages: {
+    describe: "what flight says: a squadron sector's arrival and a wave, a charging beam over an exchange of three lines, a rival's arrival, and a fleet battle's opening and fight (--sector 9)",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 9);
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, MESSAGES_SECTOR(side), `starwake.sim.phase === 'arrive'`) },
+        { call: FLY_UNTIL('sim.time > 0.4') }, { wait: 500 }, { shot: 'arrival' },
+        { call: FLY_UNTIL(`sim.phase === 'wave'`) },
+        { call: INJECT(`[{ type: 'pickup', kind: 'credits', credits: 30 }, { type: 'callout', what: 'kill', id: 'x', name: 'Xenon', text: 'splash one' }]`) },
+        { wait: 500 }, { shot: 'wave' },
+        QUIET(),
+        { call: INJECT(`[...${NEWS_EVENTS}, ...${JSON.stringify(EXCHANGE)}, { type: 'beamCharge', role: 'dreadnought' }]`) },
+        { wait: 500 }, { shot: 'exchange' },
+        QUIET(10),
+        { call: INJECT(`[${JSON.stringify(PILOT_IN)}]`) },
+        { wait: 500 }, { shot: 'hail' },
+        { call: JUMP(n, BATTLE_SECTOR(side), `true`) },
+        { call: FLY_UNTIL('sim.time > 0.4') }, { wait: 500 }, { shot: 'battle-open' },
+        { call: FLY_UNTIL('!sim.opening') }, QUIET(10),
+        { call: INJECT(`[{ type: 'fighterDocked', first: true }, ...${NEWS_EVENTS}, ...${JSON.stringify([LINE('Xenon', 'That one was on your tail, lead. Was.'), LINE('Sable', 'Enjoy it, Xenon. I am coming for you.', { side: 'hegemony', foe: true })])}]`) },
+        { wait: 500 }, { shot: 'battle' },
+      ];
+    },
   },
   'run-over': {
     describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',

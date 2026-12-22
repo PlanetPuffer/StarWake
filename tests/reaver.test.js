@@ -17,6 +17,7 @@ import { environmentOf } from '../src/gen/scene.js';
 import { OPEN_RAID_ODDS, RAID_ODDS, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, createRun, planWaves, sectorOptions } from '../src/sim/run.js';
 import { ARRIVE_NEAR, EVENT_TYPES, POINTS, createSim } from '../src/sim/world.js';
 import { DT, arena, controls, run } from './simkit.js';
+import { newsSaid } from './messagekit.js';
 
 const STATS = ROLE_STATS.reaver;
 
@@ -545,8 +546,7 @@ test('its bounty: three rings worn, and 160 credits paid when you down it', () =
 });
 
 test("the warning as it jumps in: what it does and its bounty", async () => {
-  const { reaverText } = await import('../src/ui/hud.js');
-  assert.equal(reaverText({ credits: ROGUE_BOUNTY.reaver }), `REAVER · STRIPPING WRECKS · BOUNTY ${ROGUE_BOUNTY.reaver}`);
+    assert.equal(newsSaid({ type: 'reaverArrive', credits: ROGUE_BOUNTY.reaver }), `REAVER · STRIPPING WRECKS · BOUNTY ${ROGUE_BOUNTY.reaver}`);
 });
 
 test('the Encounters tab: the Reaver among the Ships, beside the Aegis, its plate its part, found from REAVER_FROM with a raid', async () => {
