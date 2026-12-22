@@ -2,7 +2,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { CAPITALS } from '../src/sim/capitalraid.js';
+import { CAPITALS, sectionOf } from '../src/sim/capitalraid.js';
+import { DOOR_OPENING } from '../src/sim/capitaldoors.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { DT, arena, controls, openSpace, run } from './simkit.js';
 
@@ -51,3 +52,16 @@ export function watch(sim, seconds, each = () => false) {
 
 /** The raid's fighters flying now. */
 export const fightersOf = (sim, cap) => sim.enemies.filter((e) => e.alive && e.carrier === cap.id);
+
+/**
+ * Break every part of section `s` of `cap` its steps count: what shields it, its batteries (their doors left to swing
+ * open), its coolant lines and fire control, then its bays. Returns every event.
+ */
+export function fell(sim, cap, s) {
+  const events = [], mine = (role) => cap.parts.filter((p) => p.alive && p.role === role && sectionOf(p) === s);
+  for (const role of ['emitter', 'terracegun', 'coolant', 'firenode']) for (const p of mine(role)) events.push(...breakPart(sim, p));
+  for (let t = 0; t < DOOR_OPENING + DT; t += DT) sim.step(DT, controls(sim));
+  events.push(...sim.drainEvents());
+  for (const p of mine('bay')) if (p.alive) events.push(...breakPart(sim, p));
+  return events;
+}

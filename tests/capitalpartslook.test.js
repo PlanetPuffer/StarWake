@@ -25,7 +25,7 @@ const apart = (a, b) => {
 for (const plan of Object.values(CAPITAL_PLANS)) {
   test(`the ${plan.name}'s parts wear a paint of their own, apart from its hull and its trim`, () => {
     const { cap } = withParts(5, plan.design);
-    assert.ok(cap.parts.length > 40);
+    assert.ok(cap.parts.length > 20);
     for (const p of cap.parts) {
       assert.equal(p.palette, cap.palette, p.role);
       for (const k of ['body', 'accent', 'dark', 'glow', 'rim']) assert.equal(p.palette[k], plan.partColors[k], `${p.role} ${k}`);

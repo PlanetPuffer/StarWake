@@ -9,7 +9,8 @@ import {
 import { GUN_FLOOR } from '../src/sim/capitalfight.js';
 import { rankPerks } from '../src/sim/ranks.js';
 
-const part = (role, hull, alive = true, at = [0, 0, 0]) => ({ role, alive, hidden: false, dmg: { hullMax: hull }, flight: { position: new Vector3(...at) } });
+const whole = { silent: new Set(), fallen: new Set() }; // a capital with no section silenced or fallen
+const part = (role, hull, alive = true, at = [0, 0, 0]) => ({ role, mount: { section: 0, host: whole }, alive, hidden: false, dmg: { hullMax: hull }, flight: { position: new Vector3(...at) } });
 
 test('a fleet carries about thirty ships, a fifth of them bombers, the same for both sides', () => {
   const groups = fleetGroups();

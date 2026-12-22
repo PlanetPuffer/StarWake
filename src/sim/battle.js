@@ -4,7 +4,7 @@
 // its bays down launch fewer of its fighters and bombers. Bombers of both sides fly bombing runs at the other's parts,
 // which only they and you can break. The numbers, the fleets' complement and fitting, the guns' scale and a bomber's
 // pick; the world flies it (see world.js openBattle). Pure: it draws nothing.
-import { BAY, CAPITALS, ENGINE } from './capitalraid.js';
+import { BATTERY, BAY, CAPITALS, EMITTER, ENGINE, NODE, silenced } from './capitalraid.js';
 import { GUN_FLOOR } from './capitalfight.js';
 
 /** The capital side `side` fights a battle in: its own (CAPITALS), the Meridian standing in for a side with none yet. */
@@ -80,13 +80,13 @@ export const LEADER_HULL = 1.5;
 /** Whether part `p` (of a capital's) is one of its defences: its turrets and its side's special, not a bay or an engine. */
 export const isDefence = (p) => p.role !== BAY && p.role !== ENGINE;
 
-/** The share of capital `cap`'s defences down, by their hull (0 with none). */
+/** The share of capital `cap`'s defences down, by their hull (0 with none): a silenced gun counts as down. */
 export function defencesDown(cap) {
   let all = 0, down = 0;
   for (const p of cap.parts) {
     if (!isDefence(p)) continue;
     all += p.dmg.hullMax;
-    if (!p.alive) down += p.dmg.hullMax;
+    if (!p.alive || silenced(p)) down += p.dmg.hullMax;
   }
   return all > 0 ? down / all : 0;
 }
@@ -129,10 +129,11 @@ export function perkHull(role, perks, leads, escort = false) {
 }
 
 /**
- * What a bomber goes for first among a capital's parts (see bombTarget): its defences, which raise what the foe's guns
- * do to it; then its bays, which launch its fleet; its engines last, since each one down slows the battle for both.
+ * What a bomber goes for first among a capital's parts (see bombTarget): its ring emitters, batteries and fire control,
+ * which open and silence a section; then its other defences, which raise what the foe's guns do to it; then its bays,
+ * which launch its fleet; its engines last, since each one down slows the battle for both.
  */
-const bombOrder = (p) => (isDefence(p) ? 0 : p.role === BAY ? 1 : 2);
+const bombOrder = (p) => (p.role === EMITTER || p.role === BATTERY || p.role === NODE ? 0 : isDefence(p) ? 1 : p.role === BAY ? 2 : 3);
 
 /**
  * A bomber's mark among capital `cap`'s parts from `from`: of the standing ones it can hurt (`open`, the world's: not

@@ -32,6 +32,13 @@ const MAIN = { radius: 18, half: 7, barrels: [10, 4, 35] };
 /** A point-defence mount's base radius: the biggest turret's that stands on one. */
 export const PD_SIZE = ROLE_RADIUS.pdturret[1];
 
+/**
+ * A point-defence turret cannot depress within this of the hull it stands on (the capital raid design, §2): low on the
+ * hull is the blind side. The cosine of the widest angle off its normal it fires at (see boss.js createMount).
+ */
+export const DEAD_CONE = 15 * (Math.PI / 180);
+const PD_CONE = Math.sin(DEAD_CONE);
+
 const box = (part, center, half, turn = null) => ({ type: 'box', part, center, half, turn });
 
 /** The turn that takes a solid's (or a fitting's) own y to `y` and its own z to `z` (null if it is none). */
@@ -51,15 +58,16 @@ const MAINS = [
   ['main-ring3-dorsal', [0, RINGS[2].outer, RINGS[2].z], [0, 1, 0]],
 ].map(([name, pos, up]) => ({ name, kind: 'main', pos, up, aim: [0, 0, -1], size: MAIN.radius }));
 
-/** The point-defence mounts: along the blocks' back and belly edges, round each ring's outer face and on the bay sections' flanks. */
+/** The point-defence mounts, six a section: the blocks' back and belly corners, each ring's flanks and the bay sections'. */
 function pdMounts() {
   const at = [];
-  for (const z of [-335, -295, 300, 345]) for (const x of [-70, 70]) for (const y of [-SPINE.y, SPINE.y]) at.push([[x, y, z], [0, Math.sign(y), 0]]);
-  for (const r of RINGS) for (let k = 0; k < 4; k++) {
+  for (const z of [-335, 345]) for (const x of [-70, 70]) for (const y of [-SPINE.y, SPINE.y]) at.push([[x, y, z], [0, Math.sign(y), 0]]);
+  const ring = (r, k) => {
     const a = Math.PI / 4 + (k * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a);
     at.push([[c * r.outer, s * r.outer, r.z], [c, s, 0]]);
-  }
-  for (const z of [-135, 135]) for (const x of [-SPINE.x, SPINE.x]) for (const y of [-34, 34]) at.push([[x, y, z], [Math.sign(x), 0, 0]]);
+  };
+  RINGS.forEach((r, i) => [0, 2].forEach((k) => ring(r, i === 1 ? k + 1 : k)));
+  for (const [z, x, y] of [[-135, 1, 1], [-135, -1, -1], [135, -1, 1], [135, 1, -1]]) at.push([[x * SPINE.x, y * 34, z], [x, 0, 0]]);
   return at.map(([pos, up], i) => ({ name: `pd-${i + 1}`, kind: 'pd', pos, up, aim: [0, 0, -1], size: PD_SIZE }));
 }
 
@@ -121,22 +129,30 @@ function meridianBays() {
 /** The ring section (0 fore, 1 middle, 2 aft) a part at `z` along the ship is in: its ring's shield covers it. */
 const sectionOf = (z) => (z < -135 ? 0 : z > 135 ? 2 : 1);
 
+/** A section's fire-control node: on the spine's back under the fore and aft rings, on its belly under the middle one. */
+const NODES = Object.freeze(RINGS.map((r, i) => Object.freeze({ kind: 'firenode', section: i, pos: [0, i === 1 ? -SPINE.y : SPINE.y, r.z], normal: [0, i === 1 ? -1 : 1, 0] })));
+
 /**
  * Its parts' mounts (see sim/bossparts.js and boss.js createMount), the breakable ships the world pins on: a
  * point-defence turret on each pd mount (naming it), a bay at the back of each hangar slot (on the core wall, facing out
- * of its mouth, naming the slot), an engine in each nozzle's mouth, facing aft, and two shield emitters on each ring's
- * outer face, abeam (naming the ring whose section they shield). Every turret and bay is in a ring's `section`.
+ * of its mouth, naming the slot; the two a section's spine runs through are twins, which burn together), an engine in
+ * each nozzle's mouth, facing aft, two shield emitters on each ring's outer face, abeam (naming the ring whose section
+ * they shield), and a fire-control node a section. Every turret, bay and node is in a ring's `section`.
  */
 function meridianParts(mounts, bays, engines) {
   return [
-    ...mounts.filter((m) => m.kind === 'pd').map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up, section: sectionOf(m.pos[2]) })),
+    ...mounts.filter((m) => m.kind === 'pd').map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up, section: sectionOf(m.pos[2]), cone: PD_CONE })),
     ...bays.map((b, bay) => ({
-      kind: 'bay', bay, pos: [b.center[0] - b.open[0] * b.half[0], b.center[1], b.center[2]], normal: b.open, section: sectionOf(b.center[2]),
+      kind: 'bay', bay, pos: [b.center[0] - b.open[0] * b.half[0], b.center[1], b.center[2]], normal: b.open, section: sectionOf(b.center[2]), twin: `bays ${b.center[2]}`,
     })),
     ...engines.map((e) => ({ kind: 'engine', pos: e.pos, normal: [0, 0, 1] })),
     ...RINGS.flatMap((r, shields) => [1, -1].map((x) => ({ kind: 'emitter', shields, pos: [x * r.outer, 0, r.z], normal: [x, 0, 0] }))),
+    ...NODES,
   ];
 }
+
+/** Its three sections, fore to aft: each its `name` as the raid says it, and its middle along the ship. */
+const SECTIONS_NAMED = [['FORE SECTION', RINGS[0].z], ['MIDSHIP', RINGS[1].z], ['AFT SECTION', RINGS[2].z]].map(([name, z]) => ({ name, z }));
 
 const freeze = (o) => {
   if (o && typeof o === 'object' && !(o instanceof Quaternion)) {
@@ -157,8 +173,8 @@ const MOUNTS = [...MAINS, ...pdMounts()];
  * sim/capitalfight.js), its `core`, its `rings`, its gun `mounts` (each named, `main` or `pd`, standing at `pos` on the
  * hull with its `up` out of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's
  * base radius; a main battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see
- * meridianParts), `cripple` (its turrets down, with every bay, that cripple it: two thirds of its 36, see
- * sim/capitalraid.js crippled), its colours, and its `partColors`: the paint its parts wear (and its guns' mounts where it
+ * meridianParts), its three `sections` (see sim/capitalraid.js), `where` each step's parts are (as the raid says it),
+ * `fireEvery` (seconds between shots by gun role), its colours, and its `partColors`: the paint its parts wear (and its guns' mounts where it
  * carries none), its side's colours apart from its hull's, with the glow of their tips and the rim round them.
  */
 export const MERIDIAN = freeze({
@@ -170,7 +186,9 @@ export const MERIDIAN = freeze({
   engines: ENGINES,
   mounts: MOUNTS,
   partMounts: meridianParts(MOUNTS, BAYS, ENGINES),
-  cripple: 24,
+  sections: SECTIONS_NAMED,
+  where: { shield: 'ON ITS RING, ONE EACH SIDE', control: 'ON THE SPINE, UNDER THE RING', bay: 'IN ITS FLANKS' },
+  fireEvery: { pdturret: 1.4 },
   // Its broadsides' spots (see sim/capitalfight.js), on its starboard flank (mirrored to port): two on the fore block,
   // two on the aft, clear of the rings and the bays; each shifted 30 along it stays inside the hull.
   guns: [[SPINE.x + 1, 0, -330], [SPINE.x + 1, 0, -295], [SPINE.x + 1, 0, 300], [SPINE.x + 1, 0, 345]],
@@ -204,6 +222,8 @@ const B_SECTION = [30, BAY.long, 30, BAY.long, 30]; // along a sponson from its 
 const B_DOOR = 4;                          // a door's thickness, flush with its mouth
 const B_NOZZLES = [-78, -26, 26, 78];
 const B_BATTERY = ROLE_RADIUS.terracegun[1]; // a terrace battery's base radius, as PD_SIZE
+const B_WORKS = 80;                        // past this from amidships is a works' section, short of it the canyon's
+const B_COOLANT = { x: 58, y: 42 };        // a coolant line's place on a canyon wall
 const B_CORE = [0, 30, 0];                 // the forge core, in the canyon's floor
 
 /** Its main batteries: on the upper terrace, the lower terrace's shoulders, the prongs and the keel, all aimed along the nose. */
@@ -232,12 +252,14 @@ function bastionBayZ() {
   return out;
 }
 
-/** Its point-defence mounts: along the lower terrace's shoulders, the keep's back edge and its belly. */
+/** Its point-defence mounts, four a section: on the lower terrace's shoulders, the keep's back edge and its belly. */
 function bastionPd() {
   const at = [];
-  for (const z of [-180, -100, 100, 200, 290]) for (const x of [-80, 80]) at.push([[x, 64, z], [0, 1, 0]]);
-  for (const z of [-280, -70, 70, 300]) for (const x of [-115, 115]) at.push([[x, B_TERRACES[2].top, z], [0, 1, 0]]);
-  for (const z of [-200, 0, 200]) for (const x of [-105, 105]) at.push([[x, B_BASE.center[1] - B_BASE.half[1], z], [0, -1, 0]]);
+  const up = (x, y, z, way = 1) => at.push([[x, y, z], [0, way, 0]]);
+  const shoulder = 64, keep = B_TERRACES[2].top, belly = B_BASE.center[1] - B_BASE.half[1];
+  for (const [x, z] of [[-80, -180], [80, -180], [-80, 200], [80, 200]]) up(x, shoulder, z);
+  for (const [x, z] of [[-105, -200], [105, -200], [-105, 200], [105, 200], [-105, 0], [105, 0]]) up(x, belly, z, -1);
+  for (const [x, z] of [[-115, -70], [115, 70]]) up(x, keep, z);
   return at.map(([pos, up], i) => ({ name: `pd-${i + 1}`, kind: 'pd', pos, up, aim: [0, 0, -1], size: PD_SIZE }));
 }
 
@@ -245,9 +267,10 @@ const B_BAYS = bastionBayZ().flatMap((z) => [1, -1].map((s) => ({
   center: [s * (B_SPONSON.outer - BAY.deep / 2), B_BAY_Y, z], half: [BAY.deep / 2, BAY.tall / 2, BAY.long / 2], open: [s, 0, 0],
 })));
 
-/** Its terrace batteries: on the sponson roof above each bay, naming the bay whose door it guards. */
-const B_TERRACE_GUNS = B_BAYS.map((b, door) => ({
-  name: `terrace-${door + 1}`, kind: 'terrace', pos: [Math.sign(b.open[0]) * 170, B_SPONSON.top, b.center[2]], up: [0, 1, 0], aim: [0, 0, -1], size: B_BATTERY, door,
+/** Its terrace batteries: one on each sponson's roof, naming the two bays whose doors it guards. */
+const B_TERRACE_GUNS = B_SPONSONS.flatMap((z) => [1, -1].map((s) => [z, s])).map(([z, s], i) => ({
+  name: `terrace-${i + 1}`, kind: 'terrace', pos: [s * 170, B_SPONSON.top, z], up: [0, 1, 0], aim: [0, 0, -1], size: B_BATTERY,
+  doors: B_BAYS.flatMap((b, door) => (b.open[0] === s && Math.sign(b.center[2]) === Math.sign(z) ? [door] : [])),
 }));
 
 function bastionSolids() {
@@ -285,17 +308,38 @@ const B_DOORS = B_BAYS.map((b, door) => ({
   ...box('door', [b.center[0] + b.open[0] * (b.half[0] - B_DOOR / 2), b.center[1], b.center[2]], [B_DOOR / 2, b.half[1], b.half[2]]), door,
 }));
 
+/** The Bastion's section (0 fore works, 1 the canyon, 2 aft works) a part at `z` along it is in. */
+const bastionSection = (z) => (z < -B_WORKS ? 0 : z > B_WORKS ? 2 : 1);
+
 /**
- * Its parts' mounts: a point-defence turret on each pd mount, a terrace battery on each terrace mount (naming the door
- * it guards: down, it jams that door open), a bay at the back of each hangar bay (naming it) and an engine in each
- * nozzle's mouth. It has no ring shield, so no part is in a `section`.
+ * Its fire-control nodes, a section's each (the fore works' on the keep's fore end, between the prongs; the canyon's on
+ * the keel's belly; the aft works' on the keep's back), and the two coolant lines inside the canyon, one on each wall,
+ * at opposite ends.
+ */
+const B_NODES = [
+  { kind: 'firenode', section: 0, pos: [0, -20, B_BASE.center[2] - B_BASE.half[2]], normal: [0, 0, -1] },
+  { kind: 'firenode', section: 1, pos: [0, -110, 0], normal: [0, -1, 0] },
+  { kind: 'firenode', section: 2, pos: [-115, B_TERRACES[2].top, 225], normal: [0, 1, 0] },
+  { kind: 'coolant', section: 1, pos: [-B_COOLANT.x, B_COOLANT.y, -B_CANYON[0]], normal: [0, 0, 1] },
+  { kind: 'coolant', section: 1, pos: [B_COOLANT.x, B_COOLANT.y, B_CANYON[0]], normal: [0, 0, -1] },
+];
+
+/**
+ * Its parts' mounts: a point-defence turret on each pd mount, a terrace battery on each terrace mount (naming the doors
+ * it guards: down, it jams them open), a bay at the back of each hangar bay (naming it; a sponson's two share a deck,
+ * and burn together), an engine in each nozzle's mouth, its fire-control nodes and its coolant lines. It has no ring
+ * shield; every part but an engine is in one of its three sections.
  */
 function bastionParts(mounts, bays, engines) {
   return [
-    ...mounts.filter((m) => m.kind === 'pd').map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up })),
-    ...mounts.filter((m) => m.kind === 'terrace').map((m) => ({ kind: 'terracegun', mount: m.name, pos: m.pos, normal: m.up, door: m.door })),
-    ...bays.map((b, bay) => ({ kind: 'bay', bay, pos: [b.center[0] - b.open[0] * b.half[0], b.center[1], b.center[2]], normal: b.open })),
+    ...mounts.filter((m) => m.kind === 'pd').map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up, section: bastionSection(m.pos[2]), cone: PD_CONE })),
+    ...mounts.filter((m) => m.kind === 'terrace').map((m) => ({ kind: 'terracegun', mount: m.name, pos: m.pos, normal: m.up, doors: m.doors, section: bastionSection(m.pos[2]) })),
+    ...bays.map((b, bay) => ({
+      kind: 'bay', bay, pos: [b.center[0] - b.open[0] * b.half[0], b.center[1], b.center[2]], normal: b.open,
+      section: bastionSection(b.center[2]), twin: `sponson ${b.open[0]} ${Math.sign(b.center[2])}`,
+    })),
     ...engines.map((e) => ({ kind: 'engine', pos: e.pos, normal: [0, 0, 1] })),
+    ...B_NODES,
   ];
 }
 
@@ -305,8 +349,8 @@ const B_MOUNTS = [...B_MAINS, ...bastionPd(), ...B_TERRACE_GUNS];
 /**
  * The Bastion: the Meridian's fields (see MERIDIAN), with its bays' `doors` (each a solid naming its bay, see
  * sim/capitaldoors.js) and no `rings`; its `terraces` (each its top and half-width, from the top down, for the look);
- * gun `mounts` of a third kind, `terrace` (a terrace battery, naming the `door` it guards); `cripple` (two thirds of its
- * 32 turrets, see sim/capitalraid.js crippled); the Hegemony's colours, and its forge's.
+ * gun `mounts` of a third kind, `terrace` (a terrace battery, naming the `doors` it guards); the Hegemony's colours, and
+ * its forge's.
  */
 export const BASTION = freeze({
   design: 'bastion', side: 'hegemony', name: 'Bastion', length: LENGTH,
@@ -318,7 +362,9 @@ export const BASTION = freeze({
   engines: B_ENGINES,
   mounts: B_MOUNTS,
   partMounts: bastionParts(B_MOUNTS, B_BAYS, B_ENGINES),
-  cripple: 21,
+  sections: [['FORE WORKS', -170], ['THE CANYON', 0], ['AFT WORKS', 170]].map(([name, z]) => ({ name, z })),
+  where: { batteries: 'ON ITS SPONSON ROOFS', coolant: 'ON THE CANYON WALLS', control: 'ON ITS END, BELLY OR BACK', bay: 'IN ITS SPONSONS' },
+  fireEvery: { pdturret: 1.1, terracegun: 0.55 },
   // Its broadsides' spots (see sim/capitalfight.js), on the keep's starboard flank (mirrored to port): before the fore
   // sponson, either side of the canyon between the sponsons, and aft of the aft one; each shifted 30 along it stays inside.
   guns: [[B_BASE.half[0] + 1, 0, -265], [B_BASE.half[0] + 1, 0, -40], [B_BASE.half[0] + 1, 0, 40], [B_BASE.half[0] + 1, 0, 295]],

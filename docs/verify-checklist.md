@@ -832,3 +832,16 @@ In a squadron sector (the route's SQUADRON card), with three or four mates:
 - [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
 - [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
 - [ ] An escort with a wing, and a beacon wing: just as before.
+
+## Capital raid: sections and steps (raid-sections)
+
+In a capital raid (Tab+Z; flying for either side, both ships):
+
+- [ ] At any moment, does the line at the top tell you what to break next and can you find it without marks?
+- [ ] One section at a time: does it read as three stages rather than one long list?
+- [ ] The guns: big enough to pick out and hit, and few enough? Do the bursting shells feel fair?
+- [ ] Fly close over the hull: are the guns unable to reach you there, and does that feel like a way in?
+- [ ] A section falls: do you notice it go quiet, slow down and roll?
+- [ ] The fire control's node: recognisable as the thing to hit (it borrows a generator's look until the look PR)?
+- [ ] A squadron sector with your own capital: does it still cover you about as much?
+

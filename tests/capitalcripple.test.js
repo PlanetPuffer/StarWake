@@ -1,21 +1,18 @@
 // A capital ship's parts in the sim, and crippling it (see docs/superpowers/specs/2026-11-26-capital-ships-design.md §1
 // and "Built: PR 2"): each part breaks on its own; its turrets fire the side's damage kind; a ring's emitters keep the
-// turrets and bays of its section from harm while they stand; its engines drive it; and with most of its turrets and
-// all of its bays down it is crippled: guns silent, launching nothing, drifting, never destroyed. A bay down takes no
+// turrets and bays of its section from harm while they stand; its engines drive it; and with all three of its sections
+// fallen (see capitalsections.test.js) it is crippled: guns silent, launching nothing, drifting, never destroyed. A bay down takes no
 // one in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
 import { crippled } from '../src/sim/capitalraid.js';
-import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { riding } from '../src/sim/boss.js';
 import { approachOf } from '../src/sim/landing.js';
 import { DT, arena, controls, run } from './simkit.js';
-import { ALONG, AT, breakPart, partsOf, typed, withParts } from './capitalkit.js';
+import { ALONG, AT, breakPart, fell, partsOf, typed, withParts } from './capitalkit.js';
 import { approach, flyIn, quiet } from './landingkit.js';
-
-const CRIPPLE_TURRETS = MERIDIAN.cripple;
 
 test('with parts, every part mount carries its part, pinned on, fenced and of its side; without them none', () => {
   const { sim, cap } = withParts();
@@ -102,18 +99,14 @@ test('its engines drive it: each one down slows it and its turn, all three down 
   assert.ok(cap.flight.quaternion.angleTo(turned) < 1e-6, 'nor turns'); // its turn would be 0.05 rad
 });
 
-test(`crippled once ${CRIPPLE_TURRETS} of its turrets and all its bays are down: silent, launching nothing, drifting and rolling, never destroyed`, () => {
+test('crippled once its three sections have fallen: silent, launching nothing, drifting and rolling, never destroyed', () => {
   const { sim, cap } = withParts();
-  for (const e of partsOf(cap, 'emitter')) breakPart(sim, e);
-  const turrets = partsOf(cap, 'pdturret').toSorted((a, b) => a.mount.up.y - b.mount.up.y); // its top's last
-  for (const t of turrets.slice(0, CRIPPLE_TURRETS)) breakPart(sim, t);
-  const bays = partsOf(cap, 'bay');
-  for (const b of bays.slice(0, -1)) breakPart(sim, b);
-  assert.equal(cap.crippled, false, 'a bay still stands');
-  assert.equal(crippled(cap), false);
-  const ev = breakPart(sim, bays.at(-1));
+  const turrets = partsOf(cap, 'pdturret');
+  const events = [...fell(sim, cap, 0), ...fell(sim, cap, 1)];
+  assert.equal(cap.crippled, false, 'a section still stands');
+  events.push(...fell(sim, cap, 2));
   assert.equal(cap.crippled, true);
-  assert.deepEqual(typed(ev, 'capitalCrippled').map((e) => e.id), [cap.id]);
+  assert.deepEqual(typed(events, 'capitalCrippled').map((e) => e.id), [cap.id]);
   assert.ok(sim.capitals.includes(cap) && cap.alive, 'not destroyed');
   // Its last turrets hold their fire.
   const left = turrets.find((t) => t.alive && t.mount.up.y > 0.9);

@@ -56,6 +56,14 @@ when the way of working changes (edit it in a PR like any other file).
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
   see-through layer, or the bloom.**
+- `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n]
+  [--taken]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a change to a
+  capital's parts, guns or steps (see that file); pass another checkout's `src` to compare.
+- `node tests/tools/raidband.mjs ['<fire intervals>'] [--tests <folder>]`: the difficulty model's raid figures against
+  their bands in seconds, for tuning a capital's fire intervals (see that file); `tests/curve.test.js` stays the
+  authority.
+- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n]`: what your capital's turrets land in a squadron
+  sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/siteclear.mjs [<src folder>]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.

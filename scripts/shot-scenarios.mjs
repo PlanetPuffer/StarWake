@@ -118,7 +118,7 @@ const FOCUS_CARD = (kind) => `(() => {
  * -1 port, 'lit' the one the star lights or 'shaded' the other; `along` is the point's place along the ship (its z).
  * A near one (under 100 off) looks along the flank instead, to read its windows and bays.
  */
-const CAPITAL_LOOK_AT = (pick, off, flank, along, hold = '') => `(() => {
+const CAPITAL_LOOK_AT = (pick, off, flank, along, hold = '', hud = false) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
   const cap = ${pick};
   if (!cap) return 'FAIL: no capital';
@@ -136,7 +136,7 @@ const CAPITAL_LOOK_AT = (pick, off, flank, along, hold = '') => `(() => {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }
-  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); // the ship, not the pause screen
+  for (const id of ${hud ? "['screen']" : "['screen', 'hud']"}) document.getElementById(id)?.style.setProperty('display', 'none'); // the ship, not the pause screen
   return cap.plan.name + ', ${off} off its ${flank} flank';
 })()`;
 
@@ -185,6 +185,44 @@ const SETTLE_STATE = (pick, seconds, hold) => `(() => {
 const DAMAGE = `for (let i = 0; i < cap.parts.length; i += 3) cap.parts[i].alive = false;`;
 const CRIPPLE = `for (const p of cap.parts) if (p.role === 'bay' || p.role === 'pdturret' || p.role === 'terracegun') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
 const EXPOSE = `cap.core ??= { hp: 400, left: 20, foe: -1 }; ${CLEAR_FIELD}`;
+
+/**
+ * Page code: your bolts overwhelming every part of `roles` in the capital's fore section (by its place along the hull,
+ * so it reads an older build's too), from just off each, then its doors given time to swing.
+ */
+const BREAK_FORE = (roles) => `(() => {
+  const sw = starwake, sim = sw.sim, cap = sim.capitals[0], fore = cap.plan.design === 'meridian' ? -135 : -80;
+  const parts = () => cap.parts.filter((p) => p.alive && ${JSON.stringify(roles)}.includes(p.role) && p.mount.offset.z < fore);
+  for (let k = 0; k < 40 && parts().length; k++) {
+    for (const p of parts()) {
+      const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    }
+    for (const e of sim.enemies) if (!e.mount) e.alive = false;
+    sw.advance(0.2);
+  }
+  return parts().length + ' left of ' + ${JSON.stringify(roles.join(', '))};
+})()`;
+
+/** A capital raid as it is met: the rival's capital in its own space, jumped in. */
+const RAID = (side) => [
+  { call: JUMP(9, JSON.stringify({
+    territory: fillTerritory('rival1', side, side === 'compact' ? 'hegemony' : 'compact'), mix: { kind: 'solo', wing: 0 }, capital: side === 'compact' ? 'bastion' : 'meridian',
+    planet: false, twist: null, battle: null, sectorSeed: seedFor('belt', 4242),
+  }), `Boolean(starwake.run.territory)`) },
+  { call: `(() => { starwake.sim.invincible = true; for (let i = 0; i < 60; i++) { for (const e of starwake.sim.enemies) if (!e.mount) e.alive = false; starwake.advance(0.25); } return starwake.sim.phase + ', ' + starwake.sim.capitals.length + ' capital'; })()` },
+];
+
+/** Its fore section at each step of a raid, near and at fighting range, the HUD on. */
+const RAID_STEPS = [
+  ['1-shield', null], ['2-control', ['emitter', 'terracegun']], ['3-bay', ['firenode']], ['4-fallen', ['bay']],
+].flatMap(([name, roles]) => [
+  ...(roles ? [{ call: BREAK_FORE(roles) }] : []),
+  ...[[150, 'near'], [450, 'far']].flatMap(([off, range]) => [
+    { call: CAPITAL_LOOK_AT(THEIRS, off, 'lit', `(cap.plan.design === 'meridian' ? -270 : -170)`, 'for (const e of sim.enemies) if (!e.mount) e.alive = false;', true) },
+    { shot: `${name}-${range}` },
+  ]),
+]);
 
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
@@ -1072,6 +1110,10 @@ export const SCENARIOS = {
   bastion: {
     describe: "an enemy Bastion with its parts, seen from attack range (300, 450 and 600 off its starboard flank, 300 off its port and its stern)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...capitalShots('bastion')],
+  },
+  'raid-steps': {
+    describe: "a capital raid's fore section at each step (shield or batteries, fire control, bay, fallen), 150 and 450 off, the HUD on (--side compact: the Bastion, hegemony: the Meridian)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...RAID_STEPS],
   },
   'capital-rest': {
     describe: "your own capital (--side compact: the Meridian, hegemony: the Bastion) at rest, no enemy near: 600, 220 and 55 off its lit flank and 450 off its shaded one",

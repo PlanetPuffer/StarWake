@@ -26,7 +26,7 @@ test('the Bastion is the Hegemony\'s, 900 long, bulkier than the Meridian and ne
   assert.ok(wide >= 380 && wide <= 420, `${wide} across`);
   assert.ok(tall >= 250, `${tall} tall`);
   assert.ok(hull.solids.length <= 90, `${hull.solids.length} solids`);
-  for (const k of ['solids', 'bays', 'engines', 'mounts', 'partMounts', 'guns', 'core', 'colors', 'cripple']) assert.ok(k in BASTION && k in MERIDIAN, `both plans have ${k}`);
+  for (const k of ['solids', 'bays', 'engines', 'mounts', 'partMounts', 'guns', 'core', 'colors', 'sections', 'where', 'fireEvery']) assert.ok(k in BASTION && k in MERIDIAN, `both plans have ${k}`);
 });
 
 test('it is a terraced fortress: each terrace narrower than the one under it, stepping up from the keel to the citadel', () => {
@@ -111,20 +111,21 @@ test('its main batteries are named mounts, each a solid turret with solid barrel
     assert.ok(gapAt(new Vector3(...m.pos).addScaledVector(new Vector3(...m.up), -1)) < 0, `${m.name} stands on the hull`);
   }
   const pds = BASTION.mounts.filter((m) => m.kind === 'pd');
-  assert.ok(pds.length >= 20, `${pds.length} point-defence mounts`);
-  for (const m of pds) assert.ok(m.size <= 5 && Math.abs(gapAt(new Vector3(...m.pos))) < 1, `${m.name} on the hull`);
+  assert.equal(pds.length, 12, `${pds.length} point-defence mounts`);
+  for (const m of pds) assert.ok(m.size <= 7.2 && Math.abs(gapAt(new Vector3(...m.pos))) < 1, `${m.name} on the hull`);
   const names = BASTION.mounts.map((m) => m.name);
   assert.equal(new Set(names).size, names.length, 'every mount name unique');
 });
 
-test('a terrace battery stands on the sponson roof above each bay, naming the bay whose door it guards', () => {
+test('a terrace battery stands on each sponson roof, naming the two bays whose doors it guards', () => {
   const terraces = BASTION.mounts.filter((m) => m.kind === 'terrace');
-  assert.equal(terraces.length, BASTION.bays.length);
+  assert.equal(terraces.length, BASTION.bays.length / 2);
+  assert.ok(terraces.every((m) => m.doors.length === 2));
   BASTION.bays.forEach((bay, i) => {
-    const t = terraces.find((m) => m.door === i);
+    const t = terraces.find((m) => m.doors.includes(i));
     assert.ok(t, `bay ${i} has its battery`);
     assert.ok(t.pos[1] > bay.center[1] + bay.half[1], 'above it');
-    assert.ok(Math.abs(t.pos[2] - bay.center[2]) < 1e-9 && Math.sign(t.pos[0]) === Math.sign(bay.open[0]), 'over it');
+    assert.ok(Math.abs(t.pos[2] - bay.center[2]) < 50 && Math.sign(t.pos[0]) === Math.sign(bay.open[0]), 'over it');
     assert.ok(Math.abs(gapAt(new Vector3(...t.pos))) < 1, 'on the roof');
     assert.deepEqual(t.up, [0, 1, 0]);
   });

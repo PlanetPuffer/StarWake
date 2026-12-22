@@ -12,7 +12,7 @@ import { SOLO } from '../src/sim/sectormix.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { capitalPay } from '../src/sim/bosspay.js';
 import { DT, controls } from './simkit.js';
-import { breakPart, partsOf, raidSector, watch } from './capitalkit.js';
+import { fell, partsOf, raidSector, watch } from './capitalkit.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 
 const left = () => ({ score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } });
@@ -123,8 +123,7 @@ test('crippling it with your fire counts it defeated, a boss downed for mastery 
   const sim = raidSector();
   watch(sim, CAPITAL_ARRIVAL + 1);
   const cap = sim.capitals[0];
-  for (const e of partsOf(cap, 'emitter')) breakPart(sim, e);
-  for (const p of [...partsOf(cap, 'pdturret'), ...partsOf(cap, 'bay')]) if (p.alive) breakPart(sim, p);
+  for (const s of [0, 1, 2]) fell(sim, cap, s);
   assert.equal(cap.crippled, true);
   assert.equal(sim.defeated.meridian, 1);
   const run = createRun(1);
@@ -142,13 +141,13 @@ test("its Encounters entry: its parts, where it is found and what crippling it p
   assert.equal(f.section, 'Capital ships');
   assert.equal(f.found.from, CAPITAL_RAID_FROM);
   assert.equal(f.points, 10 * capitalPay(CAPITAL_RAID_FROM));
-  assert.deepEqual(f.parts.map((p) => p.role), ['pdturret', 'bay', 'engine', 'emitter']);
+  assert.deepEqual(f.parts.map((p) => p.role), ['pdturret', 'bay', 'engine', 'emitter', 'firenode']);
   for (const p of f.parts) assert.ok(p.name && p.description, p.role);
   const b = encounterFacts('bastion');
   assert.equal(b.section, 'Capital ships');
   assert.equal(b.found.from, CAPITAL_RAID_FROM);
   assert.ok(b.found.places[0].includes('Hegemony'), b.found.places[0]);
-  assert.deepEqual(b.parts.map((p) => p.role), ['pdturret', 'terracegun', 'bay', 'engine']);
+  assert.deepEqual(b.parts.map((p) => p.role), ['pdturret', 'terracegun', 'bay', 'engine', 'firenode', 'coolant']);
   for (const p of b.parts) assert.ok(p.name && p.description, p.role);
   assert.ok(b.description.includes('door'), 'it says what its doors do');
 });

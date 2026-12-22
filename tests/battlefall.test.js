@@ -6,10 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLEAR_BONUS } from '../src/sim/world.js';
 import { BOSS_CLEAR_SHARE, capitalPay } from '../src/sim/bosspay.js';
-import { TURRETS, BAY } from '../src/sim/capitalraid.js';
 import { holdsAboard, takesIn } from '../src/sim/landing.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
-import { breakPart } from './capitalkit.js';
+import { fell } from './capitalkit.js';
 import { approach, flyIn } from './landingkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -46,17 +45,8 @@ function through(sim) {
   return seen;
 }
 
-/**
- * Every turret and bay of `cap`'s broken by you, one at a time: its turrets first, then (once the doors its broken
- * batteries jam have swung open, a Bastion's) its bays. The events.
- */
-function cripple(sim, cap) {
-  const seen = [];
-  for (const p of cap.parts) if (p.alive && TURRETS.has(p.role)) seen.push(...breakPart(sim, p));
-  fly(sim, 3, (e) => seen.push(e) && false);
-  for (const p of cap.parts) if (p.alive && p.role === BAY) seen.push(...breakPart(sim, p));
-  return seen;
-}
+/** All three sections of `cap` felled by you, one after another. The events. */
+const cripple = (sim, cap) => [0, 1, 2].flatMap((s) => fell(sim, cap, s));
 
 test('your capital falls: a warp hole opens and the fight goes on (the phase stays the battle\'s, not a calm gate)', () => {
   const sim = battle();
