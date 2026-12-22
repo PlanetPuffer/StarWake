@@ -55,16 +55,17 @@ function trace(seed, number, environment, twist) {
   return { phase: sim.phase, ships: live.length, sum: Math.round(sum * 100) / 100, shots: types.shot ?? 0, spawns: types.spawn, next: sim.rng.next() };
 }
 
-const PINNED = [ // re-pinned when a boss came to arrive off the nose (it now draws its spot from the sim's stream)
+const PINNED = [ // re-pinned when the carrier came to fly a course (the boss presence design, §2): each is as it was until its boss arrives
+  // re-pinned when a boss came to arrive off the nose (it now draws its spot from the sim's stream)
   // re-pinned when part hosting went to any ship (the small machines design): a boss's parts now mount as it spawns, before it draws its fighters' look
   // seeds 21 to 27 re-pinned when raiders came to wear their side's look (the sides design, §2 and §4): their guns and
   // hulls sit differently; and again when a sector no one holds came to be the rogues' (territory, §3), in their hulls
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: 2443.58, shots: 122, spawns: 33, next: 0.3465395364910364 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -1015.91, shots: 114, spawns: 38, next: 0.055404053535312414 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 6072.98, shots: 101, spawns: 44, next: 0.5267896428704262 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: -3528.34, shots: 97, spawns: 50, next: 0.3735702133271843 }],
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: 6608.94, shots: 108, spawns: 33, next: 0.6711422426160425 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: 5811.73, shots: 143, spawns: 37, next: 0.1466923609841615 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: -377.76, shots: 79, spawns: 44, next: 0.3982527363114059 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 232.28, shots: 96, spawns: 50, next: 0.2610705248080194 }],
   // re-pinned when the sides came to fight each other (the sides design, §2): its nebula's creatures and raiders trade fire
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -1934.71, shots: 111, spawns: 57, next: 0.3484164369292557 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 15, sum: 3914.09, shots: 78, spawns: 58, next: 0.7960918520111591 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {
