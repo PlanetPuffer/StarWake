@@ -31,13 +31,13 @@ test('every call has a priority and odds, a downing is urgent, and only a downin
     assert.equal(c.priority === URGENT, what === 'down', what);
   }
   const { arrive, wave, clear, kill, guard } = CALLS;
-  assert.deepEqual([arrive.odds, wave.odds, clear.odds, kill.odds, guard.odds], [0.7, 0.5, 0.7, 1 / 8, 0.35], 'silence is a choice (§2.3)');
+  assert.deepEqual([arrive.odds, wave.odds, clear.odds, kill.odds, guard.odds], [0.7, 0.5, 0.7, 1 / 8, 1 / 2], 'silence is a choice (§2.3)');
 });
 
-test("a guardian turning on the one shooting at you says so about one time in three (half the owner's cut of 2026-12-22, then less again with the plain lines)", () => {
+test("a guardian turning on the one shooting at you says so half the time (the owner's, 2026-12-22)", () => {
   let said = 0;
   for (let seed = 0; seed < 1000; seed++) if (radio(seed).say({ what: 'guard', from: [mate('OPAL', 'guardian')] }, 0)) said++;
-  assert.ok(said > 290 && said < 410, `${said} in 1000`);
+  assert.ok(said > 440 && said < 560, `${said} in 1000`);
 });
 
 test('a voice is layers: anyone\'s lines, their habit\'s, their temper\'s and their background\'s, all together', () => {
