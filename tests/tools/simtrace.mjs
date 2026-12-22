@@ -11,7 +11,9 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => {
   const i = args.indexOf(name);
-  return i < 0 ? otherwise : +args.splice(i, 2)[1];
+  const v = i < 0 ? otherwise : +args.splice(i, 2)[1];
+  if (!(v > 0)) throw new Error(`${name} takes a number over 0`); // or nothing is flown, and everything is the same
+  return v;
 };
 const SEEDS = flag('--seeds', 3), SECONDS = flag('--seconds', 40);
 const [other, filter = ''] = args;
@@ -106,13 +108,16 @@ const num = (v) => (Object.is(v, -0) ? '-0' : String(v));
 const vec = (v) => (v ? `${num(v.x)},${num(v.y)},${num(v.z)}${v.w === undefined ? '' : `,${num(v.w)}`}` : '');
 const dmg = (d) => (d ? `${num(d.hull)}/${num(d.shield)}` : '');
 const ship = (s) => `${s.id} ${s.role} ${s.side} ${s.alive} ${vec(s.flight?.position)} ${vec(s.flight?.quaternion)} ${vec(s.flight?.velocity)} ${dmg(s.dmg)}`;
+/** A structure has hit points and stands where it is, with no flight. */
+const structure = (s) => `${s.id} ${s.alive} ${num(s.hp)} ${num(s.x)},${num(s.y)},${num(s.z)}`;
 
 /** The sim as it stands, a line a thing. */
 function state(sim) {
   const out = [`${sim.phase} ${num(sim.time)} ${sim.waveIndex} ${num(sim.score)}`, `player ${ship(sim.player)}`];
-  for (const list of ['enemies', 'wing', 'freighters', 'capitals', 'structures']) {
+  for (const list of ['enemies', 'wing', 'freighters', 'capitals']) {
     for (const s of sim[list] ?? []) out.push(`${list} ${ship(s)}`);
   }
+  for (const s of sim.structures ?? []) out.push(`structure ${structure(s)}`);
   if (sim.station) out.push(`station ${ship(sim.station)}`);
   sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
   sim.ordnance.forEachActive((p) => out.push(`ordnance ${p.kind} ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
@@ -150,7 +155,8 @@ for (const [name, make] of SCENARIOS) {
       steps++;
       most = Math.max(most, sims[0].enemies.length + sims[0].wing.length);
       for (const e of sims[0].enemies) roles.add(e.role);
-      const at = a.length === b.length ? a.findIndex((line, n) => line !== b[n]) : Math.min(a.length, b.length);
+      let at = a.findIndex((line, n) => line !== b[n]);
+      if (at < 0 && b.length > a.length) at = a.length;
       if (at >= 0) {
         different = `seed ${seed}, step ${i}\n  here  ${a[at]}\n  there ${b[at]}`;
         break;
