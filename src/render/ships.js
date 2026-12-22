@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
+import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
@@ -45,8 +46,8 @@ export const BEACON_COLOR = 0xff5547;
 export const CALLER_BEACON = 0xffb24a;
 const BEACON_EVERY = 1.8;          // one slow pulse this often (s)…
 const BEACON_LOW = 0.35;           // …from this share of its brightness to all of it
-const BEACON_SIZE = 2.2;           // its glow across, as a share of the target's radius…
-const BEACON_LIFT = 0.15;          // …standing this share of it over the target's top
+const BEACON_SIZE = 1.15;          // its glow across, as a share of the target's radius…
+const BEACON_LIFT = 0.62;          // …its middle this share of it over the target's top, so its glow stands clear
 const BEACON_GLOW = 1.3;           // its colour's HDR lift: enough to catch the bloom, not so much its core burns white
 
 /**
@@ -72,6 +73,36 @@ function rimPatch(shader) {
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );');
 }
 
+// A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
+// luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
+// same for every paint, so a navy and a plum are lifted as far as an ivory.
+export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095 });
+export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
+const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
+
+/** The rim and the fill in one program, for every ground target's parts (a part with no rim carries a black one). */
+function groundPatch(shader) {
+  rimPatch.call(this, shader);
+  addFill(shader, this.userData.fill, GROUND_SHAPE);
+}
+
+/**
+ * A ground target's `materials` lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
+ * skin already gives off) and a painted finish, but a flesh skin keeps its smooth, wet one.
+ */
+function lightGround(materials, finish) {
+  for (const [key, floor] of Object.entries(GROUND_FLOOR)) {
+    const m = materials[key], c = m.color;
+    const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    m.userData.fill = { value: Math.max(0, floor / lum - (m.emissive.getHex() ? m.emissiveIntensity : 0)) };
+    m.userData.rim ??= { value: new THREE.Color(0) };
+    m.onBeforeCompile = groundPatch;
+    const skin = key === 'flesh' || (finish === 'flesh' && key !== 'dark');
+    if (!skin) Object.assign(m, GROUND_SURFACE);
+  }
+  return materials;
+}
+
 /** A painted part's material in `finish` and `color`; with a `rim` colour (an enemy's), it wears that rim. */
 function paintedMaterial(finish, color, rim) {
   const material = finish === 'flesh'
@@ -85,21 +116,30 @@ function paintedMaterial(finish, color, rim) {
   return material;
 }
 
+const GROUND_FINISHES = ['clean', 'flesh']; // a raider's and a creature's: what a ground target wears
+
 /**
- * A hidden, rimmed hull of every finish a rimmed ship can wear. The rim makes an enemy's or a wingman's hull a program
- * of its own, and they arrive after the view compiles: the view adds these first, so the first of a sector compiles
- * nothing.
+ * A hidden, rimmed hull of every finish a rimmed ship can wear, and a ground target's lit parts of each of its
+ * finishes. Their light makes each a program of its own, and they can arrive after the view compiles: the view adds
+ * these first, so the first of a sector compiles nothing.
  */
 export function rimSwatches() {
   const object = new THREE.Group();
   object.visible = false;
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   for (const finish of RIMMED_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
+  const unused = []; // a ground palette's other materials, freed with the rest
+  for (const finish of GROUND_FINISHES) {
+    const materials = lightGround(materialsFor({ finish, body: 0xffffff, accent: 0xffffff, dark: 0xffffff, glow: 0xffffff }), finish);
+    object.add(new THREE.Mesh(geometry, materials.body), new THREE.Mesh(geometry, materials.dark));
+    unused.push(...Object.values(materials).filter((m) => m !== materials.body && m !== materials.dark));
+  }
   return {
     object,
     dispose() {
       geometry.dispose();
       for (const mesh of object.children) mesh.material.dispose();
+      for (const m of unused) m.dispose();
     },
   };
 }
@@ -304,6 +344,7 @@ const engineColor = (palette) => palette.engine ?? palette.glow;
  * draws its rock parts like the field's rocks of that kind.
  */
 export function materialsFor(palette) {
+  const lamps = GLOW_BOOST * (palette.lamps ?? 1); // a convoy's lamps burn low, so they do not wash its paint out
   const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);
   const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
@@ -315,7 +356,7 @@ export function materialsFor(palette) {
     mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
-    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
+    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(lamps), toneMapped: false }),
     engine: new THREE.MeshBasicMaterial({ color: new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST), toneMapped: false }), // a side's nozzles
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
@@ -335,11 +376,12 @@ export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0
 /**
  * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
  * `userData.setElite`, and a `beacon` colour (see beaconColor) its beacon over its top, driven by
- * `userData.setBeacon`.
+ * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null } = {}) {
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false } = {}) {
   const group = new THREE.Group();
-  const materials = materialsFor(palette);
+  const materials = ground ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
+  const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
@@ -444,7 +486,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     },
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
-      materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (base + level * 2.4));
+      materials.glow.color.setHex(palette.glow).multiplyScalar(lamps * (base + level * 2.4));
     },
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
@@ -457,7 +499,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     /** Swell an ovarch's sac `level` (0: at rest, 1: bursting), its glow rising with it. */
     setSwell(level) {
       sac.scale.setScalar(1 + SAC_SWELL * level);
-      materials.sac?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.6 + level * 2.4));
+      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (0.6 + level * 2.4));
     },
     /**
      * Turn gun mount `k` to `yaw` and `pitch` (as the sim's, see sim/pivots.js), its barrels slid `kick` (ship units)
@@ -471,7 +513,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     },
     /** Light a lit mount `k`'s muzzle (a ringfort's cannon's) at `level` (0: at rest, 1: about to fire). */
     setPivotGlow(k, level) {
-      materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.3 + level * 2.7));
+      materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.3 + level * 2.7));
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {

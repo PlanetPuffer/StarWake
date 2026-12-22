@@ -367,7 +367,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
-    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship) }); // a kitted elite, ace or wingman; a required ground target or a radar
+    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded }); // a kitted elite, ace or wingman; a required ground target or a radar
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh,
@@ -385,7 +385,7 @@ export function createActors(sim, root) {
     if (!entry) return;
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
-    entry.mesh = buildShipMesh(entry.ship.plan, domes?.palette(entry.ship) ?? entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: beaconColor(entry.ship) });
+    entry.mesh = buildShipMesh(entry.ship.plan, domes?.palette(entry.ship) ?? entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: beaconColor(entry.ship), ground: entry.ship.grounded });
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);

@@ -15,6 +15,7 @@
 
 import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
 import { fillTerritory } from '../src/sim/territory.js';
+import * as palettes from '../src/gen/palettes.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -406,6 +407,73 @@ const SURFACE = (biome, test = 'true') => [
 ];
 const OPEN_BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'];
 
+/**
+ * Ground targets as `tests/tools/groundlit.mjs` measures them. `window.__lit` in the page finds the drawn meshes of the
+ * ground ships `pick` (a page expression over `sim`) gives, and hides their lamps and beacons, hides them whole, or draws
+ * them flat magenta (their mask); `repaint` builds them again in another paint without stepping the sim.
+ */
+const LIT_HELPERS = `(() => {
+  const near = (o, ships) => ships.some((e) => e.flight.position.distanceTo(o.position) < 0.5);
+  const meshes = (ships) => { const out = []; starwake.gfx.scene.traverse((o) => { if (o.userData?.setGlow && near(o, ships)) out.push(o); }); return out; };
+  const kept = [];
+  const set = (o, key, value) => { kept.push([o, key, o[key]]); o[key] = value; };
+  window.__lit = {
+    reset() { while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } starwake.view.redraw(); },
+    bare(ships) { for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite || /^(glow|engine|vein|pivot\\d+|sac)$/.test(m.material?.name)) set(m, 'visible', false); }); starwake.view.redraw(); },
+    none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); starwake.view.redraw(); },
+    mask(ships) {
+      let flat = null;
+      for (const g of meshes(ships)) g.traverse((m) => { if (m.material?.name === 'glow') flat ??= m.material.clone(); });
+      if (!flat) return 'FAIL: no glow material to make the mask of';
+      flat.color.setRGB(1, 0, 1); flat.fog = false; flat.toneMapped = false;
+      for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite) set(m, 'visible', false); else if (m.isMesh) set(m, 'material', flat); });
+      starwake.view.redraw();
+      return 'ok';
+    },
+    repaint(ships, paint) {
+      const sim = starwake.sim, cam = starwake.gfx.camera, at = cam.position.clone(), turn = cam.quaternion.clone(), drain = sim.drainEvents;
+      for (const e of ships) Object.assign(e.palette, paint);
+      sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), ...ships.map((e) => ({ type: 'refit', id: e.id }))]; };
+      starwake.view.frame(0, 1, starwake.aim.quaternion);
+      cam.position.copy(at); cam.quaternion.copy(turn); cam.updateMatrixWorld();
+      starwake.view.redraw();
+    },
+  };
+  return 'ok';
+})()`;
+
+/** Look at `pick`'s ship `n` from its shaded side (away from the sun), `far` off along the ground and `up` over it. */
+const LOOK_SHADED = (pick, n, far, up) => LOOK(
+  `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
+  `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
+
+/** The weather held off the pictures: walls of dust and tornadoes put off the map, and no gust of snow while they are taken. */
+const CALM = { call: `(() => { const h = starwake.sim.hazards; [...(h?.storms ?? []), ...(h?.spouts ?? [])].forEach((s, k) => { s.x = s.z = 9000 + k * 900; }); if (h?.gust) Object.assign(h.gust, { phase: 'idle', timer: 1e9 }); return 'ok'; })()` };
+const RUN_JS = (body) => ({ call: `(() => { ${body}; return 'ok'; })()` });
+
+/** The shots that measure `pick`'s ships: `-bare` (no lamps or beacon), `-none` (no ships) and `-mask`, then all drawn. */
+const measured = (name, pick) => [
+  RUN_JS(`window.__lit.bare(${pick})`), { shot: `${name}-bare` }, RUN_JS(`window.__lit.reset()`),
+  RUN_JS(`window.__lit.none(${pick})`), { shot: `${name}-none` }, RUN_JS(`window.__lit.reset()`),
+  { call: `window.__lit.mask(${pick})` }, { shot: `${name}-mask` }, RUN_JS(`window.__lit.reset()`),
+];
+
+/** Every convoy paint, by name (as the sheet's columns). */
+const LIT_PAINTS = () => {
+  const { compact, hegemony, other } = palettes.CONVOY_PAINTS;
+  return { compact: compact[0], hegemony: hegemony[0], clay: other[0], olive: other[1], teal: other[2], mauve: other[3] };
+};
+const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
+const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
+const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
+/** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, { body, accent, dark }]) => [
+  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify({ body, accent, dark })})`),
+  { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
+  { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
+]);
+const LIT_GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city'];
+
 // The preview's show runs slowly headless (two steps a frame), so a capital ship takes this long to finish jumping in.
 const SETTLE_CAPITAL = 30000;
 
@@ -645,6 +713,25 @@ export const SCENARIOS = {
       const only = process.env.VIEWS && process.env.VIEWS.split(',');
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
+    },
+  },
+  'ground-lit': {
+    describe: "ground targets from their shaded side: every convoy paint on every ground, the brood, and a fixed target and a guard of each (sector 9 up; tests/tools/groundlit.mjs measures them)",
+    steps: ({ side, sector }) => {
+      const from = Math.max(sector, 9);
+      const target = '(() => { const sim = starwake.sim, c = sim.convoy; return [sim.enemies.find((e) => e.alive && e.grounded && e.required && !c?.ships.includes(e))].filter(Boolean); })()';
+      const guard = '(() => { const sim = starwake.sim; return [sim.enemies.find((e) => e.alive && e.grounded && !e.required && !e.caller && e !== sim.convoy?.gun)].filter(Boolean); })()';
+      const fixed = (ground) => [['target', target], ['guard', guard]].flatMap(([kind, pick]) => [
+        { call: LOOK_SHADED(pick, 0, 105, 60) }, ...measured(`${ground}-${kind}`, pick), { shot: `${ground}-${kind}-far` },
+      ]);
+      const brood = Object.fromEntries(palettes.BROOD_PAINTS.map((p, i) => [`brood${i + 1}`, p]));
+      return [
+        ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
+        ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
+          { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
+          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(), convoyPick)), ...fixed(ground),
+        ]),
+      ];
     },
   },
   convoy: {

@@ -1234,6 +1234,19 @@ function sink(parts, guns, foot) {
   return foot;
 }
 
+/** How far `parts` reach from their centre: what a design is sized by (see finishPlan). */
+const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+
+/**
+ * A vehicle `built` of `parts` with `trims` on it, which draw its shape and size nothing: its size is its parts' reach
+ * alone, so its hit area and its deck (`deck` over its foot's ground) stand as they would bare.
+ */
+function trimmed(built, parts, trims, footing, deck) {
+  const foot = sink(parts, [], footing);
+  sink(trims, [], footing);
+  return { ...built, parts: [...parts, ...trims], reach: reachOf(parts), foot, deck: deck - foot };
+}
+
 /**
  * A shield generator: a pylon (a tapering tower wound with coils under a glowing core, on a buttressed plinth) or a
  * dish (a drum under a wide bowl, a core held over it on a mast in a ring).
@@ -1395,8 +1408,21 @@ function truckDesign(r) {
     parts.push(part('load', 'chamfer', [3.1, 1.6, 5.2], [0, 2, 1.3], { taper: [0.9, 0.9] }));
     parts.push(part('band', 'box', [3.15, 0.25, 5], [0, 2.2, 1.3], { material: 'accent' }));
   }
-  const foot = sink(parts, [], 1.2);
-  return { design: tanker ? 'tanker' : 'hauler', parts, engines: [], guns: [], foot, deck: (tanker ? 3.8 : 2.8) - foot };
+  const lamp = { material: 'glow' }, trim = { material: 'accent' };
+  const trims = [
+    part('window', 'box', [0.05, 0.42, 0.9], [1.27, 2.45, -3.1], { mirror: true, ...lamp }), // the cab's side windows
+    part('lamp', 'box', [0.36, 0.22, 0.08], [1.05, 1.55, -4.14], { mirror: true, ...lamp }), // headlamps
+    part('lamp', 'box', [0.26, 0.18, 0.08], [1.2, 1.25, 4.22], { mirror: true, ...lamp }), // tail lamps
+    part('roof', 'box', [2.7, 0.14, 2], [0, 3.02, -3], { taper: [0.85, 0.8], ...trim }), // the cab's pale roof
+    part('skirt', 'box', [3.08, 0.12, 8.45], [0, 1.22, 0], trim), // a pale line the length of the chassis
+  ];
+  if (tanker) trims.push(part('lamp', 'box', [0.05, 0.2, 0.8], [1.3, 2.5, 1.4], { mirror: true, ...lamp }));
+  else {
+    for (const x of [-1.38, 1.38]) trims.push(part('edge', 'box', [0.16, 0.16, 5.1], [x, 2.84, 1.3], trim)); // the load's top edges
+    for (const z of [-1.2, 3.8]) trims.push(part('edge', 'box', [2.9, 0.16, 0.16], [0, 2.84, z], trim));
+    for (const z of [0.2, 2.4]) trims.push(part('lamp', 'box', [0.05, 0.2, 0.7], [1.54, 1.72, z], { mirror: true, ...lamp })); // lit cargo slits
+  }
+  return trimmed({ design: tanker ? 'tanker' : 'hauler', engines: [], guns: [] }, parts, trims, 1.2, tanker ? 3.8 : 2.8);
 }
 
 /**
@@ -1420,8 +1446,11 @@ function railcarDesign(r) {
   }
   parts.push(part('band', 'box', [3.05, 0.3, 9.6], [0, 1.6, 0], { material: 'accent' }));
   parts.push(part('lamp', 'box', [0.05, 0.3, 6], [1.53, 2.7, 0], { mirror: true, material: 'glow' }));
-  const foot = sink(parts, [], 1);
-  return { design: tank ? 'tank car' : 'box car', parts, engines: [], guns: [], foot, deck: 4.1 - foot };
+  const trim = { material: 'accent' };
+  const trims = [-4.9, 4.9].map((z) => part('edge', 'box', [2.9, 0.18, 0.18], [0, 3.62, z], trim)); // pale roof edges
+  if (!tank) for (const x of [-1.35, 1.35]) trims.push(part('edge', 'box', [0.18, 0.18, 9.8], [x, 3.6, 0], trim));
+  for (const z of [-5.03, 5.03]) trims.push(part('window', 'box', [1.1, 0.3, 0.06], [0, 2.9, z], { material: 'glow' })); // lit end windows
+  return trimmed({ design: tank ? 'tank car' : 'box car', engines: [], guns: [] }, parts, trims, 1, 4.1);
 }
 
 /**
@@ -2507,7 +2536,8 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
- * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
+ * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own; a
+ * vehicle, whose trims size nothing).
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
@@ -2533,7 +2563,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     parts = [...parts, ...hardware.parts];
     guns = hardware.guns;
   }
-  const natural = reach ?? Math.max(...sized.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+  const natural = reach ?? reachOf(sized);
   const [lo, hi] = ROLE_RADIUS[role];
   radius ??= rng.range(lo, hi) * grow;
   const s = radius / natural;

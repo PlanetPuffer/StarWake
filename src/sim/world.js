@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { RAIDER_FINISH, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { RAIDER_FINISH, broodPaint, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -1791,9 +1791,11 @@ export function createSim({
   function placeConvoy(plan) {
     sim.clearings.push(...plan.clear);
     const spec = CONVOYS[plan.kind], looks = createRng(seed).fork('convoy looks'), [at] = plan.points;
-    // One paint for the column and its gun (see palettes.js convoyPaint); a brood keeps its flesh.
-    const paint = plan.kind === 'brood' ? null : convoyPaint(createRng(seed).fork('convoy paint'), raiders);
-    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint && { ...paint } }));
+    // One paint for the column and its gun (see palettes.js convoyPaint), by the ground; a brood's sacs each wear one
+    // of its own (broodPaint), and its spitter keeps its flesh.
+    const paints = createRng(seed).fork('convoy paint');
+    const paint = plan.kind === 'brood' ? null : convoyPaint(paints, raiders, surface.biome);
+    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint ? { ...paint } : broodPaint(paints) }));
     const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: paint && { ...paint } });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
     for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });

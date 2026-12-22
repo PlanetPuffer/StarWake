@@ -706,3 +706,15 @@ are there from the start.
 - [ ] Tab as the debug layer under your hand: Tab+X, Tab+9, Tab+1 (little finger on Tab). Letting go of Tab before the
       letter fires no ability or module.
 - [ ] On Windows: both Shift keys pressed and let go one at a time leave no brake stuck on.
+
+## Ground targets lit (lit-targets)
+
+- [ ] A convoy (L to a surface with one, sector 9 up; alien for a brood) from its shaded side and its lit side, at
+      attack range: the trucks, rail cars and sacs read as vehicles at a glance, the paints serious, not toy-like. Is
+      the brick on rock, and each paint on snow and in a city's rain, clear enough?
+- [ ] The lamps and windows: small and warm, no bloom washing the paint out, at boost and on Low quality.
+- [ ] The brood against its glowing alien ground: the brighter flesh not too pale.
+- [ ] Fixed targets and guards (guns, hives, generators, spitters) on each biome: lit, still their own colours, and not
+      so bright they look like lamps.
+- [ ] The beacon (and the radar's amber one), smaller and higher: still findable from far off.
+- [ ] The first convoy of a sector arrives without a stall (its programs are compiled with the view's).
