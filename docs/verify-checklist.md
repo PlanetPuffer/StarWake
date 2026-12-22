@@ -928,6 +928,15 @@ Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns 
 - [ ] In its last phase it turns bow-on and bears in while it lances: fair, and can you get out of its way?
 - [ ] As its hull seals it swings its broadside to you.
 
+## The capital raid's finishers (raid-finishers)
+
+Reach a raid (a route card with a capital), then J cripples the ship and its finisher opens.
+
+- Ring run (as the Hegemony or unaligned): is the line of light plain to follow, and does flying through the rings feel
+  like the ending? Do the flashing rings read in time to wait them out?
+- The forge (as the Compact): can you tell a column about to rise from one burning? Is it too easy?
+- Does the break-up chase you out, and does a ship jumping away read as a miss and not a bug?
+
 ## Honest targeting (honest-targeting)
 
 In a capital raid (Tab+Z), against a boss (its Tab key) and over a city (L to a city):

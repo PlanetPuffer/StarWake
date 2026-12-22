@@ -266,6 +266,10 @@ function route(ev) {
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
+    case 'finisherOpen': audio.bossAlarm(); break;
+    case 'ringTorn': audio.explosion(2, falloff(ev.pos)); break;
+    case 'capitalFinished': audio.explosion(3); break;
+    case 'capitalJumpOut': audio.warp(); break;
     case 'bossWarning': audio.bossAlarm(); break;
     case 'lastStand': audio.bossAlarm(); break;
     case 'bossSeal': audio.bossSeal(Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // its hull takes nothing for a while: the bar says SEALED and for how long

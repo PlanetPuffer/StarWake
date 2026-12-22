@@ -281,6 +281,26 @@ Where it leaves the sections above:
   77% of the Bastion's, by loadout; the scripted pilot never turns to a flare, so a player should see more.
 - The guard's minelayer runs across the mouth of the bay standing nearest it, 50 out, not ahead of you.
 
+### PR 3: the two finishers
+
+Rules in `src/sim/finisher.js` (the lane, `finisherMounts`, the columns, `openFinisher`), flown from `world.js` (the gate
+waits for it); the break-up is `capitalbreak.js`'s (`chaseBlasts`); drawn by `render/finisher.js` (five meshes, each one draw, made with
+the view) with the torn ring stripped from the capital's meshes (`render/capital.js stripRing`). Measured:
+`tests/tools/finisher.mjs`. Shots: `npm run shot -- raid-finisher` and `raid-jump`.
+
+Where it leaves §4 and §5:
+
+- **A broken ring stays broken.** A miss or the clock relights only the couplings still standing: §4 has each broken one
+  tear loose at once, so there is nothing of it to relight.
+- The lane's turn eases off over 60 past the end rings (without it the line had a corner there); it stays 40.3 or more
+  from every solid and asks under 1.4 rad/s.
+- The blasts run from the end farther from you to 40 short of where you are. They are seen and heard only.
+- At the cripple, `SECTOR CLEAR` is told in the news and not in the middle of the screen, so the finisher's card is the
+  one card there.
+- Ring flashes and the columns' burn are scaled by the sector's damage, as the jelly's are.
+- Couplings and the forge pay no points; finishing pays.
+- Pointing at the forge from beyond its reach, the bracket says `TOO FAR` (honest targeting).
+
 ## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **Half as many small guns, each half again as big and firing faster?** Recommended: yes. It is what you asked of "so

@@ -46,28 +46,54 @@ export function planBlasts(cap, rng) {
 }
 
 /**
- * `cap`'s hull split into sections, from `rng` (see the header), each with id from `newId()`: `{ id, design, colors,
- * solids (its specs, about its own middle), hull, radius, flight, spin: { axis, rate }, life, solid, arrival }`, at
- * its place on the ship, flying off from the ship's middle.
+ * A finished raid's blasts (the capital raid design, §4), from `rng`: from end `from` (-1 the bow, 1 the stern) one
+ * after another toward the other as far as `to` along the ship, where you were, chasing you out; shaped as
+ * planBlasts's.
+ */
+export function chaseBlasts(cap, rng, from, to) {
+  const { core, length } = cap.plan, start = from * length * 0.45;
+  return Array.from({ length: BREAKUP_BLASTS }, (_, k) => {
+    const out = start + ((to - start) * k) / (BREAKUP_BLASTS - 1);
+    const local = new Vector3(core[0] + rng.range(-35, 35), core[1] + rng.range(-20, 20), out);
+    return { at: (k * (BREAKUP_TIME - 0.5)) / (BREAKUP_BLASTS - 1), local, size: k === 0 ? 40 : rng.range(18, 30) };
+  });
+}
+
+/**
+ * A section of `cap` cut from it: the solids `cell` (specs, in the ship's frame) about their own middle where they are
+ * on it now, with id `id`, moving at `velocity` and tumbling by `spin` (`{ axis, rate }`), or, unless `velocity` is
+ * given, flying off from the ship's middle. It is `{ id, design, colors, solids, hull, radius, flight, spin, life,
+ * solid, arrival }`.
+ */
+export function cutSection(cap, cell, id, velocity, spin) {
+  const f = cap.flight;
+  const mid = cell.reduce((m, s) => m.add(_p.fromArray(s.center)), new Vector3()).divideScalar(cell.length);
+  const specs = cell.map((s) => ({ ...s, center: [s.center[0] - mid.x, s.center[1] - mid.y, s.center[2] - mid.z] }));
+  const hull = hullOf({ solids: specs });
+  const position = hullPoint(cap, mid, new Vector3());
+  if (!velocity) {
+    const away = position.clone().sub(f.position);
+    velocity = f.velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(away.lengthSq() > 1e-9 ? away.normalize() : away, SECTION_KICK);
+  }
+  return {
+    id, design: cap.design, colors: cap.colors, solids: specs, hull, radius: hull.reach,
+    flight: { position, quaternion: f.quaternion.clone(), velocity },
+    spin, life: HULK_LIFE.capital, solid: true, arrival: 0,
+  };
+}
+
+/**
+ * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
+ * cutSection), flying off from the ship's middle.
  */
 export function splitCapital(cap, rng, newId) {
-  const { solids } = cap.plan, f = cap.flight;
+  const solids = cap.solids ?? cap.plan.solids;
   const seeds = cutSeeds(cap.hull.min, cap.hull.max, rng, WRECK_CHUNKS.capital);
   const cells = seeds.map(() => []);
   for (const s of solids) cells[nearestSeed(seeds, _p.fromArray(s.center))].push(s);
   return cells.filter((c) => c.length).map((cell) => {
-    const mid = cell.reduce((m, s) => m.add(_p.fromArray(s.center)), new Vector3()).divideScalar(cell.length);
-    const specs = cell.map((s) => ({ ...s, center: [s.center[0] - mid.x, s.center[1] - mid.y, s.center[2] - mid.z] }));
-    const hull = hullOf({ solids: specs });
-    const position = hullPoint(cap, mid, new Vector3());
-    const away = position.clone().sub(f.position);
-    const velocity = f.velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(away.lengthSq() > 1e-9 ? away.normalize() : away, SECTION_KICK);
-    return {
-      id: newId(), design: cap.design, colors: cap.colors, solids: specs, hull, radius: hull.reach,
-      flight: { position, quaternion: f.quaternion.clone(), velocity },
-      spin: { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) },
-      life: HULK_LIFE.capital, solid: true, arrival: 0,
-    };
+    const id = newId();
+    return cutSection(cap, cell, id, null, { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) });
   });
 }
 

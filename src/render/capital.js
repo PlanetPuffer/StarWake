@@ -625,6 +625,48 @@ export function buildSectionMesh(solids, colors, material, quality = 'high') {
   return mesh;
 }
 
+/** A ring's own stands this near its plane, clear of the spine's cross-section by more than SPINE_SKIN… */
+const RING_NEAR = 20, SPINE_SKIN = 4;
+/** …and its main battery, out past MAIN_OFF, reaches this far before it. */
+const MAIN_NEAR = 80, MAIN_OFF = 190;
+
+/**
+ * Take ring `i` of the Meridian out of its capital mesh `group` (it has torn loose: see sim/finisher.js, and its
+ * section is drawn in its place, see capitalfight.js): every triangle of the ring's own drawn to nothing, and its
+ * lamps put out.
+ */
+export function stripRing(group, plan, i) {
+  const { z } = plan.rings[i], [halfWidth, halfHeight] = plan.solids.find((s) => s.part === 'spine').half;
+  const offSpine = (x, y) => Math.abs(x) > halfWidth + SPINE_SKIN || Math.abs(y) > halfHeight + SPINE_SKIN;
+  const ofMain = (x, y, pz) => Math.hypot(x, y) > MAIN_OFF && pz <= z + RING_NEAR && pz >= z - MAIN_NEAR;
+  const ofRing = (x, y, pz) => (offSpine(x, y) && Math.abs(pz - z) <= RING_NEAR) || ofMain(x, y, pz);
+  group.traverse((mesh) => {
+    if (mesh.name === 'lamps') {
+      const { position, aSize } = mesh.geometry.attributes;
+      for (let v = 0; v < position.count; v++) if (ofRing(position.getX(v), position.getY(v), position.getZ(v))) aSize.setX(v, 0);
+      aSize.needsUpdate = true;
+      return;
+    }
+    if (!mesh.isMesh || mesh.isInstancedMesh) return; // its flames and doors are not a ring's
+    const { geometry } = mesh, position = geometry.attributes.position, index = geometry.index;
+    const count = index ? index.count : position.count, of = (k) => (index ? index.getX(k) : k);
+    // A ring's triangle lies wholly beside its plane and reaches off the spine (a spoke's starts inside it).
+    for (let t = 0; t + 2 < count; t += 3) {
+      const corners = [of(t), of(t + 1), of(t + 2)];
+      const beside = corners.every((v) => Math.abs(position.getZ(v) - z) <= RING_NEAR);
+      const main = corners.every((v) => ofMain(position.getX(v), position.getY(v), position.getZ(v)));
+      if (!main && !(beside && corners.some((v) => offSpine(position.getX(v), position.getY(v))))) continue;
+      if (index) for (let k = 1; k < 3; k++) index.setX(t + k, corners[0]);
+      else for (let k = 1; k < 3; k++) position.setXYZ(t + k, position.getX(t), position.getY(t), position.getZ(t));
+    }
+    if (index) index.needsUpdate = true;
+    else position.needsUpdate = true;
+  });
+}
+
+/** A capital jumping away takes this long to go (seconds), its whole length and more ahead. */
+const LEAVE_TIME = 1.4;
+
 /**
  * The sector's capital ships under `root`, interpolated between steps as the actors are. `effects` lays their
  * arrivals' streaks and flashes. `beforeStep()` before each sim step; `sync(alpha, quality, time)` each frame (`time`
@@ -638,7 +680,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     root.add(mesh);
     drawn.set(cap.id, {
       cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
-      streaks: null, carry: [0, 0, 0],
+      streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
     });
   }
   function remove(d) {
@@ -662,10 +704,20 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     },
     sync(alpha, quality, time) {
       for (const cap of sim.capitals) if (!drawn.has(cap.id)) add(cap, quality);
-      for (const d of drawn.values()) if (!d.cap.alive) remove(d); // broken up: its sections are drawn in its place (see capitalfight.js)
+      for (const d of drawn.values()) {
+        if (d.cap.alive) continue;
+        if (sim.finisher?.cap !== d.cap || sim.finisher.over !== 'jumped') remove(d); // broken up: its sections are drawn in its place (see capitalfight.js)
+        else if (time - (d.left ??= time) >= LEAVE_TIME) remove(d);
+        else {
+          const k = (time - d.left) / LEAVE_TIME;
+          d.mesh.position.copy(d.cap.flight.position).addScaledVector(_back.set(0, 0, -1).applyQuaternion(d.cap.flight.quaternion), 4 * d.cap.plan.length * k ** 3);
+          d.mesh.scale.set(1 - k, 1 - k, 1 + 2 * k); // drawn out along its way, and gone
+        }
+      }
       const pulse = lampPulse(time);
       for (const d of drawn.values()) {
         const { cap, mesh } = d;
+        if (!cap.alive) continue;
         d.life.step(sim, time, quality, pulse);
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
@@ -689,6 +741,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     },
     handle(ev) {
       for (const d of drawn.values()) d.life.hear(ev, sim.time);
+      if (ev.type === 'ringTorn' && drawn.has(ev.id)) stripRing(drawn.get(ev.id).mesh, drawn.get(ev.id).cap.plan, ev.ring);
       if (ev.type !== 'capitalArrived') return;
       const d = drawn.get(ev.id);
       if (!d) return;
