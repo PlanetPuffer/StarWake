@@ -273,14 +273,14 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 
 | Pilot, mates | The wing's kills, before → after | Seconds, before → after |
 |---|---|---|
-| Average, Compact regulars | 61 → 47% | 172 → 241 |
-| Average, Compact veterans | 70 → 51% | 138 → 218 |
-| Average, Hegemony regulars | 59 → 43% | 196 → 240 |
-| Average, Hegemony veterans | 65 → 50% | 142 → 193 |
-| Good, Compact regulars | 51 → 34% | 151 → 205 |
-| Good, Compact veterans | 59 → 39% | 135 → 188 |
-| Good, Hegemony regulars | 46 → 31% | 168 → 202 |
-| Good, Hegemony veterans | 54 → 37% | 132 → 171 |
+| Average, Compact regulars | 61 → 45% | 172 → 242 |
+| Average, Compact veterans | 70 → 52% | 138 → 215 |
+| Average, Hegemony regulars | 59 → 44% | 196 → 244 |
+| Average, Hegemony veterans | 65 → 51% | 142 → 190 |
+| Good, Compact regulars | 51 → 37% | 151 → 214 |
+| Good, Compact veterans | 59 → 39% | 135 → 187 |
+| Good, Hegemony regulars | 46 → 33% | 168 → 211 |
+| Good, Hegemony veterans | 54 → 37% | 132 → 168 |
 
 - **Alone it never clears**: four veterans, sectors 5, 8 and 12, both sides, idle or firing at nothing.
   `tests/winghelps.test.js` holds that and the shares, for regulars, over the twelve rosters together.
@@ -290,30 +290,31 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 - **The hands were set again**: §1's own code was not kept, so `tests/handskit.js`'s two pilots were fitted on the wing as
   it was to §1's shares beside campaign 8's four (30, 26 and 29% of the kills theirs; 39, 43 and 43%).
 
-**The bands** (`tests/tools/squadmix.mjs`, every reachable mix, both sides, with and without your capital; none loosened):
+**The bands** (`tests/tools/squadmix.mjs`, every reachable mix, both sides, with and without your capital, and
+`tests/curve.test.js`; none loosened):
 
 | Band | Before | After | Limit |
 |---|---|---|---|
-| Kill time to sector 12, Compact | 1.9994 | 1.9997 | 2.0 |
-| Attrition to sector 12, Hegemony | 1.4975 | 1.4993 | 1.5 |
-| Geared pilot at sector 12, Compact | 0.9004 | 0.9021 | at least 0.9 |
-| Stock pilot at sector 8, Compact | 3.017 | 3.145 | at least 3 |
+| Kill time to sector 12, Compact | 1.9994 | 1.9956 | 2.0 |
+| Attrition to sector 12, Hegemony | 1.4975 | 1.4967 | 1.5 |
+| Geared pilot at sector 12, Compact | 0.9004 | 0.9012 | at least 0.9 |
+| Stock pilot at sector 8, Compact | 3.017 | 3.148 | at least 3 |
 | The step from sector to sector | 1.075 | 1.0795 | 1.08 |
+| The step from a squadron's defence into a defend, Hegemony | 1.227 | 1.207 | 1.23 |
+| The step from one into a border, Compact | 1.067 | 1.071 | 1.08 |
 
-- **No one base holds them.** At 0.035 two veterans in four places take a Compact pilot's kill time to 2.004, and 0.03 is
-  the most a wing of three or four with mates can have. At 0.03 an unnamed wing broke four others: the geared Compact
-  pilot (0.89), the steps from a squadron's defence into a defend (1.265 of 1.23) and into a border (1.10 of 1.08), and
-  the step over a battle. The mates' room cannot mend the first, as no room moves kill time.
-- **What holds** *(Ruling; two settings beyond §8's)*: 0.03 for a wing of three or four, **0.06 for a pair** (`PAIR_BASE`: a
-  pair hunts whole and keeps most of its fire), and **an unnamed wing of three or four brings one more enemy at once**
-  (`UNNAMED_ROOM`), as one mate already does. The objective sectors keep 0.08 as `OBJECTIVE_BASE`.
+- **No one base holds them.** An unnamed wing needs about 0.06: at 0.03 the geared Compact pilot is at 0.89, and the steps
+  from a squadron's defence into a defend (1.265) and into a border (1.10) break. Mates in four places need less than
+  0.04, or a Compact pilot's kill time breaks. The mates' room cannot mend that: no room moves kill time.
+- **What holds** *(Ruling; two settings beyond §8's)*: **0.0375** for a wing of three or four (0.0365 to 0.0385 holds),
+  **0.07 for a pair** (`PAIR_BASE`: a pair hunts whole and keeps most of its fire), and **an unnamed wing of three or four
+  brings one more enemy at once** (`UNNAMED_ROOM`), as one mate already does. The objective sectors keep 0.08 as
+  `OBJECTIVE_BASE`.
 - **The term** is `PAIRS_FIRE` (`tests/curvekit.js`): what a wing that waits lands of what it landed, by how many fly and
-  each mate's tier, 0.38 to 0.87.
-- **The bands hold by less than the term is known to.** `PAIRS_FIRE` is measured to a few hundredths. If the wing in truth
-  lands 5% less, a Compact pilot's kill time is 2.003; 2% less, a Hegemony pilot's attrition is 1.5004. The margins
-  before this were as thin, on terms measured the same way.
-- An unnamed wing of three is held by no test, before or after (`tests/curve.test.js` holds two and four). A geared
-  Compact pilot with the Aegis bubble read 0.886 there before this.
+  each mate's tier, 0.44 to 0.87.
+#SENS
+- `squadmix.mjs` flew no unnamed wing, and now does. An unnamed wing of three was held by nothing, and a geared Compact
+  pilot with the Aegis bubble read 0.886 there; it reads 0.925 now.
 - `HOME_WING` (a wing your capital launches) is multiplied by the new term and was not measured again.
 - With `boss-staying` (#269) merged in, every figure is the same: it changes how long a boss lasts, and these bands read the
   waves.
