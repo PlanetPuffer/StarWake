@@ -22,7 +22,7 @@ export const ROLE_RADIUS = {
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as command ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
-  carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.4, 7.2],
+  carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.1, 6.9],
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick, and
   // the Bastion's terrace battery on a sponson roof 64 across. Its guns, and a ringfort's, a leviathan's, a maelstrom's and
@@ -759,8 +759,8 @@ export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0
 const HATCH_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: -0.3 }); // a dreadnought's hatches pop out
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
 export const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
-const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
-const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
+const BROADSIDE_AT = [0.26, 0.482]; // a dreadnought's batteries sit these shares of the way down its hull from the prow (clear of its turrets on every hull)…
+const BROADSIDE_LOW = -0.2;      // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
 const TUBES_AT = [-0.22, -0.17, -0.12]; // its missile tubes (its `guns`) along its spine, these shares of its length from the middle
 

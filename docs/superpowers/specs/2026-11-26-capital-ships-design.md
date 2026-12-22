@@ -756,17 +756,18 @@ buttresses, as before; its terraces, bands and doors are told apart by the paint
 **The parts' size.** One size, a part's plan radius (`ROLE_RADIUS`, `MAEL_TURRET`), gives its model, hit sphere, muzzles,
 seat, wreck and preview; a capital's mounts now take theirs from it too (`PD_SIZE`, `B_BATTERY`). `tests/partsfit.test.js`
 holds, over 40 looks of each host, that no two parts' hit spheres overlap, a ringfort's pylons clear its rings all the way
-round their turn (they stand 0.68 of its radius out, from 0.71, to make room), every turret stands on its hull or ring with its
+round their turn (they stand 0.68 of its radius out, from 0.71, to make room; a
+dreadnought's batteries moved a little along and up its flanks for the same reason), every turret stands on its hull or ring with its
 muzzles clear of it wherever it fires, and bays, engines and emitters fit their slot, nozzle and ring.
 
-Seconds to break one (`tests/tools/partkill.mjs`: a stock Wayfarer 350 off, an aim wandering 1.2 degrees; the median of 24),
+Seconds to break one (`tests/tools/partkill.mjs`: a stock Wayfarer 350 off, an aim wandering 1.2 degrees; the median of 24, of 72 for the broadside battery),
 before and after, with aim assist (the default) and without:
 
 | Part | Radius (px at 1080) | Hull | With assist | Without |
 |---|---|---|---|---|
 | Point-defence turret (either capital) | 2.7 to 4.3 (12 to 19) | 50 | 1.3, 1.3 | 5.3, 2.8 |
 | Terrace battery | 9.7 to 12.2 (43 to 54) | 120 | 2.6, 2.6 | 2.7, 2.5 |
-| Broadside battery (dreadnought) | 5.6 to 7.0 (25 to 31) | 120 to 170 | 3.3, 3.1 | 5.0, 5.4 |
+| Broadside battery (dreadnought) | 5.6 to 6.7 (25 to 30) | 120 to 170 | 3.4, 3.3 | 5.5, 5.9 |
 | Ringfort's pylon | 4.9 to 6.1 (22 to 27) | 150+50 | 4.1, 4.1 | 14.2, 10.4 |
 | Ringfort's turret | 2.7 to 3.8 (12 to 17) | 70 | 1.6, 1.6 | 8.6, 4.6 |
 | Leviathan's node | 2.9 to 3.6 (13 to 16) | 120 | 3.4, 3.4 | 11.8, 7.6 |
