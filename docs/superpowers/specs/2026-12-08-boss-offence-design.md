@@ -236,7 +236,9 @@ course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `t
   limit fly, a flight from four belly hatches, the first an elite dart with a kit (every launch,
   so they gather if you shoot only the plain darts: kept by the owner, 2026-12-22). Its course opens to 600. Flak and flares
   go at phase 3's pace whatever its hull. **Each of the six places in a launch pays and drops once**, however many launches fill it, so a
-  last stand held open is not worth farming (paid each time, it was about 380 credits a minute).
+  last stand held open is not worth farming (paid each time, it was about 380 credits a minute). It is said on a red card
+  in the centre, CARRIER / LAST STAND / Reserve scrambling; a phase that comes during it reads ALL GUNS on the boss bar,
+  with no bays left to surge.
 - **Measured**, sector 1, a stock Wayfarer, hull a minute: the strafer 204, 262 and 358 by phase and 342 in the last
   stand (floors 150 averaged, 60 in each); the ace 0 throughout (limit 15). Flak on the ace: none of 23 shells, 2 of 29,
   3 of 38, and 8 of 38 in the last stand, with six fighters on him. Over a stock ship's whole fight, 65 s: the strafer 290
