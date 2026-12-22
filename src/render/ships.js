@@ -78,7 +78,12 @@ function rimPatch(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform vec3 uRim;\nuniform vec3 uBrace;')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-	totalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+	#ifdef USE_COLOR
+		float rimShade = vColor.r * vColor.r; // an instance's shade: a gun gone dark loses its rim
+	#else
+		float rimShade = 1.0;
+	#endif
+	totalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 ) * rimShade;
 	#ifdef USE_MAP
 		if ( uBrace.g > 0.0 ) totalEmissiveRadiance += uBrace * ( BRACE_FLUSH + 1.0 - smoothstep( 0.1, 0.6, texture2D( map, vMapUv, - 2.0 ).g ) );
 	#else

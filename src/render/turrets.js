@@ -2,15 +2,22 @@
 // turret of one design and paint shares one InstancedMesh per material and per group of its gun mount (its fixed base,
 // its yawing body, its pitching barrels), each instance posed from the view's interpolated pose for that turret and
 // turned on its mount as the sim aims it (see sim/pivots.js), as buildShipMesh turns a ship's. A capital's 36 turrets
-// are a handful of draw calls, not 36 meshes.
+// are a handful of draw calls, not 36 meshes. One gone dark (its fire control or its section down, see
+// sim/capitalraid.js silenced) droops its barrels and loses its colour and glow.
 import * as THREE from 'three';
 import { materialsFor, shipGeometries } from './ships.js';
 import { restOf } from '../sim/pivots.js';
+import { silenced } from '../sim/capitalraid.js';
 
 /** The role drawn here. */
 export const TURRET_ROLE = 'pdturret';
 /** The most turrets of one design and paint drawn at once: two capitals' worth. */
 export const MAX_TURRETS = 72;
+/** A silenced gun's barrels droop to this pitch (radians, down), this fast (radians a second)… */
+export const DROOP = -0.38, DROOP_RATE = 0.7;
+/** …and it is painted this share of its colours, its glow with them. */
+export const DEAD_SHADE = 0.16;
+const LIVE = new THREE.Color(1, 1, 1), DEAD_GUN = new THREE.Color(DEAD_SHADE, DEAD_SHADE, DEAD_SHADE);
 
 const UP = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
@@ -30,6 +37,7 @@ export function turretPose() {
   const pose = new THREE.Object3D();
   pose.userData = {
     pivot: { yaw: 0, pitch: 0, kick: 0 },
+    droop: 0, // how far its barrels have dropped, 0 to 1
     setPivot(k, yaw, pitch, kick) { Object.assign(pose.userData.pivot, { yaw, pitch, kick }); },
     setEngines() {}, setGlow() {}, dispose() {},
   };
@@ -49,6 +57,7 @@ export function createTurrets() {
     const meshes = Object.entries(shipGeometries(ship.plan)).map(([k, geometry]) => {
       const [material, on] = k.split('@');
       const mesh = new THREE.InstancedMesh(geometry, materials[material], MAX_TURRETS);
+      for (let i = 0; i < MAX_TURRETS; i++) mesh.setColorAt(i, LIVE); // its colours' buffer made with it, not mid-fight
       mesh.count = 0;
       mesh.frustumCulled = false;
       object.add(mesh);
@@ -64,24 +73,32 @@ export function createTurrets() {
 
   return {
     object,
-    update(entries) {
+    update(entries, dt = 0) {
       for (const set of sets.values()) set.n = 0;
       for (const { ship, mesh: pose } of entries) {
         if (ship.role !== TURRET_ROLE || !ship.alive) continue;
         const set = setOf(ship);
         if (set.n >= MAX_TURRETS) continue;
-        const { yaw, pitch, kick } = pose.userData.pivot;
+        const { yaw, pitch: aimed, kick } = pose.userData.pivot;
+        const dead = Boolean(ship.mount?.host.silent) && silenced(ship);
+        const u = pose.userData;
+        u.droop = dead ? Math.min(1, u.droop + (dt * DROOP_RATE) / -DROOP) : 0;
+        const pitch = aimed + (DROOP - aimed) * u.droop;
         _pose.compose(pose.position, pose.quaternion, ONE);
         _body.copy(_pose).multiply(_m.makeTranslation(set.at.x, set.at.y, set.at.z)).multiply(_m.makeRotationFromQuaternion(_q.copy(set.rest).multiply(_yaw.setFromAxisAngle(UP, yaw))));
         _barrels.copy(_body).multiply(_m.makeRotationAxis(X, pitch)).multiply(_m.makeTranslation(0, 0, kick)).multiply(set.back);
         _body.multiply(set.back);
-        for (const { mesh, group } of set.meshes) mesh.setMatrixAt(set.n, group === 'base' ? _pose : group === 'body' ? _body : _barrels);
+        for (const { mesh, group } of set.meshes) {
+          mesh.setMatrixAt(set.n, group === 'base' ? _pose : group === 'body' ? _body : _barrels);
+          mesh.setColorAt(set.n, dead ? DEAD_GUN : LIVE);
+        }
         set.n++;
       }
       for (const set of sets.values()) {
         for (const { mesh } of set.meshes) {
           mesh.count = set.n;
           mesh.instanceMatrix.needsUpdate = true;
+          mesh.instanceColor.needsUpdate = true;
         }
       }
     },

@@ -35,7 +35,8 @@ test("the Bastion stays the darker of the two on their shaded sides, where the f
 
 /** The fragment shader `material` ends with, from a stand-in for three's, and what it hands it. */
 const compiled = (material) => {
-  const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
   material.onBeforeCompile(shader);
   return shader;
 };

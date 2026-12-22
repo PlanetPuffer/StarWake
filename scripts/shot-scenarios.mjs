@@ -226,6 +226,60 @@ const RAID = (side) => [
   { call: `(() => { starwake.sim.invincible = true; for (let i = 0; i < 60; i++) { for (const e of starwake.sim.enemies) if (!e.mount) e.alive = false; starwake.advance(0.25); } return starwake.sim.phase + ', ' + starwake.sim.capitals.length + ' capital'; })()` },
 ];
 
+/** Page code: your bolts overwhelming every part of `roles` in the raided capital's section `s` (0 fore), from just off each. */
+const BREAK_SECTION = (s, roles) => `(() => {
+  const sw = starwake, sim = sw.sim, cap = sim.capitals[0];
+  const parts = () => cap.parts.filter((p) => p.alive && ${JSON.stringify(roles)}.includes(p.role) && (p.mount.section ?? p.mount.shields) === ${s});
+  for (let k = 0; k < 40 && parts().length; k++) {
+    for (const p of parts()) {
+      const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    }
+    for (const e of sim.enemies) if (!e.mount) e.alive = false;
+    sw.advance(0.2);
+  }
+  return parts().length + ' left in section ${s}';
+})()`;
+
+const NO_FIGHTERS = 'for (const e of sim.enemies) if (!e.mount) e.alive = false;';
+/** Page code: a shot of yours at a turret of the raided capital's section `s`, from 40 off it, and the frame or two after. */
+const SHOOT_SECTION = (s) => `(() => {
+  const sw = starwake, sim = sw.sim, cap = sim.capitals[0];
+  const near = cap.parts.filter((p) => p.alive && p.role === 'pdturret' && p.mount.section === ${s})
+    .sort((a, b) => a.flight.position.distanceToSquared(sim.player.flight.position) - b.flight.position.distanceToSquared(sim.player.flight.position));
+  for (const p of near.slice(0, 3)) {
+    const to = sim.player.flight.position.clone().sub(p.flight.position).normalize();
+    sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(to, p.radius + 30), vel: to.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  }
+  for (let k = 0; k < 8; k++) sw.advance(1 / 60);
+  return 'shot at ' + Math.min(3, near.length);
+})()`;
+
+/**
+ * The look of a raided capital's sections side by side (the capital raid design, PR 5): the fore one fallen; then the
+ * Meridian's middle opened (its shield down) and its aft shielded, the Bastion's aft works opened (its batteries down,
+ * its doors jammed open) and its canyon as it arrived; the HUD off, 500 off both flanks and nearer; then shots turned away from the aft one, and its guns up close.
+ */
+const LOOK_SHOTS = [
+  { call: BREAK_SECTION(0, ['emitter', 'terracegun', 'coolant', 'firenode', 'bay']) },
+  { call: BREAK_SECTION(1, ['emitter']) },     // the Meridian's middle, opened
+  { call: BREAK_SECTION(2, ['terracegun']) },  // the Bastion's aft, opened (its canyon stays shut)
+  { call: SETTLE_STATE(THEIRS, 35, NO_FIGHTERS) },
+  ...[['1-far-lit', 500, 'lit', 0], ['2-far-shaded', 500, 'shaded', 0], ['3-near', 250, 'lit', 0], ['4-dead-close', 90, 'lit', -250]].flatMap(([name, off, flank, along]) => [
+    { call: CAPITAL_LOOK_AT(THEIRS, off, flank, along, NO_FIGHTERS) },
+    { shot: name },
+  ]),
+  { call: CAPITAL_LOOK_AT(THEIRS, 300, 'lit', 230, NO_FIGHTERS) },
+  { call: SHOOT_SECTION(2) },
+  { shot: '5-turned-away' },
+  { call: CAPITAL_LOOK_AT(THEIRS, 500, -1, 0, NO_FIGHTERS) },
+  { shot: '6-far-port' },
+  { call: CAPITAL_LOOK_AT(THEIRS, 500, 1, 0, NO_FIGHTERS) },
+  { shot: '7-far-starboard' },
+  { call: CAPITAL_LOOK_AT(THEIRS, 420, 'lit', 700, NO_FIGHTERS) }, // from off the stern, nearly along its length
+  { shot: '8-end-on' },
+];
+
 /** Its fore section at each step of a raid, near and at fighting range, the HUD on. */
 const RAID_STEPS = [
   ['1-shield', null], ['2-control', ['emitter', 'terracegun']], ['3-bay', ['firenode']], ['4-fallen', ['bay']],
@@ -315,10 +369,12 @@ const BREAK_FINISHER = (i) => `const p = sim.finisher.parts[${i}]; const up = p.
 const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
   { call: ABOARD_AT([190, 300, -720], [0, 80, -180], 0.8) }, { shot: '1-open' },
   { call: ABOARD_AT([0, 112, -440], [20, 135, -270], 2) }, { shot: '2-fore' },
+  { call: ABOARD_AT([30, 120, -340], [0, 165, -270], 0.4) }, { shot: '2b-coupling' },
   { call: ABOARD_AT([64, 100, -180], [130, 0, 0], 1, BREAK_FINISHER(0)) }, { shot: '3-middle' },
   { call: ABOARD_AT([70, -100, 100], [0, -135, 270], 1.6, BREAK_FINISHER(1)) }, { shot: '4-aft' },
   { call: ABOARD_AT([0, -112, 520], [0, -40, 100], 2.2, BREAK_FINISHER(2)) }, { shot: '5-breakup' },
   { call: ABOARD_AT([620, 260, 200], [0, 0, 0], 3.2) }, { shot: '6-broken' },
+  { call: ABOARD_AT([300, 140, 100], [0, 0, 0], 5) }, { shot: '7-wreck' },
 ] : [
   { call: ABOARD_AT([260, 280, -300], [0, 40, 0], 0.8) }, { shot: '1-open' },
   { call: ABOARD_AT([190, 95, -22], [0, 45, 0], 2.2) }, { shot: '2-dive' },
@@ -326,6 +382,7 @@ const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
   { call: ABOARD_AT([120, 210, -60], [0, 40, 0], 1) }, { shot: '4-over' },
   { call: ABOARD_AT([105, 62, -24], [0, 45, 0], 2.2, BREAK_FINISHER(0)) }, { shot: '5-breakup' },
   { call: ABOARD_AT([520, 200, 0], [0, 0, 0], 3.2) }, { shot: '6-broken' },
+  { call: ABOARD_AT([300, 140, 100], [0, 0, 0], 5) }, { shot: '7-wreck' },
 ]);
 
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
@@ -1512,6 +1569,10 @@ export const SCENARIOS = {
   'raid-scramble': {
     describe: "a capital raid's first alarm seen from off its bay (flare, launch, fighters out), then its fire-control node 55, 130 and 420 off (--side compact: the Bastion, hegemony: the Meridian)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...SCRAMBLE_SHOTS],
+  },
+  'raid-look': {
+    describe: "a raided capital with a fallen, an opened and a shut section, 500 off both flanks and nearer, then shots turned away (--side compact: the Bastion, hegemony: the Meridian)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...LOOK_SHOTS],
   },
   'raid-finisher': {
     describe: "a capital raid's finisher from opening to the break-up (--side compact: the Bastion's forge, hegemony: the Meridian's ring run), the HUD on",

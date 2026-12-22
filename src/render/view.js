@@ -199,7 +199,7 @@ export function createView(sim, gfx) {
       }
 
       scramble.sync(dt, camera);
-      finisher.sync(dt);
+      finisher.sync(dt, camera.position);
       hazards?.update(dt, time, camera, gfx.quality);
       world.update(time, camera, gfx.quality, hazards?.dust);
       gate.update(time);
