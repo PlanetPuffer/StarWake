@@ -1,5 +1,5 @@
 // `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
-//                  [--port N] [--gpu]`   (`npm run shot -- --list` names the scenarios)
+//                  [--port N] [--gpu] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
 //
 // A look at the game without a browser of your own: builds dist/ if it is stale, serves it on a free port (from 5290;
 // never 5173, 5182 or 5183, which are the owner's), drives the installed Chrome headless with a fresh profile (no saved
@@ -9,6 +9,10 @@
 // Chrome is found in the usual places for macOS and Windows; set CHROME to its executable to use another. WebGL is drawn
 // by software (SwiftShader) so every machine draws the same pixels; `--gpu` uses the real GPU instead.
 //
+// `--sheet` also writes `<out>/<scenario>-sheet.jpg`: all the shots, labelled, on one picture at most 1600 wide and
+// under 300 KB, to look at instead of the PNGs. `--before <dir>` (another run's `--out`, say from main) puts each shot
+// beside the same one from there, before on the left.
+//
 // Determinism: `--seed N` seeds Math.random, restarted at the moment the run launches, and the loop is paused and driven
 // in fixed steps, so the sector, its waves and its look repeat: two runs of boss and route gave byte-identical PNGs.
 // Not repeatable: the title screen's backdrop sector (drawn before the seed applies), and anything wall-clock timed that
@@ -16,13 +20,13 @@
 // Without --seed a random one is chosen and printed.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { SCENARIOS } from './shot-scenarios.mjs';
-import { USAGE, chromeArgs, findChrome, imageStats, isStale, parseArgs, pickPort, seededRandomSource } from './shot-lib.mjs';
+import { SHEET, USAGE, chromeArgs, findChrome, imageStats, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'starwake.html');
@@ -66,6 +70,50 @@ async function checkPng(page, png) {
     return Array.from(g.getImageData(0, 0, w, h).data);
   }, png.toString('base64'));
   return imageStats(rgba);
+}
+
+/** Compose the shots (beside those of `before`, if given) into one labelled JPEG at `file`, drawn in a blank page. */
+async function writeSheet(browser, { shots, before, size, file }) {
+  const paired = before !== null;
+  const b64 = (path) => (existsSync(path) ? readFileSync(path).toString('base64') : null);
+  const pictures = shots.flatMap((shot) => {
+    const name = basename(shot, '.png');
+    return paired
+      ? [{ label: `${name}: before`, data: b64(join(before, basename(shot))) }, { label: `${name}: after`, data: b64(shot) }]
+      : [{ label: name, data: b64(shot) }];
+  });
+  const page = await browser.newPage();
+  const jpeg = await page.evaluate(async ({ pictures, layout, tries, bytes, label }) => {
+    const full = document.createElement('canvas');
+    full.width = layout.width;
+    full.height = layout.height;
+    const g = full.getContext('2d');
+    g.fillStyle = '#222';
+    g.fillRect(0, 0, full.width, full.height);
+    g.font = '16px sans-serif';
+    g.textBaseline = 'middle';
+    for (let i = 0; i < pictures.length; i++) {
+      const { x, y, w, h } = layout.cells[i];
+      const { data, label: text } = pictures[i];
+      if (data) g.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), x, y, w, h);
+      g.fillStyle = '#fff';
+      g.fillText(data ? text : `${text} (no such shot)`, x + 6, y - label / 2);
+      g.fillStyle = '#888';
+      g.fillRect(x, y - label, 1, h + label);
+    }
+    const small = document.createElement('canvas');
+    for (const { scale, quality } of tries) {
+      small.width = Math.round(full.width * scale);
+      small.height = Math.round(full.height * scale);
+      small.getContext('2d').drawImage(full, 0, 0, small.width, small.height);
+      const data = small.toDataURL('image/jpeg', quality).split(',')[1];
+      if (data.length * 0.75 < bytes) return data;
+    }
+    return null;
+  }, { pictures, layout: sheetLayout(shots.length, size, paired), tries: sheetTries(), bytes: SHEET.bytes, label: SHEET.label });
+  await page.close();
+  if (!jpeg) throw new Error('the contact sheet would not fit its size limit');
+  writeFileSync(file, Buffer.from(jpeg, 'base64'));
 }
 
 async function doStep(page, step, ctx) {
@@ -117,6 +165,11 @@ async function main() {
   }
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 32);
   const out = resolve(root, opts.out);
+  const before = opts.before === null ? null : resolve(root, opts.before);
+  if (before !== null && (before === out || !existsSync(before))) {
+    console.error(before === out ? '--before and --out are the same folder: this run would overwrite what it compares with' : `no such folder: ${before}`);
+    return 1;
+  }
 
   const saveDir = mkdtempSync(join(tmpdir(), 'starwake-shot-'));
   let server = null;
@@ -175,6 +228,11 @@ async function main() {
       }
     }
     if (problems.length) console.log(`  page messages: ${problems.slice(0, 3).join(' | ')}`);
+    if (opts.sheet) {
+      const file = join(out, `${opts.scenario}-sheet.jpg`);
+      await writeSheet(browser, { shots: ctx.shots, before, size: opts.size, file });
+      console.log(`  sheet: ${file}`);
+    }
     console.log(`${ctx.shots.length} shot${ctx.shots.length === 1 ? '' : 's'} in ${out}`);
     return 0;
   } catch (e) {
