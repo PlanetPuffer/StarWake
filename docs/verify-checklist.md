@@ -857,3 +857,10 @@ On a city surface (debug Tab+L draws it in the next palette):
 - [ ] Fly under and along the elevated rail; chase the train to its station.
 - [ ] Skybridges, pipe runs, hangars: does anything you hit differ from what you see?
 - [ ] Sandstone is close to one colour (browns). Enough?
+
+## More lines (squad-lines)
+
+- [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "More lines (PR 7)") and strike any
+  that do not sound like the pilot who says them.
+- [ ] Two or three runs with two or more mates picked: whether the squad now talks too much (more moments find a line, a
+  third kill in a moment above all).

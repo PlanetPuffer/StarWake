@@ -390,3 +390,36 @@ each to its facts, its length and no "he" or "she".
 
 **How often a rival is heard: in about 3 or 4 runs of 10** (28 of 80; from none in ten to seven), the bounty ace or a
 Reaver in about 3 of 10. Who flies against you is not changed here: that is rival flights' job.
+
+## Built: more lines (PR #285, branch `squad-lines`)
+
+The squad's lines go from 258 to 531 (273 new), and rivals' last words from 7 to 19. Every new one is under "More lines
+(PR 7)" in `2026-12-21-radio-voices-lines.md`, by call and voice. No approved line is changed, and no rule of the
+radio's: who speaks, how often and the no-repeat memory are as built.
+
+**Measured** (200 careers of ten runs, `tests/tools/radiorepeat.mjs`; and the same seeds flown whole, `radiorun.mjs`):
+
+| Ten runs of | | Lines said | Repeats inside a run | Repeats over the ten |
+|---|---|---|---|---|
+| Ordinary play, replayed | before | 161 | 0 | 57.8 |
+| | **built** | 203 | **0** | **23.5** |
+| Deep play, replayed | before | 301 | 0 | 165.4 |
+| | **built** | 420 | **0** | 147.5 |
+| Flown by a bot, Compact, seed 1 | before | 119 | 0 | 46 |
+| | **built** | 143 | **0** | **23** |
+| Flown by a bot, Hegemony, seed 2 | before | 114 | 0 | 41 |
+| | **built** | 152 | **0** | **35** |
+
+The test's limit on ten ordinary runs is now 30 (it was 60). More is said, as fewer moments pass in silence for want of
+a line: kills, streaks, counts and a guardian's calls most.
+
+**Where the lines went.** Measured by call first: the repeats were in plain kills, saves of either kind, waves, bosses
+and hits, and hardly at all in arrivals, which had lines enough. So arrivals got few, and the calls of one or two lines
+(a streak, a count, your spree, a boss's fall) got several.
+
+**Rulings**
+- A line that says something was behind you, that a mate is beside you, that a shot did it or that the boss is no
+  creature asks for that fact. No new fact was needed.
+- A boss's fall knows nothing of what fell, so none of its lines says which.
+- A stubborn pilot never breaks off, so has no lines for it or for coming back (tested).
+- Deep play still hears much again, mostly anyone's lines for a kill, a save and a streak: the next words would go there.
