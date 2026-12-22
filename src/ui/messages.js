@@ -300,13 +300,9 @@ function clearMessage(ev) {
   const pay = failed ? ev.bonus : ev.bonus + ev.boss + (ev.surface ?? 0);
   const cost = (o?.deduction ?? 0) + (ev.surfaceCost ?? 0); // an objective's deduction, or what a convoy's escapes took
   const cleared = totalled(turning('SECTOR CLEAR', { under: `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}` }));
-  return {
-    ...(ev.finisher ? {} : { centre: cleared }), // a raid's finisher has its own card: what was paid is news
-    news: [
-      ...(ev.finisher ? [cleared.total] : []),
-      news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true }),
-    ],
-  };
+  const by = news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true });
+  // A raid's finisher has the card: what was paid is news.
+  return ev.finisher ? { news: [cleared.total, by] } : { centre: cleared, news: by };
 }
 
 /** The first hit on a shield dome: what holds it up (a generator, relays or both, see world.js domeHit's sources). */
