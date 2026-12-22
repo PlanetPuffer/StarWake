@@ -1,7 +1,7 @@
 # The run-over screen, and quieter messages in flight
 
 Designed 2026-12-21 from the owner's requests of that day. Builds on `2026-12-06-dock-redesign-design.md` (the look) and
-`2026-12-07-squad-voices-design.md` (the pilots' chat). **Drafted, awaiting the owner.** Marks: *(Owner)* decided by the
+`2026-12-07-squad-voices-design.md` (the pilots' chat). **Approved by the owner on 2026-12-21** with the recommended answers (layout A). Marks: *(Owner)* decided by the
 owner; *(Proposal)* awaits approval with this spec; *(Ruling)* a detail this spec settles.
 
 Mock-up: `docs/mockups/run-over/run-over.html` (open it in a browser: the strip at the top picks the direction, the run
@@ -231,9 +231,12 @@ like) go where the queue now does it.
    message's or the status's words, about 20 (`grep -l "Text(\|Message(" tests/*.js`; `hud`, `battlehud`, `comms`,
    `hudnames` and `baydom` first). **Before the chat's builds,** which speak through it.
 
+*Added on 2026-12-21 (the coordinating session's)*: the messages build also stops the status line at the top left running
+under the capitals' hull bars in a fleet battle (`flight-battle-after.jpg` shows it still does).
+
 Each brings a changelog fragment and checklist lines. A **minor** version bump.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each; layout A)*
 
 1. **The cinematic column (A) or the debrief board (B)?** *Recommended: A.*
 2. **May the front map leave the run-over screen,** a sentence and a thin bar in its place? *Recommended: yes.*
