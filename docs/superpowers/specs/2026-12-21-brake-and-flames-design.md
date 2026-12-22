@@ -2,7 +2,8 @@
 
 Designed 2026-12-21 from the owner's requests of that day. Builds on `2026-11-26-key-rebinding-design.md` (the
 bindings, and Shift as the debug layer) and `2026-11-27-thrusters-design.md` (the small jets, and the motion read from
-the flight's last step). Marks: *(Owner)* decided by the owner; *(Proposal)* awaits the owner's approval with this
+the flight's last step). **Approved by the owner on 2026-12-21**, with the recommended answer to each of the four
+questions at the end; so every *(Proposal)* below is approved. Marks: *(Owner)* decided by the owner; *(Proposal)* awaits the owner's approval with this
 spec; *(Ruling)* a detail this spec settles. Numbers in a proposal are starting points the builder tunes by eye.
 
 ## Intent
@@ -126,7 +127,7 @@ Read from the code on main after #248. Speeds are a stock ship's; a ship's speed
 
 Each with a changelog fragment and checklist lines. A **minor** version bump: a new control, and debug keys that move.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **Let go of Shift: back to the speed you had?** *Recommended: yes*, so it is a quick brake and not a new setting.
 2. **Is holding Tab right for the debug commands?** *Recommended: yes*: Tab+X where you press Shift+X today.
