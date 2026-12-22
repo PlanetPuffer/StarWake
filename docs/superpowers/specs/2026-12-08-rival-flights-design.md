@@ -423,3 +423,9 @@ consumable; 12 fights a cell, sector 8, fights won of 12 by size 1 to 5):
 (6 to 10); weak play loses 17 of 30 first wars, 31 of 60 (32 on main; over half needed). Nothing retuned.
 
 **How often:** 1,030 flights in 2,000 modelled runs (sectors 4 to 10): 746 of one, 229 of two, 53 of three, 2 of four.
+
+**Cost: the 0.8 limit does not hold (open).** The squadron duel design's §9 limits five rivals and four mates, with a
+squadron sector's wave, to 0.8 of the busiest boss fight's step. `tests/flightperf.test.js` holds that limit and fails:
+0.90 to 1.06 of it. The wave with four wingmen and no flight already measures 0.64 to 0.78 here (0.49 when the spec was
+written), and the flight alone 0.46 to 0.52 (0.35 then). In absolute terms about 0.21 ms a step. The limit was not
+moved: the owner's call.
