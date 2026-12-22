@@ -2,7 +2,8 @@
 
 Designed 2026-12-21 from the owner's decisions of 2026-12-08 (`docs/roadmap-status.md`, "The bounty ace buffed"). Builds
 on the sector twists (`src/sim/twists.js`), the kits (`src/sim/kits.js`) and the rivals' dodging and time-to-kill
-measure (`2026-12-08-rival-flights-design.md`, §4, §8 and its Built section). Marks: *(Owner)* decided by the owner;
+measure (`2026-12-08-rival-flights-design.md`, §4, §8 and its Built section). **Approved by the owner on 2026-12-21**,
+with the recommended answer to each of the four questions at the end; so every *(Proposal)* below is approved. Marks: *(Owner)* decided by the owner;
 *(Proposal)* awaits the owner's approval with this spec; *(Ruling)* a detail this spec settles. Every number in a
 proposal is a starting point the builder measures and tunes (§6).
 
@@ -154,7 +155,7 @@ Tests that pin today's ace change with it (`kits`, `twists`, `distress`, `hud`).
 and a Built section here; a **minor** version bump. It shares `world.js`, `wing.js` and `curvekit.js` with rival flights
 PR 2, so not beside it.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **How long should an ace take?** *Recommended: about 22 s at sector 4 rising to about 34 at sector 12* (a veteran
    rival is 29). Keeping today's 4 times hull with dodging would make it 29 rising to 43.
