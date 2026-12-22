@@ -307,7 +307,7 @@ focus (the owner may reorder them):
 - **Capital ships that feel alive** (`2026-12-21-living-capitals-design.md`, mockups in `docs/mockups/living-capitals/`;
   the owner, 2026-12-21: the capital ships look dead, their defences do not move). Living windows and lit bays, guns
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Drafted,
-  awaiting the owner** (four questions). Five PRs, after the capital parts and graphics builds; it costs about 0.2 to
+  awaiting the owner** (four questions). Four PRs, after the capital parts and graphics builds; it costs about 0.2 to
   0.4 ms a frame on High, measured on a busy machine.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
