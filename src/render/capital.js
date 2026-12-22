@@ -681,7 +681,7 @@ export function stripRing(group, plan, i) {
       aSize.needsUpdate = true;
       return;
     }
-    if (!mesh.isMesh || mesh.isInstancedMesh) return; // its flames and doors are not a ring's
+    if (!mesh.isMesh || mesh.isInstancedMesh || mesh.name === 'sleeve') return; // its flames, doors and shield are not a ring's
     const { geometry } = mesh, position = geometry.attributes.position, index = geometry.index;
     const count = index ? index.count : position.count, of = (k) => (index ? index.getX(k) : k);
     // A ring's triangle lies wholly beside its plane and reaches off the spine (a spoke's starts inside it).

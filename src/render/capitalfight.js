@@ -74,7 +74,10 @@ function fireSpots(solids) {
     if (s.type === 'ring') {
       const a = scatter(i * 7 + 1) * Math.PI * 2;
       p.set(Math.cos(a) * s.outer, Math.sin(a) * s.outer, r(2) * s.half);
-    } else if (s.type === 'cylinder') p.set(r(1) * s.radius * 0.7, r(2) * s.radius * 0.7, r(3) * s.half);
+    } else if (s.type === 'cylinder') {
+      const a = scatter(i * 7 + 1) * Math.PI * 2;
+      p.set(Math.cos(a) * s.radius, Math.sin(a) * s.radius, r(3) * s.half);
+    }
     else {
       const face = i % 3;
       p.set(r(1) * s.half[0], r(2) * s.half[1], r(3) * s.half[2]);

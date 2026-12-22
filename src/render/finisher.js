@@ -26,7 +26,7 @@ const FLASH_TIME = 0.4;
 const FLAME_COLOR = new THREE.Color(0.95, 0.28, 0.04), WARN_COLOR = new THREE.Color(0.75, 0.12, 0.02);
 /** The fires round the forge's head: how many, how far out, how tall and wide, and where their feet are. */
 export const FORGE_FIRES = 9;
-const FIRE_OUT = 30, FIRE_TALL = 24, FIRE_WIDE = 6.5, FIRE_FOOT = 42;
+const FIRE_OUT = 20, FIRE_TALL = 24, FIRE_WIDE = 6.5, FIRE_FOOT = 42;
 /** The shell of light round a coupling or the forge, as a share of its radius. */
 const HALO = 1.3;
 
@@ -101,6 +101,7 @@ void main() {
   float body = ( 0.2 + 0.8 * tongue ) * soft * ( 1.0 - smoothstep( 0.6, 1.0, up ) );
   vec3 hot = mix( vColor, vec3( 1.2, 0.85, 0.35 ), tongue * ( 1.0 - smoothstep( 0.0, 0.35, up ) ) );
   gl_FragColor = vec4( hot * body * 0.62, 1.0 );
+  #include <colorspace_fragment>
 }`;
 
 function columnMesh() {
@@ -138,6 +139,7 @@ varying vec3 vNormalV, vView;
 void main() {
   float edge = 1.0 - abs( dot( normalize( vNormalV ), normalize( vView ) ) );
   gl_FragColor = vec4( vColor * ( 0.55 * edge * edge * edge ), 1.0 );
+  #include <colorspace_fragment>
 }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   });
@@ -260,7 +262,7 @@ export function createFinisherView(sim, root) {
           columns.setMatrixAt(i, matrix.compose(position.set(x, COLUMN.foot, z), turn.identity(), scale.set(wide, 1, wide)));
           columns.setColorAt(i, state === 'fire' ? FLAME_COLOR : WARN_COLOR);
         });
-        // The forge's own fires, low round its head: no harm in them, and well inside the columns.
+        // The forge's own fires, low round its head: no harm in them, and clear of the columns.
         const tall = FIRE_TALL / (COLUMN.top - COLUMN.foot);
         for (let k = 0; k < FORGE_FIRES; k++) {
           const a = (k / FORGE_FIRES) * Math.PI * 2, out = k === 0 ? 0 : FIRE_OUT, i = COLUMNS.length + k;

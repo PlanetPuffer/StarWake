@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 /** The sleeve's radius, clear of the rings and their batteries, and how far along the ship each section's reaches. */
 export const SLEEVE_RADIUS = 218;
-export const SLEEVE_SPANS = Object.freeze([[-395, -140], [-130, 130], [140, 395]].map(Object.freeze));
+export const SLEEVE_SPANS = Object.freeze([[-395, -141], [-138, 138], [141, 395]].map(Object.freeze));
 /** Ripples at once, how long one lasts, and how long a shield takes to go. */
 export const MAX_RIPPLES = 4;
 export const RIPPLE_TIME = 0.7;
@@ -65,6 +65,7 @@ void main() {
   float flash = 1.0 + 0.8 * sin( 3.14159 * ( 1.0 - up ) );
   vec3 colour = vec3( 0.34, 0.6, 0.95 ) * a * flash + vec3( 0.75, 0.9, 1.15 ) * ripple;
   gl_FragColor = vec4( colour * up * uShare, 1.0 );
+  #include <colorspace_fragment>
 }`;
 
 /** The sleeve's material; every one is the same program, so a swatch compiles them all. */

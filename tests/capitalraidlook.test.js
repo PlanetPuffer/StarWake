@@ -14,7 +14,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { FALL_TIME, RIPPLE_TIME, SLEEVE_RADIUS, SLEEVE_SPANS, createShield, ripplePoint, shieldMaterial } = await import('../src/render/shield.js');
-const { createCapitals, capitalSwatches } = await import('../src/render/capital.js');
+const { buildCapitalMesh, createCapitals, capitalSwatches, stripRing } = await import('../src/render/capital.js');
 const { createLife, lifeUniforms } = await import('../src/render/capitallife.js');
 const { DEAD_SHADE, DROOP, MAX_TURRETS, TURRET_ROLE, createTurrets, turretPose } = await import('../src/render/turrets.js');
 const { FORGE_FIRES, createFinisherView, nearShade } = await import('../src/render/finisher.js');
@@ -116,4 +116,40 @@ test('the run\'s light fades near the eye, and the forge has its fires beside th
   const root = new THREE.Group();
   createFinisherView({ finisher: null }, root);
   assert.equal(root.getObjectByName('finishercolumns').instanceMatrix.count, COLUMNS.length + FORGE_FIRES);
+});
+
+test('the new shaders convert to the screen\'s colour, which Low needs: it draws with no output pass', () => {
+  const root = new THREE.Group();
+  createFinisherView({ finisher: null }, root);
+  const shaders = [shieldMaterial(), root.getObjectByName('finishercolumns').material, root.getObjectByName('finisherhalos').material];
+  for (const m of shaders) assert.match(m.fragmentShader, /#include <colorspace_fragment>/);
+});
+
+test('a shot a shield turns away ripples its sleeve', () => {
+  const { sim, cap } = withParts(), root = new THREE.Group();
+  const view = createCapitals(sim, root, { room: () => false, flame() {}, explosion() {} });
+  view.sync('high', 0, {});
+  const part = partsOf(cap, TURRET_ROLE)[0];
+  view.handle({ type: 'hit', shield: true, targetId: part.id, pos: part.flight.position.clone() });
+  const { uHit } = root.getObjectByName('sleeve').material.uniforms;
+  assert.equal(uHit.value.filter((h) => h.w >= 0).length, 1);
+});
+
+test('the forge stays lit through its finisher on a ship gone dark', () => {
+  const { sim, cap } = withParts(5, 'bastion');
+  const uniforms = lifeUniforms(cap.plan, cap.hull), life = createLife(cap, uniforms);
+  life.step(sim, 0, 'high', 0);
+  assert.equal(uniforms.uBurn.value, 0);
+  sim.finisher = { cap, kind: 'forge', over: null };
+  life.step(sim, 0, 'high', 0);
+  assert.equal(uniforms.uBurn.value, 1);
+});
+
+test('a torn ring leaves the sleeve whole', () => {
+  const { cap } = withParts();
+  const group = buildCapitalMesh(cap.plan, 'high'), shield = createShield(cap);
+  group.add(shield.mesh);
+  const before = [...shield.mesh.geometry.index.array];
+  stripRing(group, cap.plan, 1);
+  assert.deepEqual([...shield.mesh.geometry.index.array], before);
 });
