@@ -7,7 +7,7 @@ import { createDome } from '../src/sim/domes.js';
 import { facing } from '../src/sim/targeting.js';
 import { work } from '../src/sim/work.js';
 import { createSecondary } from '../src/sim/weapons.js';
-import { bombTarget } from '../src/sim/battle.js';
+import { partFor } from '../src/sim/fleetjobs.js';
 import { foeOf, huntable } from '../src/sim/wing.js';
 import { behindDoor, open, settle } from '../src/sim/capitalraid.js';
 import { closedWord, targetLine } from '../src/ui/hud.js';
@@ -150,7 +150,7 @@ test('a bomber goes for a part that faces it before one its hull hides', () => {
   const under = cap.parts.filter((p) => p.role === 'pdturret' && p.mount.up.y < -0.9);
   assert.ok(bays.length && under.length);
   const from = under[0].flight.position.clone().add(new Vector3(0, -100, 0));
-  const mark = bombTarget(cap, from, open);
+  const mark = partFor('bomb', cap, from, open);
   assert.ok(mark.mount.up.dot(from.clone().sub(mark.flight.position)) > 0, `${mark.role} faces it`);
 });
 

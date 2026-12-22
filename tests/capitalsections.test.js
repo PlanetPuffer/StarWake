@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BASTION, DEAD_CONE, MERIDIAN } from '../src/gen/capitalplan.js';
 import { ROLE_STATS, targetable } from '../src/sim/ai.js';
-import { bombTarget, defencesDown } from '../src/sim/battle.js';
+import { defencesDown } from '../src/sim/battle.js';
+import { partFor } from '../src/sim/fleetjobs.js';
 import { CAPITAL_SPEED } from '../src/sim/capital.js';
 import { SECTION_ROLL, SECTION_ROLL_RATE, crippled, dark, jobOf, open, paidParts, raidJob, settle, shielded, silenced, stepsOf } from '../src/sim/capitalraid.js';
 import { BOSS_CLEAR_SHARE, capitalPay } from '../src/sim/bosspay.js';
@@ -248,7 +249,7 @@ test('the goal line says the section and the one job, how much of it is done, wi
 
 test('bombers go for emitters, batteries and fire control first; a silenced gun counts as a defence down', () => {
   const { sim, cap } = withParts(5, 'bastion');
-  const first = bombTarget(cap, new Vector3(0, 0, 0), open);
+  const first = partFor('bomb', cap, new Vector3(0, 0, 0), open);
   assert.ok(['terracegun', 'firenode'].includes(first.role), first.role);
   const was = defencesDown(cap);
   const node = inSection(cap, 'firenode', 1)[0];

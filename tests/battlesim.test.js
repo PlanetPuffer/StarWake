@@ -180,8 +180,8 @@ test(`both capitals send their fleets out in groups, ${GROUP_EVERY} s apart (a d
   for (const cap of [ours, theirs]) {
     assert.ok(most[cap.id] <= FLEET_OUT && most[cap.id] >= FLEET_OUT - 3, `${cap.side}: ${most[cap.id]} out at most`);
     const left = [...seen[cap.id].values()].filter((e) => e.kind !== 'escort'), order = fleetGroups(cap.side);
-    const first = order.slice(0, 3);
-    assert.deepEqual(left.slice(0, 11).map((e) => e.role), first.flatMap((g) => g.ships.map((s) => s.role)), `${cap.side}: its first groups in order`);
+    const first = order.slice(0, 3), roles = first.flatMap((g) => g.ships.map((s) => s.role));
+    assert.deepEqual(left.slice(0, roles.length).map((e) => e.role), roles, `${cap.side}: its first groups in order`);
     let n = 0;
     const starts = first.map((g) => left[(n += g.count) - g.count].at);
     for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= GROUP_EVERY - 1, `${cap.side}: ${starts[i] - starts[i - 1]} s between groups`);

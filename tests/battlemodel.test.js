@@ -1,13 +1,12 @@
 // The fleet battle's balance in the sim (the fleet battles design, §4 and "Built: PR 3"): the unaided battle, the
 // Compact's Meridian against the Hegemony's Bastion, is even whichever side you fly for and lasts about seven minutes;
-// a player's best play wins it clearly but not instantly; your rank tilts it by no more than about a sixth. Whole
+// a player's best play wins it, by more than average play; your rank tilts it by no more than about a sixth. Whole
 // battles flown: the slowest tests of the suite, each battle a few seconds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
-import { breakPart } from './capitalkit.js';
-import { isDefence } from '../src/sim/battle.js';
+import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6]; // one battle's margin swings by up to a tenth of a bar: the mean over six holds
 /** The most a battle is flown (s): past it, it dragged. */
@@ -47,28 +46,19 @@ test('unaided it lasts about seven minutes: six to nine', () => {
   for (const { length } of [...plain, ...hegemony]) assert.ok(length > 6 * 60 && length < 9 * 60, `${(length / 60).toFixed(1)} min`);
 });
 
-/**
- * A player's best play, modelled: from the capitals' arrival, the rival's parts broken one after another as a starting
- * pulse gun (80 a second, half of it landing) does, with PLAY_MOVE seconds to fly to the next: its engines first (its
- * guns down to the floor), then its rings' emitters if it has them (its sections open), then its other defences.
- */
-const PLAY_DPS = 40;
-const PLAY_MOVE = 6;
-
-test("a player's best play wins clearly but not instantly", (t) => {
-  const sim = battleSector({ seed: SEEDS[0] });
-  let order = null, next = 0;
-  const result = battleTo(sim, (s, ours, theirs, t) => {
-    order ??= [(p) => p.role === 'engine', (p) => p.role === 'emitter', (p) => isDefence(p) && p.role !== 'emitter'].flatMap((f) => theirs.parts.filter(f));
-    while (order.length && !order[0].alive) order.shift(); // what the bombers broke meanwhile
-    if (!order.length || t < next) return;
-    const p = order.shift();
-    next = t + (p.dmg.hullMax + p.dmg.shieldMax) / PLAY_DPS + PLAY_MOVE;
-    breakPart(s, p);
+// That best play won by over 0.4 is retired (the fleet war design, "Decided by the owner"), and what replaces it, win
+// rates by pilot, is build 4's. Until then: best play still wins, does better than average play, and not at once. The
+// pilots really fly and shoot (see battlepilots.js; tests/tools/fleetwar.mjs flies as many battles as you ask).
+test("a player's best play wins, by more than average play does, but not instantly", (t) => {
+  const run = (hands) => ['compact', 'hegemony'].map((side) => flyBattle({ hands, side }));
+  const strong = run('strong'), average = run('average');
+  t.diagnostic(`strong: ${strong.map(said).join('; ')}`);
+  t.diagnostic(`average: ${average.map(said).join('; ')}`);
+  strong.forEach((r, i) => {
+    assert.ok(r.margin > 0, `won: ${said(r)}`);
+    assert.ok(r.margin > average[i].margin, `${said(r)}, average ${said(average[i])}`);
+    assert.ok(r.length > 3 * 60, `in ${(r.length / 60).toFixed(1)} min`);
   });
-  t.diagnostic(`best play: ${said(result)}`);
-  assert.ok(result.margin > 0.4, `won with your bar ${(result.margin * 100).toFixed(0)}% ahead`);
-  assert.ok(result.length > 3 * 60, `in ${(result.length / 60).toFixed(1)} min`);
 });
 
 // That the perks toughen your side's fleet is battlesim.test.js's; here only their bound. A Grand Marshal's tilt

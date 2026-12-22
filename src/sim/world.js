@@ -5672,7 +5672,7 @@ export function createSim({
       for (const { role } of g.ships) if (!looks.has(role)) looks.set(role, battleRng.int(0, 0xffffffff));
       return { ...g, ships: g.ships.map((s) => ({ ...s, look: looks.get(s.role) })) };
     });
-    battle = { ships: new Map(), over: null, scatter: [], turned: false, ours: null, theirs: null, war: null };
+    battle = { ships: new Map(), over: null, scatter: [], turned: false, reserves: false, ours: null, theirs: null, war: null };
     battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks) });
     battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null) });
     battle.war = createWar(battle.ours, battle.theirs);
@@ -6002,7 +6002,7 @@ export function createSim({
       }
       return {
         design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? c.core.left : null,
-        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers,
+        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
         aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + fleet.stowed.length + leaving(fleet),
       };
     };
@@ -6101,7 +6101,8 @@ export function createSim({
    * and there is room for all of it (see `most` and fieldMax), its bay the next standing in turn. The repaired ships
    * ready in that bay leave with it while there is room; with no group due they leave as one of their own. A bay
    * behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out once it has swung open all
-   * the way, and holds it open while the group goes.
+   * the way, and holds it open while the group goes. The first of either fleet's last twelve to leave emits `reservesOut { id }`
+   * (its capital's), once a battle.
    */
   function stepLaunches(fleet, dt) {
     const l = fleet.leaving;
@@ -6124,6 +6125,10 @@ export function createSim({
     const turn = standing.findIndex((b) => fleet.bays.indexOf(b) > (fleet.last ?? -1)), inTurn = [...standing.slice(Math.max(turn, 0)), ...standing.slice(0, Math.max(turn, 0))];
     const bay = at >= 0 ? inTurn[0] : inTurn.find((b) => ready(b).length > 0);
     if (!bay) return;
+    if (at >= 0 && fleet.hangar[at].last && !battle.reserves) {
+      battle.reserves = true;
+      emit({ type: 'reservesOut', id: fleet.cap.id });
+    }
     const group = at >= 0 ? fleet.hangar.splice(at, 1)[0].ships : [], back = ready(bay).slice(0, room - group.length);
     fleet.stowed = fleet.stowed.filter((s) => !back.includes(s));
     fleet.last = fleet.bays.indexOf(bay);

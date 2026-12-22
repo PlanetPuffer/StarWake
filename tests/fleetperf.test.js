@@ -8,13 +8,14 @@
 // The bounds are set against the baseline as capital ships PR 4 times it (a beam boss only while its beam is up: see
 // benchkit.js timeSteps), measured when this file still ran alongside the suite's other files (the performance pass):
 // the exchanges at most 0.30 of it, the capitals adding at most 0.10 (three runs), the battle's best of three tries
-// then 0.82 to 1.27 (four runs; single tries up to 1.70).
+// then 0.82 to 1.27 (four runs; single tries up to 1.70); with the fleet war's 36 ships, 1.45 to 1.6 (the least of a few
+// rounds; one round on a loaded machine reads up to 3.4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, fleetBattle } from './benchkit.js';
+import { BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, fleetBattle, outOf } from './benchkit.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
-import { SIDE_CAP } from '../src/sim/battle.js';
+import { FLEET_OUT_MOST } from '../src/sim/fleetjobs.js';
 import { work } from '../src/sim/work.js';
 
 const EXCHANGE_SHARE = 0.6; // twice the most measured loaded; the owner's budget (within 15% over the baseline) is far looser
@@ -32,25 +33,24 @@ test(`a Meridian and a Bastion trading broadsides, and either breaking up, step 
 });
 
 // A battle's shots against their foes and its hulls' solids, counted (see the fleet battles design, Built: the
-// performance pass), over the 10 s after 40 s of battles SEEDS. One battle's count follows where its fight goes (its
-// hulls' ranged 140 to 580 across these seeds), so they are pooled. Without the broad phase a step of these
-// battles tests 1,398 spheres for its shots (every foe, about a hundred, for each of its bolts and missiles) and 541 in
-// its two hulls (every solid of one, 47 or 65, wherever a path or a point comes near it); with the foes in chunks and
-// the solids in clusters it tests 624 and 298 (fleet battles PR 4, the opening flown; 638 and 321 before it). Each
-// sphere costs about 10 ns (a shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench
-// machine, against the prism's 190 µs step: so the bounds below hold the two under 3.7% and 2.7% of it, where they
-// would be 7.4% and 3.7%, and either broad phase undone fails them.
+// performance pass), over 10 s of battles SEEDS once both fleets are out to their cap (see benchkit.js fleetBattle). One
+// battle's count follows where its fight goes (its hulls' ranged 563 to 3,617 across these seeds), so they are pooled.
+// Measured again for the fleet war's 36 ships (its build 2; for twelve they were 624 and 298, the bounds 700 and 400): it
+// tests 1,508 spheres for its shots and 1,561 in its two hulls a step. With the foes not in chunks it tests 4,835, with
+// the solids not in clusters 2,682, so either broad phase undone fails the bounds. Each sphere costs about 10 ns (a
+// shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench machine, against the prism's
+// 190 µs step: the two are held under 9% and 14% of it.
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-const SHOT_SPHERES_MOST = 700;
-const HULL_SPHERES_MOST = 400;
+const SHOT_SPHERES_MOST = 1700;
+const HULL_SPHERES_MOST = 2000;
 
-test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tests its shots against no more than ${SHOT_SPHERES_MOST} spheres, and its hulls against no more than ${HULL_SPHERES_MOST}`, () => {
+test(`a full fleet battle step, both fleets out to their cap of ${FLEET_OUT_MOST}, tests its shots against no more than ${SHOT_SPHERES_MOST} spheres, and its hulls against no more than ${HULL_SPHERES_MOST}`, () => {
   const steps = 10 / DT;
   let ships = 0, solids = 0;
   for (const seed of SEEDS) {
     const battle = fleetBattle({ seed });
-    const out = (side) => battle.enemies.filter((e) => e.alive && e.carrier !== undefined && e.side === side).length;
-    assert.ok(out('compact') >= SIDE_CAP - 2 && out('hegemony') >= SIDE_CAP - 2, `seed ${seed}, both fleets out: ${out('compact')} and ${out('hegemony')}`);
+    const out = battle.capitals.map((c) => outOf(battle, c));
+    assert.ok(out.every((n) => n >= FLEET_OUT_MOST - 2), `seed ${seed}, both fleets out: ${out.join(' and ')}`);
     for (const k of Object.keys(work)) work[k] = 0;
     for (let i = 0; i < steps; i++) {
       battle.step(DT, pilot(battle));
@@ -70,7 +70,7 @@ test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tes
 // serial pass of their own, so no load skews it (see docs/backlog.md for tightening it).
 const BATTLE_MARGIN = 1;
 
-test(`a full fleet battle, both fleets out to their cap of ${SIDE_CAP}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
+test(`a full fleet battle, both fleets out to their cap of ${FLEET_OUT_MOST}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
   const { ms: [b, t] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => fleetBattle()]);
   assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
 });
