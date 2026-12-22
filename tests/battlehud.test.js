@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOMBER_MARKS, BROADSIDE_COUNT, battleBars, bombersOnRun, closedWord, gateText, broadsideCounter, nextGoal, nextJob, nextLabel, phaseLabel,
-  raidSteps, halfHullDue,
+  JOB_MARKS, BROADSIDE_COUNT, battleBars, closedWord, gateText, jobMarks, broadsideCounter, nextGoal, nextJob, nextLabel, phaseLabel,
+  raidSteps,
 } from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { DT, arena, controls } from './simkit.js';
@@ -13,7 +13,7 @@ import { closedBy } from '../src/sim/targeting.js';
 import { nextPart } from '../src/sim/battlenext.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 import { cardSaid, newsSaid } from './messagekit.js';
-import { createBoard, launchWarning, messageFor, halfHullMessage } from '../src/ui/messages.js';
+import { createBoard, launchWarning, messageFor } from '../src/ui/messages.js';
 
 test('both hull bars through the battle, yours and the rival\'s, each with its name and state; none without a battle', () => {
   assert.equal(battleBars(arena()), null);
@@ -50,23 +50,27 @@ test('the phase line says the battle and how it is won', () => {
   assert.equal(phaseLabel(sim), 'BREAK ITS DEFENCES');
 });
 
-test(`the bombers on their runs are marked, both sides', nearest first, at most ${BOMBER_MARKS}`, () => {
-  const sim = battleSector();
-  const sides = new Set();
+test(`a battle's ships are marked by their jobs, both sides', nearest first, at most ${JOB_MARKS}; only the rival's breakers and raiders have an arrow`, () => {
+  const sim = battleSector(), KIND = { BOMBER: 'bomb', BREAKER: 'break', RAIDER: 'raid' };
+  const sides = new Set(), words = new Set();
   let most = 0;
-  fly(sim, 90, () => {
-    const marked = bombersOnRun(sim);
+  fly(sim, 200, () => {
+    const marked = jobMarks(sim);
     most = Math.max(most, marked.length);
-    for (const { ship, ours } of marked) {
-      assert.ok(ship.bomber && ship.ai.quarry.mount.host === ship.bomber, 'on its run');
+    for (const { ship, ours, word, arrow } of marked) {
+      if (KIND[word]) assert.ok(ship.task.kind === KIND[word] && ship.ai.quarry.mount.host === ship.bomber, 'on its run');
+      else assert.equal(word, ship.role.toUpperCase());
       assert.equal(ours, ship.side === sim.ship.side);
+      assert.equal(arrow, !ours && (word === 'BREAKER' || word === 'RAIDER'), word);
       sides.add(ours);
+      words.add(word);
     }
     const d = marked.map((m) => m.ship.flight.position.distanceTo(sim.player.flight.position));
     assert.deepEqual(d, [...d].sort((a, b) => a - b));
   });
-  assert.ok(most > 0 && most <= BOMBER_MARKS);
+  assert.equal(most, JOB_MARKS);
   assert.deepEqual([...sides].sort(), [false, true], "yours and the rival's");
+  for (const word of ['BOMBER', 'BREAKER', 'TETHER', 'AEGIS']) assert.ok(words.has(word), word);
 });
 
 test('the end is said plainly: won as the sector clears, with the pay and whether you finished it; lost as your capital goes, with no clear', () => {
@@ -130,7 +134,6 @@ function readWhole(sim, { read = true, breaks = 0 } = {}) {
       const status = sim.battleStatus(), bars = battleBars(sim, status);
       phaseLabel(sim, status, null, next);
       if (next) nextJob(next);
-      if (!sim.battleOver && halfHullDue(bars)) board.show(halfHullMessage(bars.ours.hull <= bars.theirs.hull));
       board.step(DT);
       if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
       for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines.push(l); }
@@ -219,7 +222,7 @@ test('the centre says three things in a whole battle, each once, and then only h
   for (const [side, rival, breaks] of [['compact', 'hegemony', 0], ['hegemony', 'compact', 0], ['compact', 'hegemony', 6], ['hegemony', 'compact', 6]]) {
     const sim = battleSector({ side, rival });
     const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
-    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'THEIR HULL AT HALF', 'CORE EXPOSED'];
+    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
     assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
@@ -234,17 +237,24 @@ test('reading the fight changes nothing: the same seed, the same battle, step fo
   assert.deepEqual(looked, plain);
 });
 
-test('a hull at half says whose, in the head alone, and is still said, as news, to a pilot the centre is busy with', () => {
-  for (const [mine, head] of [[true, 'OUR HULL AT HALF'], [false, 'THEIR HULL AT HALF']]) {
-    const { centre } = halfHullMessage(mine);
-    assert.equal(centre.head, head);
-    assert.equal(centre.under, undefined);
-    const board = createBoard();
-    board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
-    board.show(halfHullMessage(mine));
-    for (let t = 0; t < 4.5; t += 0.1) board.step(0.1); // past the longest a card waits, a frame at a time
-    assert.ok(board.news.some((l) => l.text === head), 'not lost');
+test('the reserves going out are said once, as the first of the last twelve leave and not before, and not lost to a pilot the centre is busy with', () => {
+  const sim = launched(battleSector()), { theirs } = capitalsOf(sim), said = () => sim.drainEvents().filter((ev) => ev.type === 'reservesOut');
+  assert.equal(said().length, 0);
+  theirs.hullBar.hp = theirs.hullBar.max * 0.5;
+  const told = [], before = sim.time;
+  while (told.length === 0 && sim.time < before + 60) {
+    sim.step(DT, controls(sim));
+    told.push(...said());
   }
+  assert.equal(told.length, 1);
+  for (let i = 0; i < 40 / DT; i++) sim.step(DT, controls(sim));
+  assert.equal(said().length, 0, 'once');
+  const { centre } = messageFor(told[0], sim), board = createBoard();
+  assert.equal(centre.head, 'RESERVES OUT');
+  board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
+  board.show({ centre });
+  for (let t = 0; t < 4.5; t += 0.1) board.step(0.1); // past the longest a card waits, a frame at a time
+  assert.ok(board.news.some((l) => l.text === 'RESERVES OUT'), 'not lost');
 });
 
 test('the warp hole after a lost battle is read aloud', () => {

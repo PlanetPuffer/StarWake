@@ -84,6 +84,10 @@ export const SCENES = {
     sw.advance(0.1);
   }`),
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
+  fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
+    for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
+    sw.advance(60);
+    ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
   capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,

@@ -430,15 +430,6 @@ function coreCard(ev, sim) {
 }
 
 /**
- * The battle's turning point, a hull bar past half (see the fleet war design §3): the HUD says whose, once a battle.
- * Build 3's commander holds a reserve back, and this card becomes its going out.
- */
-export const halfHullMessage = (mine) => {
-  const head = `${mine ? 'OUR' : 'THEIR'} HULL AT HALF`;
-  return { centre: turning(head, { once: 'half', lost: news(mine ? 'bad' : 'good', head, { ends: true }) }) };
-};
-
-/**
  * Where event `ev` says its words in `sim`: `{ centre?, news?, kit?, reticle?, boss?, voice? }`, or null when it has none
  * (the screen says it some other way).
  */
@@ -489,6 +480,7 @@ export function messageFor(ev, sim) {
       return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
     }
     case 'coreExposed': return coreCard(ev, sim);
+    case 'reservesOut': return { centre: turning('RESERVES OUT', { once: 'reserves', lost: news('plain', 'RESERVES OUT', { ends: true }) }) }; // both fleets' last twelve (see fleetjobs.js)
     case 'battleOpen': return { centre: chapter('THE FLEETS CLOSE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };

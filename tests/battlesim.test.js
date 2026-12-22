@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BOMBER_ROLES, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, SIDE_CAP, TIER_HULL, gunScale, isDefence } from '../src/sim/battle.js';
+import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
+import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME, fleetGroups } from '../src/sim/fleetjobs.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
@@ -166,18 +167,168 @@ test('an escort of larger ships jumps in beside each capital, of its side', () =
   for (const e of fleetOf(sim, theirs)) assert.equal(e.friendly, false);
 });
 
-test(`both capitals launch their fleets from their bays, never more than ${SIDE_CAP} of a side out at once`, () => {
-  const sim = opened();
-  const { ours, theirs } = capitalsOf(sim);
-  let most = { [ours.id]: 0, [theirs.id]: 0 };
-  fly(sim, 40, () => {
-    for (const cap of [ours, theirs]) most[cap.id] = Math.max(most[cap.id], fleetOf(sim, cap).length);
+test(`both capitals send their fleets out in groups, ${GROUP_EVERY} s apart (a door's swing aside) from one bay each, never more than ${FLEET_OUT} of a side out before the turning point`, () => {
+  const sim = opened(), { ours, theirs } = capitalsOf(sim);
+  const seen = { [ours.id]: new Map(), [theirs.id]: new Map() }, most = { [ours.id]: 0, [theirs.id]: 0 };
+  fly(sim, 100, () => {
+    for (const cap of [ours, theirs]) {
+      const out = fleetOf(sim, cap);
+      most[cap.id] = Math.max(most[cap.id], out.length);
+      for (const e of out) if (!seen[cap.id].has(e.id)) seen[cap.id].set(e.id, { at: sim.time, role: e.role, kind: e.task.kind });
+    }
   });
   for (const cap of [ours, theirs]) {
-    assert.ok(most[cap.id] >= SIDE_CAP - 2, `${cap.side}: ${most[cap.id]} out at most`);
-    assert.ok(most[cap.id] <= SIDE_CAP, `${cap.side}: ${most[cap.id]} out`);
+    assert.ok(most[cap.id] <= FLEET_OUT && most[cap.id] >= FLEET_OUT - 3, `${cap.side}: ${most[cap.id]} out at most`);
+    const left = [...seen[cap.id].values()].filter((e) => e.kind !== 'escort'), order = fleetGroups(cap.side);
+    const first = order.slice(0, 3), roles = first.flatMap((g) => g.ships.map((s) => s.role));
+    assert.deepEqual(left.slice(0, roles.length).map((e) => e.role), roles, `${cap.side}: its first groups in order`);
+    let n = 0;
+    const starts = first.map((g) => left[(n += g.count) - g.count].at);
+    for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= GROUP_EVERY - 1, `${cap.side}: ${starts[i] - starts[i - 1]} s between groups`);
   }
-  assert.ok(fleetOf(sim, ours).some((e) => BOMBER_ROLES.includes(e.role) && e.bomber), 'your bombers fly');
+  assert.ok(fleetOf(sim, ours).some((e) => e.bomber === theirs), 'your bombers fly');
+});
+
+test('a bay broken while its group is leaving takes the ones still in it, and the next group leaves from another', () => {
+  const sim = opened({ side: 'hegemony', rival: 'compact' }), { theirs } = capitalsOf(sim), bays = new Set(theirs.parts.filter((p) => p.role === 'bay').map((p) => p.id));
+  const total = () => { const { out, aboard } = sim.battleStatus().theirs; return out + aboard; };
+  for (const p of theirs.parts.filter((x) => x.role === 'emitter')) breakPart(sim, p); // its rings' shields first
+  let bay = null, first = false;
+  fly(sim, 40, (ev) => {
+    if (ev.type === 'scramble' && bays.has(ev.id)) bay = theirs.parts.find((p) => p.id === ev.id);
+    else if (bay && ev.type === 'spawn') first = true;
+    return first;
+  });
+  const before = total();
+  const ev = breakPart(sim, bay), lost = ev.filter((e) => e.type === 'fightersLost');
+  assert.equal(bay.alive, false);
+  assert.equal(lost.length, 1);
+  assert.ok(lost[0].count >= 1, 'the ships still in it');
+  assert.equal(total(), before - lost[0].count);
+  let next = null;
+  fly(sim, GROUP_EVERY * 2, (e) => { if (e.type === 'scramble' && bays.has(e.id)) next = e.id; return next !== null; });
+  assert.ok(next !== null && next !== bay.id, 'the next, from another bay');
+});
+
+test('a swarm with nobody near the middle flies to its post there and leaves you alone', () => {
+  const sim = opened({ side: 'hegemony', rival: 'compact' }), { ours, theirs } = capitalsOf(sim);
+  const swarm = () => fleetOf(sim, theirs).filter((e) => e.task.kind === 'swarm'), gap = (e) => e.flight.position.distanceTo(e.post.position);
+  const clear = () => { // none of yours out, and you behind your own capital
+    for (const e of fleetOf(sim, ours)) e.alive = false;
+    sim.player.flight.position.copy(ours.flight.position).addScaledVector(ours.flight.position.clone().sub(theirs.flight.position).normalize(), 300);
+    sim.player.flight.velocity.set(0, 0, 0);
+  };
+  for (let i = 0; i < 1 / DT; i++) { clear(); fly(sim, DT); }
+  const out = swarm(), was = out.map(gap);
+  assert.equal(out.length, 4);
+  for (let i = 0; i < 4 / DT; i++) {
+    clear();
+    fly(sim, DT);
+    for (const e of out) assert.equal(e.ai.quarry, null);
+  }
+  out.forEach((e, i) => assert.ok(gap(e) < was[i] - 100, `${gap(e).toFixed(0)} off its post, from ${was[i].toFixed(0)}`));
+});
+
+test("over four minutes: an Aegis keeps its bombing run's frigate under its ward for a good part of the time, and repaired ships go out again on their own jobs", (t) => {
+  let steps = 0, warded = 0;
+  const again = new Set();
+  for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+    const sim = opened({ side, rival, seed: 4 });
+    for (let i = 0; i < 240 / DT; i++) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      for (const e of sim.enemies) {
+        if (e.berth?.repair === 0 && e.alive && !again.has(e.id)) {
+          again.add(e.id);
+          assert.equal(e.task.kind, e.berth.kind);
+          assert.equal(e.dmg.hull, e.dmg.hullMax, 'whole');
+        }
+        if (e.role !== 'aegis' || !e.alive || !e.task?.charge?.alive) continue;
+        steps++;
+        if (e.task.charge.wardedBy === e.id) warded++;
+      }
+    }
+  }
+  t.diagnostic(`${((100 * warded) / steps).toFixed(0)}% of its time with a charge`);
+  assert.ok(again.size > 0, 'none went out again');
+  assert.ok(steps > 60 / DT && warded / steps > 0.2, `${((100 * warded) / steps).toFixed(0)}% of ${(steps * DT).toFixed(0)} s`);
+});
+
+test('a hull bar down to half is the turning point: the last groups leave, an elite at the head of each, and more may be out', () => {
+  const sim = opened(), { ours, theirs } = capitalsOf(sim);
+  fly(sim, 20);
+  assert.ok(sim.enemies.every((e) => !(e.carrier && e.elite)), 'no elite before it');
+  theirs.hullBar.hp = theirs.hullBar.max * 0.5;
+  let most = 0;
+  const elites = { [ours.id]: new Set(), [theirs.id]: new Set() };
+  fly(sim, 70, () => {
+    for (const cap of [ours, theirs]) for (const e of fleetOf(sim, cap)) if (e.elite) elites[cap.id].add(e.id);
+    most = Math.max(most, fleetOf(sim, ours).length);
+  });
+  assert.ok(elites[ours.id].size >= 2 && elites[theirs.id].size >= 2, 'both sides spend theirs');
+  assert.ok(most > FLEET_OUT && most <= FLEET_OUT_MOST, `${most} out`);
+});
+
+/** One shot of `source`'s (a fleet ship, or null for yours) of `damage` that meets `ship` this step; what it took of its hull and shield. */
+function struck(sim, ship, source, damage) {
+  const up = ship.mount?.up ?? new Vector3(0, 1, 0), pos = ship.flight.position.clone().addScaledVector(up, ship.radius + 4);
+  const was = ship.dmg.hull + ship.dmg.shield;
+  sim.projectiles.spawn({ pos, vel: up.clone().multiplyScalar(-400).add(ship.flight.velocity), damage, owner: source ? 'enemy' : 'player', life: 1, radius: 0.6, source: source?.id ?? sim.player.id, side: source?.side ?? sim.ship.side });
+  sim.step(DT, controls(sim));
+  sim.drainEvents();
+  return was - ship.dmg.hull - ship.dmg.shield;
+}
+
+/** A battle with nobody's fleet about but what a test puts there: both capitals' guns hold their fire. */
+function quiet() {
+  const sim = opened();
+  for (const e of sim.enemies) if (e.carrier || (e.mount && e.role !== 'bay')) e.stun = Infinity;
+  return sim;
+}
+
+test("a fleet ship's fire does FLEET_FIRE times as much to a ship of the other fleet, and what it did to anyone else", () => {
+  const sim = quiet(), { ours, theirs } = capitalsOf(sim);
+  const mine = fleetOf(sim, ours).find((e) => e.role === 'frigate'), foe = fleetOf(sim, theirs).find((e) => e.role === 'frigate');
+  const other = sim.spawnEnemy('frigate', foe.flight.position.clone().add(new Vector3(0, 200, 0)), undefined, foe.look, { side: theirs.side });
+  other.stun = Infinity;
+  const plain = struck(sim, other, mine, 2), fleet = struck(sim, foe, mine, 2);
+  assert.ok(plain > 0);
+  assert.ok(Math.abs(fleet - FLEET_FIRE * plain) < 0.05, `${fleet} against ${plain}`);
+});
+
+test("a battle capital's parts take YOUR_FIRE of your damage", () => {
+  const took = (battle) => {
+    const sim = quiet(), { theirs } = capitalsOf(sim), gun = theirs.parts.find((p) => p.role === 'emitter' || (p.role === 'pdturret' && !behindDoor(p)));
+    theirs.battle = battle; // off: a part as a raid's
+    return struck(sim, gun, null, 8);
+  };
+  const [half, all] = [took(true), took(false)];
+  assert.ok(all > 0);
+  assert.ok(Math.abs(half - YOUR_FIRE * all) < 0.05, `${half} against ${all}`);
+});
+
+test("a bomber you shoot from close by turns on you, then goes back to its part; its capital's foe's guns turn nobody", () => {
+  const sim = quiet(), { ours, theirs } = capitalsOf(sim);
+  let bomber = null;
+  fly(sim, 30, () => (bomber = fleetOf(sim, theirs).find((e) => e.bomber && !e.arrival)) !== undefined);
+  fly(sim, DT);
+  for (const p of ours.parts) p.stun = Infinity;
+  const goal = bomber.ai.quarry;
+  assert.equal(goal.mount.host, ours);
+  struck(sim, bomber, ours.parts.find((p) => p.role === 'pdturret'), 0.5);
+  sim.step(DT, controls(sim));
+  assert.equal(bomber.ai.quarry, goal, 'a turret turns nobody');
+  const beside = () => sim.player.flight.position.copy(bomber.flight.position).add(new Vector3(0, 120, 0));
+  beside();
+  struck(sim, bomber, null, 0.5);
+  sim.step(DT, controls(sim));
+  assert.equal(bomber.ai.quarry, sim.player);
+  fly(sim, TURN_TIME, () => { beside(); return false; });
+  assert.equal(bomber.ai.quarry.mount?.host, ours, 'back on its run');
+  beside();
+  struck(sim, bomber, null, 0.5);
+  sim.step(DT, controls(sim));
+  assert.equal(bomber.ai.quarry.mount?.host, ours, `deaf for ${DEAF_TIME} s`);
 });
 
 /** One overwhelming shot of `source`'s (a ship) at part `part`, from just off it along its mount's normal. */
@@ -195,7 +346,7 @@ test("a capital's parts in a battle are broken by bombers and by you, by nothing
   for (const e of theirs.parts.filter((p) => p.role === 'emitter')) breakPart(sim, e); // your own fire breaks them
   assert.ok(theirs.parts.filter((p) => p.role === 'emitter').every((p) => !p.alive), 'you break its parts');
   const shoot = (source) => bombed(sim, turret, source);
-  const fighter = fleetOf(sim, ours).find((e) => !BOMBER_ROLES.includes(e.role)) ?? sim.spawnEnemy('dart', new Vector3(0, 0, 400), undefined, undefined, { side: 'compact' });
+  const fighter = fleetOf(sim, ours).find((e) => !e.bomber) ?? sim.spawnEnemy('dart', new Vector3(0, 0, 400), undefined, undefined, { side: 'compact' });
   shoot(fighter);
   assert.equal(turret.alive, true, "an ordinary fighter's fire does nothing");
   shoot(ours.parts.find((p) => p.role === 'pdturret'));
@@ -249,11 +400,11 @@ test("a Grand Marshal's fleet flies tougher: a tier up, its bombers' hulls, an e
     fly(sim, 0.5);
     const { ours, theirs } = capitalsOf(sim);
     const escort = { ours: fleetOf(sim, ours), theirs: fleetOf(sim, theirs) };
-    fly(sim, 60, () => fleetOf(sim, ours).some((e) => !e.escort && e.role === 'frigate'));
-    return { escort, launched: fleetOf(sim, ours).filter((e) => !e.escort) };
+    fly(sim, 60, () => fleetOf(sim, ours).some((e) => e.task.kind !== 'escort' && e.role === 'frigate'));
+    return { escort, launched: fleetOf(sim, ours).filter((e) => e.task.kind !== 'escort') };
   };
   const plain = at(0), marshal = at(10), gm = rankPerks(10);
-  const hull = (ships, role, lead) => ships.find((e) => e.role === role && (lead === undefined || e.lead === lead)).dmg.hullMax;
+  const hull = (ships, role, lead) => ships.find((e) => e.role === role && (lead === undefined || e.berth.lead === lead)).dmg.hullMax;
   const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
   near(hull(marshal.escort.ours, 'gunboat'), hull(plain.escort.ours, 'gunboat') * TIER_HULL.regular, 'the escort a tier up');
   near(hull(marshal.escort.ours, 'frigate'), hull(plain.escort.ours, 'frigate') * TIER_HULL.regular, 'the escort, no bomber hull');

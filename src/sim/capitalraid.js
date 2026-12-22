@@ -33,6 +33,8 @@ export const CAPITAL_RAIDS_MOST = 2;
 export const TURRET = 'pdturret', BATTERY = 'terracegun', BAY = 'bay', ENGINE = 'engine', EMITTER = 'emitter';
 /** …its sections' fire-control nodes, and the Bastion's coolant lines. */
 export const NODE = 'firenode', COOLANT = 'coolant';
+/** The parts that neither think, fly nor fire: what a gun does each step they need not (see the world's step). */
+export const IDLE_PARTS = Object.freeze(new Set([BAY, ENGINE, EMITTER, NODE, COOLANT]));
 /** Its guns. */
 export const TURRETS = Object.freeze(new Set([TURRET, BATTERY]));
 /**
@@ -94,9 +96,7 @@ export const FOLLOW_BEHIND = 220;
 export const FOLLOW_CLEAR = 10;
 /** The guard's minelayer runs across a bay this far out of its mouth. */
 export const HAUNT_OUT = 50;
-/** A battle's bays each launch their next group this often while the field has room for it… */
-export const LAUNCH_EVERY = 5;
-/** …each ship of a group this long after the one before, out of the same mouth (as a carrier boss's bays fling them). */
+/** A battle's group leaves its bay a ship at a time, this long apart, out of the same mouth (as a carrier boss's bays fling them). */
 export const LAUNCH_RIPPLE = 0.45;
 /** A fighter of its whose hull falls to this share breaks off for a bay… */
 export const RETREAT_AT = 0.4;

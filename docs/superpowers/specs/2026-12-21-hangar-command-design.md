@@ -25,9 +25,10 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
   and what the run has earned, as the warp shop does. It launches you at 30 s (a minute since).
 - **Some ships already come home by themselves.** In a squadron sector a wingman your capital launched, at 40% hull,
   flies to its nearest bay, is off the field 9 s and comes back whole (`world.js` `dockAlly`, `stowAlly`, `stepHome`).
-  That capital cannot be hurt. In a battle both fleets do the same and bays can be destroyed (`stepBay`, `bayLost`), but
+  That capital cannot be hurt. In a battle both fleets do the same and bays can be destroyed (`stepLaunches`, `bayLost`), but
   your own mates never dock there. You are told nothing of it.
-- **The capital really holds ships.** In a battle each side has 30 and flies 6 (`SIDE_CAP`). In three battles with
+- **The capital really holds ships.** In a battle each side had 30 and flew 6 when this was written (60 and
+  14, then 18, since the fleet war's build 2). In three battles with
   nobody helping, **23 of your 30 never left the bay**: the limit is the field, not the hangar.
 - **How often you see a bay.** Your capital is in 8 to 12% of sectors from sector 3, a battle in about 6%. A pilot who
   picks routes at random has seen one bay or more in 42% of runs by sector 7 and 69% by 10.
