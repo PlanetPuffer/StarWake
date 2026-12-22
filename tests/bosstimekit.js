@@ -8,6 +8,7 @@ const HOLD = 380;
 const STAND = 0.8;    // …this share of its gun's range…
 const NEAR = 80;      // …and the gap at which it breaks away, round to a new side…
 const CLEAR = 260;    // …until it is this far off again, or for…
+const SLOW_TURN = 0.5; // a boss that turns slower than this (radians a second) never brings a turned-away guard round itself
 const FACING = 0.1;   // a guard is turned away with the line to it further off the guard's outward way than this (the cosine): it is flown round to…
 const FACED = 0.6;    // …until it is this near it
 const ROUND = 140;    // …flying round the hull this far off it
@@ -117,8 +118,8 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /** The hull and shield left on `boss` and its parts. */
   const standing = (boss) => boss.parts.reduce((n, p) => n + (p.alive ? p.dmg.hull + p.dmg.shield : 0), boss.dmg.hull + boss.dmg.shield);
 
-  /** Whether to fly round the hull to where `part` faces it: one slower than the pilot's cruise, turned away (a leviathan brings its own round). */
-  const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.maxSpeed < flight.FLIGHT_DEFAULTS.maxSpeed
+  /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
+  const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
     && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING);
 
   /** The way to a spot ROUND out from `part` along its outward way, kept off the hull by `gap` (into `out`). */

@@ -9,7 +9,7 @@ import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
 import { CONVOY_FROM } from '../gen/convoys.js';
-import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
+import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, SIDE_FLARES, WARD_FACTOR } from './ai.js';
 import { BOSS_PHASES } from './boss.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
@@ -224,8 +224,8 @@ const ENTRIES = {
     tip: 'Explosives make short work of it.',
   },
   carrier: {
-    name: 'Carrier', description: 'A command ship that circles you while its parts fight: turrets on its hull, and two hangar bays launching fighters.',
-    tip: 'Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull.',
+    name: 'Carrier', description: 'A command ship that parades past you on long straight runs, surging along each and slowing to swing wide onto the next. Its turrets fire, its two hangar bays launch fighters on the straight, and flak guns on its hull burst shells where you are heading, each in a ring drawn before it lands. Come near its flanks and it throws flares at you, which meet your missiles too. With both bays down it makes a last stand: it opens the range and scrambles its reserve from hatches in its belly, an elite among them.',
+    tip: `Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull. When a red ring appears ahead, turn off it at once: fly on, or sit still, and the shell bursts on you. Its flares burn ${SIDE_FLARES.life} seconds and only chase you within ${SIDE_FLARES.leash} of its hull: stay outside, shoot them down or boost clear.`,
   },
   dreadnought: {
     name: 'Dreadnought', description: 'A command ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',

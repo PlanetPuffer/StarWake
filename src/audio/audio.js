@@ -25,7 +25,7 @@ const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
-  'flak', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
+  'flak', 'shellWarn', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
   'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
@@ -449,6 +449,14 @@ function buildSound(ctx, every) {
       const t = ctx.currentTime;
       tone('square', 320, 110, t, 0.09, 0.08);
       burst(t, 0.08, 0.1, 'lowpass', 2400, 700);
+    },
+    /** A shell coming in for its marked ring: a whistle falling till it bursts. */
+    shellWarn(gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      tone('sine', 1700, 480, t, 0.75, 0.07 * gain);
+      tone('triangle', 1712, 486, t, 0.75, 0.03 * gain);
+      burst(t, 0.75, 0.05 * gain, 'bandpass', 2600, 800); // the air it tears
     },
     mineDrop() {
       const t = ctx.currentTime;

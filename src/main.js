@@ -303,6 +303,10 @@ function route(ev) {
       audio.bossAlarm();
       break;
     case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.phase]}`, 2.5); break;
+    case 'lastStand':
+      hud.message(`${BOSS_NAMES[ev.role]} · LAST STAND · RESERVE SCRAMBLING`, 3);
+      audio.bossAlarm();
+      break;
     case 'bossSeal': audio.bossSeal(Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // its hull takes nothing for a while: the bar says SEALED and for how long
     case 'beamCharge':
       hud.message(BEAM_NOTES[ev.role], 1.8);
@@ -446,6 +450,7 @@ function route(ev) {
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
     case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
     case 'spores': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
     case 'barrierStop': audio.hit(true, 0.6); break;

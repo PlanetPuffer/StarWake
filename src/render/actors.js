@@ -465,11 +465,16 @@ export function createActors(sim, root) {
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'flakFire': case 'mortarFire': case 'podFire': effects.sparks(ev.pos, false); break;
+      case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
-      case 'burst': if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius); else ordnance.burst(ev.pos, ev.radius); break;
+      case 'burst':
+        if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
+        else if (ev.kind === 'flak' && ships.get(ev.by)?.ship.role === 'carrier') ordnance.markedBurst(ev.pos, ev.radius);
+        else ordnance.burst(ev.pos, ev.radius);
+        break;
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's lob or stream leaving

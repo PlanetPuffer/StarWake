@@ -20,12 +20,13 @@ const still = (sim) => {
   sim.player.flight.velocity.set(0, 0, 0);
   return controls(sim, { throttle: -1 });
 };
-/** Round the boss at cruise, 400 off. */
-const circling = (sim, boss) => {
+/** Round the boss at cruise, 400 off, one way or the other. */
+const circle = (way) => (sim, boss) => {
   const out = sim.player.flight.position.clone().sub(boss.flight.position), d = out.length();
   out.divideScalar(d);
-  return controls(sim, { aimDir: new Vector3(0.3, 1, 0.2).normalize().cross(out).normalize().addScaledVector(out, (400 - d) / 100).normalize(), throttle: 1 });
+  return controls(sim, { aimDir: new Vector3(0.3, 1, 0.2).multiplyScalar(way).normalize().cross(out).normalize().addScaledVector(out, (400 - d) / 100).normalize(), throttle: 1 });
 };
+const circling = circle(1);
 
 /** `seconds` of a `role` boss unhurt about `pilot`, in open space or, with `sector`, among a real one's bodies, arriving where it would: what it did. */
 function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt', bare: {} } }) {
@@ -71,11 +72,23 @@ for (const role of COURSED) {
   });
 
   test(`the ${role} goes at least 200° round a still pilot a minute, side-on to one at least half of phase 1`, (t) => {
-    for (const [name, pilot] of [['still', still], ['circling', circling]]) for (const seed of SEEDS) {
+    for (const [name, pilot] of [['still', still], ['circling', circling], ['circling back', circle(-1)]]) for (const seed of SEEDS) {
       const r = fly(role, pilot, { seed });
       t.diagnostic(`${name}, seed ${seed}: ${r.round.toFixed(0)}° a minute, side-on ${(100 * r.sideOn).toFixed(0)}%, never nearer than ${r.near.toFixed(0)}`);
       if (name === 'still') assert.ok(r.round >= 200, `seed ${seed}: ${r.round.toFixed(0)}° a minute`);
       assert.ok(r.sideOn >= 0.5, `${name}, seed ${seed}: side-on ${(100 * r.sideOn).toFixed(0)}% of the time`);
+    }
+  });
+
+  test(`the ${role} parades level: its nose within 25° of the horizon nine tenths of the time, however it arrived`, () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const nose = new Vector3();
+      let steep = 0, n = 0;
+      fly(role, (sim, boss) => {
+        if (sim.time > 10) { n++; if (Math.abs(Math.asin(forwardOf(boss.flight.quaternion, nose).y)) * DEG > 25) steep++; }
+        return still(sim);
+      }, { seed, seconds: 60 });
+      assert.ok(steep / n < 0.1, `seed ${seed}: steep ${((100 * steep) / n).toFixed(0)}% of the time`);
     }
   });
 

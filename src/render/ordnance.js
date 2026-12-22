@@ -10,7 +10,7 @@ import { ACID_LOB } from '../sim/ai.js';
 import { MAX_FIELD } from '../sim/world.js';
 
 const MAX_BEAMS = 4;
-const MAX_RINGS = 8;
+const MAX_RINGS = 12;
 const BEAM_LIFE = 0.35;
 const HEAVY_BEAM = 3; // a heavy beam (an Ironmaw's rail shot) is drawn this many times as wide
 // An overcharged lance's beam, each a share added at full overcharge (between, linearly):
@@ -62,6 +62,7 @@ export const BEAM_LOOKS = {
   enemy: { core: new THREE.Color(2.2, 1.3, 1.1), glow: new THREE.Color(1.4, 0.15, 0.1), flare: new THREE.Color(2.2, 0.6, 0.4) },
   wing: { core: ALLY.clone().lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(2.2), glow: ALLY.clone().multiplyScalar(1.4), flare: ALLY.clone().multiplyScalar(2.2) },
 };
+const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
@@ -174,7 +175,7 @@ export function createOrdnanceView(scene, effects, max) {
     mesh.name = 'ring';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, life: 0, maxLife: 1, radius: 1, steady: false };
+    return { mesh, life: 0, maxLife: 1, radius: 1, way: 'burst' };
   });
   // An elite's EMP wind-up, drawn each frame it lasts from the elite's own state (see windRing), so it rides on the
   // elite and is gone the frame the wind is called off or the elite dies.
@@ -187,15 +188,18 @@ export function createOrdnanceView(scene, effects, max) {
   });
   let winding = 0; // wind rings drawn this frame
 
-  /** A ring facing the camera that grows to `radius` over `life` and fades: fast then slow, or `steady` (at a constant speed). */
-  function ring(pos, radius, color, life, steady = false) {
+  /**
+   * A ring facing the camera for `life`, by its `way`: it grows to `radius` and fades, fast then slow ('burst') or at a
+   * constant speed ('steady'), or stands at `radius`, brightening, till it is gone ('held').
+   */
+  function ring(pos, radius, color, life, way = 'burst') {
     const r = rings.reduce((a, b) => (b.life < a.life ? b : a)); // a free one, else the one nearest its end
     r.mesh.position.copy(pos);
     r.mesh.material.color.copy(color);
     r.radius = radius;
     r.life = life;
     r.maxLife = life;
-    r.steady = steady;
+    r.way = way;
     r.mesh.visible = true;
   }
 
@@ -251,7 +255,7 @@ export function createOrdnanceView(scene, effects, max) {
     },
     /** A jelly's shock ring: the outline of a shell growing to `radius` at `speed`, as the sim's ring does. */
     jellyRing(pos, radius, speed) {
-      ring(pos, radius, JELLY_RING, radius / speed, true);
+      ring(pos, radius, JELLY_RING, radius / speed, 'steady');
     },
     /** This frame only: an elite's EMP winding up at `pos`, its ring grown at a steady pace to `share` of `radius`. */
     windRing(pos, radius, share) {
@@ -262,6 +266,17 @@ export function createOrdnanceView(scene, effects, max) {
       mesh.scale.setScalar(radius * Math.max(share, 0.01));
       mesh.material.opacity = 1 - share * share;
       mesh.visible = true;
+    },
+    /** Where a carrier's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes. */
+    flakMark(pos, radius, life) {
+      ring(pos, radius, WARN_RING, life, 'held');
+      ring(pos, radius * 0.97, WARN_RING, life, 'steady');
+    },
+    /** …and the burst that fills it: sparks and a small flash, for it comes every second or two and often on you, and a fireball would hide the fight. */
+    markedBurst(pos, radius) {
+      effects.explosion(pos, 0.25);
+      effects.sparks(pos, false, 'strong');
+      ring(pos, radius, WARN_RING, 0.3);
     },
     /** A ripple out to `radius` where a ship arrived from hyperspace. */
     ripple(pos, radius) {
@@ -352,8 +367,8 @@ export function createOrdnanceView(scene, effects, max) {
         r.life -= dt;
         r.mesh.visible = r.life > 0;
         const t = 1 - Math.max(0, r.life / r.maxLife);
-        r.mesh.scale.setScalar(r.radius * (r.steady ? Math.max(t, 0.01) : 0.15 + 0.85 * Math.sqrt(t)));
-        r.mesh.material.opacity = r.steady ? 1 - t * t : 1 - t;
+        r.mesh.scale.setScalar(r.radius * (r.way === 'held' ? 1 : r.way === 'steady' ? Math.max(t, 0.01) : 0.15 + 0.85 * Math.sqrt(t)));
+        r.mesh.material.opacity = r.way === 'held' ? 0.6 + 0.4 * t : r.way === 'steady' ? 1 - t * t : 1 - t;
         r.mesh.quaternion.copy(camera.quaternion);
       }
       windRings.forEach((mesh, i) => {

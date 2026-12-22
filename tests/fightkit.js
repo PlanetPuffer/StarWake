@@ -227,11 +227,10 @@ function aceOnMaelstrom(sim, boss) {
  *   jumping back up), it turns square to its own motion and the line to the core, on the side of its last jink,
  *   and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
  *   close, it throws flares; otherwise it shoots the nearest standing battery (a dreadnought's) or turret (a ringfort's
- *   or a carrier's), turning back to the ring when it gets NEAR the
- *   boss (a carrier: inside its side flares' leash), and circles once none stands. Against an ovarch: as each lob leaves it turns square to
- *   the lob's line and
- *   its own motion and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its
- *   plane), boosting; otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
+ *   or a carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash), and
+ *   circles once none stands. Against an ovarch: as each lob leaves it turns square to the lob's line and its own motion
+ *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
+ *   otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
  *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion, against the turn the
  *   rail's lead reads it flying (or to the side of its last jink with none), and boosts for JINK;
  *   it keeps off its front: within its spit's reach and cone (and SHY, and FRONT_SHY), it flies out of the cone,

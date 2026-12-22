@@ -9107,7 +9107,7 @@ export function createSim({
   function burst(o, at, kind) {
     const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone();
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source });
     blast(center, radius, damage, owner, damageKind, source, side);
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);

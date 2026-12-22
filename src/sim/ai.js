@@ -1524,8 +1524,8 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
 
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
 function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
-  const { flight } = ROLE_STATS[ship.role], c = ship.ai.course;
-  stepCourse(c, ship, target(sim).position, spec, flight, sim, dt);
+  const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
+  stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
   return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
 

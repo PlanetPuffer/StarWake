@@ -442,6 +442,48 @@ const DUEL = (seconds, dps, to = null) => `(() => {
   return boss.role + ', hull ' + (100 * boss.dmg.hull / boss.dmg.hullMax).toFixed(0) + '%, heat ' + s.heat.toFixed(0) + ', seal ' + s.seal.toFixed(1) + ', tag "' + (tag.hidden ? '' : tag.textContent) + '"';
 })()`;
 
+/**
+ * The sector's carrier watched on its course until page expression `until` (over `sim`, `boss` and its `ai`) holds, then
+ * for `more` seconds, you unhurt. By `how`: held still 'still', `off` from it, your nose kept on it; 'stare' the same,
+ * your nose left where it was, so it crosses the view; 'fly', at cruise `off` from it with it in the corner of your eye.
+ * `high` is how far over its level you stand (the tangent of it). `first` runs before, once. Its fighters are cleared
+ * away and its flak held but where `fighters` and `flak` say.
+ */
+const PARADE = ({ until = 'true', more = 0, off = 330, how = 'still', first = '', fighters = false, flak = false, high = 0.18 }) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, ai = boss.ai, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+  const look = (at) => { f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, up)); sw.aim.reset(f.quaternion); };
+  ${first};
+  const place = () => { f.position.sub(boss.flight.position).setY(0).normalize().setY(${high}).normalize().multiplyScalar(${off}).add(boss.flight.position); };
+  if ('${how}' !== 'stare') { place(); look(boss.flight.position); }
+  let left = null;
+  for (let t = 0; t < 60; ) {
+    if (!${fighters}) for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    if (!${flak}) ai.flak = 3;
+    if ('${how}' === 'fly') {
+      const to = boss.flight.position.clone().sub(f.position), way = to.clone().setY(0).normalize().applyAxisAngle(up, 0.42);
+      look(f.position.clone().add(way));
+      f.velocity.copy(way).multiplyScalar(60);
+      if (to.length() < ${off} * 0.6) place();
+    } else {
+      f.velocity.set(0, 0, 0);
+      if ('${how}' === 'still') look(boss.flight.position);
+    }
+    if (left === null && (${until})) left = ${more};
+    if (left !== null && left < 0.01) {
+      const c = ai.course;
+      return 'leg ' + c.legs + (c.run ? ', running' : ', turning') + ' at ' + boss.flight.velocity.length().toFixed(0) + ', ' + boss.flight.position.distanceTo(f.position).toFixed(0) + ' off, ' + boss.fighters + ' fighters, phase ' + boss.phase;
+    }
+    const dt = left === null ? 0.1 : Math.min(left, 0.05); // each advance draws a frame
+    sw.advance(dt);
+    t += dt;
+    if (left !== null) left -= dt;
+  }
+  return 'FAIL: not in a minute: ${until.replace(/'/g, '"')}';
+})()`;
+const SIDE_ON = 'Math.abs(new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).dot(f.position.clone().sub(boss.flight.position).normalize())) < 0.35';
+const MID_LEG = `ai.course.run && boss.flight.velocity.length() > 38 && ${SIDE_ON}`;
+
 /** A boss as built, hardened under heavy fire, sealing at its phase mark (as it flares, and a second on), then let go. */
 const BRACED = (n, boss) => [
   { call: JUMP(n, JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === '${boss}'`) },
@@ -566,6 +608,24 @@ export const SCENARIOS = {
       ...launchRun(side, sector), ...invincible,
       { call: BOSS_IN },
       { shot: 'boss' },
+    ],
+  },
+  carrier: {
+    describe: 'the carrier on its course: on a leg, the same leg 4 s on from where you were looking, turning, its guns and its hatches close up, launching, its flak ring ahead of you and its burst, its side flares, and its last stand',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: JUMP(sector, JSON.stringify({ boss: 'carrier', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'carrier'`) },
+      { call: BOSS_IN }, { settle: 3 },
+      { call: PARADE({ until: MID_LEG }) }, { shot: 'leg' },
+      { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
+      { call: PARADE({ until: '!ai.course.run && ai.course.age > 3 && ai.course.age < 4' }) }, { shot: 'turn' },
+      { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: 0.7 }) }, { shot: 'guns' },
+      { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: -0.8 }) }, { shot: 'hatches' },
+      { call: PARADE({ until: 'boss.fighters >= 2', more: 1.1, off: 260, fighters: true }) }, { shot: 'launch' },
+      { call: PARADE({ until: 'ai.flak > (ai.was ?? 9) || (ai.was = ai.flak, false)', more: 0.4, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-ring' },
+      { call: PARADE({ more: 0.55, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-burst' },
+      { call: PARADE({ until: `(() => { let n = 0; sim.flares.forEachAlive((x) => { if (x.from === boss) n++; }); return n > 0; })()`, more: 0.6, off: 200 }) }, { shot: 'side-flares' },
+      { call: PARADE({ first: `for (const p of boss.parts) if (p.role === 'hangar') p.alive = false`, until: 'ai.stood', more: 1.3, off: 300, fighters: true }) }, { shot: 'last-stand' },
     ],
   },
   braced: {
