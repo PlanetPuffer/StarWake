@@ -9,7 +9,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 const DT = 1 / 60;
 const fakeInput = ({ held = [], locked = true, cursor = { x: 400, y: 300 }, steerArmed = true, lockPending = false } = {}) => ({
   fire: false, secondary: false, selectSlot: null, selectStep: 0, useConsumable: false, nextConsumable: false,
-  locked, lockPending, steerArmed, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
+  locked, lockPending, steerArmed, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code), inChord: () => false,
 });
 const shipFacing = (q = new Quaternion(), alive = true) => ({ alive, flight: { quaternion: q } });
 const yawOf = (dir) => Math.atan2(dir.x, -dir.z);
@@ -101,10 +101,27 @@ test('Q, E and C are the module keys; F and R are not', () => {
   assert.deepEqual(modules(['KeyF', 'KeyR']), [false, false, false]);
 });
 
-test('a module key held with Shift is no module press: Shift+C is the debug credits key', () => {
-  const modules = (held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT).modules;
-  assert.deepEqual(modules(['ShiftLeft', 'KeyC']), [false, false, false]);
-  assert.deepEqual(modules(['ShiftRight', 'KeyQ', 'KeyE']), [false, false, false]);
+test('either Shift held is the brake, and every other key goes on working with it', () => {
+  const c = (...held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT);
+  assert.equal(c().brake, false);
+  for (const shift of ['ShiftLeft', 'ShiftRight']) {
+    assert.equal(c(shift).brake, true, shift);
+    assert.deepEqual(c(shift, 'KeyC').modules, [false, false, true]);
+    assert.deepEqual(c(shift, 'KeyQ', 'KeyE').modules, [true, true, false]);
+    const all = c(shift, 'KeyW', 'KeyX', 'Space');
+    assert.deepEqual([all.throttle, all.ability, all.boost], [1, true, true]);
+  }
+});
+
+test('the brake rebound: its new key brakes, Shift does nothing', () => {
+  setBindings(rebind(defaultBindings(), 'brake', 'KeyB').bindings);
+  try {
+    const brake = (...held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT).brake;
+    assert.equal(brake('KeyB'), true);
+    assert.equal(brake('ShiftLeft', 'ShiftRight'), false);
+  } finally {
+    setBindings(defaultBindings());
+  }
 });
 
 test('F and R are presses, each handed over once: holding F uses one consumable', () => {
@@ -411,14 +428,14 @@ test('one wheel gesture is one step: a swipe of many small deltas moves the sele
   assert.equal(select(), 1, 'three lines (a Firefox notch) completes the step');
 });
 
-test('Shift+1 and Shift+4 are no slot selection, and keys and the wheel do nothing off the flight screen', () => {
+test('1 and 4 pick with Shift held, and keys and the wheel do nothing off the flight screen', () => {
   const { win, canvas } = fakeBrowser();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
   const aim = createAimFrame();
   input.active = true;
-  for (const code of ['Digit1', 'Digit4']) {
+  for (const [code, slot] of [['Digit1', 0], ['Digit4', 3]]) {
     key(win, code, { shiftKey: true });
-    assert.equal(controlsFromInput(input, aim, armed(4, 2), TUNING_DEFAULTS, DT).select, null, `Shift+${code}`);
+    assert.equal(controlsFromInput(input, aim, armed(4, 2), TUNING_DEFAULTS, DT).select, slot, `Shift+${code}`);
   }
   input.active = false;
   key(win, 'Digit2');
@@ -458,7 +475,7 @@ test('a pause drops an F, R, number-key or wheel press the sim has not yet taken
   assert.equal(input.selectStep, 0);
 });
 
-test('F and R presses are taken while flying, once per press: not on a key repeat, not off the flight, not with Shift', () => {
+test('F and R presses are taken while flying, once per press: not on a key repeat, not off the flight; with Shift held too', () => {
   const { win, canvas } = fakeBrowser();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
   const key = (code, more = {}) => win.dispatchEvent(Object.assign(new Event('keydown'), { code, shiftKey: false, repeat: false, ...more }));
@@ -468,11 +485,9 @@ test('F and R presses are taken while flying, once per press: not on a key repea
   assert.equal(input.nextConsumable, false);
   input.active = true;
   key('KeyF', { repeat: true });
-  key('KeyR', { shiftKey: true }); // Shift+R is the debug fill
   assert.equal(input.useConsumable, false, 'a key repeat is no press');
-  assert.equal(input.nextConsumable, false, 'Shift+R is a debug key');
-  key('KeyF');
-  key('KeyR');
+  key('KeyF', { shiftKey: true });
+  key('KeyR', { shiftKey: true });
   assert.equal(input.useConsumable, true);
   assert.equal(input.nextConsumable, true);
 });
@@ -541,4 +556,85 @@ test('rebound presses: a secondary pick and the consumable keys follow their act
   } finally {
     setBindings(defaultBindings());
   }
+});
+
+test('with Shift held the wheel turns sideways in the browser, and still picks a secondary', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  const turn = (deltaX, deltaY, t) => {
+    const e = Object.assign(new Event('wheel'), { deltaX, deltaY, deltaMode: 0, shiftKey: true });
+    Object.defineProperty(e, 'timeStamp', { value: t });
+    win.dispatchEvent(e);
+    return controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select;
+  };
+  assert.equal(turn(120, 0, 1000), 1);
+  assert.equal(turn(-120, 0, 2000), 2);
+  assert.equal(turn(4, 120, 3000), 1, 'the axis that moved most is the turn');
+});
+
+test('letting go of one Shift with the other down brakes on; a lost window, or the last one up, lets go', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const up = (code, shiftKey) => win.dispatchEvent(Object.assign(new Event('keyup'), { code, shiftKey }));
+  const brake = () => controlsFromInput(input, createAimFrame(), armed(1), TUNING_DEFAULTS, DT).brake;
+  key(win, 'ShiftLeft', { shiftKey: true });
+  key(win, 'ShiftRight', { shiftKey: true });
+  up('ShiftLeft', true);
+  assert.equal(brake(), true, 'the other Shift still holds it');
+  up('ShiftRight', false);
+  assert.equal(brake(), false);
+  key(win, 'ShiftLeft', { shiftKey: true });
+  key(win, 'ShiftRight', { shiftKey: true });
+  up('ShiftRight', false); // Windows says nothing of the first of two Shifts let go, only of the last
+  assert.equal(brake(), false, 'no Shift is down');
+  key(win, 'ShiftLeft', { shiftKey: true });
+  win.dispatchEvent(new Event('blur'));
+  assert.equal(brake(), false, 'a lost window lets go');
+});
+
+test('Tab is held for the debug layer only in flight: there the page keeps the focus still, repeats included', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  const tab = (more = {}) => win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'Tab', shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, repeat: false, ...more }));
+  assert.equal(tab(), true, 'in the dock Tab moves the focus');
+  assert.equal(input.isDown('Tab'), false);
+  input.active = true;
+  assert.equal(tab(), false);
+  assert.equal(tab({ repeat: true }), false);
+  assert.equal(tab({ shiftKey: true }), false, 'braking, it would move the focus back');
+  assert.equal(input.isDown('Tab'), true);
+  win.dispatchEvent(Object.assign(new Event('keyup'), { code: 'Tab', shiftKey: false }));
+  assert.equal(input.isDown('Tab'), false);
+  assert.equal(tab({ ctrlKey: true }), true, "Ctrl+Tab is the browser's");
+  assert.equal(input.isDown('Tab'), false);
+});
+
+test("a held Tab silences your actions, and a key pressed with it stays silent until let go; flying goes on", () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const c = () => controlsFromInput(input, createAimFrame(), armed(4), TUNING_DEFAULTS, DT);
+  const down = (code) => win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, repeat: false }));
+  const up = (code) => win.dispatchEvent(Object.assign(new Event('keyup'), { code, shiftKey: false }));
+  down('KeyQ'); // held before the Tab
+  assert.deepEqual(c().modules, [true, false, false]);
+  down('Tab');
+  assert.equal(down('Quote'), false, "Tab+' would open Firefox's Quick Find");
+  for (const code of ['KeyX', 'KeyC', 'KeyF', 'KeyR', 'Digit2', 'KeyW', 'Space', 'ShiftLeft']) down(code);
+  wheel(win, 120, 1000);
+  const held = c();
+  assert.deepEqual([held.modules, held.ability, held.useConsumable, held.nextConsumable, held.select], [[false, false, false], false, false, false, null]);
+  assert.deepEqual([held.throttle, held.boost, held.brake], [1, true, true]);
+  up('Tab'); // let go before the key it was held with
+  assert.equal(win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'Quote', repeat: true })), false, 'nor as it repeats after');
+  const after = c();
+  assert.deepEqual([after.modules, after.ability], [[false, false, false], false], 'no press as Tab comes up first');
+  for (const code of ['KeyX', 'KeyQ']) {
+    up(code);
+    down(code);
+  }
+  assert.deepEqual([c().modules, c().ability], [[true, false, false], true], 'pressed afresh');
 });

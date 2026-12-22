@@ -193,7 +193,7 @@ test('a nebula is foggy with drifting clouds; other sectors are clear', () => {
   }
 });
 
-test('Shift+N steps through the environments in order', () => {
+test('Tab+N steps through the environments in order', () => {
   assert.deepEqual(ENVIRONMENTS.map(nextEnvironment), ['ringed', 'corona', 'nebula', 'wrecks', 'belt']);
 });
 

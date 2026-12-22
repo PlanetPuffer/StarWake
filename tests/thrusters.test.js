@@ -224,3 +224,27 @@ test("what a player's ship has fitted never moves its jets", async () => {
   assert.notDeepEqual(fitted.parts, stock.parts, 'the fit changes nothing on the hull');
   assert.deepEqual(fitted.thrusters, stock.thrusters);
 });
+
+test('the brake fires the retros fully for as long as it is slowing, on every ship you fly', async () => {
+  const { scaledParams } = await import('../src/sim/flight.js');
+  const { SHIPS, shipStats, startingProgress } = await import('../src/sim/progress.js');
+  const omega = new Vector3(), push = new Vector3();
+  for (const id of Object.keys(SHIPS)) {
+    const p = scaledParams(P, shipStats(startingProgress(), id));
+    const plan = planShip(createRng(4), id);
+    const retros = plan.thrusters.map((t, k) => ({ ...t, k })).filter((t) => near(t.dir[2], -1));
+    const s = createFlightState({ params: p });
+    s.velocity.set(0, 0, -p.boostSpeed);
+    s.throttle = 1;
+    let slowing = 0;
+    while (s.velocity.length() > p.minSpeed + 2) {
+      const q = s.quaternion.clone(), v = s.velocity.clone();
+      stepFlight(s, { ...HOLD, brake: true }, p, DT);
+      shipMotion(q, s.quaternion, v, s.velocity, DT, omega, push);
+      const levels = jetLevels(plan.thrusters, plan.radius, omega, push, new Float32Array(plan.thrusters.length));
+      assert.ok(retros.length > 0 && retros.every((t) => levels[t.k] === 1), `${id} at ${s.velocity.length()}`);
+      slowing++;
+    }
+    assert.ok(slowing > 30, id);
+  }
+});

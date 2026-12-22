@@ -2840,7 +2840,8 @@ export function createSim({
   /**
    * Whether a running siege lock holds the ship this step, decided before it flies: a thrust or boost pressed since the
    * lock (see abilities.js freshMove) ends it instead, and the ship flies. A held ship flies with neither throttle nor
-   * boost (no gauge burns, it is not boosting) and is put back where it stopped after (see pinAnchor).
+   * boost (no gauge burns, it is not boosting; a spent boost press stays spent) and is put back where it
+   * stopped after (see pinAnchor).
    */
   function siegeHolds(controls) {
     const a = player.ability;
@@ -7576,7 +7577,7 @@ export function createSim({
     const f = player.flight;
     return {
       ...controls, aimDir: forwardOf(f.quaternion, new Vector3()), aimUp: upOf(f.quaternion, new Vector3()),
-      throttle: 0, boost: false, fire: false, secondary: false, select: null, modules: [], ability: false, useConsumable: false, nextConsumable: false,
+      throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [], ability: false, useConsumable: false, nextConsumable: false,
     };
   }
 
@@ -9450,8 +9451,8 @@ export function createSim({
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
       const fly = terrain ? stepAtmosphere : stepFlight;
-      const held = siegeHolds(controls); // a siege lock holds it where it stopped
-      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: !held && controls.boost }, playerParams, dt);
+      const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
+      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: controls.boost && (!held || brake || f.boostLatch), brake }, playerParams, dt);
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();

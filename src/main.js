@@ -21,13 +21,14 @@ import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCar
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
-import { forwardOf, rightOf } from './sim/flight.js';
+import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, raidCapital } from './sim/capitalraid.js';
 import { GLIDE_TIME, bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
+import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
@@ -59,7 +60,7 @@ import { createFrameStats, probeText } from './ui/perf.js';
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
 const SPAWN_AHEAD = 150;
-const RIDER_PREY = 60; // the gunboat Shift+E stages for its rider stands this far beyond it
+const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const BOSS_PHASE_NOTES = {
@@ -73,49 +74,14 @@ const BOSS_PHASE_NOTES = {
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
 };
 const BEAM_NOTES = { dreadnought: 'DREADNOUGHT · BEAM CHARGING', prism: 'PRISM · LANCE CHARGING', shard: 'SHARD · LANCE CHARGING' }; // as a swept beam starts its charge
-const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch', BracketRight: 'ironmaw', Backslash: 'maelstrom', Semicolon: 'prism' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
 const RESCUE_NOTE = 2.2;       // a saved freighter's pay is shown this long, then its consumable as long
 const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
-const CHEAT_CREDITS = 1000;
 const WING_SHOT = 0.4; // a wingman's shot sounds as loud as the drone's, close by, and fades with distance
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
-const DEBUG_KEYS = [
-  ['I', 'Invincible on / off'],
-  ['Shift+1', 'Spawn a dart pack ahead'],
-  ['Shift+2', 'Spawn a strafer ahead'],
-  ['Shift+3', 'Spawn a rammer ahead'],
-  ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
-  ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
-  ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
-  ['Shift+F', "Spawn a skimmer shoal ahead: the Bloom's own fighters"],
-  ['Shift+E', 'Spawn a rider ahead, with a gunboat of the raiders beyond it for it to take (it rides you if it reaches you first)'],
-  ['Shift+K', "Wreck a gunboat and a dart of the raiders ahead for the Bloom, anywhere in space: their growth creeps over the wrecks for 6 s, then they rise as fusions unless you shoot it first"],
-  ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
-  ['Shift+U', "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)"],
-  ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
-  ['Shift+H', "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)"],
-  ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector"],
-  ['Shift+X', "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, then finish its exposed core (you must fly for a side); again for a plain sector"],
-  ['Shift+O', "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again as an intercept in your rival's space: its courier to destroy before it jumps; again for a plain sector (flying for a side)"],
-  ['K', 'Destroy all enemies'],
-  ['J', "Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it; in a fleet battle, drop the rival capital's bar to its last broadside, or once yours has fallen cripple it; in an escort, a defend or an intercept, win it if it is not lost yet, and clear the attackers)"],
-  ['Shift+J', "In a fleet battle, drop your capital's bar to its last broadside, so it falls in moments: the battle lost, the warp hole open"],
-  ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
-  ['Shift+N', 'Rebuild this sector as the next environment type'],
-  ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
-  ['Y', "Rebuild this sector as the next kind (squadron defence and attack with your side's capital launching your wing, the two without it, rival space, Bloom space even while the route sends no one there, border, open space)"],
-  ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a sector with none, a raid's, a battle's or an objective's included, ends on the surface, its gate over the ground once the targets are down), or N or Shift+N for space"],
-  ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
-  ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
-  ['Shift+B', 'Call a beacon wing, spending no beacon (an elite one at its odds)'],
-  ['Shift+V', 'Call an elite beacon wing, spending no beacon'],
-  ['Shift+G', 'Bring a distress call now: a freighter and its raid (in a sector, in space)'],
-  ['P', 'Frame probe on / off: the worst recent frame, split by part'],
-];
 /** The tuning panel's key list: the debug keys, then the two bound keys it is handy to see there. */
 const panelKeys = () => [...DEBUG_KEYS, [keyText('sound'), 'Sound on / off'], [keyText('tuning'), 'Open / close this panel']];
 
@@ -556,7 +522,7 @@ function frame(dt, alpha, interval = null) {
   const boosting = p.alive && p.flight.boosting;
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
-  audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
+  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) : 0, boosting);
   audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
   audio.setIntensity(intensityFor(sim.phase));
   const sec = p.alive ? p.secondaries[p.selected] : null;
@@ -875,13 +841,7 @@ function spawnAhead(role) {
   if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
 }
 
-// With Shift; plain 1–3 pick a secondary.
-const SPAWN_KEYS = {
-  Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
-  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis', KeyU: 'tether', KeyF: 'skimmer',
-};
-
-/** Debug (Shift+'): a Reaver and its escorts ahead, a Compact and a Hegemony wreck either side of it to strip. */
+/** Debug (Tab+'): a Reaver and its escorts ahead, a Compact and a Hegemony wreck either side of it to strip. */
 function reaverAhead() {
   const p = sim.player;
   if (!p.alive) return;
@@ -895,7 +855,7 @@ function reaverAhead() {
   sim.addWreck(at.clone().addScaledVector(right, -80), 8, 'hegemony');
 }
 
-/** Debug (Shift+E): a rider ahead, and a gunboat of the raiders' RIDER_PREY beyond it, for it to take and turn. */
+/** Debug (Tab+E): a rider ahead, and a gunboat of the raiders' RIDER_PREY beyond it, for it to take and turn. */
 function riderAhead() {
   const p = sim.player;
   if (!p.alive) return;
@@ -904,7 +864,7 @@ function riderAhead() {
   if (prey.length === 0 || sim.spawnGroup('rider', ahead.multiplyScalar(SPAWN_AHEAD).add(f.position)).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
 }
 
-/** Debug (Shift+K): a gunboat and a dart of the raiders ahead, wrecked at once for the Bloom to claim (see wake.js). */
+/** Debug (Tab+K): a gunboat and a dart of the raiders ahead, wrecked at once for the Bloom to claim (see wake.js). */
 function wakeAhead() {
   const p = sim.player;
   if (!p.alive) return;
@@ -1108,105 +1068,60 @@ function debugFill() {
   hud.message('CONSUMABLES FILLED', 1.2);
 }
 
-/** Debug keys. A run that pressed any earns standing, mastery and a best score as any other does (owner, 2026-12-08). */
-function debugKey(e) {
-  if (e.shiftKey && e.code === 'KeyC') {
-    progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
-    saveProgress();
-    if (mode === 'hangar') dock.refresh(progress, loadouts);
-    else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
-    return;
-  }
-  if (mode !== 'playing') return;
-  if (e.code === 'KeyP') {
-    toggleProbe();
-    return;
-  }
-  if (e.shiftKey && SPAWN_KEYS[e.code]) {
-    spawnAhead(SPAWN_KEYS[e.code]);
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyE') {
-    riderAhead();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyK') {
-    wakeAhead();
-    return;
-  }
-  if (e.shiftKey && e.code === 'Quote') {
-    reaverAhead();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyJ') {
-    sim.loseBattle();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyR') {
-    debugFill();
-    return;
-  }
-  if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
-    if (!sim.player.alive) return;
-    sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}); // its use or refusal shows as a carried one's does
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyH') {
-    warpCapitalAhead();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyX') {
-    debugBattle();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyO') {
-    debugObjective();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyZ') {
-    debugCapitalRaid();
-    return;
-  }
-  if (e.shiftKey && e.code === 'KeyG') {
-    if (!sim.player.alive) return;
-    if (!sim.callDistress()) hud.message(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
-    return;
-  }
-  if (e.shiftKey && BOSS_KEYS[e.code]) {
-    spawnBossAhead(BOSS_KEYS[e.code]);
-    return;
-  }
-  switch (e.code) {
-    case 'KeyI':
-      sim.invincible = !sim.invincible;
-      hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
-      break;
-    case 'KeyK':
-      sim.killAllEnemies();
-      break;
-    case 'KeyJ':
-      sim.skipWave();
-      break;
-    case 'KeyL':
-      debugSurface();
-      break;
-    case 'KeyT':
-      debugTwist();
-      break;
-    case 'KeyY':
-      debugTerritory();
-      break;
-    case 'KeyO':
-      debugArena();
-      break;
-    case 'KeyN':
-      // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
-      if (e.shiftKey) debugRebuild(seedFor(nextEnvironment(sim.plan.environment), randomSeed()));
-      else debugRebuild();
-      break;
-    default: break;
-  }
+/** Debug: more credits, in the dock between runs or in flight. */
+function debugCredits() {
+  progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
+  saveProgress();
+  if (mode === 'hangar') dock.refresh(progress, loadouts);
+  else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
 }
+
+/** Debug: a beacon wing called, spending no beacon; its use or refusal shows as a carried one's does. */
+function debugBeacon(how) {
+  if (sim.player.alive) sim.callBeacon(how);
+}
+
+/** Debug: a freighter's distress call at once, or why not. */
+function debugDistress() {
+  if (!sim.player.alive) return;
+  if (!sim.callDistress()) hud.message(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
+}
+
+function debugInvincible() {
+  sim.invincible = !sim.invincible;
+  hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
+}
+
+/**
+ * What each debug command does (debugkeys.js names them and their keys). A run that used any earns standing, mastery
+ * and a best score as any other does (owner, 2026-12-08).
+ */
+const DEBUG_COMMANDS = {
+  invincible: debugInvincible,
+  spawn: spawnAhead,
+  boss: spawnBossAhead,
+  rider: riderAhead,
+  wake: wakeAhead,
+  reaver: reaverAhead,
+  capital: warpCapitalAhead,
+  raid: debugCapitalRaid,
+  battle: debugBattle,
+  objective: debugObjective,
+  killAll: () => sim.killAllEnemies(),
+  skipWave: () => sim.skipWave(),
+  loseBattle: () => sim.loseBattle(),
+  nextSector: () => debugRebuild(),
+  environment: () => debugRebuild(seedFor(nextEnvironment(sim.plan.environment), randomSeed())),
+  twist: debugTwist,
+  territory: debugTerritory,
+  arena: debugArena,
+  surface: debugSurface,
+  credits: debugCredits,
+  fill: debugFill,
+  beacon: debugBeacon,
+  distress: debugDistress,
+  probe: toggleProbe,
+};
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay, onLaunch: launchFromBay,
@@ -1343,7 +1258,9 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
-  const action = pressAction(e); // none for a Shift chord: those are the debug keys below
+  const tab = input.isDown('Tab'); // the debug layer, in flight only (input.js)
+  const debug = typing ? null : debugCommand(e, mode, tab);
+  const action = debug || tab ? null : pressAction(e); // a debug key is no action, whatever is bound to it
   const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
   if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
     if (pausing && mode === 'aboard') pause(); // aboard, Esc or the pause key pauses (the landing design's §1)
@@ -1370,8 +1287,9 @@ window.addEventListener('keydown', (e) => {
     else openTuning();
   } else if (action === 'sound') {
     setMuted(!audio.muted);
-  } else if (mode === 'playing' || mode === 'hangar') {
-    debugKey(e);
+  } else if (debug) {
+    const [command, arg] = debug;
+    DEBUG_COMMANDS[command](arg);
   }
 });
 document.addEventListener('pointerlockchange', () => {

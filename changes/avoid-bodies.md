@@ -8,7 +8,7 @@
   instead of through it.
 - **Capital ships no longer sink into planets.** The Meridian and the Bastion
   (a raid's, a fleet battle's pair, your side's in a squadron sector, and
-  Shift+H's) now arrive where their whole hull and the line they crawl along
+  Tab+H's) now arrive where their whole hull and the line they crawl along
   keep clear of every planet, moon and star's heat, as near as they can to
   where they used to; crawling, fighting or crippled and drifting, they turn
   off a body ahead and never come within 60 of it, and a broken-up capital's

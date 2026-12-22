@@ -1,7 +1,8 @@
 // Key bindings: every game action a key does, its default key, and the keys the player has bound. Keys are physical
 // (KeyboardEvent.code), so a binding stays on the same key whatever the layout; the label is that key's US-layout
-// name. The mouse is not bound here, nor are the debug keys (main.js), the route screen's 1–3 or the dock's arrows.
-// Esc always pauses whatever pause is bound to (main.js), so a player can never lock themselves out.
+// name. The mouse is not bound here, nor are the debug keys (debugkeys.js), the route screen's 1–3 or the dock's arrows.
+// Esc always pauses whatever pause is bound to (main.js), so a player can never lock themselves out. Shift is the one
+// modifier that may be bound, and only to the brake: held with any other key it changes nothing.
 //
 // The live bindings are one per page, set at boot from storage and by the Controls section: the input reads actions
 // through keyOf / actionOf, and every hint that names a key names keyText's.
@@ -13,6 +14,7 @@ export const ACTIONS = Object.freeze([
   { id: 'rollLeft', label: 'Roll left', key: 'KeyA' },
   { id: 'rollRight', label: 'Roll right', key: 'KeyD' },
   { id: 'boost', label: 'Boost', key: 'Space' },
+  { id: 'brake', label: 'Slow down (hold)', key: 'ShiftLeft' },
   { id: 'module1', label: 'Module 1', key: 'KeyQ' },
   { id: 'module2', label: 'Module 2', key: 'KeyE' },
   { id: 'module3', label: 'Module 3', key: 'KeyC' },
@@ -34,12 +36,15 @@ export const MODULE_ACTIONS = Object.freeze(['module1', 'module2', 'module3']);
 /** Secondary loadout slots 0–3's actions. */
 export const SECONDARY_ACTIONS = Object.freeze(['secondary1', 'secondary2', 'secondary3', 'secondary4']);
 
-/** The unshifted debug keys (main.js debugKey): never bound. Their Shift layer sits on bound keys and ignores bindings. */
+/** The plain debug keys (debugkeys.js): never bound. Their Tab layer sits on bound keys and ignores bindings. */
 export const DEBUG_CODES = Object.freeze(['KeyI', 'KeyK', 'KeyJ', 'KeyL', 'KeyT', 'KeyY', 'KeyO', 'KeyN', 'KeyP']);
 const MODIFIER_CODES = new Set([
   'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight',
   'CapsLock', 'NumLock', 'ScrollLock', 'Fn', 'FnLock', 'ContextMenu', 'AltGraph',
 ]);
+/** Shift's code in a binding: either Shift key is this one. */
+export const SHIFT = 'ShiftLeft';
+const oneShift = (code) => (code === 'ShiftRight' ? SHIFT : code);
 const BROWSER_CODE = /^F([1-9]|1[0-2])$/;
 
 const NAMES = {
@@ -63,8 +68,12 @@ export function keyLabel(code) {
 const isKeyCode = (code) => typeof code === 'string'
   && (Object.hasOwn(NAMES, code) || /^(Key[A-Z]|Digit\d|Numpad\w+|F\d{1,2}|Intl\w+|Tab)$/.test(code));
 
-/** Why `code` may never be `action`'s key, or null. Esc is pause's alone; the rest are no action's. */
+/** The two keys only one action may have, and what each can only do. */
+const OWN_KEYS = { Escape: 'can only pause', [SHIFT]: 'can only slow down' };
+
+/** Why `code` may never be `action`'s key, or null. Esc is pause's alone and Shift the brake's; the rest are no action's. */
 function codeRefusal(action, code) {
+  if (code === SHIFT) return action === 'brake' ? null : `Shift ${OWN_KEYS[SHIFT]}`;
   if (MODIFIER_CODES.has(code)) return `${keyLabel(code)} is a modifier: it cannot be bound on its own`;
   if (!isKeyCode(code)) return 'That key cannot be bound'; // a media or system key, or none at all
   if (code === 'Escape') return action === 'pause' ? null : 'Esc always pauses: it can only be the pause key';
@@ -76,15 +85,15 @@ function codeRefusal(action, code) {
 
 /**
  * Why a key press (a KeyboardEvent, or anything with its `code` and modifier flags) may not be bound to `action`, or
- * null: a modifier alone, a key with Shift, Ctrl, Alt or Meta held (bindings are single keys; Shift+key is the debug
- * layer), or a reserved key.
+ * null: a modifier alone (but Shift, for the brake), a key with Shift, Ctrl, Alt or Meta held (bindings are single
+ * keys), or a reserved key.
  */
 export function pressRefusal(action, press) {
   const { code } = press;
   if (!MODIFIER_CODES.has(code) && (press.shiftKey || press.ctrlKey || press.altKey || press.metaKey)) {
     return 'Single keys only: no Shift, Ctrl, Alt or Meta';
   }
-  return codeRefusal(action, code);
+  return codeRefusal(action, oneShift(code));
 }
 
 /** The default bindings, a fresh object: action id → code. */
@@ -93,20 +102,20 @@ export const defaultBindings = () => Object.fromEntries(ACTIONS.map((a) => [a.id
 /**
  * Bind `action` to the key pressed (`press` a KeyboardEvent-like or a code): `{ bindings, swapped }`, where a key
  * another action held swaps the two (`swapped` is that action, or null), or `{ bindings, refused }` with the same
- * bindings and the reason, for a refused key or a swap that would hand the other action a key it may not have (Esc).
+ * bindings and the reason, for a refused key or a swap that would hand the other action a key it may not have (Esc or
+ * Shift).
  */
 export function rebind(bindings, action, press) {
   const p = typeof press === 'string' ? { code: press } : press;
   const refused = pressRefusal(action, p);
   if (refused) return { bindings, refused };
-  const old = bindings[action];
-  if (old === p.code) return { bindings, swapped: null };
-  const other = ACTION_IDS.find((id) => id !== action && bindings[id] === p.code) ?? null;
-  if (other) {
-    const why = codeRefusal(other, old);
-    if (why) return { bindings, refused: `${keyLabel(p.code)} is ${LABELS[other]}'s key, and ${keyLabel(old)} can only pause: give ${LABELS[other]} another key first` };
+  const old = bindings[action], code = oneShift(p.code);
+  if (old === code) return { bindings, swapped: null };
+  const other = ACTION_IDS.find((id) => id !== action && bindings[id] === code) ?? null;
+  if (other && codeRefusal(other, old)) {
+    return { bindings, refused: `${keyLabel(code)} is ${LABELS[other]}'s key, and ${keyLabel(old)} ${OWN_KEYS[old]}: give ${LABELS[other]} another key first` };
   }
-  const next = { ...bindings, [action]: p.code };
+  const next = { ...bindings, [action]: code };
   if (other) next[other] = old;
   return { bindings: next, swapped: other };
 }
@@ -121,7 +130,7 @@ export function mergeBindings(saved) {
   const out = {};
   const used = new Set();
   for (const id of ACTION_IDS) {
-    const code = s[id];
+    const code = oneShift(s[id]);
     if (codeRefusal(id, code) === null && !used.has(code)) {
       out[id] = code;
       used.add(code);
@@ -138,7 +147,7 @@ export function mergeBindings(saved) {
   }
   for (const id of waiting) {
     const code = [...free].find((c) => codeRefusal(id, c) === null);
-    if (code === undefined) return defaultBindings(); // only Esc is left, and this is not pause: no game rebind makes this
+    if (code === undefined) return defaultBindings(); // only Esc or Shift is left, and it is not this action's: no game rebind makes this
     out[id] = code;
     free.delete(code);
   }
@@ -157,9 +166,9 @@ export const keyOf = (action) => live[action];
 /** The readable name of the key bound to `action`. */
 export const keyText = (action) => keyLabel(live[action]);
 /** The action bound to the key `code`, or null. */
-export const actionOf = (code) => ACTION_IDS.find((id) => live[id] === code) ?? null;
+export const actionOf = (code) => ACTION_IDS.find((id) => live[id] === oneShift(code)) ?? null;
 /**
- * The action a key press (a KeyboardEvent) asks for, or null: only an unmodified press is one, since bindings are
- * single keys and a Shift chord is the debug layer, which stays on its physical key whatever is bound there.
+ * The action a key press (a KeyboardEvent) asks for, or null: a Ctrl, Alt or Meta chord is none (it is the browser's),
+ * but with Shift held a key is the same action, since Shift is the brake.
  */
-export const pressAction = (e) => (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey ? null : actionOf(e.code));
+export const pressAction = (e) => (e.ctrlKey || e.altKey || e.metaKey ? null : actionOf(e.code));
