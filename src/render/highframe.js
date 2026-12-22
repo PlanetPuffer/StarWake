@@ -1,0 +1,110 @@
+// A frame at High quality: the scene drawn once into a multisampled buffer and resolved once, its bloom worked out from
+// that, and the two put together, tone mapped, on the canvas. Only the scene's own buffer is multisampled: everything
+// after it draws whole screens, which have no edges to smooth.
+import * as THREE from 'three';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/** The bloom's luminance threshold: light above it glows over its surroundings (see UnrealBloomPass). */
+export const BLOOM_THRESHOLD = 0.72;
+
+/** `source` with `anchor` replaced by `text`; throws when it is missing, so a three upgrade fails loudly. */
+function patch(source, anchor, text, what) {
+  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads its texel as expected`);
+  return source.replace(anchor, text);
+}
+
+// The bloom's high pass reads every pixel of the frame; there a texel that is not a finite number (NaN or an infinity:
+// all its exponent bits set, tested on the bits so no compiler's fast maths can drop it) counts as black. Unguarded,
+// one such pixel from anywhere in the scene is blurred down the bloom's mips into a block, and the tone mapping turns
+// the block black: a black square over the view.
+const HIGH_PASS_READ = 'vec4 texel = texture2D( tDiffuse, vUv );';
+const FINITE_GUARD = 'if (any(equal(floatBitsToUint(texel) & uvec4(0x7f800000u), uvec4(0x7f800000u)))) texel = vec4(0.0);';
+
+/** `bloom` (an UnrealBloomPass) guarded against pixels that are not finite numbers, as above. Returns it. */
+export function guardBloom(bloom) {
+  const material = bloom.materialHighPassFilter;
+  material.fragmentShader = patch(material.fragmentShader, HIGH_PASS_READ, `${HIGH_PASS_READ}\n\t\t\t${FINITE_GUARD}`, 'bloom high pass');
+  material.needsUpdate = true;
+  return bloom;
+}
+
+/**
+ * three's bloom with its own last step left out: it blends its light over the buffer it read, which for the scene's
+ * multisampled one means writing every sample again and resolving them all a second time. This one leaves the light in
+ * `light` (single-sampled, half the frame's size) for the output to add as it reads the frame.
+ */
+class Bloom extends UnrealBloomPass {
+  constructor(...args) {
+    super(...args);
+    for (const target of [this.renderTargetBright, ...this.renderTargetsHorizontal, ...this.renderTargetsVertical]) target.depthBuffer = false; // whole screens, nothing to hide
+  }
+
+  get light() { return this.renderTargetsHorizontal[0].texture; }
+
+  render(renderer, texture) {
+    const draw = (material, target) => {
+      this.fsQuad.material = material;
+      renderer.setRenderTarget(target);
+      this.fsQuad.render(renderer); // clears it first (the renderer's autoClear), so a tiled GPU never loads the last frame's
+    };
+    this.highPassUniforms.tDiffuse.value = texture;
+    this.highPassUniforms.luminosityThreshold.value = this.threshold;
+    draw(this.materialHighPassFilter, this.renderTargetBright);
+    let input = this.renderTargetBright.texture;
+    for (let i = 0; i < this.nMips; i++) {
+      const blur = this.separableBlurMaterials[i], across = this.renderTargetsHorizontal[i], down = this.renderTargetsVertical[i];
+      blur.uniforms.colorTexture.value = input;
+      blur.uniforms.direction.value = UnrealBloomPass.BlurDirectionX;
+      draw(blur, across);
+      blur.uniforms.colorTexture.value = across.texture;
+      blur.uniforms.direction.value = UnrealBloomPass.BlurDirectionY;
+      draw(blur, down);
+      input = down.texture;
+    }
+    this.compositeMaterial.uniforms.bloomStrength.value = this.strength;
+    this.compositeMaterial.uniforms.bloomRadius.value = this.radius;
+    draw(this.compositeMaterial, this.renderTargetsHorizontal[0]);
+  }
+}
+
+/** The view's bloom: its strength, radius and threshold, guarded (see guardBloom). */
+export function createBloom() {
+  return guardBloom(new Bloom(new THREE.Vector2(256, 256), 0.85, 0.55, BLOOM_THRESHOLD));
+}
+
+const OUTPUT_READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
+// Weighted by its alpha, as the additive blend this replaces was: the bloom's alpha is its mips' weights summed, not 1.
+const ADD_LIGHT = 'vec4 light = texture2D( tLight, vUv );\n\t\t\tgl_FragColor.rgb += light.rgb * light.a;';
+
+/** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads. */
+function createOutput(light) {
+  const output = new OutputPass();
+  output.uniforms.tLight = { value: light };
+  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${OUTPUT_READ}\n\t\t\t${ADD_LIGHT}`, 'output')
+    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;');
+  output.renderToScreen = true;
+  return output;
+}
+
+/** The High frame: `target` is the buffer the scene is drawn into, `setSize(width, height)` is in device pixels. */
+export function createHighFrame() {
+  // The canvas's own antialiasing does not reach an offscreen buffer, so this one multisamples itself. Nothing reads its
+  // depth, so that is dropped, not resolved.
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
+  const bloom = createBloom();
+  const output = createOutput(bloom.light);
+  return {
+    target,
+    setSize(width, height) {
+      target.setSize(width, height);
+      bloom.setSize(width, height);
+    },
+    render(renderer, scene, camera) {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera); // resolved as it ends
+      bloom.render(renderer, target.texture);
+      output.render(renderer, null, target); // leaves the canvas as the render target
+    },
+  };
+}
