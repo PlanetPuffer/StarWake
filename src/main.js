@@ -284,6 +284,7 @@ function route(ev) {
     case 'sawRev': audio.lockTone(); break; // a buzzsaw's tell: its dash comes next
     case 'jawsSlam': audio.explosion(1, falloff(ev.pos)); break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
+    case 'bayFlare': audio.siren(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
     case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
     case 'leechLatch': // a leech on another ship (a rival, a wingman) is no warning of yours

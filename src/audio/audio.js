@@ -26,7 +26,7 @@ const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
-  'flak', 'shellWarn', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
+  'flak', 'shellWarn', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
   'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
@@ -565,6 +565,11 @@ function buildSound(ctx, every) {
       const t = ctx.currentTime;
       tone('triangle', 900, 1800, t, 0.08, 0.05);
       tone('triangle', 1400, 2400, t + 0.1, 0.08, 0.05);
+    },
+    /** A raided capital's bay opens to scramble: two rising wails. */
+    siren() {
+      const t = ctx.currentTime;
+      for (let i = 0; i < 2; i++) tone('sawtooth', 420, 880, t + i * 0.55, 0.45, 0.035);
     },
     /** A wave arrives: a low sawtooth swell, a fifth over the root, through a closing filter. */
     waveHorn() {

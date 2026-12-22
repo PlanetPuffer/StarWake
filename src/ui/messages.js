@@ -13,6 +13,7 @@ import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
+import { sectionWord } from '../sim/capitalraid.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { CALLS, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
@@ -24,6 +25,8 @@ import { SIDE_MARKS, markKey } from './sidemarks.js';
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
+/** The counts a capital raid's cards say in words. */
+const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 6: 'six', 7: 'seven', 8: 'eight' });
 /** What a boss's next phase changes, said on its bar. */
 export const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
@@ -380,6 +383,10 @@ export function messageFor(ev, sim) {
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
     case 'sectorClear': return clearMessage(ev);
     case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };
+    case 'alarm': return { centre: turning('SCRAMBLE', { style: 'danger', under: `${COUNT_WORDS[ev.count]} fighters from its bays` }) };
+    case 'sectionShield': return { centre: turning('SHIELD DOWN', { under: 'its guns answer to one node, under the ring' }) };
+    case 'sectionDark':
+      return { centre: turning(`${sectionWord(ev.name)} DARK`, { under: `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three` }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;
     case 'fightersLost': return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
     case 'battleOpen': return { centre: chapter('FLEET BATTLE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };

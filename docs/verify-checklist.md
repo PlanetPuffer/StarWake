@@ -896,6 +896,19 @@ On a city surface (debug Tab+L draws it in the next palette):
 - [ ] Two or three runs with a guardian and others picked: whether the talk feels less jokey, and whether the guardian's
   call comes about as often as before.
 
+## Capital raid: marks and the scramble (raid-scramble)
+
+In a capital raid (Tab+Z; flying for either side, both ships):
+
+- [ ] Without reading anything first, can you tell from the screen what to shoot next, near and far?
+- [ ] The amber brackets and labels: too loud, too small, or in the way in a fight?
+- [ ] A dashed bracket with `AT THE BOW` or `UNDERNEATH`: do you know which way to fly?
+- [ ] The bay's red flare and siren: seen and heard in time, and calm enough?
+- [ ] Do you see the fighters leave, and does the raid feel alive without being crowded? Do you ever look round and miss
+      them?
+- [ ] The scramble card at each new section: welcome, or one card too many?
+- [ ] The frame rate and the Mac's heat with eight fighters out beside the capital on High.
+
 ## The city's life (city-life)
 
 Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns it to the next palette.

@@ -29,6 +29,7 @@ test(`a capital raid, the Meridian's or the Bastion's, with every part and its f
   const { ms: [base, meridian, bastion], sims: [, ...raids] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => capitalRaid(), () => capitalRaid({ holder: 'hegemony' })]);
   for (const [name, raid] of [['the Meridian', meridian], ['the Bastion', bastion]]) assert.ok(raid <= base * (1 + CAPITAL_MARGIN), `${name}: ${raid.toFixed(3)} ms a step against ${base.toFixed(3)}`);
   for (const sim of raids) {
+    assert.ok(sim.raidStatus().out >= 6, `timed with its fighters out: ${sim.raidStatus().out}`);
     const [cap] = sim.capitals, off = sim.player.flight.position.distanceTo(cap.flight.position) - cap.hull.reach;
     assert.ok(off < RAID_BENCH_OFF + 60, `timed round its hull: ${off.toFixed(0)} past its reach at the end`);
   }
