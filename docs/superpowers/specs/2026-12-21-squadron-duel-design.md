@@ -238,21 +238,18 @@ builder moves the room a squadron sector's mates bring, and if that fails stops 
 
 ### Built: a cheaper step (branch `step-cost`)
 
-Behaviour is unchanged (`tests/tools/simtrace.mjs`: every ship, shot and event the same as `main`, step for step). The
-obstacle grid marks what a query has taken instead of building a set a query; `push` (avoidance) works in plain
-numbers until there is a push; `shelterOf` gathers who it may shelter once and measures each pair once.
-`tests/squadronperf.test.js` holds the wave with four wingmen by itself to 0.75 of the prism's step.
+Behaviour is unchanged (`tests/tools/simtrace.mjs`: every ship, shot and event the same as `main`, step for step).
+`push` (avoidance) works in plain numbers until there is a push, and `shelterOf` gathers who it may shelter once and
+measures each pair once. The gain is small: the wave and wing 0.096 to 0.090 and 0.101 to 0.094 ms a step in two
+sittings, the prism's fight 0.211 to 0.196; a flight of five and four wingmen over the wave (with #286) no different
+beyond the noise (0.125 and 0.124, to 0.128 and 0.120).
 
-Measured on a busy Mac, warmed up, main then this: the wave and wing 0.093 to 0.077 ms a step, a flight of five and
-four wingmen 0.058 to 0.051, both (with #286) 0.118 to 0.097, the prism's fight 0.211 to 0.151.
-
-- **The wave grew dearer at PR #279**, the numerator: 0.079 to 0.098 ms a step with the same prism, 9.2 to 10.5 ships
-  flying on average, as a wing that does less leaves more of the wave alive.
-- **The ratios rose**, as the prism's fight gained more than the squadron's: the wave 0.44 to 0.51 of it, both 0.56 to
-  0.64. Limits set against the prism are tighter for it (see the backlog).
-- **The 0.8 limit of §9 is not met by `tests/flightperf.test.js`** (PR #286) as it times: it reads 1.0 to 1.25 on
-  main and 1.1 to 1.3 with this, because its flight is timed before the JIT has compiled it. Warmed by one pass on
-  spare copies it reads 0.61 to 0.78 on main and 0.80 to 0.93 with this.
+- **The wave grew dearer at PR #279**: 0.079 to 0.098 ms a step with the same prism, 9.2 to 10.5 ships flying on
+  average, as a wing that does less leaves more of the wave alive.
+- **The perf tests time a warmed game.** `benchInTurn` runs a spare of each fight 900 steps before it times anything.
+  Timed cold, a rival flight read about 1.0 of the prism's fight; warmed, about 0.65, inside §9's 0.8.
+- `tests/squadronperf.test.js` holds the wave with four wingmen by itself to 0.65 of the prism's step (it reads 0.45
+  to 0.58).
 
 ## 10. PR plan *(Ruling)*
 | | Build | Size, model | Order |

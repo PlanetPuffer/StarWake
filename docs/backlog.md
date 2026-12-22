@@ -1771,15 +1771,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## A cheaper step (step-cost)
 
-- **Ratios against the prism's fight tightened.** The step-cost change takes about 28% off the prism's step and 12 to
-  18% off a squadron's (most of it the obstacle grid: alone it took 31% and 5 to 10% in another sitting), so every limit set against `BUSIEST_BOSS` has less room: `tests/capitalperf.test.js`'s "your capital's
-  squadron, its boss's fight within 40%", already failing 2 runs of 4 on a busy machine on main, failed 4 of 4 here, and
-  `fleetperf.test.js`'s battle and `capitalperf.test.js`'s raid each failed once. The owner's choice: time against a warmed
-  pair of fights, set the baseline to the busiest boss as it now measures (`npm run bench` named the Ironmaw once), or
-  leave the grid change out.
-- **The timing tests time code the JIT has not compiled.** A first chunk costs two to three times a warmed one, more
-  under load. `tests/squadronperf.test.js` runs spare copies of both fights first; `benchInTurn` and the other perf
-  tests do not.
+- **The obstacle grid's faster query is built and left out.** `createSpatialGrid` marking what a query has taken by
+  number, in place of a set a query, took (alone) 31% off the prism's step, 10% off a squadron wave's and 5% off a wave
+  with a rival flight, behaviour unchanged; with `push` and `shelterOf`, 28%, 17% and 18%. It is in commit 28eee92
+  (`git fetch origin pull/291/head`, then `git show 87db46e -- src/sim/collision.js`). Left out because the prism's
+  fight is the yardstick: it gains most, so every limit set against it tightens (`capitalperf`'s "your capital's
+  squadron, its boss's fight within 40%" failed). **It needs first a baseline that doesn't move when the sim gets
+  faster.**
 - **The sim is not what heats the computer.** A squadron fight's step is about 0.1 ms, under 1% of one core at 60
   steps a second; look at drawing (`npm run heat`).
-

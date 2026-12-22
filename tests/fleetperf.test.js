@@ -21,8 +21,8 @@ const EXCHANGE_SHARE = 0.6; // twice the most measured loaded; the owner's budge
 const ADDED_SHARE = 0.25;   // the capitals' own cost: 2.5 times the most measured loaded
 
 test(`a Meridian and a Bastion trading broadsides, and either breaking up, step in under ${EXCHANGE_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight, the capitals' share under ${ADDED_SHARE * 100}% of it`, () => {
-  const meridian = capitalExchange({ breakUp: true }), bastion = capitalExchange({ breakUp: true, near: 'hegemony' });
-  const [base, exchange, breakM, breakB, without] = benchInTurn([bossFight(BUSIEST_BOSS), capitalExchange(), meridian, bastion, capitalExchange({ capitals: false })]);
+  const { ms: [base, exchange, breakM, breakB, without], sims: [, , meridian, bastion] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => capitalExchange(),
+    () => capitalExchange({ breakUp: true }), () => capitalExchange({ breakUp: true, near: 'hegemony' }), () => capitalExchange({ capitals: false })]);
   for (const sim of [meridian, bastion]) assert.ok(sim.capitalWrecks.length > 0, 'the timing ran through its sections');
   const ms = (x) => `${x.toFixed(3)} ms a step`;
   for (const [name, t] of [['the exchange', exchange], ['the Meridian breaking up', breakM], ['the Bastion breaking up', breakB]]) {
@@ -71,6 +71,6 @@ test(`a full fleet battle step, both fleets out to their cap of ${SIDE_CAP}, tes
 const BATTLE_MARGIN = 1;
 
 test(`a full fleet battle, both fleets out to their cap of ${SIDE_CAP}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  const [b, t] = benchInTurn([bossFight(BUSIEST_BOSS), fleetBattle()]);
+  const { ms: [b, t] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => fleetBattle()]);
   assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
 });

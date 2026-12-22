@@ -12,8 +12,7 @@ import { BUSIEST_BOSS, benchInTurn, bossFight } from './benchkit.js';
 const ARENA_MARGIN = 0.15; // the battle-size sector: at most 15% over the same sector at the normal size
 
 test(`the ${BUSIEST_BOSS}'s sector at the battle arena's size steps within ${ARENA_MARGIN * 100}% of it at the normal size`, () => {
-  const large = bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS });
+  const { ms: [normal, battle], sims: [, large] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS })]);
   assert.equal(large.plan.arena, BATTLE_ARENA_RADIUS);
-  const [normal, battle] = benchInTurn([bossFight(BUSIEST_BOSS), large]);
   assert.ok(battle <= normal * (1 + ARENA_MARGIN), `${battle.toFixed(3)} ms a step against ${normal.toFixed(3)}`);
 });
