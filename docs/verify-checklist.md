@@ -728,3 +728,18 @@ Seen by the builder only as stills (`npm run shot -- run-over`, software WebGL; 
 - [ ] A real record run, a war won and a war lost: does the hero line carry the moment?
 - [ ] Details: open, read, Esc and Close; Tab stays inside. With a screen reader, the screen reads once, in final values.
 - [ ] Close the page mid-run and reopen it: the screen is simply there, with no reveal.
+
+## Engine flames (engine-flames)
+
+- [ ] In flight, hold W to full, let go to slow with S, boost, brake with Shift: the flame grows with the speed, is a
+      third longer while you are gaining, and draws in at once as you slow. Nothing flickers on a knock.
+- [ ] Your own flame and glow at boost: the target ahead is as easy to see as before (the glow is never bigger or
+      brighter than it was at the same speed).
+- [ ] Hold Shift: your hull is readable, the glow and nozzles small and dim, and they come back smoothly with speed.
+      In the dock's bay, are the softer engines right?
+- [ ] The six ships in the dock's bay and in flight: is a bigger ship's flame clearly bigger? (Among yours the
+      difference is small: the rule changes their length by under a fifth.)
+- [ ] Enemies and wingmen (a dart, a gunboat, a frigate, your squadron): flames that follow what they do.
+- [ ] Tab+H or Tab+Z: a Meridian's and a Bastion's flames from astern and abeam: long enough, not too long; J cripples
+      it and they go out; break one engine and its mouth is dark.
+- [ ] The wingman drone and the warp tunnel: the drone's flame follows it; the tunnel's is the full one.

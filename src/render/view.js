@@ -9,6 +9,7 @@ import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { rimSwatches } from './ships.js';
+import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
 import { createCapitals } from './capital.js';
 import { createCapitalFight } from './capitalfight.js';
@@ -136,7 +137,7 @@ export function createView(sim, gfx) {
     const mesh = actors.meshOf(player);
     mesh.position.copy(player.flight.position);
     mesh.quaternion.copy(player.flight.quaternion);
-    mesh.userData.setEngines(1, 1);
+    mesh.userData.setEngines(FLAME.boost);
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, 1, sim.tuning.boostFov);
     streaks.update(dt, 1, playerParams.boostSpeed);
     tunnel.update(time);

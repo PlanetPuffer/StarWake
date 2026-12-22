@@ -24,7 +24,7 @@ export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
  * - `tower(parts, { z, w, l, top, eyes })`: a superstructure on a deck at height `top`, its first part of kind
  *   `bridge`, a visor of `eyes` across its face; returns the bridge part.
  * - `emitter(parts, at, d, { mirror })`: a field emitter `d` across, facing along Z.
- * - `engine(parts, at, rad, len, { mirror })`: an engine, its nozzle in the side's engine colour; returns where it burns.
+ * - `engine(parts, at, rad, len, { mirror })`: an engine, its nozzle in the side's engine colour; returns where it burns and its nozzle's width.
  */
 const compact = {
   hull(parts, { L, W, H, y = 0, z = 0, taper = 0.3, nose = true }) {
@@ -106,7 +106,7 @@ const hegemony = {
       part('engine', 'chamfer', [rad * 2.5, rad * 2.2, len * 0.18], [x, y, z - len * 0.38], { mirror, material: 'accent' }),
       part('nozzle', 'box', [rad * 1.6, rad * 1.2, 0.04], [x, y, z + len / 2 + 0.01], { mirror, material: 'engine' }),
     );
-    return [x, y, z + len / 2 + 0.06];
+    return [x, y, z + len / 2 + 0.06, rad * 2];
   },
 };
 

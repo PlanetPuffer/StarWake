@@ -13,9 +13,9 @@ import { SHIPS as SHIP_DATA, SHIP_IDS, armedLoadout, startingProgress } from '..
 const SHIPS = SHIP_IDS;
 const OLD = SHIP_IDS.slice(0, 3); // the three ships from before hardpoints
 
-/** A plan's fingerprint: its parts in any order, its engines, guns and radius. */
+/** A plan's fingerprint: its parts in any order, its engines' points, guns and radius. */
 const hash = (p) => createHash('sha256').update(JSON.stringify({
-  parts: p.parts.map((x) => JSON.stringify(x)).sort(), engines: p.engines, guns: p.guns, radius: p.radius,
+  parts: p.parts.map((x) => JSON.stringify(x)).sort(), engines: p.engines.map((e) => e.slice(0, 3)), guns: p.guns, radius: p.radius,
 })).digest('hex').slice(0, 16);
 
 // Each ship's plan for seeds 0-39 as it was before hardpoints (fingerprints taken from that build).

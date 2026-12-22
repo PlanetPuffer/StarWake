@@ -16,7 +16,7 @@ const triangles = (group) => {
 };
 const meshesOf = (group) => {
   const out = [];
-  group.traverse((o) => { if (o.isMesh) out.push(o); });
+  group.traverse((o) => { if (o.isMesh && o.name !== 'flames') out.push(o); }); // its flames are light, not structure
   return out;
 };
 const HIGH = buildCapitalMesh(MERIDIAN, 'high');
@@ -25,7 +25,7 @@ const LOW = buildCapitalMesh(MERIDIAN, 'low');
 test('the Meridian carrier is drawn in three meshes, its hull, its lights and its marker lamps, the size of its hull', () => {
   const meshes = meshesOf(HIGH);
   assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'lamps']);
-  const box = new THREE.Box3().setFromObject(HIGH), hull = hullOf(MERIDIAN);
+  const box = meshesOf(HIGH).reduce((b, m) => b.expandByObject(m), new THREE.Box3()), hull = hullOf(MERIDIAN);
   assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);
   for (const k of ['x', 'y', 'z']) assert.ok(box.min[k] >= hull.min[k] - 6 && box.max[k] <= hull.max[k] + 6, `nothing drawn far out past what it collides as along ${k}`);
 });

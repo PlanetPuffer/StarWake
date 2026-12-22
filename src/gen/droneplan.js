@@ -30,7 +30,7 @@ function droneDesign() {
     part('engine', 'cylinder', [0.28, 0.28, 0.34], [0, 0, 0.99], { material: 'dark', taper: [0.85, 0.85] }),
     part('nozzle', 'disc', [0.18, 0.18, 0.01], [0, 0, 1.16], glow),
   ];
-  return { parts, engines: [[0, 0, 1.175]] };
+  return { parts, engines: [[0, 0, 1.175, 0.28]] };
 }
 
 const reach = (p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2;

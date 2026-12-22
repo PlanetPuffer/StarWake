@@ -116,13 +116,13 @@ function strip(kind, [x0, z0], [x1, z1], y, w, opts) {
   return part(kind, 'chamfer', [Math.hypot(dx, dz), 0.03, w], [(x0 + x1) / 2, y, (z0 + z1) / 2], { ...opts, rot: [0, -Math.atan2(dz, dx), 0] });
 }
 
-/** An engine nacelle: a tapered can, an intake ring, a dark nozzle and a glowing face. Returns the exhaust point. */
+/** An engine nacelle: a tapered can, an intake ring, a dark nozzle and a glowing face. Returns the exhaust point and the nozzle's width, [x, y, z, width]. */
 export function nacelle(parts, [x, y, z], rad, len, { mirror = x > 0, material = 'body', ring = 'accent', glow = true } = {}) {
   parts.push(part('engine', 'cylinder', [rad * 2, rad * 2, len], [x, y, z], { mirror, material, taper: [0.82, 0.82] }));
   parts.push(part('engine', 'ring', [rad * 1.95, rad * 1.95, rad * 0.28], [x, y, z - len * 0.45], { mirror, material: ring }));
   parts.push(part('engine', 'cylinder', [rad * 1.8, rad * 1.8, len * 0.12], [x, y, z + len * 0.52], { mirror, material: 'dark' }));
   if (glow) parts.push(part('nozzle', 'disc', [rad * 1.4, rad * 1.4, 0.01], [x, y, z + len * 0.585], { mirror, material: 'glow' }));
-  return [x, y, z + len * 0.6];
+  return [x, y, z + len * 0.6, rad * 2];
 }
 
 /**
@@ -2577,7 +2577,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     design,
     radius,
     parts: parts.map(scale),
-    engines: engines.map((e) => scale3(e, s)),
+    engines: engines.map(([x, y, z, nozzle]) => [x * s, y * s, z * s, nozzle * s]),
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
     thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],
     guns: guns.map((g) => scale3(g, s)),
