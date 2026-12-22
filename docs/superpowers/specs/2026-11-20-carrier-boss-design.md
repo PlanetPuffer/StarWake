@@ -10,7 +10,7 @@ Every call below is mine, made for the user to check.
 
 ## Goals
 
-- A boss that **dwarfs the player**: a capital ship about 80 units long, against a player ship about 6 long.
+- A boss that **dwarfs the player**: a command ship about 80 units long, against a player ship about 6 long.
 - **Parts you can kill separately**, each with a reason to:
   - **turrets** shoot at you;
   - **hangar bays** launch fighters and keep the hull armoured.

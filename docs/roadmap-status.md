@@ -203,8 +203,9 @@ changes the queue.
   5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
   6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5.
   7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
-  The other four backlog bugs of 2026-12-10 (a Bloom pilot's empty Encounters pilots, the capital previews, the
-  carrier and dreadnought called capital ships, the Reaver's size) are small and fit between the larger builds.
+  The other backlog bug of 2026-12-10, the Reaver's size, is small and fits between the larger builds (the Bloom
+  pilot's empty Encounters pilots, the capital previews and the carrier and dreadnought called capital ships are
+  fixed by the encounters-fixes PR).
 - **Watch:**
   - *The war's pace.* With a rival shot down worth 6 (`MOVES.rivalDowned`), weak play loses 19 wars of 30 where the
     test needs more than 15; it was 28. Rival flights PRs 2 and 3 must re-measure it.

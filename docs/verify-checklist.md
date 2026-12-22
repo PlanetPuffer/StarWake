@@ -616,3 +616,10 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 - [ ] A fleet battle: shoot the rival capital's exposed core while looking at it. The warp gate opens clear of the
       ship and its breaking sections (turned off your nose if need be), and no section drifts through it while you
       fly to it. The same for a raid capital crippled while you face it.
+
+## Encounters fixes (encounters-fixes)
+
+- [ ] Dock, Encounters, Capital ships (both destroyed at least once): the Meridian's and the Bastion's previews show the
+      whole ship through its jump in, big enough to read (it shares the frame with your stand-in), and hold the frame rate.
+- [ ] Flying for the Bloom: both navies' Pilots pages show their rosters, and a tile opens its dossier.
+- [ ] Encounters, Bosses: the carrier and the dreadnought read as command ships.

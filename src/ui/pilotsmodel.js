@@ -32,12 +32,13 @@ function rivalOf(progress) {
 }
 
 /**
- * The Encounters tab's Pilots page of `side`: the pilots you meet in a fight, so its tiles only when it is the side
- * yours is at war with, the same tiles as its War tab roster (rosterTiles); else none, with a note why.
+ * The Encounters tab's Pilots page of `side`: the pilots you fight, so its tiles (the same as its War tab roster,
+ * rosterTiles) when it is the side yours is at war with, and for a Bloom pilot either navy's (the Bloom fights both);
+ * else none, with a note why.
  */
 export function pilotTiles(progress, side) {
-  const rival = rivalOf(progress);
-  const note = !rival ? 'Fly for a side at war to meet its rival\'s pilots.'
+  const rival = rivalOf(progress), bloom = progress.side === 'bloom';
+  const note = bloom ? null : !rival ? 'Fly for a side at war to meet its rival\'s pilots.'
     : side !== rival ? "Your own side's pilots are on the War tab." : null;
   return { note, tiles: note ? [] : rosterTiles(progress).find((r) => r.side === side).tiles };
 }

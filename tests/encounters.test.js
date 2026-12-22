@@ -361,3 +361,13 @@ test("the dreadnought's entry tells of its tracking beam, its batteries and its 
   assert.equal(battery.name, 'Broadside battery');
   assert.match(battery.description, /flank/i);
 });
+
+test("the carrier and the dreadnought are command ships; only the Meridian and the Bastion are capital ships", async () => {
+  const { encounterFacts } = await import('../src/sim/encounterfacts.js');
+  for (const id of ['carrier', 'dreadnought']) {
+    const { description } = encounterFacts(id);
+    assert.match(description, /command ship/, id);
+    assert.doesNotMatch(description, /capital/i, id);
+  }
+  for (const id of ['meridian', 'bastion']) assert.match(encounterFacts(id).description, /capital ship/, id);
+});

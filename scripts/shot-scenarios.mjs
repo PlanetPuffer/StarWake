@@ -305,6 +305,26 @@ export const SCENARIOS = {
     describe: 'the dock (the Shop) for the chosen side',
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
+  encounters: {
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, and each navy's pilots page (for a Bloom pilot, both rosters)",
+    steps: ({ side }) => {
+      const open = (id, page) => [
+        { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
+        { settle: 6 }, { wait: 4000 },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
+        ...open('meridian', 'capital-ships'), { shot: 'meridian' },
+        ...open('bastion', 'capital-ships'), { shot: 'bastion' },
+        ...['compact', 'hegemony'].flatMap((navy) => [
+          { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelectorAll('.enc-tile').length ? 'ok' : 'FAIL: no pilot tiles'; })()` },
+          { wait: 400 }, { shot: `${navy}-pilots` },
+        ]),
+      ];
+    },
+  },
   flight: {
     describe: 'a run started, invincible, in space',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { settle: 2 }, { shot: 'flight' }],
