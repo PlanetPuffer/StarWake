@@ -153,6 +153,6 @@ export function installDom() {
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
   globalThis.window ??= { devicePixelRatio: 1 };
   globalThis.matchMedia ??= () => ({ matches: false });
-  globalThis.requestAnimationFrame = () => 0; // no frames: a test drives the reveal by its clock
+  globalThis.requestAnimationFrame ??= () => 0; // no frames: a test drives the reveal by its clock
   globalThis.cancelAnimationFrame = () => {};
 }
