@@ -183,5 +183,5 @@ test('crippled, it launches nothing, and the sector clears paying the top of its
   assert.ok(clear, 'the sector clears');
   assert.equal(clear.role, 'meridian');
   assert.equal(clear.boss, Math.round(10 * capitalPay(8) * 0.5));
-  assert.equal(sim.phase, 'gate');
+  assert.ok(sim.finisher && sim.phase === 'raid', 'its finisher first (see capitalfinisher.test.js)');
 });

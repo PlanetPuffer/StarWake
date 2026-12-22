@@ -301,10 +301,10 @@ function clearMessage(ev) {
   const o = ev.objective, failed = o && !o.won;
   const pay = failed ? ev.bonus : ev.bonus + ev.boss + (ev.surface ?? 0);
   const cost = (o?.deduction ?? 0) + (ev.surfaceCost ?? 0); // an objective's deduction, or what a convoy's escapes took
-  return {
-    centre: totalled(turning('SECTOR CLEAR', { under: `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}` })),
-    news: news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true }),
-  };
+  const cleared = totalled(turning('SECTOR CLEAR', { under: `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}` }));
+  const by = news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true });
+  // A raid's finisher has the card: what was paid is news.
+  return ev.finisher ? { news: [cleared.total, by] } : { centre: cleared, news: by };
 }
 
 /** The first hit on a shield dome: what holds it up (a generator, relays or both, see world.js domeHit's sources). */
@@ -399,6 +399,13 @@ export function messageFor(ev, sim) {
     case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };
     case 'alarm': return { centre: turning('SCRAMBLE', { style: 'danger', under: `${COUNT_WORDS[ev.count]} fighters from its bays` }) };
     case 'sectionShield': return { centre: turning('SHIELD DOWN', { under: 'its guns answer to one node, under the ring' }) };
+    case 'finisherOpen':
+      // Heavier than a turning point: it is what to do now, and the ship is counting down to its jump.
+      return { centre: ev.kind === 'rings' ? turning('RINGS OVERLOAD', { under: 'break the coupling in each ring as you pass', weight: DANGER })
+        : turning('FORGE OPEN', { style: 'danger', under: 'fly between the fires', weight: DANGER }) };
+    case 'relight': return { news: news('bad', 'THE COUPLINGS RELIGHT · GO AGAIN', { key: 'relight' }) };
+    case 'capitalFinished': return { news: news('money', `${CAPITAL_NAMES[ev.design]} DESTROYED · +${scoreText(ev.pay)}`, { ends: true }) };
+    case 'capitalJumpOut': return { news: news('plain', `${CAPITAL_NAMES[ev.design]} JUMPED AWAY`, { ends: true }) };
     case 'sectionDark':
       return { centre: turning(`${sectionWord(ev.name)} DARK`, { under: `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three` }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;

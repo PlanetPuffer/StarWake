@@ -87,6 +87,7 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     // and how far it has yet to roll for the sections that have fallen.
     shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, roll: 0,
     crippled: false, // with its parts (see the world's armParts): crippled, it drifts and rolls, its guns silent
+    holding: false,  // its finisher open (see finisher.js): it holds still
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
@@ -165,6 +166,7 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
   const before = near.length ? bodyClearance(cap.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity; // only ever a floor up to KEEP
   _was.copy(f.position);
   _wasTurn.copy(f.quaternion);
+  if (cap.holding) return;
   if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
     f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));
     f.quaternion.multiply(_home.setFromAxisAngle(NOSE, CRIPPLED_ROLL * dt));

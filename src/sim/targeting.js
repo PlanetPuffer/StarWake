@@ -6,6 +6,7 @@ import { markable, targetable, ROLE_STATS } from './ai.js';
 import { riding, shipHit } from './boss.js';
 import { segmentSphereHit } from './collision.js';
 import { behindDoor, shielded } from './capitalraid.js';
+import { FORGE, FORGE_REACH } from './finisher.js';
 import { work } from './work.js';
 
 const DEG = Math.PI / 180;
@@ -246,7 +247,8 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     }
     player.target = current;
     if (!current) return;
-    const tooFar = past(current) && current.flight.position.distanceTo(pos) - current.radius > longest; // your weapon chosen may still reach
+    const tooFar = (past(current) && current.flight.position.distanceTo(pos) - current.radius > longest) // your weapon chosen may still reach
+      || (current.role === FORGE && current.flight.position.distanceTo(pos) > FORGE_REACH); // its heat turns away the rest
     player.why = sealed(current) ? 'sealed' : tooFar ? 'far' : null;
   }
 

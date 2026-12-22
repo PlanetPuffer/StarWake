@@ -279,6 +279,55 @@ const SCRAMBLE_SHOTS = [
   ...[['4-node-close', 55], ['5-node-near', 130], ['6-node-far', 420]].flatMap(([name, back]) => [{ call: HELD(NODE_AT, OVER_NODE, back, 3) }, { shot: name }]),
 ];
 
+/**
+ * Advance `seconds` holding your ship at `from` looking at `to`, both `[x, y, z]` in the raided capital's own frame,
+ * its fighters cleared away and the HUD on; `then` runs first.
+ */
+const ABOARD_AT = (from, to, seconds, then = '') => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  ${then}
+  for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 30) {
+    const cap = sim.finisher?.cap ?? sim.capitals[0];
+    const world = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    const eye = world(${JSON.stringify(from)});
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, world(${JSON.stringify(to)}), new V(0, 1, 0).applyQuaternion(cap.flight.quaternion)));
+    sw.aim.reset(f.quaternion);
+    for (const e of sim.enemies) if (!e.mount) e.alive = false;
+    sw.advance(1 / 30);
+  }
+  document.getElementById('screen')?.style.setProperty('display', 'none');
+  // Wait for the frames queued: on a busy machine a screenshot taken with them still to draw times out.
+  const gl = sw.gfx.renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  return 'phase ' + sim.phase + ', finisher ' + (sim.finisher ? sim.finisher.kind + ' ' + (sim.finisher.over ?? 'on') : 'none');
+})()`;
+
+/** Cripple the raid's capital and let its finisher open. */
+const FINISHER_OPEN = `(() => { starwake.sim.skipWave(); starwake.advance(0.3); return starwake.sim.finisher ? 'open' : 'FAIL: no finisher'; })()`;
+/** Break finisher part `i` with one overwhelming bolt. */
+const BREAK_FINISHER = (i) => `const p = sim.finisher.parts[${i}]; const up = p.mount.up.clone();
+  sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  if (p.mount.kind === 'forge') sim.finisher.turnsAway = () => false;`;
+
+/** The finisher: the ring run along its lane, or the forge from over the canyon and inside it; then its end. */
+const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
+  { call: ABOARD_AT([190, 300, -720], [0, 80, -180], 0.8) }, { shot: '1-open' },
+  { call: ABOARD_AT([0, 112, -440], [20, 135, -270], 2) }, { shot: '2-fore' },
+  { call: ABOARD_AT([64, 100, -180], [130, 0, 0], 1, BREAK_FINISHER(0)) }, { shot: '3-middle' },
+  { call: ABOARD_AT([70, -100, 100], [0, -135, 270], 1.6, BREAK_FINISHER(1)) }, { shot: '4-aft' },
+  { call: ABOARD_AT([0, -112, 520], [0, -40, 100], 2.2, BREAK_FINISHER(2)) }, { shot: '5-breakup' },
+  { call: ABOARD_AT([620, 260, 200], [0, 0, 0], 3.2) }, { shot: '6-broken' },
+] : [
+  { call: ABOARD_AT([260, 280, -300], [0, 40, 0], 0.8) }, { shot: '1-open' },
+  { call: ABOARD_AT([190, 95, -22], [0, 45, 0], 2.2) }, { shot: '2-dive' },
+  { call: ABOARD_AT([105, 62, -24], [0, 45, 0], 1.3) }, { shot: '3-inside' },
+  { call: ABOARD_AT([120, 210, -60], [0, 40, 0], 1) }, { shot: '4-over' },
+  { call: ABOARD_AT([105, 62, -24], [0, 45, 0], 2.2, BREAK_FINISHER(0)) }, { shot: '5-breakup' },
+  { call: ABOARD_AT([520, 200, 0], [0, 0, 0], 3.2) }, { shot: '6-broken' },
+]);
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -1367,6 +1416,19 @@ export const SCENARIOS = {
   'raid-scramble': {
     describe: "a capital raid's first alarm seen from off its bay (flare, launch, fighters out), then its fire-control node 55, 130 and 420 off (--side compact: the Bastion, hegemony: the Meridian)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...SCRAMBLE_SHOTS],
+  },
+  'raid-finisher': {
+    describe: "a capital raid's finisher from opening to the break-up (--side compact: the Bastion's forge, hegemony: the Meridian's ring run), the HUD on",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...FINISHER_SHOTS(side === 'compact' ? 'bastion' : 'meridian')],
+  },
+  'raid-jump': {
+    describe: "a capital raid's finisher missed: the capital jumping away (--side as raid-finisher)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN },
+      { call: ABOARD_AT([700, 300, -500], [0, 0, 0], 3) }, { shot: '1-counting' },
+      { call: ABOARD_AT([700, 300, -500], [0, 0, 0], 0.6, 'sim.finisher.jump = 0.05;') }, { shot: '2-jumping' },
+      { call: ABOARD_AT([700, 300, -500], [0, 0, 0], 2) }, { shot: '3-gone' },
+    ],
   },
   'capital-rest': {
     describe: "your own capital (--side compact: the Meridian, hegemony: the Bastion) at rest, no enemy near: 600, 220 and 55 off its lit flank and 450 off its shaded one",
