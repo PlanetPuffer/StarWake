@@ -357,9 +357,10 @@ test('a stand held open is not worth farming: six fighters pay, one for each pla
 test('a phase it enters in its last stand says so, having no bays to surge', () => {
   for (const bays of [true, false]) {
     const { sim, boss } = carrierArena({ bays });
-    run(sim, 0.2, hold(sim));
-    boss.dmg.hull = 0.5 * boss.dmg.hullMax;
-    const said = ofType(run(sim, 0.2, hold(sim)), 'bossPhase');
+    boss.dmg.shield = 0;
+    boss.dmg.hull = 0.6 * boss.dmg.hullMax + 0.01;
+    sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -900, 0), damage: 500, owner: 'player', life: 1, radius: 0.6 });
+    const said = ofType(run(sim, 0.3, hold(sim)), 'bossPhase');
     assert.deepEqual(said.map((e) => [e.phase, e.stands]), [[2, !bays]]);
   }
 });
