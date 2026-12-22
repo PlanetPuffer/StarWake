@@ -101,8 +101,8 @@ function draw() {
     <div class="row"><span class="st" style="grid-column:1 / 4">${crews ? 'Fast crews: repairs take 4 s, not 9' : battle ? `Fleet: ${st.fleet}` : 'Repairs aboard take 9 s'}</span>${crews ? '<span></span>' : `<button data-act="crews" title="Repairs take 4 s, not 9">Hurry ${price(100, false)}</button>`}</div>
     <h2>Send out <small>${left ? `${left} order${left > 1 ? 's' : ''} left, ${st.free} place${st.free === 1 ? '' : 's'} in the wing` : 'no orders left this sector'}</small></h2>
     <div class="seg" role="group" aria-label="How they fly">${names.map((t, i) => `<button data-act="order" data-i="${i}" aria-pressed="${i === order}">${t}</button>`).join('')}</div>
-    <div class="two">${job(4, 'pair', lone ? 'Fighter' : 'Fighters', pc[0], lone ? 'One, plain' : 'A plain pair', once('pair', no(pc[0], 1, 0)))}${job(5, 'elite', 'Elite', pc[1], 'One, with a full kit', once('elite', no(pc[1], 1, 1, 'Corporal')))}</div>
-    <div class="who" style="margin-top:8px">${job(6, 'pilot', p[0], pc[2], `${p[1]}, ${p[2]}. Can be shot down and lost`, once('pilot', no(pc[2], 1, 2, 'Sergeant')))}<button data-act="next" aria-label="Next pilot">›</button></div>
+    <div class="two">${job(4, 'pair', lone ? 'Fighter' : 'Fighters', pc[0], lone ? 'One, plain' : 'A plain pair', once('pair', no(pc[0], 1, 0)))}${job(5, 'elite', 'Elite', pc[1], 'One, with a full kit', once('elite', !battle && sent.includes('pilot') ? 'Pilot sent' : no(pc[1], 1, 1, 'Corporal')))}</div>
+    <div class="who" style="margin-top:8px">${job(6, 'pilot', p[0], pc[2], `${p[1]}, ${p[2]}. Can be shot down and lost`, once('pilot', !battle && sent.includes('elite') ? 'Elite sent' : no(pc[2], 1, 2, 'Sergeant')))}<button data-act="next" aria-label="Next pilot">›</button></div>
     ${battle ? `<div style="margin-top:8px;display:grid">${job(7, 'bombers', 'Bomber flight', pc[3], 'Two, at their capital. Early is better', once('bombers', no(pc[3], 0, 3, 'Lieutenant')))}</div>` : ''}
   </div><div class="foot"><span>${n(w)} credits</span><button data-act="launch">Launch</button></div>`;
   (focus && box.querySelector(`[data-act="${focus}"]:not(:disabled)`) || box.querySelector('[data-act=launch]')).focus({ preventScroll: true });
@@ -111,7 +111,7 @@ function send(id, cost, count, places, text) { st.credits -= cost; sent.push(id)
 function act(a, i) { const p = PILOTS[who];
   if (a === 'repair') { st.credits -= Math.min(st.credits, st.repair); st.repair = 0; } else if (a === 'rearm') { st.credits -= Math.min(st.credits, st.rearm); st.rearm = 0; }
   else if (a === 'call') { const r = st.wing[i]; r[3] = r[3] === 'coming home' ? 'fighting' : 'coming home'; say(`${r[0]} ${r[3]}`); }
-  else if (a === 'all') { st.wing.forEach((r) => { if (r[2] > 0 && r[2] <= 70) r[3] = 'coming home'; }); say('All hurt ships called home'); }
+  else if (a === 'all') { st.wing.forEach((r) => { if (r[2] > 0 && r[2] < 70) r[3] = 'coming home'; }); say('All hurt ships called home'); }
   else if (a === 'crews') { st.credits -= price(100, false); crews = true; } else if (a === 'shuttle') { st.credits -= price(300, false); st.wing[1][3] = 'shuttle out'; fly(1); say('Shuttle away for Lark'); }
   else if (a === 'order') order = +i; else if (a === 'next') who = (who + 1) % PILOTS.length;
   else if (a === 'pair') send(a, price(st.free === 1 ? 125 : 250), Math.min(2, st.free), Math.min(2, st.free), 'Fighters away'); else if (a === 'elite') send(a, price(350), 1, 1, 'Elite away'); else if (a === 'pilot') send(a, price(p[3]), 1, 1, `${p[0]} away`);
