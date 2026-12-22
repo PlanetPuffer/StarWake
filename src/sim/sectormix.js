@@ -80,8 +80,8 @@ export const PAIR = 2;
  * keeps most of its fire, so its waves shrink less (PAIR_BASE); a wing of three or four hunts by halves. These are
  * where every band holds (tests/curve.test.js, tests/squadbands.js): with 0.05 for a pair, a geared Compact pilot's
  * sector 12 falls under its floor (0.89), and between 0.06 and 0.065 whole ships round a pair of veterans' larger
- * waves away; for the others 0.0365 to 0.0385 holds: at 0.035 a regular and a veteran in three places leave that
- * pilot a hair under it (0.8999), and at 0.04 a rookie and a veteran in four pass a Compact pilot's kill time.
+ * waves away; for the others 0.035 to 0.0385 holds, 0.035 with a geared Compact pilot a hair over that floor
+ * (0.9002), and at 0.04 a rookie and a veteran in four places pass a Compact pilot's kill time.
  */
 export const SQUADRON_BASE = 0.0375;
 export const PAIR_BASE = 0.07;
@@ -104,7 +104,8 @@ export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
  * rounded up: a mate fills their place whatever their tier, where an anonymous elite arrival is half its count, so a
  * squadron is more ships beside you than the wing it replaces. Each veteran flying makes the waves VETERAN_WAVE larger
  * again (of a solo sector's), for a veteran's fire. Together they keep a squadron helping and never carrying (see the
- * war design, "Built: PR 3"). With your capital there, the mates' room is MATE_CAPITAL_ROOM's by its design: the
+ * war design, "Built: PR 3"). With your capital there, the mates' room is MATE_CAPITAL_ROOM's by its design (over
+ * WING_ROOM's, the least a wing brings): the
  * Meridian's as without it (none, and three veterans leave a Compact pilot's stock sector 8 under its floor, 2.97);
  * the Bastion's none (one, and a Hegemony pilot's sector 12 attrition passes its ceiling, 1.51). In an objective
  * sector it is MATE_OBJECTIVE_ROOM's by its kind: an escort's (none, and two veterans leave a gunned Compact pilot's

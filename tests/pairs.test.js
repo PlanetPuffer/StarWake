@@ -148,6 +148,37 @@ test('a hunter with no one to hunt for EMPTY_TIME gives the turn to another who 
   assert.deepEqual(hunters(sim), [c]);
 });
 
+test('one back from a kill who broke off takes no turn from whoever got it when they are fit again', () => {
+  const sim = squad(3), step = () => stepTurns(sim, DT, hasPrey);
+  sim.wing.forEach((w, i) => { w.turn.since = i - 10; }); // the first in the wing goes first
+  step();
+  const [a] = hunters(sim);
+  assert.equal(a, sim.wing[0]);
+  noteKill(a, sim);
+  a.stun = 5;
+  step();
+  const [b] = hunters(sim);
+  assert.ok(b && b !== a);
+  b.mind.foe = foe(sim, 200);
+  a.stun = 0;
+  for (let t = 0; t < 2; t += DT) step();
+  assert.deepEqual(hunters(sim), [b]);
+});
+
+test('a hunter waiting with no taker holds up no other; one strayed too far to hunt takes no turn', () => {
+  const sim = squad(4), step = (seconds) => { for (let t = 0; t < seconds; t += DT) stepTurns(sim, DT, hasPrey); };
+  step(DT);
+  const [a, b] = hunters(sim);
+  a.mind.foe = b.mind.foe = null;
+  step(2 * EMPTY_TIME);
+  assert.ok(a.turn.empty > EMPTY_TIME && b.turn.empty > EMPTY_TIME, 'both count');
+
+  foe(sim, 200);
+  for (const w of sim.wing) w.flight.position.copy(sim.player.flight.position).x += 1e5;
+  step(2 * EMPTY_TIME);
+  assert.deepEqual(hunters(sim), [a, b], 'no one is near enough to have anyone to hunt');
+});
+
 test("a wingman shot down, breaking off or docking gives up their turn", () => {
   for (const out of [(w) => { w.alive = false; }, (w) => { w.pilot.breakT = 3; }, (w) => { w.dock = {}; }]) {
     const sim = squad(4);

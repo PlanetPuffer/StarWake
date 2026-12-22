@@ -214,8 +214,11 @@ function weighed(w, e, sim) {
   return d;
 }
 
+/** Whether `w` is out past its roam and LEASH from you, so comes back whatever it was doing. */
+const strayed = (w, sim) => w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
+
 /** Whether `w` has anyone to hunt from where they are (see weighed): who an empty-handed hunter's turn may go to (pairs.js). */
-export const hasPrey = (w, sim) => sim.enemies.some((e) => weighed(w, e, sim) < Infinity);
+export const hasPrey = (w, sim) => !strayed(w, sim) && sim.enemies.some((e) => weighed(w, e, sim) < Infinity);
 
 /** The enemy that shot `w` lately, while it is fair and near enough to fight; else null. */
 function attackerOf(w, sim) {
@@ -364,7 +367,7 @@ export function think(w, sim, rng, dt) {
     m.spot = shoulder(w, sim);
     return;
   }
-  const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
+  const leashed = strayed(w, sim);
   const guard = leashed || w.flying?.habit !== 'guardian' ? null : guardOf(w, sim);
   const attacker = leashed || guard ? null : attackerOf(w, sim);
   const foe = guard ?? attacker ?? (leashed ? null : hunt(w, sim));

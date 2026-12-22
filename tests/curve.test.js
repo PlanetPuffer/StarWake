@@ -572,7 +572,8 @@ function firstOf({ territory }) {
 test('no wall into the first border: from any kind of sector before it, at most 8% up (a boss sector into a boss-less border, the kinds band)', (t) => {
   let most = 0, across = 0;
   for (const side of PILOTS) {
-    const kinds = territoriesOf(side), border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
+    const kinds = [...territoriesOf(side), ...(SIDE_IDS.includes(side) ? [heldBy(side, 'yours', squad('defence', 3))] : [])];
+    const border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
     const attrition = (s, held) => cost(s, maxed, { waves: sectorWaves(s, { held, you: side }), boss: held.finale ? 0 : at(s).boss }).attrition;
     const into = attrition(BORDER_FROM, border), intoFinale = attrition(BORDER_FROM, finaleOf(border));
     for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {

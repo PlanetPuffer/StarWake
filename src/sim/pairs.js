@@ -17,7 +17,7 @@ export const LEAD_CONE = (10 * Math.PI) / 180;
 export const REST_TIME = 4;
 /** …counted while they are this near you. */
 export const BACK_NEAR = 200;
-/** A hunter with no enemy in reach this long gives their turn to another who can go. */
+/** A hunter with no enemy in reach this long gives their turn to another who has. */
 export const EMPTY_TIME = 3;
 /** The wing fires one kit secondary this often at most (seconds), by your side: the Hegemony's hit less, so come sooner. */
 export const WING_GAP = Object.freeze({ compact: 3, hegemony: 1.5 });
@@ -88,8 +88,12 @@ export function stepTurns(sim, dt, hasPrey) {
   for (const w of sim.wing) {
     if (!inSquad(w, sim)) continue;
     if (w.turn.hunting && (!fit(w) || out >= most)) w.turn.hunting = false;
-    if (w.turn.rest > 0 && w.flight.position.distanceTo(sim.player.flight.position) < BACK_NEAR) w.turn.rest -= dt;
-    if (w.turn.hunting || (size > PAIR && w.turn.rest > 0 && fit(w))) out++;
+    if (w.turn.hunting) out++;
+  }
+  for (const w of sim.wing) { // one back from a kill keeps the turn while they rest, unless another has it by now
+    if (!inSquad(w, sim) || w.turn.hunting || !(w.turn.rest > 0)) continue;
+    if (w.flight.position.distanceTo(sim.player.flight.position) < BACK_NEAR) w.turn.rest -= dt;
+    if (size > PAIR && w.turn.rest > 0 && fit(w)) out++;
   }
   for (; out < most; out++) {
     const next = nextUp(sim, size);
@@ -101,7 +105,7 @@ export function stepTurns(sim, dt, hasPrey) {
     w.turn.empty = w.mind.foe ? 0 : w.turn.empty + dt;
     if (w.turn.empty < EMPTY_TIME) continue;
     const next = nextUp(sim, size, hasPrey);
-    if (!next) break;
+    if (!next) continue;
     w.turn.hunting = false;
     begin(next, sim);
   }
