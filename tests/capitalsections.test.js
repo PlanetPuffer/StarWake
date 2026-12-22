@@ -239,7 +239,7 @@ test('the raid\'s line says the section, the one thing to break next, how much o
   breakPart(sim, e);
   assert.match(raidLine(sim), /^FORE SECTION · BREAK THE SHIELD · 1 OF 2 · ON ITS RING, ONE EACH SIDE( · \d+ FIGHTERS? OUT)?$/);
   breakPart(sim, partsOf(cap, 'emitter').find((p) => p.alive && p.mount.shields === 0));
-  assert.match(raidLine(sim), /^FORE SECTION · KNOCK OUT FIRE CONTROL · 0 OF 1 · ON THE SPINE, UNDER THE RING/);
+  assert.match(raidLine(sim), /^FORE SECTION · KNOCK OUT FIRE CONTROL · 0 OF 1 · ON TOP OF THE SPINE, AT ITS RING/);
   breakPart(sim, inSection(cap, 'firenode', 0)[0]);
   assert.match(raidLine(sim), /^FORE SECTION · WRECK ITS BAY · 0 OF 1/);
 });

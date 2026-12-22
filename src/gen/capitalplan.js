@@ -173,7 +173,7 @@ const MOUNTS = [...MAINS, ...pdMounts()];
  * sim/capitalfight.js), its `core`, its `rings`, its gun `mounts` (each named, `main` or `pd`, standing at `pos` on the
  * hull with its `up` out of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's
  * base radius; a main battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see
- * meridianParts), its three `sections` (see sim/capitalraid.js), `where` each step's parts are (as the raid says it),
+ * meridianParts), its three `sections` (see sim/capitalraid.js), `where` each step's parts are (as the raid says it: once, or one a section),
  * `fireEvery` (seconds between shots by gun role), its colours, and its `partColors`: the paint its parts wear (and its guns' mounts where it
  * carries none), its side's colours apart from its hull's, with the glow of their tips and the rim round them.
  */
@@ -187,7 +187,7 @@ export const MERIDIAN = freeze({
   mounts: MOUNTS,
   partMounts: meridianParts(MOUNTS, BAYS, ENGINES),
   sections: SECTIONS_NAMED,
-  where: { shield: 'ON ITS RING, ONE EACH SIDE', control: 'ON THE SPINE, UNDER THE RING', bay: 'IN ITS FLANKS' },
+  where: { shield: 'ON ITS RING, ONE EACH SIDE', control: ['ON TOP OF THE SPINE, AT ITS RING', 'UNDER THE SPINE, AT ITS RING', 'ON TOP OF THE SPINE, AT ITS RING'], bay: 'IN ITS FLANKS' },
   fireEvery: { pdturret: 1.4 },
   // Its broadsides' spots (see sim/capitalfight.js), on its starboard flank (mirrored to port): two on the fore block,
   // two on the aft, clear of the rings and the bays; each shifted 30 along it stays inside the hull.
@@ -363,7 +363,7 @@ export const BASTION = freeze({
   mounts: B_MOUNTS,
   partMounts: bastionParts(B_MOUNTS, B_BAYS, B_ENGINES),
   sections: [['FORE WORKS', -170], ['THE CANYON', 0], ['AFT WORKS', 170]].map(([name, z]) => ({ name, z })),
-  where: { batteries: 'ON ITS SPONSON ROOFS', coolant: 'ON THE CANYON WALLS', control: 'ON ITS END, BELLY OR BACK', bay: 'IN ITS SPONSONS' },
+  where: { batteries: 'ON ITS SPONSON ROOFS', coolant: 'ON THE CANYON WALLS', control: ['ON THE BOW END', 'UNDER ITS BELLY', 'ON THE SHOULDER OF THE KEEP'], bay: 'IN ITS SPONSONS' },
   fireEvery: { pdturret: 1.1, terracegun: 0.55 },
   // Its broadsides' spots (see sim/capitalfight.js), on the keep's starboard flank (mirrored to port): before the fore
   // sponson, either side of the canyon between the sponsons, and aft of the aft one; each shifted 30 along it stays inside.

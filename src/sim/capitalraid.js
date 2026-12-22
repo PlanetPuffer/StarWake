@@ -172,7 +172,8 @@ export function raidJob(cap, from) {
   });
   if (best === null) return null;
   const { id, down, total } = jobOf(cap, best);
-  return { section: best, name: cap.plan.sections[best].name, id, down, total, where: cap.plan.where[id] };
+  const where = cap.plan.where[id]; // one for the ship, or one a section
+  return { section: best, name: cap.plan.sections[best].name, id, down, total, where: Array.isArray(where) ? where[best] : where };
 }
 
 /**
