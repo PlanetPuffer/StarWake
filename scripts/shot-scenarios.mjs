@@ -458,19 +458,20 @@ const measured = (name, pick) => [
 ];
 
 /** Every convoy paint, by name (as the sheet's columns). */
-export const LIT_PAINTS = () => {
+const LIT_PAINTS = () => {
   const { compact, hegemony, other } = palettes.CONVOY_PAINTS;
   return { compact: compact[0], hegemony: hegemony[0], clay: other[0], olive: other[1], teal: other[2], mauve: other[3] };
 };
 const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
 const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
+const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
 /** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
-const sweep = (ground, paints) => Object.entries(paints).flatMap(([name, paint]) => [
-  RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(paint ? { body: paint.body, accent: paint.accent, dark: paint.dark } : {})})`),
-  { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, convoyPick), { shot: `${ground}-${name}-far` },
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, { body, accent, dark }]) => [
+  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify({ body, accent, dark })})`),
+  { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
 ]);
-export const LIT_GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city'];
+const LIT_GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city'];
 
 // The preview's show runs slowly headless (two steps a frame), so a capital ship takes this long to finish jumping in.
 const SETTLE_CAPITAL = 30000;
@@ -722,12 +723,12 @@ export const SCENARIOS = {
       const fixed = (ground) => [['target', target], ['guard', guard]].flatMap(([kind, pick]) => [
         { call: LOOK_SHADED(pick, 0, 105, 60) }, ...measured(`${ground}-${kind}`, pick), { shot: `${ground}-${kind}-far` },
       ]);
-      const brood = Object.fromEntries((palettes.BROOD_PAINTS ?? [null]).map((p, i) => [`brood${i + 1}`, p]));
+      const brood = Object.fromEntries(palettes.BROOD_PAINTS.map((p, i) => [`brood${i + 1}`, p]));
       return [
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
         ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CLEAR_STORMS, { settle: 6 },
-          ...sweep(ground, ground === 'alien' ? brood : LIT_PAINTS()), ...fixed(ground),
+          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(), convoyPick)), ...fixed(ground),
         ]),
       ];
     },

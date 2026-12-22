@@ -38,7 +38,7 @@ function groundMeshes() {
   return out;
 }
 
-test("every painted part of a ground target gives off at least its floor, in every paint, and keeps its colour", () => {
+test("every painted part of a ground target gives off its paint up to its floor where it faces you, in every paint, and is painted not metal", () => {
   for (const [label, mesh] of groundMeshes()) {
     for (const m of painted(mesh)) {
       const floor = GROUND_FLOOR[m.name];
@@ -47,7 +47,7 @@ test("every painted part of a ground target gives off at least its floor, in eve
       assert.ok(lum(m.color) * (m.userData.fill.value + own) >= floor - 1e-9, `${label}: ${m.name} under its floor`);
       const shader = compiled(m);
       assert.equal(shader.uniforms.uFill, m.userData.fill, label);
-      assert.match(shader.fragmentShader, /diffuseColor\.rgb \* uFill/, label);
+      assert.match(shader.fragmentShader, /diffuseColor\.rgb \* uFill \* \( 0\.45 \+ 0\.55 \* /, `${label}: an edge-on face unlit`);
       if (m.roughness !== 0.42) assert.deepEqual([m.metalness, m.roughness], [GROUND_SURFACE.metalness, GROUND_SURFACE.roughness], `${label}: ${m.name} is metal`);
     }
   }

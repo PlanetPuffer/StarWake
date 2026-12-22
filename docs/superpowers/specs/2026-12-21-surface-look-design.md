@@ -257,9 +257,10 @@ Rulings:
 - **Rim**: vehicles and the brood carry a thin one (the palette's existing `rim`); fixed targets a black one, so every
   ground part is one patched program, held by the view's swatches.
 - **Lamps** burn at half (the palette's `lamps`). **Trims** size nothing: the vehicle's `reach` is its bare parts'.
-- The hangar's and the Encounters tab's previews are unchanged.
+- The Encounters tab stages ground targets as the game does, so they are lit there too; the hangar's ship previews
+  are not ground targets.
 
 Measured (`node tests/tools/groundlit.mjs`, seed 7, sector 9, 250 off the shaded side, lamps and beacon hidden): every
 convoy paint on rock, snow, sand, lava and city and each brood palette meets the three targets of §2 (near black 2% at
-most, median L\* 25 or more, ΔE 16 or more). The fixed target and guard measured on each ground (from 105 off) are
+most, median L\* 25 or more, ΔE 16 or more; the tightest are the green sac on alien ground and the brick on rock). The fixed target and guard measured on each ground (from 105 off) are
 12% near black at most.

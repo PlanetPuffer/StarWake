@@ -16,7 +16,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 const option = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback);
 const out = resolve(root, option('--out', 'shots/ground-lit'));
-export const LIMITS = { black: 0.15, L: 22, dE: 15 };
+const LIMITS = { black: 0.15, L: 22, dE: 15 };
 
 if (!args.includes('--reuse')) {
   const run = spawnSync(process.execPath, [join(root, 'scripts/shot.mjs'), 'ground-lit', '--sector', '9', '--seed', option('--seed', '7'), '--out', out, '--port', option('--port', '5400'), '--gpu'], { stdio: 'inherit', cwd: root });
@@ -93,13 +93,17 @@ function measure(name) {
 
 const GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city', 'alien'];
 const PAINTS = ['compact', 'hegemony', 'clay', 'olive', 'teal', 'mauve'];
+const BROOD = ['brood1', 'brood2', 'brood3'];
 const NEVER = new Set(['rocky-clay', 'desert-clay']); // the clay is never picked there (palettes.js convoyPaint)
-const has = (name) => existsSync(join(out, `ground-lit-${name}-mask.png`));
 let failed = 0;
 console.log('ground   paint      pixels  near black  median L*  ΔE to ground');
 for (const ground of GROUNDS) {
-  for (const paint of [...PAINTS, 'brood1', 'brood2', 'brood3', 'target', 'guard']) {
-    if (!has(`${ground}-${paint}`)) continue;
+  for (const paint of [...(ground === 'alien' ? BROOD : PAINTS), 'target', 'guard']) {
+    if (!existsSync(join(out, `ground-lit-${ground}-${paint}-mask.png`))) {
+      console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} no shot`);
+      failed++;
+      continue;
+    }
     const m = measure(`${ground}-${paint}`), ours = paint !== 'target' && paint !== 'guard' && !NEVER.has(`${ground}-${paint}`);
     if (m.black === undefined) {
       console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  too few pixels to measure`);
@@ -116,7 +120,7 @@ console.log(failed ? `${failed} miss the design's targets` : 'every paint meets 
 /** Every paint on every ground: the middle `w` by `h` of each `kind` shot, `scale`d up, rows the grounds. */
 function sheet(kind, w, h, scale) {
   const gap = 4, cw = w * scale, ch = h * scale;
-  const rows = GROUNDS.map((ground) => (ground === 'alien' ? ['brood1', 'brood2', 'brood3'] : PAINTS).map((p) => join(out, `ground-lit-${ground}-${p}-${kind}.png`)).filter(existsSync)).filter((r) => r.length);
+  const rows = GROUNDS.map((ground) => (ground === 'alien' ? BROOD : PAINTS).map((p) => join(out, `ground-lit-${ground}-${p}-${kind}.png`)).filter(existsSync)).filter((r) => r.length);
   if (!rows.length) return;
   const width = PAINTS.length * (cw + gap), height = rows.length * (ch + gap), data = Buffer.alloc(width * height * 3);
   rows.forEach((row, y) => row.forEach((file, x) => {

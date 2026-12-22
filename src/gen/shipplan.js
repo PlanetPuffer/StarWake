@@ -2536,7 +2536,8 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
- * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
+ * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own; a
+ * vehicle, whose trims size nothing).
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1) {

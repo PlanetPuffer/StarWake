@@ -128,7 +128,7 @@ export function convoyPaint(rng, side, biome) {
  */
 export const BROOD_PAINTS = [
   { body: 0x553c78, accent: 0xb6a6cc, glow: 0x40ffd8, dark: 0x372848 }, // violet
-  { body: 0x3b6851, accent: 0xa9c9b8, glow: 0x30ffb0, dark: 0x284838 }, // green
+  { body: 0x3c6a52, accent: 0xa9c9b8, glow: 0x30ffb0, dark: 0x284838 }, // green
   { body: 0x743b43, accent: 0xcdaaae, glow: 0x00c8a0, dark: 0x48282d }, // wine
 ];
 const BROOD_RIM = 0xc8e8da;

@@ -73,8 +73,9 @@ function rimPatch(shader) {
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );');
 }
 
-// A ground target's light (see `lightGround`): a floor on every face, the light added where a face looks at you, as
-// linear luminance, so a navy and a plum are lifted as far as an ivory.
+// A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
+// luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
+// same for every paint, so a navy and a plum are lifted as far as an ivory.
 export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095 });
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;

@@ -52,11 +52,12 @@ test('one shader program serves every rim, whatever its colour', () => {
   assert.notDeepEqual(compiled(a).uniforms.uRim.value.toArray(), compiled(b).uniforms.uRim.value.toArray());
 });
 
-test('your ship and a fixed ground target have no rim', () => {
-  for (const [role, palette] of [['wayfarer', wornPalette(createRng(2), null)], ['flak', pickPalette(createRng(2), 'raider', 'flak')]]) {
-    for (const m of painted(buildShipMesh(planBuilt(createRng(2), role), palette))) {
-      assert.equal(compiled(m).uniforms.uRim, undefined, role);
-    }
+test('your ship has no rim, and a fixed ground target a black one', () => {
+  for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'wayfarer'), wornPalette(createRng(2), null)))) {
+    assert.equal(compiled(m).uniforms.uRim, undefined, m.name);
+  }
+  for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'flak'), pickPalette(createRng(2), 'raider', 'flak'), { ground: true }))) {
+    assert.equal(compiled(m).uniforms.uRim.value.getHex(), 0, m.name);
   }
 });
 
