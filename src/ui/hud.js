@@ -19,6 +19,7 @@
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
+import { SQUAD } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
@@ -536,7 +537,7 @@ export function showLines(box, list, shown, build, dress) {
 }
 
 /** The radar's shapes as a voice line opens with them. */
-const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', lozenge: '♦', cross: '✕' });
+export const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', lozenge: '♦', cross: '✕' });
 
 /** A voice line's node: its speaker's side mark and callsign (a rival of yours starred), then the words. */
 function voiceNode(line) {
@@ -584,7 +585,7 @@ const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
  * opens, when nothing more is called (only a relay stands in space, where the gate opens).
  */
 const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
-export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' ? CALLS_LINES[sim.calls] : '');
+export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' && sim.phase !== 'duel' ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The HUD's bay line heading for a mouth of your side's capital (see landing.js approachOf): the bay, whether your
@@ -804,6 +805,8 @@ export function phaseLabel(sim, status) {
       return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
+    case 'formup': return `FORM UP · THEIR SQUADRON IN ${clock(sim.phaseTimer)}`;
+    case 'duel': return sim.duel.over ? 'BREAKING OFF' : `BREAK THEIR SQUADRON · ${duelBars(sim).theirs.pilots.filter((p) => p.state === 'in').length} LEFT`;
     case 'raid': return 'BREAK ITS THREE SECTIONS';
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
@@ -906,6 +909,30 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
     return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
+}
+
+/**
+ * A squadron duel's two bars once their squadron is in (see duelfight.js), else null: `{ ours, theirs }`, each side's
+ * `name`, its nerve's share `hull` (it breaks at half), its `state` (how many it has left, and how near it is to
+ * breaking: NEAR BREAKING when one more shot down would do it) and its `pilots`, `{ name, state }`: 'in', 'leaving' or
+ * 'gone'.
+ */
+export function duelBars(sim) {
+  const d = sim.duel;
+  if (!d?.theirs) return null;
+  const bar = (name, side, pilots) => {
+    const left = pilots.filter((p) => p.state === 'in').length;
+    const near = side.nerve - SQUAD.loss <= side.size / 2 && side.nerve < side.size;
+    return { name, hull: Math.max(0, side.nerve / side.size), pilots, state: side.broken ? 'BROKEN' : `${left} LEFT${near ? ` · ${side.nerve <= side.size / 2 ? 'BREAKING' : 'NEAR BREAKING'}` : ''}` };
+  };
+  const stateOf = (ship, leaving) => (!ship?.alive ? 'gone' : leaving ? 'leaving' : 'in');
+  return {
+    ours: bar('YOUR SQUADRON', d.ours, d.mates.map((m) => {
+      const w = sim.wing.find((s) => s.mate?.id === m.id);
+      return { name: m.callsign, state: stateOf(w, w?.leaving) };
+    })),
+    theirs: bar('THEIRS', d.theirs, d.foes.map((p, i) => ({ name: p.callsign, state: stateOf(d.squad.ships[i], d.theirs.leaving.has(d.squad.ships[i].id)) }))),
+  };
 }
 
 /** The most bombers marked at once. */
@@ -1193,8 +1220,10 @@ export function createHud(root) {
     const box = el('div', `battle-side ${kind}`, battleEl);
     const head = el('div', 'battle-head', box);
     const name = el('span', 'battle-name', head), state = el('span', 'battle-state', head);
-    const fill = el('div', 'battle-hull', el('div', 'battle-track', box));
-    return { name, state, fill };
+    const track = el('div', 'battle-track', box);
+    const fill = el('div', 'battle-hull', track);
+    el('div', 'duel-break', track); // a duel's side breaks at half
+    return { name, state, fill, who: el('div', 'duel-who', box) };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
   battleEl.hidden = true;
@@ -1564,8 +1593,10 @@ export function createHud(root) {
         setHidden(bossFuse, bar.fuse === null);
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
       }
-      const bars = battleBars(sim, battle);
+      const duel = duelBars(sim), bars = duel ?? battleBars(sim, battle);
       setHidden(battleEl, bars === null);
+      battleEl.classList.toggle('duel', duel !== null);
+      status.classList.toggle('under-duel', duel !== null);
       status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
       card.classList.toggle('under-bars', bars !== null);
       if (bars) {
@@ -1573,6 +1604,11 @@ export function createHud(root) {
           setText(box.name, b.name);
           setText(box.state, b.state);
           box.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
+          const key = (b.pilots ?? []).map((q) => `${q.name} ${q.state}`).join();
+          if (box.shown === key) continue; // rebuilt only as someone leaves
+          box.shown = key;
+          box.who.replaceChildren();
+          for (const q of b.pilots ?? []) el('span', `duel-pilot ${q.state}`, box.who, q.name);
         }
       }
 

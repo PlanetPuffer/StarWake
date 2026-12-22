@@ -227,10 +227,10 @@ const whereText = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
  */
 export function arrivalMessage(sim, opens = false) {
   const where = whereText(sim);
-  const role = isSquadron(sim.mix) ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
+  const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
   const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? `SQUADRON ${role}` : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
   // `opens`: a fleet battle or a capital raid, whose own opening card says where it is (one card, not two).
-  const centre = opens ? undefined : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
+  const centre = opens ? undefined : sim.duel ? chapter('SQUADRON DUEL', { over: where, under: 'Break them before they break you' }) : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
   const lines = [];
   if (role) {
     const holder = shortName(sim.territory.sides[0]).toUpperCase();
@@ -247,6 +247,7 @@ export function arrivalGoal(sim) {
   if (kind === 'defend') return `HOLD THE STATION ${clock(DEFEND_TIME)}`;
   if (kind === 'intercept') return `STOP THE COURIER · ${clock(INTERCEPT_TIME)}`; // short: the courier's bar is beside it
   const n = sim.waveTotal;
+  if (sim.duel) return 'CLEAR THE WAVE, THEN THEIR SQUADRON';
   const waves = n === 1 ? 'CLEAR THE WAVE' : `CLEAR ${n} WAVES`;
   if (sim.stage === 'space') return n === 0 ? 'DESCEND' : `${waves}, THEN DESCEND`;
   if (sim.terrain && sim.objective) return 'DESTROY THE GROUND TARGETS';
@@ -275,6 +276,7 @@ function clearedBy(ev) {
   if (ev.battle === 'won') return `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`;
   if (Object.hasOwn(CAPITAL_NAMES, ev.role)) return `${CAPITAL_NAMES[ev.role]} CRIPPLED`;
   if (ev.role) return `${BOSS_NAMES[ev.role]} DOWN`;
+  if (ev.duel) return 'DUEL WON';
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
 }
 
@@ -315,7 +317,7 @@ export function shieldedText({ generator, relays }) {
  */
 function pilotArrival(ev, sim) {
   if (ev.lead === false) return null; // a flight's leader names it
-  const count = ev.flight > 1 ? `FLIGHT OF ${ev.flight}` : null;
+  const count = ev.flight > 1 ? `${sim.duel ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
   const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
   if (!ev.rival) return { news: arrives };
   return {
@@ -344,6 +346,16 @@ function callout(ev) {
   };
 }
 
+/** A named pilot shot down, and how: 'GOT OUT' one a duel spared (see duelfight.js downed). */
+const downText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${{ brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING'}`;
+
+/** A duel's end: the side that breaks says it in the centre, a draw in the news. */
+function duelOver(result) {
+  if (result === 'won') return { centre: turning('THEY BREAK OFF') };
+  if (result === 'lost') return { centre: turning('WE BREAK OFF', { style: 'danger', under: 'The way out is open' }) };
+  return { news: news('plain', 'DRAWN · BOTH SQUADRONS BREAK OFF', { ends: true }) };
+}
+
 /** One unnamed wingman down is named; more are counted. */
 const wingmenDown = (callsigns) => (callsigns.length > 1 ? `${callsigns.length} WINGMEN DOWN` : `${callsigns[0]} IS DOWN`);
 
@@ -364,7 +376,7 @@ export function messageFor(ev, sim) {
     case 'shieldDown': return { reticle: { key: 'shields', text: 'SHIELDS DOWN', seconds: 1.5, flash: true } };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { weight: DEATH, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
     case 'boundary': return ev.inside ? null : { centre: danger('TURN BACK', { under: 'Leaving the sector' }) };
-    case 'waveStart': return { centre: waveCard(ev) };
+    case 'waveStart': return sim.duel ? null : { centre: waveCard(ev) };
     case 'bounty':
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
         : news('money', rogueBounties([ev.credits]), { key: 'rogue bounty', value: ev.credits, join: rogueBounties }) };
@@ -374,8 +386,10 @@ export function messageFor(ev, sim) {
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
     case 'pilotPulls': return { news: news('good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
-    case 'flightBreaks': return { centre: turning('THEY BREAK OFF') };
-    case 'pilotDown': return { news: news('good', `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`) };
+    case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
+    case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
+    case 'duelOver': return duelOver(ev.result);
+    case 'pilotDown': return { news: news('good', downText(ev)) };
     case 'bayClear': return { news: news('plain', 'THE BAY CLEARED YOU OUT · LAUNCHED') };
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
     case 'sectorClear': return clearMessage(ev);
@@ -417,6 +431,7 @@ export function messageFor(ev, sim) {
       return { centre: totalled(chapter('TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
     case 'descent': return { centre: chapter('DESCEND', { under: 'Destroy the ground targets' }) };
     case 'gateOpen': // a hole's fight already over (the rival crippled) says nothing more
+      if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       return { centre: ev.hole ? chapter('WARP HOLE OPEN', { under: 'or stay and fight', still: () => sim.phase === 'battle' }) : chapter('WARP GATE OPEN') };
     case 'pickup': return { kit: pickupNote(ev) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed) };
@@ -436,7 +451,7 @@ export function messageFor(ev, sim) {
     case 'abilityRefused': return { reticle: { key: 'refused', text: abilityText(ev), seconds: 1.2, calm: true } };
     case 'wingLeaving': return { news: news('plain', 'WING BREAKING OFF') };
     case 'wingDown': // a squadron mate by name and how, the anonymous counted
-      return { news: ev.name ? news('bad', `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`)
+      return { news: ev.name ? news('bad', downText(ev))
         : news('bad', wingmenDown([ev.callsign]), { key: 'wingmen', value: ev.callsign, join: wingmenDown }) };
     case 'callout': return callout(ev);
     default: return null;

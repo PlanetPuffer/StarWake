@@ -309,11 +309,20 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .battle-side.theirs .battle-head { color: var(--danger); }
 .battle-side.theirs .battle-track { background: rgba(255, 85, 71, 0.12); }
 .battle-side.theirs .battle-hull { background: var(--danger); transform-origin: right; }
+.duel-break, .duel-who { display: none; }
+.battle.duel .battle-track { clip-path: none; }
+.battle.duel .duel-break { display: block; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--hud); }
+.battle.duel .duel-who { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 5px; font: 500 11px var(--font-mono); letter-spacing: 0.08em; color: var(--hud); }
+.battle.duel .battle-side.theirs .duel-who { justify-content: flex-end; }
+.duel-pilot { padding: 0 3px; background: rgba(4, 10, 20, 0.74); }
+.duel-pilot.leaving { opacity: 0.6; font-style: italic; }
+.duel-pilot.gone { opacity: 0.4; text-decoration: line-through; }
 .boss-fuse { height: 3px; background: rgba(196, 162, 255, 0.14); }
 .boss-fuse[hidden] { display: none; }
 .boss-fuse-fill { height: 100%; background: var(--boost); transform-origin: left; }
 .status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; justify-items: start; }
 .status.under-bars { top: 66px; } /* a fleet battle's two hull bars run across the top */
+.status.under-duel { top: 88px; } /* a duel's bars carry names under them */
 .status > :not(:empty) { padding: 0 6px; margin-left: -6px; background: rgba(4, 10, 20, 0.74); }
 .status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
@@ -684,6 +693,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-dest[data-zone="attack"], .route-dest[data-zone="rival"], .route-dest[data-zone="raid"] { border-color: rgba(255, 85, 71, 0.7); }
 .route-dest[data-zone="battle"] { border-color: var(--boost); border-width: 2px; } /* on the line: the war's biggest fight */
 .route-dest-tag { font: 600 9px var(--font-mono); letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
+.route-dest-marks { display: flex; gap: 8px; font-size: 13px; line-height: 1; }
 .route-dest-boss { width: 14px; height: 14px; stroke: var(--danger); } /* a boss sector's mark */
 .route-detail { display: grid; justify-items: start; gap: 10px; min-height: 150px; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
 .route-detail-hint { margin: 0; align-self: center; font: 500 11px var(--font-mono); letter-spacing: 0.12em; color: var(--hud-dim); }

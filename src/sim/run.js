@@ -19,6 +19,7 @@ import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
+import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 
@@ -77,9 +78,9 @@ export const WAVE_TWISTS = Object.freeze(['elite', 'bounty', 'ambush', 'salvage'
 
 /**
  * Whether a card or a run's sector (`{ mix, capital, battle }`) is an ordinary sector, a solo or a squadron one: not an
- * objective, a capital raid or a fleet battle (none of which has a boss come, whatever its card drew).
+ * objective, a capital raid, a fleet battle or a squadron duel (none of which has a boss come, whatever its card drew).
  */
-export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix);
+export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix) && !x.mix?.duel;
 /** Whether a card or a run's sector is an ordinary one with a boss to end it (see isOrdinary). */
 export const bossSector = (x) => isOrdinary(x) && Boolean(x.boss);
 
@@ -114,9 +115,11 @@ const SOLO_AT = Symbol('solo territory');
  * capital ship's design (null for none), and such a card has no twist and its boss never comes. A squadron card may
  * hold your side's capital (see yourcapital.js, drawn apart too): its mix carries the design as `capital`. Your rank's `perks`
  * (see ranks.js; none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the
- * rest from its own stream (see extraCard), so no other card's draw shifts.
+ * rest from its own stream (see extraCard), so no other card's draw shifts. A squadron card may be a squadron duel's
+ * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
+ * downed in it is fit no longer.
  */
-export function routeCards(run, perks = NO_PERKS) {
+export function routeCards(run, perks = NO_PERKS, log = {}) {
   const k = run.sector + 1;
   const route = run.route.join('.');
   const rng = createRng(hashSeed(run.seed, 'route', k, route));
@@ -158,7 +161,7 @@ export function routeCards(run, perks = NO_PERKS) {
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return withBossOdds(run, k, route, level, offerBattle(run, k, route, keepObjectives(run, k, cards), count));
+  return withBossOdds(run, k, route, level, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count), log));
 }
 
 /**
@@ -174,7 +177,7 @@ function withBossOdds(run, k, route, level, cards) {
   return cards.map((c) => {
     const r = createRng(hashSeed(run.seed, 'boss odds', k, route, c.index));
     const drawn = r.chance(BOSS_ODDS);
-    const boss = drawn || (isOrdinary(c) && due) ? c.boss : null;
+    const boss = !c.mix.duel && (drawn || (isOrdinary(c) && due)) ? c.boss : null;
     return { ...c, boss, spaceWaves: c.planet ? planetFlow(r, level, c.twist, boss) : null };
   });
 }
@@ -217,6 +220,29 @@ function offerBattle(run, k, route, cards, count) {
   }
   const offered = out.some((c) => c.battle);
   return out.map((c) => ({ ...c, battleOffered: offered }));
+}
+
+/** The run's mates still fit: those it launched with but the ones downed, `log` the sector just flown's pilot log. */
+const fitMates = (run, log = {}) => {
+  const met = foldMet(run.war.met ?? {}, log);
+  return (run.war.squadron ?? NONE).filter((m) => !met[m.id]?.downed);
+};
+
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`) with the squadron duels drawn (the squadron duel design, §4):
+ * from DUEL.from, unless one of the last two sectors flown was a duel or no named mate is fit, a squadron card that is
+ * no planet's is a duel's with odds of DUEL.chance, on its own stream, so no other draw shifts. Its mix carries
+ * `duel: { theirs }`, how many of theirs meet your wing; it has no twist and no capital of yours (and no boss: see
+ * withBossOdds).
+ */
+function offerDuels(run, k, route, cards, log) {
+  const mates = fitMates(run, log);
+  if (!SIDE_IDS.includes(run.side) || !duelDue({ sector: k, lastDuel: run.lastDuel ?? 0, mates })) return cards; // the two navies' alone
+  return cards.map((c) => {
+    if (!isSquadron(c.mix) || c.planet || !createRng(hashSeed(run.seed, 'squadron duel', k, route, c.index)).chance(DUEL.chance)) return c;
+    const { role, wing } = c.mix;
+    return { ...c, twist: null, mix: { kind: 'squadron', role, wing, duel: { theirs: theirShips(wing, duelTier(mates.slice(0, wing))) } } };
+  });
 }
 
 /**
@@ -723,6 +749,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     mix: SOLO,     // this sector's mix (see sectormix.js): sector 1 is solo
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
+    lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
     battlesWon: {}, // fleet battles won and cleared, by the rival side beaten (see battlesWon)
     territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, SOLO), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
@@ -796,6 +823,7 @@ export function advanceRun(run, sim, card) {
     battle: card.battle ?? null,
     arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
     lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
+    lastDuel: card.mix.duel ? run.sector + 1 : run.lastDuel ?? 0,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
@@ -830,11 +858,11 @@ export function advanceRun(run, sim, card) {
 /**
  * The boss-less ordinary sectors in a row once the run flies `card` (see BOSSLESS_MAX): one more for a boss-less
  * ordinary sector, none after a boss sector, a capital raid or a fleet battle (each ends on a boss or a capital), and
- * as many as before for an objective sector. A run made before the count was kept has none.
+ * as many as before for an objective sector or a squadron duel. A run made before the count was kept has none.
  */
 function bosslessAfter(run, card) {
   if (isOrdinary(card)) return card.boss ? 0 : (run.bossless ?? 0) + 1;
-  return isObjective(card.mix) ? (run.bossless ?? 0) : 0;
+  return isObjective(card.mix) || card.mix.duel ? (run.bossless ?? 0) : 0;
 }
 
 /**
@@ -1041,13 +1069,15 @@ const standingGained = (run, sim) => masteryGained(run, sim) + squadronsCleared(
 
 /**
  * The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js),
- * an objective sector by its outcome, a fleet battle by its end once over.
+ * an objective sector by its outcome, a fleet battle by its end once over,
+ * a squadron duel by how it ended.
  */
 const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared, sectorOutcome(run, sim));
 
 /** What `sim`'s sector settled for the war beyond its space (see campaign.js tallySector): its objective, its battle, or null. */
 function sectorOutcome(run, sim) {
   if (sim.mission) return { kind: sim.mission.kind, won: sim.mission.won };
+  if (run.mix?.duel && sim.duel) return { kind: 'duel', result: sim.duel.over ?? (sim.player.alive === false ? 'lost' : 'left') }; // undecided: you died, or are gone
   return run.battle && sim.battleOver ? { kind: 'battle', won: sim.battleOver === 'won' } : null;
 }
 
