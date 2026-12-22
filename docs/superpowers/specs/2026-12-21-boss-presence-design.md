@@ -382,6 +382,9 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
   in. A pilot who stays on it sees its hull come within about 70 of them (150 before); one who sits still, 140 (310).
 - **It leaves its leg for the seal or the bearing-in only with room to** (`course.js` `roomAlong`), and takes a new
   leg when it is done.
+- **Your wing flies round a boss under way** (`wing.js` `bulk`, `ai.js` avoidance): it took the boss's bulk as
+  standing still, and a dreadnought at 40 ran into a wingman; it now turns off it by their closing speed, a carrier's
+  as well.
 - **What still is not held**: a pilot sitting inside a star's heat by the arena's edge leaves it no leg clear of the
   heat, and it can dip its hull, never its middle, into it (the carrier's course does the same).
 - **Measured** (`bossflight.mjs`, three seeds, 90 s a phase; before → after, a pilot who stays on it):

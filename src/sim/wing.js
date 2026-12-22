@@ -565,7 +565,7 @@ export function bulk(sim) {
   if (sim.station?.alive) _bulk.push({ pos: sim.station.flight.position, radius: sim.station.hull.reach });
   const b = sim.boss;
   if (!b?.alive) return _bulk;
-  if (bodily(b)) _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius });
+  if (bodily(b)) _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius, velocity: b.flight.velocity }); // it may bear down on them
   for (const p of b.parts) {
     if (!p.alive) continue;
     if (p.hull) _bulk.push({ pos: p.flight.position, radius: p.hull.reach });

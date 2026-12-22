@@ -1288,17 +1288,16 @@ export const SCENARIOS = {
     ],
   },
   dreadnought: {
-    describe: 'the dreadnought on its course: on a leg, the same leg 4 s on from where you were looking, turning, steadying as its lance charges, sweeping, and in its last phase bearing in on you',
+    describe: 'the dreadnought on its course: on a leg, the same leg 4 s on from where you were looking, steadying as its lance charges, sweeping, and in its last phase bearing in on you',
     steps: ({ side, sector }) => [
-      ...launchRun(side, sector), ...invincible,
+      ...launchRun(side, sector),
       { call: JUMP(sector, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
-      { call: BOSS_IN }, { settle: 3 },
+      { call: BOSS_IN }, ...invincible, { settle: 3 }, // after the jump: its sector's sim starts you mortal
       { call: PARADE({ until: `ai.course.run && boss.flight.velocity.length() > 36 && ${SIDE_ON}` }) }, { shot: 'leg' },
       { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
-      { call: PARADE({ until: '!ai.course.run && ai.course.age > 1.5' }) }, { shot: 'turn' },
       { call: PARADE({ until: `ai.beam.mode === 'charge'`, more: 1.4 }) }, { shot: 'steadied' },
       { call: PARADE({ until: `ai.beam.mode === 'sweep'`, more: 1.2 }) }, { shot: 'sweep' },
-      { call: PARADE({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29', until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
+      { call: PARADE({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3', until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
     ],
   },
   braced: {

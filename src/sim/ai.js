@@ -754,14 +754,14 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   return out;
 }
 
-/** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
+/** The push off obstacle `o` (`{ pos, radius }`, `velocity` for one under way) on `ship`'s path by it, added to `out` (see avoidance). */
 function push(ship, o, out) {
   if (o.alive === false) return;
   // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
   // them clear of its path.
   const pos = ship.flight.position, vel = ship.flight.velocity, at = o.pos;
-  const vx = vel.x, vy = vel.y, vz = vel.z;
-  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD)));
+  const by = o.velocity, vx = vel.x - (by ? by.x : 0), vy = vel.y - (by ? by.y : 0), vz = vel.z - (by ? by.z : 0);
+  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD || 1)));
   const ahead = t * LOOKAHEAD;
   const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
   const clearance = o.radius + ship.radius + AVOID_MARGIN;
