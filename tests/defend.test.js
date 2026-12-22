@@ -19,10 +19,11 @@ import { QUARRY_ROLES, pickQuarry, rideable } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
-import { arrivalText, clearText, defendNote, defendText, phaseLabel, rosterRows, waveText } from '../src/ui/hud.js';
+import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { MARK_BIT, SIDE_MARKS, sidesPresent } from '../src/ui/sidemarks.js';
 import { intensityFor } from '../src/audio/music.js';
+import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const WING = OBJECTIVES.defend.wing;
@@ -426,14 +427,16 @@ test('the HUD line: the time left and the station\'s health, then once decided, 
   assert.equal(phaseLabel(sim), 'STATION LOST · CLEAR THE ATTACKERS');
 });
 
-test('the messages: a defend arrives saying so (and its wing), an attack says it is on the station, the station held or lost', () => {
-  assert.match(arrivalText(defendSim({ wing: 0 })), /\nDEFEND · HOLD THE STATION 2:30$/);
-  assert.match(arrivalText(defendSim()), /\nDEFEND · HOLD THE STATION 2:30 · (AN ELITE WINGMAN|2 WINGMEN) GUARDS? IT$/);
-  assert.equal(defendNote({ mission: null, wing: [] }), '', 'none outside a defend');
-  assert.equal(waveText({ index: 1, total: 4, from: 'station' }), 'ATTACK 2/4 · ON THE STATION');
-  assert.equal(defendText({ type: 'stationHeld', saved: 3, total: 3 }), 'STATION HELD · CLEAR THE ATTACKERS');
-  assert.equal(defendText({ type: 'stationLost' }), 'STATION LOST · NO BONUS · KILL PAY HALVED');
-  assert.equal(defendText({ type: 'stationWarn', share: 0.5 }), 'STATION AT 50%');
+test('the messages: a defend arrives saying so, an attack says it is on the station, the station held or lost', () => {
+  for (const sim of [defendSim({ wing: 0 }), defendSim()]) { // who guards it is the roster's
+    const said = arrivalSaid(sim);
+    assert.match(said.card, /^SECTOR \d+ · .+ \/ DEFEND$/);
+    assert.deepEqual([said.goal, said.news], ['HOLD THE STATION 2:30', []]);
+  }
+  assert.equal(cardSaid({ type: 'waveStart', index: 1, total: 4, from: 'station' }), 'ATTACK 2/4 / On the station');
+  assert.equal(newsSaid({ type: 'stationHeld', saved: 3, total: 3 }), 'STATION HELD');
+  assert.equal(newsSaid({ type: 'stationLost' }), 'STATION LOST · NO BONUS · KILL PAY HALVED');
+  assert.equal(newsSaid({ type: 'stationWarn', share: 0.5 }), 'STATION AT 50%');
 });
 
 test('the station warns as it falls to half and a quarter of its health, once each', () => {
@@ -451,9 +454,13 @@ test('the station warns as it falls to half and a quarter of its health, once ea
 
 test('the clear says how the defend went: won, with what of the station stands; lost, with what it cost', () => {
   const objective = (saved, deduction) => ({ kind: 'defend', saved, total: 3, won: saved > 0, deduction });
-  assert.equal(clearText({ role: 'defend', bonus: 100, boss: 400, flawless: false, objective: objective(3, 0) }), 'STATION HELD · SECTOR CLEAR · +500');
-  assert.equal(clearText({ role: 'defend', bonus: 100, boss: 400, flawless: false, objective: objective(2, 120) }), 'STATION HELD · 2/3 STANDING · SECTOR CLEAR · +500 · −120');
-  assert.equal(clearText({ role: 'defend', bonus: 100, boss: 0, flawless: false, objective: objective(0, 350) }), 'STATION LOST · SECTOR CLEAR · +100 · −350');
+  const clear = (boss, o) => {
+    const ev = { type: 'sectorClear', role: 'defend', bonus: 100, boss, flawless: false, objective: o };
+    return [cardSaid(ev), newsSaid(ev)];
+  };
+  assert.deepEqual(clear(400, objective(3, 0)), ['SECTOR CLEAR / +500', 'STATION HELD']);
+  assert.deepEqual(clear(400, objective(2, 120)), ['SECTOR CLEAR / +500', 'STATION HELD · 2/3 STANDING · −120']);
+  assert.deepEqual(clear(0, objective(0, 350)), ['SECTOR CLEAR / +100', 'STATION LOST · −350']);
 });
 
 test('the radar shows the station as a square in its glow, held in at the rim when far; the legend counts it for your side', () => {

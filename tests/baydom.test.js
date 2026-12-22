@@ -115,12 +115,12 @@ test('an update changes text and state in place, so the focus stays where it was
   assert.equal(bay.isOpen, false);
 });
 
-test('aboard, the centre messages still show (a boss inbound, the gate open) while the aim overlay stays hidden', () => {
+test('aboard, the card, the log and the kit notes still show (a boss inbound, the gate open) while the aim overlay stays hidden', () => {
   const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
   const rule = css.split('\n').find((l) => l.includes('.hud-svg') && l.includes('visibility: hidden'));
   const hides = (cls) => rule.split('{')[0].split(',').map((s) => s.trim()).filter((s) => s.endsWith(cls));
   assert.ok(hides('.hud-svg').length > 0, 'the aim overlay hidden out of flight');
-  assert.deepEqual(hides('.message'), ['body:not([data-mode="playing"]):not([data-mode="aboard"]) .message']);
+  for (const cls of ['.card', '.log', '.kit-notes']) assert.deepEqual(hides(cls), [`body:not([data-mode="playing"]):not([data-mode="aboard"]) ${cls}`]);
 });
 
 test('the panel shows the bay clock, in whole seconds rounded up, kept current by update', () => {

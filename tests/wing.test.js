@@ -9,7 +9,7 @@ import { bountyFor } from '../src/sim/twists.js';
 import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { BOSS_CLEAR_SHARE, bossPay } from '../src/sim/bosspay.js';
 import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
-import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
+import { ALLY_ARROW_RANGE, rosterLayout, rosterRows } from '../src/ui/hud.js';
 import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf, openRun, openStructures } from './simkit.js';
 import { solidContact } from '../src/sim/boss.js';
 import { createRng } from '../src/core/rng.js';
@@ -17,6 +17,7 @@ import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { advanceRun, createRun, difficulty, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { ATTACKER_TIME, CROWD, LEASH, NUDGE, SWITCH, TEMPER, WING_GUN, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
+import { newsSaid } from './messagekit.js';
 
 const at = (v) => [v.x, v.y, v.z].map((x) => Math.round(x * 1000) / 1000);
 const flying = (sim) => sim.enemies.filter((e) => e.alive && !e.grounded).map((e) => [e.role, ...at(e.flight.position)]);
@@ -872,8 +873,8 @@ test('the roster: a line per wingman with its callsign, hull, shield and the bea
 });
 
 test('the wing says when it breaks off and when one of it goes down', () => {
-  assert.equal(wingText({ type: 'wingLeaving' }), 'WING BREAKING OFF');
-  assert.equal(wingText({ type: 'wingDown', callsign: 'WREN' }), 'WREN IS DOWN');
+  assert.equal(newsSaid({ type: 'wingLeaving' }), 'WING BREAKING OFF');
+  assert.equal(newsSaid({ type: 'wingDown', callsign: 'WREN' }), 'WREN IS DOWN');
 });
 
 test('an ally\'s edge arrow shows out to 1500, past an enemy\'s', () => {

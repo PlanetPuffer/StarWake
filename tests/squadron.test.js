@@ -9,9 +9,10 @@ import { createRun, endRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { POINTS, createSim } from '../src/sim/world.js';
 import { MAX_WING, eliteCount } from '../src/sim/wing.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { arrivalText, rosterRows } from '../src/ui/hud.js';
+import { rosterRows } from '../src/ui/hud.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { DT, controls, landed, run } from './simkit.js';
+import { arrivalSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const HEGEMONY_SPACE = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
@@ -56,7 +57,7 @@ test("a squadron arrives with its wing beside you, on your side, staying the sec
   assert.equal(sector(RIVAL).sim.wing.length, 0);
 });
 
-test("a squadron says itself as you arrive: a defence and who attacks, or an attack and whose space, and the wing", () => {
+test("a squadron says itself as you arrive: a defence and who attacks, or an attack and whose space", () => {
   const plain = (held) => {
     for (let seed = 1; seed < 40; seed++) {
       const { sim } = sector(held, { seed });
@@ -64,15 +65,14 @@ test("a squadron says itself as you arrive: a defence and who attacks, or an att
     }
     return null;
   };
-  assert.equal(arrivalText(plain(DEFENCE)).split(/\r?\n/)[1], 'SQUADRON · DEFENCE · THE HEGEMONY ATTACKS · 3 WINGMEN FLY WITH YOU');
-  assert.equal(arrivalText(plain(ATTACK)).split(/\r?\n/)[1], 'SQUADRON · ATTACK · INTO HEGEMONY SPACE · 3 WINGMEN FLY WITH YOU');
-  assert.equal(arrivalText(sector(RIVAL).sim).split(/\r?\n/).length, 1, 'a solo sector says nothing more');
-  const { sim: one } = sector(DEFENCE, { wing: 2 });
-  one.wing.length = 1;
-  one.wing[0].kit = one.wing[0].kit ?? { plan: {} };
-  assert.equal(arrivalText(one).split(/\r?\n/)[1], 'SQUADRON · DEFENCE · THE HEGEMONY ATTACKS · AN ELITE WINGMAN FLIES WITH YOU');
-  one.wing[0].kit = null; // one plain wingman left (on a surface leg, say, once the other is lost)
-  assert.equal(arrivalText(one).split(/\r?\n/)[1], 'SQUADRON · DEFENCE · THE HEGEMONY ATTACKS · A WINGMAN FLIES WITH YOU');
+  const said = (held) => arrivalSaid(plain(held));
+  assert.match(said(DEFENCE).card, / \/ SQUADRON DEFENCE$/);
+  assert.deepEqual(said(DEFENCE).news, ['THE HEGEMONY ATTACKS']); // who flies with you is the roster's
+  assert.match(said(ATTACK).card, / \/ SQUADRON ATTACK$/);
+  assert.deepEqual(said(ATTACK).news, ['ATTACK INTO HEGEMONY SPACE']);
+  const solo = arrivalSaid(sector(RIVAL).sim);
+  assert.match(solo.card, /^SECTOR \d+ \/ /);
+  assert.deepEqual(solo.news, [], 'a solo sector says nothing more');
 });
 
 test("a squadron's wing arrives from the wing's own stream: the sim's other draws go on as without it", () => {

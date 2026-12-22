@@ -9,7 +9,8 @@ import { launchCarry, shipStats, startingProgress } from '../src/sim/progress.js
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { addOne, carryRefusal, cleanPick, nextPick, spendOne } from '../src/sim/consumables.js';
 import { buyOffer, warpOffers } from '../src/sim/warpshop.js';
-import { SUPPLY_FLASH, consumableRows, consumableText } from '../src/ui/hud.js';
+import { SUPPLY_FLASH, consumableRows } from '../src/ui/hud.js';
+import { consumableText } from '../src/ui/messages.js';
 import { DT, controls, run } from './simkit.js';
 
 const carry = (...kinds) => kinds.map(([id, count]) => ({ id, count }));

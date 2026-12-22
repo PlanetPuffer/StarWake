@@ -16,7 +16,8 @@ import { castFor, newWar } from '../src/sim/campaign.js';
 import { DT, controls, landed, placeAhead, run } from './simkit.js';
 import { sideCopy } from '../src/sim/sides.js';
 import { HULK_FADE, MAX_WRECK_HULKS } from '../src/sim/wreck.js';
-import { dangerous, wakeText, wakingWrecks } from '../src/ui/hud.js';
+import { dangerous, wakingWrecks } from '../src/ui/hud.js';
+import { wakeText } from '../src/ui/messages.js';
 
 const BORDER = Object.freeze({ kind: 'border', sides: ['hegemony', 'bloom'] });
 const ofType = (events, type) => events.filter((e) => e.type === type);

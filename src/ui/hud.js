@@ -1,8 +1,8 @@
 // Heads-up display: shield/hull/boost gauges, the aim circle at the screen
 // centre (where the player is telling the ship to fly), the gun sight where the
 // nose points (warm when a shot would land), a bracket and lead marker on the
-// sim's target, edge arrows for off-screen enemies, hit flashes, centre
-// messages, the sector and its wave, the score and combo, the warp gate and FPS. Without pointer lock it also draws the cursor
+// sim's target, edge arrows for off-screen enemies, hit flashes, what the game
+// says in its five homes (see messages.js), the sector and its wave, the score and combo, the warp gate and FPS. Without pointer lock it also draws the cursor
 // as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
@@ -27,17 +27,18 @@ import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MA
 import { MAX_RELAYS } from '../gen/sites.js';
 import { MAX_DISTRICTS } from '../gen/districts.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
-import { isSquadron } from '../sim/sectormix.js';
-import { capitalOf } from '../sim/yourcapital.js';
 import { fullName } from '../sim/pilots.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { boresight, projectToScreen } from './aim.js';
-import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { ATMOSPHERE_SHELL } from '../gen/scene.js';
+
+export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
+import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
-import { encounterFacts, encounterName } from '../sim/encounterfacts.js';
+import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
@@ -46,8 +47,7 @@ import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
-import { DEFEND_TIME, stationHealth } from '../sim/defend.js';
-import { INTERCEPT_TIME } from '../sim/intercept.js';
+import { stationHealth } from '../sim/defend.js';
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
@@ -105,16 +105,6 @@ export const LOCK_NOTICE = 'NO MOUSE LOCK HERE · STEER WITH THE CURSOR OFF-CENT
 export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE';
 export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO STEER';
 const NOTICE_SECONDS = 4; // the lock notice shows this long, then fades until it changes
-
-/**
- * Why a number key did nothing: secondary slot `slot` (0-based) is past what the flown `ship` can ever open, still to
- * buy, or open with nothing in it.
- */
-export function slotHint(slot, loadout, ship) {
-  const n = slot + 1;
-  if (slot >= SHIPS[ship].slots.secondary[1]) return `THE ${SHIPS[ship].name.toUpperCase()} HAS NO SLOT ${n}`;
-  return slot >= loadout.secondarySlots ? `SLOT ${n} LOCKED · BUY IT IN THE HANGAR` : `SLOT ${n} EMPTY · PICK A WEAPON IN LOADOUT`;
-}
 
 /**
  * What the HUD says about the mouse, in one line, or '' for nothing: after a refused lock, either that this page
@@ -315,37 +305,6 @@ export const CONSUMABLE_ICONS = {
  */
 export const SUPPLY_FLASH = 'supply-flash';
 
-/** What a refused use (`consumableRefused`'s reason) says. */
-const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING',
-  wing: 'WING ALREADY OUT', full: 'WING FULL · NO ROOM', phase: 'NO WING NOW', decoy: 'DECOY OUT',
-};
-
-/** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
-export function consumableText(ev) {
-  const name = ev.id ? ITEMS[ev.id].name.toUpperCase() : '';
-  if (ev.type === 'consumableRefused') return ev.reason === 'out' ? `${name} · NONE LEFT` : REFUSALS[ev.reason];
-  if (ev.id === 'repairkit') return `${name} · +${Math.round(ev.amount)} HULL`;
-  if (ev.id === 'shieldcell') return `${name} · +${Math.round(ev.amount)} SHIELD`;
-  if (ev.id === 'beacon') return `WING ON STATION · ${Math.round(ev.amount)} S`;
-  return `${name} · ${Math.round(ev.amount)} S`;
-}
-
-/**
- * What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal and riderRefusal, and world.js
- * abilityRefusal) says: an ability's own words where it has them (the Bloom's), else the shared ones.
- */
-const ABILITY_REFUSALS = {
-  none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP',
-  wing: 'WING FULL · NO ROOM', phase: 'NO FIGHTERS NOW',
-  launchrider: { none: 'NO TARGET TO RIDE', far: 'OUT OF RIDER REACH', held: 'NO RIDER CAN TAKE IT' },
-  wakewreck: { none: 'NO FRESH WRECK NEAR' },
-  callshoal: { phase: 'NOTHING TO HUNT NOW' },
-  regrow: { whole: 'NOTHING TO REGROW' },
-};
-
-/** The message a side ability's start (its name) or refusal (why not) shows. */
-export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.id]?.[ev.reason] ?? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());
-
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
 /**
@@ -455,61 +414,10 @@ export function rosterRows(sim) {
   return rows;
 }
 
-/** What a distress call says: as it comes, when its freighter jumps clear with its pay, and when it is lost. */
-export function distressText(ev) {
-  if (ev.type === 'distress') return 'DISTRESS CALL · PROTECT THE FREIGHTER';
-  if (ev.type === 'freighterSafe') return `FREIGHTER SAFE · +${ev.credits} CREDITS`;
-  return 'FREIGHTER LOST';
-}
-
-/**
- * What an escort says (see escort.js): each convoy freighter through (convoySafe) or lost (a freighterLost with the
- * convoy's `left`), and the convoy decided, through with how many saved or lost with what that costs (see
- * objectives.js settleObjective).
- */
-export function escortText(ev) {
-  switch (ev.type) {
-    case 'convoySafe': return `FREIGHTER THROUGH · ${ev.saved}/${ev.total}`;
-    case 'freighterLost': return `FREIGHTER LOST · ${ev.left} LEFT`;
-    case 'convoyThrough': return `CONVOY THROUGH · ${ev.saved}/${ev.total} SAVED`;
-    default: return 'CONVOY LOST · NO BONUS · KILL PAY HALVED';
-  }
-}
-
-/**
- * What a defend says (see defend.js): the station warning as its health falls past a share (stationWarn), and the
- * defend decided, held (the timer out with it standing) or lost with what that costs (see objectives.js settleObjective).
- */
-export function defendText(ev) {
-  switch (ev.type) {
-    case 'stationWarn': return `STATION AT ${Math.round(100 * ev.share)}%`;
-    case 'stationHeld': return 'STATION HELD · CLEAR THE ATTACKERS';
-    default: return 'STATION LOST · NO BONUS · KILL PAY HALVED';
-  }
-}
-
-/**
- * What an intercept says (see intercept.js): the courier charging its jump at its warp point, and the intercept
- * decided, the courier down or away with what that costs (see objectives.js settleObjective).
- */
-export function interceptText(ev) {
-  switch (ev.type) {
-    case 'courierCharge': return 'COURIER CHARGING ITS JUMP';
-    case 'courierDown': return 'COURIER DOWN · CLEAR THE ESCORT';
-    default: return 'COURIER ESCAPED · NO BONUS · KILL PAY HALVED';
-  }
-}
-
 /** What of ship `s`'s health is left (0 to 1): its hull and shield over their maximums. */
 const healthOf = (s) => (s.dmg.hull + (s.dmg.flesh ?? 0) + s.dmg.shield) / (s.dmg.hullMax + (s.dmg.fleshMax ?? 0) + s.dmg.shieldMax);
 /** Damage state `d`'s hull left as a share, its flesh (a fusion's, a Bloom pilot's: hull that heals) counted with it. */
 const hullShare = (d) => (d.hull + (d.flesh ?? 0)) / (d.hullMax + (d.fleshMax ?? 0));
-
-/** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
-const clock = (seconds) => {
-  const s = Math.max(0, Math.ceil(seconds - 1e-9));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 
 /**
  * The freighter's bracket in view: an open box of four corners `half` out from its centre, as an SVG path, unlike the
@@ -537,83 +445,6 @@ export const wingLabel = (w, distance) => ({
  * sector's ships take the old ids again, and a ship can change sides.
  */
 export const rosterLayout = (rows) => rows.map((r) => [r.id, r.callsign ?? '', r.name ?? '', r.tag ?? '', r.chips.map((c) => c.id).join(','), r.mark?.css ?? ''].join(':')).join('|');
-
-/**
- * What a rider's event says (see the world's latchOn, release and fuseHost): on you, to boost; on a wingman, that it is
- * taken (shoot the rider off), freed, or lost for good. Null for a rider's doings on any other ship.
- */
-export function riderText(ev) {
-  if (ev.type === 'riderLatch' && ev.you) return 'RIDER · BOOST TO THROW IT OFF';
-  if (!ev.callsign) return null;
-  if (ev.type === 'riderLatch') return `${ev.callsign} TAKEN · SHOOT THE RIDER OFF`;
-  if (ev.type === 'riderFree') return `${ev.callsign} FREED`;
-  if (ev.type === 'riderFuse') return `${ev.callsign}${ev.name ? ` · ${ev.name.toUpperCase()}` : ''} LOST TO THE BLOOM`;
-  return null;
-}
-
-/**
- * What the wing says: breaking off before the beacon's time is up, or one of it shot down: a squadron mate by name and
- * how (as a rival's downing is said, see pilotDownText).
- */
-export function wingText(ev) {
-  if (ev.type === 'wingLeaving') return 'WING BREAKING OFF';
-  return ev.name ? `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}` : `${ev.callsign} IS DOWN`;
-}
-
-/** The comms feed (squad voices: your mates' callouts, see sim/radio.js) shows this many lines at most, newest last… */
-export const COMMS_LINES = 3;
-/** …each for this many seconds… */
-export const COMMS_TIME = 6;
-/** …fading out over the last this many. */
-export const COMMS_FADE = 1;
-let commsKey = 0;
-
-/** Callout `ev` (the world's, see sim/radio.js) heard: its line joins the comms feed `feed` (oldest first), the oldest dropped past COMMS_LINES. */
-export function hearCallout(feed, ev) {
-  feed.push({ key: commsKey++, name: ev.name, text: ev.text, left: COMMS_TIME, fading: false });
-  if (feed.length > COMMS_LINES) feed.splice(0, feed.length - COMMS_LINES);
-  return feed;
-}
-
-/** The comms feed `feed` `dt` seconds on: each line's time down, fading in its last COMMS_FADE, gone once up. */
-export function ageComms(feed, dt) {
-  for (const l of feed) {
-    l.left -= dt;
-    l.fading = l.left <= COMMS_FADE;
-  }
-  while (feed.length > 0 && feed[0].left <= 0) feed.shift();
-  return feed;
-}
-
-/**
- * The comms feed `feed` on screen in `box`, `shown` its lines there by key: a line gone from the feed leaves, a new
- * one joins at the end (its name, then its words), each one's fading kept. Each line stays the one node while it
- * shows, so its fade runs on and a screen reader (the box is aria-live) hears it once.
- */
-export function showComms(box, feed, shown) {
-  if (feed.length === 0 && shown.size === 0) return;
-  for (const [key, line] of shown) {
-    if (feed.some((l) => l.key === key)) continue;
-    line.remove();
-    shown.delete(key);
-  }
-  for (const l of feed) {
-    let line = shown.get(l.key);
-    if (!line) {
-      line = el('div', 'comms-line', box);
-      el('span', 'comms-name', line, l.name);
-      el('span', 'comms-text', line, ` ${l.text}`);
-      shown.set(l.key, line);
-    }
-    if (line.classList.contains('fading') !== l.fading) line.classList.toggle('fading', l.fading);
-  }
-}
-
-/** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
-export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
-
-/** What a `pickup` event's note says: a consumable's (supplyText), a patch's, or a chip's, with the credits it paid. */
-export const pickupText = (ev) => (ev.kind === 'consumable' ? supplyText(ev.item, ev.stowed) : ev.kind === 'hull' ? 'HULL PATCHED' : `+${ev.credits} CREDITS`);
 
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
@@ -677,6 +508,49 @@ export function rosterCard(parent, row) {
   return ui;
 }
 
+/**
+ * The lines `list` (each with its `id`) on screen in `box`, `shown` their nodes by id: a line gone leaves, a new one is
+ * built by `build` and each stays the one node while it shows, `dress` updating it; the box holds them in list order.
+ */
+export function showLines(box, list, shown, build, dress) {
+  for (const [id, node] of shown) {
+    if (list.some((l) => l.id === id)) continue;
+    node.remove();
+    shown.delete(id);
+  }
+  list.forEach((line, i) => {
+    let node = shown.get(line.id);
+    if (!node) {
+      node = build(line);
+      shown.set(line.id, node);
+    }
+    if (box.children[i] !== node) box.insertBefore(node, box.children[i] ?? null);
+    dress?.(node, line);
+  });
+}
+
+/** The radar's shapes as a voice line opens with them. */
+const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', lozenge: '♦', cross: '✕' });
+
+/** A voice line's node: its speaker's side mark and callsign (a rival of yours starred), then the words. */
+function voiceNode(line) {
+  const node = document.createElement('div');
+  node.className = `voice ${line.foe ? 'foe' : 'friend'}`;
+  node.style.setProperty('--mark', line.css);
+  el('span', 'voice-mark', node, `${SHAPE_GLYPHS[line.shape]} `);
+  el('span', 'voice-name', node, line.name);
+  if (line.rival) el('span', 'voice-star', node, ' ★');
+  el('span', 'voice-text', node, ` ${line.text}`);
+  return node;
+}
+
+function textNode(cls, line) {
+  const node = document.createElement('div');
+  node.className = cls;
+  node.textContent = line.text;
+  return node;
+}
+
 /** A gauge's number: a part left rounds up, so a sliver of hull still shows, but floating-point noise over a whole one does not. */
 export const gaugeText = (v) => String(Math.ceil(v - 1e-9));
 
@@ -692,77 +566,6 @@ function gauge(parent, label, cls) {
     value.textContent = gaugeText(v);
     row.classList.toggle('low', t < 0.25);
   };
-}
-
-/** Where a sector is: its environment, or on a surface its biome. */
-export function placeLabel(sim) {
-  return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
-}
-
-/**
- * The message a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface (its
- * waves first, or straight down), and a boss-less sector (the boss odds design, §5) that it has no boss: a boss-less
- * planet sector's surface that the sector ends there. A
- * twist's note (twistNote) is its second line, so it is read before the first wave starts and says itself.
- */
-export function arrivalText(sim) {
-  const n = sim.waveTotal, how = n === 0 ? 'DESCEND' : n === 1 ? 'CLEAR THE WAVE, THEN DESCEND' : `CLEAR ${n} WAVES, THEN DESCEND`;
-  const boss = sim.finale || sim.endsOnSurface ? ` · NO BOSS${sim.terrain && sim.endsOnSurface ? ' · THE SECTOR ENDS HERE' : ''}` : '';
-  const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? `PLANET SECTOR · ${how}` : placeLabel(sim)}${boss}`;
-  return [line, squadronNote(sim), escortNote(sim), defendNote(sim), interceptNote(sim), twistNote(sim.twist)].filter(Boolean).join('\n');
-}
-
-/**
- * An intercept's note (see intercept.js), '' anywhere else: the goal and its time, and the wing flying with you when it
- * brings one (from `sim.wing`, leaving out a beacon's), its elites said so, as a squadron's are (squadronNote).
- */
-export function interceptNote(sim) {
-  if (sim.mission?.kind !== 'intercept') return '';
-  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
-  const flies = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
-  return `INTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS · ${clock(INTERCEPT_TIME)}${n > 0 ? ` · ${flies}` : ''}`;
-}
-
-/**
- * An escort's note (see escort.js), '' anywhere else: the goal, and the wing guarding the convoy when it brings one
- * (from `sim.wing`, leaving out a beacon's), its elites said so, as a squadron's are (squadronNote).
- */
-export function escortNote(sim) {
-  if (sim.mission?.kind !== 'escort') return '';
-  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
-  const guard = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN GUARDS IT` : `${n} ${elite}WINGMEN GUARD IT`;
-  return `ESCORT · GET THE CONVOY THROUGH${n > 0 ? ` · ${guard}` : ''}`;
-}
-
-/**
- * A defend's note (see defend.js), '' anywhere else: the goal and its time, and the wing guarding the station when it
- * brings one (from `sim.wing`, leaving out a beacon's), its elites said so, as an escort's are (escortNote).
- */
-export function defendNote(sim) {
-  if (sim.mission?.kind !== 'defend') return '';
-  const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
-  const guard = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN GUARDS IT` : `${n} ${elite}WINGMEN GUARD IT`;
-  return `DEFEND · HOLD THE STATION ${clock(DEFEND_TIME)}${n > 0 ? ` · ${guard}` : ''}`;
-}
-
-/**
- * A squadron sector's note (see sectormix.js), '' anywhere else: a defence and who attacks your space, or an attack
- * and whose space it goes into, and the wing that flies with you (from `sim.wing`, leaving out a beacon's): your
- * squadron's mates by callsign, then the anonymous wingmen, their elites said so (see planWing); with your side's
- * capital there (see yourcapital.js), they launch from it.
- */
-export function squadronNote(sim) {
-  if (!isSquadron(sim.mix)) return '';
-  const wing = sim.wing.filter((w) => w.alive && !w.beacon), mates = wing.filter((w) => w.mate).map((w) => w.callsign);
-  const rest = wing.filter((w) => !w.mate), n = rest.length, elite = rest.some((w) => w.kit) ? 'ELITE ' : '';
-  const anon = n === 0 ? null : n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN` : `${n} ${elite}WINGMEN`;
-  const who = [...mates, anon].filter(Boolean);
-  const capital = capitalOf(sim.mix), from = capital ? ` FROM THE ${CAPITAL_NAMES[capital]}` : '';
-  const named = who.length === 1 ? who[0] : `${who.slice(0, -1).join(', ')} AND ${who.at(-1)}`, one = wing.length === 1;
-  const flies = who.length === 0 ? null : capital ? `${named} ${one ? 'LAUNCHES' : 'LAUNCH'}${from}` : `${named} ${one ? 'FLIES' : 'FLY'} WITH YOU`;
-  const holder = SIDES[sim.territory.sides[0]].short.toUpperCase();
-  const what = sim.mix.role === 'defence' ? `DEFENCE · THE ${holder} ATTACKS` : `ATTACK · INTO ${holder} SPACE`;
-  return `SQUADRON · ${what}${flies ? ` · ${flies}` : ''}`;
 }
 
 const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;
@@ -908,42 +711,6 @@ export function wardLine(ship, sim) {
   return warder ? `WARDED · ${encounterName(warder.role).toUpperCase()}` : '';
 }
 
-/**
- * What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with
- * none).
- */
-export function twistNote(twist) {
-  switch (twist) {
-    case 'ion': return 'ION STORM · SHIELDS RECHARGE AT HALF RATE';
-    case 'elite': return `ELITE WAVE AHEAD · ${pct('elite')} CREDITS IF CLEARED`;
-    case 'bounty': return 'BOUNTY · AN ACE IS HUNTING YOU';
-    case 'salvage': return 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN';
-    default: return '';
-  }
-}
-
-/**
- * A wave's message as it starts (a waveStart event): an ambush and an elite wave say so, and a boss-less sector's final
- * wave that an elite leads it (the elite twist's, that it is the elite wave).
- */
-export function waveText(ev) {
-  if (ev.from === 'station') return `ATTACK ${ev.index + 1}/${ev.total} · ON THE STATION`; // a defend's
-  if (ev.from === 'escort' || ev.from === 'rearguard') return `ATTACK ${ev.index + 1}/${ev.total} · ITS ${ev.from.toUpperCase()}`; // an intercept's
-  if (ev.from) return `ATTACK ${ev.index + 1}/${ev.total} · FROM ${ev.from === 'ahead' ? 'AHEAD' : `THE ${ev.from.toUpperCase()}`}`;
-  if (ev.finale) return ev.elite ? 'ELITE FINAL WAVE' : 'FINAL WAVE · ELITE-LED';
-  const n = `WAVE ${ev.index + 1}/${ev.total}`;
-  return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
-}
-
-/** A named pilot's nameplate as they warp in (a pilotArrive event): a rival of yours said so, their callsign, name, tier and player ship. */
-export const pilotArriveText = (ev) => `${ev.rival ? 'RIVAL · ' : ''}${ev.callsign} · ${ev.name.toUpperCase()} · ${ev.tier.toUpperCase()} ${SHIPS[ev.ship].name.toUpperCase()}`;
-
-/** The kill line as a named pilot falls (a pilotDown event): their callsign and name, and how they went. */
-export const pilotDownText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`;
-
-/** The message as your ship is destroyed (a playerDestroyed event), naming the pilot who did it, if one did. */
-export const destroyedText = (ev) => (ev.by ? `SHIP DESTROYED · BY ${ev.by}` : 'SHIP DESTROYED');
-
 /** The most named pilots marked at once: as many as the old seating's most a sector; a rival flight is one in PR 1 (seating.js; flights of five come in PR 2). */
 export const PILOT_MARKS = 2;
 
@@ -987,21 +754,6 @@ export function foeRows(sim, max = FOE_ROSTER_MAX) {
   }));
 }
 
-/** The message as a lone elite arrives (an eliteArrive event): ELITE and its role's name. */
-export const eliteText = (ev) => `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`;
-
-/** The message as a bounty's ace arrives (an aceArrive event): its rank and name, and its hull. */
-export const aceArriveText = (ev) => `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`;
-
-/** The message as a bounty is paid (a bounty event): a bounty's ace by name, or a rogue's. */
-export const bountyText = (ev) => (ev.name ? `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS` : `ROGUE BOUNTY · +${ev.credits} CREDITS`);
-
-/** The message as a rogue raid jumps in (a rogueRaid event). */
-export const RAID_TEXT = 'ROGUE RAID · A BOUNTY ON EVERY ROGUE';
-
-/** The warning as a Reaver jumps in with a raid (a reaverArrive event): what it does, and its bounty. */
-export const reaverText = (ev) => `REAVER · STRIPPING WRECKS · BOUNTY ${ev.credits}`;
-
 /** The descent planet's label until the `total` waves of the space leg are down. */
 export const descentShut = (total) => (total > 1 ? 'OPENS AFTER THE WAVES' : 'OPENS AFTER THE WAVE');
 
@@ -1027,17 +779,20 @@ export function runLabel(sim) {
  * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
-export function phaseLabel(sim) {
+export function phaseLabel(sim, status) {
   switch (sim.phase) {
-    case 'arrive': return 'ARRIVING';
+    case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
       const last = sim.waveIndex === sim.waveTotal - 1;
       const elite = sim.twist === 'elite' && last ? 'ELITE ' : '', final = sim.finale && last ? 'FINAL ' : ''; // a boss-less sector's final wave
       return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
-    case 'raid': return 'CAPITAL RAID · CRIPPLE IT';
-    case 'battle': return sim.battleOver === 'lost' ? 'BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR CAPITAL' : 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE';
+    case 'raid': return 'DOWN ITS GUNS AND EVERY BAY';
+    case 'battle': {
+      if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
+      return ((status === undefined ? sim.battleStatus?.() : status)?.theirs.core ?? null) === null ? 'BREAK ITS DEFENCES' : 'FINISH ITS CORE';
+    }
     case 'escort': {
       const m = sim.mission;
       if (!m.done) return `ESCORT · ${m.saved}/${m.total} THROUGH · ${Math.round(100 * m.progress)}%`;
@@ -1070,72 +825,6 @@ export function phaseLabel(sim) {
     default: return '';
   }
 }
-
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
-/** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
-export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
-
-/**
- * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, its fleet battle won
- * (and whether you finished it, for the bonus), or its escort won (with how many through) or lost, and what it paid;
- * an escort's deduction too, whenever it takes one (lost, or won with some of the convoy lost); a defend's held
- * (with what of the station stands, when not all) or lost, and its deduction likewise; an intercept's courier down or
- * escaped, and its deduction; a boss-less sector's final wave, or a boss-less planet sector's surface (its targets'
- * `surface` bonus in the sum, as the clear's line replaces theirs, less what a convoy's escapes took: `surfaceCost`).
- */
-export function clearText(ev) {
-  if (ev.objective?.kind === 'intercept') {
-    const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
-    if (!o.won) return `COURIER ESCAPED · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
-    return `COURIER DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
-  }
-  if (ev.objective?.kind === 'escort') {
-    const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
-    if (!o.won) return `ESCORT LOST · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
-    return `ESCORT WON · ${o.saved}/${o.total} THROUGH · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
-  }
-  if (ev.objective?.kind === 'defend') {
-    const o = ev.objective, cost = o.deduction > 0 ? ` · −${scoreText(o.deduction)}` : '';
-    if (!o.won) return `STATION LOST · SECTOR CLEAR · +${scoreText(ev.bonus)}${cost}`;
-    const standing = o.saved < o.total ? ` · ${o.saved}/${o.total} STANDING` : '';
-    return `STATION HELD${standing} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
-  }
-  if (ev.battle === 'lost') return `${CAPITAL_NAMES[ev.role]} CRIPPLED · HALF CLEAR BONUS · +${scoreText(ev.bonus + ev.boss)}`; // your capital fallen: a sector not cleared
-  const what = ev.battle === 'won' ? `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`
-    : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : ev.role ? `${BOSS_NAMES[ev.role]} DOWN`
-      : ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave, or a boss-less planet sector's surface
-  const cost = ev.surfaceCost > 0 ? ` · −${scoreText(ev.surfaceCost)}` : ''; // what a convoy's escapes took off the surface bonus
-  return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss + (ev.surface ?? 0))}${cost}${ev.flawless ? ' · FLAWLESS' : ''}`;
-}
-
-/**
- * The message as your capital throws you out of its bay: only a fleet battle's capital falls (see landing.js
- * holdsAboard), in the same step as the battle is lost, so it says the loss too (its break-up is 20 s off).
- */
-export const THROWN_OUT_TEXT = 'BATTLE LOST · YOUR CAPITAL IS DOWN · LAUNCHED';
-/** The bay's clock ran out (see landing.js BAY_TIME). */
-export const BAY_CLEARED_TEXT = 'THE BAY CLEARED YOU OUT · LAUNCHED';
-
-/** The message as the way out opens (a gateOpen event): the gate, or a fleet battle's warp hole, which leaves the fight on. */
-export const gateOpenText = (ev) => (ev.hole ? 'WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT' : 'WARP GATE OPEN · FLY THROUGH IT');
-
-/** The message as a fleet battle ends (a battleOver event): lost, said plainly (a sector not cleared); won, none (its clear says it). */
-export const battleOverText = (ev) => (ev.won ? null : 'BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS');
-
-/**
- * The message as a fleet battle opens (a battleOpen event), for a pilot flying for `side`: who fights whom, how it is
- * won, and opening in your bay (see world.js stepOpening) that fire launches you at once.
- */
-export const battleOpenText = (ev, side) => `FLEET BATTLE · ${(SIDES[side]?.short ?? side).toUpperCase()} AGAINST ${(SIDES[ev.rival]?.short ?? ev.rival).toUpperCase()} · BREAK ITS DEFENCES · FIRE TO LAUNCH`;
-
-/** The message as a capital raid opens (a capitalRaid event): its ship, and what cripples it. */
-export const raidText = (ev) => `CAPITAL RAID · ${CAPITAL_NAMES[ev.design]} · DOWN ITS GUNS AND EVERY BAY`;
-
-/** The message the first time one of its fighters docks (a fighterDocked event): what that means for you. */
-export const DOCK_TEXT = 'FIGHTER DOCKING · IT COMES BACK REPAIRED · CATCH IT OR TAKE ITS BAY';
-
-/** The message as a bay goes down with fighters aboard (a fightersLost event). */
-export const lostText = (ev) => `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`;
 
 /**
  * A capital raid's line (see the sim's raidStatus), or null with none: its ship and its complement, aboard, out and in
@@ -1187,8 +876,7 @@ export function bossTags(bar) {
  * capital's name (its side's and its design's), its `hull` share, and its `state`: its hull's percent (never 0% while
  * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP.
  */
-export function battleBars(sim) {
-  const s = sim.battleStatus?.();
+export function battleBars(sim, s = sim.battleStatus?.()) {
   if (!s) return null;
   const bar = (c) => {
     const state = c.breaking ? 'BREAKING UP'
@@ -1227,18 +915,6 @@ export function wakingWrecks(sim) {
     .map((e) => ({ ship: e, left: Math.ceil(WAKE_TIME * (1 - e.ai.creep)) }));
 }
 
-/**
- * What a waking wreck's event says (see the world's beginClaim, rise and stopClaim): a claim begun (a wingman's by its
- * callsign), a wreck risen, a claim your side stopped; null for one stopped by anything else (a rival's fire, its
- * wreck gone from under it).
- */
-export function wakeText(ev) {
-  if (ev.type === 'wakeClaim') return `${ev.callsign ? `${ev.callsign}'S ` : ''}WRECK WAKING · SHOOT THE GROWTH`;
-  if (ev.type === 'wakeRise') return 'WRECK WOKEN';
-  if (ev.type === 'wakeStop') return ev.by === 'player' || ev.by === 'wing' ? 'WAKE STOPPED' : null;
-  return null;
-}
-
 /** The most docking fighters marked at once. */
 const DOCK_MARKS = 4;
 /** The fighters making for a bay to dock (see the world's dockFighter), nearest first, at most DOCK_MARKS. */
@@ -1246,11 +922,6 @@ export function dockingFighters(sim) {
   const me = sim.player.flight.position;
   return sim.enemies.filter((e) => e.alive && e.dock).sort((a, b) => a.flight.position.distanceTo(me) - b.flight.position.distanceTo(me)).slice(0, DOCK_MARKS);
 }
-
-/** A score as the HUD and the screens print it, grouped in thousands. */
-export const scoreText = (n) => n.toLocaleString('en-US');
-/** An amount with its sign: +1,140, or −300 with a true minus. */
-export const signedText = (n) => `${n < 0 ? '−' : '+'}${scoreText(Math.abs(n))}`;
 
 /** The combo multiplier, shown only once it is above ×1. */
 export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');
@@ -1263,25 +934,6 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 /** A radar's marker's label: what it is and its distance in whole units. */
 export const radarText = (distance) => `RADAR ${Math.round(distance)}`;
 
-/** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
-export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
-/**
- * A convoy's vehicle in its shelter, with the share of the surface bonus it took (`cost`): the first said as the
- * convoy's (a brood's on an alien world), each after as another.
- */
-export const escapedText = ({ kind, first, cost }) => `${!first ? 'ANOTHER' : kind === 'brood' ? 'BROOD' : 'CONVOY'} ESCAPED · −${scoreText(cost)} BONUS`;
-export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
-/** The first time you hit a shield dome in a run: the two ways through it (its generator's marker blinks with it). */
-export const SHIELDED_TEXT = 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE';
-/**
- * SHIELDED_TEXT for a dome powered by what stands of its sources: its `generator` (a city district's) and its `relays`
- * (a shield network's, out on the ground or on a city's roofs).
- */
-export function shieldedText({ generator, relays }) {
-  if (!relays) return SHIELDED_TEXT;
-  const them = relays === 1 ? 'RELAY' : `${relays} RELAYS`;
-  return `SHIELDED · DESTROY ITS ${generator ? `GENERATOR AND ${them}` : them}\nOR BREAK IT WITH HEAVY FIRE`;
-}
 /**
  * Whether relay `e` still matters: a source standing of a dome not lost, over a target of it still standing. Its marker
  * shows only then. Allocates nothing (the HUD asks every frame).
@@ -1315,14 +967,8 @@ export const MARK_ORDER = Object.freeze(['target', 'relay', 'radar']);
 export const RADAR_MARKS = 6;
 /** Ground markers: a city's required targets (a district's target and generator each) or a surface's, relays and radars. */
 export const TARGET_MARKERS = Math.max(MAX_TARGETS, 2 * MAX_DISTRICTS) + MAX_RELAYS + RADAR_MARKS;
-/** Seconds a dome's generator's marker blinks after SHIELDED_TEXT. */
+/** Seconds a dome's generator's marker blinks after the first hit on its dome. */
 export const GENERATOR_BLINK = 4;
-/** A dome broken by heavy fire, and back up when its generator still stands. */
-export const DOME_BREAK_TEXT = 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS';
-export const DOME_BACK_TEXT = 'SHIELD DOME BACK UP';
-/** What the HUD says as a hostile satellite falls, by role. */
-export const HOSTILE_DOWN = Object.freeze({ relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });
-export const objectiveText = (bonus, deduction = 0) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}${deduction > 0 ? ` · −${scoreText(deduction)} ESCAPED` : ''}`;
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
 
@@ -1350,6 +996,19 @@ function tint(el, mark) {
 }
 
 const onScreen = (s, width, height) => s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
+
+/** Run `target`'s animation of class `cls` again. */
+function restart(target, cls) {
+  if (!target) return;
+  target.classList.remove(cls);
+  void target.offsetWidth; // restart the animation
+  target.classList.add(cls);
+}
+
+/** A window this wide has the card narrow enough for the log to stand beside it (see the template's .card). */
+const CARD_BESIDE = 1200;
+/** Seconds a debug key's word shows. */
+const DEBUG_TIME = 2;
 
 export function createHud(root) {
   root.replaceChildren();
@@ -1496,7 +1155,9 @@ export function createHud(root) {
   const bossEl = el('div', 'boss', root);
   const bossHead = el('div', 'boss-head', bossEl);
   const bossName = el('span', 'boss-name', bossHead);
-  const bossTag = el('span', 'boss-tag', bossHead);
+  const bossTagRow = el('span', 'boss-tags', bossHead);
+  const bossNote = el('span', 'boss-note', bossTagRow); // what a new phase changes, for a while
+  const bossTag = el('span', 'boss-tag', bossTagRow);
   const bossTrack = el('div', 'boss-track', bossEl);
   const bossShield = el('div', 'boss-shield', bossTrack);
   const bossHull = el('div', 'boss-hull', bossTrack);
@@ -1535,28 +1196,44 @@ export function createHud(root) {
   const fpsEl = el('div', 'fps', board, '-- FPS');
   const probeEl = el('div', 'probe', board);
   probeEl.hidden = true;
-  const msg = el('div', 'message', root);
+  const debugEl = el('div', 'debug-note', board); // the debug keys' own line
+  // The centre's card (see messages.js): a small line over, the head, a line under.
+  const card = el('div', 'card', root);
+  const cardOver = el('div', 'card-over', card);
+  const cardHead = el('div', 'card-head', card);
+  const cardUnder = el('div', 'card-under', card);
+  card.hidden = true;
+  const live = el('div', 'sr-only', root); // the one line read out in flight
+  live.setAttribute('aria-live', 'polite');
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
   const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, and a Tether's TRACTOR LOCK
   const lockWarnEl = el('div', 'lock-warn', warnings);
   const missileWarnEl = el('div', 'missile-warn', warnings);
   const tractorWarnEl = el('div', 'lock-warn', warnings);
+  const latchWarnEl = el('div', 'lock-warn', warnings);
+  const launchWarnEl = el('div', 'launch-warn', warnings);
+  const noteWarns = el('div', 'reticle-notes', warnings); // the timed ones: shields, a dome's first hit, a refusal
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
-  let msgTimer = 0;
+  const messages = createBoard();
+  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null;
 
-  // Atop the left column, over the roster: your mates' callouts (see hearCallout), in a feed of their own so they never
-  // take the message slot the game's own messages use. Each line joins and leaves as itself (see showComms).
-  const comms = el('div', 'comms', gauges);
-  comms.setAttribute('aria-live', 'polite');
-  const feed = [], commsShown = new Map();
-  function updateComms(dt) {
-    ageComms(feed, dt);
-    showComms(comms, feed, commsShown);
-  }
+  // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
+  const log = el('div', 'log', gauges);
+  const newsBox = el('div', 'log-news', log), voiceBox = el('div', 'log-voices', log);
+  const newsShown = new Map(), voiceShown = new Map(), voiceLines = [];
+  const drawLog = () => {
+    showLines(newsBox, messages.news, newsShown, (l) => textNode('news', l), (node, l) => {
+      if (node.textContent !== l.text) node.textContent = l.text;
+      node.dataset.tone = l.tone;
+    });
+    voiceLines.length = 0;
+    for (const block of messages.voices) for (const l of block.lines) voiceLines.push(l);
+    showLines(voiceBox, voiceLines, voiceShown, voiceNode);
+  };
 
   // Left edge, while a wing is out: a card per wingman (see rosterCard), its callsign, hull-and-shield bar, a beacon's
   // seconds left, and an elite's tag and kit as chips. It tops the left column (its CSS order), above the radar and the
@@ -1599,6 +1276,7 @@ export function createHud(root) {
 
   // Bottom right: the consumables beside the modules, above the secondary panel. Rows are rebuilt only when the set changes.
   const bay = el('div', 'bay', root);
+  const kitNotes = el('div', 'kit-notes', bay), kitShown = new Map(), reticleShown = new Map();
   const kitRow = el('div', 'kit-row', bay);
   const supplyBar = el('div', 'supplies', kitRow);
   const moduleBar = el('div', 'modules', kitRow);
@@ -1734,25 +1412,59 @@ export function createHud(root) {
     el.setAttribute('stroke-dasharray', `${(len * share).toFixed(1)} ${len.toFixed(1)}`);
   }
 
+  /** What the board holds, on screen. Only when something joined, changed or left. */
+  function drawMessages() {
+    const c = messages.centre;
+    card.hidden = !c;
+    if (c) {
+      card.dataset.style = c.style;
+      card.style.setProperty('--mark', c.mark?.css ?? 'var(--ink)');
+      cardOver.textContent = c.over ? `${c.mark ? `${SHAPE_GLYPHS[c.mark.shape]} ` : ''}${c.over}` : '';
+      cardHead.textContent = c.head;
+      cardUnder.textContent = c.under ?? '';
+    }
+    drawLog();
+    showLines(kitNotes, messages.kit, kitShown, (l) => textNode('kit-note', l), (node, l) => { if (node.textContent !== l.text) node.textContent = l.text; });
+    const notes = messages.reticle.map((r) => ({ ...r, id: r.key }));
+    showLines(noteWarns, notes, reticleShown, (l) => textNode('reticle-note', l), (node, l) => {
+      if (node.textContent !== l.text) node.textContent = l.text;
+      node.classList.toggle('calm', l.calm);
+    });
+    bossNote.textContent = messages.boss?.text ?? '';
+  }
+
+  /** The log's lines leave until it stands clear of the status lines and, on a window under 1200 wide, of the card. */
+  function fit(width) {
+    if (!log.getBoundingClientRect) return;
+    let limit = status.getBoundingClientRect().bottom;
+    if (width < CARD_BESIDE && !card.hidden) limit = Math.max(limit, card.getBoundingClientRect().bottom);
+    fitLog(messages, () => log.getBoundingClientRect().top, limit + 6, drawLog);
+  }
+
   const w = new THREE.Vector3();
   const rel = new THREE.Vector3();
   const aimPoint = new THREE.Vector3();
   const inv = new THREE.Quaternion();
 
   return {
-    message(text, seconds = 2) {
-      msg.textContent = text;
-      msg.classList.add('show');
-      msgTimer = seconds;
+    /** Say a message in its homes (see messages.js messageFor), the one way in. */
+    show(message) {
+      messages.show(message);
+      if (message?.reticle?.flash) restart(gauges.querySelector('.g-shield'), 'gauge-flash');
+    },
+    /** A debug key's word, small and dim under the FPS. */
+    debug(text) {
+      debugEl.textContent = text;
+      debugLeft = DEBUG_TIME;
+    },
+    /** A new sector: nothing said in the last one carries over. */
+    clear(sector) {
+      messages.clear(sector);
     },
     /** Blink the objective markers (or edge arrows) of the ships `ids` (one id, or a list) from sim time `now` for `seconds`. */
     blinkTarget(ids, seconds, now) {
       blinkIds = Array.isArray(ids) ? ids : [ids];
       blinkUntil = now + seconds;
-    },
-    /** A squadron mate's callout (a `callout` event): a line in the comms feed (see hearCallout), never the message. */
-    callout(ev) {
-      hearCallout(feed, ev);
     },
     /** The frame probe's line under the FPS, or null to hide it. */
     setProbe(text) {
@@ -1765,11 +1477,8 @@ export function createHud(root) {
     },
     /** A consumable was used: the consumables row flashes, and a scanner pulse sweeps its ring out from the ship. */
     consumableUsed(id) {
-      for (const [target, cls] of [[supplyBar, SUPPLY_FLASH], ...(id === 'scanner' ? [[scanRing, 'sweep']] : [])]) {
-        target.classList.remove(cls);
-        void target.offsetWidth; // restart the animation
-        target.classList.add(cls);
-      }
+      restart(supplyBar, SUPPLY_FLASH);
+      if (id === 'scanner') restart(scanRing, 'sweep');
     },
     /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
     warpFlash() {
@@ -1797,7 +1506,8 @@ export function createHud(root) {
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
       sector.textContent = runLabel(sim);
-      phase.textContent = phaseLabel(sim);
+      const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
+      phase.textContent = phaseLabel(sim, battle);
       twist.textContent = twistTag(sim);
       callsEl.textContent = callsText(sim);
       const readout = raidLine(sim);
@@ -1815,6 +1525,8 @@ export function createHud(root) {
       missileWarnEl.textContent = missileWarning(incoming);
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
       tractorWarnEl.textContent = tractorWarning(sim);
+      latchWarnEl.textContent = p.alive ? latchWarning(sim) : '';
+      launchWarnEl.textContent = p.alive ? launchWarning(sim) : '';
       fpsEl.textContent = `${Math.round(fps)} FPS`;
       const bar = bossBar(sim);
       bossEl.hidden = bar === null;
@@ -1830,8 +1542,10 @@ export function createHud(root) {
         bossFuse.hidden = bar.fuse === null;
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
       }
-      const bars = battleBars(sim);
+      const bars = battleBars(sim, battle);
       battleEl.hidden = bars === null;
+      status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
+      card.classList.toggle('under-bars', bars !== null);
       if (bars) {
         for (const [box, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
           box.name.textContent = b.name;
@@ -2154,11 +1868,28 @@ export function createHud(root) {
       }
       warpLevel = Math.max(0, warpLevel - dt / WARP_FADE);
       warp.style.opacity = warpLevel.toFixed(3);
-      if (msgTimer > 0) {
-        msgTimer -= dt;
-        if (msgTimer <= 0) msg.classList.remove('show');
+      messages.step(dt);
+      // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
+      // of them say anything), the roster or the window.
+      const lines = (sector.textContent && 1) | (phase.textContent && 2) | (twist.textContent && 4) | (callsEl.textContent && 8)
+        | (!capitalsEl.hidden && 16) | (bayEl.textContent && 32) | (bars !== null && 64);
+      const changed = drawn !== messages.version;
+      if (changed) {
+        drawn = messages.version;
+        drawMessages();
       }
-      updateComms(dt);
+      if (changed || width !== shownWidth || height !== shownHeight || lines !== shownLines || rosterState.shown !== shownRoster) {
+        shownWidth = width;
+        shownHeight = height;
+        shownLines = lines;
+        shownRoster = rosterState.shown;
+        fit(width);
+      }
+      if (messages.spoken.seq !== spoken) {
+        spoken = messages.spoken.seq;
+        live.textContent = messages.spoken.text;
+      }
+      if (debugLeft > 0 && (debugLeft -= dt) <= 0) debugEl.textContent = '';
     },
   };
 }

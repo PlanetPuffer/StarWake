@@ -3282,7 +3282,7 @@ export function createSim({
     emit({ type: 'spawn', ship: e });
     armKit(e, pilot.kit);
     warpIn(e);
-    emit({ type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival });
+    emit({ type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side });
     return e;
   }
 

@@ -65,11 +65,11 @@ test('a running scan leaves a relay to its own marker, as it does an objective',
 });
 
 test('the first-hit hint names the generator and the relays apart: a city network\'s generator is no relay', async () => {
-  const { SHIELDED_TEXT, shieldedText } = await import('../src/ui/hud.js');
-  assert.equal(shieldedText({ generator: true, relays: 0 }), SHIELDED_TEXT);
-  assert.equal(shieldedText({ generator: false, relays: 3 }), 'SHIELDED · DESTROY ITS 3 RELAYS\nOR BREAK IT WITH HEAVY FIRE');
-  assert.equal(shieldedText({ generator: false, relays: 1 }), 'SHIELDED · DESTROY ITS RELAY\nOR BREAK IT WITH HEAVY FIRE');
-  assert.equal(shieldedText({ generator: true, relays: 2 }), 'SHIELDED · DESTROY ITS GENERATOR AND 2 RELAYS\nOR BREAK IT WITH HEAVY FIRE');
+  const { shieldedText } = await import('../src/ui/messages.js');
+  assert.equal(shieldedText({ generator: true, relays: 0 }), 'SHIELDED · FIND ITS GENERATOR');
+  assert.equal(shieldedText({ generator: false, relays: 3 }), 'SHIELDED · FIND ITS 3 RELAYS');
+  assert.equal(shieldedText({ generator: false, relays: 1 }), 'SHIELDED · FIND ITS RELAY');
+  assert.equal(shieldedText({ generator: true, relays: 2 }), 'SHIELDED · FIND ITS GENERATOR AND 2 RELAYS');
 });
 
 test('a relay is marked only while its dome stands over a target still standing', async () => {

@@ -1,0 +1,434 @@
+// Messages in flight (run-over and messages spec, Part 2): every message's home, the centre's queue, the log's news and
+// voices, the kit notes and the one spoken line (src/ui/messages.js). Pure.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BOSS_NAMES, BOSS_PHASE_NOTES, CAPITAL_NAMES, DANGER_MAX, HEAD_MAX, UNDER_MAX, NEWS_TIME,
+  arrivalGoal, arrivalMessage, createBoard, fitLog, latchWarning, launchWarning, messageFor, slotMessage, swapMessage,
+} from '../src/ui/messages.js';
+import { NAMES } from '../src/sim/pilots.js';
+import { ENVIRONMENT_NAMES } from '../src/gen/scene.js';
+import { SHIPS } from '../src/sim/progress.js';
+
+const simOf = (over = {}) => ({
+  sector: 999, plan: { environment: 'ringed' }, terrain: null, stage: null, waveTotal: 4, mission: null, mix: null,
+  twist: null, phase: 'battle', ship: { side: 'hegemony' }, player: { side: 'hegemony' }, territory: { sides: ['hegemony'] },
+  enemies: [], opening: null, finale: false, ...over,
+});
+
+const longest = (list) => list.reduce((a, b) => (b.length > a.length ? b : a));
+const CALLSIGN = longest([...NAMES.compact.callsigns, ...NAMES.hegemony.callsigns]);
+
+/** Every event with words, and the homes it says them in. */
+const HOMES = [
+  [{ type: 'explode', role: 'relay' }, ['news']],
+  [{ type: 'explode', role: 'tender' }, ['news']],
+  [{ type: 'shieldDown' }, ['reticle']],
+  [{ type: 'playerDestroyed', by: CALLSIGN }, ['centre']],
+  [{ type: 'boundary', inside: false }, ['centre']],
+  [{ type: 'waveStart', index: 9, total: 10 }, ['centre']],
+  [{ type: 'waveStart', index: 9, total: 10, elite: true }, ['centre']],
+  [{ type: 'waveStart', index: 9, total: 10, ambush: true }, ['centre']],
+  [{ type: 'waveStart', index: 9, total: 10, finale: true }, ['centre']],
+  [{ type: 'waveStart', index: 9, total: 10, finale: true, elite: true }, ['centre']],
+  ...['station', 'escort', 'rearguard', 'ahead', 'left', 'right', 'behind'].map((from) => [{ type: 'waveStart', index: 9, total: 10, from }, ['centre']]),
+  [{ type: 'bounty', credits: 100000, name: 'VEX' }, ['news']],
+  [{ type: 'bounty', credits: 120 }, ['news']],
+  [{ type: 'rogueRaid' }, ['news']],
+  [{ type: 'reaverArrive', credits: 900 }, ['news']],
+  [{ type: 'aceArrive', name: 'VEX', role: 'dart' }, ['news']],
+  [{ type: 'eliteArrive', role: 'strafer' }, ['news']],
+  [{ type: 'pilotArrive', callsign: CALLSIGN, tier: 'veteran', ship: 'interceptor', rival: true, side: 'compact' }, ['centre']],
+  [{ type: 'pilotArrive', callsign: 'VESPER', tier: 'veteran', ship: 'gunship', rival: false, side: 'compact' }, ['news']],
+  [{ type: 'pilotDown', callsign: 'VESPER', name: 'A B', how: 'brokeUp' }, ['news']],
+  [{ type: 'bayClear' }, ['news']],
+  [{ type: 'launch', forced: true }, ['news']],
+  [{ type: 'sectorClear', role: 'dreadnought', bonus: 900000, boss: 900000, flawless: true }, ['centre', 'news']],
+  [{ type: 'sectorClear', battle: 'lost', role: 'meridian', bonus: 900000, boss: 900000 }, ['centre', 'news']],
+  [{ type: 'capitalRaid', design: 'meridian' }, ['centre']],
+  [{ type: 'fighterDocked', first: true }, ['news']],
+  [{ type: 'fightersLost', count: 2 }, ['news']],
+  [{ type: 'battleOpen', rival: 'compact' }, ['centre']],
+  [{ type: 'battleOver', won: false }, ['centre', 'news']],
+  ...Object.keys(BOSS_NAMES).map((role) => [{ type: 'bossWarning', role }, ['centre']]),
+  ...Object.keys(BOSS_PHASE_NOTES).flatMap((role) => [2, 3].map((phase) => [{ type: 'bossPhase', role, phase }, ['boss']])),
+  ...['dreadnought', 'prism', 'shard'].map((role) => [{ type: 'beamCharge', role }, ['centre']]),
+  [{ type: 'railCharge' }, ['centre']],
+  [{ type: 'leviathanCharge' }, ['centre']],
+  [{ type: 'lastStand', role: 'carrier' }, ['centre']],
+  [{ type: 'bossShatter', role: 'prism' }, ['centre']],
+  [{ type: 'shardsFusing' }, ['centre']],
+  [{ type: 'bossFuse', role: 'prism' }, ['news']],
+  [{ type: 'riderLatch', callsign: 'TALLOW' }, ['news']],
+  [{ type: 'riderFree', callsign: 'TALLOW' }, ['news']],
+  [{ type: 'riderFuse', callsign: 'TALLOW', name: 'a b' }, ['news']],
+  [{ type: 'wakeClaim', callsign: null }, ['news']],
+  [{ type: 'wakeRise' }, ['news']],
+  [{ type: 'wakeStop', by: 'wing' }, ['news']],
+  [{ type: 'targetDown', left: 3 }, ['news']],
+  [{ type: 'vehicleEscaped', left: 2, kind: 'brood', first: true, cost: 500 }, ['news']],
+  [{ type: 'domeHit', owner: 'player', relays: 0, generator: true }, ['reticle', 'news']],
+  [{ type: 'domeBreak' }, ['news']],
+  [{ type: 'domeBack', guarding: true }, ['news']],
+  [{ type: 'domeDown', guarding: true }, ['news']],
+  [{ type: 'objectiveDone', bonus: 900000, deduction: 900000 }, ['centre']],
+  [{ type: 'descent' }, ['centre']],
+  [{ type: 'gateOpen', hole: false }, ['centre']],
+  [{ type: 'gateOpen', hole: true }, ['centre']],
+  [{ type: 'pickup', kind: 'credits', credits: 30 }, ['kit']],
+  [{ type: 'pickup', kind: 'hull' }, ['kit']],
+  [{ type: 'pickup', kind: 'consumable', item: 'repairkit', stowed: true }, ['kit']],
+  [{ type: 'supply', id: 'repairkit' }, ['kit']],
+  [{ type: 'distress' }, ['centre', 'news']],
+  [{ type: 'freighterLost', left: null }, ['news']],
+  [{ type: 'freighterLost', left: 2 }, ['news']],
+  [{ type: 'freighterSafe', credits: 400 }, ['news']],
+  [{ type: 'convoySafe', saved: 1, total: 3 }, ['news']],
+  [{ type: 'convoyThrough', saved: 2, total: 3 }, ['news']],
+  [{ type: 'convoyLost' }, ['news']],
+  [{ type: 'stationWarn', share: 0.5 }, ['news']],
+  [{ type: 'stationHeld' }, ['news']],
+  [{ type: 'stationLost' }, ['news']],
+  [{ type: 'courierCharge' }, ['centre']],
+  [{ type: 'courierDown' }, ['news']],
+  [{ type: 'courierJump' }, ['news']],
+  [{ type: 'consumable', id: 'repairkit', amount: 40 }, ['kit']],
+  [{ type: 'consumableRefused', reason: 'out', id: 'repairkit' }, ['kit']],
+  [{ type: 'abilityRefused', id: 'tractorclamp', reason: 'none' }, ['reticle']],
+  [{ type: 'wingLeaving' }, ['news']],
+  [{ type: 'wingDown', callsign: 'TALLOW' }, ['news']],
+  [{ type: 'callout', what: 'kill', name: 'Kite', text: 'splash one' }, ['voice']],
+];
+
+/** The events the table says drop: the screen says them another way. */
+const SILENT = [
+  { type: 'boundary', inside: true }, { type: 'landing' }, { type: 'bayRefused' }, { type: 'ability', on: true, id: 'arcburst' },
+  { type: 'cloak', on: true }, { type: 'burst', kind: 'nova' }, { type: 'leechLatch', you: true }, { type: 'riderLatch', you: true },
+  { type: 'battleOver', won: true }, { type: 'targetDown', left: 0 }, { type: 'vehicleEscaped', left: 0 }, { type: 'domeBack', guarding: false },
+  { type: 'domeDown', guarding: false }, { type: 'fighterDocked', first: false }, { type: 'launch', forced: false }, { type: 'shot' },
+  { type: 'wakeStop', by: 'rival' },
+];
+
+test('every event with words says them in its home, and the dropped ones say nothing', () => {
+  for (const [ev, homes] of HOMES) {
+    const msg = messageFor(ev, simOf());
+    assert.deepEqual(Object.keys(msg ?? {}).sort(), [...homes].sort(), JSON.stringify(ev));
+  }
+  for (const ev of SILENT) assert.equal(messageFor(ev, simOf()), null, JSON.stringify(ev));
+});
+
+const within = (c, what) => {
+  const max = c.style === 'danger' ? DANGER_MAX : HEAD_MAX;
+  assert.ok(c.head.length <= max, `${what}: head '${c.head}' over ${max}`);
+  assert.ok((c.over ?? '').length <= UNDER_MAX, `${what}: over '${c.over}'`);
+  assert.ok((c.under ?? '').length <= UNDER_MAX, `${what}: under '${c.under}'`);
+};
+
+test('every centre head and line is within its length over the longest names', () => {
+  for (const [ev] of HOMES) {
+    const c = messageFor(ev, simOf())?.centre;
+    if (c) within(c, JSON.stringify(ev));
+  }
+  for (const environment of Object.keys(ENVIRONMENT_NAMES)) {
+    for (const mix of [null, { kind: 'squadron', role: 'defence' }, { kind: 'squadron', role: 'attack' }]) within(arrivalMessage(simOf({ plan: { environment }, mix })).centre, environment);
+  }
+  for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien', 'jungle', 'city']) within(arrivalMessage(simOf({ terrain: { plan: { biome } }, stage: 'surface' })).centre, biome);
+  for (const kind of ['escort', 'defend', 'intercept']) within(arrivalMessage(simOf({ mission: { kind } })).centre, kind);
+  within(arrivalMessage(simOf({ stage: 'space' })).centre, 'planet');
+  for (const id of Object.keys(SHIPS)) within(swapMessage(id).centre, id);
+});
+
+test('an arrival says the sector in the centre, who attacks and the twist as news, and the goal line what to do', () => {
+  const squad = simOf({ sector: 9, plan: { environment: 'wrecks' }, mix: { kind: 'squadron', role: 'defence' }, twist: 'elite' });
+  const m = arrivalMessage(squad);
+  assert.deepEqual([m.centre.over, m.centre.head], ['SECTOR 9 · WRECK FIELD', 'SQUADRON DEFENCE']);
+  assert.deepEqual(m.news.map((n) => n.text), ['THE HEGEMONY ATTACKS', 'ELITE WAVE AHEAD · +35% CREDITS IF CLEARED']);
+  const plain = arrivalMessage(simOf({ sector: 9 }));
+  assert.deepEqual([plain.centre.head, plain.centre.under, plain.news], ['SECTOR 9', 'RINGED GIANT', undefined]);
+  assert.equal(arrivalGoal(squad), 'CLEAR 4 WAVES');
+  assert.equal(arrivalGoal(simOf({ waveTotal: 1 })), 'CLEAR THE WAVE');
+  assert.equal(arrivalGoal(simOf({ stage: 'space', waveTotal: 2 })), 'CLEAR 2 WAVES, THEN DESCEND');
+  assert.equal(arrivalGoal(simOf({ stage: 'space', waveTotal: 0 })), 'DESCEND');
+  assert.equal(arrivalGoal(simOf({ mission: { kind: 'escort' } })), 'GET THE CONVOY THROUGH');
+  assert.equal(arrivalGoal(simOf({ mission: { kind: 'defend' } })), 'HOLD THE STATION 2:30');
+  assert.equal(arrivalGoal(simOf({ mission: { kind: 'intercept' } })), 'STOP THE COURIER · 1:15');
+});
+
+test('the words on the centre, the gate and the lost battle', () => {
+  const at = (ev) => messageFor(ev, simOf()).centre;
+  assert.deepEqual([at({ type: 'gateOpen', hole: true }).head, at({ type: 'gateOpen', hole: true }).under], ['WARP HOLE OPEN', 'or stay and fight']);
+  const lost = at({ type: 'sectorClear', battle: 'lost', role: 'bastion', bonus: 1000, boss: 2000 });
+  assert.deepEqual([lost.head, lost.under], ['CAPITAL CRIPPLED', 'Half clear bonus · +3,000']);
+  const clear = at({ type: 'sectorClear', role: 'dreadnought', bonus: 10000, boss: 2250, flawless: true });
+  assert.deepEqual([clear.head, clear.under], ['SECTOR CLEAR', '+12,250 · FLAWLESS']);
+  assert.equal(at({ type: 'playerDestroyed', by: 'DIREWOLF' }).under, 'by Direwolf');
+  assert.equal(at({ type: 'battleOpen', rival: 'compact' }).under, 'Hegemony against Compact');
+});
+
+const card = (board) => board.centre?.head ?? null;
+const centre = (head, weight, more = {}) => ({ centre: { head, weight, style: 'chapter', seconds: 2.5, ...more } });
+const run = (board, seconds) => { for (let t = 0; t < seconds - 1e-9; t += 0.1) board.step(0.1); };
+
+test('the centre shows one at a time: a heavier replaces at once, the rest wait, one at most, the heavier kept', () => {
+  const b = createBoard();
+  b.show(centre('WAVE', 1));
+  b.show(centre('BEAM', 3, { seconds: 1.8 }));
+  assert.equal(card(b), 'BEAM');
+  run(b, 2);
+  assert.equal(card(b), null, 'what was cut is not shown again');
+  b.show(centre('CLEAR', 2));
+  b.show(centre('BOSS', 2));
+  b.show(centre('GATE', 1));
+  assert.equal(card(b), 'CLEAR');
+  run(b, 2.6);
+  assert.equal(card(b), 'BOSS', 'the heavier of the two waiting');
+});
+
+test('a waiting card is dropped after 4 seconds, or once it is no longer true', () => {
+  const b = createBoard();
+  b.show(centre('UP', 3, { seconds: 5 }));
+  b.show(centre('LATE', 1));
+  run(b, 5.1);
+  assert.equal(card(b), null);
+  let holds = true;
+  b.show(centre('UP', 2));
+  b.show(centre('HOLE', 1, { still: () => holds }));
+  holds = false;
+  run(b, 2.6);
+  assert.equal(card(b), null);
+});
+
+test('your death clears the centre and stays', () => {
+  const b = createBoard();
+  b.show(centre('CLEAR', 2));
+  b.show(centre('GATE', 1));
+  b.show(messageFor({ type: 'playerDestroyed', by: null }, simOf()));
+  b.show(centre('BEAM', 3));
+  run(b, 30);
+  assert.equal(card(b), 'SHIP DESTROYED');
+});
+
+const news = (b) => b.news.map((n) => n.text);
+const say = (b, ev) => b.show(messageFor(ev, simOf()));
+
+test('news joins the same news within its time, moving it last; two lines at most, each 4 seconds', () => {
+  const b = createBoard();
+  say(b, { type: 'targetDown', left: 3 });
+  say(b, { type: 'rogueRaid' });
+  say(b, { type: 'targetDown', left: 2 });
+  assert.deepEqual(news(b), ['ROGUE RAID · A BOUNTY ON EVERY ROGUE', 'TARGET DESTROYED · 2 LEFT']);
+  say(b, { type: 'bounty', credits: 120 });
+  say(b, { type: 'bounty', credits: 120 });
+  assert.deepEqual(news(b), ['TARGET DESTROYED · 2 LEFT', 'ROGUE BOUNTY · +120 CREDITS ×2']);
+  for (const callsign of ['TALLOW', 'BRINE', 'KITE']) say(b, { type: 'wingDown', callsign });
+  assert.equal(news(b).at(-1), '3 WINGMEN DOWN');
+  run(b, NEWS_TIME + 0.1);
+  assert.deepEqual(news(b), []);
+  say(b, { type: 'wingDown', callsign: 'TALLOW' });
+  assert.deepEqual(news(b), ['TALLOW IS DOWN'], 'a new line once the last is gone');
+});
+
+test('the same kit note grows while it is up', () => {
+  const b = createBoard();
+  say(b, { type: 'pickup', kind: 'credits', credits: 30 });
+  say(b, { type: 'pickup', kind: 'credits', credits: 30 });
+  assert.deepEqual(b.kit.map((k) => k.text), ['+60 CREDITS']);
+  run(b, 2);
+  assert.deepEqual(b.kit, []);
+});
+
+const line = (name, more = {}) => messageFor({ type: 'callout', what: 'kill', name, text: `${name} says`, ...more }, simOf());
+const voices = (b) => b.voices.flatMap((v) => v.lines.map((l) => l.name));
+
+test('an exchange is one block: nothing goes inside it, the next waits 2.5 s, and it leaves 5 s after its last line', () => {
+  const b = createBoard(), talk = { id: 't' };
+  b.show(line('A', { talk }));
+  run(b, 1.2);
+  b.show(line('X'));
+  b.show(line('B', { talk }));
+  run(b, 1.2);
+  b.show(line('C', { talk: { id: 't', last: true } }));
+  assert.deepEqual(voices(b), ['A', 'B', 'C']);
+  assert.equal(b.voices.length, 1);
+  run(b, 2.4);
+  assert.deepEqual(voices(b), ['A', 'B', 'C'], 'still waiting');
+  run(b, 0.2);
+  assert.deepEqual(voices(b), ['X'], 'the whole block made room, never split');
+});
+
+test('the waiting line is the weightier one, and three voice lines show at most', () => {
+  const b = createBoard();
+  b.show(line('A', { talk: { id: 't' } }));
+  b.show(line('DOWN', { what: 'down' }));
+  b.show(line('K'));
+  run(b, 2.6);
+  assert.deepEqual(voices(b), ['A', 'DOWN']);
+  for (const n of ['1', '2', '3', '4']) b.show(line(n));
+  assert.deepEqual(voices(b), ['2', '3', '4']);
+  run(b, 5.1);
+  assert.deepEqual(voices(b), []);
+});
+
+test('a line says whose it is: a friend, or a foe with its side and a rival starred', () => {
+  const b = createBoard();
+  b.show(line('Xenon'));
+  b.show(line('Direwolf', { foe: true, side: 'hegemony', rival: true }));
+  const [friend, foe] = b.voices.map((v) => v.lines[0]);
+  assert.deepEqual([friend.foe, friend.shape], [false, 'dot']);
+  assert.deepEqual([foe.foe, foe.shape, foe.rival], [true, 'nabla', true]);
+});
+
+const arrive = (callsign) => ({ type: 'pilotArrive', callsign, tier: 'veteran', ship: 'gunship', rival: true, side: 'compact' });
+
+test("a rival's hail takes the centre once a sector; another arrives as news; a new sector hails again", () => {
+  const b = createBoard();
+  say(b, arrive('DIREWOLF'));
+  assert.deepEqual([card(b), b.centre.over, b.centre.under, b.centre.seconds], ['DIREWOLF ★', 'RIVAL · VETERAN', 'GUNSHIP', 3.5]);
+  run(b, 4);
+  say(b, arrive('SABLE'));
+  assert.equal(card(b), null);
+  assert.deepEqual(news(b), ['SABLE ARRIVES · VETERAN']);
+  b.clear();
+  say(b, arrive('SABLE'));
+  assert.equal(card(b), 'SABLE ★');
+});
+
+test('a hail callout speaks on the card, and its line goes to the voices as the card leaves', () => {
+  const b = createBoard();
+  say(b, arrive('DIREWOLF'));
+  b.show(line('Direwolf', { foe: true, side: 'compact', rival: true, hail: true }));
+  assert.deepEqual([b.centre.under, b.centre.over], ['“Direwolf says”', 'RIVAL · VETERAN']);
+  assert.deepEqual(voices(b), []);
+  run(b, 3.6);
+  assert.deepEqual(voices(b), ['DIREWOLF']);
+});
+
+test('a hail that never gets the centre still says the pilot came', () => {
+  const b = createBoard();
+  b.show(centre('BEAM', 3, { seconds: 10 }));
+  say(b, arrive('DIREWOLF'));
+  run(b, 4.2);
+  assert.deepEqual(news(b), ['DIREWOLF ARRIVES · VETERAN']);
+});
+
+test('spoken: at most one line in 2 s, the lightest dropped; joined counts, pickups and refusals are never read out', () => {
+  const b = createBoard(), heard = [];
+  let seq = 0;
+  const listen = (seconds) => { for (let t = 0; t < seconds - 1e-9; t += 0.1) { b.step(0.1); if (b.spoken.seq !== seq) { seq = b.spoken.seq; heard.push(b.spoken.text); } } };
+  say(b, { type: 'wingDown', callsign: 'TALLOW' });
+  listen(0.2);
+  say(b, { type: 'wingDown', callsign: 'BRINE' });
+  say(b, { type: 'pickup', kind: 'credits', credits: 30 });
+  say(b, { type: 'abilityRefused', id: 'tractorclamp', reason: 'none' });
+  listen(3);
+  assert.deepEqual(heard, ['TALLOW IS DOWN']);
+  b.show(centre('WAVE 2/4', 1));
+  say(b, { type: 'rogueRaid' });
+  say(b, { type: 'stationWarn', share: 0.5 });
+  listen(3);
+  assert.deepEqual(heard.slice(1), ['WAVE 2/4'], 'the lighter of the two is dropped');
+});
+
+test('the log gives up news first, then the oldest voice, never the last line, until it fits', () => {
+  const b = createBoard();
+  say(b, { type: 'rogueRaid' });
+  say(b, { type: 'wingLeaving' });
+  for (const n of ['1', '2', '3']) b.show(line(n));
+  const lines = () => b.news.length + voices(b).length;
+  fitLog(b, () => 1000 - 100 * lines(), 800);
+  assert.deepEqual([news(b), voices(b)], [[], ['2', '3']]);
+  fitLog(b, () => 0, 800);
+  assert.deepEqual(voices(b), ['3']);
+});
+
+test('what rides you and the bay you wait in are warned of while true', () => {
+  const player = { side: 'compact' };
+  const on = (role) => latchWarning(simOf({ player, enemies: [{ alive: true, role, latch: { host: player } }] }));
+  assert.equal(on('leech'), 'LEECH · BOOST TO SHAKE IT OFF');
+  assert.equal(on('rider'), 'RIDER · BOOST TO THROW IT OFF');
+  assert.equal(latchWarning(simOf({ player })), '');
+  assert.equal(launchWarning(simOf({ opening: { phase: 'bay' } })), 'FIRE TO LAUNCH');
+  assert.equal(launchWarning(simOf({ opening: { phase: 'warp' } })), '');
+});
+
+test('a carrier with no bays left says its last stand, and no phase of it says its bays are surging', () => {
+  const { head, over, under, style } = messageFor({ type: 'lastStand', role: 'carrier' }, {}).centre;
+  assert.deepEqual([over, head, under, style], ['CARRIER', 'LAST STAND', 'Reserve scrambling', 'danger']);
+  const note = (stands) => messageFor({ type: 'bossPhase', role: 'carrier', phase: 2, stands }, {}).boss.text;
+  assert.equal(note(false), 'LAUNCH BAYS SURGING');
+  assert.equal(note(true), 'ALL GUNS');
+});
+
+test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {
+  const b = createBoard();
+  b.show(slotMessage(5, { secondarySlots: 1 }, 'gunship'));
+  assert.equal(b.kit.length, 1);
+  say(b, { type: 'bossPhase', role: 'ironmaw', phase: 3 });
+  assert.equal(b.boss.text, 'JAWS UNLOCKED');
+  run(b, 3.1);
+  assert.equal(b.boss, null);
+  assert.equal(CAPITAL_NAMES.bastion, 'BASTION');
+});
+
+test("a fleet battle says where it is on its opening's card, with no arrival card before it", () => {
+  const sim = { sector: 9, plan: { environment: 'belt' }, ship: { side: 'compact' }, waveTotal: 0, mix: { kind: 'battle' } };
+  assert.equal(arrivalMessage(sim, true).centre, undefined);
+  assert.match(messageFor({ type: 'battleOpen', rival: 'hegemony' }, sim).centre.over, /^SECTOR 9 · /);
+});
+
+test("an exchange's late line goes under what was said meanwhile, and the log keeps to its lines", () => {
+  const board = createBoard();
+  const say = (text, talk) => board.show({ voice: { name: 'A', text, talk, weight: 1 } });
+  say('one', 1);
+  say('two', 1);
+  board.step(2.6);
+  say('interjection', null);
+  say('three', 1);
+  assert.deepEqual(board.voices.flatMap((b) => b.lines.map((l) => l.text)), ['one', 'two', 'three']);
+});
+
+test("a planet sector's next leg keeps the sector's one hail; the next sector has its own", () => {
+  const board = createBoard();
+  const hail = (who) => board.show({ centre: { head: who, style: 'hail', who, weight: 2, seconds: 3.5 } });
+  board.clear('s3');
+  hail('PYRE');
+  board.clear('s3');
+  hail('SABLE');
+  assert.equal(board.centre, null);
+  board.clear('s4');
+  hail('SABLE');
+  assert.equal(board.centre.head, 'SABLE');
+});
+
+const newsOf = (board) => board.news.map((n) => n.text);
+const clearOf = () => messageFor({ type: 'sectorClear', battle: null, role: null, bonus: 1200, boss: 300, flawless: true }, {});
+const turnBack = () => messageFor({ type: 'boundary', inside: false }, {});
+const paid = 'SECTOR CLEAR · +1,500 · FLAWLESS';
+
+test('a card with a total cut short, waiting or never shown says it as news, once; one that had its time says nothing more', () => {
+  const uncut = createBoard();
+  uncut.show(clearOf());
+  uncut.step(3);
+  uncut.show(turnBack());
+  assert.ok(!newsOf(uncut).includes(paid));
+
+  const cut = createBoard();
+  cut.show(clearOf());
+  cut.step(1);
+  cut.show(turnBack());
+  cut.show(turnBack());
+  assert.equal(cut.centre.head, 'TURN BACK');
+  assert.equal(newsOf(cut).filter((t) => t === paid).length, 1);
+  assert.ok(!cut.news.some((n) => n.text.includes('×')));
+
+  const under = createBoard(); // behind a danger already up, and death clears what waits
+  under.show(turnBack());
+  under.show(clearOf());
+  under.show(messageFor({ type: 'playerDestroyed', by: null }, {}));
+  assert.ok(newsOf(under).includes(paid));
+
+  const targets = createBoard();
+  targets.show(messageFor({ type: 'objectiveDone', bonus: 1200, deduction: 0 }, {}));
+  targets.show(turnBack());
+  assert.ok(newsOf(targets).includes('TARGETS DOWN · +1,200'));
+});

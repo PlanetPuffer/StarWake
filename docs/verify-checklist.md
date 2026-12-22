@@ -778,3 +778,16 @@ Seen by the builder only as stills (`npm run shot -- run-over`, software WebGL; 
 - [ ] Tab+H or Tab+Z: a Meridian's and a Bastion's flames from astern and abeam: long enough, not too long; J cripples
       it and they go out; break one engine and its mouth is dark.
 - [ ] The wingman drone and the warp tunnel: the drone's flame follows it; the tunnel's is the full one.
+
+## Messages in flight (flight-messages)
+
+Seen by the builder only as stills with injected events (`npm run shot -- messages`).
+
+- [ ] Fly some waves: is the centre quiet enough? Does anything you needed (a mate down, a station at 25%, a convoy
+      freighter lost, a dome back up) get missed now that it is bottom left?
+- [ ] The log in a fight: readable at a glance, friend and foe told apart, lines not gone before they are read.
+- [ ] Dangers (beam, rail, TURN BACK) still catch the eye; a rider or leech warning stays under the reticle while it lasts.
+- [ ] A rival arrives: the card reads as a story beat, not an interruption.
+- [ ] On an 800×600 window: is the narrower log still easy to read?
+- [ ] With a screen reader, cards and dangers are read, not every news line at once.
+- [ ] Refuse the mouse lock (Esc, then click at once): the notice, now at the foot of the window, reads clear of the gauges.
