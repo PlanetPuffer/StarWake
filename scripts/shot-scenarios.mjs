@@ -526,7 +526,63 @@ const PUT_STORMS = (at, walls, tornadoes = []) => `(() => {
 const LOOK_AT_STORM = (at, eye, to) => LOOK(...[eye, to].map(([x, y, z]) => `{ x: window.__P.${at}.x + window.__P.${at}.sg * ${x}, y: starwake.sim.terrain.mean + ${y}, z: window.__P.${at}.z + ${z} }`));
 const QUALITY = (q) => ({ call: `(() => { starwake.gfx.setQuality('${q}'); starwake.view.redraw(); return '${q}'; })()` });
 
+/**
+ * Stored run summaries for the run-over screen, one per kind of run it has to lay out. Test data: the pilots' lines are
+ * the mock-up's placeholders, standing in for the radio build's.
+ */
+const RUN_OVERS = (() => {
+  const base = { score: 0, best: 57393, newBest: false, was: 57393, sector: 1, sectorsCleared: 0, kills: 0, credits: 0, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, fromWar: 0, spent: 0, mastery: [], standing: null, war: null, word: null };
+  const war = (side, from, to, over = {}) => ({ name: 'Varga Shoals', side, from, to, runs: 9, weight: 1, reasons: [{ key: 'rivalCleared', count: 4, move: 8 }, { key: 'fleetWon', count: 1, move: 6 }, { key: 'theirPilots', count: 8, move: -6 }], pilots: [], squadron: [], resolved: null, ...over });
+  const mate = (callsign, name, kills, fate, out) => ({ id: callsign, callsign, name, kills, fate, ...(out ? { out } : {}) });
+  const news = (callsign, side, what, more = {}) => ({ id: callsign, side, name: `${callsign[0]}${callsign.slice(1).toLowerCase()} Ashdown`, callsign, what, ...more });
+  const mastery = (ship, gained, points, rank, reached = false) => ({ ship, gained, points, rank, reached });
+  const standing = (side, gained, points, rank, reached = false) => ({ side, gained, points, rank, reached });
+  const record = {
+    ...base, score: 84210, best: 84210, newBest: true, sector: 14, sectorsCleared: 13, kills: 212, credits: 6480, fromScore: 4210, fromSectors: 1950, fromChips: 640, fromTwists: 830, fromRescues: 300, spent: 1450,
+    standing: standing('compact', 54, 104, 4, true), mastery: [mastery('gunship', 9, 16, 2, true)],
+    war: war('compact', 22, 36, { squadron: [mate('KITE', 'Ana Voss', 11, 'flew'), mate('XENON', 'Piers Hallam', 7, 'downed', 2), mate('PLUMB', 'Odile Marsh', 4, 'killed'), mate('WREN', 'Tomas Reyl', 9, 'flew')], pilots: [news('DIREWOLF', 'hegemony', 'promoted', { tier: 'veteran' }), news('SABLE', 'compact', 'joined', { tier: 'rookie' }), news('VESPER', 'hegemony', 'killed'), news('RUNE', 'hegemony', 'joined', { tier: 'rookie' }), news('TIDE', 'hegemony', 'downed', { out: 3 })] }),
+    word: { callsign: 'DIREWOLF', side: 'hegemony', text: 'Fourteen sectors. I had to come and end it myself.' },
+  };
+  return {
+    poor: { ...base, war: war('hegemony', -7, -12, { runs: 3, weight: 0.25, reasons: [{ key: 'ourPilots', count: 7, move: 16.25 }, { key: 'theirPilots', count: 8, move: -21.25 }], squadron: [mate('QUENCH', 'Radomir Ashgrave', 0, 'flew'), mate('BRASS', 'Wilmar Ulmgard', 0, 'flew')], pilots: [news('TIDEMARK', 'hegemony', 'promoted', { tier: 'veteran' })] }), word: { callsign: 'VESPER', side: 'compact', text: 'Out already? I barely got my guns warm.' } },
+    record,
+    won: { ...base, score: 41870, sector: 9, sectorsCleared: 8, kills: 121, credits: 6120, fromScore: 2090, fromSectors: 1200, fromWar: 4000, spent: 1170, standing: standing('compact', 36, 78, 3), war: war('compact', 91, 100, { runs: 17, squadron: [mate('KITE', 'Ana Voss', 6, 'flew'), mate('WREN', 'Tomas Reyl', 3, 'flew')], resolved: { won: true, runs: 17, path: [10, 20, 40, 55, 91, 100], next: 'Cinder Reach' } }), word: { callsign: 'KITE', side: 'compact', text: "That's their line gone, lead. Take us home." } },
+    lost: { ...base, score: 6240, sector: 4, sectorsCleared: 3, kills: 38, credits: -346, fromScore: 312, fromSectors: 250, fromWar: 500, spent: 1408, mastery: [mastery('gunship', 2, 14, 1)], war: war('compact', -94, -100, { runs: 22, reasons: [{ key: 'frontLost', count: 1, move: -4 }, { key: 'theirPilots', count: 8, move: -2 }], squadron: [mate('KITE', 'Ana Voss', 2, 'killed')], resolved: { won: false, runs: 22, path: [-60, -94, -100], next: 'Cinder Reach' } }), word: { callsign: 'DIREWOLF', side: 'hegemony', text: 'Varga is ours. Tell them who took it.' } },
+    noside: { ...base, score: 9120, best: 12400, was: 12400, sector: 5, sectorsCleared: 4, kills: 47, credits: 611, fromScore: 456, fromSectors: 140, fromChips: 15, mastery: [mastery('wayfarer', 6, 19, 1)] },
+    full: { ...record, sector: 47, score: 1284900, best: 1284900, was: 1100000, kills: 1480, credits: 48210, fromScore: 40000, standing: standing('hegemony', 12, 420, 10), mastery: [mastery('tendership', 14, 72, 3, true), mastery('interceptor', 5, 41, 2), mastery('mattock', 2, 8, 0)], war: war('hegemony', 40, 40, { squadron: [mate('TIDEMARK', 'Radomir Ashgrave-Vantongeren', 61, 'downed', 4), mate('QUENCH', 'Wilmar Ulmgard', 1, 'killed'), mate('BRASS', 'Isaure Delacroix', 0, 'killed'), mate('NIGHTSHADE', 'Benedek Oyelaran', 24, 'flew')], pilots: record.war.pilots }), word: { callsign: 'NIGHTSHADE', side: 'hegemony', text: 'Forty-seven sectors, lead. Nobody back home is going to believe a word of it.' } },
+    old: { score: 30500, best: 30500, newBest: true, sector: 8, sectorsCleared: 7, kills: 90, credits: 3100, fromScore: 3050, fromSectors: 700 }, // as saved before this screen: no `was`, no `word`
+  };
+})();
+
+/** The run-over screen for each of RUN_OVERS over the backdrop now drawn, its shots named `<backdrop>-<run>`. */
+const runOvers = (backdrop) => Object.entries(RUN_OVERS).flatMap(([name, s]) => [
+  { call: `starwake.showRunOver(${JSON.stringify(s)}, { still: true }) ?? 'ok'` },
+  { shot: `${backdrop}-${name}` },
+]);
+
 export const SCENARIOS = {
+  'run-over': {
+    describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
+    steps: ({ side }) => [
+      ...launchRun(side, 6), ...invincible,
+      { key: 'KeyL' },
+      { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === 'ice'`, max: 12 },
+      { settle: 3 },
+      ...runOvers('planet'),
+      { call: `starwake.jumpToSector(1) || 'FAIL: jumpToSector refused'` },
+      { settle: 1 },
+      ...runOvers('space'),
+      { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.record)}) ?? 'ok'` },
+      { wait: 1100 },
+      { shot: 'reveal' },
+      { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.full)}, { still: true }) ?? 'ok'` },
+      { call: `document.querySelector('#btn-details').click() ?? 'ok'` }, // by script: a click here trips over the cursor parked on the run-over screen
+      { shot: 'details' },
+      { call: `document.querySelector('.ro-close').click() ?? 'ok'` },
+      { call: `(() => { document.getElementById('game').style.visibility = 'hidden'; document.body.style.background = '#fff'; return 'ok'; })()` },
+      ...runOvers('white'),
+    ],
+  },
   title: {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],

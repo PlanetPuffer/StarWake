@@ -83,19 +83,19 @@ function listSaves() {
   return out.sort((a, b) => stamp(b) - stamp(a) || (a.id < b.id ? -1 : 1));
 }
 
+/** The body as text, to `then`; one too large is read to its end and dropped, for a client still sending may miss a reply. */
 function readBody(req, res, then) {
   const chunks = [];
   let size = 0;
   req.on('data', (c) => {
     size += c.length;
-    if (size > MAX_SAVE_BYTES) {
-      send(res, 413, 'Too large');
-      req.destroy();
-      return;
-    }
-    chunks.push(c);
+    if (size <= MAX_SAVE_BYTES) chunks.push(c);
+    else chunks.length = 0;
   });
-  req.on('end', () => { if (size <= MAX_SAVE_BYTES) then(Buffer.concat(chunks).toString('utf8')); });
+  req.on('end', () => {
+    if (size > MAX_SAVE_BYTES) send(res, 413, 'Too large');
+    else then(Buffer.concat(chunks).toString('utf8'));
+  });
 }
 
 function saves(req, res, url) {

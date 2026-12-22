@@ -6,7 +6,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
-import { PLAYABLE_SIDES, SIDE_IDS, ownSide, standingRank } from './sides.js';
+import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
@@ -1124,11 +1124,12 @@ export function endRun(run, sim, progress) {
       standing,
     },
     summary: {
-      score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
+      score, best, was: progress.best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
       kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
+      word: null, // a named pilot's line, from the radio's build (docs/superpowers/specs/2026-12-21-radio-voices-design.md)
     },
   };
 }
@@ -1156,13 +1157,22 @@ function mergeStandingLine(saved) {
 /** A whole number from whatever was saved, toward 0, or 0 when it is not a finite number. */
 const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : 0);
 
+/** A saved summary's pilot's line `{ callsign, side, text }`, or null when any of it is missing or unknown. */
+function mergeWord(saved) {
+  const said = (s) => typeof s === 'string' && s.length > 0;
+  return isRecord(saved) && said(saved.callsign) && said(saved.text) && SIM_SIDES.includes(saved.side)
+    ? { callsign: saved.callsign, side: saved.side, text: saved.text }
+    : null;
+}
+
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
  * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing; a summary from
  * before the Allied patrol went may hold a negative `fromTwists`, its cut, which now reads 0); the sector at least 1;
  * flags only when true; a mastery line for each known ship that gained some, its rank as its points reach (see
  * mergeMasteryLines), the standing line for a playable side that gained some (else none), and the war line as
- * campaign.js mergeWarLine repairs it. Null when it is not a record.
+ * campaign.js mergeWarLine repairs it; the best before the run (`was`) only where one was saved, so a summary from
+ * before it says none; the pilot's line (see mergeWord). Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -1175,5 +1185,7 @@ export function mergeSummary(saved) {
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),
+    word: mergeWord(saved.word),
+    ...(typeof saved.was === 'number' ? { was: n('was') } : {}),
   };
 }

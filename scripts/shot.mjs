@@ -1,5 +1,5 @@
 // `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
-//                  [--port N] [--gpu] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
+//                  [--port N] [--gpu] [--fonts] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
 //
 // A look at the game without a browser of your own: builds dist/ if it is stale, serves it on a free port (from 5290;
 // never 5173, 5182 or 5183, which are the owner's), drives the installed Chrome headless with a fresh profile (no saved
@@ -7,7 +7,8 @@
 // and the browser are stopped when it ends, whatever happens. Exit code 1 on any failure, including a blank or black shot.
 //
 // Chrome is found in the usual places for macOS and Windows; set CHROME to its executable to use another. WebGL is drawn
-// by software (SwiftShader) so every machine draws the same pixels; `--gpu` uses the real GPU instead.
+// by software (SwiftShader) so every machine draws the same pixels; `--gpu` uses the real GPU instead. The page's web
+// fonts are refused unless `--fonts` (a network fetch), which shows text at the widths a player sees.
 //
 // `--sheet` also writes `<out>/<scenario>-sheet.jpg`: all the shots, labelled, on one picture at most 1600 wide and
 // under 300 KB, to look at instead of the PNGs. `--before <dir>` (another run's `--out`, say from main) puts each shot
@@ -200,7 +201,7 @@ async function main() {
       return existsSync(file) ? route.fulfill({ path: file, contentType: 'text/javascript' }) : route.abort();
     });
     // The page's web fonts (Google Fonts) are refused too, so a shot looks the same online or off, and never waits on the network.
-    await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
+    if (!opts.fonts) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
     await context.addInitScript(seededRandomSource(seed));
     await context.addInitScript(`window.__shotSeed = ${seed};`);
     const page = await context.newPage();
