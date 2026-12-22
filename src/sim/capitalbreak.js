@@ -8,7 +8,7 @@
 // every run of a seed and shifts no other draw.
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, hullPoint } from './boss.js';
-import { HULK_FADE, HULK_LIFE, HULK_MOMENTUM, WRECK_CHUNKS, cutSeeds, nearestSeed } from './wreck.js';
+import { HULK_FADE, HULK_LIFE, HULK_MOMENTUM, WRECK_CHUNKS, cutSeeds, driftLeft, nearestSeed } from './wreck.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
 
 export const BREAKUP_TIME = 5;      // seconds of blasts before it splits
@@ -70,6 +70,18 @@ export function splitCapital(cap, rng, newId) {
     };
   });
 }
+
+/**
+ * How far past its reach capital `cap`, breaking up, may yet spread: its own way over the rest of its break-up, then
+ * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life.
+ */
+export function breakupDrift(cap) {
+  const speed = cap.flight.velocity.length();
+  return speed * Math.max(0, BREAKUP_TIME - (cap.breakup?.t ?? 0)) + driftLeft(SECTION_KICK + HULK_MOMENTUM * speed, SECTION_DRAG, HULK_LIFE.capital);
+}
+
+/** How far section `s` may yet drift past its reach, its way spent against SECTION_DRAG over the life it has left. */
+export const sectionDrift = (s) => driftLeft(s.flight.velocity.length(), SECTION_DRAG, s.life);
 
 /**
  * The sections a step on: drifting, slowing, tumbling; no longer solid over their last HULK_FADE, then gone. None

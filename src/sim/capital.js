@@ -15,6 +15,8 @@ import { doorsHull } from './capitaldoors.js';
 import { CRIPPLED_ROLL, DRIFT_DRAG } from './capitalraid.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, bodyGap, holdClear } from './bodyclear.js';
 import { work } from './work.js';
+import { breakupDrift } from './capitalbreak.js';
+import { driftLeft } from './wreck.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
@@ -133,6 +135,15 @@ export function clearBroadside(flight, places, bodies) {
     }
   }
   return best;
+}
+
+/**
+ * How far past its reach capital `cap` may yet drift with no say in it: breaking up, its sections' spread (see
+ * capitalbreak.js breakupDrift); crippled, its way spent against DRIFT_DRAG; under way, none (it steers).
+ */
+export function capitalDrift(cap) {
+  if (cap.finishedBy) return breakupDrift(cap);
+  return cap.crippled ? driftLeft(cap.flight.velocity.length(), DRIFT_DRAG) : 0;
 }
 
 /**
