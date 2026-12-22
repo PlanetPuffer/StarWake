@@ -211,7 +211,6 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `squadron-duel` | The squadron duel (squadron against squadron, PR 3) | in `world.js`; report win rates against its spec §4.1; new radio lines go to the owner to read |
-| `dreadnought-course` | Boss presence PR 3, the dreadnought's course | in `boss.js` |
 | `raid-finishers` | Capital raid PR 3, the ring run and the forge | in `world.js` |
 | `honest-targeting` | The auto-target picks only what you can hit | before fleet war build 1 |
 | `read-the-fight` | Fleet war build 1: the `NEXT` mark, goal line, broadside figure, news and cards | built in PR #297; the half-hull card becomes `RESERVES OUT` in build 3 |
@@ -229,7 +228,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
      --sheet` and reports of at most 25 lines (CLAUDE.md, Commands).
 1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
-3. Boss presence PR 3, the dreadnought's course (building).
+3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
 4. The capital raid's PR 3, the finishers (built, in review); then its PR 4 (the fleet battle's) and PR 5 (the look).
 5. *(Rival flights PR 2 is built, #286.)* The duel (building); then rival flights PR 3.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
