@@ -919,3 +919,13 @@ Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns 
 - **Street lamps** by night and at dusk: the posts, and the pools on the road, from street level and from high up.
 - **Searchlights** (Neon noir, Sandstone): quiet enough? **Steam** over the works: smoke, not beads or blobs?
 - **Heat and frame rate** on the MacBook: ten minutes in a Neon noir city, on High.
+
+## Honest targeting (honest-targeting)
+
+In a capital raid (Tab+Z), against a boss (its Tab key) and over a city (L to a city):
+
+- [ ] Flying round a capital, does the bracket stay on things you could shoot, without jumping about?
+- [ ] Aim plainly at a part in the open: is it ever refused?
+- [ ] `SHIELDED`, `DOOR SHUT`, `DOMED`, `FAR SIDE`: read at a glance, and is the dashed bracket clear enough?
+- [ ] A fighter passing in front of a shielded turret: does your lock stay on the fighter?
+- [ ] A ship flying behind a hull or a hill: is losing it after most of a second right, or annoying?

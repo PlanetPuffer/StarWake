@@ -1024,6 +1024,38 @@ const PILOT_IN = { type: 'pilotArrive', id: 9001, ship: 'gunship', tier: 'vetera
 const MESSAGES_SECTOR = (side) => JSON.stringify({ territory: fillTerritory('yours', side, 'hegemony'), mix: { kind: 'squadron', role: 'defence', wing: 4 }, planet: false, twist: 'elite', capital: null, battle: null });
 const BATTLE_SECTOR = (side) => JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: 'hegemony' } });
 
+/**
+ * Your ship held `off` (a page expression: a world offset, `V` and `part` to hand) from the thing `pick` (a page
+ * expression over `sim`) picks, pointing at it, long enough for the targeting to have looked; the HUD on. Says what was
+ * picked or why not.
+ */
+const POINT_AT = (pick, off) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const part = ${pick};
+  if (!part) return 'FAIL: nothing to point at';
+  for (let k = 0; k < 60; k++) {
+    const eye = part.flight.position.clone().add(${off});
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, part.flight.position, new V(0, 1, 0.001).normalize()));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  document.getElementById('screen')?.style.setProperty('display', 'none');
+  const p = sim.player, name = (e) => e ? e.role + (e === part ? ' (pointed)' : '') : 'none';
+  return 'target ' + name(p.target) + ', closed ' + name(p.closed) + ', why ' + p.why;
+})()`;
+/** The part of the enemy capital of `role` that faces most along `(x, y, z)` in its frame. */
+const PART = (role, x, y, z) => `sim.capitals[0].parts.filter((e) => e.alive && e.role === '${role}')
+  .sort((a, b) => b.mount.normal.dot({ x: ${x}, y: ${y}, z: ${z} }) - a.mount.normal.dot({ x: ${x}, y: ${y}, z: ${z} }))[0]`;
+/** Take every part of the enemy capital's of `roles` down, its state read again. */
+const STRIP = (...roles) => ({ call: `(async () => {
+  const cap = starwake.sim.capitals[0];
+  for (const p of cap.parts) if (${JSON.stringify(roles)}.includes(p.role)) p.alive = false;
+  starwake.advance(0.1);
+  return 'stripped';
+})()` });
+
 export const SCENARIOS = {
   flames: {
     describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
@@ -1258,6 +1290,24 @@ export const SCENARIOS = {
   braced: {
     describe: 'a carrier and an ovarch (sector 8 up): as built, hardened under heavy fire, sealing at a phase mark, sealed, and cooled',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],
+  },
+  targeting: {
+    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a dreadnought from a flank, and a city target under its dome',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...ENEMY_CAPITAL(side),
+      { call: CLEAR_FIELD.replace('for', '(() => { const sim = starwake.sim; for') + " return 'ok'; })()" },
+      { call: POINT_AT(PART('pdturret', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(90)') }, { shot: 'shielded' },
+      { call: POINT_AT(PART('emitter', 0, 1, 0), 'part.mount.up.clone().multiplyScalar(200)') }, { shot: 'open' },
+      { call: `(() => { const cap = starwake.sim.capitals[0], keep = ${PART('pdturret', 0, -1, 0).replace('sim.', 'starwake.sim.')}; for (const p of cap.parts) if (p !== keep) p.alive = false; return 'ok'; })()` },
+      { call: POINT_AT(PART('pdturret', 0, -1, 0), 'new V(0, 220, 0)') }, { shot: 'behind' },
+      { call: JUMP(9, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
+      { call: BOSS_IN },
+      { call: POINT_AT(`sim.boss.parts.find((e) => e.alive && e.role === 'vent')`, 'new V(260, 60, 0)') }, { shot: 'dreadnought' },
+      ...SURFACE('city', 'sim.domes.length > 0'),
+      { settle: 1 },
+      { call: POINT_AT(`sim.enemies.find((e) => e.alive && e.grounded && sim.domes.some((d) => d.up && d.center.distanceTo(e.flight.position) < d.radius))`, 'new V(150, 110, 100)') }, { shot: 'domed' },
+    ],
   },
   meridian: {
     describe: "an enemy Meridian with its parts, seen from attack range (300, 450 and 600 off its starboard flank, 300 off its port and its stern)",
