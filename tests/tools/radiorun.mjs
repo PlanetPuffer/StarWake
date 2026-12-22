@@ -2,18 +2,22 @@
 // moments around it. For reading as a person would, and for counting what is said again over a career, which
 // tests/tools/radiorepeat.mjs only models. About a minute of machine time a run.
 //
-//   node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side compact|hegemony] [--reach 4-10] [--quiet]
+//   node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side compact|hegemony] [--reach 4-10] [--return] [--switch N] [--quiet]
 //   e.g. node tests/tools/radiorun.mjs --runs 3 --seed 1
 //
 // A career: each run launched, routed at random and banked as the game does (createRun, routeCards, advanceRun, endRun), so
 // the squadron grows, dies and recovers, and what was heard is remembered. Only the sectors your mates arrive in are flown (in
 // any other nobody speaks; a fleet battle, where they come late, is skipped), each to its gate, a planet's descent or FLIGHT_MAX. The pilot is no person: it weaves, aims
 // at its target and fires; its hull stops at a tenth, so it sees every kind of moment and never dies, and the run ends, shot
-// down, in the last sector it reaches (4 to 10, evenly). --quiet prints the counts alone.
+// down, in the last sector it reaches (4 to 10, evenly). After each run it prints what the war's pilots came to remember of
+// it (memory.js), as their dossiers say it. A rival seldom meets the same mate twice, so to hear what is said of the past:
+// --return brings one you have met before (one of the run's cast) into every sector flown, RETURN_AT seconds in, and
+// --switch N changes your side from the Nth run on. --quiet prints the counts alone.
 import { Vector3 } from 'three';
 import { createRng, hashSeed } from '../../src/core/rng.js';
 import { castFor, lineFor, toggleMate } from '../../src/sim/campaign.js';
 import { upOf } from '../../src/sim/flight.js';
+import { flownOf, pastFor, remembered } from '../../src/sim/memory.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { shipStats, startingProgress } from '../../src/sim/progress.js';
 import { BANK } from '../../src/sim/radio.js';
@@ -27,7 +31,11 @@ import { DT, controls } from '../simkit.js';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const RUNS = Number(option('--runs', 3)), SEED = Number(option('--seed', 1)), SIDE = option('--side', 'compact'), QUIET = args.includes('--quiet');
+const RUNS = Number(option('--runs', 3)), SEED = Number(option('--seed', 1)), QUIET = args.includes('--quiet');
+const RETURN = args.includes('--return'), SWITCH = Number(option('--switch', Infinity));
+let side = option('--side', 'compact');
+const RETURN_AT = 20; // seconds
+const known = new Set(); // the rivals met in any sector flown (see --return)
 const REACH = option('--reach', '4-10').split('-').map(Number);
 const SLOTS_RANK = 5; // the standing rank flown at: four squadron slots
 const FLIGHT_MAX = 300; // seconds
@@ -57,7 +65,7 @@ function moment(ev) {
 }
 
 /** Fly `sim` out: its lines, each with the key of the line it was, printed with the moments round them. */
-function fly(sim) {
+function fly(sim, back) {
   const lines = [];
   sim.player.dmg.floor = 0.1;
   for (let i = 0; i < FLIGHT_MAX / DT; i++) {
@@ -68,6 +76,7 @@ function fly(sim) {
       } else if (moment(ev)) print(`  ${clock(sim.time)}      (${moment(ev)})`);
     }
     if (sim.phase === 'gate' || sim.phase === 'descend') break;
+    if (back && i === RETURN_AT / DT && !sim.pilotLog[back.id]) sim.spawnRival(back, sim.player.flight.position.clone().add(new Vector3(0, 0, -700)));
     sim.step(DT, pilot(sim, i));
   }
   return lines;
@@ -77,16 +86,22 @@ function fly(sim) {
 const LINE = Object.entries(BANK).flatMap(([what, lines]) => lines.map((l) => ({ what, text: l.text, is: new RegExp(`^${l.text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`) })));
 const written = (ev) => ({ ...ev, text: LINE.find((l) => l.what === ev.what && l.is.test(ev.text)).text });
 
-let progress = { ...startingProgress(SEED), side: SIDE, standing: { [SIDE]: { points: STANDING_RANKS[SLOTS_RANK - 1] } } };
+const rank = { points: STANDING_RANKS[SLOTS_RANK - 1] };
+let progress = { ...startingProgress(SEED), side, standing: { compact: rank, hegemony: rank } };
 const runs = [];
 for (let r = 0; r < RUNS; r++) {
+  if (r + 1 === SWITCH) {
+    side = side === 'compact' ? 'hegemony' : 'compact';
+    progress = { ...progress, side };
+    print(`\nYou change sides: now flying for the ${side}.`);
+  }
   const { perks } = shipStats(progress);
   let { campaign } = progress.war;
-  for (const p of campaign.rosters[SIDE]) if (p.out === 0 && campaign.squadron[SIDE].length < perks.squadSlots) campaign = toggleMate(campaign, SIDE, p.id, perks.squadSlots) ?? campaign;
+  for (const p of campaign.rosters[side]) if (p.out === 0 && campaign.squadron[side].length < perks.squadSlots) campaign = toggleMate(campaign, side, p.id, perks.squadSlots) ?? campaign;
   progress = { ...progress, war: { ...progress.war, campaign } };
   const rng = createRng(hashSeed(SEED, 'radio run', r)), reach = rng.int(...REACH);
-  const mates = squadronFor(campaign, SIDE, perks), loadouts = { wayfarer: mergeLoadout({}) };
-  let run = createRun(hashSeed(SEED, 'run', r), [], 'wayfarer', SIDE, loadouts, lineFor(campaign, SIDE), castFor(campaign, SIDE), mates, progress.heard);
+  const mates = squadronFor(campaign, side, perks), loadouts = { wayfarer: mergeLoadout({}) };
+  let run = createRun(hashSeed(SEED, 'run', r), [], 'wayfarer', side, loadouts, lineFor(campaign, side), castFor(campaign, side), mates, progress.heard, pastFor(progress.war, side));
   print(`\nRUN ${r + 1}, to sector ${reach}. With you: ${mates.map((m) => `${m.callsign} (${m.tier}, ${m.habit}, ${m.background})`).join(', ')}`);
   const said = [];
   let sim;
@@ -94,7 +109,9 @@ for (let r = 0; r < RUNS; r++) {
     sim = createSim({ loadout: loadouts.wayfarer, ship: shipStats(progress, 'wayfarer'), ...sectorOptions(run) });
     if (wingOf(run.mix) > 0 && sim.wing.some((w) => w.mate)) {
       print(`\nSector ${run.sector}, ${run.mix.kind}${run.mix.role ? ` ${run.mix.role}` : ''}, ${sim.plan.environment}${run.twist ? `, ${run.twist}` : ''}${run.planet ? ', a planet' : ''}`);
-      said.push(...fly(sim));
+      const back = RETURN ? sectorOptions(run).sector.pilots?.cast.find((c) => known.has(c.id)) : undefined;
+      said.push(...fly(sim, back));
+      for (const c of castFor(campaign, side)) if (sim.pilotLog[c.id]) known.add(c.id);
     }
     sim.cleared = true;
     if (run.sector >= reach) break;
@@ -103,6 +120,11 @@ for (let r = 0; r < RUNS; r++) {
   sim.player.alive = false;
   progress = endRun(run, sim, progress).progress;
   runs.push(said.map(written));
+  const { war } = progress;
+  for (const p of Object.values(war.campaign.rosters).flat()) {
+    const lines = remembered({ ...p, deeds: p.deeds?.filter((d) => d.at === flownOf(war)) }, war);
+    if (lines.length > 0) print(`  [${p.side === side ? 'yours' : 'rival'} ${p.callsign} remembers: ${lines.join('; ')}]`);
+  }
 }
 const { said, inRun, overall, arrivals } = repeats(runs);
 console.log(`\n${RUNS} runs: ${said} lines said, ${inRun} before in their run, ${overall} before in the ${RUNS}, ${arrivals} arrivals as the last; ${progress.heard.length} characters saved`);

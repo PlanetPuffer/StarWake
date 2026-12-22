@@ -179,12 +179,12 @@ export function buyMate(progress, id, track) {
 /**
  * Who of `campaign`'s squadron launches with a run flown for `side` with its rank's `perks` (ranks.js): the picked
  * pilots not recovering, in the order picked, as many as `squadSlots`, each as a mate: `{ id, side, given, family,
- * callsign, habit, traits, tier, ship, look, kit, armour, temper, background, kills, wing, last }`, their traits now, `tier` the one they fly at (see
+ * callsign, habit, traits, tier, ship, look, kit, armour, temper, background, kills, wing, last, deeds }`, their traits now, `tier` the one they fly at (see
  * flownTier: a Grand Marshal's arrive as veterans, their record untouched), their ship and look (the seed of its plan
  * and paint), kit (at the level bought for them, if higher) and temperament on the wing (wing.js mateTemper) from their
  * seed (its new primaries open by the rank in `perks`), and the armour level bought for them (see mateArmour). For
  * what they say (voices/): their `background`, the `kills` on their record, the runs flown on your `wing` before this
- * one, and how the last of those went (`last`, see pilots.js settlePilots). None for a side not at war.
+ * one, how the last of those went (`last`, see pilots.js settlePilots) and their deeds (memory.js). None for a side not at war.
  */
 export function squadronFor(campaign, side, perks) {
   if (!campaign.sides.includes(side)) return [];
@@ -196,7 +196,7 @@ export function squadronFor(campaign, side, perks) {
     .map((p) => {
       const tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p);
       return {
-        id: p.id, side, background: backgroundOf(p.seed, side), kills: p.record.kills, wing: p.record.you.wing, last: p.last ?? null, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
+        id: p.id, side, background: backgroundOf(p.seed, side), kills: p.record.kills, wing: p.record.you.wing, last: p.last ?? null, deeds: p.deeds ?? [], given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
         ship: mateShip(p), look: createRng(p.seed).fork('look').int(0, 0xffffffff), kit: mateKit(p.seed, tier, u.kit, perks.rank), armour: u.armour,
         temper: mateTemper(createRng(p.seed).fork('temper')),
       };

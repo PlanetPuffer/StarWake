@@ -9,7 +9,9 @@
 // and once a sector on average your third kill in a moment; a rival down three sectors in ten. The recorded pilots had neither
 // a guardian nor a grudge-holder among them, so one of those is asked as often as 18 more such sectors flown with one had
 // them asked: a guardian turning on the one shooting at you 2 to 10 times (6 a sector on average), a grudge taken 0 to 3 (1.5).
-// A pilot's 25th, 50th and 100th kills are counted from their record. So the kills, their times and who made them are measured, and
+// A pilot's 25th, 50th and 100th kills are counted from their record. What is remembered (memory.js) is assumed too: a
+// squadmate lost in the last three runs in three runs of ten, your side changed in one of twenty, and three sectors in ten
+// a rival arriving whom half the time somebody remembers. So the kills, their times and who made them are measured, and
 // the rarer moments' odds are assumed; so is what holds of a moment (`factsAt`), since a recording has no sim to ask.
 import { readFileSync } from 'node:fs';
 import { createRng, hashSeed } from '../src/core/rng.js';
@@ -30,7 +32,7 @@ export const RUNS = 10;
 const HABIT_ASKS = Object.freeze({ guardian: ['guard', 2, 10], grudge: ['grudge', 0, 3] });
 
 /** The asks of a sector of `D` seconds with the mates `flying` (their wingmen), `{ t, what, by (a mate's place, or null for the wing), ...about }`, in order. */
-function asksOf(rng, flying, D) {
+function asksOf(rng, past, flying, D) {
   const places = flying.length;
   const { asks } = rng.pick(RECORDED.filter((r) => r.places === places));
   const out = [{ t: 0, what: 'arrive', by: null }, ...asks.filter(([t]) => t < D).map(([t, what, by]) => ({ t, what, by }))];
@@ -53,6 +55,7 @@ function asksOf(rng, flying, D) {
   }
   for (let i = rng.int(0, 2); i > 0; i--) out.push({ t: rng.range(10, D), what: 'spree', by: null });
   if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: 'rival', by: rng.int(0, places - 1) });
+  if (past.chance(0.3)) out.push({ t: past.range(20, D / 2), what: 'rivalIn', by: null }); // on a stream of its own, so the rest is as before
   if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: 'lastHull', by: null });
   if (rng.chance(0.5)) out.push({ t: D - 40, what: 'boss', by: null }, { t: D, what: 'bossDown', by: null });
   out.push({ t: D, what: 'clear', by: null });
@@ -63,16 +66,17 @@ function asksOf(rng, flying, D) {
 const ODDS = Object.freeze({
   eliteLeads: 0.2, leadsIn: 0.05, sniperIn: 0.05, minelayerIn: 0.05, gunboats: 0.2, mostlyDarts: 0.2, rogues: 0.2, flawless: 0.15, yourHullLow: 0.1,
   creature: 0.25, carrier: 0.15, fromTheWard: 0.05, promoted: 0.05, sawYouFall: 0.1, frontForward: 0.1, frontBack: 0.1, burned: 0.65,
+  remembers: 0.5, putMeDown: 0.2, iPutThemDown: 0.2, killedFriend: 0.1, avenged: 0.1,
 });
 const TWISTS = ['ion', 'ambush', 'salvage', 'bounty', null, null, null, null, null], PLACES = ['corona', 'nebula', 'wrecks', 'ringed', 'belt'];
 
 /** What holds of ask `a` in `sector` (`{ twist, place, ours, home, lost, run, roll }`), asked as voices/facts.js is. */
 function factsAt(sector, a) {
-  const { twist, place, ours, home, lost, run, roll } = sector;
+  const { twist, place, ours, home, lost, run, roll, fallen, changed } = sector;
   const settled = {
     ion: twist === 'ion', ambush: twist === 'ambush', salvage: twist === 'salvage', bounty: twist === 'bounty', quiet: twist !== 'ambush',
     corona: place === 'corona', nebula: place === 'nebula', wrecks: place === 'wrecks', ringed: place === 'ringed',
-    ourSpace: ours, theirSpace: !ours, ourCapital: home, firstRun: run === 0, tenthRun: run === 9,
+    ourSpace: ours, theirSpace: !ours, ourCapital: home, slotEmpty: fallen, changedSides: changed, firstRun: run === 0, tenthRun: run === 9,
     allHere: lost === 0, everyoneHome: lost === 0, oneDown: lost === 1, twoDown: lost >= 2, second: a.index === 1, last: a.last === true,
   };
   const odds = (f) => (Object.hasOwn(ODDS, f) ? ODDS[f] : 0.5);
@@ -97,13 +101,14 @@ export function career(seed, reach = REACH.ordinary) {
   for (let run = 0; run < RUNS; run++) {
     const lines = [], end = rng.int(...reach);
     let carried = { said: '', turns: {} };
+    const past = createRng(hashSeed(seed, run, 'past')), fallen = past.chance(0.3), changed = past.chance(0.05);
     for (let s = 3; s <= end; s++) {
       const places = Math.min(4, wingOf(drawMix(rng, 'compact', s, 0)));
       if (places < 2) continue;
       const D = rng.range(150, 210), radio = createRadio(createRng(hashSeed(seed, run, s)).fork('radio'), { heard, ...carried });
-      const sector = { twist: rng.pick(TWISTS), place: rng.pick(PLACES), ours: rng.chance(0.5), home: rng.chance(0.4), lost: 0, run, roll: hashSeed(seed, run, s, 'facts') };
+      const sector = { fallen, changed, twist: rng.pick(TWISTS), place: rng.pick(PLACES), ours: rng.chance(0.5), home: rng.chance(0.4), lost: 0, run, roll: hashSeed(seed, run, s, 'facts') };
       const flying = new Set(mates.slice(0, places));
-      for (const a of asksOf(rng, mates.slice(0, places), D)) {
+      for (const a of asksOf(rng, past, mates.slice(0, places), D)) {
         if (a.what === 'down') {
           if (!flying.delete(mates[a.lost])) continue;
           sector.lost++;

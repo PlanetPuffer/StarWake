@@ -364,7 +364,7 @@ focus (the owner may reorder them):
   behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
-  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**.
+  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**; PR 2, memory, built (branch `radio-memory`).
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the

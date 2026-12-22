@@ -47,6 +47,7 @@ import { BATTLE_MIX } from './sim/battleroute.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
+import { pastFor } from './sim/memory.js';
 import { buyMate, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -622,7 +623,7 @@ function takeSide(id) {
 function launch() {
   dock.close();
   const { campaign } = progress.war;
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard);
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side));
   sightings = {};
   domeTaught = false;
   buildSector();

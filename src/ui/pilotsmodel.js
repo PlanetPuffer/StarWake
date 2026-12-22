@@ -5,6 +5,8 @@ import { ITEMS } from '../sim/arsenal.js';
 import { SIDES } from '../sim/sides.js';
 import { SHIPS } from '../sim/progress.js';
 import { mateShip } from '../sim/squadron.js';
+import { remembered } from '../sim/memory.js';
+import { backgroundOf } from '../sim/voices/background.js';
 import { HABITS, TRAIT_IDS, fullName, hasHistory, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
 import { mateLines } from './squadmodel.js';
 
@@ -16,6 +18,12 @@ const TRAIT_WORDS = Object.freeze({
   reflexes: ['Slow to react', 'Alert', 'Quick', 'Lightning reflexes'],
 });
 const STEPS = [0.35, 0.6, 0.85];
+
+/** Where a pilot comes from (voices/background.js), in words for their dossier. */
+const FROM_WORDS = Object.freeze({
+  choir: 'Raised in a choir', charts: 'Raised among charts', cards: 'Raised at cards', garden: 'Raised in an orbital garden', stage: 'Raised on the stage',
+  yard: 'From the yard', galley: 'From a galley', mine: 'From a mine', ledger: 'From the ledger', letters: 'Writes letters home',
+});
 
 /** Trait `id` at `value` (0 to 1) in words. */
 export const traitWords = (id, value) => TRAIT_WORDS[id][STEPS.filter((at) => value >= at).length];
@@ -54,7 +62,8 @@ function withYou({ kills, downed, wing }) {
 /**
  * The dossier of pilot `id` (`pilot:<id>`, a tile of a Pilots page or the War tab) in `progress`'s rosters: their
  * callsign and name, and lines of what they fly and carry, their traits in words, their habit, their record and their
- * history with you, and for a pilot of your side what they fly with you as a squadron mate (squadmodel.js mateLines).
+ * history with you, what they remember (a line a deed, a list, only once they do: memory.js remembered), and for a pilot
+ * of your side where they are from and what they fly with you as a squadron mate (squadmodel.js mateLines).
  * Null for a pilot no roster holds.
  */
 export function dossier(progress, id) {
@@ -63,6 +72,7 @@ export function dossier(progress, id) {
   if (!p) return null;
   const kit = kitOf(p), t = traitsOf(p), r = p.record;
   const items = [kit.primary, ...kit.secondaries, kit.module, kit.shield].filter(Boolean).map((i) => ITEMS[i].name);
+  const own = mateLines(progress, p), deeds = remembered(p, progress.war);
   return {
     name: `${p.callsign} · ${fullName(p)}`,
     lines: [
@@ -72,7 +82,9 @@ export function dossier(progress, id) {
       ['Habit', HABITS[p.habit].words],
       ['Record', `${times(r.runs, 'run')} · ${times(r.kills, 'kill')} · shot down ${times(r.downed, 'time')}`],
       ['With you', withYou(r.you)],
-      ...mateLines(progress, p),
+      ...(deeds.length > 0 ? [['Remembers', deeds]] : []),
+      ...(own.length > 0 ? [['From', FROM_WORDS[backgroundOf(p.seed, p.side)]]] : []),
+      ...own,
     ],
   };
 }

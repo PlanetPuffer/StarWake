@@ -5,7 +5,7 @@
 //
 // A line never states what is not so: one with a detail of the fight in it `needs` that fact (facts.js), and is offered
 // only while it holds ('!' before a fact: while it does not). `{who}` is the mate down, `{foe}` a rival, `{n}` a count
-// in words. The spec's lines for memory, rivals, help, trust and the warning come with their builds.
+// in words. The spec's lines for rivals, a nemesis, help, trust and the warning come with their builds.
 
 /** `text`, offered only while each of `facts` (names of facts.js FACTS, spaced) holds. */
 const needs = (facts, text) => ({ text, needs: facts.split(' ') });
@@ -53,6 +53,8 @@ export const LINES = Object.freeze({
       fromTheWard: ["Back from the ward. The food's worse than the flak.", 'New ship, old me. Miss anything?'],
       promoted: ["They gave me a new stripe. Half of it's yours."],
       sawYouFall: ['You look better than the last time I saw you.'],
+      slotEmpty: ["{who}'s slot is empty. I keep leaving room for it."],
+      changedSides: ['Strange, seeing your paint on this side of the line.'],
     },
   },
   relaunch: {
@@ -121,7 +123,15 @@ export const LINES = Object.freeze({
     cards: ['You just covered my bet.'],
     ledger: ["One life, received. I'll sign for it."],
   },
-  rival: { any: ['{foe} is down!', "That's {foe} done.", 'So much for {foe}.'] },
+  rivalIn: {
+    any: [needs('remembers', '{foe}. I know that paint.'), needs('remembers', "That's {foe}. Everyone act natural.")],
+    facts: {
+      putMeDown: ["{foe} put me in the ward. I've had time to think."],
+      iPutThemDown: ["{foe}'s back? I was thorough."],
+      killedFriend: ["{foe}. That's the one who got {who}."],
+    },
+  },
+  rival: { any: ['{foe} is down!', "That's {foe} done.", 'So much for {foe}.'], facts: { avenged: ['{who}, that one was yours.'] } },
   guard: { any: ['On the one shooting at you.', 'I see them, lead. Moving.', 'Breaking to cover you.', 'Coming for the one on you.'] },
   grudge: { any: ["You'll regret that.", "Now it's personal.", "Marked. You're mine.", "I won't forget that."] },
   hurt: {

@@ -771,3 +771,13 @@ Seen by the builder only as stills with injected events (`npm run shot -- messag
       you come back; nothing jumps.
 - [ ] Low quality: ship edges and thin struts as smooth as before.
 - [ ] An ion storm: the static still crawls over the screen while it lasts. A missile homing on you: its warning still blinks.
+
+## Radio memory (radio-memory)
+
+Seen by the builder as stills (`npm run shot -- memory`) and as transcripts; not heard in play.
+
+- [ ] After a few runs at war, open a pilot's dossier (War tab): do the "Remembers" lines read as that pilot's history, and
+      are they true of what you saw happen?
+- [ ] When a rival who shot a mate down comes back, does the mate's line land? Did you ever hear one?
+- [ ] Switch sides and fly: does anyone remark on your paint?
+- [ ] An older save: it loads as it was, with nothing remembered.

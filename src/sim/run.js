@@ -42,6 +42,8 @@ const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
 /** A cleared sector pays this many credits on top of its score. */
 export const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
+/** A run with no war remembered (not at war, or a test's): see memory.js pastFor. */
+const NO_PAST = Object.freeze({ fallen: null, changedSides: false });
 
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
@@ -695,9 +697,9 @@ export function planComplement(rng, s) {
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (memory.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '') {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -738,7 +740,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js)
+    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (memory.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
 }
@@ -924,8 +926,8 @@ export function sectorOptions(run, { biome = null } = {}) {
  * heard before the run and in it, how often each mate has spoken, the front line at launch, what the run has met of the
  * pilots before this sector, and its squadron's ids with how many of them it has lost.
  */
-function airOf({ radio, war: { line, met = {}, squadron = NONE } }) {
-  return { ...radio, line, met, squadron: squadron.map((m) => m.id), lost: squadron.filter((m) => met[m.id]?.downed).length };
+function airOf({ radio, war: { line, met = {}, squadron = NONE, past = NO_PAST } }) {
+  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: squadron.filter((m) => met[m.id]?.downed).length };
 }
 
 /**
