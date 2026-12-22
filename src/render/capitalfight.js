@@ -1,12 +1,14 @@
 // Two capital ships fighting, drawn (see sim/capitalfight.js and sim/capitalbreak.js): a broadside as a flash at each
 // gun and a glowing shell crossing to where it lands in a blast, a few at a time in one instanced draw; an exposed core
 // as a pulsing glow at the ship's middle; the break-up's blasts down its length; then its sections, each drawn from its
-// own solids (see capital.js buildSectionMesh), scorched and smouldering, riding the sim's and shrinking away over
-// their last HULK_FADE.
+// own solids (see capital.js buildSectionMesh), scorched and burning (rents glowing in its plate, fires at its edges,
+// now and then something in it going up), riding the sim's and shrinking away over their last HULK_FADE.
 import * as THREE from 'three';
 import { HULK_FADE } from '../sim/wreck.js';
 import { coreOf } from '../sim/capitalfight.js';
 import { buildSectionMesh, capitalSwatches } from './capital.js';
+import { addFill, FILL_FACING } from './fill.js';
+import { scatter } from './capitallife.js';
 
 export const MAX_SHELLS = 16;   // shells drawn at once: two capitals' broadsides, with room
 const SHELL_LENGTH = 16;        // a shell is drawn this long…
@@ -21,6 +23,10 @@ const CORE_COLOR = 0xff7a30;
 const BLAST_SCALE = 0.45;       // a break-up blast's size (the sim's, in units) to the effects' scale
 const SMOULDER = 2;             // puffs a second off each section
 const SMOKE_SIZE = 9;
+/** Each section's fires: places on its solids, flames a second, seconds between something going up, and how big. */
+const FIRE_SPOTS = 24, FLAMES = 9, FLARE_EVERY = 1.6, FLARE_SIZE = [1.2, 2.6];
+const FIRE = new THREE.Color(2.2, 0.75, 0.16);
+const WRECK_FILL = 0.2; // what a section gives off of its own, so its shape reads away from the star
 
 const _z = new THREE.Vector3(0, 0, 1);
 const _dir = new THREE.Vector3();
@@ -28,6 +34,56 @@ const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
+
+/** A section's paint, filled so it reads in the dark, with torn rents in its plate still glowing. */
+function wreckMaterial() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 });
+  material.userData.fill = { value: WRECK_FILL };
+  material.userData.time = { value: 0 };
+  material.onBeforeCompile = wreckPatch;
+  return material;
+}
+function wreckPatch(shader) {
+  addFill(shader, this.userData.fill, `0.4 + 0.6 * ${FILL_FACING}`);
+  shader.uniforms.uTime = this.userData.time;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nuniform float uTime;')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    // A few jagged rents still glowing: in each of a few cells, where a wavering plane cuts the plate.
+    vec3 q = vAt / 14.0, cell = floor( q ), f = fract( q ) - 0.5;
+    float h = fract( sin( dot( cell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
+    if ( h > 0.82 ) {
+      vec3 cut = normalize( fract( h * vec3( 13.0, 57.0, 91.0 ) ) - 0.5 );
+      float d = abs( dot( f, cut ) + 0.05 * sin( f.x * 23.0 + h * 50.0 ) * sin( f.y * 19.0 + f.z * 29.0 ) );
+      float glow = ( 1.0 - smoothstep( 0.012, 0.05, d ) ) * ( 1.0 - smoothstep( 0.25, 0.48, length( f ) ) );
+      float beat = 0.7 + 0.3 * sin( uTime * ( 2.0 + 5.0 * h ) + h * 40.0 );
+      totalEmissiveRadiance += vec3( 1.6, 0.46, 0.07 ) * glow * beat;
+    }
+  }`);
+}
+
+/** Places on the faces of `solids` (in their section's frame) its fires burn at, the same every time. */
+function fireSpots(solids) {
+  return Array.from({ length: FIRE_SPOTS }, (_, i) => {
+    const s = solids[Math.floor(scatter(i + 3) * solids.length)], r = (k) => scatter(i * 7 + k) * 2 - 1;
+    const p = new THREE.Vector3();
+    if (s.type === 'ring') {
+      const a = scatter(i * 7 + 1) * Math.PI * 2;
+      p.set(Math.cos(a) * s.outer, Math.sin(a) * s.outer, r(2) * s.half);
+    } else if (s.type === 'cylinder') p.set(r(1) * s.radius * 0.7, r(2) * s.radius * 0.7, r(3) * s.half);
+    else {
+      const face = i % 3;
+      p.set(r(1) * s.half[0], r(2) * s.half[1], r(3) * s.half[2]);
+      p.setComponent(face, (scatter(i * 7 + 4) < 0.5 ? -1 : 1) * s.half[face]);
+    }
+    if (s.turn) p.applyQuaternion(s.turn);
+    return p.add(new THREE.Vector3(...s.center));
+  });
+}
 
 /**
  * The fight under `root`, its flashes and blasts through `effects`. `handle(ev)` for the sim's events; `sync(dt,
@@ -43,7 +99,7 @@ export function createCapitalFight(sim, root, effects) {
   root.add(shells);
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
-  const sectionMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 });
+  const sectionMaterial = wreckMaterial();
   // Shown to the view's compile from the start (hidden), so the first capital's hull, core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
   swatch.visible = false;
@@ -103,7 +159,7 @@ export function createCapitalFight(sim, root, effects) {
             mesh.position.copy(s.position);
             mesh.quaternion.copy(s.quaternion);
             root.add(mesh);
-            sections.set(s.id, { mesh, section, carry: 0 });
+            sections.set(s.id, { mesh, section, carry: 0, spots: fireSpots(s.solids), flames: 0, flare: FLARE_EVERY * scatter(s.id), flared: 0 });
           }
           break;
         case 'sectionGone': dropSection(ev.id); break;
@@ -139,14 +195,28 @@ export function createCapitalFight(sim, root, effects) {
         coreOf(cap, glow.position);
         glow.scale.setScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
       }
+      sectionMaterial.userData.time.value = time;
       for (const d of sections.values()) {
-        const { mesh, section } = d;
+        const { mesh, section, spots } = d;
         mesh.position.copy(section.flight.position);
         mesh.quaternion.copy(section.flight.quaternion);
-        mesh.scale.setScalar(Math.min(1, section.life / HULK_FADE));
+        const size = Math.min(1, section.life / HULK_FADE);
+        mesh.scale.setScalar(size);
         if (!effects.room()) continue;
         d.carry += SMOULDER * dt;
         for (; d.carry >= 1; d.carry--) effects.smoke(mesh.position, SMOKE_SIZE);
+        d.flames += FLAMES * dt;
+        for (; d.flames >= 1; d.flames--) {
+          const k = Math.floor(Math.random() * spots.length);
+          _p.copy(spots[k]).multiplyScalar(size).applyQuaternion(mesh.quaternion).add(mesh.position);
+          effects.flame(_p, FIRE, (2 + 4 * scatter(k)) * size, 0.5);
+        }
+        d.flare -= dt;
+        if (d.flare <= 0 && size === 1) {
+          d.flare = FLARE_EVERY * (0.5 + Math.random());
+          const at = spots[d.flared++ % spots.length];
+          effects.explosion(_p.copy(at).applyQuaternion(mesh.quaternion).add(mesh.position), FLARE_SIZE[0] + Math.random() * (FLARE_SIZE[1] - FLARE_SIZE[0]));
+        }
       }
     },
     dispose() {

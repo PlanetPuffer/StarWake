@@ -1810,3 +1810,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A hidden part is placed by the way it faces (`markSide`), so the coolant line at the fore end of the Bastion's canyon,
   which faces aft, reads `AT THE STERN`.
+
+## Capital raid look (PR 5, deferred)
+
+- From far off, a Bastion's dead section is told by less light and colour alone; it has no mark as strong as the
+  Meridian's sleeve.

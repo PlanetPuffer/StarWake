@@ -12,7 +12,9 @@
 // other ships do, at its size: drawn sliding in along its heading from three lengths behind its spot, braking hard into
 // it, streaks of light laid along the way its stern and widest flanks came, and flashes along its length as it arrives.
 // One carrying its parts (see sim/capitalraid.js) has its point-defence and terrace mounts bare, its live turrets drawn
-// apart (see turrets.js and actors.js), and no parked craft in its bays; crippled, its marker lamps go dark.
+// apart (see turrets.js and actors.js), and no parked craft in its bays; crippled, its marker lamps go dark. A section
+// fallen goes dead: its paint dull and dark, its lights and windows out (see capitallife.js). A section its ring still
+// shields wears a sleeve (see shield.js), a draw of its own.
 import * as THREE from 'three';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,7 +24,9 @@ import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
 import { flameGeometry, flameMaterial } from './ships.js';
-import { BAY_FAR, LAYER, bayMaterial, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial } from './capitallife.js';
+import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
+import { shielded } from '../sim/capitalraid.js';
+import { BAY_FAR, DEAD, LAYER, bayMaterial, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial } from './capitallife.js';
 
 const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
@@ -433,9 +437,10 @@ const BASTION_DETAIL = {
     const out = [];
     engineAndBayLights(plan, sides, c, out);
     const forge = plan.solids.find((s) => s.part === 'forge'), [fx, fy, fz] = forge.center, floor = fy - forge.half;
-    out.push(paint(new THREE.CircleGeometry(forge.radius - 3, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, fy + forge.half + LAYER, fz));
-    out.push(paint(new THREE.RingGeometry(forge.radius + 1, forge.radius + 5, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, floor + 2 * LAYER, fz)); // over the floor's plates
-    for (const z of [-40, 40]) for (const side of [1, -1]) out.push(paint(block(27.5, LAYER, 1.5), c.forge).translate(fx + side * 72.5, floor + LAYER, fz + z));
+    const burning = (g) => { g.userData.keep = true; out.push(g); }; // alight for a finisher, whatever has fallen
+    burning(paint(new THREE.CircleGeometry(forge.radius - 3, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, fy + forge.half + LAYER, fz));
+    burning(paint(new THREE.RingGeometry(forge.radius + 1, forge.radius + 5, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, floor + 2 * LAYER, fz)); // over the floor's plates
+    for (const z of [-40, 40]) for (const side of [1, -1]) burning(paint(block(27.5, LAYER, 1.5), c.forge).translate(fx + side * 72.5, floor + LAYER, fz + z));
     for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
       const side = Math.sign(s.center[0]), [, top] = extent(s, 1), [front] = extent(s, 2);
       out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 2 * LAYER), top - 4, front + 5)); // standing off its face
@@ -470,21 +475,48 @@ function filled(material, fill) {
 }
 function fillPatch(shader) { // one function for every fill, so they share one program (as ships.js rimPatch)
   addFill(shader, this.userData.fill, `0.4 + 0.6 * ${FILL_FACING}`);
+  // A fallen section's paint goes dull and dark, its colours all but gone, its shape still read by the fill.
+  Object.assign(shader.uniforms, this.userData.uniforms);
+  shader.uniforms.uDeadPaint = this.userData.dead;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying float vShipZ;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vShipZ = ( instanceMatrix * vec4( position, 1.0 ) ).z;
+#else
+  vShipZ = position.z;
+#endif`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying float vShipZ;\nuniform float uDeadPaint;${DEAD}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    float dead = sectionDead( vShipZ );
+    vec3 grey = vec3( dot( diffuseColor.rgb, vec3( 0.25, 0.6, 0.15 ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, grey, 0.85 ) * uDeadPaint, dead );
+  }`);
 }
-const hullMaterial = (fill) => filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill);
-const doorMaterial = (color, fill) => filled(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill);
+/** How much of its paint a fallen section keeps: the Bastion's graphite more, so it still reads as a hull. */
+const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42 });
+function painted(material, fill, design, uniforms) {
+  material.userData.uniforms = { uCut: uniforms.uCut, uDead: uniforms.uDead };
+  material.userData.dead = { value: DEAD_PAINT[design] };
+  return filled(material, fill);
+}
+const hullMaterial = (fill, design, uniforms) => painted(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill, design, uniforms);
+const doorMaterial = (color, fill, design, uniforms) => painted(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill, design, uniforms);
 
 /** Hidden meshes in every material a capital is drawn in, for the view to compile as it is built: one arriving mid-fight then compiles nothing. */
 export function capitalSwatches() {
   const object = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), uniforms = lifeUniforms({ doors: [] }, { min: { z: 0 }, max: { z: 1 } });
   object.visible = false;
   box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
-  const hull = new THREE.Mesh(box, hullMaterial(0)), doors = new THREE.InstancedMesh(box, doorMaterial(0xffffff, 0), 1);
+  const hull = new THREE.Mesh(box, hullMaterial(0, 'meridian', uniforms)), doors = new THREE.InstancedMesh(box, doorMaterial(0xffffff, 0, 'bastion', uniforms), 1);
+  const sleeve = new THREE.Mesh(box, shieldMaterial());
   const lights = new THREE.Mesh(box, sectionLit(lightsMaterial(), uniforms));
   const windows = new THREE.Mesh(box, windowMaterial('meridian', { window: 0xffffff }, 0, uniforms)), bays = new THREE.Mesh(box, bayMaterial(uniforms));
   const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms);
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
-  object.add(hull, doors, lights, windows, bays, lamps, flames);
+  object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve);
   return {
     object,
     dispose() {
@@ -553,10 +585,12 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   ];
   const group = new THREE.Group();
   group.name = 'capital';
-  const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill));
+  const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill, plan.design, uniforms));
   hull.name = 'hull';
   const glow = lightsMaterial();
-  const lights = new THREE.Mesh(mergeGeometries(detail.lights(plan, sides, colors)), sectionLit(glow, uniforms));
+  const glows = detail.lights(plan, sides, colors);
+  for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
+  const lights = new THREE.Mesh(mergeGeometries(glows), sectionLit(glow, uniforms));
   lights.name = 'lights';
   const panes = buildWindows(plan, ship);
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
@@ -569,7 +603,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   near.addLevel(new THREE.Object3D(), BAY_FAR);
   const lamps = buildLamps(lampList(plan, ship.hull, detail.lamps(plan), quality), uniforms);
   group.add(hull, lights, windows, near, lamps);
-  const doors = plan.doors.length ? doorMesh(plan) : null;
+  const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
   if (doors) group.add(doors);
   const flames = flameMesh(plan);
   flames.userData.specs = plan.engines;
@@ -584,9 +618,9 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
  * Its bay doors: each door two halves, upper and lower, one instanced mesh. Each is drawn a layer short of its mouth's
  * plane (see setDoors), so sliding open it passes a layer behind its decks' flanks, not in their plane.
  */
-function doorMesh(plan) {
+function doorMesh(plan, uniforms) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), doorMaterial(plan.colors.door, plan.fill), plan.doors.length * 2);
+  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), doorMaterial(plan.colors.door, plan.fill, plan.design, uniforms), plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;
@@ -675,10 +709,15 @@ const LEAVE_TIME = 1.4;
  */
 export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   const drawn = new Map();
+  const _hit = new THREE.Vector3(), _eye = new THREE.Vector3(), _back2 = new THREE.Quaternion();
+  let seenAt = null; // the view's time last frame
   function add(cap, quality) {
     const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
     root.add(mesh);
+    const shield = cap.parts && cap.plan.rings.length ? createShield(cap) : null;
+    if (shield) mesh.add(shield.mesh);
     drawn.set(cap.id, {
+      shield,
       cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
     });
@@ -715,10 +754,13 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         }
       }
       const pulse = lampPulse(time);
+      const dt = seenAt === null ? 0 : Math.max(0, time - seenAt);
+      seenAt = time;
       for (const d of drawn.values()) {
         const { cap, mesh } = d;
         if (!cap.alive) continue;
         d.life.step(sim, time, quality, pulse);
+        d.shield?.step(dt, time, cap.side === sim.ship?.side ? OWN_SHARE : 1);
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
         if (cap.doors.length) setDoors(mesh, cap.doors.map((door) => door.swing)); // each door as far open as the sim has it
@@ -741,6 +783,16 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     },
     handle(ev) {
       for (const d of drawn.values()) d.life.hear(ev, sim.time);
+      if (ev.type === 'hit' && ev.shield && ev.targetId !== null) {
+        for (const d of drawn.values()) {
+          const part = d.shield && d.cap.parts.find((p) => p.id === ev.targetId);
+          if (!part || !shielded(part)) continue;
+          _back2.copy(d.cap.flight.quaternion).invert();
+          _hit.copy(ev.pos).sub(d.cap.flight.position).applyQuaternion(_back2);
+          _eye.copy(sim.player.flight.position).sub(d.cap.flight.position).applyQuaternion(_back2);
+          d.shield.hit(ripplePoint(_hit, _eye, part.mount.section, _hit));
+        }
+      }
       if (ev.type === 'ringTorn' && drawn.has(ev.id)) stripRing(drawn.get(ev.id).mesh, drawn.get(ev.id).cap.plan, ev.ring);
       if (ev.type !== 'capitalArrived') return;
       const d = drawn.get(ev.id);

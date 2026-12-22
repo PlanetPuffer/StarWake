@@ -301,6 +301,27 @@ Where it leaves §4 and §5:
 - Couplings and the forge pay no points; finishing pays.
 - Pointing at the forge from beyond its reach, the bracket says `TOO FAR` (honest targeting).
 
+### PR 5: the look
+
+View only; no rule or number of the sim moved. The sleeve and its ripple are `render/shield.js` (one mesh a capital
+with rings, a child of its hull); a fallen section's dark is `render/capitallife.js` (power, `uDead`) and
+`render/capital.js` (paint); the silenced guns are `render/turrets.js`; the arcs, the lane and the forge's fires are
+`render/finisher.js`; the wreck's glowing rents and fires are `render/capitalfight.js`. Shots: `npm run shot --
+raid-look` and `raid-finisher`; GPU: `npm run gpuframe -- --scenes raidlook,ringrun,forge`.
+
+Where it leaves the sections above, and what it settles:
+
+- **The Bastion has no sleeve**: it has no rings, so no section of it is ever shielded. Its sections read open or dead,
+  by its doors, lights, paint and guns.
+- A shot turned away is told by the ripple alone; the bubble a shield flash drew round the part is gone for capital parts.
+- A dead section keeps a third of its paint's colour and floor light or less, so it still reads as a hull.
+- On your own side's capital the sleeve is drawn at 45%.
+- Close to a ring, the lane, the arcs and the glow fade with their distance from the eye, so the coupling shows.
+- A varying fed to `exp` or `pow` is clamped: on a grazed triangle it is carried past its corners, and one overflowed
+  pixel bloomed the whole frame white.
+- `gpuframe`'s `ringrun` scene had been flying a Bastion (the page's pilot is Compact); it and `forge` now name their
+  capital.
+
 ## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **Half as many small guns, each half again as big and firing faster?** Recommended: yes. It is what you asked of "so

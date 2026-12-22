@@ -69,7 +69,13 @@ export const sectionAt = (z, min, span) => Math.min(SECTIONS - 1, Math.max(0, Ma
 
 /** The uniforms one ship's windows, bays, lights and lamps share: `uniforms`, set by createLife's step. */
 export function lifeUniforms(plan, hull) {
+  const [fore, mid, aft] = (plan.sections ?? []).map((s) => s.z);
   return {
+    // Its three sections (see sim/capitalraid.js): where one ends and the next begins along it, how dead each is (0 to
+    // 1, fallen), and whether its forge burns for a finisher.
+    uCut: { value: new THREE.Vector2(...(plan.sections ? [(fore + mid) / 2, (mid + aft) / 2] : [-Infinity, Infinity])) },
+    uDead: { value: new THREE.Vector3() },
+    uBurn: { value: 0 },
     uTime: { value: 0 },
     uSpan: { value: new THREE.Vector2(hull.min.z, 1 / (hull.max.z - hull.min.z)) },
     uPower: { value: new Float32Array(SECTIONS).fill(1) },
@@ -82,10 +88,15 @@ export function lifeUniforms(plan, hull) {
   };
 }
 
+/** GLSL: how dead the section of the ship at `z` along it is. */
+export const DEAD = `
+uniform vec2 uCut;
+uniform vec3 uDead;
+float sectionDead( float z ) { return z < uCut.x ? uDead.x : z > uCut.y ? uDead.z : uDead.y; }`;
 const POWER = `
 uniform float uPower[ ${SECTIONS} ];
-uniform vec2 uSpan;
-float sectionPower( float z ) { return uPower[ int( clamp( ( z - uSpan.x ) * uSpan.y, 0.0, 0.999 ) * ${SECTIONS}.0 ) ]; }`;
+uniform vec2 uSpan;${DEAD}
+float sectionPower( float z ) { return uPower[ int( clamp( ( z - uSpan.x ) * uSpan.y, 0.0, 0.999 ) * ${SECTIONS}.0 ) ] * ( 1.0 - sectionDead( z ) ); }`;
 const HASH = `
 float lifeHash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }`;
 
@@ -512,13 +523,15 @@ export function bayMaterial(uniforms) {
 
 function lightsPatch(shader) {
   Object.assign(shader.uniforms, this.userData.uniforms);
-  shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nvarying float vShipZ;');
-  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvShipZ = position.z;');
-  shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>\nvarying float vShipZ;${POWER}`);
+  shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nattribute float aKeep;\nvarying float vShipZ, vKeep;');
+  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvShipZ = position.z;\nvKeep = aKeep;');
+  shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>\nvarying float vShipZ, vKeep;\nuniform float uBurn;${POWER}`);
+  // A fallen section's lights are all but out; the forge a finisher opens burns through it.
   shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
-  diffuseColor.rgb *= mix( ${LIGHTS_FLOOR.toFixed(2)}, 1.0, sectionPower( vShipZ ) );`);
+  float floorLight = ${LIGHTS_FLOOR.toFixed(2)} * ( 1.0 - 0.85 * sectionDead( vShipZ ) );
+  diffuseColor.rgb *= mix( mix( floorLight, 1.0, sectionPower( vShipZ ) ), 1.0, vKeep * uBurn );`);
 }
-/** With no power a section's strip lights, engine mouths and forge still smoulder at this share. */
+/** With no power a section's strip lights, engine mouths and forge still smoulder at this share (a fallen one's, far less). */
 export const LIGHTS_FLOOR = 0.2;
 
 /** `material` (the hull's lights) dimmed section by section with the ship's power. */
@@ -699,6 +712,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
   const fallRank = order((i) => Math.abs(mid(i) - cap.plan.core[2]) + i * 1e-3);
   const hurt = new Uint8Array(SECTIONS); // the sections with a part down
   let last = null, crippledAt = null, fallenAt = null;
+  const deadAt = [null, null, null]; // when each of its sections fell
   const life = {
     state: 'rest',
     hear(ev, time) {
@@ -759,6 +773,14 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
         power[i] = p;
       }
       uniforms.uLamp.value = cap.crippled && !atRest ? 0 : pulse;
+      // A section fallen dies over POWER_DOWN, stuttering; one a battle's repairs bring back is lit at once.
+      for (let s = 0; s < 3; s++) {
+        deadAt[s] = !atRest && cap.fallen?.has(s) ? deadAt[s] ?? time : null;
+        const k = deadAt[s] === null ? 0 : Math.min(1, (time - deadAt[s]) / POWER_DOWN);
+        const stutter = k > 0 && k < 0.7 && scatter(Math.floor(clock * FLICKER_RATE) * 5 + s) < 0.3;
+        uniforms.uDead.value.setComponent(s, stutter ? 1 : k);
+      }
+      uniforms.uBurn.value = sim.finisher?.cap === cap && sim.finisher.kind === 'forge' && sim.finisher.over !== 'jumped' ? 1 : 0; // on into its break-up
     },
   };
   return life;

@@ -953,3 +953,13 @@ In a capital raid (Tab+Z), against a boss (its Tab key) and over a city (L to a 
 - [ ] `SHIELDED`, `DOOR SHUT`, `DOMED`, `FAR SIDE`: read at a glance, and is the dashed bracket clear enough?
 - [ ] A fighter passing in front of a shielded turret: does your lock stay on the fighter?
 - [ ] A ship flying behind a hull or a hill: is losing it after most of a second right, or annoying?
+
+## The capital raid's look (raid-look)
+
+In a raid (Tab+Z), and J to open its finisher.
+
+- [ ] From about 500 off the Meridian: can you tell the shielded, open and dead sections apart at a glance?
+- [ ] The Bastion (fly for the Compact): does a dead section read as dead, and still as a ship? It has no sleeve.
+- [ ] Shoot a shielded turret: does the ripple say "turned away" without glaring?
+- [ ] Close to a ring on the ring run: are the light line and the coupling easy to pick out?
+- [ ] The forge's fires and the wreck after the break-up: alive, and not too orange?
