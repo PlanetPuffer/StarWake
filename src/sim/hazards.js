@@ -1,8 +1,9 @@
 // A surface's hazard: one per planet type, none in the city. A desert's storms are two walls of dust, which drift across
-// the map and hide whoever is inside one, and two tornadoes, which are the ocean's waterspouts on sand; lava's vents tell with a glow, then throw up a column of fire; ice's wind tells with a
-// rising wind, then gusts, shoving the ship sideways; the ocean's waterspouts wander the sea in plain sight, throwing
-// what touches them; a rocky world's cliffs near the player tell with a dust puff, then drop boulders. Planned from
-// the seed and stepped here; what they do to ships is the sim's (world.js), and every one is told before it acts.
+// the map and hide whoever is inside one, and two tornadoes, which are the ocean's waterspouts on sand; lava's vents tell
+// with a glow, then throw up a column of fire; ice's wind tells with a rising wind, then gusts, shoving the ship
+// sideways; the ocean's waterspouts wander the sea in plain sight, throwing what touches them; a rocky world's cliffs
+// near the player tell with a dust puff, then drop boulders. Planned from the seed and stepped here; what they do to
+// ships is the sim's (world.js), and every one is told before it acts.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 
@@ -45,10 +46,11 @@ const SPOUT_SWAY = 0.5;        // …a leaning column turning this fast (radians
  * A twisting column, of water at sea (SPOUT) or of dust on sand (TORNADO): its `radius` (a scale), its `height` over its
  * foot, and its profile, shares of the radius at each share of the height: `waist` all the way up, `foot` more at the
  * ground (fading out by `footTo`) and `flare` more toward the top (from `flareFrom`). `lean` is how far its top sways out
- * from over its foot. The rule (inSpout) and the drawing both read it.
+ * from over its foot. Over `thins` of its height its dust thins, to nothing at the top, and it touches only as far up as
+ * half of that is left. The rule (inSpout) and the drawing both read it.
  */
-export const SPOUT = Object.freeze({ radius: 24, height: 320, waist: 0.7, foot: 0.5, footTo: 0.15, flare: 1.1, flareFrom: 0.35, lean: 0 });
-export const TORNADO = Object.freeze({ radius: 24, height: 470, waist: 0.6, foot: 0.9, footTo: 0.2, flare: 3.2, flareFrom: 0.12, lean: 40 });
+export const SPOUT = Object.freeze({ radius: 24, height: 320, waist: 0.7, foot: 0.5, footTo: 0.15, flare: 1.1, flareFrom: 0.35, lean: 0, thins: 1 });
+export const TORNADO = Object.freeze({ radius: 24, height: 470, waist: 0.6, foot: 0.9, footTo: 0.2, flare: 3.2, flareFrom: 0.12, lean: 40, thins: 0.72 });
 const SAND_RISE = 20;          // a tornado keeps to sand under this much over the mean height (the dunes; a mesa is over it)…
 const SAND_REACH = 60;         // …all round it this far out, and at this many points…
 const SAND_LOOKS = 12;
@@ -151,9 +153,9 @@ const nearWall = (s, terrain, x, z) => stormGap(s, terrain.mean, x, terrain.mean
 export const stormLobe = (a, phase) => STORM_SHAPE.lobes.reduce((sum, [waves, reach, share]) => sum + reach * Math.sin(waves * a + share * phase), 1);
 
 /**
- * How far (x, y, z) is outside the wall of dust `s` over ground of mean height `mean`, in units (under 0 inside it): the
- * distance to its edge to first order, so true near the edge, which is where the fog and the drawing read it. It has no
- * lower limit: the plain under a mesa it covers is inside it too.
+ * How far (x, y, z) is outside the wall of dust `s` over ground of mean height `mean`, about in units (under 0 inside it):
+ * near the edge, the distance to it as if the oval had no lobes, so up to twice too much on a lobe's steep side, and 0
+ * exactly on the edge itself. It has no lower limit: the plain under a mesa it covers is inside it too.
  */
 export function stormGap(s, mean, x, y, z) {
   const { long, short, dome } = STORM_SHAPE;
@@ -188,7 +190,7 @@ export const funnelLean = ({ funnel, sway }, k) => [funnel.lean * k * Math.sin(4
 export const inSpout = (h, x, y, z, pad = 0) =>
   h?.spouts.find((p) => {
     const at = (y - p.y) / p.funnel.height, past = pad / p.funnel.height;
-    if (at <= -past || at >= 1 + past) return false;
+    if (at <= -past || at >= (1 + p.funnel.thins) / 2 + past) return false;
     const k = Math.min(1, Math.max(0, at)), [lx, lz] = funnelLean(p, k);
     return Math.hypot(x - p.x - lx, z - p.z - lz) < funnelRadius(p.funnel, k) + pad;
   }) ?? null;

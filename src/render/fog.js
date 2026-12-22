@@ -1,6 +1,6 @@
 // The surface's fog, by distance from the camera, worn by the ground and its props, the sea and lava, the city's
 // buildings, the sites, the landmark and the waterspouts. Enemies, ground targets, ships, the clouds and the other
-// hazards still wear three's depth fog.
+// hazards still wear three's depth fog; a desert's storms haze by distance themselves (storm.js).
 import * as THREE from 'three';
 
 // The radial fog's distance is taken per pixel from the view position: a distance is not linear across a triangle,

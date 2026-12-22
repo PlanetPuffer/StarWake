@@ -238,7 +238,9 @@ void main() {
     near = (wallGap(s1.x, s1.y, s1.z) - STRAY * billow(textureLod(uNoise, tile(s1), 0.0).rg) - here) / 12.0;
     fine = 0.6 * textureLod(uNoise, q * 2.3 + 0.37, 0.0).g + 0.4 * textureLod(uNoise, q * 5.1 + 0.71, 0.0).g;
   } else { // from the wall's own round, and one look at the billow on the sun's side
-    vec3 out1 = normalize(vec3(p.x, max(p.y - 100.0, 0.0), p.z) / (uSize.x * uSize.x));
+    vec2 side = vec2(-uFace.y, uFace.x), o = vec2(dot(p.xz, uFace), dot(p.xz, side)) / (uSize * uSize);
+    vec3 out1 = vec3(uFace * o.x + side * o.y, max(p.y - ${f(STORM_TOP * STORM_SHAPE.dome)}, 0.0) / ${f((STORM_TOP * (1 - STORM_SHAPE.dome)) ** 2)}).xzy;
+    out1 /= max(length(out1), 1e-6);
     far = dot(out1, uSunDir);
     near = far + (here + 25.0 - met.w - STRAY * (billow(textureLod(uNoise, tile(p + uSunDir * 24.0), 0.0).rg) - 0.5)) / 24.0;
     fine = n.g;
@@ -283,7 +285,7 @@ void main() {
       vec2 n = textureLod(uNoise, wind(p), 0.0).rg;
       float b = 0.6 * n.r + 0.4 * n.g;
       float s = gap - r * 0.9 * (b - 0.62); // torn: its edge eaten well in, and out a little
-      float thick = smoothstep(r * 0.3, -r * 0.6, s) * (1.0 - smoothstep(0.55, 1.0, k)) * 3.2 / r;
+      float thick = smoothstep(r * 0.3, -r * 0.6, s) * (1.0 - smoothstep(${f(TORNADO.thins)}, 1.0, k)) * 3.2 / r;
       thick += 0.05 * smoothstep(0.25, 0.75, b + 0.25 - max(far + 25.0, 0.0) / 45.0 - over / 95.0) * smoothstep(-3.0, 6.0, over);
       step = max(min(s, 40.0) * 0.7, r * (uFine > 0.5 ? 0.16 : 0.34) + 2.0);
       float cover = 1.0 - exp(-thick * step * smoothstep(2.0, 25.0, t));
@@ -355,11 +357,11 @@ export function createStorms(sim, root, scene) {
     root.add(mesh);
     return mesh;
   };
-  const { long, short, lobes } = STORM_SHAPE, reach = lobes.reduce((sum, [, r]) => sum + r, 1), past = 40;
+  const { long, short, lobes } = STORM_SHAPE, reach = lobes.reduce((sum, [, r]) => sum + r, 1), past = 95, over = 40; // the dust strays 73 from the edge at its foot, 37 at its top
   const { wind } = terrain.plan, along = new THREE.Vector2(Math.cos(wind), Math.sin(wind));
   const walls = h.storms.map((s) => {
     const by = (turn) => new THREE.Vector3(...lobes.map(([, r, share]) => r * turn(share * s.phase)));
-    return { s, gap: 0, mesh: hull(WALL, {
+    return { s, mesh: hull(WALL, {
       uAt: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector2() },
       uSize: { value: new THREE.Vector2() }, uWind: { value: along }, uLobeC: { value: by(Math.cos) }, uLobeS: { value: by(Math.sin) },
     }) };
@@ -368,6 +370,7 @@ export function createStorms(sim, root, scene) {
   const tornadoes = h.spouts.map((p) => ({ p, mesh: hull(FUNNEL, {
     uAt: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3(wide, TORNADO.height, wide) }, uFace: { value: new THREE.Vector2(1, 0) }, uSway: { value: 0 },
   }) }));
+  const hulls = [...walls, ...tornadoes];
 
   // The puffs: one instanced draw, wrapped round the camera by their shader.
   const puffs = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1);
@@ -398,13 +401,13 @@ export function createStorms(sim, root, scene) {
       let inside = 0;
       for (const w of walls) {
         const { s } = w, u = w.mesh.material.uniforms, a = s.radius * short, b = s.radius * long;
-        w.gap = stormGap(s, terrain.mean, c.x, c.y, c.z);
-        inside = Math.max(inside, dustDepth(w.gap));
+        const gap = stormGap(s, terrain.mean, c.x, c.y, c.z);
+        inside = Math.max(inside, dustDepth(gap));
         u.uAt.value.set(s.x, terrain.mean, s.z);
         u.uSize.value.set(a, b);
-        u.uHalf.value.set(a * reach + past, STORM_TOP + past, b * reach + past);
+        u.uHalf.value.set(a * reach + past, STORM_TOP + over, b * reach + past);
         u.uFace.value.set(Math.cos(s.heading), Math.sin(s.heading));
-        toward(w.mesh.position, u.uAt.value, c, w.gap);
+        toward(w.mesh.position, u.uAt.value, c, gap);
       }
       for (const { p, mesh } of tornadoes) {
         const u = mesh.material.uniforms;
@@ -412,7 +415,7 @@ export function createStorms(sim, root, scene) {
         u.uSway.value = p.sway;
         toward(mesh.position, u.uAt.value, c, Math.hypot(c.x - p.x, c.z - p.z) - TORNADO.radius);
       }
-      for (const w of walls) w.mesh.visible = dustDepth(w.gap) < 1; // the fog has all of it from here on
+      for (const { mesh } of hulls) mesh.visible = inside < 1; // the fog has all of them from here on
       shared.uTime.value = time;
       shared.uFine.value = quality === 'low' ? 0 : 1;
       shared.uInside.value = inside;
@@ -426,7 +429,7 @@ export function createStorms(sim, root, scene) {
       return inside;
     },
     dispose() {
-      for (const { mesh } of [...walls, ...tornadoes]) { root.remove(mesh); mesh.material.dispose(); }
+      for (const { mesh } of hulls) { root.remove(mesh); mesh.material.dispose(); }
       root.remove(blown);
       blown.material.dispose();
       for (const o of [puffs, quad, box, map]) o.dispose();

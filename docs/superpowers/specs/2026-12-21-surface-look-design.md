@@ -196,10 +196,13 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
   The wisps are in the same draw, on High only.
 - **The tornado is a waterspout** *(Ruling)*: it lives in `hazards.spouts` with a `funnel` of its own (`TORNADO`; the
   sea's is `SPOUT`), so the touch, hurt, throw and wait are one code for both. 470 high, leaning up to 40, swaying; the
-  rule leans and sways with the drawing.
+  rule leans and sways with the drawing. Its dust thins over the top 28% (`thins`), and it touches only as far up as half
+  of that is left (404), so nothing hits you where there is little to see. A touch spins you round the leaning column.
 - **Where a tornado goes** *(Ruling)*: ground no more than 20 over the mean, at 12 points 60 round it, off the clearings,
   and 110 or more from a wall's edge; where the next step would break that, it turns. A wall turns back from a tornado as
-  it does at the arena's edge. Over 60 surfaces and three minutes each, none came nearer than 110 and none was stuck.
+  it does at the arena's edge. Over 60 surfaces and three minutes each, none was stuck, and none came nearer than 110 as `stormGap`
+  has it (93 in true distance, by the reviewer's count: `stormGap` leaves out the lobes' slope, so off a lobe's steep side it
+  reads up to twice too far; it is exact on the edge, which is what hides you).
 - **Drift** *(Ruling)*: a wall turns back by undoing the whole step, its heading kept. The first two storms start where
   they did before; the lobes' phases and the tornadoes are drawn after.
 - **The fog closes by shares** *(Ruling)*: from 25 outside to 35 inside, each step of depth takes the same share of the
@@ -211,12 +214,12 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
 
   | | High | Low |
   |---|---|---|
-  | A wall filling the screen | 0.64 to 0.77 ms | 0.52 |
-  | Its edge, the camera in it | 0.68 to 0.78 | 0.45 |
-  | Beside a tornado | 0.42 to 0.47 | 0.44 |
+  | A wall filling the screen | 0.64 to 0.85 ms | 0.52 to 0.53 |
+  | Its edge, the camera in it | 0.68 to 0.85 | 0.45 to 0.52 |
+  | Beside a tornado | 0.42 to 0.47 | 0.42 to 0.44 |
   | Deep inside (fog and puffs) | 0.10 | 0.07 |
 
-  High is inside its 1.0; Low is at its 0.5, a filled screen a hair over. At load, about 50 ms for the noise (once, then
+  High is inside its 1.0; Low is at its 0.5 and up to 0.03 over it. At load, about 50 ms for the noise (once, then
   kept) and 20 for a desert's height map: the first desert is about 10 over the 60 budgeted, every later one 20.
 - **The sim's step** on a desert goes from 0.012 to 0.052 ms (processor time, best of rounds against main): each tornado
   looks at the ground at 13 points a step. A boss fight's step is about 0.17, and no other biome's changed, so
@@ -224,3 +227,9 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
 - **No HUD text.** The waterspout has none (nothing in `ui/` reads its event), so the tornado is named in
   `docs/how-to-play.md` only.
 - **Shots.** `npm run shot -- storms --gpu`: twelve views, on High and then Low.
+- **Review** (a fresh Opus reviewer on the whole diff). Fixed, each with a test that failed first where there was
+  something to test: the tornado hit ships near its top, where its dust had all but gone; deep in one wall the other
+  storms were still marched and thrown away; the wall's hull could cut the dust spilling at its foot; a touch spun you
+  round the tornado's foot, not its column; Low lit the oval as if it were round. Added tests for the sway, Low's fog
+  colour and what a sector's end frees. Not changed: `stormGap`'s distance off a lobe's steep side (above), which only
+  makes the fog close over a shorter way there.

@@ -10,7 +10,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { FUNNEL_GAP, STORM_FOG, WALL_GAP, stormNoise, createStorms, dustDepth } = await import('../src/render/storm.js');
+const { FUNNEL_GAP, STORM_FOG, WALL_GAP, createStorms, dustDepth, filmed, stormNoise } = await import('../src/render/storm.js');
 const { DUST } = await import('../src/render/surface.js');
 const { createView } = await import('../src/render/view.js');
 const { STORM_TOP, TORNADO, funnelLean, funnelRadius, inSpout, inStorm, stormGap } = await import('../src/sim/hazards.js');
@@ -64,13 +64,24 @@ test('a tornado is drawn where it throws you: the shader measures its column as 
     p.sway = sway;
     const { storms, tornadoes } = drawn(sim), gap = run(FUNNEL_GAP, values(tornadoes[0]));
     assert.equal(tornadoes.length, 2);
-    for (const k of [0.01, 0.1, 0.3, 0.6, 0.9]) for (let a = 0; a < 6.2; a += 0.7) for (const off of [-1, 1]) {
+    for (const k of [0.01, 0.1, 0.3, 0.6, 0.84]) for (let a = 0; a < 6.2; a += 0.7) for (const off of [-1, 1]) {
       const [lx, lz] = funnelLean(p, k), r = funnelRadius(TORNADO, k) + off, x = lx + Math.cos(a) * r, z = lz + Math.sin(a) * r, y = k * TORNADO.height;
       assert.ok(Math.abs(gap(x, y, z) - off) < 0.01, `drawn ${gap(x, y, z).toFixed(2)} out of ${off}`);
       assert.equal(inSpout(sim.hazards, p.x + x, p.y + y, p.z + z), off < 0 ? p : null);
     }
     storms.dispose();
   }
+});
+
+test('a tornado throws nothing where its dust has thinned to under half', () => {
+  const sim = desert(), [p] = sim.hazards.spouts, { storms, tornadoes } = drawn(sim);
+  const thins = tornadoes[0].material.fragmentShader.match(/1\.0 - smoothstep\((\d\.\d+), 1\.0, k\)/);
+  assert.equal(Number(thins[1]), TORNADO.thins);
+  for (let k = 0.05; k < 1; k += 0.01) {
+    const [lx, lz] = funnelLean(p, k), dust = 1 - THREE.MathUtils.smoothstep(k, TORNADO.thins, 1);
+    assert.equal(inSpout(sim.hazards, p.x + lx, p.y + k * TORNADO.height, p.z + lz) !== null, dust > 0.5, `at ${k.toFixed(2)} of its height, the dust ${dust.toFixed(2)}`);
+  }
+  storms.dispose();
 });
 
 test('the fog closes by how deep into the edge you are, not by a clock, and turns to the colour of the dust', () => {
@@ -128,6 +139,58 @@ test('a frame moves uniforms: it asks the ground for nothing, and draws one hull
   assert.equal(tornadoes[0].material.uniforms.uSway.value, 1.5);
   storms.dispose();
   assert.equal(root.children.length, 0);
+});
+
+test('all of a wall is inside its hull, its billows and the dust spilling at its foot with it', () => {
+  const sim = desert(), { storms, walls } = drawn(sim), { mean } = sim.terrain;
+  for (const [k, { material: { uniforms: { uHalf: { value: half }, uFace: { value: face } } } }] of walls.entries()) {
+    const s = sim.hazards.storms[k];
+    let side = Infinity;
+    for (let a = 0; a < Math.PI * 2; a += 0.01) for (const y of [0, 100, 170, 250, 330]) {
+      const x = half.x * Math.cos(a), z = half.z * Math.sin(a); // the shader starts and ends its rays on this oval
+      const gap = stormGap(s, mean, s.x + face.x * x - face.y * z, mean + y, s.z + face.y * x + face.x * z);
+      side = Math.min(side, gap);
+    }
+    assert.ok(side > 73, `the hull is ${side.toFixed(1)} from the edge, and the dust at its foot, on sand or on a mesa, reaches 73`);
+    assert.ok(half.y - STORM_TOP > 37, 'its top is cut off');
+  }
+  storms.dispose();
+});
+
+test('deep in a wall no hull is drawn, the other wall and the tornadoes no more than its own', () => {
+  const sim = desert(), [s] = sim.hazards.storms, { storms, walls, tornadoes } = drawn(sim, [s.x, sim.terrain.mean + 40, s.z]);
+  assert.deepEqual([...walls, ...tornadoes].map((m) => m.visible), [false, false, false, false]);
+  storms.dispose();
+});
+
+test('the fog has the colour of the dusty sky as it is seen: the dust itself on High, through the film curve on Low', () => {
+  const sim = desert(), [s] = sim.hazards.storms, { storms, scene, camera } = drawn(sim, [s.x, sim.terrain.mean + 40, s.z]);
+  assert.ok(alike(scene.fog.color, DUST));
+  storms.update(1, camera, 'low');
+  assert.ok(alike(scene.fog.color, filmed(DUST)) && !alike(scene.fog.color, DUST));
+  // three's ACES (ACESFilmicToneMapping), its matrices and curve, on the dust.
+  const mul = (m, v) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+  const pars = THREE.ShaderChunk.tonemapping_pars_fragment, rows = (name) => {
+    const n = pars.split(`const mat3 ${name} = mat3(`)[1].split(');\n')[0].replace(/\/\/.*/g, '').match(/-?\d+\.\d+/g).map(Number);
+    return [0, 1, 2].map((r) => [n[r], n[r + 3], n[r + 6]]);
+  };
+  const curve = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+  const want = mul(rows('ACESOutputMat'), mul(rows('ACESInputMat'), DUST.toArray().map((v) => v / 0.6)).map(curve));
+  assert.ok(Math.hypot(...filmed(DUST).toArray().map((v, i) => v - want[i])) < 1e-5);
+  storms.dispose();
+});
+
+test("leaving a desert frees what was made for it, and keeps the billows' noise for the next", () => {
+  const { storms, root } = drawn(desert()), freed = new Set(), wanted = [];
+  for (const m of root.children) wanted.push(m.material, m.geometry);
+  wanted.push(root.children[0].material.uniforms.uGround.value);
+  for (const o of [...wanted, stormNoise()]) o.addEventListener('dispose', () => freed.add(o));
+  storms.dispose();
+  assert.ok(wanted.every((o) => freed.has(o)), 'something is left');
+  assert.ok(!freed.has(stormNoise()));
+  const again = drawn(desert());
+  assert.equal(again.walls[0].material.uniforms.uNoise.value, stormNoise());
+  again.storms.dispose();
 });
 
 test("the billows' noise tiles, and is kept at 16 bits", () => {

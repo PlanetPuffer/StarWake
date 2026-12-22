@@ -73,7 +73,7 @@ import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from '
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
-import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
@@ -9219,7 +9219,8 @@ export function createSim({
     const spout = inSpout(h, p.x, p.y, p.z, pad);
     if (spout && sim.time >= ship.spoutAgain) {
       ship.spoutAgain = sim.time + SPOUT_AGAIN;
-      const v = ship.flight.velocity, ax = p.x - spout.x, az = p.z - spout.z, d = Math.hypot(ax, az) || 1;
+      const v = ship.flight.velocity, [lx, lz] = funnelLean(spout, Math.min(1, Math.max(0, (p.y - spout.y) / spout.funnel.height)));
+      const ax = p.x - spout.x - lx, az = p.z - spout.z - lz, d = Math.hypot(ax, az) || 1;
       v.y = Math.max(v.y, 0) + SPOUT_LIFT;
       v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
       v.z += (ax / d) * SPOUT_LIFT / 2;

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { BOULDER, GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, ROCK_TELL, SPOUT, STORM_SHAPE, STORM_TOP, TORNADO, funnelLean, funnelRadius, inSpout, inStorm, planHazards, stepHazards, stormGap, stormLobe } from '../src/sim/hazards.js';
+import { BOULDER, GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, ROCK_TELL, SPOUT, SPOUT_LIFT, STORM_SHAPE, STORM_TOP, TORNADO, funnelLean, funnelRadius, inSpout, inStorm, planHazards, stepHazards, stormGap, stormLobe } from '../src/sim/hazards.js';
 
 const START = { x: 0, z: 0 };
 const ground = (biome, seed = 1) => createTerrain(planSurface(seed, biome));
@@ -516,13 +516,16 @@ test('a tornado is touched where it is drawn: its column leans and sways, flarin
   const { sim, p } = tornadoSim(), h = sim.hazards;
   for (const sway of [0, 2, 4.5]) {
     p.sway = sway;
-    for (const k of [0.02, 0.3, 0.6, 0.95]) {
+    for (const k of [0.02, 0.3, 0.6, 0.84]) {
       const [lx, lz] = funnelLean(p, k), y = p.y + k * TORNADO.height, r = funnelRadius(TORNADO, k);
       assert.equal(inSpout(h, p.x + lx + r - 1, y, p.z + lz), p, `not touched inside at ${k}`);
       assert.equal(inSpout(h, p.x + lx + r + 1, y, p.z + lz), null, `touched outside at ${k}`);
     }
   }
   assert.ok(Math.hypot(...funnelLean(p, 1)) > 20, 'it stands straight');
+  const was = p.sway;
+  stepHazards(h, sim.terrain, createRng(1), 2);
+  assert.ok(Math.abs(p.sway - was - 1) < 1e-9, 'it does not sway');
   assert.ok(funnelRadius(TORNADO, 0.25) < funnelRadius(TORNADO, 0) && funnelRadius(TORNADO, 1) > 80, 'no funnel');
 });
 
@@ -727,4 +730,13 @@ test('a boulder shrinks away over its last moments, in the sim as drawn, and one
   assert.equal(h.boulders.length, 1, 'gone whole the moment it came to rest');
   for (let i = 0; i < 60; i++) stepHazards(h, terrain, rng, DT, null);
   assert.equal(h.boulders.length, 0, 'it never faded away');
+});
+
+test("a tornado spins a ship round its leaning column, not round its foot", () => {
+  const { sim, p } = tornadoSim();
+  p.sway = 0;
+  const k = 0.7, [lx, lz] = funnelLean(p, k), r = funnelRadius(TORNADO, k) * 0.6;
+  hold(sim, DT, new Vector3(p.x + lx + r, p.y + k * TORNADO.height, p.z + lz));
+  const v = sim.player.flight.velocity;
+  assert.ok(Math.abs(v.x) < 4 && v.z > SPOUT_LIFT / 2 - 4, `thrown (${v.x.toFixed(0)}, ${v.z.toFixed(0)}) aside`);
 });
