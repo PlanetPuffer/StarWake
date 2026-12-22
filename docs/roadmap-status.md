@@ -219,7 +219,8 @@ squad's voices, radio PR 1), and the specs #245, #249 to #254, #256, #259, #261,
 3. Boss presence PR 2: the carrier's course with boss offence PR 1; merge with PR 1.
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
 5. Rival flights PR 2 as amended, once the wing (#279) is in, then the duel.
-6. Living capitals PR 1 and on. *(Engine flames are built, #274.)*
+6. Living capitals PR 2 and on (PR 1, windows and bays, is built in PR #282, open for review).
+   *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
@@ -374,6 +375,7 @@ focus (the owner may reorder them):
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
   by the owner on 2026-12-21** with its recommendations. Four PRs, after the capital parts and graphics builds; it costs about 0.2 to
   0.4 ms a frame on High, measured on a busy machine.
+  PR 1 (windows, bays and the states) is built in PR #282, open for review.
 - **The capital raid in stages** (`2026-12-21-capital-raid-design.md`, mockups in `docs/mockups/capital-raid/`; the owner,
   2026-12-21: the raid is tedious, too many small objectives and guns, no ships fly out to defend, and the Compact's
   ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and

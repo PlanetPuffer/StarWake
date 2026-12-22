@@ -1,5 +1,5 @@
 // How a capital ship is drawn (see src/render/capital.js): from its plan's own solids and the fittings on them (none
-// standing far off the hull), in three draw calls, its detail lighter at low quality, sliding in from hyperspace at
+// standing far off the hull), its windows, bays and lamps with it (see capitallife.test.js), its detail lighter at low quality, sliding in from hyperspace at
 // its size.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,9 +22,10 @@ const meshesOf = (group) => {
 const HIGH = buildCapitalMesh(MERIDIAN, 'high');
 const LOW = buildCapitalMesh(MERIDIAN, 'low');
 
-test('the Meridian carrier is drawn in three meshes, its hull, its lights and its marker lamps, the size of its hull', () => {
+test('the Meridian carrier is drawn as its hull, its lights, its windows, its bays and one draw of lamps, the size of its hull', () => {
   const meshes = meshesOf(HIGH);
-  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'lamps']);
+  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'windows', 'bays']);
+  assert.ok(HIGH.getObjectByName('lamps').isPoints, 'its lamps one draw of points');
   const box = meshesOf(HIGH).reduce((b, m) => b.expandByObject(m), new THREE.Box3()), hull = hullOf(MERIDIAN);
   assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);
   for (const k of ['x', 'y', 'z']) assert.ok(box.min[k] >= hull.min[k] - 6 && box.max[k] <= hull.max[k] + 6, `nothing drawn far out past what it collides as along ${k}`);
@@ -44,13 +45,12 @@ test('nothing drawn stands more than 6 off its solids: every gap drawn is one to
   }
 });
 
-test('at high quality it has rows of lit windows, plating and panel lines; at low none of them and fewer sides', () => {
-  assert.ok(HIGH.userData.windows >= 600, `${HIGH.userData.windows} windows`);
-  assert.equal(LOW.userData.windows, 0);
+test('at both qualities it has its decks of windows; at high plating and panel lines, at low none of them and fewer sides', () => {
+  assert.equal(LOW.userData.windows, HIGH.userData.windows, 'the same windows');
   assert.ok(HIGH.userData.plates >= 300, `${HIGH.userData.plates} plates`);
   assert.equal(LOW.userData.plates, 0);
-  const high = triangles(HIGH), low = triangles(LOW);
-  assert.ok(low < high * 0.6, `${low} triangles at low, ${high} at high`);
+  const high = triangles(HIGH), low = triangles(LOW), hull = (g) => g.getObjectByName('hull').geometry.index.count;
+  assert.ok(low < high * 0.7 && hull(LOW) < hull(HIGH) * 0.6, `${low} triangles at low, ${high} at high`);
   assert.ok(high < 120000, `${high} triangles at high`);
 });
 

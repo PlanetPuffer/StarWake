@@ -75,15 +75,18 @@ test('a capital carrying its parts is drawn with its point-defence mounts bare, 
   assert.ok(triangles(buildCapitalMesh(MERIDIAN, 'low', false)) < triangles(buildCapitalMesh(MERIDIAN, 'low')));
 });
 
-test('crippled, its marker lamps go dark and its lights burn low', () => {
+test('crippled, its marker lamps go dark and its power dies section by section', () => {
   const { sim, cap } = withParts();
   const { createCapitals } = capitalView;
   const root = new THREE.Group(), view = createCapitals(sim, root, { arrivalStreak: () => 0, arrivalFlash() {} });
   view.sync(1, 'low', 0);
-  const [mesh] = root.children, lit = mesh.userData.lights.color.r;
+  const [mesh] = root.children, { uLamp, uPower } = mesh.userData.uniforms;
+  assert.ok(uLamp.value > 0);
   cap.crippled = true;
   view.sync(1, 'low', 0);
-  assert.equal(mesh.userData.lamps.color.r, 0);
-  assert.ok(mesh.userData.lights.color.r < lit / 2);
+  assert.equal(uLamp.value, 0);
+  sim.time += 7;
+  view.sync(1, 'low', 0);
+  assert.deepEqual([...uPower.value], Array(uPower.value.length).fill(0));
   view.dispose();
 });
