@@ -19,7 +19,7 @@ for (const side of SIDES) {
   });
 
   // Twelve seeds, four at each of the three sectors, each its own four regulars: who they are moves a sector's share by
-  // ten points and more, so it is the twelve together that are held. (A strong four, campaign 8's first, does 56 to 60%
+  // ten points and more, so it is the twelve together that are held. (A strong four, campaign 8's first, does 56 to 62%
   // of an average pilot's.)
   test(`${side}: the wing does 30 to 55% of an average pilot's killing, and at least 25% of a good one's`, (t) => {
     const share = (hands) => {

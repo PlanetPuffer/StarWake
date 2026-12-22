@@ -285,8 +285,8 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 - An average pilot has not cleared at 300 s in 21 of 144 flights (2 before), a good one in 5 (none before).
 - **Alone it never clears**: four veterans, sectors 5, 8 and 12, both sides, idle or firing at nothing.
   `tests/winghelps.test.js` holds that and the shares, for regulars, over the twelve rosters together.
-- **Who your mates are matters**: §1 flew campaign 8's first four, a strong four. Beside those the wing still does 56, 58
-  and 60% of an average Compact pilot's killing (sectors 5, 8, 12), and Hegemony veterans 56, 57 and 61%: a little over the
+- **Who your mates are matters**: §1 flew campaign 8's first four, a strong four. Beside those the wing still does 56, 60
+  and 62% of an average Compact pilot's killing (sectors 5, 8, 12), and Hegemony veterans 57, 61 and 62%: over the
   55 that rosters in general hold to. `tests/winghelps.test.js` flies twelve rosters, so it does not hold this one.
 - **The hands were set again**: §1's own code was not kept, so `tests/handskit.js`'s two pilots were fitted on the wing as
   it was to §1's shares beside campaign 8's four (30, 26 and 29% of the kills theirs; 39, 43 and 43%).
