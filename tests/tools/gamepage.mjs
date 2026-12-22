@@ -74,6 +74,13 @@ export const SCENES = {
   capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,
+  raid: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); ${BY_CAPITAL('(c) => !c.battle', 260)}
+    { // the first alarm rung, its bay flaring and the first fighters out with their trails
+      const cap = sw.sim.capitals[0], p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));
+      const up = p.mount.normal.clone().applyQuaternion(cap.flight.quaternion);
+      sw.sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+      sw.advance(4);
+    }`,
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),

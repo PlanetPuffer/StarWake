@@ -4,6 +4,8 @@
 // docs/superpowers/specs/2026-11-26-capital-ships-design.md §4) is held against the busiest of these.
 // A test file that times steps with it is named `<name>perf.test.js`: `npm test` runs those after the rest, one file at
 // a time, so no other test file loads the machine while they time (load skews the ratios, not only the times).
+import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { alarmed } from './capitalkit.js';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { broadside } from '../src/sim/capital.js';
@@ -122,8 +124,8 @@ export function raidPilot(sim) {
 /**
  * A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2" and "Built: PR 3"): belt
  * sector BENCH_SECTOR of `seed` in `holder`'s space, its capital (the Compact's Meridian, the Hegemony's Bastion) with
- * every part, its turrets firing and its bays launching, taken `seconds` in so its fighters fill the field, the player
- * fighting them round its hull (see raidPilot, which it is timed with).
+ * every part, its turrets firing and every alarm rung as it arrives so its bays launch, taken `seconds` in so its
+ * fighters fill the field, the player fighting them round its hull (see raidPilot, which it is timed with).
  */
 export function capitalRaid({ seed = 7, seconds = 25, holder = 'compact' } = {}) {
   const sim = createSim({
@@ -132,7 +134,9 @@ export function capitalRaid({ seed = 7, seconds = 25, holder = 'compact' } = {})
   });
   sim.invincible = true;
   sim.benchPilot = raidPilot;
+  const rung = Math.ceil((CAPITAL_ARRIVAL + 0.5) / DT);
   for (let i = 0; i < seconds / DT; i++) {
+    if (i === rung) alarmed(sim, sim.capitals[0]);
     sim.step(DT, raidPilot(sim));
     sim.drainEvents();
   }

@@ -1297,10 +1297,11 @@ function loseTractor(ai) {
 
 /**
  * A minelayer runs up to one side of the player's path (see target) a little ahead of them, then crosses it to the
- * other side, laying a mine every MINE_GAP (`act`: `mine`), and runs up again from there.
+ * other side, laying a mine every MINE_GAP (`act`: `mine`), and runs up again from there. A raided capital's guard runs
+ * the same across the mouth of the bay it haunts (see world.js stepFleets) instead.
  */
 function minelayer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = ship.haunt ?? target(sim); // a raided capital's guard works round its bay
   const params = ROLE_STATS.minelayer.flight;
   playerFrame(t, ai.axis);
   ai.timer -= dt;

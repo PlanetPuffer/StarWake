@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardLines } from '../src/ui/routemodel.js';
 import { SOLO } from '../src/sim/sectormix.js';
-import { dockingFighters, phaseLabel, raidLine, scoreText } from '../src/ui/hud.js';
+import { dockingFighters, phaseLabel, scoreText } from '../src/ui/hud.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
@@ -21,12 +21,10 @@ test('a raid card names its capital ship in the boss\'s place', () => {
   assert.equal(cardLines({ ...card, capital: null }, 8).at(-1).text, `BOSS · CARRIER · ${scoreText(bossPay('carrier', 8))} CREDITS`);
 });
 
-test('the phase line and the readout: the one thing to break next and its fighters out; crippled, only that', () => {
+test('the phase line is the goal line: the one thing to break next; crippled, only that', () => {
   const sim = raidSector();
   watch(sim, CAPITAL_ARRIVAL + 1);
-  assert.equal(phaseLabel(sim), 'BREAK ITS THREE SECTIONS');
-  const s = sim.raidStatus();
-  assert.equal(raidLine(sim), `${s.job.name} · BREAK THE SHIELD · 0 OF 2 · ON ITS RING, ONE EACH SIDE · ${s.out} FIGHTERS OUT`);
+  assert.equal(phaseLabel(sim), `${sim.raidStatus().job.name} · BREAK THE SHIELD · 0 OF 2`);
   const f = fightersOf(sim, sim.capitals[0])[0];
   f.dmg.shield = 0;
   f.dmg.hull = f.dmg.hullMax * (RETREAT_AT - 0.1);
@@ -34,7 +32,7 @@ test('the phase line and the readout: the one thing to break next and its fighte
   assert.deepEqual(dockingFighters(sim), [f], 'marked DOCKING');
   watch(sim, 45, (ev) => ev.type === 'fighterDocked');
   sim.skipWave();
-  assert.equal(raidLine(sim), 'MERIDIAN CARRIER CRIPPLED');
+  assert.equal(phaseLabel(sim), 'MERIDIAN CARRIER CRIPPLED');
 });
 
 test('its messages', () => {

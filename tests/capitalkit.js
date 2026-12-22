@@ -65,3 +65,9 @@ export function fell(sim, cap, s) {
   for (const p of mine('bay')) if (p.alive) events.push(...breakPart(sim, p));
   return events;
 }
+
+/** The part you first attack section `s` of `cap` by: an emitter, a battery or a coolant line of it. */
+export const opener = (cap, s) => cap.parts.find((p) => p.alive && ['emitter', 'terracegun', 'coolant'].includes(p.role) && (p.mount.shields ?? p.mount.section) === s);
+
+/** Ring every alarm of `cap`'s: one light hit of yours on each section. */
+export const alarmed = (sim, cap) => { for (let s = 0; s < cap.plan.sections.length; s++) breakPart(sim, opener(cap, s), 1); };

@@ -2,6 +2,7 @@
 // the Meridian and the Bastion at sector 8, and what hurt the pilot on the way.
 //
 //   node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n] [--taken]
+//                            [--fighters]
 //
 // The pilot flies to the nearest thing that counts (the open parts of each section's current step; on a checkout with
 // no steps, the turrets while the crippled rule still needs them, the emitters and the bays), where it has a clear line
@@ -10,6 +11,9 @@
 // Each cell is the middle of the seeds; 900+ means it ran out of time. `--taken` adds, under each table, the damage the
 // pilot took by what did it (it is not invincible, but has a hull that never falls), the middle of the seeds' sums,
 // and `on trigger` the share of the time it was firing. `--src` is another checkout's `src`, to compare.
+// `--fighters` adds the scramble (the capital raid design, §3): the fighters that left its bays, the share of them in
+// your view as they left (inside VIEW of where the pilot points, out of a mouth facing them, the hull not in the way),
+// and the fighters out each second: the mean, the most, and the range after 90 s. The same measure for any build.
 // `tests/curve.test.js` holds the bands; nothing holds these numbers. About a minute a loadout and ship.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,9 +26,10 @@ const HOLD = 260;                      // the range it shoots from, less for a g
 const CLOSE = 70;                      // …and the scatter gun's, up close
 const NEAR = 25, BREAK = 1.5, PRESS = 3; // this near the hull it breaks off, for this long, then presses in this long however near
 const STALE = 4;                       // firing this long with nothing off its mark, it takes another line
+const VIEW = (38 * Math.PI) / 180;     // a launch this near where you point is in view
 
 const args = process.argv.slice(2), opts = {};
-for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i] === '--taken' ? true : args[++i];
+for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i] === '--taken' || args[i] === '--fighters' ? true : args[++i];
 const src = resolve(opts.src ?? join(import.meta.dirname, '../../src'));
 const load = (path) => import(pathToFileURL(join(src, path)));
 const { createSim } = await load('sim/world.js'), { TUNING_DEFAULTS } = await load('sim/tuning.js');
@@ -86,6 +91,44 @@ function lineOn(cap, part, range, skip, out) {
   return range;
 }
 
+const _mouth = new Vector3(), _open = new Vector3(), _to = new Vector3();
+
+/** Fighter `e`, just out of a bay of `cap`: that bay's mouth, or null for one that did not come out of one. */
+function mouthOf(cap, e) {
+  for (const slot of cap.plan.bays) {
+    _open.fromArray(slot.open);
+    const depth = Math.abs(slot.open[0] * slot.half[0] + slot.open[1] * slot.half[1] + slot.open[2] * slot.half[2]);
+    B.hullPoint(cap, _d.fromArray(slot.center).addScaledVector(_open, depth), _mouth);
+    if (_mouth.distanceTo(e.flight.position) < 30) return { mouth: _mouth, open: _open.applyQuaternion(cap.flight.quaternion) };
+  }
+  return null;
+}
+
+/** Whether a launch out of `at` is in the view of the pilot flying `f`. */
+function inView(cap, f, at) {
+  _to.copy(at.mouth).sub(f.position).normalize();
+  return flight.forwardOf(f.quaternion, _fwd).angleTo(_to) <= VIEW && at.open.dot(_to) < 0
+    && B.shipHit(cap, f.position, _b.copy(at.mouth).addScaledVector(at.open, 1), 0.5, 1) === null;
+}
+
+/** Counts the scramble as it goes: `sim` after each step, `t` seconds in. */
+function scrambleTally(tally, sim, t) {
+  const cap = sim.capitals[0];
+  if (!cap) return;
+  let out = 0;
+  for (const e of sim.enemies) {
+    if (!e.alive || e.carrier !== cap.id || e.mount) continue;
+    out++;
+    if (tally.known.has(e.id)) continue;
+    tally.known.add(e.id);
+    const at = mouthOf(cap, e);
+    if (!at) continue;
+    tally.launched++;
+    if (inView(cap, sim.player.flight, at)) tally.seen++;
+  }
+  if (t >= tally.next) { tally.next += 1; tally.samples.push(out); }
+}
+
 function fly(design, name, seed, sector) {
   const { level, side, loadout, hold: close } = SHIPS[name];
   const holder = HOLDER[design];
@@ -103,6 +146,7 @@ function fly(design, name, seed, sector) {
   const keep = Math.exp(-DT / CALM), kick = Math.sqrt(1 - keep * keep) * ((WANDER * Math.PI) / 180);
   const out = new Vector3(), spot = new Vector3(), goal = new Vector3(), up = new Vector3();
   const taken = {}, mind = { slot: 0, held: false, heldFor: 0 };
+  const tally = { known: new Set(), launched: 0, seen: 0, samples: [], next: 0 };
   let yaw = 0, pitch = 0, away = 0, press = 0, stale = 0, left = Infinity, on = null, skip = 0, standOff = hold, replan = 0, fired = 0, started = -1;
   for (let i = 0; i * DT < LIMIT + 10; i++) {
     const t = i * DT, cap = sim.capitals[0];
@@ -175,9 +219,10 @@ function fly(design, name, seed, sector) {
       taken[by] = (taken[by] ?? 0) + hurt;
     }
     sim.drainEvents();
-    if (sim.capitals[0]?.crippled) return { time: t - started, taken, trigger: fired / Math.max(1, i) };
+    if (started >= 0) scrambleTally(tally, sim, t - started);
+    if (sim.capitals[0]?.crippled) return { time: t - started, taken, trigger: fired / Math.max(1, i), tally };
   }
-  return { time: Infinity, taken, trigger: fired / (LIMIT / DT) };
+  return { time: Infinity, taken, trigger: fired / (LIMIT / DT), tally };
 }
 
 /** The secondary to hold or let go this step: each with a charge in turn, held till it is ready, then released. */
@@ -209,6 +254,11 @@ for (const design of opts.design?.split(',') ?? Object.keys(HOLDER)) {
     const cell = (r) => (r.time === Infinity ? `${LIMIT}+` : r.time.toFixed(0));
     const time = middle(runs.map((r) => r.time));
     console.log(`${design.padEnd(9)} ${name.padEnd(9)} ${(time === Infinity ? `${LIMIT}+` : time.toFixed(0)).padStart(5)}   (${runs.map(cell).join(' ')})  on trigger ${Math.round(100 * middle(runs.map((r) => r.trigger)))}%`);
+    if (opts.fighters) {
+      const all = runs.flatMap((r) => r.tally.samples), late = runs.flatMap((r) => r.tally.samples.slice(90));
+      const launched = runs.reduce((n, r) => n + r.tally.launched, 0), seen = runs.reduce((n, r) => n + r.tally.seen, 0);
+      console.log(`          fighters: ${launched} from its bays, ${launched ? Math.round((100 * seen) / launched) : 0}% in view; out mean ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(1)}, most ${Math.max(...all)}, after 90 s ${late.length ? `${Math.min(...late)} to ${Math.max(...late)}` : 'none'}`);
+    }
     if (opts.taken) {
       const roles = [...new Set(runs.flatMap((r) => Object.keys(r.taken)))];
       console.log(`          taken: ${roles.map((role) => `${role} ${Math.round(middle(runs.map((r) => r.taken[role] ?? 0)))}`).join(', ')}`);

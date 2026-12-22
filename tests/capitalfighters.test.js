@@ -7,12 +7,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_ENEMIES } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { ESCORT_SIZE, LAUNCH_EVERY, REPAIR_TIME, RETREAT_AT } from '../src/sim/capitalraid.js';
+import { LAUNCH_EVERY, REPAIR_TIME, RETREAT_AT, SCRAMBLE } from '../src/sim/capitalraid.js';
 import { capitalPay } from '../src/sim/bosspay.js';
 import { inBay } from '../src/sim/landing.js';
 import { BASTION } from '../src/gen/capitalplan.js';
 import { DT, controls } from './simkit.js';
-import { breakPart, fightersOf, partsOf, raidSector, typed, watch } from './capitalkit.js';
+import { alarmed, breakPart, fightersOf, partsOf, raidSector, typed, watch } from './capitalkit.js';
 
 const aboard = (s) => s.aboard + s.repair;
 
@@ -26,7 +26,7 @@ function hurtOne(seed = 3) {
   return { sim, cap, f };
 }
 
-test('the raid opens as the sector does: the capital with its parts, its escort jumping in beside it, the rest aboard', () => {
+test('the raid opens as the sector does: the capital with its parts, its patrol jumping in beside it, the rest aboard', () => {
   const sim = raidSector();
   sim.step(DT, controls(sim));
   const events = sim.drainEvents();
@@ -36,7 +36,7 @@ test('the raid opens as the sector does: the capital with its parts, its escort 
   assert.ok(cap.parts.length > 0 && cap.side === 'compact');
   assert.equal(typed(events, 'capitalRaid').length, 1);
   const escort = fightersOf(sim, cap);
-  assert.ok(escort.length >= 1 && escort.length <= ESCORT_SIZE, `${escort.length}`);
+  assert.equal(escort.length, SCRAMBLE[0][0].count);
   for (const e of escort) {
     assert.equal(e.side, 'compact');
     assert.equal(e.fenced, false, 'its fighters fly for its side, as its waves would');
@@ -60,10 +60,13 @@ test("its capital and its fighters fly for the side holding the space: the Hegem
   assert.ok(fightersOf(sim, cap).every((e) => e.side === 'hegemony'));
 });
 
-test('its bays launch the rest out of their mouths, a few at a time, never more out than the field holds', () => {
+test('its bays launch the rest out of their mouths, one at a time, never more out than the field holds', () => {
   const sim = raidSector();
   watch(sim, 0.5);
-  const cap = sim.capitals[0], known = new Set(sim.enemies.map((e) => e.id));
+  const cap = sim.capitals[0];
+  watch(sim, CAPITAL_ARRIVAL);
+  alarmed(sim, cap);
+  const known = new Set(sim.enemies.map((e) => e.id));
   let launched = 0, mouths = 0, most = 0, scrambles = 0;
   watch(sim, 60, (ev) => {
     if (ev.type === 'scramble') scrambles++;
@@ -145,6 +148,7 @@ test('a fighter its bay cannot put on the field stays aboard to launch again: no
   const sim = raidSector();
   watch(sim, CAPITAL_ARRIVAL + 1);
   const total = (s) => s.aboard + s.out + s.repair + s.lost;
+  alarmed(sim, sim.capitals[0]);
   const all = total(sim.raidStatus()), spawn = sim.spawnEnemy;
   const cap = sim.capitals[0], flying = new Set(), docked = new Set();
   let refused = 0, died = 0;
@@ -167,10 +171,12 @@ test('crippled, it launches nothing, and the sector clears paying the top of its
   const cap = sim.capitals[0];
   sim.skipWave();
   assert.equal(cap.crippled, true);
-  const known = new Set(sim.enemies.map((e) => e.id));
   let clear = null, fresh = 0;
+  const seeClear = (ev) => { if (ev.type === 'sectorClear') clear = ev; };
+  watch(sim, 0.1, seeClear); // the follower jumps in (see capitalscramble.test.js)
+  const known = new Set(sim.enemies.map((e) => e.id));
   watch(sim, LAUNCH_EVERY * 3, (ev) => {
-    if (ev.type === 'sectorClear') clear = ev;
+    seeClear(ev);
     for (const e of sim.enemies) if (!known.has(e.id) && e.carrier === cap.id) fresh++;
   });
   assert.equal(fresh, 0, 'launching nothing');
