@@ -1,4 +1,4 @@
-// The bay's clock (the landing design's §4, the owner's decision of 2026-12-08): BAY_TIME of sim time aboard per
+// The bay's clock (the landing design's §4, the owner's decisions of 2026-12-08 and 2026-12-21): BAY_TIME of sim time aboard per
 // landing, then the bay clears you out through the ordinary launch; bayModel names what is left.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +14,8 @@ import { aboard, approach, flyIn, quiet, typed, withCarrier } from './landingkit
 const progress = startingProgress(1);
 const left = (sim) => bayModel({}, sim, progress).timeLeft;
 
-test('the clock is thirty seconds, and bayClear is a registered event', () => {
-  assert.equal(BAY_TIME, 30);
+test('the clock is a minute, and bayClear is a registered event', () => {
+  assert.equal(BAY_TIME, 60);
   assert.ok(EVENT_TYPES.includes('bayClear'));
 });
 

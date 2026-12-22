@@ -587,8 +587,8 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## Bay clock (bay-timer)
 
-- [ ] Land on your capital (Shift+H's carrier): the bay panel shows "Bay clears you out in 30 s" and counts down once a
-      second. Open Loadout: the same countdown shows in the dock's header. Does it read clearly, and is 30 s enough to
+- [ ] Land on your capital (Shift+H's carrier): the bay panel shows "Bay clears you out in 60 s" and counts down once a
+      second. Open Loadout: the same countdown shows in the dock's header. Does it read clearly, and is a minute enough to
       repair, rearm and refit without feeling rushed?
 - [ ] Let it run out in the bay panel and, again, in the Loadout: you are flung out as with Launch, the panel closes,
       `THE BAY CLEARED YOU OUT · LAUNCHED` shows, a refit made beforehand is still fitted. Pause (Esc) while aboard and

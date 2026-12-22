@@ -15,14 +15,14 @@ Can we also call other ships in for repair? Also send out ships in some way (a w
 the tide). I.e., the smaller basic ships, or elites, or pilots with their ships you know?"
 
 Two verbs, then: **call home** and **send out**. Kept: no difficulty band is loosened, and nobody sits a sector out (the
-30 s clock).
+bay's clock, a minute since 2026-12-21).
 
 ## 1. What it is today
 
 Read from the code on main at `f0b2abe`; the numbers measured with throwaway scripts on the real sim and models.
 
 - **The bay** (`sim/landing.js`, `ui/bay.js`) sells a repair, a rearm, a ship change and a free refit, out of your bank
-  and what the run has earned, as the warp shop does. It launches you at 30 s.
+  and what the run has earned, as the warp shop does. It launches you at 30 s (a minute since).
 - **Some ships already come home by themselves.** In a squadron sector a wingman your capital launched, at 40% hull,
   flies to its nearest bay, is off the field 9 s and comes back whole (`world.js` `dockAlly`, `stowAlly`, `stepHome`).
   That capital cannot be hurt. In a battle both fleets do the same and bays can be destroyed (`stepBay`, `bayLost`), but
@@ -163,7 +163,7 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
 
 - **The route card says it**: a card with your capital names `Hangar bay`, so you can choose it.
 
-## 6. The panel: 30 s stays *(Owner)*, so the common visit is three keys and Launch
+## 6. The panel: a minute aboard *(Owner, 2026-12-21; 30 s when this was written)*, and the common visit is three keys and Launch
 - **Order, top to bottom**: the clock and the fight (in a battle, the two capitals' bars, since your money moves them);
   **your ship** (repair, rearm; loadout and ship change as two small buttons, each opening what it opens today); **call
   home**; **send out**; credits and Launch.

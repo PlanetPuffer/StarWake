@@ -223,7 +223,7 @@ changes the queue.
 
 Merged on 2026-12-08, from the owner's play: the mid-run dock crash (#232: the bay's Loadout and the pause screen's
 Loadout and Encounters threw since #197), no assisted runs (#233: the owner tests ranks and perks with the debug keys,
-so a run that used them earns as any other), and the bay clock (#234: a landing lasts 30 seconds, then the bay launches
+so a run that used them earns as any other), and the bay clock (#234: a landing lasts 30 seconds, a minute since 2026-12-21, then the bay launches
 you; this reverses the landing spec's "nothing limits how long you stay").
 
 Added by the owner on 2026-12-08, placed first by the coordinating session because they are the owner's current
