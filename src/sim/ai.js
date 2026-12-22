@@ -10,7 +10,7 @@
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
-// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike` and `spit`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
@@ -27,6 +27,7 @@ import { open, silenced } from './capitalraid.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
+import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { BEHIND, createCourse, inWay, roomAlong, stepCourse } from './course.js';
 
 /**
@@ -252,7 +253,7 @@ export const ROLE_STATS = {
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
-    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, knee: 0.0232, creature: true,
+    class: 'creature', big: true, hull: 1480, shield: 0, fireInterval: Infinity, knee: 0.0232, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, contact: Object.freeze({ damage: 12, shove: 30, rest: 1 }), flight: FLIGHT_DEFAULTS },
@@ -414,6 +415,7 @@ const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this 
 const STRIKE_TIME = 6;         // …for at most this long
 export const SPIT_REACH = 500; // weaving, it spits at a player this close…
 const SPIT_FIRST = 3;          // …first this long after it arrives, then every its phase's `spit`
+const NODE_HASTE = 0.1;        // each node lost takes this share off its rests between charges and spits
 const TURN_TRACK = 3;          // per second: how fast its read of the player's turn follows it (see readTurn)
 export const COIL_TURN = 1.6;  // in a phase that coils, between charges it boosts round the player, turning this fast
                                // (radians a second; its usual flight turns at 0.85)…
@@ -506,11 +508,11 @@ export const ACID_FIRST = 3;     // …and in the phase that streams, its first 
 export const ACID_TELL = 1.2;    // …its maw lit, and it holding still, over the last this many seconds before each
 /**
  * An ovarch's acid lob: the first `first` seconds after it arrives, then every its phase's `lob`, its maw lit over the
- * last `tell`, at a player within `reach` of its maw. The lob (the leviathan's glob, drawn `size` times as big) flies
+ * last `tell`, at a player within `reach` of its maw. The lob (an acid glob, as the leviathan's are) flies
  * at `speed` for where they will be along their turn, bursting there (or passing within `fuse` of them first): a
  * splash of `splash` (times the damage scale) over `blast`, and an acid cloud (see the world's splashAcid).
  */
-export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 180, fuse: 6, blast: 18, splash: 10, size: 2 });
+export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 180, fuse: 6, blast: 18, splash: 10 });
 /**
  * An ovarch's acid stream, in its phase that sprays: for `time` after its tell, from its maw out to `reach` (or the
  * first rock), its line starting `behind` (radians) the player along their motion across its view and sweeping
@@ -1649,32 +1651,85 @@ function hullFlak(ship, sim, every, dt) {
  * A leviathan weaves round the player: it circles at its phase's range, swung WEAVE_WIDTH to either side of the
  * circle every WEAVE_PERIOD, so its body snakes. In a phase that coils it doesn't weave: it coils (`mode: 'coil'`;
  * see coil), boosting round the player in a tight circle. When its cooldown is up and a visible player is inside
- * STRIKE_REACH it charges (`act: 'strike'` as it starts; see strike). Weaving or coiling, it spits at a visible player
- * inside SPIT_REACH every its phase's `spit` (`act: 'spit'`; the world fires the globs), its timer running through its
- * charges, but not in a step a charge starts: that spit waits for the next.
+ * STRIKE_REACH it charges (`act: 'strike'` as it starts; see strike), and near them it lunges (see poise). Weaving or
+ * coiling, it spits at a visible player inside SPIT_REACH every its phase's `spit` (`act: 'spit'`; the world fires the
+ * globs), its timer running through its charges, but not in a step a charge starts: that spit waits for the next. Each
+ * node it has lost shortens both its rests by NODE_HASTE; with the last it is in a frenzy (see stepLunge).
  */
 function leviathan(ship, sim, dt) {
-  const ai = ship.ai, phase = phaseOf(ship), t = target(sim);
+  const ai = ship.ai, phase = phaseOf(ship), t = target(sim), lost = nodesLost(ship), haste = 1 - NODE_HASTE * lost;
+  const near = visible(sim, ship) ? ship.flight.position.distanceTo(sim.player.flight.position) : Infinity;
+  ai.frenzied = lost === ship.plan.nodes.length;
   ai.clock += dt;
   ai.spit -= dt;
   readTurn(ai, t, dt);
-  if (ai.mode === 'charge') {
+  if (lunging(ai)) {
+    const act = stepLunge(ship, sim, dt, near);
+    if (lunging(ai)) return act ? { ...HOLD, act } : HOLD;
+    ai.timer = phase.cooldown * haste;
+  } else if (ai.mode === 'charge') {
     ai.timer -= dt;
-    if (ai.timer > 0 && visible(sim, ship)) return strike(ship, sim);
-    ai.timer = phase.cooldown;
+    if (ai.timer > 0 && near < Infinity) return near <= LUNGE.from && poise(ship, sim) ? { ...HOLD, act: 'poise' } : strike(ship, sim);
+    ai.timer = phase.cooldown * haste;
   }
   ai.mode = phase.coil ? 'coil' : 'weave';
   const c = phase.coil ? coil(ship, sim) : circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
   ai.timer -= dt;
-  const near = visible(sim, ship) ? ship.flight.position.distanceTo(sim.player.flight.position) : Infinity;
   if (ai.timer <= 0 && near <= STRIKE_REACH) {
     ai.mode = 'charge';
     ai.timer = STRIKE_TIME;
+    ai.lunges = 0;
     return { ...c, act: 'strike' };
   }
   if (ai.spit > 0 || near > SPIT_REACH) return c;
-  ai.spit = phase.spit;
+  ai.spit = phase.spit * haste;
   return { ...c, act: 'spit' };
+}
+
+/** How many of its nodes a leviathan has lost. */
+export const nodesLost = (ship) => ship.parts.reduce((n, p) => n + (p.role === 'node' && !p.alive ? 1 : 0), 0);
+
+/**
+ * A leviathan begins its lunge (see lunge.js): its line (`ai.line`), held from here on, runs from where it will stop
+ * through where the player will be as it reaches them if they fly on as they are flying. False, and nothing begun, with
+ * a body in the way.
+ */
+function poise(ship, sim) {
+  const ai = ship.ai, t = target(sim), from = stopsAt(ship.flight, _b);
+  let there = LUNGE.tell; // when it reaches them: its tell, then its flight to where they are by then
+  for (let k = 0; k < 4; k++) there = LUNGE.tell + curveAhead(t.position, t.velocity, ai.turn, there, _aim).distanceTo(from) / LUNGE.speed;
+  const way = _aim.sub(from), far = way.length();
+  if (far < 1e-6) forwardOf(ship.flight.quaternion, way);
+  else way.divideScalar(far);
+  const run = clearRun(from, way, ship.radius, sim.bodies);
+  if (run < far) return false;
+  ai.line.copy(way);
+  ai.run = run;
+  ai.mode = 'poise';
+  ai.timer = LUNGE.tell;
+  ai.lunges++;
+  return true;
+}
+
+/**
+ * A lunging leviathan a step on: its tell runs out into the strike (`'lunge'`), and the strike ends at its time, at a
+ * body, past the player or as it bites (the world runs its clock out); in a frenzy, the first of the two ends in
+ * another tell (`'poise'`). Returns what it does this step, or null.
+ */
+function stepLunge(ship, sim, dt, near) {
+  const ai = ship.ai, f = ship.flight;
+  ai.timer -= dt;
+  if (ai.mode === 'poise') {
+    if (ai.timer > 0) return null;
+    ai.mode = 'lunge';
+    ai.timer = Math.min(LUNGE.time, ai.run / LUNGE.speed);
+    return 'lunge';
+  }
+  if (ai.timer > 0 && _b.copy(f.position).sub(target(sim).position).dot(ai.line) < LUNGE.past) return null;
+  leaveLunge(f, ai);
+  if (ai.frenzied && ai.lunges < 2 && near <= LUNGE.again && poise(ship, sim)) return 'poise';
+  ai.mode = 'weave'; // or its coil: see leviathan
+  return null;
 }
 
 /**
@@ -1732,7 +1787,7 @@ function onto(f, dir) {
 /**
  * A charging leviathan turns its flight (see onto) on where it will meet the player (their lead at its boost speed,
  * following their turn, or where they are when it can't catch them), boosting while its nose is within STRIKE_CONE of
- * that. The world ends the charge with a bite when its head reaches them.
+ * that. Near them it lunges (see poise).
  */
 function strike(ship, sim) {
   const f = ship.flight, t = target(sim);
@@ -2899,6 +2954,7 @@ function roleState(role, rng) {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
       seen: null, turn: new Vector3(), // the player's rotation last step; its read of their turn (see readTurn)
+      line: new Vector3(0, 0, -1), run: 0, lunges: 0, gather: 0, frenzied: false, // its lunge (see poise and lunge.js)
     };
   }
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, burst: 0 };

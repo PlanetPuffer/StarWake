@@ -53,7 +53,7 @@ when the way of working changes (edit it in a PR like any other file).
   whole runs in the sim and prints everything your squadron and the other side said, to read as a player would hear it, what the pilots came
   to remember, and what was said again; `--return`, `--switch` and `--fall` (your death ends each run) bring out the lines about the past (see that file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, dreadnought, route, planet, planet-down,
+  screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, dreadnought, leviathan, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
   ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,

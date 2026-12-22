@@ -691,6 +691,8 @@ The designer's calls, approved with the document on 2026-11-24:
     ship turns, so a bite's or the body's shove reads as no turn), not `leadTarget`, and it steers its *flight* onto that point rather than its nose: its
     velocity trails its nose as it turns, and a charge that only pointed its nose passed 25 to 60 off. Now nearly
     every charge in phases 1 and 2 bites a player who only circles. `STRIKE_TIME` is 6.
+  - *(Its spit, its bite, its cloud's cling and the coil's rests are replaced by `2026-12-08-boss-offence-design.md`'s
+    Built: PR 2.)*
   - **The spit** is every 6, 5 and 4 s within 500, first 3 s after it arrives, its timer running through charges:
     five globs at 80, 2.5° apart along the player's path across the lead, living 6 s, hitting within 4 of a ship,
     `MAX_GLOBS` 16. **Each glob hurts 13** (about 10 in the design): at 10 the strafer lost 28 hull a minute, at 12

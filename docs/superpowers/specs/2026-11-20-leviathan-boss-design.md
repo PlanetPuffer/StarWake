@@ -50,7 +50,7 @@ rotation.
 
 ## The leviathan
 
-- **Head (`leviathan`):** hull 1600, shield 0 (my call: a creature has no shield), radius 9–10, hit as a sphere.
+- **Head (`leviathan`):** hull 1600 (1,480 since `leviathan-offence`), shield 0 (my call: a creature has no shield), radius 9–10, hit as a sphere.
   Top speed 55, agile for its size. Points 3000; a node 250.
 - **Body:** 12 segments (`coil`) behind the head, each laid on the head's path (its trail), tapering from 0.6 to
   0.3 of the head's radius toward the tail (built: the head's jaws and horns make its radius larger than the

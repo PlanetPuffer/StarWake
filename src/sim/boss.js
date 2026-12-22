@@ -6,6 +6,7 @@
 // each step it is pinned to its mount. A leviathan's segments are laid along its trail (the path its head flew),
 // and its nodes ride on them; a ringfort's rings turn about their axes round it, and its turrets ride on them; an
 // ovarch's glands lie under its plates.
+import { drawnUp } from './lunge.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
@@ -35,7 +36,7 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between
  * missile salvos (Infinity: none); it flies a course too, and in a phase that `closes` it bears down on you for its
  * beam, to that near (see ai.js sail). The leviathan's: seconds
- * between charges, the spores its tail sheds as one starts, seconds between its spits, and whether it `coil`s round
+ * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
  * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
@@ -64,7 +65,7 @@ export const BOSS_PHASES = Object.freeze({
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
     Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, spit: 5, coil: false, fire: 1, range: 200 }),
-    Object.freeze({ at: 0.3, cooldown: 6, spores: 3, spit: 4, coil: true, fire: 1, range: 75 }),
+    Object.freeze({ at: 0.3, cooldown: 11, spores: 3, spit: 6, coil: true, fire: 1, range: 75 }),
   ]),
   ringfort: Object.freeze([
     Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),
@@ -302,14 +303,14 @@ export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], 
 /**
  * Pin a mounted ship to its host: seated on its mount at its rest turn, moving with the host. A part that aims (a
  * turret, a dreadnought's battery) turns its guns on their own mount (see pivots.js), its base staying put.
- * A body segment lies on its host's trail, facing up it; a node is seated on its segment, and a turret on its ring
+ * A body segment lies on its host's trail, facing up it, nearer its head as it draws up to lunge (see lunge.js); a node is seated on its segment, and a turret on its ring
  * (each pinned after the part it rides); a ring is turned about its axis by its spin.
  */
 export function pin(part) {
   const m = part.mount, f = part.flight;
   if (m.kind === 'coil') {
     const h = m.host.flight;
-    along(m.host.trail, h.position, m.dist, f.position, _a);
+    along(m.host.trail, h.position, m.dist * drawnUp(m.host.ai), f.position, _a);
     f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _b.copy(f.position).add(_a), m.up.copy(Y).applyQuaternion(h.quaternion)));
     f.velocity.copy(h.velocity);
     return;

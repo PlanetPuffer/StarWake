@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
-import { ACID_LOB } from '../sim/ai.js';
 import { MAX_FIELD } from '../sim/world.js';
 
 const MAX_BEAMS = 4;
@@ -42,7 +41,7 @@ const FLASH_ON = 0.15;
 const FLASH_REST = 0.35;
 const FLASH_STAGGER = 0.29;     // s between neighbouring slots' flashes, so a field does not flash in step
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
-const GLOB = ACID.clone().multiplyScalar(1.2); // a leviathan's glob (and an ovarch's lob), wobbling as it flies
+const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's lob), wobbling as it flies
 const POD = new THREE.Color(0.9, 0.35, 1.0).multiplyScalar(1.6); // your spore pod: a mauve sac, pulsing as it flies…
 const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its cloud breaks open in
 const BLADE_SPIN = 18; // rad/s a returning blade spins about its throw's axis…
@@ -139,7 +138,7 @@ export function createOrdnanceView(scene, effects, max) {
   const mines = instanced(mineGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), scene, max, 'mine');
   mines.setColorAt(0, MINE_LOOKS.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
   const eggs = instanced(new THREE.SphereGeometry(1.6, 10, 8).scale(1, 1, 1.3), new THREE.MeshBasicMaterial({ color: EGG, toneMapped: false }), scene, max, 'egg');
-  const globs = instanced(new THREE.IcosahedronGeometry(1.8, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
+  const globs = instanced(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
   const pods = instanced(new THREE.IcosahedronGeometry(1.3, 1).scale(1, 1, 1.4), new THREE.MeshBasicMaterial({ color: POD, toneMapped: false }), scene, max, 'pod');
   const blades = instanced(bladeGeometry(), new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.3, metalness: 0.8, emissive: BLADE_EDGE, emissiveIntensity: 0.6 }), scene, max, 'blade');
   const spin = new THREE.Quaternion();
@@ -296,9 +295,9 @@ export function createOrdnanceView(scene, effects, max) {
           blades.setMatrixAt(nb++, m);
           return;
         }
-        if (o.kind === 'glob') { // a leviathan's glob, or an ovarch's lob (a glob with a blast), bigger
-          const wobble = 0.18 * Math.sin(time * 11 + o.index), size = o.blast > 0 ? ACID_LOB.size : 1;
-          m.compose(o.pos, q.setFromUnitVectors(Z, d.copy(o.vel).normalize()), s.set(1 - wobble, 1 - wobble, 1 + 2 * wobble).multiplyScalar(size));
+        if (o.kind === 'glob') { // an acid glob, wobbling
+          const wobble = 0.18 * Math.sin(time * 11 + o.index);
+          m.compose(o.pos, q.setFromUnitVectors(Z, d.copy(o.vel).normalize()), s.set(1 - wobble, 1 - wobble, 1 + 2 * wobble));
           globs.setMatrixAt(ng++, m);
           return;
         }

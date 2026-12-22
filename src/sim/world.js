@@ -61,7 +61,8 @@ import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
-import { LOB_PUFF, createCloud } from './cloud.js';
+import { LUNGE, flyLunge } from './lunge.js';
+import { CLING, GLOB_PUFF, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
@@ -141,7 +142,7 @@ export const EVENT_TYPES = [
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
-  'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
+  'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
@@ -363,13 +364,9 @@ const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose,
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
 /**
  * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
- * bursts it, to a leviathan's glob brings it down (an ovarch's lob: see shootReach).
+ * bursts it, to an acid glob bursts it where it is (see splashAcid).
  */
-const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 2.5 });
-/** An ovarch's lob is a glob with a blast: it bursts into acid (see splashAcid), ACID_LOB.size times a glob's size. */
-const isLob = (o) => o.kind === 'glob' && o.blast > 0;
-const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
-const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
+const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 5 });
 const SNIPE_BEAM = 1.5;        // a lance's beam (a sniper's, an Aegis's) hits a ship within its radius plus this of the line
 const RAIL_SHOVE = 40;         // a rail shot shoves the player it hurts this fast along its line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
@@ -478,21 +475,22 @@ export const BARB_SPEED = 120; // …this fast…
 const BARB_LIFE = 5;           // …for this long…
 export const BARB_DAMAGE = 8;  // …each hurting for this (times the damage scale)
 const BARB_RADIUS = 0.9;       // …and this big (a bolt is 0.6)
-export const JAWS_GAP = 4.5;   // a charging leviathan's head bites a player this close (past both radii)…
-const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
-const JAWS_SHOVE = 45;         // …shoving them this fast
+export const JAWS_GAP = 4.5;   // a lunging leviathan's head bites a player this close (past both radii; see lunge.js)
 /**
- * A leviathan spits a fan of GLOB_FAN globs GLOB_SPREAD apart, centred on the player's lead point and spread along
- * their path, from just ahead of its jaws; each flies straight at GLOB_SPEED for GLOB_LIFE and hurts a ship it
- * reaches (inside its radius plus GLOB_RADIUS) for GLOB_DAMAGE (times the damage scale). At most MAX_GLOBS fly: a spit
- * past that fires fewer.
+ * A leviathan spits GLOB_FAN acid globs, each at its own place GLOB_GAP along the player's path from the last, the
+ * middle of them where the player will be (see spit). Each flies straight there at GLOB_SPEED, slower when that is
+ * under GLOB_AIR seconds off (time to see it and turn off), for GLOB_LIFE at most, and bursts there, on what it meets first or where it is
+ * shot: GLOB_DAMAGE (times the damage scale) within GLOB_BLAST, as any blast, and a puff of acid (see splashAcid). At
+ * most MAX_GLOBS fly: a spit past that fires fewer.
  */
-export const GLOB_FAN = 5;
-export const GLOB_SPREAD = 2.5 * DEG;
-export const GLOB_SPEED = 80;
-const GLOB_LIFE = 6;
-export const GLOB_DAMAGE = 13;
-const GLOB_RADIUS = 4;
+export const GLOB_FAN = 4;
+export const GLOB_GAP = 24;
+export const GLOB_SPEED = 130;
+export const GLOB_AIR = 1;
+export const GLOB_LIFE = 5;
+export const GLOB_DAMAGE = 26;
+export const GLOB_BLAST = 10;
+const GLOB_RADIUS = 8;
 export const MAX_GLOBS = 16;
 /** A player inside its acid cloud takes this a second (times the damage scale), as acid: no hit, no shove. */
 export const CLOUD_DPS = 12;
@@ -1616,6 +1614,7 @@ export function createSim({
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running
   player.shade = 0;             // seconds left of a Nightjar's Shade window, open since its cloak ended (see shadeMul)
+  player.acid = 0; // seconds a boss's acid clings on for (see stepCloud)
   player.perkUses = { secondWind: false, spare: false, ...sector?.carry?.perkUses }; // the once-a-sector perks used (Second wind, Spare parts)
   player.stormed = false;       // the player was in a sandstorm at this step's start
   player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
@@ -4609,10 +4608,11 @@ export function createSim({
 
   /**
    * The boss is down, its parts with it (see destroy): so are the eggs an ovarch has in flight, unhatched, a
-   * leviathan's globs and its acid cloud, and its parts' blades; its hull breaks up. (The director clears the sector.)
+   * leviathan's globs and its acid, on you as well, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     sim.cloud.clear();
+    player.acid = 0;
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
       const own = (o.kind === 'egg' || o.kind === 'glob') ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
@@ -6906,14 +6906,15 @@ export function createSim({
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + S.width);
     if (t === null) return;
     ai.burned = true;
+    player.acid = CLING.time;
     hurt(player, S.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null, null, ship.id);
   }
 
   /**
-   * A leviathan spits (see GLOB_FAN): the fan's middle glob flies for the player's lead point at GLOB_SPEED, along the
-   * turn it reads them flying (see leadCurve; or where they are, with none), and the rest turn from it in steps of
-   * GLOB_SPREAD along the player's path across that line (or across it level, when they fly along it or sit still), so
-   * the fan spans where they may be when it arrives.
+   * A leviathan spits (see GLOB_FAN): the middle of its globs' places is the player's lead point at GLOB_SPEED, along
+   * the turn it reads them flying (see leadCurve; or where they are, with none), or where they will be in GLOB_AIR when
+   * that is sooner. The places lie along the player's path across its line to there (or across it level, when they fly
+   * along it or sit still), so they span where the player may be when the globs arrive.
    */
   function spit(ship) {
     let live = 0;
@@ -6924,15 +6925,18 @@ export function createSim({
     const from = forwardOf(f.quaternion, new Vector3()).multiplyScalar(ship.radius + GLOB_RADIUS + 1).add(f.position);
     const aim = new Vector3();
     if (!leadCurve(from, p.position, p.velocity, ship.ai.turn, GLOB_SPEED, aim)) aim.copy(p.position);
-    aim.sub(from).normalize();
-    const across = p.velocity.clone().addScaledVector(aim, -p.velocity.dot(aim)); // their path, square to the line
-    if (across.lengthSq() < 1e-6) across.crossVectors(aim, UP);
+    let life = Math.min(GLOB_LIFE, aim.distanceTo(from) / GLOB_SPEED);
+    if (life < GLOB_AIR) curveAhead(p.position, p.velocity, ship.ai.turn, life = GLOB_AIR, aim);
+    const dir = aim.sub(from).clone().normalize();
+    aim.clampLength(0, GLOB_SPEED * life).add(from); // one who outflies them is led no farther than they reach
+    const across = p.velocity.clone().addScaledVector(dir, -p.velocity.dot(dir)); // their path, square to the line
+    if (across.lengthSq() < 1e-6) across.crossVectors(dir, UP);
     if (across.lengthSq() < 1e-6) across.set(1, 0, 0);
-    const turn = new Vector3().crossVectors(aim, across).normalize(); // turning about this swings the fan along `across`
-    emit({ type: 'spit', id: ship.id, pos: from.clone(), dir: aim.clone(), at: p.position.clone(), vel: p.velocity.clone() });
+    across.setLength(GLOB_GAP);
+    emit({ type: 'spit', id: ship.id, pos: from.clone(), dir, at: p.position.clone(), vel: p.velocity.clone() });
     for (let k = 0; k < count; k++) {
-      const vel = aim.clone().applyAxisAngle(turn, (k - (GLOB_FAN - 1) / 2) * GLOB_SPREAD).multiplyScalar(GLOB_SPEED);
-      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life: GLOB_LIFE, fuse: GLOB_RADIUS, damage: GLOB_DAMAGE * sim.difficulty.damage, owner: 'enemy', source: ship.id });
+      const vel = aim.clone().addScaledVector(across, k - (GLOB_FAN - 1) / 2).sub(from).divideScalar(life);
+      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life, fuse: ACID_LOB.fuse, blast: GLOB_BLAST, puff: GLOB_PUFF, damage: GLOB_DAMAGE * sim.difficulty.damage, owner: 'enemy', source: ship.id });
     }
   }
 
@@ -6959,19 +6963,23 @@ export function createSim({
   }
 
   /**
-   * An ovarch's lob bursts at `at`: its splash (a blast: see burst), then its acid cloud, seven puffs of LOB_PUFF,
-   * one on the point and one LOB_PUFF out along each of the six ways of the lob's own frame (its flight, a
-   * way square to it, and the third), so they overlap with no gap.
+   * An acid glob bursts at `at`: its splash (a blast: see burst), then its cloud: a leviathan's glob's one puff
+   * (`puff`), an ovarch's lob's seven of LOB_PUFF, one on the point and one LOB_PUFF out along each of the six ways of
+   * the lob's own frame (its flight, a way square to it, and the third), so they overlap with no gap.
    */
   function splashAcid(o, at) {
-    const center = at.clone(), f = o.vel.clone();
+    const center = at.clone(), f = o.vel.clone(), { puff } = o; // the burst spends it
+    burst(o, center, 'acid');
+    if (puff > 0) {
+      sim.cloud.lay(center, puff);
+      return;
+    }
     if (f.lengthSq() < 1e-12) f.set(0, 0, -1);
     f.normalize();
     const r = new Vector3().crossVectors(f, UP);
     if (r.lengthSq() < 1e-6) r.crossVectors(f, new Vector3(1, 0, 0));
     r.normalize();
     const u = new Vector3().crossVectors(r, f);
-    burst(o, center, 'acid');
     sim.cloud.lay(center, LOB_PUFF);
     for (const way of [f, r, u]) for (const sign of [1, -1]) sim.cloud.lay(way.clone().multiplyScalar(sign * LOB_PUFF).add(center), LOB_PUFF);
   }
@@ -7063,6 +7071,8 @@ export function createSim({
       const spores = phaseOf(ship).spores;
       if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
+    poise: (ship) => emit({ type: 'lungeTell', id: ship.id, pos: ship.flight.position.clone() }),
+    lunge: (ship) => emit({ type: 'leviathanLunge', id: ship.id, pos: ship.flight.position.clone() }),
     brood: (ship) => {
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < fieldMax) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
@@ -7111,7 +7121,7 @@ export function createSim({
    * The creatures' own rules, each step: leeches and riders latch onto their prey (see latchOn), a leech drains it and a
    * rider takes it (see ride), and either is shaken or stunned off, a rider only off you (see shakes); spores
    * pop on their prey or wither; running needlefins nip their prey; dormant mimics wake for any ship they would hunt,
-   * and lunging ones bite their prey; raking veilwings rake their prey; a charging leviathan's head bites. What a
+   * and lunging ones bite their prey; raking veilwings rake their prey; a lunging leviathan's head bites. What a
    * hunting creature does to its prey it does through `hurt` (a leech's drain through `drain`), whoever the prey is,
    * with itself as the source, and a kill it makes is no one's (it pays nothing).
    */
@@ -7169,25 +7179,31 @@ export function createSim({
         const away = _w.copy(prey.flight.position).sub(e.flight.position).normalize();
         prey.flight.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
         hurt(prey, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
-      } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(e, player, JAWS_GAP)) {
-        e.ai.mode = phaseOf(e).coil ? 'coil' : 'weave';
-        e.ai.timer = phaseOf(e).cooldown;
+      } else if (e.role === 'leviathan' && e.ai.mode === 'lunge' && e.ai.timer > 0 && touching(e, player, JAWS_GAP)) {
+        e.ai.timer = 0; // it ends there (see ai.js stepLunge)
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
-        p.velocity.addScaledVector(away, JAWS_SHOVE); // before the hurt (see the mimic's bite)
+        p.velocity.addScaledVector(away, LUNGE.shove); // before the hurt (see the mimic's bite)
         emit({ type: 'leviathanBite', id: e.id, pos: e.flight.position.clone() });
-        hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
+        hurt(player, LUNGE.damage * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
       }
     }
   }
 
   /**
    * The acid cloud ages, a leviathan's head lays its wake (see cloud.js), and a player inside any puff is drained
-   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them.
+   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them. Out of it (or of an ovarch's stream)
+   * the acid clings to them (`player.acid`, seconds left; see CLING), draining on, which holds their shield's refill;
+   * a shed's fresh skin takes it off.
    */
   function stepCloud(dt) {
     sim.cloud.step(dt);
     if (sim.boss?.role === 'leviathan' && !arriving(sim.boss)) sim.cloud.trace(sim.boss.flight.position); // no wake from a jump
-    if (player.alive && sim.cloud.touches(player.flight.position, player.radius)) drain(player, CLOUD_DPS * sim.difficulty.damage * dt);
+    const inside = player.alive && sim.cloud.touches(player.flight.position, player.radius);
+    if (inside) player.acid = CLING.time;
+    if (!player.alive || drainProof(player.ability)) player.acid = 0;
+    if (player.acid <= 0) return;
+    if (!inside) player.acid = Math.max(0, player.acid - dt);
+    drain(player, CLOUD_DPS * (inside ? 1 : CLING.share) * sim.difficulty.damage * dt);
   }
 
   /**
@@ -8414,7 +8430,7 @@ export function createSim({
       if (b.owner === 'player') {
         for (const o of _hostile) {
           if (!o.active) continue;
-          const t = segmentSphereHit(b.prev, b.pos, o.pos, shootReach(o) + b.radius);
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, SHOOT_REACH[o.kind] + b.radius);
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
         for (const p of _flung) {
@@ -8480,7 +8496,7 @@ export function createSim({
       }
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
-        else if (isLob(shot)) splashAcid(shot, shot.pos);
+        else if (shot.kind === 'glob') splashAcid(shot, shot.pos);
         else {
           emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone() });
           sim.ordnance.kill(shot);
@@ -9519,19 +9535,13 @@ export function createSim({
 
   /**
    * Blast damage (of `kind`, fired by ship `source`, for `side`: see foesOf) to `owner`'s foes, falling off linearly from full at the centre to
-   * half at the edge. The player's blasts bring down the leviathan's globs in them too, and burst the ovarch's lobs.
+   * half at the edge. The player's blasts burst the acid globs in them too.
    */
   function blast(center, radius, damage, owner, kind = null, source = -1, side = null) {
     blastShips(foesOf(owner, side), center, radius, damage, credit(owner), kind, source);
     if (owner !== 'player') return;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'glob' || o.pos.distanceTo(center) >= radius + GLOB_RADIUS * lobScale(o)) return;
-      if (isLob(o)) {
-        splashAcid(o, o.pos);
-        return;
-      }
-      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
-      sim.ordnance.kill(o);
+      if (o.kind === 'glob' && o.pos.distanceTo(center) < radius + GLOB_RADIUS) splashAcid(o, o.pos);
     });
   }
 
@@ -9612,20 +9622,20 @@ export function createSim({
   }
 
   /**
-   * Ordnance that goes off wherever it stops, at `at`: a flak or mortar shell bursts, an ovarch's lob splashes (see splashAcid).
+   * Ordnance that goes off wherever it stops, at `at`: a flak or mortar shell bursts, an acid glob splashes (see splashAcid).
    * Returns whether `o` is such ordnance; the rest a caller stops itself.
    */
   function goesOff(o, at) {
     if (o.kind === 'flak' || o.kind === 'shell') burst(o, at, o.kind);
     else if (o.kind === 'pod') sporeBurst(o, at);
-    else if (isLob(o)) splashAcid(o, at);
+    else if (o.kind === 'glob') splashAcid(o, at);
     else return false;
     return true;
   }
 
   const expireOrdnance = (o) => {
     if (o.kind === 'egg') hatchEgg(o);
-    else goesOff(o, o.pos); // a shell that met nothing bursts at the end of its range, and a lob where it was led
+    else goesOff(o, o.pos); // a shell that met nothing bursts at the end of its range, and an acid glob where it was led
   };
 
   /**
@@ -9763,8 +9773,8 @@ export function createSim({
    * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.
-   * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does, and an
-   * ovarch's lob bursts there (see splashAcid); no flare takes either. A siege mortar's shell passes every ship and
+   * An acid glob, flying straight, bursts on the first foe it passes within its fuse (see splashAcid); no flare takes
+   * one. A siege mortar's shell passes every ship and
    * bursts where its life ends, at the point it was lobbed for (see lobShell). A shell of either kind or a lob goes
    * off wherever it stops, on a foe, a dome or the scenery (see goesOff).
    */
@@ -9941,7 +9951,7 @@ export function createSim({
     crew.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
-      fly(e.flight, enemyControls[i], flightOf(e), dt);
+      if (!(e.role === 'leviathan' && flyLunge(e.flight, e.ai, dt))) fly(e.flight, enemyControls[i], flightOf(e), dt);
       pull(e, dt);
       keepInside(e, dt);
     });
