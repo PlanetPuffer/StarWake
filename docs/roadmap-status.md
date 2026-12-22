@@ -186,11 +186,11 @@ The owner's approved queue, in order (2026-12-07; updated at the handovers of 20
 start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
 
-### Handover, 2026-12-21 (night)
+### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (morning)
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 80% (37% at 22:50). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+reaches 80% (59% at 10:25 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -199,14 +199,23 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 server is refused cleanly), #274 (engine flames), #276 (messages in flight), #277 (the 60 frames a second limit), #278 (the
 squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capital windows and bays, living capitals PR 1), #283 (fewer of them, a calmer red),
 #279 (the wing, squadron duel PR 1: no band loosened, and accepted as built by the owner on 2026-12-22, the settings beyond
-§8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), and the specs #245, #249
+§8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), #275 (bosses harden and seal, the carrier's course; it carried #269, closed), #284
+(the rivals on the air, radio PR 3), #285 and #288 (the squad's extra lines, radio PR 7: 273 the owner read and approved, then
+the plainer batch they asked for, "less jokey … so the texts never feel repetitive"), #287 (city look PR 1), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it, which is closed when it lands; main with the wing (#279) is merged in |
+| `raid-sections` | Capital raid PR 1: parts, sections, steps, fewer and bigger guns | in `world.js` |
+| `rival-flights-2` (#286, draft) | Rival flights PR 2: flights of two to five | finished but for one limit: a flight of five over a squadron wave steps at 0.90 to 1.06 of the prism's fight, limit 0.8, not to be raised. Waits on `step-cost`, then merges main, reruns `tests/flightperf.test.js` and the full suite |
+| `step-cost` | Squadron fights cheaper to step, behaviour identical | in `world.js`; #286 waits on it |
+| `city-life` | City look PR 2: air traffic and lights | render only |
+
+**Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
+what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
+ships keep few lit windows and a calm red; two of every three radio lines heard are plain, a joke now and then.
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -225,10 +234,10 @@ to #254, #256, #259, #261, #263.
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PRs 1 to 3; the radio's PR 7 (the extra lines, the next radio build), then PRs 4 to 6; the rest of the boss
+8. Hangar command PRs 1 to 3; the radio's PRs 4 to 6 (PRs 1, 2, 3 and 7 are built); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
-   (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look; new primaries; Bloom work;
+   (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look's PR 2 (PR 1 is built, #287); new primaries; Bloom work;
    side ships.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -243,6 +252,8 @@ change to a squadron sector measures them again.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
   so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
 - *Flames (#274)*: should they differ more between the player's own six ships (yes).
+- *To judge by playing*: the guardian's lines, which the owner wanted half as often: with many more lines to draw from their odds went
+  from 0.5 to 0.3 (#288), which leaves them about as common as before; the works, the spaceport and the brown sandstone in the new cities (#287).
 - Should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under the smallest required
   target); are fewer wings on escorts and intercepts fine (27%, was 43%); is the mauve convoy paint too colourful.
 
@@ -363,7 +374,9 @@ focus (the owner may reorder them):
   behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
-  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**; PR 2, memory, built (branch `radio-memory`); PR 3, rivals on the air, built (branch `radio-rivals`). **The owner, 2026-12-22**: the extra lines (PR 7, **built in PR #285**, for the owner to read before merging) are the next radio build, and a guardian's "on the one shooting at you" is said half as often (in `radio-rivals`). PR 7 approved but for three lines; plain lines (PR 8, branch `plain-lines`) built, for the owner to read; open: the guardian's call is now at 0.3 (see the design's "Built: plain lines").
+  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices (#278), PR 2, memory (#281), PR 3, rivals on the air
+  (#284), and PR 7, more lines (#285), with a plainer batch after it (#288), are **built**. The owner, 2026-12-22: a
+  guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). Left: PRs 4 to 6.
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
