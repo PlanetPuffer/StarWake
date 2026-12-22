@@ -617,6 +617,7 @@ export function shipStats(progress, id = progress.ship) {
   const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster');
   const record = {
     id, seed: progress.shipSeed, side: progress.side,
+    bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
     perks: rankPerks(standingRank(standingOf(progress, progress.side))), // the rank perks of the side flown (none unaligned: see ranks.js)
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),
     boostRefill: 1,

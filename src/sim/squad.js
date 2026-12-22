@@ -19,9 +19,9 @@ export const SQUAD = Object.freeze({
   back: 0.5,      // downing one of theirs gives this back
 });
 
-/** The leader of `pilots` (`{ tier, rival }`): one with a score to settle, else the best; the first of equals. */
+/** The leader of `pilots` (campaign.js castOf's): one sworn to you, else your nemesis, else one with a score to settle, else the best; the first of equals. */
 export const leaderOf = (pilots) => pilots.reduce((best, p) => (rankOf(p) > rankOf(best) ? p : best));
-const rankOf = (p) => (p.rival ? TIERS.length : 0) + TIERS.indexOf(p.tier);
+const rankOf = (p) => TIERS.length * ((p.rival ? 1 : 0) + (p.nemesis ? 2 : 0) + (p.owes === 'you' ? 4 : 0)) + TIERS.indexOf(p.tier);
 
 /** The `i`th of a formation's place off the leader, `[right, up, back]`: a vee, a wing each side in turn. */
 export const offsetOf = (i) => {
