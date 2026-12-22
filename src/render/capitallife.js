@@ -542,7 +542,7 @@ void main() {
   float on = 1.0;
   if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
   else if ( aKind < 1.5 ) on = 0.8;
-  else if ( aKind < 2.5 ) on = 0.18 + 0.9 * pow( fract( uTime * 0.9 + aPhase ), 6.0 ); // running inward
+  else if ( aKind < 2.5 ) on = 0.18 + 0.9 * pow( max( fract( uTime * 0.9 + aPhase ), 0.0 ), 6.0 ); // running inward
   else {
     float since = mod( uTime + aPhase * ${DOUBLE_FLASH.toFixed(2)}, ${DOUBLE_FLASH.toFixed(2)} );
     on = ( step( since, 0.07 ) + step( abs( since - 0.22 ), 0.035 ) ) * step( 0.01, uLamp ); // none aboard a crippled one
