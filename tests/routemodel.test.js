@@ -151,3 +151,12 @@ test('nothing in the warp shop can be bought until the cards have faded in, nor 
   state.choose(0);
   assert.equal(state.open(), false);
 });
+
+test("a squadron duel's card says so, how many of each side, and that it ends when a squadron breaks", () => {
+  const duel = card(0, { boss: null, mix: { kind: 'squadron', role: 'attack', wing: 4, duel: { theirs: 5 } } });
+  assert.deepEqual(cardLines(duel, 5).filter((l) => l.kind !== 'environment'), [
+    { kind: 'squadron', text: 'HEGEMONY SPACE · SQUADRON DUEL' },
+    { kind: 'wing', text: '4 OF YOURS AGAINST 5 OF THEIRS' },
+    { kind: 'finale', text: 'ENDS WHEN A SQUADRON BREAKS' },
+  ]);
+});

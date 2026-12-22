@@ -487,3 +487,21 @@ test('a flight says its arrival once, by its leader with its count; pulling out 
   assert.deepEqual(news(b), ['SABLE PULLS OUT']);
   assert.equal(card(b), 'THEY BREAK OFF');
 });
+
+test('a squadron duel says itself at its opening and its end, and little between', () => {
+  const sim = simOf({ duel: { over: null }, mix: { kind: 'squadron', role: 'attack', wing: 4, duel: { theirs: 5 } }, waveTotal: 1 });
+  const at = (ev) => messageFor(ev, sim);
+  assert.equal(arrivalMessage(sim).centre.head, 'SQUADRON DUEL');
+  assert.equal(arrivalMessage(sim).centre.under, 'Break them before they break you');
+  assert.equal(at({ type: 'waveStart', index: 0, total: 1 }), null);
+  assert.equal(at({ type: 'flightBreaks' }), null, "the duel's end says it");
+  assert.equal(at({ type: 'duelOver', result: 'won' }).centre.head, 'THEY BREAK OFF');
+  assert.equal(at({ type: 'duelOver', result: 'lost' }).centre.head, 'WE BREAK OFF');
+  assert.equal(at({ type: 'duelOver', result: 'lost' }).centre.under, 'The way out is open');
+  assert.equal(at({ type: 'duelOver', result: 'drawn' }).centre, undefined);
+  assert.equal(at({ type: 'duelOver', result: 'drawn' }).news.text, 'DRAWN · BOTH SQUADRONS BREAK OFF');
+  assert.equal(at({ type: 'formUp', seconds: 20 }).news.text, 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT');
+  assert.equal(at({ type: 'gateOpen', hole: true, breakOff: true }).news.text, 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST');
+  assert.match(at({ type: 'pilotDown', callsign: 'KITE', name: 'A B', how: 'gotOut' }).news.text, /KITE DOWN · A B · GOT OUT/);
+  assert.match(at({ type: 'wingDown', callsign: 'WREN', name: 'C D', how: 'gotOut' }).news.text, /WREN DOWN · C D · GOT OUT/);
+});

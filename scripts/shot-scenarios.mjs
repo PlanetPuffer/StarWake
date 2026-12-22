@@ -1356,6 +1356,49 @@ export const SCENARIOS = {
       ];
     },
   },
+  duel: {
+    describe: 'a squadron duel: its card on the route, the arrival card, forming up, their squadron arriving with the two nerve bars and the way out, the fight, one of theirs pulling out, THEY BREAK OFF, then another lost (WE BREAK OFF)',
+    steps: ({ side }) => {
+      const theirs = side === 'compact' ? 'hegemony' : 'compact';
+      const jump = { call: JUMP(8, JSON.stringify({ territory: fillTerritory('rival1', side, theirs), mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 4 } }, planet: false, twist: null, boss: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) };
+      const toDuel = [
+        { call: FLY_UNTIL(`sim.phase === 'wave' && sim.enemies.length > 0`) }, { call: `(starwake.sim.skipWave(), 'ok')` },
+        { call: FLY_UNTIL(`sim.phase === 'formup'`) }, QUIET(3),
+      ];
+      const arrive = [
+        { call: `(starwake.sim.skipWave(), 'ok')` },
+        { call: FLY_UNTIL(`sim.phase === 'duel' && sim.enemies.some((e) => e.role === 'rival' && !(e.arrival > 0))`) },
+      ];
+      const hurt = (pick) => ({ call: `(() => { const e = ${pick}; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.2; e.dmg.regenTimer = 1e9; return 'ok'; })()` });
+      const ON_ROUTE = `(() => {
+        for (let n = 8; n < 40; n++) {
+          starwake.jumpToSector(n);
+          starwake.warpToRoute();
+          for (const b of document.querySelectorAll('.route-dest')) {
+            b.focus();
+            if (document.querySelector('.route-detail').textContent.includes('SQUADRON DUEL')) return 'a duel card from sector ' + n;
+          }
+        }
+        return 'FAIL: no duel card';
+      })()`;
+      return [
+        ...launchRun(side, 8), ...invincible,
+        jump, QUIET(0.6), { wait: 300 }, { shot: 'arrival-card' },
+        ...toDuel, { wait: 300 }, { shot: 'form-up' },
+        ...arrive, { wait: 500 }, { shot: 'their-squadron' },
+        QUIET(6), { wait: 300 }, { shot: 'joined' },
+        hurt(`starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival').at(-1)`), hurt('starwake.sim.wing.find((w) => w.alive && w.mate)'),
+        QUIET(1), { wait: 300 }, { shot: 'pulling-out' },
+        QUIET(5), { wait: 300 }, { shot: 'down-one' },
+        { call: `(starwake.sim.duel.theirs.broken = true, starwake.advance(0.5), 'ok')` }, { wait: 300 }, { shot: 'they-break' },
+        { call: FLY_UNTIL(`sim.phase === 'gate'`) }, { wait: 400 }, { shot: 'won' },
+        jump, ...toDuel, ...arrive, QUIET(4),
+        { call: `(starwake.sim.duel.ours.nerve = 0, starwake.advance(0.5), 'ok')` }, { wait: 300 }, { shot: 'we-break' },
+        { call: FLY_UNTIL(`sim.phase === 'gate'`) }, QUIET(3), { wait: 300 }, { shot: 'lost' },
+        { call: ON_ROUTE }, { settle: 4 }, { wait: 1500 }, { shot: 'route-card' },
+      ];
+    },
+  },
   'run-over': {
     describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
     steps: ({ side }) => [

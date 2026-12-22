@@ -194,14 +194,17 @@ export function squadronFor(campaign, side, perks) {
     .map((id) => roster.find((p) => p.id === id))
     .filter((p) => p && p.out === 0)
     .slice(0, perks.squadSlots)
-    .map((p) => {
-      const tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p);
-      return {
-        id: p.id, side, background: backgroundOf(p.seed, side), kills: p.record.kills, wing: p.record.you.wing, last: p.last ?? null, deeds: deedsToSay(p, roster), given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
-        ship: mateShip(p), look: createRng(p.seed).fork('look').int(0, 0xffffffff), kit: mateKit(p.seed, tier, u.kit, perks.rank), armour: u.armour,
-        temper: mateTemper(createRng(p.seed).fork('temper')),
-      };
-    });
+    .map((p) => mateOf(p, side, perks, roster));
+}
+
+/** Pilot `p` of `side`'s `roster` as a mate flies with your rank's `perks` (see squadronFor). */
+export function mateOf(p, side, perks, roster) {
+  const tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p);
+  return {
+    id: p.id, side, background: backgroundOf(p.seed, side), kills: p.record.kills, wing: p.record.you.wing, last: p.last ?? null, deeds: deedsToSay(p, roster), given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
+    ship: mateShip(p), look: createRng(p.seed).fork('look').int(0, 0xffffffff), kit: mateKit(p.seed, tier, u.kit, perks.rank), armour: u.armour,
+    temper: mateTemper(createRng(p.seed).fork('temper')),
+  };
 }
 
 /**

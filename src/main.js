@@ -671,7 +671,7 @@ function enterRoute() {
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
-  routeScreen.show(routeCards(run, sim.ship.perks), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
+  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
 }
 
 /**

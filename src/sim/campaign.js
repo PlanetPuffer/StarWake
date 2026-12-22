@@ -50,10 +50,12 @@ export const LINE_END = 100;
 export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
   capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
+  duelWon: 6, duelLost: -6, duelLeft: -3,
   rivalDowned: 6,
 });
 /** The rivals of `met` (a run's, see pilots.js settlePilots) you shot down: the `rivalDowned` a run banks. */
-const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you').length;
+// (A rival downed in a squadron duel moves no line: the duel is counted once, see tallySector.)
+const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you' && !m.downed.duel).length;
 
 /** A run is worth its whole push from this many sectors entered; a shorter one its share of it (see runWeight). */
 export const FULL_RUN = 4;
@@ -219,10 +221,15 @@ export function nextCampaign(campaign, history) {
 export function castFor(campaign, side) {
   const i = campaign.sides.indexOf(side);
   if (i < 0) return [];
-  return campaign.rosters[campaign.sides[1 - i]].filter((p) => p.out === 0).map((p) => ({
+  return campaign.rosters[campaign.sides[1 - i]].filter((p) => p.out === 0).map(castOf);
+}
+
+/** Roster pilot `p` as they fly against you (see castFor). */
+export function castOf(p) {
+  return {
     id: p.id, seed: p.seed, side: p.side, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit,
     tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: hasHistory(p),
-  }));
+  };
 }
 
 /** How hard a pilot of each tier pushes the line for their side, in PILOT_PUSH… */
@@ -266,6 +273,10 @@ export function tallySector(tally, territory, cleared, outcome = null) {
   if (outcome?.kind === 'battle') { // a fleet battle over, won (cleared) or lost (never cleared), whatever its space
     const move = outcome.won ? 'fleetWon' : 'fleetLost';
     return { ...tally, [move]: (tally[move] ?? 0) + 1 };
+  }
+  if (outcome?.kind === 'duel') { // a squadron duel, by how it ended, whatever its space; a draw moves nothing
+    const move = { won: 'duelWon', lost: 'duelLost', left: 'duelLeft' }[outcome.result];
+    return move ? { ...tally, [move]: (tally[move] ?? 0) + 1 } : tally;
   }
   if (cleared && outcome) {
     const move = objectiveMove(outcome.kind, outcome.won);

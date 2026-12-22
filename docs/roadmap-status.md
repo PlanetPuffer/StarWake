@@ -186,11 +186,11 @@ The owner's approved queue, in order (2026-12-07; updated at the handovers of 20
 start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
 
-### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (midday)
+### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (afternoon)
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 80% (63% at 12:26 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+reaches 80% (68% at 15:43 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -202,18 +202,19 @@ squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capita
 §8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), #275 (bosses harden and seal, the carrier's course; it carried #269, closed), #284
 (the rivals on the air, radio PR 3), #285 and #288 (the squad's extra lines, radio PR 7: 273 the owner read and approved, then
 the plainer batch they asked for, "less jokey … so the texts never feel repetitive"), #287 and #292 (the city look: districts, then traffic
-and lamps), #290 and #293 (the capital raid's PRs 1 and 2: sections and steps, then marks and the scramble), #291 (perf tests
-warmed before they time), #286 (rival flights PR 2), and the specs #245, #249
+and lamps), #290, #293 and #296 (the capital raid's PRs 1 to 3: sections and
+steps, marks and the scramble, the two finishers), #291 (perf tests
+warmed before they time), #286 (rival flights PR 2), #295 (honest targeting), #297 (fleet war build 1, read the
+fight), #298 (the dreadnought's course), #299 (the squadron duel), #300 (perf tests steady under load), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `squadron-duel` | The squadron duel (squadron against squadron, PR 3) | in `world.js`; report win rates against its spec §4.1; new radio lines go to the owner to read |
-| `raid-finishers` | Capital raid PR 3, the ring run and the forge | in `world.js` |
-| `honest-targeting` | The auto-target picks only what you can hit | before fleet war build 1 |
-| `read-the-fight` | Fleet war build 1: the `NEXT` mark, goal line, broadside figure, news and cards | built in PR #297; the half-hull card becomes `RESERVES OUT` in build 3 |
+| `war-fleet` | Fleet war build 2, the fleet: 60 a side in groups with jobs, your guns at half on a battle's capital parts | in `world.js`, `battle.js`, `ai.js`; reports three scripted pilots' win rates, tuned only in build 4 |
+| `leviathan-offence` | Boss offence PR 2 (boss presence step 4): the leviathan's attacks and clinging acid | in `boss.js`, `ai.js` |
+| `raid-look` | Capital raid PR 5, the look: shut, open and dead sections told apart; the ring run's glare | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -229,12 +230,12 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
-4. The capital raid's PR 3, the finishers (built, in review); then its PR 4 (the fleet battle's). PR 5 (the look) is
-   built on `raid-look`, in review.
-5. *(Rival flights PR 2 is built, #286.)* The duel (building); then rival flights PR 3.
+4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built on `raid-look`, in review; then PR 4 (the fleet battle's
+   finishers, after fleet war build 2, which is in the same files).
+5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+7. Fleet war builds 1 to 4 (1 is built, #297; 2 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command PRs 1 to 3; the radio's PRs 4 to 6 (PRs 1, 2, 3 and 7 are built); the rest of the boss
    presence order.
@@ -266,6 +267,14 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *Raids (#293)*: felling the Bastion's fore and aft works first removes every hangar, so its last group never launches
   (leave it, as the reward for a smart plan). A scripted pilot that never dodges takes less than before: 350 against 410 on a
   Meridian and 384 against 515 on a Bastion with a starting ship (three seeds, sector 8).
+- *The finishers (#296)*: is the forge too easy (a scripted pilot takes 5 to 22 s and hardly a scratch; the coordinating
+  session thinks so); is the ring run too bright to follow close to (`raid-look` is on it). Broken rings stay broken on a miss.
+- *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
+  and 809 before): right? Its path is still near a circle.
+- *The squadron duel (#299)*: scripted wins 75 / 45 / 25% (strong, average, weak; targets 70 / 50 to 55 / 30), but a strong
+  pilot wins 94% of rookie duels and 55% of veteran ones; are rivals at 2.2 times the hull and shield spongy; the nine
+  break-off lines, shown to the owner on 2026-12-22 and merged unless they cut any.
+- *Honest targeting (#295)*: is the dashed bracket bold enough over a glowing part.
 - Should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under the smallest required
   target); are fewer wings on escorts and intercepts fine (27%, was 43%); is the mauve convoy paint too colourful.
 

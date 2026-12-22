@@ -345,6 +345,12 @@ export function think(w, sim, rng, dt) {
     return;
   }
   const m = w.mind;
+  if (w.leaving) { // pulling out of a squadron duel (see duelfight.js): away, holding fire, until they jump
+    breaking(w, dt);
+    m.doing = 'break';
+    m.foe = null;
+    return;
+  }
   if (w.pilot && breaking(w, dt)) {
     if (m.doing !== 'escort' || m.spot === null) pickSpot(w, rng);
     m.doing = 'escort';
@@ -449,6 +455,14 @@ function rivalPoint(w, sim, out) {
   if (w.mind.doing === 'hold') return out.copy(w.flight.position).sub(t).setLength(HOLD_RANGE).applyAxisAngle(UP, HOLD_AHEAD).add(t);
   if (w.mind.doing !== 'break') return out.copy(t);
   out.copy(w.flight.position).sub(t);
+  if (out.lengthSq() < 1e-6) forwardOf(w.flight.quaternion, out);
+  return out.normalize().multiplyScalar(BREAK_OFF).add(w.flight.position);
+}
+
+/** Where a mate pulling out flies: straight away from who last hit them, else from you. */
+function fleePoint(w, sim, out) {
+  const from = sim.enemies.find((e) => e.alive && e.id === w.attacker) ?? sim.player;
+  out.copy(w.flight.position).sub(from.flight.position);
   if (out.lengthSq() < 1e-6) forwardOf(w.flight.quaternion, out);
   return out.normalize().multiplyScalar(BREAK_OFF).add(w.flight.position);
 }
@@ -611,13 +625,13 @@ export function wingControls(w, sim, dt) {
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
     const rival = w.role === 'rival';
-    const at = rival ? rivalPoint(w, sim, _spot) : spotPoint(w, sim, _spot);
+    const at = rival ? rivalPoint(w, sim, _spot) : w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot);
     const to = _a.copy(at).sub(f.position), d = to.length();
     if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
-    const want = rival ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
-    const e = rival ? null : crossing(w, sim, reach); // a rival fires only on what they fight
+    const want = rival || w.leaving ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const e = rival || w.leaving ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,
       fire: e !== null, aim: e ? _fwd.clone() : null,
