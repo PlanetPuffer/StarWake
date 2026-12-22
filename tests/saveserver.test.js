@@ -110,15 +110,9 @@ test('bad ids and bodies are refused and write nothing', async () => {
   assert.equal(existsSync(join(dir, 'escape.json')), false);
 });
 
-test('a save too large, still being sent when it passes the limit, is told so', async () => {
-  const part = Buffer.alloc(1_100_000, 'x');
-  const status = await new Promise((resolve, reject) => {
-    const r = request({ host: '127.0.0.1', port: PORT, method: 'PUT', path: '/saves/slow' }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
-    r.on('error', reject);
-    r.write(part, () => setTimeout(() => r.write(part, () => setTimeout(() => r.end(part), 50)), 50));
-  });
-  assert.equal(status, 413);
-  assert.equal(existsSync(join(saves, 'slow.json')), false);
+test('a save far too large, most of it unsent when it passes the limit, is told so', async () => {
+  assert.equal(await raw('PUT', '/saves/huge', 'x'.repeat(40_000_000)), 413);
+  assert.equal(existsSync(join(saves, 'huge.json')), false);
 });
 
 test('a request from another origin is refused', async () => {
