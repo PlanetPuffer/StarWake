@@ -57,7 +57,7 @@ test("a braced boss's hull glows in its seams, and a skin blanches; a hull not b
     const mesh = buildShipMesh(planBuilt(createRng(3), role), pickPalette(createRng(3), faction, role));
     const shaders = painted(mesh).map(compiled), brace = shaders[0].uniforms.uBrace;
     assert.deepEqual(brace.value.toArray(), [0, 0, 0], 'as built');
-    assert.match(shaders[0].fragmentShader, flesh ? /mix\( diffuseColor/ : /uBrace \* \( 1.0 - smoothstep/);
+    assert.match(shaders[0].fragmentShader, flesh ? /mix\( diffuseColor/ : /uBrace \* \( BRACE_FLUSH/);
     mesh.userData.setBrace(0.5);
     const half = brace.value.r;
     assert.ok(half > 0 && brace.value.r > brace.value.b, 'hot metal');

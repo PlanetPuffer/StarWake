@@ -39,7 +39,7 @@ import { createDomes } from './domes.js';
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const SEAL_FLASH = 0.6; // s a boss's seams flare for as its hull seals…
 const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
-const SEAL_REACH = 1.6; // and its ring runs out to this many of its radii
+const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share of its radius
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
@@ -506,10 +506,10 @@ export function createActors(sim, root) {
         if (entry) damage.shed(entry);
         break;
       }
-      case 'bossSeal': { // and its hull seals: its seams flash, and a ring runs out over it
+      case 'bossSeal': { // and its hull seals: its seams flare and a white flash runs over it
         const entry = ships.get(ev.id);
         if (entry) entry.sealFlash = SEAL_FLASH;
-        ordnance.ripple(ev.pos, ev.radius * SEAL_REACH);
+        effects.arrivalFlash(ev.pos, ev.radius * SEAL_REACH);
         break;
       }
       case 'bossUnseal': { // a guard lost while it was sealed tears into it now

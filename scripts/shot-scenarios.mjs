@@ -413,6 +413,46 @@ const SETTLE_CAPITAL = 30000;
 const capitalShots = (design) => [[300, 1], [450, 1], [600, 1], [300, -1], [300, 1, true]]
   .flatMap(([off, flank, stern = false]) => [{ call: CAPITAL_AT(design, off, flank, stern) }, { shot: `${stern ? 'stern' : flank > 0 ? 'starboard' : 'port'}-${off}` }]);
 
+/**
+ * `seconds` of a duel with the sector's boss, held still, you a few of its radii off its flank and looking at it, its
+ * guards gone and its shield down, `dps` of your bolts striking it all the while; with `to`, its hull put there first.
+ */
+const DUEL = (seconds, dps, to = null) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false;
+  if (${to} !== null) boss.dmg.hull = ${to} * boss.dmg.hullMax;
+  for (let k = 0; k < ${seconds} * 60; k++) {
+    boss.stun = 1;
+    boss.dmg.shield = 0;
+    boss.flight.velocity.set(0, 0, 0);
+    for (const p of boss.parts) { p.stun = 1; if (['hangar', 'vent', 'gland', 'node', 'pylon', 'clamp'].includes(p.role)) p.alive = false; }
+    const at = boss.flight.position, eye = new V(0.75, 0.35, -0.8).normalize().multiplyScalar(boss.radius * 3.2).applyQuaternion(boss.flight.quaternion).add(at);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    if (k % 6 === 0) {
+      const from = new V(k % 12 ? 3 : -3, -1, -8).applyQuaternion(f.quaternion).add(eye), mark = new V((k % 5) - 2, (k % 7) - 3, 0).multiplyScalar(boss.radius * 0.06).add(at);
+      sim.projectiles.spawn({ pos: from, vel: mark.sub(from).normalize().multiplyScalar(900), damage: ${dps} / 10, owner: 'player', life: 1, radius: 0.6 });
+    }
+    sw.advance(1 / 60);
+  }
+  const s = boss.dmg.staying, tag = document.querySelector('.boss-tag');
+  return boss.role + ', hull ' + (100 * boss.dmg.hull / boss.dmg.hullMax).toFixed(0) + '%, heat ' + s.heat.toFixed(0) + ', seal ' + s.seal.toFixed(1) + ', tag "' + (tag.hidden ? '' : tag.textContent) + '"';
+})()`;
+
+/** A boss as built, hardened under heavy fire, sealing at its phase mark (as it flares, and a second on), then let go. */
+const BRACED = (n, boss) => [
+  { call: JUMP(n, JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === '${boss}'`) },
+  { call: BOSS_IN },
+  { call: DUEL(1, 10) }, { shot: `${boss}-soft` },
+  { call: DUEL(2.5, 1200, 1) }, { shot: `${boss}-hardened` },
+  { call: DUEL(0.35, 1200, 0.602) }, { shot: `${boss}-sealing` },
+  { call: DUEL(1.5, 1200) }, { shot: `${boss}-sealed` },
+  { call: DUEL(12, 0) }, { shot: `${boss}-cooled` },
+];
+
 /** The Bastion's lit and shaded flanks at attack range and further out, in the open and in a nebula, and close to at low quality. */
 const BASTION_HULL = [['ringed', 'high'], ['nebula', 'high'], ['ringed', 'low']].flatMap(([environment, quality]) => [
   { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
@@ -527,6 +567,10 @@ export const SCENARIOS = {
       { call: BOSS_IN },
       { shot: 'boss' },
     ],
+  },
+  braced: {
+    describe: 'a carrier and an ovarch (sector 8 up): as built, hardened under heavy fire, sealing at a phase mark, sealed, and cooled',
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],
   },
   meridian: {
     describe: "an enemy Meridian with its parts, seen from attack range (300, 450 and 600 off its starboard flank, 300 off its port and its stern)",

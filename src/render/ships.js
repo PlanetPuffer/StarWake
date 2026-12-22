@@ -65,8 +65,8 @@ export function beaconPulse(time) {
 /**
  * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
  * the view, so the silhouette shows against space. And a boss's bracing (see setBrace): `uBrace`, black on every hull
- * not braced, lit in the seams between the panels (the dark lines of the hull's map); a skin, which has none, blanches
- * toward it. One function for every rimmed hull, so they share one program; each material carries its own rim
+ * not braced, lit in the seams between the panels (the dark lines of the hull's map, read sharper than the hull is so
+ * they hold up at a fight's range) and faintly over them; a skin, which has none, blanches with it instead. One function for every rimmed hull, so they share one program; each material carries its own rim
  * (`userData.rim`), and a ship's all share its bracing (`userData.brace`).
  */
 function rimPatch(shader) {
@@ -77,12 +77,15 @@ function rimPatch(shader) {
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	totalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
 	#ifdef USE_MAP
-		totalEmissiveRadiance += uBrace * ( 1.0 - smoothstep( 0.04, 0.4, sampledDiffuseColor.g ) );
+		if ( uBrace.g > 0.0 ) totalEmissiveRadiance += uBrace * ( BRACE_FLUSH + 1.0 - smoothstep( 0.1, 0.6, texture2D( map, vMapUv, - 2.0 ).g ) );
 	#else
 		float blanch = saturate( uBrace.g );
-		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.75, 0.72, 0.66 ), blanch );
-		totalEmissiveRadiance = mix( totalEmissiveRadiance, uBrace * 0.18, blanch );
-	#endif`);
+		diffuseColor.rgb = mix( diffuseColor.rgb, BLANCHED, blanch );
+		totalEmissiveRadiance = mix( totalEmissiveRadiance, BLANCHED * min( uBrace.g, 2.5 ) * 0.2, blanch );
+	#endif`)
+    .replace('void main() {', `#define BRACE_FLUSH 0.06
+#define BLANCHED vec3( 0.75, 0.72, 0.66 )
+void main() {`);
 }
 
 /** A painted part's material in `finish` and `color`; with a `rim` colour (an enemy's), it wears that rim. */
