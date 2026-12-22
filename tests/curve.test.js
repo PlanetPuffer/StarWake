@@ -1071,7 +1071,7 @@ test("the model takes the Bloom's last three: Regrow its share of your hull off 
   const w = sectorWaves(12);
   assert.ok(w.quarryPerSlot > 0 && w.quarryPerSlot < w.perSlot, "the quarry roles' share of the field's fire");
   assert.ok(groupCost({ role: 'dart', count: 2 }).quarry > 0 && groupCost({ role: 'sniper', count: 1 }).quarry === 0);
-  const raid = raidWaves(12, 'compact');
+  const raid = raidWaves('compact');
   assert.ok(raid.quarryPerSlot > 0 && raid.quarryPerSlot <= raid.perSlot && raid.ordnancePerSlot >= 0, "a raid's fighters too, so an ability is never NaN on them");
 });
 

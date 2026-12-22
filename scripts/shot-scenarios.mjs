@@ -237,6 +237,48 @@ const RAID_STEPS = [
   ]),
 ]);
 
+/**
+ * Advance `seconds` holding your ship `back` off `aim` (an expression of `sim` and `cap` for a world point) toward
+ * `from` (one for the direction, off `aim`), looking at it; the raid's fighters are left flying.
+ */
+const HELD = (aim, from, back, seconds) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals[0];
+  for (let t = 0; t < ${seconds}; t += 1 / 30) {
+    const at = ${aim}, eye = ${from}.normalize().multiplyScalar(${back}).add(at);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 30);
+  }
+  document.getElementById('screen')?.style.setProperty('display', 'none');
+  return sim.enemies.filter((e) => !e.mount).length + ' fighters out';
+})()`;
+
+/** The fore bay's middle, the way out of its mouth, and a point on the part `role` first marks. */
+const FORE_BAY = `cap.parts.find((p) => p.role === 'bay').flight.position.clone()`;
+const OUT_OF_BAY = `new V(...cap.plan.bays[cap.parts.find((p) => p.role === 'bay').mount.bay].open).applyQuaternion(cap.flight.quaternion).add(new V(0.3, 0.45, 0.25).applyQuaternion(cap.flight.quaternion))`;
+const NODE_AT = `cap.parts.find((p) => p.role === 'firenode' && p.alive).flight.position.clone()`;
+const OVER_NODE = `cap.parts.find((p) => p.role === 'firenode' && p.alive).mount.normal.clone().applyQuaternion(cap.flight.quaternion).add(new V(0.12, 0, -0.2).applyQuaternion(cap.flight.quaternion))`;
+
+/** A raid's first alarm: one light hit of yours on the first part it asks you to break. */
+const FIRST_HIT = `(() => {
+  const sim = starwake.sim, cap = sim.capitals[0];
+  const p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));
+  const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+  sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  return 'hit ' + p.role;
+})()`;
+
+/** The scramble: its bay flaring, its fighters leaving with their trails, and then the fire-control node close up. */
+const SCRAMBLE_SHOTS = [
+  { call: FIRST_HIT },
+  ...[['1-flare', 1], ['2-launch', 2.3], ['3-out', 2.2]].flatMap(([name, seconds]) => [{ call: HELD(FORE_BAY, OUT_OF_BAY, 230, seconds) }, { shot: name }]),
+  { call: BREAK_FORE(['emitter', 'terracegun']) },
+  ...[['4-node-close', 55], ['5-node-near', 130], ['6-node-far', 420]].flatMap(([name, back]) => [{ call: HELD(NODE_AT, OVER_NODE, back, 3) }, { shot: name }]),
+];
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -421,6 +463,44 @@ const LOOK = (eye, at) => `(() => {
   sw.view.redraw();
   document.getElementById('hud').style.visibility = 'hidden';
   return 'looking from ' + [e.x, e.y, e.z].map(Math.round) + ' at ' + [c.x, c.y, c.z].map(Math.round);
+})()`;
+
+/**
+ * A city craft of `variant` (0 a car, 1 a hauler, 2 a shuttle) seen from close by: where its shader has it half a
+ * second on (the steps LOOK takes), its traffic read off the scene.
+ */
+const CRAFT_CLOSE = (variant) => `(() => {
+  const mesh = starwake.gfx.scene.getObjectByName('city traffic');
+  if (!mesh) return 'no traffic';
+  const { aFrom, aTo, aMove } = mesh.geometry.attributes;
+  const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  let best = null;
+  // A shuttle waits on its pad a while between ways, so the view is run on until one of the kind is out.
+  for (let tries = 0; tries < 60 && !best; tries++) {
+    if (tries) starwake.view.frame(1, 1, starwake.sim.player.flight.quaternion);
+    const t = mesh.material.userData.uniforms.uTime.value + 0.5;
+    for (let i = 0; i < mesh.count; i++) {
+      if (aMove.getZ(i) !== ${variant}) continue;
+      const a = [aFrom.getX(i), aFrom.getY(i), aFrom.getZ(i)], b = [aTo.getX(i), aTo.getY(i), aTo.getZ(i)], d = b.map((v, k) => v - a[k]);
+      let p, span = Math.hypot(...d);
+      if (${variant} === 2) {
+        const u = Math.min(1, Math.max(0, ((t * aMove.getY(i) + aMove.getX(i)) % 1 - 0.15) / 0.85));
+        if (u < 0.1 || u > 0.9) continue;
+        const rise = smooth(0, 0.45, u), out = Math.max(0, (u - 0.3) / 0.7) ** 1.5;
+        p = [a[0] + d[0] * out, a[1] + d[1] * rise, a[2] + d[2] * out];
+      } else {
+        const s = (aMove.getX(i) + t * aMove.getY(i)) % span;
+        if (s < 30 || s > span - 30) continue;
+        p = a.map((v, k) => v + (d[k] * s) / span);
+      }
+      const score = Math.hypot(p[0], p[2]);
+      if (!best || score < best.score) best = { p, score, yaw: Math.atan2(d[2], d[0]) };
+    }
+  }
+  if (!best) return 'FAIL: no craft of ${variant} out';
+  const [x, y, z] = best.p, c = Math.cos(best.yaw), s = Math.sin(best.yaw), k = ${variant} === 2 ? 2.2 : 1;
+  const eye = { x: x + (c * 13 - s * 11) * k, y: y + 6 * k, z: z + (s * 13 + c * 11) * k }, at = { x, y, z };
+  return ${LOOK('eye', 'at')};
 })()`;
 
 const ROW_FOV = 18;
@@ -1234,6 +1314,10 @@ export const SCENARIOS = {
     describe: "a capital raid's fore section at each step (shield or batteries, fire control, bay, fallen), 150 and 450 off, the HUD on (--side compact: the Bastion, hegemony: the Meridian)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...RAID_STEPS],
   },
+  'raid-scramble': {
+    describe: "a capital raid's first alarm seen from off its bay (flare, launch, fighters out), then its fire-control node 55, 130 and 420 off (--side compact: the Bastion, hegemony: the Meridian)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...SCRAMBLE_SHOTS],
+  },
   'capital-rest': {
     describe: "your own capital (--side compact: the Meridian, hegemony: the Bastion) at rest, no enemy near: 600, 220 and 55 off its lit flank and 450 off its shaded one",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side), ...STATE_SHOTS('rest', MINE, 'sim.killAllEnemies();')],
@@ -1537,6 +1621,33 @@ export const SCENARIOS = {
           return 'ok';
         })()` },
         { call: LOOK('window.__rail.eye', 'window.__rail.at') }, { shot: 'rail' },
+      ];
+    },
+  },
+  citylife: {
+    describe: "a city's life (--seed is the city's, as citylook's): from high up, down a downtown avenue, over the works and the spaceport, by a traffic lane close up, and six frames half a second apart",
+    steps: ({ side, seed }) => {
+      const plan = planCity(seed), at = (kind) => plan.centres.find((c) => c.kind === kind);
+      const ground = (x, z, up) => `{ x: ${x}, y: starwake.sim.terrain.heightAt(${x}, ${z}) + ${up}, z: ${z} }`;
+      const view = (shot, eye, aim) => [{ call: LOOK(eye, aim) }, { shot }];
+      const D = plan.downtown, road = Math.round(D.x / 480) * 480, port = at('spaceport'), works = at('industrial');
+      const street = [ground(road + 9, D.z + 330, 52), ground(road - 4, D.z - 100, 34)];
+      return [
+        ...launchRun(side, 9), ...invincible,
+        { call: `starwake.jumpToSector(9, { sectorSeed: ${seed} }) || 'FAIL: jumpToSector refused'` },
+        { key: 'KeyL' },
+        { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === 'city'`, max: 12 },
+        { call: `starwake.sim.seed === ${seed} ? 'ok' : 'FAIL: the surface is seed ' + starwake.sim.seed` },
+        { settle: 8 },
+        ...view('high', ground(D.x + 620, D.z + 800, 520), ground(D.x, D.z, 0)),
+        ...view('downtown', ground(D.x + 200, D.z + 270, 130), ground(D.x, D.z, 60)),
+        ...view('street', ...street),
+        ...view('works', ground(works.x + 170, works.z + 220, 95), ground(works.x, works.z, 40)),
+        ...view('spaceport', ground(port.x + 180, port.z + 230, 110), ground(port.x, port.z, 20)),
+        { call: CRAFT_CLOSE(0) }, { shot: 'car' },
+        { call: CRAFT_CLOSE(1) }, { shot: 'hauler' },
+        { call: CRAFT_CLOSE(2) }, { shot: 'shuttle' },
+        ...[1, 2, 3, 4, 5, 6].flatMap((n) => view(`move-${n}`, ground(road + 75, D.z + 190, 70), ground(road, D.z + 100, 32))), // over a thoroughfare
       ];
     },
   },

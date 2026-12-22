@@ -159,8 +159,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| PR 1 structure: neighbourhoods, new shapes, rooftop detail, palettes, the elevated rail | PR open, awaiting the owner |
-| PR 2 life: traffic, street lights, searchlights, blinking lights, steam | next (after PR 1) |
+| PR 1 structure: neighbourhoods, new shapes, rooftop detail, palettes, the elevated rail | merged #287 |
+| PR 2 life: traffic, street lights, searchlights, blinking lights, steam | built in PR #292, awaiting the owner |
 
 ### New primaries (`2026-12-07-new-primaries-design.md`)
 
@@ -186,11 +186,11 @@ The owner's approved queue, in order (2026-12-07; updated at the handovers of 20
 start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
 
-### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (morning)
+### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (midday)
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 80% (59% at 10:25 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+reaches 80% (63% at 12:26 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -201,15 +201,19 @@ squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capita
 #279 (the wing, squadron duel PR 1: no band loosened, and accepted as built by the owner on 2026-12-22, the settings beyond
 §8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), #275 (bosses harden and seal, the carrier's course; it carried #269, closed), #284
 (the rivals on the air, radio PR 3), #285 and #288 (the squad's extra lines, radio PR 7: 273 the owner read and approved, then
-the plainer batch they asked for, "less jokey … so the texts never feel repetitive"), #287 (city look PR 1), and the specs #245, #249
+the plainer batch they asked for, "less jokey … so the texts never feel repetitive"), #287 and #292 (the city look: districts, then traffic
+and lamps), #290 and #293 (the capital raid's PRs 1 and 2: sections and steps, then marks and the scramble), #291 (perf tests
+warmed before they time), #286 (rival flights PR 2), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `rival-flights-2` (#286) | Rival flights PR 2: flights of two to five | built, ready for review: with #291 in, a flight of five over a squadron wave steps at 0.56 to 0.71 of the prism's fight (limit 0.8) |
-| `city-life` | City look PR 2: air traffic and lights | render only |
+| `squadron-duel` | The squadron duel (squadron against squadron, PR 3) | in `world.js`; report win rates against its spec §4.1; new radio lines go to the owner to read |
+| `dreadnought-course` | Boss presence PR 3, the dreadnought's course | in `boss.js` |
+| `raid-finishers` | Capital raid PR 3, the ring run and the forge | in `world.js` |
+| `honest-targeting` | The auto-target picks only what you can hit | before fleet war build 1 |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -222,12 +226,11 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    or doubles when another appends.
    - What it added: `npm run test:queue`, `scripts/merge-pr.sh`, `scripts/check-pr.mjs`, `npm run shot -- <scenario>
      --sheet` and reports of at most 25 lines (CLAUDE.md, Commands).
-1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
-   PR 1 and 2 replace it, so skip it if they come first).
+1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
-3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
-4. Capital raid PR 1 (the parts and sections) is built (#290); then its PRs 2 and 3.
-5. *(Rival flights PR 2 as amended is built.)* Then the duel.
+3. Boss presence PR 3, the dreadnought's course (building).
+4. The capital raid's PR 3, the finishers (building); then its PR 4 (the fleet battle's) and PR 5 (the look).
+5. *(Rival flights PR 2 is built, #286.)* The duel (building); then rival flights PR 3.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
@@ -235,7 +238,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 8. Hangar command PRs 1 to 3; the radio's PRs 4 to 6 (PRs 1, 2, 3 and 7 are built); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
-   (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look's PR 2 (PR 1 is built, #287); new primaries; Bloom work;
+   (living capitals PR 2 waits on it); honest targeting (building, before fleet war build 1); new primaries; Bloom work;
    side ships.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -255,7 +258,11 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
 - *Flames (#274)*: should they differ more between the player's own six ships (yes).
 - *To judge by playing*: the guardian's lines, which the owner wanted half as often: with many more lines to draw from their odds went
-  from 0.5 to 0.3 (#288), which leaves them about as common as before; the works, the spaceport and the brown sandstone in the new cities (#287).
+  from 0.5 to 0.3 (#288), which leaves them about as common as before; the works, the spaceport and the brown sandstone in the new cities (#287), and whether daytime
+  traffic is busy enough (#292; the coordinating session's heat runs put the city's life within noise, about 4% either way).
+- *Raids (#293)*: felling the Bastion's fore and aft works first removes every hangar, so its last group never launches
+  (leave it, as the reward for a smart plan). A scripted pilot that never dodges takes less than before: 350 against 410 on a
+  Meridian and 384 against 515 on a Bastion with a starting ship (three seeds, sector 8).
 - Should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under the smallest required
   target); are fewer wings on escorts and intercepts fine (27%, was 43%); is the mauve convoy paint too colourful.
 
@@ -394,8 +401,8 @@ focus (the owner may reorder them):
   2026-12-21: the raid is tedious, too many small objectives and guns, no ships fly out to defend, and the Compact's
   ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and
   a finisher for each ship: the ring run (**the owner approved the idea**) and the Bastion's forge. **Approved by the
-  owner on 2026-12-21** with its recommendations. Five PRs; the first should come before the fleet war's build. PR 1
-  (parts, sections, steps) is built and in review (see the spec, "Built: PR 1").
+  owner on 2026-12-21** with its recommendations. Five PRs; the first should come before the fleet war's build. PRs 1 (parts,
+  sections, steps; #290) and 2 (marks and the scramble; #293) are built.
 - **Fleet battles that feel like war** (`2026-12-21-fleet-war-design.md`; the owner, 2026-12-21: how do I help beat the
   enemy fleet, the battle does not feel epic, we almost always win, spend credits on repairs). Decided by the owner: a
   reserve of 60 a side, ships with goals sent in groups by a capital that decides well, no show dogfights, and win rates of
@@ -413,7 +420,7 @@ focus (the owner may reorder them):
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
    bonus and the flawless; the convoys in dark colours). Ground sites is complete.
-2. **The city look** (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
+2. **The city look** *(both PRs built, #287 and #292)* (`2026-12-07-city-look-design.md`; the owner's direction of 2026-12-07, "the city looks very
    bland and... empty"): PR 1 structure, neighbourhoods (glass downtown, industrial, residential mid-rise, a
    spaceport), new shapes (needle spires, twin towers with skybridges, stepped towers, an elevated rail the city train
    rides), rooftop detail and a palette per city; PR 2 life, render-only (flying traffic, street lights, searchlights,

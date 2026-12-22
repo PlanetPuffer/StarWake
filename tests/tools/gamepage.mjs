@@ -74,6 +74,13 @@ export const SCENES = {
   capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,
+  raid: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); ${BY_CAPITAL('(c) => !c.battle', 260)}
+    { // the first alarm rung, its bay flaring and the first fighters out with their trails
+      const cap = sw.sim.capitals[0], p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));
+      const up = p.mount.normal.clone().applyQuaternion(cap.flight.quaternion);
+      sw.sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+      sw.advance(4);
+    }`,
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
@@ -83,6 +90,9 @@ export const SCENES = {
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
   city: SURFACE('city', 60),
+  cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
+  cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
+  cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's

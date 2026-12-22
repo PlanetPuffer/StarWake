@@ -32,9 +32,9 @@ import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
-import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from '../src/sim/run.js';
+import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, planWaves } from '../src/sim/run.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
-import { BATTERY, BAY, CAPITALS, COOLANT, EMITTER, NODE, TURRET } from '../src/sim/capitalraid.js';
+import { BATTERY, BAY, CAPITALS, COOLANT, EMITTER, NODE, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { bloomIn, raiderSide } from '../src/sim/territory.js';
 import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
@@ -1075,32 +1075,33 @@ export const RETURN_WORK = 1.1;
 export const TURRETS_ON_YOU = 0.25;
 
 /**
- * A capital raid's fighters in sector `s`, as sectorWaves has a sector's waves: its complement over SEEDS seeds (the
- * `capital complement` fork, as the world plans it), each one wave that keeps the field full while it lasts, every
- * fighter flying for `holder` (no other side on the field, so none drawn off you, and no wing: a raid is solo), its
- * soak RETURN_WORK times.
+ * A capital raid's fighters, as sectorWaves has a sector's waves (the scramble, see capitalraid.js SCRAMBLE): one wave an
+ * alarm, the patrol the first, as a group comes only when you open a new section, so what is out is one alarm's and not
+ * the whole defence at once. Every fighter flies for `holder` (no other side on the field, so none drawn off you, and no
+ * wing: a raid is solo), its soak RETURN_WORK times. The same in every sector. The follower comes after the win, so it is
+ * outside the model, as the finisher is.
  */
-export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
+export function raidWaves(holder, { kind = STOCK.kind } = {}) {
   const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder] }, SOLO);
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, quarry = 0, slots = 0;
-  for (let seed = 0; seed < SEEDS; seed++) {
+  for (let k = 0; k < SCRAMBLE.length; k++) {
     let work = 0, room = 0;
-    for (const g of planComplement(createRng(seed).fork('capital complement'), s)) {
+    for (const g of scrambleOf(k, holder)) {
       const c = groupCost(g, kind, { raiders: holder });
       work += c.soak * RETURN_WORK;
       threat += c.threat;
       bolts += c.bolts;
       ordnance += c.ordnance;
       quarry += c.quarry;
-      for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
+      for (const [key, v] of Object.entries(c.byKind)) by[key] = (by[key] ?? 0) + v;
       room += c.slots;
     }
     waves.push({ soak: work, slots: room });
     slots += room;
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
-  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: SEEDS, gunLoss: 0 };
+  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: 1, gunLoss: 0 };
 }
 
 /** The orders a raid's three sections may be taken in. */
@@ -1151,7 +1152,7 @@ export function capitalParts(design, { kind = STOCK.kind, looks = 6 } = {}) {
  */
 export function raidCost(s, player, holder, { fireEvery = CAPITAL_PLANS[CAPITALS[holder]].fireEvery } = {}) {
   const parts = capitalParts(CAPITALS[holder], { kind: player.kind });
-  const c = cost(s, player, { waves: raidWaves(s, holder, { kind: player.kind }), boss: parts.work });
+  const c = cost(s, player, { waves: raidWaves(holder, { kind: player.kind }), boss: parts.work });
   let fire = 0, felt = 0;
   for (const [role, n] of Object.entries(parts.standing)) {
     const dps = TURRETS_ON_YOU * n * at(BOLT, fireEvery[role], 'bolt') * difficulty(s).damage;

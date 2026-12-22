@@ -16,7 +16,7 @@ test('the window patch lands on the real lambert shader, after the radial fog, k
   assert.ok(shader.vertexShader.includes('vFogPosition = mvPosition.xyz;'), 'the radial fog was lost');
   assert.ok(shader.vertexShader.includes('vBuildingPos'), 'no position for the windows');
   assert.ok(shader.fragmentShader.includes('windows(diffuseColor.rgb'), 'the facades have no windows');
-  assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance += windowGlow + vGlow;'), 'the lit windows do not glow');
+  assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance += windowGlow + signGlow();'), 'the lit windows do not glow');
   assert.ok(shader.vertexShader.includes('attribute vec4 facade;'), 'no facade from the vertices');
   const lit = ({ lit: l }) => [l.downtown, l.residential, l.industrial, l.spaceport];
   assert.deepEqual(shader.uniforms.uLit.value.toArray(), lit(LOOKS[3]));

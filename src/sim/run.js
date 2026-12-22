@@ -16,7 +16,7 @@ import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
-import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
+import { CAPITALS, raidCard } from './capitalraid.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -697,16 +697,6 @@ export function planWaves(rng, s, environment = null, {
     waves[Math.floor(total / 2)].push(...raid.map((g) => ({ ...g, side: 'rogue', raid: true })));
   }
   return waves;
-}
-
-/**
- * A capital raid's complement (see capitalraid.js) in sector `s`, from `rng`: its groups (`{ role, count }`, a dart pack
- * of up to DART_PACK), in the order they come out, COMPLEMENT_SHARE of what the sector's waves would weigh (WAVE_WEIGHT),
- * from its raider mix with no creatures: its own side's line squadrons, with no elites.
- */
-export function planComplement(rng, s) {
-  const weight = Array.from({ length: waveCount(s) }, (_, w) => waveSize(s, w)).reduce((a, b) => a + b, 0);
-  return planWave(rng, roleMix(s), Math.round(COMPLEMENT_SHARE * weight));
 }
 
 /**

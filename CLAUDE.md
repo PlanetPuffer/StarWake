@@ -46,7 +46,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, ground-lit, citylook, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, ground-lit, citylook, citylife, messages, radio, rivals, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states, flights) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
@@ -59,8 +59,9 @@ when the way of working changes (edit it in a PR like any other file).
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
   see-through layer, or the bloom.**
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n]
-  [--taken]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a change to a
-  capital's parts, guns or steps (see that file); pass another checkout's `src` to compare.
+  [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
+  change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
+  file); pass another checkout's `src` to compare.
 - `node tests/tools/raidband.mjs ['<fire intervals>'] [--tests <folder>]`: the difficulty model's raid figures against
   their bands in seconds, for tuning a capital's fire intervals (see that file); `tests/curve.test.js` stays the
   authority.

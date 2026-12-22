@@ -50,6 +50,13 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .gate-mark text { fill: var(--gate); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 /* A planet surface's ground targets: an amber diamond with its distance in view, an amber edge arrow out of it. */
 .hud-svg .arrow-target { fill: var(--hull); opacity: 1; }
+/* A capital raid's targets: amber corners with a name and distance, over a dark outline so a lit hull does not take them. */
+.hud-svg .raid-mark { fill: none; stroke: var(--hull); stroke-width: 2.5; filter: drop-shadow(0 0 2px rgba(4, 8, 16, 0.95)) drop-shadow(0 0 2px rgba(4, 8, 16, 0.95)); }
+.hud-svg .raid-label { fill: var(--hull); font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.92); stroke-width: 4px; stroke-linejoin: round; }
+.hud-svg .raid-mark.behind { stroke-dasharray: 5 4; }
+.hud-svg .raid-mark.under { opacity: 0.25; }
+/* A fighter just out of a raided capital's bay. */
+.hud-svg .launch-mark { fill: none; stroke: var(--danger); stroke-width: 1.5; }
 /* A running scan: a ring on every enemy in view, and an arrow to every one out of it; a hidden one's dashed. */
 .hud-svg .scan-mark { fill: none; color: var(--hud); stroke: currentColor; stroke-width: 1.5; opacity: 0.9; } /* in its side mark */
 .hud-svg .scan-mark.hidden { stroke-dasharray: 4 3; }
@@ -172,7 +179,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* The enemy's roster, right edge under the score and over the bay, mirrored: a card for each of its elites and named
    pilots in the sector (five at most, three or two in a short window: see foeCap), in its side's mark. The game's
    message, centred at 24vh, may cross it a moment: it is drawn over the cards (its z-index). Low enough to clear the longest
-   status lines at the left (a capital raid's readout) in a narrow window. */
+   status lines at the left (a capital raid's goal line) in a narrow window. */
 .foes { position: absolute; right: 28px; top: 150px; margin: 0; width: min(230px, 34vw); }
 .foes .roster-card { grid-template-columns: minmax(0, 1fr) minmax(0, 76px); border-left: 0; border-right: 2px solid var(--mark); }
 .foes .roster-name { grid-column: 2; text-align: right; }
@@ -326,6 +333,12 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .status > :not(:empty) { padding: 0 6px; margin-left: -6px; background: rgba(4, 10, 20, 0.74); }
 .status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
+.status-steps { display: flex; gap: 0; font: 600 12px var(--font-mono); letter-spacing: 0.14em; color: var(--hud-dim); }
+.status-steps[hidden] { display: none; }
+.status-step[hidden] { display: none; }
+.status-step + .status-step::before { content: "›"; padding: 0 8px; color: var(--hud-dim); }
+.status-step[data-state="done"] { color: #6fbf8a; }
+.status-step[data-state="now"] { color: var(--hull); }
 .status-twist { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--boost); }
 .status-calls { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--danger); }
 .status-bay { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--hud); }

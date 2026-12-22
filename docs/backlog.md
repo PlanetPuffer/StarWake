@@ -935,7 +935,7 @@ it), and add new deferred findings here in the PR that defers them.
   `TURRETS_ON_YOU` (a quarter of the standing turrets bear on you; a fifth measured from the mounts near the hull), are
   the model's, not measured in play. Measure them from a played raid and retune.
 - The raid's bands sit in a narrow window at sector 8 (the Hegemony's step 7.0% against 8%, the unaligned gunned floor
-  0.905 against 0.9): a change to the Compact's fire, the pilots or the waves may need COMPLEMENT_SHARE or the
+  0.905 against 0.9): a change to the Compact's fire, the pilots or the waves may need the scramble's groups or the
   turret's fire interval retuned, or the raid moved later.
 - The war: a capital raid counts as a rival sector cleared (its `MOVES.capitalRaid` is still 0). Give it a value when
   the campaign's length is next retuned (see the war, PR 1).
@@ -1781,3 +1781,17 @@ it), and add new deferred findings here in the PR that defers them.
   faster.**
 - **The sim is not what heats the computer.** A squadron fight's step is about 0.1 ms, under 1% of one core at 60
   steps a second; look at drawing (`npm run heat`).
+
+## Capital raid PR 2 (the scramble)
+
+- A raid's marks allocate a few arrays and closures a frame (`raidMarks`, `stepsOf`, `markKeepOuts`, `layoutMarks`).
+- The marks' keep-out boxes are estimates of where the HUD's words stand; only the goal line, steps and card are held to
+  the real styles (`tests/capitalraidlayout.test.js`).
+
+## City life (city look PR 2), deferred from review
+
+- `render/citylayout.js`'s `busyness()` repeats `HEART` and `OUTSKIRTS` of `gen/city.js` (1300, 2100), which are not
+  exported: export and use them.
+- Past the light budget the outskirts have road pools with no lamp over them.
+- The high view over a city costs more GPU time than before (see the spec's Built section): if the laptop runs hot,
+  the steam's size and the craft count are the places to cut.

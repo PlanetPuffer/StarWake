@@ -13,6 +13,7 @@ import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
 import { createCapitals } from './capital.js';
 import { createCapitalFight } from './capitalfight.js';
+import { createScramble } from './scramble.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createDecoy } from './decoy.js';
@@ -95,6 +96,7 @@ export function createView(sim, gfx) {
   const { effects, poseOf } = actors;
   const capitals = createCapitals(sim, root, effects);
   const capitalFight = createCapitalFight(sim, root, effects);
+  const scramble = createScramble(sim, root, poseOf);
   const gate = createGate();
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
@@ -115,6 +117,7 @@ export function createView(sim, gfx) {
   function handle(ev) {
     capitals.handle(ev);
     capitalFight.handle(ev);
+    scramble.handle(ev);
     switch (ev.type) {
       case 'gateOpen': gate.show(sim.gate); break;
       case 'pickup': {
@@ -192,6 +195,7 @@ export function createView(sim, gfx) {
         shakeCamera(camera, shake, time);
       }
 
+      scramble.sync(dt, camera);
       hazards?.update(dt, time, camera, gfx.quality);
       world.update(time, camera, gfx.quality, hazards?.dust);
       gate.update(time);
