@@ -34,6 +34,7 @@ import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
+import { createStaying, seal, stepStaying } from './staying.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { bloomIn, raiderSide } from './territory.js';
@@ -104,7 +105,7 @@ import { HURT_SHARE, createRadio } from './radio.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossPhase, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
   toLocal,
 } from './boss.js';
@@ -122,7 +123,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -1112,6 +1113,7 @@ export function createSim({
       const host = sim.spawnEnemy(role, pos, undefined, look, { fenced: true }); // a boss fights only you (see makeShip)
       if (!host) return null;
       host.phase = 1;
+      host.dmg.staying = createStaying(host.dmg.hullMax, ROLE_STATS[role].knee, BOSS_PHASES[role].slice(1).map((p) => p.at), ROLE_STATS[role].free); // its hull hardens and seals
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
@@ -1349,9 +1351,9 @@ export function createSim({
     emitWave(ship, wave) {
       emitWave(ship, wave);
     },
-    /** The boss's phase follows its hull, as after a hit: a new phase is announced and sheds what it sheds. */
+    /** The boss's phase follows its hull where a show or a test has set it: a new phase is announced and sheds what it sheds, with no seal. */
     updateBossPhase() {
-      if (sim.boss) updatePhase(sim.boss);
+      if (sim.boss) updatePhase(sim.boss, true);
     },
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
@@ -4320,23 +4322,46 @@ export function createSim({
     if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
   }
 
-  /** A guard blew: its boss's hull loses GUARD_TEAR of its maximum, past the shield, the armour and any breach (not its floor). */
+  /**
+   * A guard blew: its boss's hull loses that guard's share of GUARD_TEARS of its maximum, past the shield, the armour,
+   * any breach and the hardening (not its floor, nor its next phase mark); a sealed hull's comes off as the seal ends.
+   */
   function tearHull(host, by, at) {
-    const d = host.dmg;
-    loseHull(d, GUARD_TEAR * d.hullMax);
+    const d = host.dmg, tear = (GUARD_TEARS / host.parts.filter((p) => ROLE_STATS[p.role].guard).length) * d.hullMax; // the fallen among them
+    if (d.staying?.seal > 0) d.staying.torn += tear;
+    else loseHull(d, tear);
     emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null });
     if (d.dead) destroy(host, by);
     else updatePhase(host);
   }
 
-  /** The boss's phase follows its hull; each new one is announced, and sheds (unscored) its parts of the role it `shed`s. */
-  function updatePhase(boss) {
+  /**
+   * The boss's phase follows its hull; each new one is announced, sheds (unscored) its parts of the role it `shed`s, and
+   * seals its hull (see staying.js), unless it `shatters`, which is its seal, or it is only `staged` there (a show's).
+   */
+  function updatePhase(boss, staged = false) {
     const phase = bossPhase(boss.role, boss.dmg.hull / boss.dmg.hullMax);
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
+    if (!staged && !phaseOf(boss).shatters) {
+      seal(boss.dmg.staying);
+      emit({ type: 'bossSeal', id: boss.id, role: boss.role, pos: boss.flight.position.clone(), radius: boss.radius });
+    }
     const shed = phaseOf(boss).shed;
     if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, null);
+  }
+
+  /** The boss's hull a step on (see staying.js): as its seal ends, what its guards tore meanwhile comes off, and may bring its next phase. */
+  function stepStay(boss, dt) {
+    const s = boss.dmg.staying;
+    if (!stepStaying(s, dt)) return;
+    const { torn } = s;
+    s.torn = 0;
+    emit({ type: 'bossUnseal', id: boss.id, torn: torn > 0 });
+    if (torn === 0) return;
+    loseHull(boss.dmg, torn); // never its last: a hull just sealed has more than all its guards tear
+    updatePhase(boss);
   }
 
   /**
@@ -4413,7 +4438,8 @@ export function createSim({
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
     const first = ship.dmg.shield > 0 ? typed.shield : ship.dmg.flesh > 0 ? typed.flesh : typed.hull; // the layer the hit lands on first, read by its matchup (the edge is no matchup)
-    const effect = effectOf(first * shelled);
+    const { staying } = ship.dmg, held = staying && ship.dmg.shield <= 0 && (staying.hard || staying.seal > 0); // a boss's hull, hardened or sealed
+    const effect = held ? 'hard' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
@@ -9444,6 +9470,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
+    if (sim.boss) stepStay(sim.boss, dt);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its shards (and its ship, leaving or back) would upset
     if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();

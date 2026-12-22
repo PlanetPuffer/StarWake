@@ -2,20 +2,23 @@
 // own between the shield and the hull, which heals at its `fleshRate` after the same quiet; hull does not recharge. A
 // hull `floor` (a share of the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and
 // never dies of one. A `hitCap` (a share of the hull, 1 by default) is the most one hit takes off it; an infinite hit
-// (a crash) is no hit.
+// (a crash) is no hit. A boss's hull hardens and seals: its `staying` (null for any other ship, see staying.js).
+import { harden, markBelow } from './staying.js';
 
 const NO_MATCHUP = Object.freeze({ shield: 1, flesh: 1, hull: 1 });
 
 export function createDamageable({ hull, shield = 0, flesh = 0, regenDelay = 3, regenRate = 25, fleshRate = 0, floor = 0, hitCap = 1 }) {
-  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, floor, hitCap, dead: false };
+  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, floor, hitCap, staying: null, dead: false };
 }
 
 /**
- * `amount` off `d`'s hull, never past its floor; returns what came off. At none left (only with no floor), `d` is dead.
+ * `amount` off `d`'s hull, never past its floor nor a boss's next phase mark (see staying.js markBelow); returns what
+ * came off. At none left (only with no floor), `d` is dead.
  */
 export function loseHull(d, amount) {
-  const lost = Math.min(Math.max(0, d.hull - d.floor * d.hullMax), amount);
-  d.hull -= lost;
+  const low = Math.max(d.floor, d.staying ? markBelow(d.staying, d.hull) : 0) * d.hullMax;
+  const room = Math.max(0, d.hull - low), lost = Math.min(room, amount);
+  d.hull = lost === room && room > 0 ? low : d.hull - lost; // at the mark exactly
   if (d.hull <= 0) d.dead = true;
   return lost;
 }
@@ -30,7 +33,7 @@ function soakLayer(left, amount, m) {
 /**
  * Deal `amount` of raw damage to `d`: the shield takes it at `mult.shield`, then its flesh at `mult.flesh` (1 unless
  * given), and what is left once both are gone (the raw remainder, not a layer-scaled amount) reaches the hull at
- * `mult.hull` (see matchups.js), up to `d`'s hit cap.
+ * `mult.hull` (see matchups.js), up to `d`'s hit cap, a boss's hardened first (see staying.js).
  */
 export function applyDamage(d, amount, mult = NO_MATCHUP) {
   if (d.dead || amount <= 0) return { shieldDamage: 0, fleshDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
@@ -40,7 +43,7 @@ export function applyDamage(d, amount, mult = NO_MATCHUP) {
   const flesh = soakLayer(d.flesh, shield.rest, mult.flesh ?? 1);
   d.flesh -= flesh.taken;
   const shieldDamage = shield.taken, rest = flesh.rest;
-  const hit = rest * mult.hull;
+  const hit = (d.staying && rest > 0 ? harden(d.staying, rest) : rest) * mult.hull;
   const hullDamage = loseHull(d, hit === Infinity ? hit : Math.min(hit, d.hitCap * d.hullMax));
   d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
   return { shieldDamage, fleshDamage: flesh.taken, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };

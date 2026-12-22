@@ -143,11 +143,11 @@ export const ROLE_STATS = {
   },
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
-    class: 'armoured', big: true, hull: 1200, shield: 150, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1380, shield: 150, fireInterval: Infinity, knee: 0.014,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
   },
   dreadnought: {
-    class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity, knee: 0.014,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
@@ -155,7 +155,7 @@ export const ROLE_STATS = {
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
-    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
     well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
     spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 10, life: 1.2 }),
     jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 }),
@@ -238,7 +238,7 @@ export const ROLE_STATS = {
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
-    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
+    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, knee: 0.0225, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, contact: Object.freeze({ damage: 12, shove: 30, rest: 1 }), flight: FLIGHT_DEFAULTS },
@@ -247,7 +247,7 @@ export const ROLE_STATS = {
   // ring stops there, for it never breaks and passes nothing on, `relay` 0, and it is never a target), turrets riding
   // them, and shield pylons (its guards) that keep its core's shield refilling (`shieldFrom`, at `regenRate`).
   ringfort: {
-    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon', wave: JELLY_WAVE,
+    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, knee: 0.045, regenRate: 10, shieldFrom: 'pylon', wave: JELLY_WAVE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   ring: { class: 'structure', hull: 1, shield: 0, fireInterval: Infinity, relay: 0, untargeted: true, flight: FLIGHT_DEFAULTS },
@@ -255,7 +255,7 @@ export const ROLE_STATS = {
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
-    class: 'creature', big: true, hull: 1500, shield: 0, fireInterval: Infinity, creature: true,
+    class: 'creature', big: true, hull: 1500, shield: 0, fireInterval: Infinity, knee: 0.02, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 20, minSpeed: 0, accel: 10, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.5, alignRate: 0.8 },
   },
   plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -264,7 +264,7 @@ export const ROLE_STATS = {
   // (see wells.js; its phases set the surges' period), an event horizon round it burns (see zones.js), and it holds
   // rocks and wreckage in orbit round it, flinging them at the player (see debris.js; its phases set how often).
   maelstrom: {
-    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.028,
     debris: Object.freeze({
       count: 10, size: Object.freeze([4, 9]), orbit: Object.freeze([1.7, 2.4]), share: true, tilt: (20 * Math.PI) / 180, turn: 0.25, hp: 40,
       every: 6, tell: 0.8, speed: 140, reach: 700, damage: 22, life: 5, refill: 4,
@@ -279,7 +279,7 @@ export const ROLE_STATS = {
   // lance it splits into a fan of beams.
   // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
   prism: {
-    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.0275, free: 0,
     shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 1.4, spread: 0.45, kick: 30 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },

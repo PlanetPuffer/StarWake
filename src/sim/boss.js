@@ -12,7 +12,7 @@ import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, so
 import { work } from './work.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
-export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
+export const GUARD_TEARS = 0.12;   // all of a boss's guards together tear this share of its maximum hull off it, each its even part
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
 /**
  * The swept beams (see beam.js) by the role that carries one: seconds it charges and sweeps a pass, how fast its arc's
