@@ -159,8 +159,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| PR 1 structure: neighbourhoods, new shapes, rooftop detail, palettes, the elevated rail | PR open, awaiting the owner |
-| PR 2 life: traffic, street lights, searchlights, blinking lights, steam | next (after PR 1) |
+| PR 1 structure: neighbourhoods, new shapes, rooftop detail, palettes, the elevated rail | merged #287 |
+| PR 2 life: traffic, street lights, searchlights, blinking lights, steam | PR open, awaiting the owner |
 
 ### New primaries (`2026-12-07-new-primaries-design.md`)
 

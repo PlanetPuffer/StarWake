@@ -895,3 +895,14 @@ On a city surface (debug Tab+L draws it in the next palette):
   that do not sound right.
 - [ ] Two or three runs with a guardian and others picked: whether the talk feels less jokey, and whether the guardian's
   call comes about as often as before.
+
+## The city's life (city-life)
+
+Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns it to the next palette.
+
+- **Traffic**: does it read as traffic, never as an enemy, a shot or a target? Is there enough downtown? Fly into a
+  lane: the craft should part round you and never fill the screen.
+- **A target's beacon and HUD marker** at attack height over a Neon noir downtown and a White and teal one.
+- **Street lamps** by night and at dusk: the posts, and the pools on the road, from street level and from high up.
+- **Searchlights** (Neon noir, Sandstone): quiet enough? **Steam** over the works: smoke, not beads or blobs?
+- **Heat and frame rate** on the MacBook: ten minutes in a Neon noir city, on High.
