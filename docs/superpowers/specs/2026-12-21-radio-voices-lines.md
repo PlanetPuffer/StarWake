@@ -613,6 +613,199 @@ By call, then by who may say it, as above; a fact in brackets must be true. 273 
 - **new** hegemony: Huh. I had that wrong. · The yard is going to shout at me. · Shift's over, then. · Fine. Yours. [a shot did it] · I'd have done it the same way. [a shot did it]
 - **new** [burning, so there may be a pod]: It's getting warm in here. Excuse me. · Where's the lever? There's always a lever.
 
+# Plain lines (PR 8): every one here is new
+
+By call, then by who may say it, as above; a fact in brackets must be true. 362 squad lines and 51 rivals'.
+Plain talk: what a pilot sees, does and needs, with no joke in it. In `lines.js` and `rivals.js` each earlier line with a
+joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice as likely as a wry one like it.
+
+## arrive
+- **new** any: I'm here when you want me. · Radio's working. I'm listening out. · Ready when you are. · Good hunting, lead. · I'll hold back a little and watch. · Checking my guns. All good. · Let's stay within sight of each other. · Call it, lead. I'll follow. · Eyes open. We don't know what's out here. · My hull's in good shape. Ready. [the speaker unhurt] · Just the two of us today. [no other wingman left] · Everyone's formed up. [all your squadron flying] · We've come a long way today. Stay sharp. [sector eight or later] · I'm tired. I'm still with you. [sector eight or later] · Your hull's taken some already. Careful. [your hull under half] · I'm still damaged from before. I'll manage. [the speaker under half hull]
+- **new** guardian: I'll stay close to you.
+- **new** bold: I want to get started.
+- **new** shaky: Give me a second to breathe. · Stay near me, if you can.
+
+## relaunch
+- **new** any: I'm out of the bay. Coming to you. · Clear of the doors. Where do you want me? · Repairs done. Rejoining. · Back on your wing in a moment.
+
+## wave
+- **new** any: More contacts coming. · Another group coming in. · New marks on the scope. · They're not finished. Get ready. · Here they come again. · Stay loose. More on the way. · I see them coming. · Take a breath now. You've got a second. · Watch the edges. Don't get surrounded. · Fresh ones coming. Be careful. · Keep your speed up. · I'll take whatever comes my side. · Same as before. Stay together. · That's a big group. Don't go in alone. [a big wave] · Lots of them. Pick the near ones first. [a big wave] · Only a few this time. [a small wave] · Small group. Let's not give them room. [a small wave] · I can't take much more of this. [the speaker under half hull] · Lead, hang back. You've taken hits. [your hull under half] · I'm in good shape. Let me go first. [the speaker unhurt] · This looks like the last group. [last wave] · Finish these, then look around. [last wave] · Still they come. Keep your head. [sector eight or later] · Only us two. Don't drift off. [no other wingman left] · We've all made it this far. Keep it that way. [all your squadron flying]
+- **new** bold: I'm going in first.
+- **new** shaky: I don't like how many times they come back. · Okay. Heads up. Heads up.
+- **new** guardian: Close in, lead. I want you near me.
+- **new** hunter: I've got one picked out already.
+- **new** grudge: Good. I wasn't done with them.
+- **new** wingmate: Lead the way. I'm right behind.
+- **new** stubborn: We hold here. Let them come.
+- **new** jinker: Keep moving. Don't give them a line.
+
+## kill
+- **new** any: Target's down. · Done with that one. Who needs me? · It's down. I'm looking for another. [more still here] · That one won't be coming back. · Down it goes. · There. It's down. · Just one more that I can see. [one enemy left here] · I only see a couple now. [two or three left] · Still plenty more out there. [eight or more left] · One down. A lot to go. [eight or more left] · That was the last one I can see. [none left here] · Got it. That was right by you. [it was close to you] · It was in close. Not now. [it was close to you] · Got one a long way out from you. [it was a long way off] · That one was well away from you. [it was a long way off] · Got the one up high. [above you] · Got one below you. [below you] · That's the one on the left gone. [on your left] · The one on the right is down. [on your right] · Took the one in front of you. [ahead of you] · One of the small ones. Down. [a dart or strafer] · The gunboat's down. [a gunboat] · Big one's gone. That took work. [a gunboat] · Sniper's down. Fly easier. [a sniper] · That minelayer's done. Watch what it left. [a minelayer] · Stopped the rammer. [a rammer] · Got one of their good ones. [an elite] · It's stopped moving. [a creature] · That creature's dead. [a creature] · Got it. I'm not in great shape. [the speaker under half hull] · Got it. I'm holding up fine. [the speaker unhurt] · Got it. I'm still beside you. [right beside you] · Got one. Watch that hull. [your hull under half] · Another one. I'm getting tired. [sector eight or later] · That's dealt with. · Off the scope. Moving on. · It's finished. Still with you. · Gone. Keeping my eyes open. · I put that one down. · Plenty left. Keep picking them off. [eight or more left] · Caught a quick one. [a dart or strafer] · That was a tough one. Done. [an elite] · Long day. Still hitting them. [sector eight or later]
+- **new** guardian: It won't get near you now. · Cleared it out of your path.
+- **new** hunter: Tracked it all the way down. · Saw it early. Took it.
+- **new** grudge: I wanted that one. · That settles it.
+- **new** wingmate: Got it. Where are you now? · Mine's down. Coming back to you.
+- **new** jinker: Came at it sideways. Worked. · Didn't let it line me up.
+- **new** stubborn: Wouldn't let go of it. It's down. · Slow, but it's done.
+- **new** bold: Got it. Give me another. · Went straight through it.
+- **new** shaky: It's down. Is it down? It's down. · I got one. My hands won't stop shaking. · Okay. That's one. Okay.
+
+## streak
+- **new** any: That's three of mine. · Three down. Still looking. · Three, one after another. · Three of them. Back to it. · Three now. Keeping count. · Three just now. Anyone need help? · Three. I'm getting my eye in. · That's three. I can do more. · Three from me. How are you holding up?
+- **new** guardian: Three fewer to worry you.
+- **new** bold: Three. Don't stop now.
+- **new** shaky: Three. I didn't expect that.
+
+## count
+- **new** any: {n} now. · That's {n} since I started.
+
+## spree
+- **new** any: Three quick ones. Well flown. · I saw all three. Good shooting. · You're clearing them fast. · Nice work, lead. · That helps a lot. Thank you. · Keep that up and we get home.
+- **new** shaky: I feel better watching you do that.
+- **new** bold: Good. Now we're moving.
+
+## save
+- **new** any: I've got it off you. · That one was after you. It's gone. · It won't hit you again. · You're free of that one. Keep flying. · Dealt with your shooter. · I saw it on you. Took it down. · It's down. Check your hull. · Breathe. I got it. · I wasn't letting it have you. · It had a line on you. Not now. · Got it before the next shot. · I've got you. Keep going. · Got it. You can't take many more. [your hull under half] · It's down. Look after that hull. [your hull under half] · It's gone. Stay alive, please. [your hull under a quarter] · Stopped it before it did much. [your hull sound] · It was above you. Sorted. [above you] · Had one under you. It's down. [below you] · Cleared your left. [on your left] · Cleared your right. [on your right] · Took it off your nose. [ahead of you] · It was nearly on top of you. [it was close to you] · Got your shooter. It was far off. [it was a long way off] · That sniper had you. Not any more. [a sniper] · The gunboat on you is down. [a gunboat] · Got it. Not many in sight now. [two or three left]
+- **new** guardian: I said I'd watch you.
+- **new** hunter: Ran it down for you.
+- **new** jinker: Cut across and caught it.
+- **new** bold: Nobody gets a free shot at you.
+- **new** shaky: Got it. Are you hurt? Tell me you're not.
+- **new** grudge: It hit you. That was a mistake.
+- **new** wingmate: Stayed with you. Got it.
+- **new** stubborn: Took me a while. You're free.
+
+## saved
+- **new** any: Thank you. · Thanks. I couldn't get clear. · I owe you, lead. · Good shooting. Thank you. · I was in trouble there. · It had me. Thanks. · That was close. Thank you. · Clear now. Coming back to you. · I can breathe again. · Thank you. I didn't see a way out. · Appreciate that, lead. · Okay. I'm free. Thanks. · You were there for me. · It's off me. Good. · Thanks. One more hit and I was done. [the speaker under half hull] · Thank you. My hull's in a bad way. [the speaker under half hull] · Thanks. My hull's still good. [the speaker unhurt] · Couldn't shake it. Thank you. [it was behind them] · That one was near you too. Thanks. [it was close to you] · Glad you're out here with me. [no other wingman left]
+- **new** guardian: I should be doing that for you.
+- **new** stubborn: All right. I needed that.
+- **new** bold: You got there first. Thank you.
+- **new** shaky: I thought that was it. Thank you. · Don't go far. Please.
+- **new** hunter: I didn't see it. Thank you.
+- **new** wingmate: Knew you were there.
+- **new** jinker: Couldn't dodge it. Thanks.
+- **new** grudge: That meant a lot. Thank you.
+
+## rivalIn
+- **new** any: {foe} is here. Watch yourself. [one of the wing remembers them] · That's {foe}. We've met. [one of the wing remembers them] · I see {foe}. Stay sharp. [one of the wing remembers them] · {foe} again. Careful with this one. [one of the wing remembers them] · Contact. It's {foe}. [one of the wing remembers them] · {foe}'s back. Keep them in sight. [one of the wing remembers them] · I know {foe}. Don't get close. [one of the wing remembers them] · Heads up, that's {foe}. [one of the wing remembers them]
+- **new** shaky: Lead, that's {foe}. [one of the wing remembers them]
+- **new** bold: {foe}. Good. I've been waiting. [one of the wing remembers them]
+
+## rival
+- **new** any: That was {foe}. They're gone. · {foe} is out of the fight. · We got {foe}. · No more {foe} today.
+- **new** bold: {foe} is done. Who else?
+- **new** shaky: {foe}'s down. I can stop looking now.
+
+## guard
+- **new** any: I see it. I'm coming. · Hold your line. I've got it. · Turning onto it now. · Stay steady. Help's coming. · Don't turn yet. I have it. · Coming across to you. · Hang on, lead. I'm on the way. [your hull under half] · Get clear. I'll take it. [your hull under a quarter] · I've seen who's on you. On my way. · Somebody's shooting at you. I'm going. · I'll pull that one off you. · Try to hold on. Turning now. · Don't stop moving. I'm on it. · Give me a moment to get an angle.
+- **new** bold: Hey. Pick on me.
+- **new** shaky: I'm coming. I'm coming.
+
+## grudge
+- **new** any: I know which one hit me. · I'm going after that one. · That one's mine now. · I've marked the one that did that. · I'm not letting that go. · That one hit me. Turning on it. · I'll deal with that one myself.
+
+## hurt
+- **new** any: I'm hit. Still flying. · Taking fire. [a shot did it] · They've got my range. [a shot did it] · Lost some armour there. · Hull damage. I'm all right for now. · I've got warnings lighting up. · Shields aren't holding. · I need to shake this off. · Damage on my side. · I'm all right. Keep going. · Holding together. · That was a hard one. · I'll have to be more careful. · Somebody's found me. [a shot did it] · They're hitting the hull. [a shot did it] · We're both getting chewed up. [your hull under half] · I'm hit. Don't leave me out here. [no other wingman left] · Too long out here. I'm getting slow. [sector eight or later]
+- **new** stubborn: It'll take more than that.
+- **new** bold: Hit. Still going forward.
+- **new** shaky: I'm hit. I'm hit and I don't like it.
+- **new** guardian: I'm hit. Stay where I can cover you.
+- **new** wingmate: Took one. Don't get ahead of me.
+
+## break
+- **new** any: I have to pull back. · Too much damage. Breaking away. · I can't stay in this. · Getting clear before it gets worse. · I'm out of it for now. · I need space. Cover yourself. · Ship won't take any more. · Turning away. Sorry. · Pulling off. Keep them busy. · Hull's taken too much. Leaving the line. · I'm going. Please be careful. [your hull under half]
+- **new** bold: I hate to, but I'm going.
+- **new** shaky: I'm sorry. I'm sorry. Pulling out.
+- **new** guardian: I can't cover you like this.
+
+## back
+- **new** any: I'm back in. · Caught my breath. Coming in. · Ready to go again. · Where do you need me? · Steady now. Back on it. · Sorry about that. I'm here. · I'll stay out of the worst of it. · Back, but I'm thin. Don't count on much. [the speaker under half hull] · I'm back. Look after that hull. [your hull under half]
+- **new** bold: Right. My turn again.
+- **new** shaky: I made myself come back.
+
+## down
+- **new** any: {who}'s ship is down. · I saw {who} go. I'm sorry. · {who}'s out. Stay together. · We've lost {who}. Keep your head. · {who}'s not on the radio. · No. {who}. · {who}'s down. Keep flying, lead. · I can't raise {who}. · {who}'s down. It's us now. [no other wingman left]
+- **new** guardian: I couldn't reach {who} in time.
+- **new** wingmate: {who} was right beside me. Not now. [they were right beside you]
+- **new** stubborn: {who}'s down. We don't stop here.
+- **new** bold: {who}'s down. Don't let that be for nothing.
+- **new** shaky: {who}? {who}, please.
+
+## clear
+- **new** any: Nothing left on my scope. · We're through. Well done. · You can ease off now. · Good work, everyone. [another wingman flying] · It's quiet. Stay a moment. · Guns down. That's the end of it. · Glad that's over. · We did all right. · Thanks for having me on your wing. · Clear. I need repairs badly. [the speaker under half hull] · All clear, and I'm in one piece. [the speaker unhurt] · It's over. Get that hull seen to. [your hull under half] · Just us left out here. And it's quiet. [no other wingman left] · Clear. It's been a long one. [sector eight or later] · It's over. I wish we were all here. [a mate down] · Clear, and we're all still here. [all your squadron flying]
+- **new** shaky: Is it over? I need a minute.
+
+## lastHull
+- **new** any: Lead, your hull's nearly gone. · You can't take much more. Get clear. · Pull back. I'll cover you. · Lead, you're hurt badly. · Careful now. Very careful. · Stay out of their line for a bit. · I've got your ship on my scope. It's bad. · Don't be brave. Just stay alive. · Break off if you need to. · Get some distance, lead. · Stay with us. · Lead, I can't do this without you. [no other wingman left]
+- **new** guardian: Get behind me now.
+- **new** bold: I'll draw them. You move.
+- **new** shaky: Lead, please. Please get out of there.
+- **new** wingmate: I'm coming in close. Stay with me.
+- **new** stubborn: Hold together. Just hold together.
+
+## boss
+- **new** any: Big contact on the scope. · There's the big one. · Stay well clear until we've had a look. · Don't rush it. Keep your fire on it. · Keep your distance, lead. · Heads up. Something very large. · Stay moving around it. · This will take a while. Be patient. · Don't let it pin you. · I'm with you. Go when you're ready. · I'm not in shape for this. Doing it anyway. [the speaker under half hull] · You're damaged, lead. Don't go close. [your hull under half] · Two of us against that. All right. [no other wingman left]
+- **new** guardian: Don't go nearer than you have to.
+- **new** shaky: Oh no. That's huge.
+
+## bossDown
+- **new** any: It's down. · It's finally breaking up. · Stand off while it goes. · That's done. Well done, all of you. [another wingman flying] · I didn't think we'd manage that. · Look out for the pieces.
+- **new** shaky: Is it over? Tell me it's over.
+
+## echoed
+- **new** any: That sounded like {who}. · I heard that. Don't listen to it.
+
+## hail (rivals)
+- **new** compact: This is {me}. I have you on my scope. [nothing between you] · {me} here. Turn back while you can. [nothing between you] · I am {me}. Let us settle this. [nothing between you] · You shot me down. I have not forgotten. [you shot them down before] · I beat you once. I will be careful anyway. [they shot you down before] · I remember flying beside you. I am sorry for this. [you changed sides]
+- **new** hegemony: {me}. I see you. [nothing between you] · This is {me}. You should not be here. [nothing between you] · {me} here. Last chance to turn round. [nothing between you] · You put me in a pod. I came back. [you shot them down before] · I have beaten you before. Get ready. [they shot you down before] · You were one of ours. I have not forgotten. [you changed sides]
+
+## silence (rivals)
+- **new** any: No answer. Very well. · I know you can hear me. · As you like. We will do this quietly.
+
+## taunt (rivals)
+- **new** compact: I have your measure now. · You are tiring. I can see it.
+- **new** hegemony: Stay and fight. · You cannot keep that up.
+
+## hitHard (rivals)
+- **new** compact: I am hit. Still flying. · That hurt. Well done.
+- **new** hegemony: That took a piece of my hull. · That one went deep.
+
+## breakOff (rivals)
+- **new** any: I am pulling back. · Enough for today. · Too much damage. I am leaving.
+
+## mateLost (rivals)
+- **new** any: {who} is gone. You will pay for that. · I have lost {who}. I am not leaving now. · {who}! Answer me.
+
+## gloat (rivals)
+- **new** compact: {who} is down. Yours is a smaller flight now. · I am sorry about {who}. It had to be done.
+- **new** hegemony: {who} is out of it. · That was {who}. You are next.
+
+## downsYou (rivals)
+- **new** compact: It is over. You fought well.
+- **new** hegemony: That is the end of it. · Finished.
+
+## lastWords (rivals)
+- **new** compact: I am going down. · Ship is lost. Goodbye. · You have me. Well done. [a shot did it]
+- **new** hegemony: Losing the ship. · That is me finished. · You got me. [a shot did it]
+
+## aceArrive (rivals)
+- **new** any: {me}. I have been paid to find you. · This is only work. Nothing more.
+
+## aceHit (rivals)
+- **new** any: You are better than I was told. · That is a real hit.
+
+## aceFalls (rivals)
+- **new** any: It was only a job. · This job went badly.
+
+## acePaid (rivals)
+- **new** any: Job done.
+
+## reaverArrive (rivals)
+- **new** any: We take what is left. Stay clear.
+
+## reaverTurn (rivals)
+- **new** any: You fire on us, we fire on you.
+
 # Nemesis titles
 
 Drawn once, from what the two of you have done: *the Twice-Buried* (shot down twice by you) · *the Unfinished* (let go)

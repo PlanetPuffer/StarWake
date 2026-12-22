@@ -17,6 +17,9 @@ export const FORMATIONS = Object.freeze({
 export const FORMATION_REACH = 120; // every piece's base is within this of its anchor's…
 export const FORMATION_GAP = 480;   // …and anchors at least this far apart (see props.js)
 
+/** The shapes that are a city's buildings (see gen/city.js), drawn by render/buildings.js, not as scenery. */
+export const BUILDING_SHAPES = new Set(['tower', 'spire', 'bridge', 'stepped', 'block', 'vault', 'dome', 'hull']);
+
 const SPACING = 1.2;      // spheres in a chain are at most this many times their radius apart
 /** The narrowest a chain of spheres is between two of them, as a share of their radius: what a wall may fill. */
 export const NECK = Math.sqrt(1 - (SPACING / 2) ** 2);
@@ -101,9 +104,20 @@ function chain(x, y, z, radius, height, taper = 1, tilt = [0, 0]) {
   return spheres;
 }
 
-/** The ground circles a piece stands on: [[x, z, r]], one, one under each leg of an arch, or one under each of a slab's rows. */
+/** A chain of spheres `radius` round along the straight line from `a` to `b` ([x, y, z]), its ends at the line's. */
+function span(a, b, radius) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.max(1, Math.ceil(Math.hypot(...d) / (radius * SPACING)));
+  return Array.from({ length: n + 1 }, (_, k) => ({ pos: [a[0] + (d[0] * k) / n, a[1] + (d[1] * k) / n, a[2] + (d[2] * k) / n], radius }));
+}
+
+/**
+ * The ground circles a piece stands on: [[x, z, r]], one, one under each leg of an arch, or one under each of a slab's
+ * rows; none for a piece that stands on other pieces (a city's bridge or parked ship).
+ */
 export function feetOf(p) {
-  if (p.shape === 'slab' || p.shape === 'block') return slabRows(p).map((o) => [p.x + Math.cos(p.yaw) * o, p.z + Math.sin(p.yaw) * o, p.depth / 2]);
+  if (p.shape === 'bridge' || p.shape === 'hull') return [];
+  if (p.shape === 'stepped') return feetOf({ ...p, shape: 'block' }); // its bottom step, whose size and depth it carries
+  if (p.shape === 'slab' || p.shape === 'block' || p.shape === 'vault') return slabRows(p).map((o) => [p.x + Math.cos(p.yaw) * o, p.z + Math.sin(p.yaw) * o, p.depth / 2]);
   if (p.shape !== 'arch') return [[p.x, p.z, p.size]];
   const dx = Math.cos(p.yaw) * p.size, dz = Math.sin(p.yaw) * p.size, r = 2 * p.size * ARCH_LEG;
   return [[p.x - dx, p.z - dz, r], [p.x + dx, p.z + dz, r]];
@@ -141,7 +155,25 @@ export function spheresOf(p) {
       }
       return out;
     }
-    case 'dome': return [{ pos: [x, y + p.height - p.size, z], radius: p.size }]; // a cap of one sphere, the rest under the ground
+    // A cap of one sphere, the rest under the ground: as round as it reaches, or (a landing pad) far rounder.
+    case 'dome': return [{ pos: [x, y + p.height - (p.round ?? p.size), z], radius: p.round ?? p.size }];
+    case 'spire': { // a tower's tiers, then a needle tapering to its tip
+      const under = spheresOf({ ...p, shape: 'tower' }), { length, radius, tip } = p.needle, from = y + p.height - length;
+      return [...under, ...chain(x, from, z, radius, length - tip, tip / radius)];
+    }
+    case 'bridge': case 'hull': return span(p.a, p.b, p.r);
+    case 'stepped': { // each step a block on the one under it
+      let at = y;
+      return p.steps.flatMap(({ size, depth, height }) => {
+        const out = spheresOf({ shape: 'block', x, y: at, z, size, depth, height, yaw: p.yaw });
+        at += height;
+        return out;
+      });
+    }
+    case 'vault': { // one sphere a row, centred on its floor
+      const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);
+      return slabRows(p).map((o) => ({ pos: [x + dx * o, y, z + dz * o], radius: p.depth / 2 }));
+    }
     case 'cone': { // rings of spheres round the frustum's slope, the top ring meeting its flat top
       const rho = Math.max(6, p.height / 4), out = [], top = p.height - rho, steps = Math.max(1, Math.ceil(top / (rho * SPACING)));
       for (let k = 0; k <= steps; k++) {

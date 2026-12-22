@@ -17,6 +17,7 @@ import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector wi
 import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { planCity } from '../src/gen/city.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -1401,6 +1402,51 @@ export const SCENARIOS = {
       { call: FLY_BY('sim.freighters[1]', 260, 'away') },
       { shot: 'out-of-view' },
     ],
+  },
+  citylook: {
+    describe: "a city's look (--seed is the city's: 1 sandstone, 2 neon noir, 3 …): from high up, at fighting height over each neighbourhood, down an avenue at a target, and along its rail",
+    steps: ({ side, seed }) => {
+      const plan = planCity(seed), at = (kind) => plan.centres.find((c) => c.kind === kind);
+      // A view from `back` off (x, z) and `up` over its ground, at a point `aim` over that ground.
+      const view = (shot, { x, z }, back, up, aim = 25) => [
+        { call: LOOK(`{ x: ${x + back * 0.6}, y: starwake.sim.terrain.heightAt(${x + back * 0.6}, ${z + back * 0.8}) + ${up}, z: ${z + back * 0.8} }`, `{ x: ${x}, y: starwake.sim.terrain.heightAt(${x}, ${z}) + ${aim}, z: ${z} }`) },
+        { shot },
+      ];
+      return [
+        ...launchRun(side, 9), ...invincible,
+        { call: `starwake.jumpToSector(9, { sectorSeed: ${seed} }) || 'FAIL: jumpToSector refused'` },
+        { key: 'KeyL' },
+        { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === 'city'`, max: 12 },
+        { call: `starwake.sim.seed === ${seed} ? 'ok' : 'FAIL: the surface is seed ' + starwake.sim.seed` },
+        { settle: 3 },
+        ...view('high', plan.downtown, 1100, 600, 0),
+        ...view('downtown', plan.downtown, 330, 110, 60),
+        ...view('residential', at('residential'), 260, 100),
+        ...view('industrial', at('industrial'), 260, 90),
+        ...view('spaceport', at('spaceport'), 280, 100, 10),
+        { call: `(() => {
+          const d = [...starwake.sim.domes].sort((a, b) => Math.hypot(a.center.x, a.center.z) - Math.hypot(b.center.x, b.center.z))[0];
+          const x = Math.round(d.center.x / 160) * 160, z = d.center.z + d.radius + 260;
+          window.__avenue = { eye: { x, y: starwake.sim.terrain.heightAt(x, z) + 70, z }, at: { x: d.center.x, y: d.center.y + 50, z: d.center.z } };
+          return 'ok';
+        })()` },
+        { call: LOOK('window.__avenue.eye', 'window.__avenue.at') }, { shot: 'avenue-target' },
+        { call: `(() => {
+          const sim = starwake.sim, d = [...sim.domes].sort((a, b) => Math.hypot(a.center.x, a.center.z) - Math.hypot(b.center.x, b.center.z))[0];
+          const t = sim.enemies.find((e) => e.alive && e.objective && Math.hypot(e.flight.position.x - d.center.x, e.flight.position.z - d.center.z) < 1);
+          const p = (t ?? { flight: { position: d.center } }).flight.position;
+          window.__target = { eye: { x: p.x + d.radius * 0.55, y: p.y + 55, z: p.z + d.radius * 0.6 }, at: { x: p.x, y: p.y - 5, z: p.z } };
+          return t ? 'ok' : 'no target at the dome';
+        })()` },
+        { call: LOOK('window.__target.eye', 'window.__target.at') }, { shot: 'target' },
+        { call: `(() => {
+          const line = starwake.sim.rails?.lines[0], n = line ? line.deck[Math.floor(line.deck.length / 2)] : { x: 640, z: 640, y: starwake.sim.terrain.heightAt(640, 640) + 40 };
+          window.__rail = { eye: { x: n.x + 170, y: n.y + 60, z: n.z + 190 }, at: { x: n.x, y: n.y - 10, z: n.z } };
+          return 'ok';
+        })()` },
+        { call: LOOK('window.__rail.eye', 'window.__rail.at') }, { shot: 'rail' },
+      ];
+    },
   },
   city: {
     describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',

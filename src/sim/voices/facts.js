@@ -3,7 +3,7 @@
 // question of `{ sim, air, w, ...call }`: the sim, what the run brought into it for the radio (`air`, see run.js
 // airOf), the wingman who would speak, and what the call is about (the world's callout). Asked only as a line is about
 // to be chosen, a few times a minute; pure, and nothing here writes to the sim.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { LINE_END } from '../campaign.js';
 import { forwardOf } from '../flight.js';
 import { deedWith, remembers } from '../memory.js';
@@ -20,14 +20,25 @@ const SOUND = 0.8;
 const LOW = 0.25;
 /** One within this (a sniper's reach and more), heading this near straight at you (the cosine), is after you. */
 const AFTER_YOU = 1500, AT_YOU = 0.9;
-/** A wave of this many ships or more is a lot of them. */
-const MANY = 11;
+/** A wave of this many ships or more is a lot of them, and of this many or fewer only a few. */
+const MANY = 11, FEW = 3;
+/** A kill this near you was right by you, and one this far was a long way out. */
+const CLOSE = 300, DISTANT = 900;
+/** A kill is above, below, to a side of or ahead of you with this much of its way from you in that direction. */
+const BEARING = 0.7;
+/** A mate's hull, or yours, under this share of it is hurt. */
+const HURT = 0.5;
+/** This many enemies still here or more are plenty; two to COUPLE are a couple. */
+const PLENTY = 8, COUPLE = 3;
+/** A run at this sector or past it has been a long one. */
+const LONG_RUN = 8;
 
 /** What a radio with no run behind it knows (a debug sector, a test). */
 export const NO_AIR = Object.freeze({ heard: '', said: '', turns: Object.freeze({}), line: null, met: Object.freeze({}), squadron: Object.freeze([]), lost: 0, fallen: null, knew: Object.freeze([]), changedSides: false });
 
 const _to = new Vector3();
 const _nose = new Vector3();
+const _turn = new Quaternion();
 const near = (a, b, within) => a.flight.position.distanceTo(b.flight.position) <= within;
 /** Whether ship `e` is behind ship `s`: more than square off its nose. */
 const behind = (s, e) => forwardOf(s.flight.quaternion, _nose).dot(_to.copy(e.flight.position).sub(s.flight.position)) < 0;
@@ -44,6 +55,11 @@ const ships = (groups) => groups.reduce((n, g) => n + g.count, 0);
 const down = (sim, air) => air.squadron.filter((id) => sim.pilotLog[id]?.downed).length;
 /** The navy you fight holds this space (`rival`), or yours does (`yours`), or it is fought over (`border`), and not the Bloom's. */
 const space = (sim, ...kinds) => kinds.includes(sim.territory?.kind) && !sim.territory.sides.includes('bloom');
+/** The enemies still here against you: no part of a ship, none on your side. */
+const foesLeft = (sim) => sim.enemies.reduce((n, e) => n + (e.alive && !e.friendly && !e.mount && e.side !== sim.player.side ? 1 : 0), 0);
+/** Where `enemy` is from you, as a unit vector in your ship's own frame: x right, y up, z behind. */
+const bearing = (sim, enemy) => _to.copy(enemy.flight.position).sub(sim.player.flight.position).normalize().applyQuaternion(_turn.copy(sim.player.flight.quaternion).invert());
+const roleIs = (...roles) => ({ enemy }) => roles.includes(enemy.role);
 const atFront = (air) => (air.line ?? 0) / LINE_END;
 
 /** The kills mate `w` has: those on their record at launch, the run's since, and this sector's. */
@@ -72,7 +88,9 @@ export const FACTS = Object.freeze({
   ourCapital: ({ sim }) => sim.home !== null && sim.home.cap.alive,
   /** No fight yet: the sector's quiet arrival, nobody here but you. */
   quiet: ({ sim }) => sim.phase === 'arrive' && !sim.enemies.some((e) => e.alive && !e.friendly),
+  longRun: ({ sim }) => sim.sector >= LONG_RUN,
   // You
+  youHurt: ({ sim }) => hullShare(sim.player) < HURT,
   yourHullSound: ({ sim }) => hullShare(sim.player) >= SOUND,
   yourHullLow: ({ sim }) => hullShare(sim.player) < LOW,
   /** Untouched here, and nothing left on you from the sectors before. */
@@ -84,6 +102,7 @@ export const FACTS = Object.freeze({
   promoted: ({ air, w }) => firstTime(air, w) && w.mate.last?.up === true,
   sawYouFall: ({ air, w }) => firstTime(air, w) && w.mate.last?.saw === true,
   unhurt: ({ w }) => hullShare(w) >= SOUND,
+  hurtBad: ({ w }) => hullShare(w) < HURT,
   beside: ({ sim, w }) => near(w, sim.player, BESIDE),
   // What is remembered (memory.js): a squadmate lost, your changing sides, and between the speaker and rival `rival`
   slotEmpty: ({ air, w }) => air.fallen !== null && air.knew.includes(w.mate.id),
@@ -100,7 +119,10 @@ export const FACTS = Object.freeze({
   everyoneHome: ({ sim, air }) => sim.stage === null && sim.wingLost === 0 && air.lost === 0 && down(sim, air) === 0,
   oneDown: ({ sim, air }) => down(sim, air) === 1,
   twoDown: ({ sim, air }) => down(sim, air) >= 2,
+  /** No other wingman of yours is flying, named or not. */
+  justUs: ({ sim, w }) => sim.wing.every((s) => s === w || !s.alive),
   // The wave coming (`groups`, `index`)
+  few: ({ groups }) => ships(groups) <= FEW,
   second: ({ index }) => index === 1,
   /** The last of them: no planet's fight after it, and nothing calling more. */
   last: ({ sim, index }) => index === sim.waveTotal - 1 && sim.stage === null && !sim.calls,
@@ -112,7 +134,25 @@ export const FACTS = Object.freeze({
   gunboats: inWave((g) => g.role === 'gunboat'),
   mostlyDarts: ({ groups }) => ships(groups.filter((g) => g.role === 'dart')) > ships(groups) / 2,
   rogues: ({ groups }) => groups.some((g) => g.side === 'rogue' && !g.ace) && groups.some((g) => g.side !== 'rogue'),
+  // How many are still here (more waves may come)
+  noneLeft: ({ sim }) => foesLeft(sim) === 0,
+  oneLeft: ({ sim }) => foesLeft(sim) === 1,
+  fewLeft: ({ sim }) => foesLeft(sim) > 1 && foesLeft(sim) <= COUPLE,
+  manyLeft: ({ sim }) => foesLeft(sim) >= PLENTY,
   // The enemy it is about (`enemy`: killed, or a boss)
+  close: ({ sim, enemy }) => near(sim.player, enemy, CLOSE),
+  far: ({ sim, enemy }) => !near(sim.player, enemy, DISTANT),
+  above: ({ sim, enemy }) => bearing(sim, enemy).y >= BEARING,
+  below: ({ sim, enemy }) => bearing(sim, enemy).y <= -BEARING,
+  left: ({ sim, enemy }) => bearing(sim, enemy).x <= -BEARING,
+  right: ({ sim, enemy }) => bearing(sim, enemy).x >= BEARING,
+  ahead: ({ sim, enemy }) => bearing(sim, enemy).z <= -BEARING,
+  fighter: roleIs('dart', 'strafer'),
+  gunboatKill: roleIs('gunboat'),
+  sniperKill: roleIs('sniper'),
+  mineKill: roleIs('minelayer'),
+  rammerKill: roleIs('rammer'),
+  eliteKill: ({ enemy }) => Boolean(enemy.kit),
   creature: ({ enemy }) => enemy.class === 'creature',
   carrier: ({ enemy }) => enemy.role === 'carrier',
   behindYou: ({ sim, enemy }) => behind(sim.player, enemy),

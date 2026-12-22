@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { BANK, CALLS, CROWDED, CUT_GAP, PILOT_GAP, RADIO_GAP, STREAK_TIME, URGENT, createRadio, nameOf, speaks, temperOf } from '../src/sim/radio.js';
-import { bankHeard, heardRuns, lineKey } from '../src/sim/voices/heard.js';
+import { HEARD_MAX, bankHeard, heardRuns, lineKey } from '../src/sim/voices/heard.js';
 
 const STEADY = Object.freeze({ accuracy: 0.5, aggression: 0.5, nerve: 0.5, reflexes: 0.5 });
 let ids = 0;
@@ -31,13 +31,13 @@ test('every call has a priority and odds, a downing is urgent, and only a downin
     assert.equal(c.priority === URGENT, what === 'down', what);
   }
   const { arrive, wave, clear, kill, guard } = CALLS;
-  assert.deepEqual([arrive.odds, wave.odds, clear.odds, kill.odds, guard.odds], [0.7, 0.5, 0.7, 1 / 8, 1 / 2], 'silence is a choice (§2.3)');
+  assert.deepEqual([arrive.odds, wave.odds, clear.odds, kill.odds, guard.odds], [0.7, 0.5, 0.7, 1 / 8, 0.3], 'silence is a choice (§2.3)');
 });
 
-test("a guardian turning on the one shooting at you says so half the time (the owner's, 2026-12-22)", () => {
+test("a guardian turning on the one shooting at you says so three times in ten: with lines enough to say, that keeps it as seldom heard as the owner asked (2026-12-22)", () => {
   let said = 0;
   for (let seed = 0; seed < 1000; seed++) if (radio(seed).say({ what: 'guard', from: [mate('OPAL', 'guardian')] }, 0)) said++;
-  assert.ok(said > 440 && said < 560, `${said} in 1000`);
+  assert.ok(said > 250 && said < 350, `${said} in 1000`);
 });
 
 test('a voice is layers: anyone\'s lines, their habit\'s, their temper\'s and their background\'s, all together', () => {
@@ -68,7 +68,8 @@ test('a line about a fact is said only while it holds, and is likelier than the 
   }
   // Two storm lines at 3 each; anyone's two that need nothing... at 1, their habit's four and background's two at 2.
   const others = BANK.arrive.filter((l) => l.voice !== null && l.needs.length === 0 && speaks(w.pilot, l)).reduce((n, l) => n + l.weight, 0);
-  const share = 6 / (6 + others);
+  const storm = BANK.arrive.filter((l) => l.needs.includes('ion')).reduce((n, l) => n + l.weight, 0);
+  const share = storm / (storm + others);
   assert.ok(Math.abs(ion / 300 - share) < 0.09, `${ion / 300} against ${share}`);
 });
 
@@ -96,7 +97,7 @@ test('a line says who speaks, and fills in who is down, which rival fell and a c
   assert.equal(down.what, 'down');
   assert.match(down.text, /Moth/);
   assert.match(r.say({ what: 'rival', from: [mate('WREN')], foe: 'ANVIL' }, 100).text, /Anvil/);
-  assert.match(r.say({ what: 'count', from: [mate('WREN')], n: 'fifty' }, 200).text, /That makes fifty\./);
+  assert.match(r.say({ what: 'count', from: [mate('WREN')], n: 'fifty' }, 200).text, /\bfifty\b/i);
 });
 
 test('no line is said twice in a run, whoever would say it; with nothing left nobody speaks, but a mate down always is', () => {
@@ -163,15 +164,15 @@ test('across runs: what you have not heard goes first, then what you heard longe
   assert.ok(drain(radio(4, { heard: [small.join(''), 'AAAA', 'BBBB', 'CCCC'].join('|') }), 'kill', [w]).length > 0, 'three runs on they may again');
 });
 
-test('what is remembered: run by run, a line heard again counted once and as new, the last 400', () => {
+test('what is remembered: run by run, a line heard again counted once and as new, the last HEARD_MAX', () => {
   assert.equal(bankHeard('', 'AAAABBBB'), 'AAAABBBB');
   assert.equal(bankHeard('AAAABBBB', 'CCCCAAAA'), 'BBBB|CCCCAAAA');
   assert.equal(bankHeard('AAAA|BBBB', ''), 'AAAA|BBBB', 'a run that heard nothing pushes nothing out');
   let heard = '';
   for (let r = 0; r < 60; r++) heard = bankHeard(heard, Array.from({ length: 20 }, (_, i) => lineKey(`${r} ${i}`)).join(''));
-  assert.equal(heardRuns(heard).flat().length, 400);
+  assert.equal(heardRuns(heard).flat().length, HEARD_MAX);
   assert.ok(heardRuns(heard).at(-1).includes(lineKey('59 19')));
-  assert.ok(heard.length <= 1700, `${heard.length} characters`);
+  assert.ok(heard.length <= 4 * HEARD_MAX + 60, `${heard.length} characters`);
 });
 
 test('the radio keeps a gap between lines, and longer between one pilot\'s; a weightier line cuts in; a downing is always heard', () => {

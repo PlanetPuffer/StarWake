@@ -40,8 +40,10 @@ test('what stands of a convoy\'s road is one geometry: a rail\'s sleepers, its b
   const train = convoyRun('city'), trucks = convoyRun('ice', 'trucks');
   const stood = (sim) => standingGeometry(sim.convoy.plan, sim.terrain, CONVOYS[sim.convoy.plan.kind].road, sim.terrain.plan.biome);
   const rail = stood(train), track = stood(trucks);
-  assert.ok(rail.attributes.position.count >= train.convoy.plan.points.length * 36, 'no sleepers (a box each, 36 corners)');
-  for (const [sim, geo] of [[train, rail], [trucks, track]]) {
+  // A city's rail is on its viaduct (see gen/city.js), solid and drawn there: only its sleepers stand here.
+  assert.equal(rail.attributes.position.count, train.convoy.plan.points.length * 36, 'not sleepers alone (a box each, 36 corners)');
+  rail.dispose();
+  for (const [sim, geo] of [[trucks, track]]) {
     const { shelter } = sim.convoy.plan;
     const near = [];
     const pos = geo.attributes.position;

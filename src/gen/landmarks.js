@@ -88,10 +88,11 @@ function assemble(kind, terrain, x, z, yaw, r) {
 /** Whether `landmark` is tall enough, inside the arena and clear of the start, every site and every circle of `clear`. */
 function fits(landmark, start, sites, clear) {
   if (landmark.height < TALL[0] || landmark.height > TALL[1]) return false;
+  const near = clear.filter((c) => Math.hypot(landmark.x - c.x, landmark.z - c.z) < c.r + landmark.reach); // a rail has hundreds
   return landmark.spheres.every(({ pos: [px, , pz], radius }) => Math.max(Math.abs(px), Math.abs(pz)) + radius <= EDGE
     && Math.hypot(px - start.x, pz - start.z) - radius >= START_GAP
     && sites.every((site) => site.clear.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r + SITE_GAP))
-    && clear.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r));
+    && near.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r));
 }
 
 /** A spot's score, lower better: how much the ground varies under it, or for a `wet` kind, how much of it is dry. */

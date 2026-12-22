@@ -859,9 +859,27 @@ In a capital raid (Tab+Z; flying for either side, both ships):
 - [ ] The fire control's node: recognisable as the thing to hit (it borrows a generator's look until the look PR)?
 - [ ] A squadron sector with your own capital: does it still cover you about as much?
 
+## The city's structure (city-structure)
+
+On a city surface (debug Tab+L draws it in the next palette):
+
+- [ ] Fly it high, then low over downtown, the flats, the works and the spaceport. Is it still bland or empty? Too
+      busy? The works and the spaceport are low and open by design: too open?
+- [ ] A target's beacon and its HUD marker at attack height over a Neon noir downtown and a White and teal one.
+- [ ] Fly under and along the elevated rail; chase the train to its station.
+- [ ] Skybridges, pipe runs, hangars: does anything you hit differ from what you see?
+- [ ] Sandstone is close to one colour (browns). Enough?
+
 ## More lines (squad-lines)
 
 - [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "More lines (PR 7)") and strike any
   that do not sound like the pilot who says them.
 - [ ] Two or three runs with two or more mates picked: whether the squad now talks too much (more moments find a line, a
   third kill in a moment above all).
+
+## Plain lines (plain-lines)
+
+- [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "Plain lines (PR 8)") and strike any
+  that do not sound right.
+- [ ] Two or three runs with a guardian and others picked: whether the talk feels less jokey, and whether the guardian's
+  call comes about as often as before.

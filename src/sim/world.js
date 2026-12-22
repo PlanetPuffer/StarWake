@@ -689,7 +689,7 @@ export function createSim({
   const levelled = surface ? createTerrain(surfacePlan, pads) : null;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
   const landmark = levelled && !bare ? planLandmark(levelled, seed, {
-    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(convoyPlan?.clear ?? [])],
+    start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? [])],
   }) : null;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
@@ -1018,6 +1018,7 @@ export function createSim({
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
     // ruins' pads here.
+    rails: city?.rails ?? null, // a city's elevated lines (see gen/city.js planRails)
     clearings: terrain ? [
       { x: 0, z: 0, r: PROP_START_CLEAR },
       ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
@@ -1923,7 +1924,7 @@ export function createSim({
    * sphere an unbreakable rock in the obstacle grid: bolts, beams, ships and fliers meet them as they meet a hulk.
    */
   function placeProps() {
-    const scatter = createProps(terrain, seed, sim.clearings);
+    const scatter = createProps(terrain, seed, sim.clearings, city?.rails);
     for (const [i, j] of fieldChunks(SURFACE.half)) sim.props.push(...scatter.big(i, j));
     for (const p of sim.props) {
       for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true });

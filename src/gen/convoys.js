@@ -1,7 +1,7 @@
 // Convoys: a surface's moving targets (the ground sites design, §3), planned from the seed on the ground as it is
 // (before the pads level it), so the sim and the view always agree. From CONVOY_FROM about one surface in three sends a
 // short column of vehicles along a road from one of its sites to shelter by another: armoured trucks on a dirt track,
-// a train on a rail (a desert's, half the time, and a city's, along its avenues), or on the alien world a migrating
+// a train on a rail (a desert's, half the time, and a city's, along its elevated lines: see gen/city.js planRails), or on the alien world a migrating
 // brood of crawling sacs along a root-vein trail. The column stands in place of as many of the surface's fixed required
 // targets (CONVOY_VEHICLES of its roles; a city's train, CITY_CARS cars, in place of one district's target and
 // generator), so the objective counts as many. Where no road fits, the surface has no convoy and keeps its fixed targets.
@@ -9,7 +9,7 @@
 // A road never leaves the arena (ROAD_EDGE), never runs on liquid (it may cross it on a bridge), keeps out of every site's clearing and every dome
 // (DOME_GAP past it), so a vehicle on it is always in the open, under the sky, where your fire can reach it.
 import { createRng } from '../core/rng.js';
-import { CITY_BLOCK } from './city.js';
+import { STATION, planRails } from './city.js';
 import { districtClear, districtCount, planDistricts } from './districts.js';
 import { planSites } from './sites.js';
 
@@ -44,6 +44,7 @@ const DOME_GAP = 40;                 // every point of a road keeps this far out
 const DRY = 3;                       // and this over any liquid
 export const ROAD_STEP = 5;          // a road's points stand this far apart along it
 const ROUTE = [600, 2000];           // a road's length
+const CITY_RUN = 1700;               // a city's train has at least this far to run (every line is longer)
 const BRIDGE_STEPS = 3;              // a bridge spans up to this many of the grid's steps…
 const BRIDGE_DIP = 15;               // …where the surface falls this far under its deck or more…
 const BRIDGE_COST = 8;               // …costing this times its length (the road keeps to the ground where it can)
@@ -60,12 +61,6 @@ const NEAR = 520;                    // (within this of its middle)
 const SHELTER_RELIEF = 35;           // the ground under a shelter varies at most this (its pad levels it)
 const SHELTER_PAD = { rim: 14 };     // the ground levelled under a shelter, round it
 export const ROAD_CLEARING = 14;     // the props, the landmark and the ruins keep this far off a road's middle
-const CITY_EDGE = 1760;              // a city's train runs along its avenues inside this each way…
-const CITY_GAP = 30;                 // …its middle this far out of every district's clearing
-const CITY_TURN = 200;               // a turn costs as much as this much more avenue
-const FILLET = 16;                   // a city's rail turns its corners on an arc this far back along each avenue
-const TERMINAL = 20;                 // a city's shelter's door stands this far past its last crossing
-
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const unit = (a, b) => { const d = flat(a, b) || 1; return { x: (b.x - a.x) / d, z: (b.z - a.z) / d }; };
 
@@ -102,18 +97,20 @@ export function planConvoySites(terrain, seed, { roles, sector, start }) {
 }
 
 /**
- * A city's districts (see gen/districts.js planDistricts) and its convoy: with one, a district fewer and a train of
- * CITY_CARS cars along the avenues from one district to a terminal by another; where none fits, every district and no
- * convoy. `{ districts, convoy }`.
+ * A city's districts (see gen/districts.js planDistricts), its elevated rail round them (see gen/city.js planRails) and
+ * its convoy: with one, a district fewer and a train of CITY_CARS cars along a line to its far terminal; where none
+ * fits, every district and no convoy. `{ districts, rails, convoy }`.
  */
 export function planConvoyDistricts(terrain, seed, { sector, start }) {
   const count = districtCount(sector);
+  const railsFor = (districts) => planRails(terrain, seed, districts.flatMap(districtClear));
   if (convoyKind(seed, sector, 'city') && count > 2) {
     const districts = planDistricts(terrain, seed, { sector, start, count: count - 1 });
-    const convoy = districts.length >= 2 ? cityRail(terrain, seed, districts) : null;
-    if (convoy) return { districts, convoy: { ...convoy, count: CITY_CARS } };
+    const rails = railsFor(districts), convoy = districts.length >= 2 ? cityTrain(rails, districts) : null;
+    if (convoy) return { districts, rails, convoy: { ...convoy, count: CITY_CARS } };
   }
-  return { districts: planDistricts(terrain, seed, { sector, start }), convoy: null };
+  const districts = planDistricts(terrain, seed, { sector, start });
+  return { districts, rails: railsFor(districts), convoy: null };
 }
 
 // ---- Open ground: a road on a grid, from one site to shelter by another ----
@@ -449,122 +446,59 @@ function finishRoad(kind, from, to, points, length, shelter, reach) {
   return { kind, from, to, points, length, shelter, pads: [pad], clear };
 }
 
-// ---- A city: a train along the avenues, from one district to a terminal by another ----
+// ---- A city: a train on an elevated line, to the station at its far end ----
 
-/**
- * The train of a city among `districts`: along the avenues' middles (every CITY_BLOCK each way) out of every
- * district's clearing, from the crossing nearest one district to a terminal on an avenue by another, its corners
- * turned on arcs; the first pair (in an order from the seed) that it joins, or null.
- */
-function cityRail(terrain, seed, districts) {
-  const r = createRng(seed).fork('convoy rail');
-  const clear = districts.flatMap(districtClear), N = Math.floor(CITY_EDGE / CITY_BLOCK);
-  const at = (i, j) => ({ x: i * CITY_BLOCK, z: j * CITY_BLOCK });
-  const free = (p) => Math.max(Math.abs(p.x), Math.abs(p.z)) <= CITY_EDGE && clear.every((c) => Math.hypot(p.x - c.x, p.z - c.z) >= c.r + CITY_GAP);
-  const nodeOpen = (i, j) => Math.abs(i) <= N && Math.abs(j) <= N && free(at(i, j));
-  const edges = new Map();
-  const edgeOpen = (i, j, di, dj) => {
-    const k = `${i},${j},${di},${dj}`;
-    if (!edges.has(k)) {
-      edges.set(k, nodeOpen(i, j) && nodeOpen(i + di, j + dj)
-        && Array.from({ length: 15 }, (_, n) => ({ x: (i + (di * (n + 1)) / 16) * CITY_BLOCK, z: (j + (dj * (n + 1)) / 16) * CITY_BLOCK })).every(free));
-    }
-    return edges.get(k);
-  };
-  const nearest = (p) => {
-    const out = [];
-    for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) if (nodeOpen(i, j)) out.push({ i, j, ...at(i, j) });
-    return out.sort((a, b) => flat(a, p) - flat(b, p));
-  };
-  const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  const pairs = [];
-  for (let a = 0; a < districts.length; a++) for (let b = 0; b < districts.length; b++) if (a !== b) pairs.push([a, b]);
-  for (let k = pairs.length - 1; k > 0; k--) {
-    const j = r.int(0, k);
-    [pairs[k], pairs[j]] = [pairs[j], pairs[k]];
-  }
-  for (const [a, b] of pairs) {
-    const from = nearest(districts[a]).find((n) => WAYS.some(([di, dj]) => edgeOpen(n.i, n.j, di, dj)));
-    if (!from) continue;
-    for (const c of nearest(districts[b]).slice(0, ENDS)) {
-      if ((c.i === from.i && c.j === from.j) || (Math.abs(c.i - from.i) + Math.abs(c.j - from.j)) * CITY_BLOCK > ROUTE[1]) continue;
-      for (const [di, dj] of WAYS) {
-        const p = { i: c.i - di, j: c.j - dj };
-        if (!edgeOpen(c.i, c.j, di, dj) || !edgeOpen(p.i, p.j, di, dj)) continue;
-        const blocked = new Set([`${c.i},${c.j}`, `${c.i + di},${c.j + dj}`]);
-        const nodes = avenuePath(from, p, (i, j, si, sj) => !blocked.has(`${i + si},${j + sj}`) && edgeOpen(i, j, si, sj), WAYS, N);
-        if (!nodes) continue;
-        const dir = { x: di, z: dj }, door = { x: c.x + di * TERMINAL, z: c.z + dj * TERMINAL };
-        const shelter = {
-          kind: 'hangar', x: door.x + (di * SHELTERS.hangar.length) / 2, z: door.z + (dj * SHELTERS.hangar.length) / 2, yaw: Math.atan2(dj, di),
-          door, level: terrain.heightAt(door.x + (di * SHELTERS.hangar.length) / 2, door.z + (dj * SHELTERS.hangar.length) / 2), ...SHELTERS.hangar,
-        };
-        const end = { x: door.x + dir.x * INSIDE, z: door.z + dir.z * INSIDE };
-        const points = intoShelter(roundCorners([...nodes.map((n) => at(n.i, n.j)), at(c.i, c.j), door], FILLET), door, end);
-        const length = roadLength(points);
-        if (length < ROUTE[0] || length > ROUTE[1]) continue;
-        return finishRoad('train', a, b, points, length, shelter, 12);
-      }
-    }
-  }
-  return null;
+/** The height of a line's deck `at` along it, from its `nodes` with each one's distance along and its top. */
+function topAt(nodes, at) {
+  let i = 0;
+  while (i < nodes.length - 2 && nodes[i + 1].s < at) i++;
+  const a = nodes[i], b = nodes[i + 1];
+  return a.y + (b.y - a.y) * Math.min(1, Math.max(0, (at - a.s) / (b.s - a.s || 1)));
 }
 
-/**
- * The cheapest way along the avenues from crossing `from` to `to` (Dijkstra over crossing and heading, a turn costing
- * CITY_TURN), each step one block along an avenue `step(i, j, di, dj)` lets it take: the crossings in order, or null.
- */
-function avenuePath(from, to, step, ways, N) {
-  const W = 2 * N + 1, key = (i, j, w) => ((i + N) * W + (j + N)) * 5 + w; // heading 4: none yet (the start)
-  const cost = new Map([[key(from.i, from.j, 4), 0]]), came = new Map(), done = new Set(), frontier = [[0, key(from.i, from.j, 4)]];
-  for (;;) {
-    if (!frontier.length) return null;
-    let m = 0;
-    for (let n = 1; n < frontier.length; n++) if (frontier[n][0] < frontier[m][0]) m = n;
-    const [c, k] = frontier[m];
-    frontier[m] = frontier[frontier.length - 1];
-    frontier.pop();
-    if (done.has(k)) continue;
-    done.add(k);
-    const w = k % 5, cell = (k - w) / 5, i = Math.floor(cell / W) - N, j = (cell % W) - N;
-    if (i === to.i && j === to.j) {
-      const out = [];
-      for (let q = k; q !== undefined; q = came.get(q)) {
-        const qc = (q - (q % 5)) / 5;
-        out.unshift({ i: Math.floor(qc / W) - N, j: (qc % W) - N });
-      }
-      return out;
-    }
-    ways.forEach(([di, dj], nw) => {
-      if (w !== 4 && (nw + 2) % 4 === w) return; // never back the way it came
-      if (!step(i, j, di, dj)) return;
-      const nk = key(i + di, j + dj, nw), nc = c + CITY_BLOCK + (w !== 4 && nw !== w ? CITY_TURN : 0);
-      if (nc < (cost.get(nk) ?? Infinity)) { cost.set(nk, nc); came.set(nk, k); frontier.push([nc, nk]); }
-    });
-  }
-}
+/** `points` with how far along them each is, `s`. */
+const measured = (points) => {
+  let s = 0;
+  return points.map((p, i) => ({ ...p, s: (s += i ? flat(points[i - 1], p) : 0) }));
+};
 
-/** A line along the avenues with each corner turned on a curve `back` along each side of it. */
-function roundCorners(pts, back) {
-  const out = [pts[0]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = pts[i - 1], v = pts[i], b = pts[i + 1], u1 = unit(v, a), u2 = unit(v, b);
-    if (Math.abs(u1.x * u2.z - u1.z * u2.x) < 1e-6) { out.push(v); continue; } // straight on
-    const p = { x: v.x + u1.x * back, z: v.z + u1.z * back }, q = { x: v.x + u2.x * back, z: v.z + u2.z * back };
-    for (let k = 0; k <= 6; k++) {
-      const t = k / 6, s = 1 - t; // a quadratic curve from p to q, pulled toward the corner
-      out.push({ x: s * s * p.x + 2 * s * t * v.x + t * t * q.x, z: s * s * p.z + 2 * s * t * v.z + t * t * q.z });
+/**
+ * The train of a city on `rails`: along a line to the station at its far end, starting at least CITY_RUN of line short
+ * of it (and ROUTE at most) at the point nearest one of `districts`, so a pilot has the time to catch it; its road on the deck's top, its shelter the station (solid and drawn as the city's).
+ * Null where no line is long enough.
+ */
+function cityTrain(rails, districts) {
+  let best = null;
+  for (const line of rails.lines) {
+    const deck = measured(line.deck);
+    const [door, inside] = line.path.slice(-2);
+    const points = measured(intoShelter(line.path.slice(0, -2), door, inside)).map((p) => ({ ...p, y: topAt(deck, p.s) }));
+    const end = points[points.length - 1].s;
+    for (const [i, p] of points.entries()) {
+      if (end - p.s < CITY_RUN || end - p.s > ROUTE[1]) continue;
+      districts.forEach((d, from) => {
+        const off = flat(p, d);
+        if (!best || off < best.off) best = { off, from, line, road: points.slice(i) };
+      });
     }
   }
-  out.push(pts[pts.length - 1]);
-  return out;
+  if (!best) return null;
+  const { from, line, road } = best, door = line.path[line.path.length - 2], inside = line.path[line.path.length - 1];
+  const yaw = Math.atan2(inside.z - door.z, inside.x - door.x);
+  const shelter = {
+    kind: 'station', x: door.x + Math.cos(yaw) * STATION.half, z: door.z + Math.sin(yaw) * STATION.half, yaw, door, level: road[road.length - 1].y,
+    half: STATION.depth / 2, length: 2 * STATION.half, height: STATION.vault / 2,
+  };
+  const points = road.map(({ x, z, y }) => ({ x, z, y }));
+  return { kind: 'train', from, to: null, points, length: roadLength(points), shelter, pads: [], clear: [], viaduct: true };
 }
 
 /**
  * The spheres a shelter (see shelterAt) is solid with, as [{ pos: [x, y, z], radius }], fitted to the shape
  * render/convoy.js draws for it: a row along its spine, from just behind its door to its back.
  */
-export function shelterSpheres({ x, z, yaw, level, half, length, height }) {
+export function shelterSpheres({ kind, x, z, yaw, level, half, length, height }) {
+  if (kind === 'station') return []; // a city's station is one of its buildings (see gen/city.js)
   const c = Math.cos(yaw), s = Math.sin(yaw), r = Math.min(half, height) * 0.9, out = [];
   for (let d = -length / 2 + r; d <= length / 2 - r * 0.5; d += r * 0.8) out.push({ pos: [x + c * d, level + r * 0.55, z + s * d], radius: r });
   return out;

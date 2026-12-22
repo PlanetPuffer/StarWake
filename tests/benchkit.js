@@ -140,6 +140,34 @@ export function capitalRaid({ seed = 7, seconds = 25, holder = 'compact' } = {})
 }
 
 /**
+ * The bench pilot over a surface: toward the nearest thing alive at CITY_HEIGHT over the ground (down among the roofs,
+ * where the spheres are), firing.
+ */
+function surfacePilot(sim) {
+  const p = sim.player.flight.position;
+  let near = null, best = Infinity;
+  for (const e of sim.enemies) if (e.alive && p.distanceTo(e.flight.position) < best) { near = e; best = p.distanceTo(e.flight.position); }
+  const aim = near ? near.flight.position.clone().sub(p).normalize() : forwardOf(sim.player.flight.quaternion);
+  const up = sim.terrain.heightAt(p.x, p.z) + CITY_HEIGHT - p.y;
+  aim.y += Math.max(-0.5, Math.min(0.5, up / 100));
+  return { ...pilot(sim), aimDir: aim.normalize(), throttle: 0.5, fire: true, secondary: false };
+}
+
+const CITY_HEIGHT = 60;
+
+/** A city's surface in sector BENCH_SECTOR, `seconds` in: its buildings, rail, guards and fliers, the player among them (see surfacePilot). */
+export function citySurface({ seed = 8, seconds = 8 } = {}) {
+  const sim = createSim({ seed, environment: 'belt', surface: { biome: 'city' }, sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
+  sim.invincible = true;
+  sim.benchPilot = surfacePilot;
+  for (let i = 0; i < seconds / DT; i++) {
+    sim.step(DT, surfacePilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+
+/**
  * Two capitals fighting in a fleet battle's sector, as PR 2 of the fleet battles design can stage them (no fleets
  * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, the `near` side's capital (the
  * Compact's Meridian or the Hegemony's Bastion) broadside 250 ahead of the player (about 50 clear of its widest flank)

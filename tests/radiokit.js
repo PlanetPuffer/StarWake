@@ -16,17 +16,27 @@
 import { readFileSync } from 'node:fs';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
-import { KILL_COUNTS, createRadio } from '../src/sim/radio.js';
+import { BANK, KILL_COUNTS, RIVAL_BANK, createRadio } from '../src/sim/radio.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ORDINARY_REACH, drawMix, wingOf } from '../src/sim/sectormix.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { BACKGROUNDS } from '../src/sim/voices/background.js';
 import { bankHeard } from '../src/sim/voices/heard.js';
+import { EXCHANGES } from '../src/sim/voices/rivals.js';
 
 const RECORDED = JSON.parse(readFileSync(new URL('./tools/radiorepeat.json', import.meta.url)));
 /** The last sector an ordinary run reaches, and a deep one. */
 export const REACH = Object.freeze({ ordinary: ORDINARY_REACH, deep: Object.freeze([10, 16]) });
 export const RUNS = 10;
+
+/** Every line there is, by its call and as a pattern its said text fits; an exchange's turns are all wry. */
+const WRITTEN = [
+  ...Object.entries({ ...BANK, ...RIVAL_BANK }).flatMap(([what, lines]) => lines.map(({ text, wry }) => ({ what, text, wry }))),
+  ...EXCHANGES.flatMap((x) => x.turns.map((t) => ({ what: x.call, text: t.text, wry: true }))),
+].map((l) => ({ ...l, is: new RegExp(`^${l.text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`, 'i') }));
+const exact = new Map(WRITTEN.map((l) => [`${l.what} ${l.text}`, l]));
+/** The line that was said as `{ what, text }`: its words before a name was filled in, and whether it is wry. */
+export const lineOf = ({ what, text }) => exact.get(`${what} ${text}`) ?? WRITTEN.find((l) => l.what === what && l.is.test(text));
 
 /** How often a pilot of a habit makes its own call in a sector, `[call, fewest, most]` (see above). */
 const HABIT_ASKS = Object.freeze({ guardian: ['guard', 2, 10], grudge: ['grudge', 0, 3] });
@@ -67,6 +77,10 @@ const ODDS = Object.freeze({
   eliteLeads: 0.2, leadsIn: 0.05, sniperIn: 0.05, minelayerIn: 0.05, gunboats: 0.2, mostlyDarts: 0.2, rogues: 0.2, flawless: 0.15, yourHullLow: 0.1,
   creature: 0.25, carrier: 0.15, fromTheWard: 0.05, promoted: 0.05, sawYouFall: 0.1, frontForward: 0.1, frontBack: 0.1, burned: 0.65,
   remembers: 0.5, putMeDown: 0.2, iPutThemDown: 0.2, killedFriend: 0.1, avenged: 0.1,
+  // What the plain lines ask (PR 8), at the shares measured at their calls in 24 runs flown in the sim
+  above: 0.11, below: 0.08, left: 0.07, right: 0.07, ahead: 0.38, close: 0.8, far: 0.04, fighter: 0.5, gunboatKill: 0.02,
+  sniperKill: 0.04, mineKill: 0.02, rammerKill: 0.02, eliteKill: 0.04, noneLeft: 0.05, oneLeft: 0.08, fewLeft: 0.16,
+  manyLeft: 0.37, few: 0.02, youHurt: 0.25, hurtBad: 0.02, unhurt: 0.95, justUs: 0.02,
 });
 const TWISTS = ['ion', 'ambush', 'salvage', 'bounty', null, null, null, null, null], PLACES = ['corona', 'nebula', 'wrecks', 'ringed', 'belt'];
 
@@ -77,7 +91,7 @@ function factsAt(sector, a) {
     ion: twist === 'ion', ambush: twist === 'ambush', salvage: twist === 'salvage', bounty: twist === 'bounty', quiet: twist !== 'ambush',
     corona: place === 'corona', nebula: place === 'nebula', wrecks: place === 'wrecks', ringed: place === 'ringed',
     ourSpace: ours, theirSpace: !ours, ourCapital: home, slotEmpty: fallen, changedSides: changed, firstRun: run === 0, tenthRun: run === 9,
-    allHere: lost === 0, everyoneHome: lost === 0, oneDown: lost === 1, twoDown: lost >= 2, second: a.index === 1, last: a.last === true,
+    longRun: sector.at >= 8, allHere: lost === 0, everyoneHome: lost === 0, oneDown: lost === 1, twoDown: lost >= 2, second: a.index === 1, last: a.last === true,
   };
   const odds = (f) => (Object.hasOwn(ODDS, f) ? ODDS[f] : 0.5);
   // A fact of the sector or the run holds all through it; one of the moment, for that moment.
@@ -106,7 +120,7 @@ export function career(seed, reach = REACH.ordinary) {
       const places = Math.min(4, wingOf(drawMix(rng, 'compact', s, 0)));
       if (places < 2) continue;
       const D = rng.range(150, 210), radio = createRadio(createRng(hashSeed(seed, run, s)).fork('radio'), { heard, ...carried });
-      const sector = { fallen, changed, twist: rng.pick(TWISTS), place: rng.pick(PLACES), ours: rng.chance(0.5), home: rng.chance(0.4), lost: 0, run, roll: hashSeed(seed, run, s, 'facts') };
+      const sector = { at: s, fallen, changed, twist: rng.pick(TWISTS), place: rng.pick(PLACES), ours: rng.chance(0.5), home: rng.chance(0.4), lost: 0, run, roll: hashSeed(seed, run, s, 'facts') };
       const flying = new Set(mates.slice(0, places));
       for (const a of asksOf(rng, past, mates.slice(0, places), D)) {
         if (a.what === 'down') {
@@ -125,7 +139,7 @@ export function career(seed, reach = REACH.ordinary) {
         }
         // Whoever is down is named the same, so a line about one mate counts as the same line about another.
         const line = radio.say({ what, from, who: 'MATE', foe: 'RIVAL', n, is: factsAt(sector, a) }, a.t);
-        if (line) lines.push({ ...line, sector: s, t: a.t });
+        if (line) lines.push({ ...line, wry: lineOf(line).wry, sector: s, t: a.t });
       }
       carried = radio.carried;
       seconds += D;
@@ -138,16 +152,18 @@ export function career(seed, reach = REACH.ordinary) {
 }
 
 /**
- * How much of `runs` (`[[{ what, id, text }]]`, a career's) is said again: `said`, `inRun` said before in its run,
- * `overall` said before at all, and `arrivals` how many arrivals were the last one's pilot and line again.
+ * How much of `runs` (`[[{ what, id, text, wry }]]`, a career's) is said again: `said`, `inRun` said before in its run,
+ * `overall` said before at all, and `arrivals` how many arrivals were the last one's pilot and line again; and `plain`,
+ * how many of the lines said were plain talk (not wry, see voices/lines.js).
  */
 export function repeats(runs) {
-  const ever = new Set(), out = { said: 0, inRun: 0, overall: 0, arrivals: 0 };
+  const ever = new Set(), out = { said: 0, inRun: 0, overall: 0, arrivals: 0, plain: 0 };
   let arrival = null;
   for (const lines of runs) {
     const here = new Set();
-    for (const { what, id, text } of lines) {
+    for (const { what, id, text, wry } of lines) {
       out.said++;
+      if (!wry) out.plain++;
       if (here.has(text)) out.inRun++;
       if (ever.has(text)) out.overall++;
       here.add(text);

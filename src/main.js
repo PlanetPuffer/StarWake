@@ -999,6 +999,7 @@ const DEBUG_COMMANDS = {
   territory: debugTerritory,
   arena: debugArena,
   surface: debugSurface,
+  look: () => view.nextLook(),
   credits: debugCredits,
   fill: debugFill,
   beacon: debugBeacon,
