@@ -3,17 +3,16 @@
 // not true. How they are chosen is in radio.test.js, and when the world asks in squadvoices.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { NAMES, HABIT_IDS, mergePilot, newRookie } from '../src/sim/pilots.js';
 import { BANK, CALLS, KILL_COUNTS, createRadio, speaks } from '../src/sim/radio.js';
 import { BACKGROUNDS, backgroundOf } from '../src/sim/voices/background.js';
 import { FACTS, NO_AIR, asking, killsOf } from '../src/sim/voices/facts.js';
-import { LINES } from '../src/sim/voices/lines.js';
 import { HEARD_MAX, heardRuns, mergeHeard } from '../src/sim/voices/heard.js';
-import { Vector3 } from 'three';
+import { LINES } from '../src/sim/voices/lines.js';
 import { createSim } from '../src/sim/world.js';
-import { bankWar, newWar, toggleMate } from '../src/sim/campaign.js';
-import { NO_TALLY } from '../src/sim/campaign.js';
+import { NO_TALLY, bankWar, newWar, toggleMate } from '../src/sim/campaign.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -112,7 +111,8 @@ test('facts of the sector: its twist, its place, whose space it is, and the fron
   assert.deepEqual([80, 0, -80].map((n) => holds(flown({ ...line(n), run: ours }), 'frontBack')), [false, false, true]);
   assert.ok(!holds(flown({ ...line(80), run: ours }), 'frontForward'), 'not from your own space');
   assert.ok(!holds(f, 'ourCapital'));
-  assert.ok(holds(flown({ run: { mix: { kind: 'squadron', role: 'attack', wing: 3, capital: 'meridian' } } }), 'ourCapital') === (flown({ run: { mix: { kind: 'squadron', role: 'attack', wing: 3, capital: 'meridian' } } }).sim.home !== null));
+  const home = flown({ run: { mix: { kind: 'squadron', role: 'attack', wing: 3, capital: 'meridian' } } });
+  assert.ok(home.sim.home && holds(home, 'ourCapital'));
 });
 
 test('facts of your ship: sound, low, untouched', () => {
