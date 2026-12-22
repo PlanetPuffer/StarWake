@@ -3,8 +3,8 @@
 // soft as dust from any distance and there is no mesh to see the corners of. The shape it walks into is the rule's own
 // (WALL_GAP and FUNNEL_GAP below; tests/storm.test.js runs them against the sim's), pushed in and out by billows.
 //
-// What a frame does is move uniforms. At load, on a desert only, the billows' noise is baked into a small 3D texture and
-// the ground's heights into a map, which cuts the dust softly where it meets the ground.
+// What a frame does is move uniforms. At load, on a desert only, the ground's heights are baked into a map, which cuts the
+// dust softly where it meets the ground, and, the first time, the billows' noise into a small 3D texture.
 import * as THREE from 'three';
 import { STORM_SHAPE, STORM_TOP, TORNADO, stormGap } from '../sim/hazards.js';
 import { DUST, sunDirection } from './surface.js';
@@ -25,6 +25,17 @@ const f = (v) => v.toFixed(5);
  * and the puffs go by.
  */
 export const dustDepth = (gap) => 1 - THREE.MathUtils.smoothstep(gap, EDGE[1], EDGE[0]);
+
+/**
+ * `color` as the film curve shows it (three's ACES, at an exposure of 1). On High the whole picture goes through the curve;
+ * on Low each material does and three then lays its fog over the result, so there the fog must be given its colour as seen
+ * to meet a sky that is not.
+ */
+export function filmed({ r, g, b }) {
+  const k = 1 / 0.6, curve = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+  const x = curve(k * (0.59719 * r + 0.35458 * g + 0.04823 * b)), y = curve(k * (0.07600 * r + 0.90834 * g + 0.01566 * b)), z = curve(k * (0.02840 * r + 0.13383 * g + 0.83777 * b));
+  return new THREE.Color(1.60475 * x - 0.53108 * y - 0.07367 * z, -0.10208 * x + 1.10813 * y - 0.00605 * z, -0.00327 * x - 0.07276 * y + 1.07602 * z);
+}
 
 /** `funnel`'s radius (see sim/hazards.js funnelRadius) as GLSL, a share of its scale at the share of its height `k` names. */
 export const funnelRadiusGLSL = ({ waist, foot, footTo, flare, flareFrom }, k) =>
@@ -57,8 +68,14 @@ float funnelGap(float x, float y, float z) {
   return sqrt(dx * dx + dz * dz) - ${f(TORNADO.radius)} * ${funnelRadiusGLSL(TORNADO, 'k')};
 }`;
 
-/** The billows: puffs with creases between them, two octaves in red and two finer ones in green, tiling; 16 bits, so nothing bands. */
-export function bakeNoise() {
+let noise = null;
+
+/**
+ * The billows, baked once and shared: puffs with creases between them, two octaves in red and two finer ones in green,
+ * tiling; 16 bits, so nothing bands.
+ */
+export function stormNoise() {
+  if (noise) return noise;
   const n = NOISE, P = CELLS, base = new Float32Array(n * n * n), grads = new Float32Array(P * P * P * 3);
   let seed = 12345;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
@@ -77,10 +94,11 @@ export function bakeNoise() {
     const u = fade[x % S], v = fade[y % S], w = fade[z % S];
     const row = (j, k) => { const a = corner(ix, iy + j, iz + k, fx, fy - j, fz - k); return a + (corner(ix + 1, iy + j, iz + k, fx - 1, fy - j, fz - k) - a) * u; };
     const near = row(0, 0) + (row(1, 0) - row(0, 0)) * v, far = row(0, 1) + (row(1, 1) - row(0, 1)) * v;
-    base[at] = near + (far - near) * w;
+    const raw = near + (far - near) * w;
+    base[at] = Math.sqrt(raw * raw + 0.003) * 2.2; // a crease is where the noise crosses nought
   }
-  // An octave of the noise is the noise read at twice the stride. A crease is where it crosses nought.
-  const m = n - 1, puff = (x, y, z, o, by) => { const v = base[((z * o + by) & m) * n * n + ((y * o + by) & m) * n + ((x * o + by) & m)]; return Math.sqrt(v * v + 0.003) * 2.2; };
+  // An octave of it is it read at twice the stride.
+  const m = n - 1, puff = (x, y, z, o, by) => base[(((z * o + by) & m) * n + ((y * o + by) & m)) * n + ((x * o + by) & m)];
   const out = new Uint16Array(n * n * n * 2), half = THREE.DataUtils.toHalfFloat;
   for (let z = 0, at = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, at += 2) {
     out[at] = half(0.7 * puff(x, y, z, 1, 0) + 0.3 * puff(x, y, z, 2, 11));
@@ -92,6 +110,7 @@ export function bakeNoise() {
   tex.wrapS = tex.wrapT = tex.wrapR = THREE.RepeatWrapping;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
+  noise = tex;
   return tex;
 }
 
@@ -107,7 +126,7 @@ export function bakeGround(terrain) {
   return tex;
 }
 
-// The hull: a unit box (for a tornado, a cone wider at its top), placed by uniforms, not the mesh's own matrix, whose
+// The hull: a unit box, placed by uniforms, not the mesh's own matrix, whose
 // position only says how far off it is among what is drawn see-through. Its far faces are drawn, so it is there from inside too.
 const HULL = /* glsl */ `
 uniform vec3 uAt, uHalf;
@@ -115,9 +134,6 @@ uniform vec2 uFace;
 varying vec3 vW;
 void main() {
   vec3 p = position * uHalf;
-  #ifdef FUNNEL
-    p.xz *= 0.85 + 0.15 * position.y; // as wide as its thrown dust at the ground
-  #endif
   vW = uAt + vec3(uFace.x * p.x - uFace.y * p.z, p.y, uFace.y * p.x + uFace.x * p.z);
   gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
 }`;
@@ -131,6 +147,7 @@ uniform vec3 uAt, uHalf, uSunDir, uFogColor;
 uniform vec2 uFace, uFog;
 uniform float uTime, uMean, uFine, uInside;
 varying vec3 vW;
+const float LEFT = 0.06; // with this much of the view left through the dust, it is as good as solid
 /** The ground's height over the mean under a point, from the map. */
 float ground(vec2 xz) { return textureLod(uGround, xz / ${f(MAP_HALF * 2)} + 0.5, 0.0).r; }
 /** Where a ray from o along d is within a cylinder of radius (or oval of radii) e round the hull's middle: from .x to .y, or .y < .x. */
@@ -176,7 +193,7 @@ void main() {
   else span.y = min(span.y, (uHalf.y - ro.y) / max(rd.y, 1e-4));
   float t = max(span.x, 14.0), clear = 1.0;
   if (t >= span.y) discard;
-  int steps = uFine > 0.5 ? 24 : 14;
+  int steps = uFine > 0.5 ? 24 : 12;
   vec4 met = vec4(0.0); // of the dust the ray met, by its cover: how far along it, its noise and how far under the edge
   for (int i = 0; i < steps; i++) {
     vec3 p = ro + rd * t;
@@ -190,7 +207,7 @@ void main() {
         float b = billow(n), skirt = 26.0 * (1.0 - smoothstep(0.0, 45.0, over)); // dust spilling out along the ground
         float s = gap - STRAY * (b - 0.5) - skirt * (0.4 + b);
         float thick = smoothstep(12.0, -21.0, s);
-        step = max(s * 0.8, uFine > 0.5 ? 10.0 : 18.0);
+        step = max(s * 0.8, uFine > 0.5 ? 10.0 : 21.0);
         if (uFine > 0.5 && gap > -10.0) { // wisps torn off it, streaming by
           float w = textureLod(uNoise, vec3(dot(p.xz, uWind) - uTime * 38.0, p.y * 2.6, dot(p.xz, vec2(-uWind.y, uWind.x)) * 1.7) / 700.0, 0.0).r;
           thick = max(thick, 0.12 * smoothstep(0.4, 0.95, w) * smoothstep(46.0, 6.0, gap));
@@ -199,14 +216,14 @@ void main() {
           float cover = 1.0 - exp(-thick * step * 0.105 * smoothstep(12.0, 90.0, t) * smoothstep(-4.0, 24.0, over));
           met += clear * cover * vec4(t, n, gap);
           clear *= 1.0 - cover;
-          if (clear < 0.04) break;
+          if (clear < LEFT) break;
         }
       }
     }
     t += step;
     if (t > span.y) break;
   }
-  float a = (1.0 - clear) * (1.0 - smoothstep(0.7, 1.0, uInside));
+  float a = min((1.0 - clear) / (1.0 - LEFT), 1.0) * (1.0 - smoothstep(0.9, 1.0, uInside));
   if (a < 0.004) discard;
   met /= 1.0 - clear;
   t = met.x;
@@ -252,7 +269,7 @@ void main() {
   else span.y = min(span.y, (uHalf.y - ro.y) / max(rd.y, 1e-4));
   float t = max(span.x, 0.0), clear = 1.0, sum = 0.0;
   if (t >= span.y) discard;
-  int steps = uFine > 0.5 ? 30 : 18;
+  int steps = uFine > 0.5 ? 30 : 16;
   for (int i = 0; i < steps; i++) {
     vec3 p = ro + rd * t;
     float k = p.y / ${f(TORNADO.height)}, gap = funnelGap(p.x, p.y, p.z), step = gap - 30.0;
@@ -268,16 +285,16 @@ void main() {
       float s = gap - r * 0.9 * (b - 0.62); // torn: its edge eaten well in, and out a little
       float thick = smoothstep(r * 0.3, -r * 0.6, s) * (1.0 - smoothstep(0.55, 1.0, k)) * 3.2 / r;
       thick += 0.05 * smoothstep(0.25, 0.75, b + 0.25 - max(far + 25.0, 0.0) / 45.0 - over / 95.0) * smoothstep(-3.0, 6.0, over);
-      step = max(min(s, 40.0) * 0.6, r * 0.16 + 2.0);
+      step = max(min(s, 40.0) * 0.7, r * (uFine > 0.5 ? 0.16 : 0.24) + 2.0);
       float cover = 1.0 - exp(-thick * step * smoothstep(2.0, 25.0, t));
       sum += clear * cover * t;
       clear *= 1.0 - cover;
-      if (clear < 0.03) break;
+      if (clear < LEFT) break;
     }
     t += max(step, 3.0) * 0.85;
     if (t > span.y) break;
   }
-  float a = (1.0 - clear) * (1.0 - uInside);
+  float a = min((1.0 - clear) / (1.0 - LEFT), 1.0) * (1.0 - uInside);
   if (a < 0.004) discard;
   t = sum / (1.0 - clear);
   vec3 p = ro + rd * t;
@@ -325,13 +342,13 @@ void main() {
  */
 export function createStorms(sim, root, scene) {
   const { terrain, hazards: h } = sim;
-  const noise = bakeNoise(), map = bakeGround(terrain), box = new THREE.BoxGeometry(2, 2, 2);
+  const map = bakeGround(terrain), box = new THREE.BoxGeometry(2, 2, 2);
   const shared = {
-    uNoise: { value: noise }, uGround: { value: map }, uSunDir: { value: sunDirection(terrain.plan) }, uFogColor: { value: scene.fog.color },
+    uNoise: { value: stormNoise() }, uGround: { value: map }, uSunDir: { value: sunDirection(terrain.plan) }, uFogColor: { value: scene.fog.color.clone() },
     uFog: { value: new THREE.Vector2(scene.fog.near, scene.fog.far) }, uTime: { value: 0 }, uMean: { value: terrain.mean }, uFine: { value: 1 }, uInside: { value: 0 },
   };
-  const hull = (fragmentShader, defines, uniforms) => {
-    const material = new THREE.ShaderMaterial({ vertexShader: HULL, fragmentShader, defines, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, uniforms: { ...shared, ...uniforms } });
+  const hull = (fragmentShader, uniforms) => {
+    const material = new THREE.ShaderMaterial({ vertexShader: HULL, fragmentShader, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, uniforms: { ...shared, ...uniforms } });
     const mesh = new THREE.Mesh(box, material);
     mesh.name = 'storm';
     mesh.frustumCulled = false; // its place is in its uniforms
@@ -342,13 +359,13 @@ export function createStorms(sim, root, scene) {
   const { wind } = terrain.plan, along = new THREE.Vector2(Math.cos(wind), Math.sin(wind));
   const walls = h.storms.map((s) => {
     const by = (turn) => new THREE.Vector3(...lobes.map(([, r, share]) => r * turn(share * s.phase)));
-    return { s, gap: 0, mesh: hull(WALL, {}, {
+    return { s, gap: 0, mesh: hull(WALL, {
       uAt: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector2() },
       uSize: { value: new THREE.Vector2() }, uWind: { value: along }, uLobeC: { value: by(Math.cos) }, uLobeS: { value: by(Math.sin) },
     }) };
   });
   const wide = TORNADO.radius * (TORNADO.waist + TORNADO.flare) + TORNADO.lean;
-  const tornadoes = h.spouts.map((p) => ({ p, mesh: hull(FUNNEL, { FUNNEL: 1 }, {
+  const tornadoes = h.spouts.map((p) => ({ p, mesh: hull(FUNNEL, {
     uAt: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3(wide, TORNADO.height, wide) }, uFace: { value: new THREE.Vector2(1, 0) }, uSway: { value: 0 },
   }) }));
 
@@ -360,7 +377,7 @@ export function createStorms(sim, root, scene) {
   for (let i = 0; i < PUFFS.high; i++) {
     const r = (n) => { const v = Math.sin((i + 1) * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); }; // a fixed scatter
     at.set([r(3), r(4), r(5), 50 + 60 * r(1)], i * 4);
-    look.set([i % 2, 0.45 + 0.3 * r(6), 0.7 + 0.6 * r(7)], i * 3);
+    look.set([i % 2, 0.3 + 0.25 * r(6), 0.7 + 0.6 * r(7)], i * 3);
   }
   puffs.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
   puffs.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
@@ -372,7 +389,9 @@ export function createStorms(sim, root, scene) {
   blown.frustumCulled = false;
   root.add(blown);
 
-  const { fog } = scene, clear = { near: fog.near, far: fog.far, color: fog.color.clone() }, { lerp } = THREE.MathUtils;
+  const { fog } = scene, clear = { near: fog.near, far: fog.far, color: fog.color.clone() }, haze = shared.uFogColor.value;
+  const close = (from, to, k) => from * (to / from) ** k; // by shares, so the last of the edge does not open the view its dust had shut
+  const seen = filmed(DUST);
   return {
     update(time, camera, quality) {
       const c = camera.position;
@@ -399,9 +418,10 @@ export function createStorms(sim, root, scene) {
       shared.uInside.value = inside;
       puffs.instanceCount = PUFFS[quality] ?? PUFFS.high;
       blown.visible = inside > 0;
-      fog.near = lerp(clear.near, STORM_FOG[0], inside);
-      fog.far = lerp(clear.far, STORM_FOG[1], inside);
-      fog.color.copy(clear.color).lerp(DUST, inside);
+      fog.near = close(clear.near, STORM_FOG[0], inside);
+      fog.far = close(clear.far, STORM_FOG[1], inside);
+      haze.copy(clear.color).lerp(DUST, inside);
+      fog.color.copy(clear.color).lerp(quality === 'low' ? seen : DUST, inside);
       shared.uFog.value.set(fog.near, fog.far);
       return inside;
     },
@@ -409,7 +429,7 @@ export function createStorms(sim, root, scene) {
       for (const { mesh } of [...walls, ...tornadoes]) { root.remove(mesh); mesh.material.dispose(); }
       root.remove(blown);
       blown.material.dispose();
-      for (const o of [puffs, quad, box, noise, map]) o.dispose();
+      for (const o of [puffs, quad, box, map]) o.dispose();
     },
   };
 }

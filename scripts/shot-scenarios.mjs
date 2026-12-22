@@ -523,7 +523,7 @@ export const SCENARIOS = {
         ['open', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [640, 95, -200], [0, 145, 0])],
         ['mesa', PUT_STORMS('mesa', [[0, 0]]), LOOK_AT_STORM('mesa', [640, 95, -200], [0, 145, 0])],
         ['near', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [260, 65, 20], [0, 80, 0])],
-        ['edge', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [165, 65, 20], [0, 80, 0])],
+        ...[230, 165, 135, 100].map((x, k) => [`entry-${k + 1}`, PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [x, 65, 20], [0, 60, 60])]),
         ['along', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [210, 60, -420], [120, 90, 300])],
         ['inside', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [60, 40, 0], [400, 20, 60])],
         ['over', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [420, 480, -300], [0, 200, 0])],
