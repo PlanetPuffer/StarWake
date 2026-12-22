@@ -1,7 +1,8 @@
 // What a second of the game costs, screen by screen, on a display of a given rate: `npm run heat` (or `node
 // tests/tools/heat.mjs`) plays the built game in a headless Chrome on the real GPU and prints, for each second, the frames
-// drawn, the GPU's milliseconds, the watts it draws (the whole machine's: close other things that draw), and the CPU's: the page's main thread, all of the page's process, and Chrome's GPU process
-// (what the page's drawing costs the CPU). macOS only (the GPU's time is what the kernel counts for Chrome's GPU process).
+// drawn, the GPU's milliseconds, the watts it draws (the whole machine's: close other things that draw), and the CPU's:
+// the page's main thread, all of the page's process, and Chrome's GPU process (what the page's drawing costs the CPU).
+// macOS only (the GPU's time is what the kernel counts for Chrome's GPU process).
 //
 //   --scenes a,b        only these (--list names them)            --quality high,low   the qualities (default high)
 //   --hz N              the display's rate (default 120)          --limit 60,display   the frame rate setting (default 60)
@@ -10,14 +11,18 @@
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's; one from before the
 //                       setting ignores --limit
 //
-// Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down). Headless Chrome shows 60 frames a second whatever the screen, so the display is
-// stood in for: the page's animation frames come from a timer at --hz, and frames past 60 are drawn and never put on the
-// page, which leaves out some of what a real 120 Hz screen costs. A page with CSS animations still runs those at 60. The
-// GPU clocks itself down when it has little to do, so half the frames may take more than half the milliseconds: the watts
-// say what that is worth.
+// Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down),
+// and the load is the machine's highest one-minute average beside them: past the number of cores, trust the frames before
+// the CPU's milliseconds.
+//
+// Headless Chrome shows 60 frames a second whatever the screen, so the display is stood in for: the page's animation
+// frames come from a timer at --hz (a page's timers keep up to about 200), and frames past 60 are drawn and never put on
+// the page, which leaves out some of what a real 120 Hz screen costs. A page with CSS animations still runs those at 60.
+// The GPU clocks itself down when it has little to do, so half the frames may take more than half the milliseconds: the
+// watts say what that is worth.
 import { execFile, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
@@ -118,7 +123,8 @@ function gpuMs(pid) {
 /** The watts the graphics chip draws over `seconds` (see gpuwatts.c, built the first time), NaN where it cannot be read. */
 async function gpuWatts(seconds) {
   if (watts === undefined) {
-    const built = join(mkdtempSync(join(tmpdir(), 'starwake-heat-')), 'gpuwatts');
+    const dir = mkdtempSync(join(tmpdir(), 'starwake-heat-')), built = join(dir, 'gpuwatts');
+    process.on('exit', () => rmSync(dir, { recursive: true }));
     spawnSync('cc', [join(root, 'tests/tools/gpuwatts.c'), '-o', built, '-framework', 'CoreFoundation', '-lIOReport']);
     watts = existsSync(built) ? built : null;
   }
@@ -153,17 +159,17 @@ async function read(file, name, quality, limit, o) {
     const a = await sample();
     const drawn = (await Promise.all([gpuWatts(o.seconds), tab.waitForTimeout(o.seconds * 1000)]))[0];
     const b = await sample(), seconds = (b.t - a.t) / 1000;
-    return { ...Object.fromEntries(COLUMNS.map((k) => [k, (b[k] - a[k]) / seconds])), watts: drawn };
+    return { ...Object.fromEntries(Object.keys(b).map((k) => [k, (b[k] - a[k]) / seconds])), watts: drawn, load: loadavg()[0] };
   } finally {
     await browser.close();
   }
 }
 
-const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome'];
+const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome', 'load'];
 const o = options(process.argv.slice(2));
 if (process.platform !== 'darwin') throw new Error('macOS only: it reads the GPU time the kernel counts');
 o.html ??= [['now', builtPage()]];
-console.log(`a second on a ${o.hz} Hz display, ${o.size.join('x')} at ${o.ratio}x, the least of ${o.rounds} (watts: the middle); ms but for the frames and the animation frames asked for`);
+console.log(`a second on a ${o.hz} Hz display, ${o.size.join('x')} at ${o.ratio}x, the least of ${o.rounds} (watts: the middle, load: the most); ms but for the frames and the animation frames asked for`);
 console.log(['screen'.padEnd(13), 'build'.padEnd(24), ...COLUMNS.map((c) => c.padStart(8))].join(''));
 for (const scene of o.scenes) {
   const rows = o.html.flatMap(([name, file]) => o.quality.flatMap((q) => o.limit.map((l) => ({ label: `${name} ${q} ${l}`, args: [file, scene, q, l, o], readings: [] }))));
@@ -171,7 +177,7 @@ for (const scene of o.scenes) {
   for (const { label, readings } of rows) {
     const reading = COLUMNS.map((c) => {
       const list = readings.map((x) => x[c]).sort((a, b) => a - b);
-      return list[c === 'watts' ? list.length >> 1 : 0];
+      return list[c === 'watts' ? list.length >> 1 : c === 'load' ? list.length - 1 : 0];
     });
     console.log([scene.padEnd(13), label.padEnd(24), ...reading.map((v, i) => v.toFixed(i < 2 ? 0 : 1).padStart(8))].join(''));
   }
