@@ -447,7 +447,8 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
 
-const CLEAR_STORMS = { call: `(() => { for (const s of starwake.sim.hazards?.storms ?? []) s.x = s.z = 1e5; return 'ok'; })()` };
+/** The weather held off the pictures: walls of dust and tornadoes put off the map, and no gust of snow while they are taken. */
+const CALM = { call: `(() => { const h = starwake.sim.hazards; [...(h?.storms ?? []), ...(h?.spouts ?? [])].forEach((s, k) => { s.x = s.z = 9000 + k * 900; }); if (h?.gust) Object.assign(h.gust, { phase: 'idle', timer: 1e9 }); return 'ok'; })()` };
 const RUN_JS = (body) => ({ call: `(() => { ${body}; return 'ok'; })()` });
 
 /** The shots that measure `pick`'s ships: `-bare` (no lamps or beacon), `-none` (no ships) and `-mask`, then all drawn. */
@@ -727,7 +728,7 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
         ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
-          { call: FIND_CONVOY(from, { biome: ground }) }, CLEAR_STORMS, { settle: 6 },
+          { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
           ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(), convoyPick)), ...fixed(ground),
         ]),
       ];
