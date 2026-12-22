@@ -360,3 +360,45 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 
 §3, §4.1's nerve and §7's build 2 are built as flights: see "Built: PR 2" in `2026-12-08-rival-flights-design.md`. The
 duel itself (§4) is not.
+
+## Built: the squadron duel (PR 3, branch `squadron-duel`)
+
+`src/sim/duel.js` (numbers and pure rules) and `src/sim/duelfight.js` (flown), on PR 2's `squad.js` (its nerve and
+pulling out split into `stepNerve`, which your side uses) and `rivalsquad.js`. A card's mix carries `duel`.
+
+**Dial moved** (§4.1's second): a rival's hull and shield in a duel are **2.2 times** theirs elsewhere. `RIVAL_ON_MATE`
+and the one extra ship are as they were. The difficulty bands, the war's pace (no squadron) and the flights read the same.
+
+Win rates, 768 duels a pilot over two seed sets (`node tests/tools/duelfight.mjs --n 48`, and `--from 101`):
+
+| Roster | Good (70%) | Average (50-55%) | Weak (30%) |
+|---|---|---|---|
+| Rookies 3 v 4, sector 5 | 94 | 48 | 19 |
+| Regulars 2 v 3, sector 5 | 83 | 46 | 29 |
+| Regulars 4 v 5, sector 8 | 69 | 43 | 25 |
+| Veterans 4 v 4, sector 12 | 55 | 45 | 28 |
+| **All** | **75** | **45** | **25** |
+
+Over the four rosters each is within ten; **one roster alone is not** (a good pilot wins rookie duels nearly always and
+veteran duels about half the time). No dial the spec names narrows that. Pilots put out a duel: yours about 0.1, theirs
+0.2 (weak) to 0.9 (good). Theirs pull out far more than they are shot down (2 to 4 a duel). A duel lasts from 2 s (their
+leader shot down as they arrive) to the 3 minutes, the middle one 30 to 170 s by roster; a weak or average pilot's draws
+up to a third of rookie duels. Scripted hands die in up to half of veteran duels, mostly from the sector itself.
+
+**§5**, with duels at these rates (`tests/warpace.test.js`): both sides at least 6.4 of 8 fit after 10 and 30 runs;
+under four fit in 0% of yours and at most 6.5% of theirs; deaths a run at most 0.34. Duels met: 0.39 a run at ordinary
+play (sectors 4 to 10), 0.66 strong, 0.03 weak. Your 17 of 30 weak wars lost and 8.99 runs ordinary are unchanged with no
+squadron picked; with three mates picked a weak pilot loses almost none, duels or not, which predates this.
+
+**Where it departs from the design:**
+- A planet card is never a duel (nor is an objective's), so a run meets one a little less often than §4 says.
+- No capital, boss, twist, distress call or rival flight in a duel's sector. Its half wave has no rogue raid or Reaver.
+- Only the two navies' pilots are offered one: the Bloom has no squadron to duel with.
+- The nerve counts those flying as their squadron arrives; a mate lost in the half wave is not in it, and with every
+  mate lost there the duel is lost as they arrive.
+- The break-off hole opens within 80 degrees of dead astern, 525 to 1500 off; with your back to the arena's edge it
+  opens once there is room behind you. It closes as the duel is won or drawn.
+- In a duel no pilot breaks off and comes back by their own nerve: §4.1's quarter hull is the only pulling out.
+- A beacon wing may be called and counts for none of your nerve; a rival that shoots one down still gets its half back.
+- A third pilot of a side shot down reads `GOT OUT` and is on no book.
+

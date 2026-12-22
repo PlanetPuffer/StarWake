@@ -29,7 +29,7 @@ export function stepRivalSquad(squad, sim, dt) {
   }
   if (members.length === 0) return { pulled: [], broke: false, gone: [] };
   for (const w of sim.wing) {
-    if (w.alive && w.side === p.side && !arriving(w)) yours.push({ id: w.id, pos: w.flight.position, health: (w.dmg.hull + w.dmg.shield) / (w.dmg.hullMax + w.dmg.shieldMax) });
+    if (w.alive && w.side === p.side && !w.leaving && !arriving(w)) yours.push({ id: w.id, pos: w.flight.position, health: (w.dmg.hull + w.dmg.shield) / (w.dmg.hullMax + w.dmg.shieldMax) });
   }
   const out = stepSide(squad.side, { members, yours, you: { id: p.id, pos: p.flight.position, seen: p.alive && !p.unseen } }, dt);
   const ship = (id) => squad.ships.find((e) => e.id === id);
