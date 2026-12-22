@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
 import { splitHardware } from '../gen/hardware.js';
-import { FRAME_RATE, IDLE_RATE, createPacer } from '../platform/loop.js';
+import { createPacer } from '../platform/loop.js';
 
 export const FOV = 30;       // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
@@ -183,10 +183,10 @@ function blankPreview(canvas) {
  * `resize(w, h)` its size in CSS pixels (none: not shown); `start()` / `stop()` its animation frames (a ship's
  * turning, a show's running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels
  * ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until it comes back) or 'none' (no
- * WebGL); `onChange()` hears it change. `rate(idle)` is the frames a second to draw at (see platform/loop.js), a ship
+ * WebGL); `onChange()` hears it change. `rate(idle)` is the frames a second to draw at (see platform/loop.js; every refresh unless told), a ship
  * turning being idle and a show not. `makeRenderer(canvas)` makes its renderer (a WebGL one; a test's stand-in).
  */
-export function createPreview({ onChange = () => {}, rate = (idle) => (idle ? IDLE_RATE : FRAME_RATE), makeRenderer = (canvas) => new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }) } = {}) {
+export function createPreview({ onChange = () => {}, rate = () => Infinity, makeRenderer = (canvas) => new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }) } = {}) {
   const canvas = document.createElement('canvas');
   let renderer;
   try {

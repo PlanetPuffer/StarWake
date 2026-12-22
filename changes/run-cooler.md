@@ -5,7 +5,8 @@
   than 60 Hz the game draws every second (third, fourth) refresh, evenly
   spaced: 60 frames a second on a 120 or 240 Hz screen, 72 on 144, 55 on 165,
   50 on 100. `Frame rate: Display` draws at every refresh, as before. The
-  choice is kept in your save. On a 60 or 75 Hz display both are the same.
+  choice is kept in your save. On a 60 or 75 Hz display flight is drawn the
+  same on both.
 
 ### Changed
 

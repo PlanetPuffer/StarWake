@@ -117,7 +117,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* Aim overlay and warnings only mean something in flight (body[data-mode] is set by main.js); the card, the log and the kit
    notes show aboard too. */
 body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .card, body:not([data-mode="playing"]):not([data-mode="aboard"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
-body:not([data-mode="playing"]) :is(.hud-svg, .radar-box, .warnings) * { animation: none !important; } /* unseen, a blink would still be worked out every frame */
+body:not([data-mode="playing"]) :is(.hud-svg *, .radar-box *, .warnings *, .ion-static) { animation: none !important; } /* unseen, a blink would still be worked out every frame */
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -134,8 +134,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* In an ion storm faint static crawls over the screen, thickest at its edges. */
 .ion-static { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s;
   background: repeating-linear-gradient(0deg, rgba(196, 162, 255, 0.07) 0 1px, transparent 1px 3px);
-  -webkit-mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%); mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%); }
-.ion-static.on { opacity: 1; animation: ion-crawl 0.9s steps(6) infinite; } /* only while it shows: unseen, it would still be worked out every frame */
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%); mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%);
+  animation: ion-crawl 0.9s steps(6) infinite; }
+.ion-static.on { opacity: 1; }
 @keyframes ion-crawl { from { background-position: 0 0; } to { background-position: 0 18px; } }
 
 /* Directional hit flash: a red glow on the edge the shot came from. */

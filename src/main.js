@@ -393,10 +393,10 @@ function route(ev) {
   }
 }
 
-/** `interval` is the uncapped seconds since the last animation frame; frames drawn outside the loop have none. */
+/** `interval` is the uncapped seconds since the last frame drawn; frames drawn outside the loop have none. */
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
-  if (dt > 0) fps += (1 / dt - fps) * 0.08;
+  if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   const wash = passage === null ? 0 : entryLevel(passage);
   const events = view.frame(dt, alpha, aim.quaternion, wash);
   if (mode === 'route') routeScreen.update(dt);

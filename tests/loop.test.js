@@ -91,6 +91,28 @@ test('some frames late: the others keep their pace', () => {
   for (const g of gaps(drawn(pacer, times))) assert.ok(g > 1.9 * frame && g < 4.1 * frame, `a gap of ${g}`);
 });
 
+/** The gaps, in refreshes, of 20 s drawn at `target` on `hz`, a drawn frame holding up the next refresh for 11 ms or, for `share` of them, 6; past the first half second, in which it learns the display's rate. */
+function heavy(hz, target, share) {
+  const pacer = createPacer(), period = 1000 / hz, times = [];
+  let asked = 0, seed = 1;
+  for (let k = 1; k < 20 * hz;) {
+    asked++;
+    if (!pacer.due(k * period, target)) { k++; continue; }
+    times.push(k * period);
+    seed = (seed * 16807) % 2147483647;
+    k += Math.ceil((seed / 2147483647 < share ? 6 : 11) / period);
+  }
+  return { asked, drawn: times.length, gaps: gaps(times.filter((t) => t > 500)).map((g) => Math.round(g / period)) };
+}
+
+test('frames that mostly miss a fast display\'s refresh, and now and then make it, are still evenly spaced', () => {
+  for (const share of [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.8, 1]) {
+    for (const hz of [120, 144]) assert.deepEqual([...new Set(heavy(hz, FRAME_RATE, share).gaps)], [2], `${hz} Hz, ${share} of the frames quick`);
+    const all = heavy(120, Infinity, share);
+    assert.equal(all.drawn, all.asked, `the display setting skipped a refresh with ${share} of the frames quick`);
+  }
+});
+
 test('the display setting draws every refresh, and a change of setting takes hold at once', () => {
   const pacer = createPacer(), times = refreshes(120, 1);
   assert.equal(drawn(pacer, times, Infinity).length, times.length);
