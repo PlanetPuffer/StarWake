@@ -10,7 +10,7 @@
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's; one from before the
 //                       setting ignores --limit
 //
-// Each reading is the least of the rounds. Headless Chrome shows 60 frames a second whatever the screen, so the display is
+// Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down). Headless Chrome shows 60 frames a second whatever the screen, so the display is
 // stood in for: the page's animation frames come from a timer at --hz, and frames past 60 are drawn and never put on the
 // page, which leaves out some of what a real 120 Hz screen costs. A page with CSS animations still runs those at 60. The
 // GPU clocks itself down when it has little to do, so half the frames may take more than half the milliseconds: the watts
@@ -163,13 +163,16 @@ const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome'];
 const o = options(process.argv.slice(2));
 if (process.platform !== 'darwin') throw new Error('macOS only: it reads the GPU time the kernel counts');
 o.html ??= [['now', builtPage()]];
-console.log(`a second on a ${o.hz} Hz display, ${o.size.join('x')} at ${o.ratio}x, the least of ${o.rounds}; ms but for the frames and the animation frames asked for`);
+console.log(`a second on a ${o.hz} Hz display, ${o.size.join('x')} at ${o.ratio}x, the least of ${o.rounds} (watts: the middle); ms but for the frames and the animation frames asked for`);
 console.log(['screen'.padEnd(13), 'build'.padEnd(24), ...COLUMNS.map((c) => c.padStart(8))].join(''));
 for (const scene of o.scenes) {
   const rows = o.html.flatMap(([name, file]) => o.quality.flatMap((q) => o.limit.map((l) => ({ label: `${name} ${q} ${l}`, args: [file, scene, q, l, o], readings: [] }))));
   for (let r = 0; r < o.rounds; r++) for (const row of rows) row.readings.push(await read(...row.args));
   for (const { label, readings } of rows) {
-    const least = COLUMNS.map((c) => Math.min(...readings.map((x) => x[c])));
-    console.log([scene.padEnd(13), label.padEnd(24), ...least.map((v, i) => v.toFixed(i < 2 ? 0 : 1).padStart(8))].join(''));
+    const reading = COLUMNS.map((c) => {
+      const list = readings.map((x) => x[c]).sort((a, b) => a - b);
+      return list[c === 'watts' ? list.length >> 1 : 0];
+    });
+    console.log([scene.padEnd(13), label.padEnd(24), ...reading.map((v, i) => v.toFixed(i < 2 ? 0 : 1).padStart(8))].join(''));
   }
 }
