@@ -88,7 +88,7 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
-  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
+  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
   shielded,
 } from './capitalraid.js';
 import { FORGE, openFinisher } from './finisher.js';
@@ -820,6 +820,7 @@ export function createSim({
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss, an Aegis, a Reaver)
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
+      idle: false, // a capital's part that neither thinks, flies nor fires (see capitalraid.js IDLE_PARTS): the step's ship loops pass it over
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
       required: false, // a surface's required target as its plan stands it: grown, hit past its look, a beacon on it (see spawnGround)
@@ -3741,6 +3742,7 @@ export function createSim({
     for (const p of bossParts(cap.plan, cap.look)) {
       const part = addPart(cap, p.plan, mountOn(p.mount, cap.parts));
       part.arrival = cap.arrival;
+      part.idle = IDLE_PARTS.has(part.role);
       if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
     }
     const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1); // a battle's capital its share of the battle's pay
@@ -9811,7 +9813,8 @@ export function createSim({
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
-    const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
+    const crew = sim.capitals.length > 0 ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
+    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
@@ -9842,7 +9845,7 @@ export function createSim({
       if (held) pinAnchor();
       boardBay();
     }
-    sim.enemies.forEach((e, i) => {
+    crew.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
       fly(e.flight, enemyControls[i], flightOf(e), dt);
@@ -9879,7 +9882,7 @@ export function createSim({
       if (riderOnYou() && misfireRng.chance(RIDER_MISFIRE)) emit({ type: 'misfire', id: player.id }); // the rider jams the shot
       else firePrimary(shot);
     }
-    sim.enemies.forEach((e, i) => {
+    crew.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = aiGuns(e, sim, dt) ?? c.fire;
       if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over

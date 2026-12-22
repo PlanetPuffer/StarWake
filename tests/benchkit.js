@@ -4,6 +4,7 @@
 // docs/superpowers/specs/2026-11-26-capital-ships-design.md §4) is held against the busiest of these.
 // A test file that times steps with it is named `<name>perf.test.js`: `npm test` runs those after the rest, one file at
 // a time, so no other test file loads the machine while they time (load skews the ratios, not only the times).
+import { FLEET_OUT_MOST, TURNING_POINT } from '../src/sim/fleetjobs.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { alarmed } from './capitalkit.js';
 import { Vector3 } from 'three';
@@ -209,22 +210,31 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true, ne
 
 /**
  * A full fleet battle (see battle.js), the player flying for the Compact against the Hegemony in a battle-size sector
- * `BENCH_SECTOR` of `seed`, flown `seconds` from its opening (both capitals arrived, trading broadsides, both fleets
- * launched to their cap with their bombers on their runs), the player invincible and fighting by the pilot.
+ * `BENCH_SECTOR` of `seed`, past its turning point with both fleets out to within two of their cap (see fleetjobs.js
+ * FLEET_OUT_MOST): the turning point is brought on at FULL_FROM (both bars set to half), and it is flown until then. The
+ * player is invincible and fights by the pilot.
  */
-export function fleetBattle({ seed = 7, seconds = 40 } = {}) {
+export function fleetBattle({ seed = 7 } = {}) {
   const progress = startingProgress(1);
   const sim = createSim({
     seed, environment: 'belt', loadout: mergeLoadout({}), ship: shipStats({ ...progress, side: 'compact' }),
     sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: 'hegemony' }, territory: { kind: 'rival', sides: ['hegemony'], wing: 0 } },
   });
   sim.invincible = true;
-  for (let i = 0; i < seconds / DT; i++) {
+  const full = () => sim.time > FULL_FROM && [0, 1].every((i) => outOf(sim, sim.capitals[i]) >= FLEET_OUT_MOST - 2);
+  while (!full()) {
+    if (sim.time > FULL_BY) throw new Error(`seed ${seed}: the field never filled: ${sim.capitals.map((c) => outOf(sim, c)).join(' and ')} out`);
+    const turning = sim.time <= FULL_FROM;
     sim.step(DT, pilot(sim));
     sim.drainEvents();
+    if (turning && sim.time > FULL_FROM) for (const cap of sim.capitals) cap.hullBar.hp = Math.min(cap.hullBar.hp, cap.hullBar.max * TURNING_POINT);
   }
   return sim;
 }
+/** When fleetBattle brings on the turning point, and by when its field must have filled (s). */
+const FULL_FROM = 60, FULL_BY = 240;
+/** The ships of capital `cap`'s fleet flying in `sim`. */
+export const outOf = (sim, cap) => sim.enemies.filter((e) => e.alive && e.carrier === cap.id).length;
 
 /** A boss sector's boss has its beam up (charging or sweeping; see beam.js), or is gone. */
 const beaming = (sim) => !sim.boss?.alive || sim.boss.ai.beam.mode !== 'idle';

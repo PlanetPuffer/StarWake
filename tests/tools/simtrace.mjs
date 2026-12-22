@@ -100,7 +100,7 @@ add('boss with a capital', (k, seed) => k.bench.bossFight('carrier', { seed, cap
 for (const holder of ['compact', 'hegemony']) add(`raid ${holder}`, (k, seed) => k.bench.capitalRaid({ seed, holder }));
 add('capital sector', (k, seed) => k.bench.capitalSector({ seed }));
 add('capital exchange', (k, seed) => k.bench.capitalExchange({ seed, breakUp: true }));
-add('fleet battle', (k, seed) => k.bench.fleetBattle({ seed, seconds: 20 }));
+add('fleet battle', (k, seed) => k.bench.fleetBattle({ seed }));
 for (const side of ['compact', 'hegemony']) add(`your squadron ${side}`, (k, seed) => k.bench.yourSquadron({ seed, side }));
 
 /** A number to the last bit, -0 and NaN included. */

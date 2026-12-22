@@ -33,6 +33,8 @@ export const CAPITAL_RAIDS_MOST = 2;
 export const TURRET = 'pdturret', BATTERY = 'terracegun', BAY = 'bay', ENGINE = 'engine', EMITTER = 'emitter';
 /** …its sections' fire-control nodes, and the Bastion's coolant lines. */
 export const NODE = 'firenode', COOLANT = 'coolant';
+/** The parts that neither think, fly nor fire: what a gun does each step they need not (see the world's step). */
+export const IDLE_PARTS = Object.freeze(new Set([BAY, ENGINE, EMITTER, NODE, COOLANT]));
 /** Its guns. */
 export const TURRETS = Object.freeze(new Set([TURRET, BATTERY]));
 /**

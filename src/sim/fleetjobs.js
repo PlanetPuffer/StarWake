@@ -13,7 +13,8 @@ import { FACING_AWAY, facing } from './targeting.js';
 const ships = (...list) => Object.freeze(list.map(([role, kind]) => Object.freeze({ role, kind })));
 /**
  * Each job's group, its ships in the order they leave, each `{ role, kind }`: the kind is what it does (see stepTasks).
- * `navy` stands for the side's own warship (see NAVY).
+ * `navy` stands for the side's own warship (see NAVY): an Aegis shelters a bombing run's frigate, a Tether drags the
+ * nearest foe off its line.
  */
 export const JOBS = Object.freeze({
   interceptors: ships(['strafer', 'hunt'], ['strafer', 'hunt'], ['strafer', 'hunt']),
@@ -61,7 +62,7 @@ export const TURN_TIME = 8;
 /** …and, back on its goal, is turned by nobody for this long. */
 export const DEAF_TIME = 10;
 
-/** A run's darts take whoever comes this near the ship they fly with. */
+/** A run's darts, and the Aegis that shelters it, take whoever comes this near the ship they fly with. */
 export const SCREEN_REACH = 350;
 /** The guards take whoever comes this near their own capital, and wait this far off it toward the other. */
 export const GUARD_REACH = 700;
@@ -233,12 +234,12 @@ function company(e, t, war, fleet, now, you) {
   if (t.kind === 'screen') {
     if (!t.charge || !fair(t.charge)) t.charge = nearestOf(e, fleet.ships, (kind) => HEAVY.has(kind));
     e.ai.guard = t.charge; // it flies off its flank with nobody near (see ai.js dart)
-  }
+  } else if (e.role === 'aegis' && (!t.charge || !fair(t.charge))) t.charge = nearestOf(e, fleet.ships, (kind) => kind === 'bomb'); // see ai.js aegisStation
   const q = e.ai.quarry;
   if (now < t.look && (q === null || (fair(q) && !q.mount))) return q;
   t.look = now + QUARRY_EVERY;
   if (t.kind === 'swarm') return nearest(e, fleet.foes, you, war.middle.position, MIDDLE_REACH);
   if (t.kind === 'guard') return nearest(e, fleet.foes, you, t.home.flight.position, GUARD_REACH);
-  if (t.kind === 'screen' && t.charge) return nearest(e, fleet.foes, you, t.charge.flight.position, SCREEN_REACH);
+  if (t.charge) return nearest(e, fleet.foes, you, t.charge.flight.position, SCREEN_REACH);
   return nearest(e, fleet.foes, you);
 }

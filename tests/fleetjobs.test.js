@@ -161,6 +161,23 @@ test('a bombing run\'s darts take whoever comes near its frigate; with it down t
   assert.equal(dart.ai.guard, other);
 });
 
+test('an Aegis shelters the nearest bombing run\'s frigate, aiming at whoever comes near it; a Tether goes for the nearest foe', () => {
+  const s = war(), breaker = s.add('compact', 'break', 10), frigate = s.add('compact', 'bomb', 100), aegis = s.add('compact', 'navy', 0), foe = s.add('hegemony', 'swarm', 100 + SCREEN_REACH + 1), tether = s.add('hegemony', 'navy', 500);
+  aegis.role = 'aegis';
+  tether.role = 'tether';
+  s.step(0);
+  assert.equal(aegis.task.charge, frigate);
+  assert.equal(aegis.ai.quarry, null);
+  assert.equal(tether.ai.quarry, frigate);
+  foe.flight.position.x = 200;
+  s.step(5);
+  assert.equal(aegis.ai.quarry, foe);
+  frigate.alive = false;
+  s.step(10);
+  assert.equal(aegis.task.charge, null, 'no run left to shelter');
+  assert.ok(breaker.alive);
+});
+
 test('swarms fight what is near the middle, guards what is near their capital, and each waits at its post with nobody there', () => {
   const s = war(), swarm = s.add('compact', 'swarm', -800), guard = s.add('compact', 'guard', -800), foe = s.add('hegemony', 'swarm', MIDDLE_REACH + 10);
   s.step(0);

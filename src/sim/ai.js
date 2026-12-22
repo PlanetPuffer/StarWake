@@ -1190,10 +1190,11 @@ function closeOn(ship, sim, point, velocity, params, avoidWeight) {
  * A lancer (a role with a `lance`: a sniper, an Aegis) aims and fires its lance at the player, else flies its
  * `station`: aiming, its aim swings after the player with a lag, locks for the lance's last `lock`, and the beam fires
  * along it (`act`: `cue` when a charge starts, `snipe` when it fires); then it moves its lance's `rest` before the
- * next. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side.
+ * next. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side. A battle
+ * fleet's (an Aegis) aims at whom its task says, on either side (see fleetjobs.js).
  */
 function lancer(ship, sim, dt, station) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, duty = onDuty(ship), t = duty ? quarry(ship, sim) : target(sim);
   const { flight: params, lance } = ROLE_STATS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
@@ -1213,7 +1214,7 @@ function lancer(ship, sim, dt, station) {
     }
   }
   ai.timer -= dt;
-  if (ai.timer <= 0 && hostile(ship.side, sim.player.side) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
+  if (ai.timer <= 0 && (duty || hostile(ship.side, sim.player.side)) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
     ai.mode = 'aim';
     ai.charge = 0;
     ai.aim.copy(_b).divideScalar(Math.max(dist, 1e-6));
@@ -1240,9 +1241,21 @@ function sniper(ship, sim, dt) {
   return c;
 }
 
-/** An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see lancer). */
+/**
+ * An Aegis shelters its side's ships as a shield drone does, among them (see shelter), and aims its lance from there (see
+ * lancer). A battle fleet's keeps by its charge, the ship of a bombing run its task names (see fleetjobs.js): AEGIS_GAP
+ * off it, away from whom it aims at, at the ship's own speed; with none to shelter, it waits at its post.
+ */
 const aegis = (ship, sim, dt) => lancer(ship, sim, dt, aegisStation);
-const aegisStation = (ship, sim) => shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
+function aegisStation(ship, sim) {
+  if (!onDuty(ship)) return shelter(ship, sim, AEGIS_GAP, AEGIS_ALONE);
+  const { charge } = ship.task, { flight } = ROLE_STATS.aegis;
+  if (!charge) return closeOn(ship, sim, ship.post.position, ship.post.velocity, flight, 1.5);
+  const c = charge.flight, foe = ship.ai.quarry;
+  _b.copy(c.position).sub(foe ? foe.flight.position : ship.flight.position).normalize();
+  _way.copy(c.position).addScaledVector(_b, foe ? AEGIS_GAP : -AEGIS_GAP);
+  return closeOn(ship, sim, _way, c.velocity, flight, 1.5);
+}
 
 /** Whether `ship` (a role with a `tractor`: a Tether) has all its clamp arms (its tractor's `from` parts) standing. */
 export function armsStand(ship) {
