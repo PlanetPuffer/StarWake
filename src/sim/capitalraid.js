@@ -225,6 +225,10 @@ export function paidParts(cap) {
  */
 export function raidMarks(cap, from, out = []) {
   out.length = 0;
+  if (cap.fallen.size === cap.plan.sections.length) { // the finisher's: all of its parts standing (see finisher.js)
+    for (const p of cap.parts) if (p.alive && (p.role === 'coupling' || p.role === 'forge')) out.push(p);
+    return out;
+  }
   const engaged = cap.engaged !== null && !cap.fallen.has(cap.engaged) ? cap.engaged : null;
   for (let s = 0; s < cap.plan.sections.length; s++) {
     if (cap.fallen.has(s) || (engaged !== null && s !== engaged)) continue;

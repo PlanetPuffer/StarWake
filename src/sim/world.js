@@ -90,6 +90,7 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, LAUNCH_EVERY, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
   shielded,
 } from './capitalraid.js';
+import { FORGE, openFinisher } from './finisher.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
@@ -189,6 +190,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
+  coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
   rival: 165, // a named rival (see addRival), kitted, so at ELITE_POINTS: what a named pilot paid as a lone elite, on average over the roles they flew
 });
@@ -1052,6 +1054,7 @@ export function createSim({
     home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
+    finisher: null,     // a raid's finisher once open (see finisher.js)
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
@@ -1440,7 +1443,8 @@ export function createSim({
         return;
       }
       if (sim.phase === 'raid') {
-        crippleNow(raid.cap);
+        if (raid.finisher) raid.finisher.finish();
+        else crippleNow(raid.cap);
         return;
       }
       if (sim.phase === 'boss') {
@@ -4596,6 +4600,10 @@ export function createSim({
       return;
     }
     if (by === 'player' && ship.mount?.host.capital && ship.role !== ENGINE) ship.mount.host.engaged = sectionOf(ship); // the section you are at
+    if (ship.role === FORGE && raid.finisher.turnsAway((sim.wing.find((w) => w.id === source) ?? player).flight.position)) { // the heat
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: true, effect: 'weak' });
+      return;
+    }
     if (raid && ship.mount?.host === raid.cap && (by === 'player' || by === 'wing')) raiseAlarm(sectionOf(ship)); // an engine has none
     const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
@@ -5457,6 +5465,7 @@ export function createSim({
       gap: 0, // seconds till the next may leave
       follow: null, // the follower's look, from the cripple until it is by you
       follower: looked(FOLLOWER),
+      finisher: null, // its finisher, once it is crippled and the win paid (see finisher.js)
     });
     const toward = player.flight.position.clone().sub(position).normalize(), along = forwardOf(quaternion, new Vector3());
     const ships = shipsOfGroups(patrol);
@@ -5466,6 +5475,17 @@ export function createSim({
     });
     emit({ type: 'capitalRaid', id: cap.id, design, side: cap.side });
     return cap;
+  }
+
+  /** The raided capital's finisher opens (see finisher.js). */
+  function openRaidFinisher() {
+    raid.finisher = sim.finisher = openFinisher(raid.cap, {
+      sim, player, emit, rng: capitalBreakRng, newId: () => nextId++,
+      addPart: (host, plan, mount) => addPart(host, plan, mount),
+      destroy: (part) => destroy(part, null),
+      despawn: (part) => { part.alive = false; emit({ type: 'despawn', id: part.id }); },
+      hurt: (amount, fromDir, kind) => hurt(player, amount, null, fromDir, null, kind),
+    });
   }
 
   /** `groups` as the ships they hold, one `{ role, elite, look }` each. */
@@ -6123,6 +6143,7 @@ export function createSim({
       aboard: fleet.alarms.flat().reduce((n, g) => n + g.count, 0) + fleet.calls.reduce((n, c) => n + c.ships.length, 0) + ready,
       repair: fleet.stowed.length - ready,
       job, steps: job ? stepsOf(cap, job.section) : [],
+      finisher: fleet.finisher ?? null,
     };
   }
 
@@ -8506,11 +8527,13 @@ export function createSim({
       if (battle.over && !player.landing) directBattle();
       return;
     }
-    if (sim.phase === 'raid') { // cleared once its capital is crippled; its fighters still out fight on
+    if (sim.phase === 'raid') { // cleared once its capital is crippled, then its finisher; its fighters fight on
       if (!raid.cap.crippled || player.landing) return;
-      payClear(Math.round(10 * capitalPay(sim.sector) * BOSS_CLEAR_SHARE), raid.cap.design);
-      deliver(supplyKind(), 'boss');
-      openGate();
+      if (!raid.finisher) {
+        payClear(Math.round(10 * capitalPay(sim.sector) * BOSS_CLEAR_SHARE), raid.cap.design, null, { finisher: true });
+        deliver(supplyKind(), 'boss');
+        openRaidFinisher();
+      } else if (!raid.finisher.step(dt)) openGate(); // the gate once it has broken up or jumped
       return;
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {

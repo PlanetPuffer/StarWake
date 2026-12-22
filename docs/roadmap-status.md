@@ -227,7 +227,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
 4. Capital raid PR 1 (the parts and sections) is merged (#290) and PR 2 (marks and the scramble) is built, in review
-   (#293); then its PR 3.
+   (#293); PR 3 (the two finishers) is built, in review.
 5. *(Rival flights PR 2 as amended is built.)* Then the duel.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
