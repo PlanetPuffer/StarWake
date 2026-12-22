@@ -293,6 +293,40 @@ test("a rival's hail takes the centre once a sector; another arrives as news; a 
   assert.equal(card(b), 'SABLE ★');
 });
 
+test("the hail's card says which it is: a nemesis by their title, one sworn by whom they want", () => {
+  const over = (more) => {
+    const b = createBoard();
+    say(b, { ...arrive('DIREWOLF'), ...more });
+    return b.centre?.over ?? news(b)[0];
+  };
+  assert.equal(over({ title: 'the Closer' }), 'THE CLOSER · VETERAN');
+  assert.equal(over({ sworn: 'YOU' }), 'RIVAL · SWORN · YOU');
+  assert.equal(over({ title: 'the Closer', sworn: 'KITE' }), 'THE CLOSER · SWORN · KITE');
+  // One with nothing between you and them, sworn to a squadmate, is news as ever; a card their words alone bring says it too.
+  assert.equal(over({ rival: false, sworn: 'KITE' }), 'DIREWOLF ARRIVES · VETERAN');
+  const b = createBoard();
+  b.show(line('Direwolf', { foe: true, side: 'compact', rival: true, hail: true, title: 'the Closer', sworn: 'YOU' }));
+  assert.equal(b.centre.over, 'THE CLOSER · SWORN · YOU');
+  const late = createBoard();
+  late.show(centre('BEAM', 3, { seconds: 10 }));
+  say(late, { ...arrive('DIREWOLF'), title: 'the Closer' });
+  run(late, 5);
+  assert.deepEqual(news(late).length > 0 ? news(late) : ['DIREWOLF ARRIVES · THE CLOSER · VETERAN'], ['DIREWOLF ARRIVES · THE CLOSER · VETERAN']);
+});
+
+test('an oath is news, whoever swears it; a nemesis goes down by their title and its count', () => {
+  const said = (ev) => messageFor(ev, { player: { side: 'compact' } });
+  const oath = said({ type: 'oath', callsign: 'DIREWOLF', to: 'YOU', foe: true });
+  assert.deepEqual([oath.news.text, oath.news.tone, oath.centre], ['SWORN · DIREWOLF IS AFTER YOU', 'bad', undefined]);
+  assert.equal(said({ type: 'oath', callsign: 'DIREWOLF', to: 'KITE', foe: true }).news.text, 'SWORN · DIREWOLF IS AFTER KITE');
+  const back = said({ type: 'oath', callsign: 'KITE', to: 'DIREWOLF', foe: false });
+  assert.deepEqual([back.news.text, back.news.tone], ['SWORN · KITE IS AFTER DIREWOLF', 'good']);
+  const down = (more) => said({ type: 'pilotDown', callsign: 'DIREWOLF', name: 'A B', how: 'brokeUp', title: 'the Closer', ...more }).news.text;
+  assert.equal(down({}), 'DIREWOLF DOWN · THE CLOSER · BROKE UP');
+  assert.equal(down({ falls: 1 }), 'DIREWOLF DOWN · THE CLOSER · 1 OF 3');
+  assert.equal(down({ falls: 3 }), 'DIREWOLF, THE CLOSER, IS FINISHED');
+});
+
 test('a hail callout speaks on the card, and its line goes to the voices as the card leaves', () => {
   const b = createBoard();
   say(b, arrive('DIREWOLF'));

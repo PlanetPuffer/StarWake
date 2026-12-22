@@ -270,7 +270,7 @@ const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
  * The hangar's War tab for `progress`: the map's view (the line now from your side, and `from`, where it stood
  * before the last run, null before any; your recovering pilots marked), and the campaign in words: the front's
  * flavour and who is at war (`blurb`), its number, runs and line (`standing`; unaligned, the first side's and paused,
- * said so), and the last campaigns (`history`).
+ * said so), the last campaigns (`history`) and the nemeses you finished (`beaten`, story.js), newest first.
  */
 export function warTabView(progress) {
   const { campaign: c, history } = progress.war;
@@ -285,5 +285,6 @@ export function warTabView(progress) {
     blurb: `${frontFlavour(c.front)} · the ${SIDES[a].short} against the ${SIDES[b].short}`,
     standing: `Campaign ${c.number} · ${runsText(c.runs)} · line ${lineText(line)}${sides.aligned ? '' : ` for the ${SIDES[a].short} · paused`}`,
     history: history.map((h) => `${h.name}, ${h.won ? 'won' : 'lost'} for the ${SIDES[h.side].short} in ${runsText(h.runs)}`),
+    beaten: (progress.war.beaten ?? []).map((b) => `${b.callsign}, ${b.title}, at ${b.front}`),
   };
 }

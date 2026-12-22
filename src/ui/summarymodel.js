@@ -39,7 +39,12 @@ const NEWS = {
   downed: (n) => `was shot down, out ${count(n.out, 'run')}`,
   promoted: (n) => `is now a ${n.tier}`,
   joined: (n, yours) => `joined${yours ? ' your side' : ''}, a ${n.tier}`,
+  named: (n) => `is your nemesis now: ${n.title}`,
+  beaten: (n) => `was beaten a third time: the end of ${n.title}`,
 };
+
+/** The news of your nemesis (story.js), said before the rest. */
+const STORY = new Set(['named', 'beaten']);
 
 /** What became of a squadron mate (campaign.js squadronLines's `fate`). */
 const FATES = {
@@ -144,7 +149,7 @@ const crewCards = (squadron) => squadron.map((m) => ({
 }));
 
 /**
- * The news of pilots, your side's first: a mate's downing is said once, on their card. Each their callsign, name and
+ * The news of pilots, your nemesis's first, then your side's: a mate's downing is said once, on their card. Each their callsign, name and
  * what it says.
  */
 function pilotNews(war) {
@@ -152,7 +157,8 @@ function pilotNews(war) {
   const said = new Set((war.squadron ?? []).filter((m) => m.fate !== 'flew').map((m) => m.id));
   const list = (war.pilots ?? []).filter((n) => !(said.has(n.id) && (n.what === 'downed' || n.what === 'killed')));
   const yours = (n) => n.side === war.side;
-  return [...list.filter(yours), ...list.filter((n) => !yours(n))].map((n) => ({
+  const first = (n) => (STORY.has(n.what) ? 0 : yours(n) ? 1 : 2);
+  return [...list].sort((a, b) => first(a) - first(b)).map((n) => ({
     callsign: n.callsign, name: n.name,
     text: `${yours(n) ? '' : `of the ${SIDES[n.side].short} `}${NEWS[n.what](n, yours(n))}`,
   }));

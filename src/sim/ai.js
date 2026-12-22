@@ -913,11 +913,14 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
- * `spare`: a ship it is kept off (a flight's two on you: see squad.js).
+ * `spare`: a ship it is kept off (a flight's two on you: see squad.js). A rival with a score to settle goes for whoever
+ * they are sworn to before all that, while they show (see swornFoe).
  */
 export function pickQuarry(ship, sim, spare = null) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
+  const oath = swornFoe(ship, sim);
+  if (oath && oath !== spare) return oath;
   const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
@@ -938,6 +941,13 @@ export function pickQuarry(ship, sim, spare = null) {
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
   return best;
+}
+
+/** The ship rival `ship` is sworn to (story.js; `pilot.sworn`, see the world's spawnFlight): you, or the squadmate they want, while they fly and show (see foeOf); else null. */
+export function swornFoe(ship, sim) {
+  const to = ship.pilot?.sworn?.to;
+  if (!to) return null;
+  return foeOf(ship, sim, to === 'you' ? sim.player.id : sim.wing.find((w) => w.alive && w.pilot?.id === to)?.id ?? -1);
 }
 
 /** Who named pilot `ship` (a grudge-holder) last took a hit from (`flying.hurtBy`, a ship's id: see the world's hurt; see foeOf). */
