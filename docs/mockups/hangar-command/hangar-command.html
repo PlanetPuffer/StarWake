@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangar command mockup</title>
+<!-- A mockup for docs/superpowers/specs/2026-12-21-hangar-command-design.md, not game code: open it in a browser. The game's own colours
+     and type (src/index.template.html). ?state=squadron|battle|rookie picks the fight, ?still stops the clock (for screenshots).
+     Prices are the spec's, at sector 4 (squadron, rookie) and sector 8 (battle). -->
+<style>
+:root { color-scheme:dark; --void:#04060c; --ink:#e6edf7; --hud:#9fe2ff; --hud-dim:rgba(159,226,255,.32); --hud-soft:rgba(159,226,255,.62); --hull:#ffb24a; --danger:#ff5547;
+  --ally:#3d8bff; --panel:rgba(6,12,22,.86); --wash:rgba(159,226,255,.07); --disp:"Chakra Petch","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace; }
+* { box-sizing:border-box; }
+html,body { height:100%; margin:0; overflow:hidden; background:var(--void); color:var(--ink); font-family:var(--disp); }
+#view { position:fixed; inset:0; width:100%; height:100%; }
+.ship { transition:transform 3.2s cubic-bezier(.5,0,.9,.6), opacity 3.2s; }
+.ship.gone { opacity:0; }
+.pick { position:fixed; left:16px; top:12px; display:flex; gap:6px; font:11px var(--mono); color:var(--hud-soft); align-items:center; }
+.pick button { font:11px var(--mono); padding:5px 9px; letter-spacing:0; text-transform:none; }
+.log { position:fixed; left:16px; bottom:16px; width:300px; font:12px/1.6 var(--mono); color:var(--hud); }
+.log div { background:rgba(6,12,22,.6); padding:2px 8px; }
+button { font:600 13px/1.1 var(--disp); letter-spacing:.08em; color:var(--hud); background:var(--wash); border:1px solid var(--hud-dim); cursor:pointer; }
+button:hover:not(:disabled) { background:rgba(159,226,255,.18); border-color:var(--hud); }
+button:focus-visible { outline:2px solid var(--hud); outline-offset:2px; }
+button:disabled { color:var(--hud-soft); opacity:.62; cursor:default; border-style:dashed; }
+.box { position:fixed; right:24px; top:50%; transform:translateY(-50%); width:min(440px,calc(100vw - 32px)); max-height:calc(100vh - 24px); display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  background:var(--panel); border:1px solid var(--hud-dim); backdrop-filter:blur(6px); }
+.head { padding:12px 18px 10px; border-bottom:1px solid var(--hud-dim); position:relative; }
+.head h1 { margin:0; font-size:15px; font-weight:600; letter-spacing:.3em; text-transform:uppercase; display:flex; justify-content:space-between; }
+.head h1 span { font:600 17px var(--mono); letter-spacing:0; color:var(--hud); } .head h1 span.low { color:var(--hull); }
+.drain { position:absolute; left:0; bottom:-1px; height:2px; background:var(--hud); width:100%; transition:width 1s linear; }
+.strip { margin-top:6px; font:12px var(--mono); color:var(--hud); display:flex; gap:14px; align-items:center; }
+.hb { flex:1; display:flex; align-items:center; gap:6px; } .hb i { flex:1; height:5px; background:rgba(255,255,255,.12); position:relative; } .hb i b { position:absolute; inset:0 auto 0 0; background:var(--ally); } .hb.r i b { background:var(--danger); }
+.body { overflow:auto; padding:4px 18px 12px; }
+h2 { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--hud); margin:12px 0 7px; font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+h2 small { font:11px var(--mono); letter-spacing:0; text-transform:none; color:var(--hud-soft); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.job { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:2px 8px; text-align:left; padding:9px 10px; align-items:center; color:var(--ink); }
+.job kbd, .h kbd { font:600 11px var(--mono); color:var(--void); background:var(--hud); text-align:center; padding:1px 0; width:16px; display:inline-block; }
+.job:disabled kbd { background:var(--hud-dim); }
+.job em { font:600 13px var(--mono); font-style:normal; letter-spacing:0; color:var(--hud); } .job:disabled em { font-size:11px; font-weight:400; }
+.job span { grid-column:2 / -1; font:11px/1.3 var(--mono); letter-spacing:0; color:var(--hud-soft); }
+.plain { display:flex; gap:8px; margin-top:8px; } .plain button { flex:1; padding:7px; font-size:12px; font-weight:500; }
+.h { padding:5px 9px; font-size:11px; letter-spacing:.04em; }
+.row { display:grid; grid-template-columns:minmax(0,1fr) 74px 104px 64px; gap:10px; align-items:center; padding:5px 0; border-top:1px solid rgba(159,226,255,.12); font-size:13px; }
+.row > b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .row > b small { font:11px var(--mono); color:var(--hud-soft); margin-left:6px; }
+.row .bar { height:6px; background:rgba(255,255,255,.12); position:relative; } .row .bar i { position:absolute; inset:0 auto 0 0; background:var(--hud); } .row .bar i.low { background:var(--hull); }
+.row .st { font:11px var(--mono); color:var(--hud-soft); } .row button { padding:6px 0; font-size:11px; }
+.seg { display:flex; margin-bottom:8px; } .seg button { flex:1; padding:7px 4px; font-size:12px; font-weight:500; background:none; color:var(--hud-soft); } .seg button + button { border-left:0; }
+.seg button[aria-pressed=true] { background:rgba(159,226,255,.2); color:var(--ink); }
+.who { display:flex; align-items:center; } .who .job { flex:1; min-width:0; } .who > button:not(.job) { align-self:stretch; width:26px; padding:0; border-left:0; }
+.foot { display:flex; justify-content:space-between; align-items:center; padding:10px 18px; border-top:1px solid var(--hud-dim); font:13px var(--mono); }
+.foot button { padding:12px 34px; letter-spacing:.2em; text-transform:uppercase; background:var(--hud); color:var(--void); }
+.foot button:hover { background:#cdf0ff !important; }
+@media (max-height:680px) { .job span { display:none; } .job { padding:7px 10px; } h2 { margin:9px 0 5px; } .row { padding:3px 0; } .foot { padding:7px 18px; } .plain { margin-top:6px; } .plain button { padding:5px; } }
+@media (max-width:760px) { .log { display:none; } .box { right:16px; } }
+</style>
+</head>
+<body>
+<svg id="view" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><radialGradient id="sky" cx=".38" cy=".45" r=".8"><stop offset="0" stop-color="#173150"/><stop offset=".5" stop-color="#0a1424"/><stop offset="1" stop-color="#04060c"/></radialGradient>
+  <linearGradient id="deck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5a6c"/><stop offset="1" stop-color="#1a222d"/></linearGradient></defs>
+  <rect width="1600" height="900" fill="url(#sky)"/><g id="stars" fill="#cfe6ff"></g>
+  <g id="foe" transform="translate(330 330)" fill="#3a3032" stroke="#7a5a44"><path d="M0 40 60 14H300l70 20-40 26H50z"/><path d="M90 14 110-10h90l16 24z"/><g fill="#ff9a4a" stroke="none"><circle cx="80" cy="38" r="3"/><circle cx="150" cy="34" r="3"/><circle cx="220" cy="34" r="3"/><circle cx="290" cy="38" r="3"/></g></g>
+  <g id="fight" stroke-width="2"><path d="M700 300l46-20M820 420l40 26M520 480l52-10" stroke="#5fb2ff"/><path d="M640 250l-40 20M760 500l-34-18" stroke="#ff7a4a"/></g>
+  <path d="M0 0H1600V900H0ZM170 150 130 690H1130L1090 150Z" fill="#141b25" fill-rule="evenodd"/>
+  <path d="M170 150 130 690H1130L1090 150Z" fill="none" stroke="#9fe2ff" stroke-opacity=".55" stroke-width="3"/>
+  <path d="M130 690H1130L1420 900H-120Z" fill="url(#deck)"/><g stroke="#ffb24a" stroke-width="5" stroke-dasharray="26 22" opacity=".7"><path d="M500 700 400 900"/><path d="M760 700 860 900"/></g>
+  <g id="ships"></g>
+</svg>
+<div class="pick">State <button data-s="squadron">Squadron sector</button><button data-s="battle">Fleet battle</button><button data-s="rookie">New pilot</button></div>
+<div class="log" id="log"></div>
+<div class="box" role="dialog" aria-label="Hangar bay"></div>
+<script>
+const Q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s), box = $('.box'), n = (x) => x.toLocaleString('en');
+const PILOTS = [['HERON', 'Regular', 'Interceptor', 300], ['QUILL', 'Veteran', 'Mattock', 500], ['DOVE', 'Rookie', 'Wayfarer', 200]];
+const STATES = {
+  squadron: { k: 1.24, sector: 4, left: 11, credits: 3120, free: 2, repair: 212, rearm: 74, rank: 3, wing: [['SPARROW', 'Regular', 46, 'fighting'], ['LARK', 'Rookie', 31, 'coming home']] },
+  battle: { k: 1.56, sector: 8, left: 6, credits: 5480, free: 3, repair: 388, rearm: 94, rank: 3, bars: [71, 66], wing: [['SPARROW', 'Regular', 63, 'fighting'], ['LARK', 'Rookie', 0, 'pod adrift']], fleet: '6 out, 1 in repair, 23 aboard' },
+  rookie: { k: 1.16, sector: 3, left: 8, credits: 420, free: 2, repair: 118, rearm: 70, rank: 0, wing: [['KESTREL', '', 38, 'coming home'], ['MOTH', '', 92, 'fighting']] },
+};
+let st, at, order, who, sent, clock, crews;
+const price = (base, step = true) => Math.round((base * st.k * (step ? 1 + 0.5 * sent.length : 1)) / 10) * 10;
+function open(name) { st = structuredClone(STATES[name]); at = name; order = 0; who = 0; sent = []; clock = 26; crews = false; $('#foe').style.display = name === 'battle' ? '' : 'none'; $('#log').innerHTML = ''; draw(); }
+const say = (t) => { const d = document.createElement('div'); d.textContent = t; $('#log').append(d); while ($('#log').children.length > 4) $('#log').firstChild.remove(); };
+function fly(count, big) { for (let i = 0; i < count; i++) { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'ship'); const x = 560 + i * 150, s = big ? 1.7 : 1;
+  g.style.transform = `translate(${x}px,760px) scale(${s})`; g.innerHTML = '<path d="M0-12 46 14 14 10 0 18-14 10-46 14Z" fill="#c9d6e4" stroke="#3d8bff"/><circle cx="-9" cy="13" r="5" fill="#8fd8ff"/><circle cx="9" cy="13" r="5" fill="#8fd8ff"/>'; $('#ships').append(g);
+  setTimeout(() => { g.style.transform = `translate(${x - 30 + i * 40}px,${330 + i * 30}px) scale(.12)`; g.classList.add('gone'); }, 500 + i * 450); setTimeout(() => g.remove(), 4600); } }
+function job(key, act, name, cost, note, no) { return `<button class="job" data-act="${act}" ${no ? 'disabled' : ''}><kbd>${key}</kbd>${name}<em>${no || (cost ? n(cost) : 'Free')}</em>${note ? `<span>${note}</span>` : ''}</button>`; }
+function draw() {
+  const focus = document.activeElement?.dataset?.act, w = st.credits, left = 3 - sent.length, battle = at === 'battle';
+  const no = (cost, places, rank, title) => (st.rank < rank ? `At ${title}` : left <= 0 ? 'No orders left' : places > st.free ? 'Wing full' : cost > w ? `${n(cost)}, short` : null);
+  const lone = st.free === 1, pair = lone ? 125 : 250, once = (id, why) => (sent.includes(id) ? 'Already sent' : why); // one place left: one fighter, half the price
+  const p = PILOTS[who], pc = [price(pair), price(350), price(p[3]), price(700)], names = ['With me', 'Attack', ...(battle ? ['Cover the capital'] : [])];
+  box.innerHTML = `<div class="head"><h1>Hangar bay <span class="${clock <= 8 ? 'low' : ''}">0:${String(clock).padStart(2, '0')}</span></h1>
+    <div class="strip">${battle ? `<div class="hb">Ours<i><b style="width:${st.bars[0]}%"></b></i>${st.bars[0]}%</div><div class="hb r">Theirs<i><b style="width:${st.bars[1]}%"></b></i>${st.bars[1]}%</div>` : `<span>${st.left} enemies left</span><span>${st.wing.length + sent.length} allies out</span>`}</div><div class="drain" style="width:${(clock / 30) * 100}%"></div></div>
+  <div class="body"><h2>Your ship</h2><div class="two">${job(1, 'repair', 'Repair', st.repair, '', st.repair ? null : 'Hull full')}${job(2, 'rearm', 'Rearm', st.rearm, '', st.rearm ? null : 'Fully armed')}</div>
+    <div class="plain"><button data-act="x">Loadout</button><button data-act="x">Change ship</button></div>
+    <h2>Call home <button class="h" data-act="all"><kbd>3</kbd> All hurt</button></h2>
+    ${st.wing.map(([name, tier, hull, state], i) => `<div class="row"><b>${name}<small>${tier}</small></b><div class="bar"><i class="${hull <= 40 ? 'low' : ''}" style="width:${hull}%"></i></div><span class="st">${state}</span>${state === 'pod adrift' ? `<button data-act="shuttle">Fetch ${n(price(300, false))}</button>` : state === 'shuttle out' ? '<span></span>' : `<button data-act="call" data-i="${i}">${state === 'coming home' ? 'Stay out' : 'Call'}</button>`}</div>`).join('')}
+    <div class="row"><span class="st" style="grid-column:1 / 4">${crews ? 'Fast crews: repairs take 4 s, not 9' : battle ? `Fleet: ${st.fleet}` : 'Repairs aboard take 9 s'}</span>${crews ? '<span></span>' : `<button data-act="crews" title="Repairs take 4 s, not 9">Hurry ${price(100, false)}</button>`}</div>
+    <h2>Send out <small>${left ? `${left} order${left > 1 ? 's' : ''} left, ${st.free} place${st.free === 1 ? '' : 's'} in the wing` : 'no orders left this sector'}</small></h2>
+    <div class="seg" role="group" aria-label="How they fly">${names.map((t, i) => `<button data-act="order" data-i="${i}" aria-pressed="${i === order}">${t}</button>`).join('')}</div>
+    <div class="two">${job(4, 'pair', lone ? 'Fighter' : 'Fighters', pc[0], lone ? 'One, plain' : 'A plain pair', once('pair', no(pc[0], 1, 0)))}${job(5, 'elite', 'Elite', pc[1], 'One, with a full kit', once('elite', no(pc[1], 1, 1, 'Corporal')))}</div>
+    <div class="who" style="margin-top:8px">${job(6, 'pilot', p[0], pc[2], `${p[1]}, ${p[2]}. Can be shot down and lost`, once('pilot', no(pc[2], 1, 2, 'Sergeant')))}<button data-act="next" aria-label="Next pilot">›</button></div>
+    ${battle ? `<div style="margin-top:8px;display:grid">${job(7, 'bombers', 'Bomber flight', pc[3], 'Two, at their capital. Early is better', once('bombers', no(pc[3], 0, 3, 'Lieutenant')))}</div>` : ''}
+  </div><div class="foot"><span>${n(w)} credits</span><button data-act="launch">Launch</button></div>`;
+  (focus && box.querySelector(`[data-act="${focus}"]:not(:disabled)`) || box.querySelector('[data-act=launch]')).focus({ preventScroll: true });
+}
+function send(id, cost, count, places, text) { st.credits -= cost; sent.push(id); st.free -= places; fly(count, id === 'bombers'); say(`${text} · ${id === 'bombers' ? 'at their capital' : ['with you', 'attacking', 'covering the capital'][order]}`); }
+function act(a, i) { const p = PILOTS[who];
+  if (a === 'repair') { st.credits -= Math.min(st.credits, st.repair); st.repair = 0; } else if (a === 'rearm') { st.credits -= Math.min(st.credits, st.rearm); st.rearm = 0; }
+  else if (a === 'call') { const r = st.wing[i]; r[3] = r[3] === 'coming home' ? 'fighting' : 'coming home'; say(`${r[0]} ${r[3]}`); }
+  else if (a === 'all') { st.wing.forEach((r) => { if (r[2] > 0 && r[2] <= 70) r[3] = 'coming home'; }); say('All hurt ships called home'); }
+  else if (a === 'crews') { st.credits -= price(100, false); crews = true; } else if (a === 'shuttle') { st.credits -= price(300, false); st.wing[1][3] = 'shuttle out'; fly(1); say('Shuttle away for Lark'); }
+  else if (a === 'order') order = +i; else if (a === 'next') who = (who + 1) % PILOTS.length;
+  else if (a === 'pair') send(a, price(st.free === 1 ? 125 : 250), Math.min(2, st.free), Math.min(2, st.free), 'Fighters away'); else if (a === 'elite') send(a, price(350), 1, 1, 'Elite away'); else if (a === 'pilot') send(a, price(p[3]), 1, 1, `${p[0]} away`);
+  else if (a === 'bombers') send(a, price(700), 2, 0, 'Bombers away'); else if (a === 'launch') { open(at); return; }
+  draw(); }
+box.addEventListener('click', (e) => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) act(b.dataset.act, b.dataset.i); });
+addEventListener('keydown', (e) => { const a = { 1: 'repair', 2: 'rearm', 3: 'all', 4: 'pair', 5: 'elite', 6: 'pilot', 7: 'bombers' }[e.key], b = a && box.querySelector(`[data-act="${a}"]`); if (b && !b.disabled) act(a); });
+$('.pick').addEventListener('click', (e) => e.target.dataset.s && open(e.target.dataset.s));
+let h = 7; $('#stars').innerHTML = Array.from({ length: 130 }, () => { h = (h * 16807) % 2147483647; const x = h % 1600; h = (h * 16807) % 2147483647; return `<circle cx="${x}" cy="${h % 900}" r="${0.6 + (h % 10) / 9}" opacity="${0.3 + (h % 7) / 10}"/>`; }).join('');
+open(STATES[Q.get('state')] ? Q.get('state') : 'squadron');
+if (Q.has('act')) Q.get('act').split(',').forEach((a) => act(a, 0));
+if (!Q.has('still')) setInterval(() => { clock = clock > 0 ? clock - 1 : 30; draw(); }, 1000);
+</script>
+</body>
+</html>
