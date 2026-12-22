@@ -187,6 +187,18 @@ const DAMAGE = `for (let i = 0; i < cap.parts.length; i += 3) cap.parts[i].alive
 const CRIPPLE = `for (const p of cap.parts) if (p.role !== 'engine') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
 const EXPOSE = `cap.core ??= { hp: 400, left: 20, foe: -1 }; ${CLEAR_FIELD}`;
 
+/** Fails unless the right roster holds `cards` cards, all on screen, none over another part of the HUD that is showing. */
+const ROSTER_CLEAR = (cards) => `(() => {
+  const foes = document.querySelector('.foes'), shown = [...foes.querySelectorAll('.roster-card')].filter((c) => c.checkVisibility());
+  if (shown.length !== ${cards}) return 'FAIL: ' + shown.length + ' cards';
+  const rects = shown.map((c) => c.getBoundingClientRect()), hud = document.getElementById('hud');
+  const over = [...hud.querySelectorAll('*')].filter((el) => !foes.contains(el) && !el.contains(foes) && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('svg'))
+    .filter((el) => { const b = el.getBoundingClientRect(); return rects.some((r) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top); });
+  if (over.length > 0 || rects.some((r) => r.bottom > innerHeight || r.right > innerWidth)) return 'FAIL: over ' + over.map((el) => el.className || el.tagName).join(', ');
+  return 'ok, ' + shown.length + ' cards from ' + Math.round(rects[0].top) + ' to ' + Math.round(rects.at(-1).bottom) + ' of ' + innerHeight;
+})()`;
+
 /**
  * Page code: your bolts overwhelming every part of `roles` in the capital's fore section (by its place along the hull,
  * so it reads an older build's too), from just off each, then its doors given time to swing.
@@ -1003,6 +1015,43 @@ export const SCENARIOS = {
         { wait: 500 }, { shot: 'last-stand' },
         { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.record)}, { still: true }) ?? 'ok'` },
         { wait: 300 }, { shot: 'run-over' },
+      ];
+    },
+  },
+  flights: {
+    describe: 'a rival flight of five over a squadron sector: arriving in formation with its one hail, the fight joined, a mate of yours picked on (the pickers marked ON them), one pulling out hurt, and THEY BREAK OFF',
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 15);
+      const arrive = `(() => {
+        const sim = starwake.sim, f = sim.player.flight;
+        ${CLEAR_FIELD}
+        const at = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(320).add(f.position);
+        sim.phaseTimer = Infinity;
+        return sim.spawnFlight(starwake.run.war.pilots.slice(0, 5), at).length === 5 ? 'ok' : 'FAIL: no flight';
+      })()`;
+      const hurt = (pick, share) => `(() => { const e = ${pick}; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * ${share}; e.dmg.regenTimer = 1e9; return 'ok'; })()`;
+      const STAYING = `starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival' && !e.pilot.broke && e.flying.habit !== 'stubborn')`;
+      const watch = `(() => { // your ship put 90 off the mate picked on, facing them
+        const sim = starwake.sim, f = sim.player.flight, on = sim.enemies.find((e) => e.order?.on)?.order.on;
+        const mate = sim.wing.find((w) => w.callsign === on);
+        if (!mate) return 'FAIL: no one picked on';
+        const to = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion);
+        f.position.copy(mate.flight.position).addScaledVector(to, -90);
+        return 'ok, watching ' + on;
+      })()`;
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) },
+        { call: FLY_UNTIL(`sim.wing.every((w) => !(w.arrival > 0))`) }, QUIET(6),
+        { call: arrive },
+        { call: FLY_UNTIL(`sim.enemies.some((e) => e.role === 'rival' && !(e.arrival > 0))`) }, { wait: 500 }, { call: ROSTER_CLEAR(5) }, { shot: 'arrival' },
+        QUIET(3), { wait: 300 }, { shot: 'joined' },
+        { call: hurt('starwake.sim.wing[0]', 0.15) },
+        { call: FLY_UNTIL(`sim.enemies.some((e) => e.order?.on)`) }, QUIET(3), { call: watch }, QUIET(0.4), { wait: 300 }, { shot: 'picked' },
+        { call: hurt(`${STAYING}.at(-1)`, 0.2) },
+        QUIET(1), { wait: 300 }, { shot: 'pulls-out' },
+        { call: `(() => { for (const e of starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival' && !e.pilot.broke)) { e.flying.habit = 'jinker'; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.2; e.dmg.regenTimer = 1e9; } return 'ok'; })()` },
+        { call: FLY_UNTIL(`sim.enemies.filter((e) => e.alive && e.role === 'rival').every((e) => e.pilot.broke)`) }, { wait: 300 }, { shot: 'break-off' },
       ];
     },
   },

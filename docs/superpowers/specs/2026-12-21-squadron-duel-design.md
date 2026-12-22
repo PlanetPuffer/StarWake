@@ -355,3 +355,8 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 - An EMP that answers a missile waits on the shared gap; only flares are free.
 - A mate dodges the enemy hunting them with its nose on them, or a hit, and only in squadron sectors. One a Bloom rider
   has turned against you dodges you there.
+
+## Built: how their squadron fights (rival flights PR 2)
+
+§3, §4.1's nerve and §7's build 2 are built as flights: see "Built: PR 2" in `2026-12-08-rival-flights-design.md`. The
+duel itself (§4) is not.

@@ -20,6 +20,7 @@ import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
+import { SQUAD, breaks } from '../src/sim/squad.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, primaryShot } from '../src/sim/guns.js';
@@ -298,6 +299,31 @@ const threatOf = (rank) => (rank === true ? ELITE_THREAT : 1);
 export const RIVAL_SEEDS = 48;
 export const RIVAL_FLOOR = Object.freeze({ rookie: 10, regular: 15, veteran: 25 });
 export const RIVAL_THREAT = Object.freeze({ rookie: 2.6, regular: 4.8, veteran: 9 });
+/** The median of those duels (seconds), held within 25% in tests/rivals.test.js: the time the flight's ceiling counts. */
+export const RIVAL_SECONDS = Object.freeze({ rookie: 12.4, regular: 17.3, veteran: 29.3 });
+/**
+ * A sector with a rival flight is at most this many times the kill time and the attrition of the same sector without one
+ * (§8), from FLIGHT_CEILING_FROM at the sizes it draws (below it a sector's own waves are too little to compare with).
+ * The coordinating session's choice (2026-12-22); the owner may change it.
+ */
+export const FLIGHT_CEILING = 7, FLIGHT_CEILING_FROM = 4;
+
+/**
+ * What a flight of `tiers`, the leader first, adds to sector `s` for `player`: `seconds` to down them one at a time
+ * until their nerve breaks (squad.js; those left get away), and `exposure`, the attrition of it: the two still standing
+ * that may come for you landing RIVAL_THREAT meanwhile, against your hull. No wingmen: a model to compare by.
+ */
+export function flightCost(s, player, tiers) {
+  const n = tiers.length, against = player.against(null);
+  let nerve = n, seconds = 0, exposure = 0;
+  for (let k = 0; k < n && (k === 0 || !breaks(nerve, n)); k++) {
+    const t = RIVAL_SECONDS[tiers[k]];
+    seconds += t;
+    exposure += (t * tiers.slice(k, k + SQUAD.onYou).reduce((a, tier) => a + RIVAL_THREAT[tier], 0) * difficulty(s).damage) / against;
+    nerve -= k === 0 ? SQUAD.leaderLoss : SQUAD.loss;
+  }
+  return { seconds, exposure };
+}
 /**
  * A bounty ace's terms (the bounty ace design, §6), measured in tests/aces.test.js against one ace alone in the rivals'
  * duel (tests/rivalkit.js), by sector, over ACE_SEEDS seeds of kit:
