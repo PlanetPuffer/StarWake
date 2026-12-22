@@ -55,9 +55,12 @@ export function enqueue(dir, info) {
   }
 }
 
-/** Whether a ticket still counts: not done, taken since the machine started, and its process is still there. */
+/**
+ * Whether a ticket still counts: not done, taken since the machine started, and its process is still there, or the test
+ * run it started (which outlives a runner killed outright, and still loads the machine).
+ */
 export function isLive(ticket, { pidAlive, bootedAt }) {
-  return !!ticket && !ticket.done && ticket.at >= bootedAt && pidAlive(ticket.pid);
+  return !!ticket && !ticket.done && ticket.at >= bootedAt && (pidAlive(ticket.pid) || (!!ticket.child && pidAlive(ticket.child)));
 }
 
 /** The live tickets before ticket `n`, the one running first. Empty means it is `n`'s turn. */
@@ -65,14 +68,20 @@ export function ticketsAhead(dir, n, env) {
   return numbers(dir).filter((m) => m < n).map((m) => read(dir, m)).filter((t) => isLive(t, env));
 }
 
-/** Give up ticket `n` (finished, stopped or interrupted). */
-export function finish(dir, n) {
+/** Rewrite ticket `n` with `changes`, in one step. */
+function amend(dir, n, changes) {
   const ticket = read(dir, n);
   if (!ticket || ticket.done) return;
-  const draft = join(dir, `draft-done-${ticket.pid}-${n}`);
-  writeFileSync(draft, JSON.stringify({ ...ticket, done: true }));
+  const draft = join(dir, `draft-amend-${ticket.pid}-${n}`);
+  writeFileSync(draft, JSON.stringify({ ...ticket, ...changes }));
   renameSync(draft, pathOf(dir, n));
 }
+
+/** Note the process id of the test run ticket `n` has started. */
+export const setChild = (dir, n, child) => amend(dir, n, { child });
+
+/** Give up ticket `n` (finished, stopped or interrupted). */
+export const finish = (dir, n) => amend(dir, n, { done: true });
 
 /** The reporter's JSON lines as `{ counts, failures }`; a parent that failed only through its subtests is left out. */
 export function parseEvents(text) {

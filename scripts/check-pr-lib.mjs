@@ -25,7 +25,7 @@ export function areas(files) {
 
 /** The attribution lines in `texts` (`[where, text]` pairs). */
 export const attribution = (texts) => texts.flatMap(([where, text]) =>
-  text.split('\n').filter((l) => /co-authored-by|generated with/i.test(l)).map((l) => `${where}: ${l.trim()}`));
+  text.split('\n').filter((l) => /co-authored-by|generated with|claude-session:/i.test(l)).map((l) => `${where}: ${l.trim()}`));
 
 /** The changed lines of a `git diff -U0`: `{file, sign, line, text}`, `line` in the old file for `-`, the new for `+`. */
 export function parseDiff(diff) {
@@ -54,21 +54,27 @@ export function bandsRange(source) {
 }
 
 /**
- * The changed lines that move a difficulty band or a performance limit: every line of tests/curve*.js and
- * tests/squadbands.js; in tests/curvekit.js the BANDS block (`ranges`: `{old, new}` line ranges) and assertions; in the
- * timing tests, tests/benchkit.js and bench/, constants in capitals and assertions. Comments and blanks are left out.
+ * The changed lines that may move a difficulty band or a performance limit: every line of tests/curve*.js (curvekit.js
+ * among them) and tests/squadbands.js; in the timing tests, tests/benchkit.js and bench/, constants in capitals and
+ * assertions. Comments and blanks are left out. First a line counting them by file, then the lines, those of curvekit's
+ * BANDS block (`ranges`: `{old, new}` line ranges) ahead of the rest, so a cut report still shows them.
  */
 export function limitChanges(changes, ranges = {}) {
   const limit = /\bassert\b|\bconst\s+[A-Z][A-Z0-9_]+\s*=/;
-  return changes.filter(({ file, sign, line, text }) => {
+  const found = changes.filter(({ file, text }) => {
     if (/^\s*(\/\/|\/?\*|$)/.test(text)) return false;
-    if (file === 'tests/curvekit.js') {
-      const range = sign === '-' ? ranges.old : ranges.new;
-      return (!!range && line >= range[0] && line <= range[1]) || /\bassert\b/.test(text);
-    }
     if (/^tests\/(curve[^/]*|squadbands)\.js$/.test(file)) return true;
     return (file === 'tests/benchkit.js' || file.startsWith('bench/') || (file.startsWith('tests/') && isPerf(file))) && limit.test(text);
-  }).map(({ file, sign, text }) => `${file} ${sign}${text}`);
+  });
+  if (!found.length) return [];
+  const banded = ({ file, sign, line }) => {
+    const range = sign === '-' ? ranges.old : ranges.new;
+    return file === 'tests/curvekit.js' && !!range && line >= range[0] && line <= range[1];
+  };
+  const byFile = new Map();
+  for (const { file } of found) byFile.set(file, (byFile.get(file) ?? 0) + 1);
+  return [[...byFile].map(([file, n]) => `${file} ${n}`).join(', '),
+    ...[...found.filter(banded), ...found.filter((c) => !banded(c))].map((c) => `${banded(c) ? 'BANDS ' : ''}${c.file} ${c.sign}${c.text}`)];
 }
 
 const imports = (source, dir) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g)]
@@ -90,14 +96,16 @@ export function relatedTests(sources, changed, changedTests, cap) {
   return { run: [...changedTests.filter((f) => !isSlow(f)), ...quick.slice(0, cap)], capped: Math.max(0, quick.length - cap), slow: [...changedTests, ...found].filter(isSlow) };
 }
 
-/** The PR body's "Not checked" section, or else the lines that say something was not checked or seen. */
+/** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */
 export function notChecked(body) {
   const lines = body.split(/\r?\n/);
   const label = /^\s*(#+\s*|\*\*)?(what (was|is) )?not (checked|verified|seen|done)\b/i;
-  const start = lines.findIndex((l) => /^\s*(#+|\*\*)/.test(l) && label.test(l));
+  const start = lines.findIndex((l) => label.test(l) && (/^\s*(#|\*\*)/.test(l) || /:\s*$/.test(l)));
   if (start >= 0) {
+    const headed = /^\s*(#|\*\*)/.test(lines[start]);
     const rest = lines.slice(start + 1);
-    const end = rest.findIndex((l) => /^\s*(#|\*\*)/.test(l));
+    while (rest.length && !rest[0].trim()) rest.shift();
+    const end = rest.findIndex((l) => (headed ? /^\s*(#|\*\*)/.test(l) : !/^\s*([-*]|\d+\.)\s|^\s+\S/.test(l)));
     return [lines[start].split(':').slice(1).join(':').replace(/\*\*/g, ''), ...rest.slice(0, end < 0 ? rest.length : end)]
       .map((l) => l.trim()).filter(Boolean);
   }
@@ -105,19 +113,24 @@ export function notChecked(body) {
 }
 
 /**
- * The report: the `head` lines, then each section (`[title, lines]`; one line sits beside its title). At most MAX_LINES:
- * the longest sections are cut first, each saying how many lines it left out.
+ * The report: the `head` lines, then each section (`[title, lines, keep]`; one line sits beside its title). At most
+ * MAX_LINES: the longest sections are cut first, a `keep` one only after all the others, each saying how many lines it
+ * left out.
  */
 export function report({ head, sections }) {
-  let cap = Math.max(...sections.map(([, l]) => l.length), 1);
-  const build = () => [...head, ...sections.flatMap(([title, lines]) => {
+  const longest = Math.max(...sections.map(([, l]) => l.length), 1);
+  let cap = longest;
+  let kept = longest;
+  const build = () => [...head, ...sections.flatMap(([title, lines, keep]) => {
     if (lines.length <= 1) return [`${title}: ${lines[0] ?? 'none'}`];
-    const shown = lines.length > cap ? [...lines.slice(0, cap - 1), `... ${lines.length - cap + 1} more`] : lines;
+    const most = keep ? kept : cap;
+    const shown = lines.length > most ? [...lines.slice(0, most - 1), `... ${lines.length - most + 1} more`] : lines;
     return [`${title}:`, ...shown.map((l) => `  ${l}`)];
   })].map((l) => (l.length > WIDTH ? `${l.slice(0, WIDTH - 3)}...` : l));
   let out = build();
-  while (out.length > MAX_LINES && cap > 2) {
-    cap -= 1;
+  while (out.length > MAX_LINES && (cap > 2 || kept > 2)) {
+    if (cap > 2) cap -= 1;
+    else kept -= 1;
     out = build();
   }
   return out.slice(0, MAX_LINES);

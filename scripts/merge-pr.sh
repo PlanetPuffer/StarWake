@@ -76,6 +76,8 @@ main() {
   step='rebuild'
   if ! git diff --quiet "$before" HEAD -- package-lock.json; then npm ci --silent; fi
   npm run --silent build
+  step='check nothing was committed meanwhile'
+  [ "$(git rev-parse "refs/heads/$branch")" = "$oid" ] || { echo "merge-pr: $branch has commits the PR did not have; they are not merged" >&2; return 1; }
   step='remove the worktree'
   git worktree remove "$tree"
   step='delete the local branch'

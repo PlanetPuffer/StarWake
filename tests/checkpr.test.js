@@ -17,23 +17,18 @@ test('attribution lines are found in commits and the body', () => {
 
 const diff = (file, from, to, ...lines) => [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, `@@ -${from} +${to} @@`, ...lines].join('\n');
 
-test('a changed band line is shown; terms added to curvekit outside BANDS are not', () => {
+test('every changed line of curvekit, a curve test or squadbands is shown, comments aside, BANDS first', () => {
   const kit = 'const A = 1;\nexport const BANDS = Object.freeze({\n  step: 1.2,\n});\nconst ACE = 2;';
   assert.deepEqual(bandsRange(kit), [2, 4]);
-  const ranges = { old: [2, 4], new: [2, 4] };
-  assert.deepEqual(limitChanges(parseDiff(diff('tests/curvekit.js', '3', '3', '-  step: 1.2,', '+  step: 1.3,')), ranges),
-    ['tests/curvekit.js -  step: 1.2,', 'tests/curvekit.js +  step: 1.3,']);
-  assert.deepEqual(limitChanges(parseDiff(diff('tests/curvekit.js', '5,0', '5', '+const ACE = 2;')), ranges), []);
-});
-
-test('any changed line of a curve test or squadbands is shown, comments aside', () => {
-  const changes = parseDiff(`${diff('tests/curve.test.js', '9', '9', '-  within(0.9);', '+  within(0.8);')}\n${diff('tests/squadbands.js', '1', '1', '-// old', '+// new')}`);
-  assert.deepEqual(limitChanges(changes), ['tests/curve.test.js -  within(0.9);', 'tests/curve.test.js +  within(0.8);']);
+  const changes = parseDiff([diff('tests/curve.test.js', '9', '9', '-  within(0.9);', '+  within(0.8);'), diff('tests/squadbands.js', '1', '1', '-// old', '+// new'),
+    diff('tests/curvekit.js', '198', '198', '+export const BOSSLESS_OVER = 1.4;'), diff('tests/curvekit.js', '3', '3', '+  step: 1.3,')].join('\n'));
+  assert.deepEqual(limitChanges(changes, { old: [2, 4], new: [2, 4] }), ['tests/curve.test.js 2, tests/curvekit.js 2',
+    'BANDS tests/curvekit.js +  step: 1.3,', 'tests/curve.test.js -  within(0.9);', 'tests/curve.test.js +  within(0.8);', 'tests/curvekit.js +export const BOSSLESS_OVER = 1.4;']);
 });
 
 test('a perf limit is a constant in capitals or an assertion of a timing file', () => {
   const changes = parseDiff(diff('tests/fleetperf.test.js', '1,3', '1,3', '-const ADDED_SHARE = 0.2;', '+const ADDED_SHARE = 0.4;', '+  const t = time();', '+  assert.ok(t < 9);'));
-  assert.deepEqual(limitChanges(changes), ['tests/fleetperf.test.js -const ADDED_SHARE = 0.2;', 'tests/fleetperf.test.js +const ADDED_SHARE = 0.4;', 'tests/fleetperf.test.js +  assert.ok(t < 9);']);
+  assert.deepEqual(limitChanges(changes), ['tests/fleetperf.test.js 3', 'tests/fleetperf.test.js -const ADDED_SHARE = 0.2;', 'tests/fleetperf.test.js +const ADDED_SHARE = 0.4;', 'tests/fleetperf.test.js +  assert.ok(t < 9);']);
   assert.deepEqual(limitChanges(parseDiff(diff('tests/aim.test.js', '1', '1', '+assert.ok(1);'))), []);
 });
 
@@ -52,6 +47,7 @@ test('related tests: the changed ones first, then importers of a changed source,
 test('the PR\'s "Not checked" is its section, or else its lines that say so', () => {
   assert.deepEqual(notChecked('## Checks\n- ok\n\n## Not checked\n\n- the look\n- the feel\n\n## Semver\nminor'), ['- the look', '- the feel']);
   assert.deepEqual(notChecked('- Full suite passed.\n- Not seen: the dodge in motion.\n'), ['- Not seen: the dodge in motion.']);
+  assert.deepEqual(notChecked('Not checked:\n\n- the look\n- the feel\n\nVersion: minor'), ['- the look', '- the feel']);
   assert.deepEqual(notChecked('all fine'), []);
 });
 
@@ -61,4 +57,6 @@ test('the report is at most forty lines and each section says what it cut', () =
   assert.ok(out.length <= MAX_LINES, `${out.length} lines`);
   assert.ok(out.some((l) => /more/.test(l)));
   assert.ok(out.includes('authors: me'));
+  const kept = report({ head: ['h'], sections: [['bands', many(20, 'band'), true], ['files', many(30, 'area')], ['r', many(30, 'r')]] });
+  assert.ok(kept.includes('  band 19'), 'a kept section is cut after the others');
 });

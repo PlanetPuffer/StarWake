@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
+import { MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const temp = (t) => {
@@ -46,6 +46,9 @@ test('a ticket left by a dead process, or from before the machine restarted, is 
   assert.equal(ticketsAhead(dir, b, alive(2)).length, 0);
   assert.equal(ticketsAhead(dir, b, { pidAlive: () => true, bootedAt: 5000 }).length, 0);
   assert.equal(isLive({ pid: 1, at: 1, done: true }, alive(1)), false);
+  const c = enqueue(dir, { pid: 3, at: 1000 });
+  setChild(dir, b, 9);
+  assert.equal(ticketsAhead(dir, c, alive(3, 9)).length, 1, 'a killed runner\'s test run keeps the turn');
 });
 
 test('a finished ticket\'s number is not handed out again', (t) => {

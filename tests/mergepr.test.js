@@ -23,6 +23,7 @@ case "$1 $2" in
     git -C "$work" merge -q --squash origin/feature
     git -C "$work" -c user.name=t -c user.email=t@t commit -qm squashed
     git -C "$work" push -q origin main
+    [ -z "$FAKE_LATE_COMMIT" ] || git -C "$FAKE/tree" -c user.name=t -c user.email=t@t commit -qm late --allow-empty
     sed -i.bak 's/^OPEN/MERGED/' "$FAKE/pr" ;;
 esac
 `;
@@ -115,4 +116,13 @@ test('merge-pr skips every step after one that fails', { skip }, (t) => {
   assert.ok(!existsSync(join(s.main, 'built')));
   assert.ok(existsSync(s.tree));
   assert.match(s.git(s.main, 'ls-remote', '--heads', 'origin', 'feature'), /feature/);
+});
+
+test('merge-pr keeps the worktree and branch when a commit arrives while it merges', { skip }, (t) => {
+  const s = setup(t);
+  const r = s.run(['7'], { FAKE_LATE_COMMIT: '1' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /commits the PR did not have/);
+  assert.ok(existsSync(s.tree));
+  assert.equal(s.git(s.main, 'log', '-1', '--format=%s', 'feature'), 'late');
 });

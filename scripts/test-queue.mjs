@@ -15,7 +15,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, 
 import { availableParallelism, uptime } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { enqueue, finish, isPerf, parseEvents, partition, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
+import { enqueue, finish, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const reporter = pathToFileURL(join(root, 'scripts', 'test-reporter.mjs')).href;
@@ -48,15 +48,19 @@ const commit = () => `${git('rev-parse', '--short', 'HEAD')} on ${branch}${git('
 
 let ticket = null;
 let child = null;
+let stopped = null;
 const release = () => {
   if (ticket !== null) finish(queue, ticket);
 };
 process.on('exit', release);
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(sig, () => {
-    child?.kill(sig);
+    if (stopped) return;
+    stopped = sig;
     console.error(`test:queue stopped by ${sig}`);
-    process.exit(130);
+    if (!child) process.exit(130);
+    child.once('exit', () => process.exit(130)); // the turn is given up once the run is over, not before
+    child.kill('SIGTERM'); // the signal node --test stops its own processes for
   });
 }
 
@@ -66,7 +70,7 @@ if (!named || wait) {
   let said = '';
   for (let ahead = ticketsAhead(queue, ticket, env); ahead.length; ahead = ticketsAhead(queue, ticket, env)) {
     const [now] = ahead;
-    const line = `test:queue waiting: ${ahead.length} ahead; running now ${now.branch} (pid ${now.pid}, ${now.worktree}, joined ${new Date(now.at).toLocaleTimeString()})`;
+    const line = `test:queue waiting: ${ahead.length} ahead; running now ${now.branch} (pid ${now.pid}${now.child ? `, tests ${now.child}` : ''}, ${now.worktree}, joined ${new Date(now.at).toLocaleTimeString()})`;
     if (line !== said) console.error((said = line));
     await new Promise((ok) => setTimeout(ok, POLL_MS));
   }
@@ -94,6 +98,7 @@ async function run(title, files, n) {
       `--test-reporter=${reporter}`, `--test-reporter-destination=${events}`, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
     child.once('error', fail);
     child.once('exit', (c) => ok(c ?? 1));
+    if (ticket !== null) setChild(queue, ticket, child.pid);
   });
   child = null;
   const result = parseEvents(existsSync(events) ? readFileSync(events, 'utf8') : '');

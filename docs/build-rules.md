@@ -50,7 +50,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   `docs/roadmap-status.md` to "built in PR #n" if it has one.
 - Merging: **a build never merges.** Rebase on `origin/main` before opening the PR (resolve conflicts keeping both
   sides' intent, rerun the full suite), open it, and stop. The owner approves and the coordinating session merges
-  (`gh pr merge <n> --squash --delete-branch`). If a permission check blocks the PR, say so and stop; do not try
+  (`scripts/merge-pr.sh <n>`). If a permission check blocks the PR, say so and stop; do not try
   another route.
 - Final report: at most 25 lines, in this order: the PR link; what works now; numbers against target; tests; what was
   not checked; questions for the owner. Everything else (what changed, how to try it, the review's findings and what was
