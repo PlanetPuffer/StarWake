@@ -1,0 +1,139 @@
+// The warp gate opens clear of a downed capital and of a dead boss's wreck (the owner's play, 2026-12-10: "check for
+// nearby things in the way, then spawn"). Shooting a capital's core, or killing a boss, you face the wreck, so the spot
+// ahead where the gate looks first is in it. The gate's one test of room (world.js gateRoom) counts every capital's
+// hull and its breaking sections, with as far as they may yet drift, so the gate is clear as it opens and nothing of
+// the wreck drifts into it after. A boss's wreck hulks were already counted (rocks of the obstacle grid); its test
+// keeps them so.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, GATE_AHEAD, GATE_CLEAR, GATE_RADIUS, createSim } from '../src/sim/world.js';
+import { CORE_HP, coreOf } from '../src/sim/capitalfight.js';
+import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
+import { HULK_LIFE } from '../src/sim/wreck.js';
+import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { hullGap, hullPoint } from '../src/sim/boss.js';
+import { DT, controls } from './simkit.js';
+import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
+import { raidSector } from './capitalkit.js';
+
+const GATE_FAR = 550; // the farthest of world.js GATE_DISTANCES: a gate no farther came from a turn of the nose
+const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
+
+/** Put the player at `at`, still, its nose on `to`. */
+function aim(sim, at, to) {
+  const f = sim.player.flight;
+  f.position.copy(at);
+  f.velocity.set(0, 0, 0);
+  f.quaternion.copy(facing(at, to));
+}
+
+/** The spot ahead where the gate looks first: GATE_AHEAD along the player's nose. */
+const ahead = (sim) => {
+  const f = sim.player.flight;
+  return f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), GATE_AHEAD);
+};
+
+/**
+ * Step `sim` `seconds` on, the gate standing, and the nearest any solid hull (a capital's, a section's) came to the
+ * gate's centre, less the gate's radius: below 0, it was inside the ring.
+ */
+function nearestHull(sim, seconds) {
+  const g = sim.gate.pos;
+  let nearest = Infinity;
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    for (const x of [...sim.capitals, ...sim.capitalWrecks.filter((s) => s.solid)]) nearest = Math.min(nearest, hullGap(x, g) - GATE_RADIUS);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+  return nearest;
+}
+
+test("a rival capital downed as you face its core: the gate opens clear of its hull and its sections never drift into it", () => {
+  for (const seed of [3, 5]) {
+    const sim = battleSector({ seed });
+    launched(sim);
+    fly(sim, 20);
+    const { ours, theirs } = capitalsOf(sim);
+    theirs.hullBar.hp = 1;
+    assert.ok(fly(sim, 60, () => Boolean(theirs.core)), `seed ${seed}: its core lies exposed`);
+    const core = coreOf(theirs, new Vector3()), above = hullPoint(theirs, new Vector3(...theirs.plan.core).add(new Vector3(0, GATE_AHEAD, 0)), new Vector3());
+    aim(sim, above, core); // the core where the gate looks first
+    assert.ok(hullGap(theirs, ahead(sim)) < GATE_RADIUS + GATE_CLEAR, `seed ${seed}: no room ahead, by its hull`);
+    const pos = hullPoint(theirs, new Vector3(...theirs.plan.core).add(new Vector3(0, 130, 0)), new Vector3());
+    sim.projectiles.spawn({ pos, vel: new Vector3(0, -900, 0).applyQuaternion(theirs.flight.quaternion), damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
+    let down = false;
+    assert.ok(fly(sim, 5, (e) => {
+      if (e.type === 'capitalDown' && e.id === theirs.id) down = e.by === 'player';
+      return e.type === 'gateOpen';
+    }), `seed ${seed}: the gate opens`);
+    assert.ok(down, `seed ${seed}: you finished its core`);
+    const label = `seed ${seed}`;
+    assert.ok(hullGap(theirs, sim.gate.pos) >= GATE_RADIUS + GATE_CLEAR, `${label}: the gate opens ${hullGap(theirs, sim.gate.pos).toFixed(0)} from the wreck's hull`);
+    assert.ok(hullGap(ours, sim.gate.pos) >= GATE_RADIUS + GATE_CLEAR, `${label}: and clear of your capital`);
+    const to = sim.gate.pos.clone().sub(sim.player.flight.position), nose = forwardOf(sim.player.flight.quaternion, new Vector3());
+    assert.ok(to.length() <= GATE_FAR && to.angleTo(nose) <= Math.PI / 2 + 1e-9, `${label}: the nearest turn of the nose with room, beside you, not behind (${to.length().toFixed(0)} away, ${(to.angleTo(nose) * 180 / Math.PI).toFixed(0)} degrees off)`);
+    const gap = nearestHull(sim, BREAKUP_TIME + HULK_LIFE.capital + 1);
+    assert.ok(sim.capitalWrecks.length === 0, `${label}: the sections are gone`);
+    assert.ok(gap >= 0, `${label}: a section came ${(-gap).toFixed(0)} inside the gate's ring`);
+  }
+});
+
+test("a raid's capital crippled as you face it: the gate opens clear of its hull, and it never drifts into the gate", () => {
+  for (const seed of [3, 4]) {
+    const sim = raidSector(seed);
+    fly(sim, CAPITAL_ARRIVAL + 1);
+    const [cap] = sim.capitals;
+    const middle = cap.flight.position.clone(), up = new Vector3(0, 1, 0).applyQuaternion(cap.flight.quaternion);
+    aim(sim, middle.clone().addScaledVector(up, cap.hull.max.y + 150), middle);
+    assert.ok(hullGap(cap, ahead(sim)) < GATE_RADIUS + GATE_CLEAR, `seed ${seed}: no room ahead, by its hull`);
+    sim.skipWave(); // crippled at once
+    assert.ok(fly(sim, 2, (e) => e.type === 'gateOpen'), `seed ${seed}: the gate opens`);
+    assert.ok(cap.crippled);
+    assert.ok(hullGap(cap, sim.gate.pos) >= GATE_RADIUS + GATE_CLEAR, `seed ${seed}: the gate opens ${hullGap(cap, sim.gate.pos).toFixed(0)} from its hull`);
+    const gap = nearestHull(sim, 60);
+    assert.ok(gap >= 0, `seed ${seed}: it drifted ${(-gap).toFixed(0)} inside the gate's ring`);
+  }
+});
+
+/** Skip a sector's waves until its boss has arrived. */
+function toBoss(sim) {
+  for (let w = 0; w < sim.waveTotal; w++) {
+    fly(sim, ARRIVE_TIME + BREATHER + 1, (e) => e.type === 'waveStart');
+    sim.skipWave();
+    fly(sim, DT);
+  }
+  assert.ok(fly(sim, BOSS_DELAY + 1, (e) => e.type === 'bossArrive'), 'the boss arrives');
+}
+
+test("a boss killed as you face it: the gate opens clear of its wreck's hulks and they never drift into it", () => {
+  let hulked = 0;
+  for (const boss of ['carrier', 'dreadnought', 'ringfort', 'prism', 'ironmaw', 'ovarch']) {
+    for (const seed of [1, 2]) {
+      const sim = createSim({ seed, environment: 'belt', sector: { number: 1, boss } });
+      sim.invincible = true;
+      toBoss(sim);
+      const b = sim.boss, label = `${boss} seed ${seed}`;
+      b.flight.velocity.set(0, 0, 0);
+      const back = b.flight.position.clone().sub(sim.player.flight.position).normalize();
+      aim(sim, b.flight.position.clone().addScaledVector(back, -GATE_AHEAD), b.flight.position); // its middle where the gate looks first
+      sim.skipWave();
+      assert.ok(fly(sim, 1, (e) => e.type === 'gateOpen'), `${label}: the gate opens`);
+      const g = sim.gate.pos, hulks = [...sim.wreckHulks];
+      if (hulks.length) hulked++;
+      for (const h of hulks) {
+        const gap = h.pos.distanceTo(g) - h.radius;
+        assert.ok(gap >= GATE_RADIUS + GATE_CLEAR, `${label}: the gate opens ${gap.toFixed(0)} from a hulk of its wreck`);
+      }
+      let nearest = Infinity;
+      for (let i = 0; i < Math.round((HULK_LIFE.capital + 1) / DT); i++) {
+        for (const h of hulks) if (h.alive) nearest = Math.min(nearest, h.pos.distanceTo(g) - h.radius - GATE_RADIUS);
+        sim.step(DT, controls(sim));
+        sim.drainEvents();
+      }
+      assert.ok(nearest >= 0, `${label}: a hulk came ${(-nearest).toFixed(0)} inside the gate's ring`);
+    }
+  }
+  assert.ok(hulked >= 6, `most bosses leave hulks (${hulked})`);
+});

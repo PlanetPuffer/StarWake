@@ -610,3 +610,9 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 - [ ] A rival's kit at your wing: in a squadron sector with a rival flight, watch a rival fighting one of your wingmen or
       mates. Their missiles and flak should go for that wingman (no lock warning for you), and a wingman carrying flares
       should throw them.
+
+## Gate clear of wrecks (gate-clear)
+
+- [ ] A fleet battle: shoot the rival capital's exposed core while looking at it. The warp gate opens clear of the
+      ship and its breaking sections (turned off your nose if need be), and no section drifts through it while you
+      fly to it. The same for a raid capital crippled while you face it.
