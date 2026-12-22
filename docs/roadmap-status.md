@@ -242,7 +242,7 @@ the smallest required target); are fewer wings on escorts and intercepts fine (2
   most**, small ones on Sonnet, and say before starting a full one.
 - **Suggested order for the next builds** (the coordinating session's, not yet confirmed by the owner; all are
   approved work):
-  1. The warp gate opening inside a downed capital (`docs/backlog.md`, "From the owner's play, 2026-12-10"; small).
+  1. The warp gate opening inside a downed capital (built, #244).
   2. The ground radar and the other ground guards scaled up (below; small, on Opus as it touches the sim).
   3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
   4. The main batteries firing the broadsides (below; full).
