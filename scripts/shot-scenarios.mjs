@@ -532,7 +532,7 @@ export const SCENARIOS = {
         ['two', PUT_STORMS('open', [[-320, -160], [-80, 620]], [[60, 230]]), LOOK_AT_STORM('open', [700, 120, 60], [0, 150, 150])],
         ['afar', PUT_STORMS('open', [[-700, -260]], [[-450, 260]]), LOOK_AT_STORM('open', [700, 120, 0], [0, 190, 0])],
       ];
-      const only = process.env.VIEWS?.split(',');
+      const only = process.env.VIEWS && process.env.VIEWS.split(',');
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },

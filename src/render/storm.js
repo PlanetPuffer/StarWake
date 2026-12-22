@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { STORM_SHAPE, STORM_TOP, TORNADO, stormGap } from '../sim/hazards.js';
 import { DUST, sunDirection } from './surface.js';
-import { cloudTexture } from './textures.js';
 
 export const STORM_FOG = [20, 160];  // the fog's near and far inside a wall…
 export const EDGE = [25, -35];       // …closing in from this far outside its edge to this far in
@@ -117,7 +116,7 @@ varying vec3 vW;
 void main() {
   vec3 p = position * uHalf;
   #ifdef FUNNEL
-    p.xz *= 0.45 + 0.55 * clamp(position.y, 0.0, 1.0);
+    p.xz *= 0.85 + 0.15 * position.y; // as wide as its thrown dust at the ground
   #endif
   vW = uAt + vec3(uFace.x * p.x - uFace.y * p.z, p.y, uFace.y * p.x + uFace.x * p.z);
   gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
@@ -146,13 +145,15 @@ vec2 within(vec2 o, vec2 d, vec2 e) {
 void put(vec3 c, float a, float t, float ahead) {
   float haze = smoothstep(uFog.x, uFog.y, t);
   c = mix(c, uFogColor, haze * mix(0.9, 1.0, uInside));
-  float z = max(t * ahead, 0.5);
+  float z = max((t - 12.0) * ahead, 0.5); // a little nearer, as the map of the ground is a little off the ground
   gl_FragDepth = clamp(0.5 + 0.5 * (projectionMatrix[2][2] * -z + projectionMatrix[3][2]) / z, 0.0, 1.0);
   c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 400.0; // under a step of 8 bits, so its slow shades do not band
   gl_FragColor = vec4(max(c, 0.0), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
+/** Light x eased into 0 to 1, so the deepest shade still has shape in it. */
+float level(float x) { x = (x - 0.48) * 2.1; return clamp(0.5 + 0.54 * x / sqrt(1.0 + x * x), 0.0, 1.0); }
 /** Dust's colour from s, 0 in its creases to 1 in the sun. */
 vec3 shade(float s) {
   const vec3 dark = vec3(0.17, 0.088, 0.042), mid = vec3(0.37, 0.215, 0.105), hi = vec3(0.62, 0.41, 0.225);
@@ -161,10 +162,11 @@ vec3 shade(float s) {
 
 const WALL = /* glsl */ `
 ${DUST_HEAD}
-uniform vec2 uSize;
+uniform vec2 uSize, uWind;
 uniform vec3 uLobeC, uLobeS;
 ${WALL_GAP}
-const float STRAY = 46.0; // the billows' push, crease to crown
+const float STRAY = 50.0; // the billows' push, crease to crown
+float billow(vec2 n) { return min(0.78 * n.r + 0.22 * n.g, 1.0); }
 vec3 tile(vec3 q) { return (q + vec3(uFace.x, 0.0, uFace.y) * uTime * -5.0 + vec3(0.0, -uTime * 6.0, 0.0)) / ${f(TILE)}; }
 void main() {
   vec3 ro = cameraPosition - uAt, rd = normalize(vW - cameraPosition);
@@ -172,26 +174,33 @@ void main() {
   if (rd.y < 0.0) span.x = max(span.x, (uHalf.y - ro.y) / rd.y);
   else if (ro.y > uHalf.y) span.y = -1.0;
   else span.y = min(span.y, (uHalf.y - ro.y) / max(rd.y, 1e-4));
-  float t = max(span.x, 0.0), clear = 1.0, sum = 0.0;
+  float t = max(span.x, 14.0), clear = 1.0;
   if (t >= span.y) discard;
-  int steps = uFine > 0.5 ? 26 : 16;
-  float soft = uFine > 0.5 ? 9.0 : 11.0;
+  int steps = uFine > 0.5 ? 24 : 14;
+  vec4 met = vec4(0.0); // of the dust the ray met, by its cover: how far along it, its noise and how far under the edge
   for (int i = 0; i < steps; i++) {
     vec3 p = ro + rd * t;
-    float gap = wallGap(p.x, p.y, p.z), step = gap - 24.0;
-    float low = p.y < 200.0 ? ground(p.xz + uAt.xz) : -100.0, over = p.y - low;
-    if (over < 0.0) break;
-    if (step < 10.0) {
-      float b = textureLod(uNoise, tile(p), 0.0).r;
-      float skirt = 26.0 * (1.0 - smoothstep(0.0, 45.0, over)); // dust spilling out along the ground
-      float s = gap - STRAY * (b - 0.5) - skirt * (0.4 + b);
-      float thick = smoothstep(soft, -soft * 1.6, s);
-      step = max(s * 0.7, uFine > 0.5 ? 9.0 : 13.0);
-      if (thick > 0.0) {
-        float cover = 1.0 - exp(-thick * step * 0.075 * smoothstep(12.0, 90.0, t) * (0.25 + 0.75 * smoothstep(0.0, 26.0, over)));
-        sum += clear * cover * t;
-        clear *= 1.0 - cover;
-        if (clear < 0.03) break;
+    float gap = wallGap(p.x, p.y, p.z), step = gap - mix(62.0, 26.0, smoothstep(40.0, 90.0, p.y)); // as far as no dust can be
+    if (step < 8.0) {
+      float over = p.y < 200.0 ? p.y - ground(p.xz + uAt.xz) : 300.0;
+      if (over < -30.0) break; // in the rock (a little under may be the map's own blur of a spire the ray goes by: no dust there, but walk on)
+      if (over < 0.0) step = 14.0;
+      else {
+        vec2 n = textureLod(uNoise, tile(p), 0.0).rg;
+        float b = billow(n), skirt = 26.0 * (1.0 - smoothstep(0.0, 45.0, over)); // dust spilling out along the ground
+        float s = gap - STRAY * (b - 0.5) - skirt * (0.4 + b);
+        float thick = smoothstep(12.0, -21.0, s);
+        step = max(s * 0.8, uFine > 0.5 ? 10.0 : 18.0);
+        if (uFine > 0.5 && gap > -10.0) { // wisps torn off it, streaming by
+          float w = textureLod(uNoise, vec3(dot(p.xz, uWind) - uTime * 38.0, p.y * 2.6, dot(p.xz, vec2(-uWind.y, uWind.x)) * 1.7) / 700.0, 0.0).r;
+          thick = max(thick, 0.12 * smoothstep(0.4, 0.95, w) * smoothstep(46.0, 6.0, gap));
+        }
+        if (thick > 0.0) {
+          float cover = 1.0 - exp(-thick * step * 0.105 * smoothstep(12.0, 90.0, t) * smoothstep(-4.0, 24.0, over));
+          met += clear * cover * vec4(t, n, gap);
+          clear *= 1.0 - cover;
+          if (clear < 0.04) break;
+        }
       }
     }
     t += step;
@@ -199,17 +208,26 @@ void main() {
   }
   float a = (1.0 - clear) * (1.0 - smoothstep(0.7, 1.0, uInside));
   if (a < 0.004) discard;
-  t = sum / (1.0 - clear);
-  vec3 p = ro + rd * t, q = tile(p);
+  met /= 1.0 - clear;
+  t = met.x;
+  vec2 n = met.yz;
+  vec3 p = ro + rd * t;
   // The sun on it: how much further out of the dust it is a little way toward the sun, near and further off.
-  vec2 n = textureLod(uNoise, q, 0.0).rg;
-  float here = wallGap(p.x, p.y, p.z) - STRAY * n.r;
-  vec3 s1 = p + uSunDir * 12.0, s2 = p + uSunDir * 48.0;
-  float d1 = (wallGap(s1.x, s1.y, s1.z) - STRAY * textureLod(uNoise, tile(s1), 0.0).r - here) / 12.0;
-  float d2 = (wallGap(s2.x, s2.y, s2.z) - STRAY * textureLod(uNoise, tile(s2), 0.0).r - here) / 48.0;
-  float fine = uFine > 0.5 ? 0.6 * textureLod(uNoise, q * 2.3 + 0.37, 0.0).g + 0.4 * textureLod(uNoise, q * 5.1 + 0.71, 0.0).g : n.g;
-  float lit = 0.5 + 0.3 * clamp(d1, -1.2, 1.2) + 0.28 * clamp(d2, -1.0, 1.0);
-  float s = clamp(lit * 0.62 - 0.06 + (n.r - 0.42) * 0.62 + (fine - 0.45) * 0.24 + 0.24 * smoothstep(0.0, 330.0, p.y), 0.0, 1.0);
+  float here = met.w - STRAY * billow(n);
+  float far, near, fine;
+  if (uFine > 0.5) {
+    vec3 q = tile(p), s1 = p + uSunDir * 12.0, s2 = p + uSunDir * 45.0;
+    far = (wallGap(s2.x, s2.y, s2.z) - STRAY * billow(textureLod(uNoise, tile(s2), 0.0).rg) - here) / 45.0;
+    near = (wallGap(s1.x, s1.y, s1.z) - STRAY * billow(textureLod(uNoise, tile(s1), 0.0).rg) - here) / 12.0;
+    fine = 0.6 * textureLod(uNoise, q * 2.3 + 0.37, 0.0).g + 0.4 * textureLod(uNoise, q * 5.1 + 0.71, 0.0).g;
+  } else { // from the wall's own round, and one look at the billow on the sun's side
+    vec3 out1 = normalize(vec3(p.x, max(p.y - 100.0, 0.0), p.z) / (uSize.x * uSize.x));
+    far = dot(out1, uSunDir);
+    near = far + (here + 25.0 - met.w - STRAY * (billow(textureLod(uNoise, tile(p + uSunDir * 24.0), 0.0).rg) - 0.5)) / 24.0;
+    fine = n.g;
+  }
+  float lit = 0.5 + 0.3 * clamp(near, -1.2, 1.2) + 0.28 * clamp(far, -1.0, 1.0);
+  float s = level(lit * 0.62 - 0.02 + (n.r - 0.42) * 0.62 + (fine - 0.45) * 0.26 + 0.2 * smoothstep(0.0, 330.0, p.y));
   vec3 c = mix(vec3(0.40, 0.235, 0.115), shade(s), 0.25 + 0.75 * smoothstep(0.0, 80.0, p.y - ground(p.xz + uAt.xz))); // its foot takes the sand's colour
   put(c, a, t, -(viewMatrix * vec4(rd, 0.0)).z);
 }`;
@@ -223,7 +241,8 @@ vec3 wind(vec3 p) {
   float k = clamp(p.y / ${f(TORNADO.height)}, 0.0, 1.0);
   vec2 d = p.xz - ${f(TORNADO.lean)} * k * vec2(sin(4.2 * k + uSway), cos(3.3 * k + uSway));
   float a = atan(d.y, d.x) / 6.2831853;
-  return vec3(a + p.y / 520.0 - uTime * 0.42, p.y / 210.0 - a * 2.0 - uTime * 0.1, length(d) / 260.0);
+  float turn = a - p.y / 330.0 + uTime * 0.45; // a strand climbs a turn in this much height
+  return vec3(turn, p.y / 900.0 + 0.13 * sin(6.2831853 * a), length(d) / 300.0);
 }
 void main() {
   vec3 ro = cameraPosition - uAt, rd = normalize(vW - cameraPosition);
@@ -265,7 +284,7 @@ void main() {
   float k = clamp(p.y / ${f(TORNADO.height)}, 0.0, 1.0);
   vec2 n = textureLod(uNoise, wind(p), 0.0).rg, out2 = normalize(p.xz - ${f(TORNADO.lean)} * k * vec2(sin(4.2 * k + uSway), cos(3.3 * k + uSway)) + 1e-4);
   float lit = 0.5 + 0.5 * dot(out2, uSunDir.xz);
-  float s = clamp(0.12 + lit * 0.5 + (n.r - 0.45) * 0.55 + (n.g - 0.45) * 0.4 + 0.15 * k, 0.0, 1.0);
+  float s = level(0.12 + lit * 0.5 + (n.r - 0.45) * 0.55 + (n.g - 0.45) * 0.4 + 0.15 * k);
   put(mix(vec3(0.40, 0.235, 0.115), shade(s), 0.35 + 0.65 * smoothstep(0.0, 70.0, p.y)), a, t, -(viewMatrix * vec4(rd, 0.0)).z);
 }`;
 
@@ -275,23 +294,27 @@ attribute vec3 aLook; // its shade, its cover and its speed
 uniform vec2 uWind;
 uniform float uTime, uInside;
 varying vec2 vUv;
-varying vec2 vLook;
+varying vec3 vLook;
 void main() {
   vec2 home = aAt.xz * ${f(PUFF_BOX)} + uWind * uTime * aLook.z - cameraPosition.xz;
   vec3 at = vec3(mod(home.x, ${f(PUFF_BOX)}) - ${f(PUFF_BOX / 2)}, (aAt.y - 0.4) * 70.0, mod(home.y, ${f(PUFF_BOX)}) - ${f(PUFF_BOX / 2)});
   float off = length(at.xz), a = aAt.y * 40.0, c = cos(a), s = sin(a);
   vUv = uv;
-  vLook = vec2(aLook.x, aLook.y * uInside * smoothstep(22.0, 50.0, off) * (1.0 - smoothstep(80.0, 100.0, off)));
+  vLook = vec3(aLook.x, aLook.y * uInside * smoothstep(22.0, 50.0, off) * (1.0 - smoothstep(80.0, 100.0, off)), aAt.y * 7.0 + uTime * 0.03);
   vec4 v = viewMatrix * vec4(at + cameraPosition, 1.0);
   v.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * aAt.w;
   gl_Position = projectionMatrix * v;
 }`;
 const PUFF_FRAGMENT = /* glsl */ `
-uniform sampler2D uMap;
+precision highp sampler3D;
+uniform sampler3D uNoise;
 varying vec2 vUv;
-varying vec2 vLook;
+varying vec3 vLook;
 void main() {
-  gl_FragColor = vec4(mix(vec3(0.10, 0.045, 0.016), vec3(0.62, 0.43, 0.23), vLook.x), texture2D(uMap, vUv).a * vLook.y);
+  vec2 c = vUv - 0.5;
+  float b = textureLod(uNoise, vec3(c * vec2(0.22, 0.5) + vLook.z, vLook.z), 0.0).r; // a torn streak of it, not a ball
+  float a = smoothstep(0.5, 0.05, length(c * vec2(1.0, 1.0 + 1.2 * b))) * smoothstep(0.12, 0.8, b) * vLook.y;
+  gl_FragColor = vec4(mix(vec3(0.17, 0.09, 0.04), vec3(0.56, 0.37, 0.2), vLook.x), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -316,11 +339,12 @@ export function createStorms(sim, root, scene) {
     return mesh;
   };
   const { long, short, lobes } = STORM_SHAPE, reach = lobes.reduce((sum, [, r]) => sum + r, 1), past = 40;
+  const { wind } = terrain.plan, along = new THREE.Vector2(Math.cos(wind), Math.sin(wind));
   const walls = h.storms.map((s) => {
     const by = (turn) => new THREE.Vector3(...lobes.map(([, r, share]) => r * turn(share * s.phase)));
     return { s, gap: 0, mesh: hull(WALL, {}, {
       uAt: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector2() },
-      uSize: { value: new THREE.Vector2() }, uLobeC: { value: by(Math.cos) }, uLobeS: { value: by(Math.sin) },
+      uSize: { value: new THREE.Vector2() }, uWind: { value: along }, uLobeC: { value: by(Math.cos) }, uLobeS: { value: by(Math.sin) },
     }) };
   });
   const wide = TORNADO.radius * (TORNADO.waist + TORNADO.flare) + TORNADO.lean;
@@ -340,10 +364,9 @@ export function createStorms(sim, root, scene) {
   }
   puffs.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
   puffs.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
-  const { wind } = terrain.plan;
   const blown = new THREE.Mesh(puffs, new THREE.ShaderMaterial({
     vertexShader: PUFF_VERTEX, fragmentShader: PUFF_FRAGMENT, transparent: true, depthWrite: false, fog: false,
-    uniforms: { uMap: { value: cloudTexture() }, uWind: { value: new THREE.Vector2(Math.cos(wind) * PUFF_WIND, Math.sin(wind) * PUFF_WIND) }, uTime: shared.uTime, uInside: shared.uInside },
+    uniforms: { uNoise: shared.uNoise, uWind: { value: along.clone().multiplyScalar(PUFF_WIND) }, uTime: shared.uTime, uInside: shared.uInside },
   }));
   blown.name = 'puffs';
   blown.frustumCulled = false;
