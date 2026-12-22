@@ -1,7 +1,7 @@
 # The brake, and flames that show your speed
 
 Designed 2026-12-21 from the owner's requests of that day. Builds on `2026-11-26-key-rebinding-design.md` (the
-bindings, and Shift as the debug layer) and `2026-11-27-thrusters-design.md` (the small jets, and the thrust read from
+bindings, and Shift as the debug layer) and `2026-11-27-thrusters-design.md` (the small jets, and the motion read from
 the flight's last step). Marks: *(Owner)* decided by the owner; *(Proposal)* awaits the owner's approval with this
 spec; *(Ruling)* a detail this spec settles. Numbers in a proposal are starting points the builder tunes by eye.
 
@@ -14,102 +14,115 @@ spec; *(Ruling)* a detail this spec settles. Numbers in a proposal are starting 
 - "We also need to tie the speed of the ship to the amt of flame showing. Obviously size of the ship matters too, so
   bigger ships come with bigger flames."
 
-Two small builds. Not here: a sideways drift or a reverse gear, a new gauge on the HUD, the size of any ship.
+Two small builds. Not here: a reverse gear, a new gauge on the HUD, any ship's size.
 
 ## 1. What it is today
 
-Read from the code on main after #248:
+Read from the code on main after #248. Speeds are a stock ship's; a ship's speed multiplier scales all but the least.
 
-- **Throttle.** W and S move a throttle setting up and down at 0.8 a second (`flight.js` `THROTTLE_RATE`), and the ship's
-  speed chases it: 8 at none, 60 at full, 150 boosting (`FLIGHT_DEFAULTS`, before a ship's multipliers), gaining or
-  losing 40 a second. So slowing from full to a crawl takes about 1.3 s of holding S, and as long holding W to undo it.
-- **Shift is only the debug layer.** No player action uses it: every use is a debug command (`main.js` `debugKey`,
-  Shift+C, Shift+X, Shift+1 and so on), beside the plain debug keys (I, J, K, L, N, O, P, T, Y). But while Shift is held
-  the game ignores your real keys: modules, the side ability, consumables and secondary picks all ask for "no Shift"
-  (`bindings.js` `pressAction`, `input.js` `controlsFromInput`), and a modifier may not be bound (`MODIFIER_CODES`).
-- **The flame follows the throttle setting, not the speed** (`actors.js` calls `setEngines(throttle, boosting)`). Its
-  length is 0.5 of the engine's drawn size at no throttle, 2.1 at full and 5.6 boosting. It drops the moment a boost ends
-  though the ship is still at 150, and never shows a ship slowing down.
-- **Its size is 0.38 of the ship's radius, for every engine** (`ships.js` `engineSize`). So it does grow with the ship,
-  but not with the engine: the Gunship's four engines each burn as big as if it had one, and the player ships are close
-  in radius (2.5 to 4.1), so theirs look alike.
-- **The capital ships have no flame**, only lit engine mouths (`render/capital.js` `engineAndBayLights`).
+- **Throttle.** W and S move a throttle setting at 0.8 a second (`flight.js` `THROTTLE_RATE`), and the speed chases it:
+  8 at none, 60 at full, 150 boosting. It gains and loses 40 a second (gains 120 boosting). Slowing from full throttle to
+  the least takes about 1.3 s of holding S, and as long holding W to undo.
+- **Shift is only the debug layer.** Every use in flight is a debug command (`main.js` `debugKey`), beside the plain
+  debug keys (I, J, K, L, N, O, P, T, Y). While it is held, the modules, the side ability, consumables, secondary picks,
+  pause, sound and tuning keys do not answer (`bindings.js` `pressAction`, `input.js` `controlsFromInput`); steering,
+  W, S, A, D, Space and firing do. No modifier may be bound (`MODIFIER_CODES`).
+- **The flame follows the throttle setting, not the speed** (`actors.js`: `setEngines(throttle, boosting)`). Its length is
+  0.5 of the engine's drawn size at no throttle, 2.1 at full, and 3.5 more while boosting. It drops the moment a boost
+  ends though the ship is still at 150, and never shows a ship slowing down.
+- **That size is 0.38 of the ship's radius for every engine** (`ships.js` `engineSize`): it grows with the ship but not
+  with the engine, and the player ships are close in radius (2.2 to 4.2), so their flames look alike.
+- **The capital ships have no flame**, only lit discs in their engine mouths (`render/capital.js`).
 
 ## 2. The brake
 
-- **Hold Shift to slow down** *(Owner)*, either Shift key. *(Proposal)* While held, the ship slows to its least speed,
-  whatever the throttle, twice as hard as it slows today (80 a second: from cruise to a crawl in about 0.65 s, from a
-  boost in under 2 s). Let go and it returns to the throttle you had set, at its ordinary acceleration. It is the
-  boost's opposite: a hold, not a setting. W and S work as today, held or not.
-- **With the boost** *(Ruling)*: the brake wins. Pressing Shift ends a boost, and Space does nothing until Shift is up.
-  The boost bar refills while you brake, as in any flight without boost.
-- **Your other keys keep working** *(Ruling)*: firing, modules, the ability, consumables, secondary picks and roll all
-  answer while Shift is held. This is the point of moving the debug layer (§3).
-- **Over a planet** *(Proposal)* the brake holds just over the stall speed (0.4 of the top speed, 24 for a stock ship)
-  instead of the crawl, so it never drops you out of the sky. S still can, as today.
-- **It is a flight control like the others** *(Ruling)*: a `brake` action in the Controls list, default Shift, saved and
-  rebindable. Shift is the one modifier that may be bound, and only to the brake: Ctrl, Alt and Meta belong to the
-  browser (Ctrl+W closes the tab). Left and right Shift count as one key. A lost window clears it, as every held key.
-- **What shows it** *(Ruling)*: the forward retro jets, which exist and already fire on slowing down, fire at full; the
-  main flame gutters (§4); the engine's note falls. The title's key list, the pause screen and `docs/how-to-play.md`
-  say "Shift: slow down (hold)".
-- **Windows' Sticky Keys** *(Ruling)*: five quick taps of Shift open a Windows prompt. The page cannot stop it, so
-  `docs/how-to-play.md` says how to turn it off, and the key can be rebound.
-- **Nothing for the enemies.** Only the player's controls carry the brake, so no enemy, wingman or rival flies
-  differently and no difficulty band moves. A pilot who brakes can make a chaser overshoot; that is the reward.
+- **Hold Shift to slow down** *(Owner)*, either Shift key. *(Proposal)* The ship slows to its least speed whatever the
+  throttle, losing speed at twice its own ordinary rate (a stock ship: about 0.65 s from full throttle, 1.8 s from a
+  boost). Let go and it returns to the throttle you had set, at its ordinary rate. The throttle setting is not touched;
+  W and S still move it while you brake.
+- **With the boost** *(Ruling)*: the brake wins. It ends a boost, and a Space held through it stays spent: release it and
+  press again to boost. The bar refills after its usual delay.
+- **Your other keys keep working** *(Ruling)*: every action answers with Shift held. The wheel's secondary pick must too:
+  with Shift, browsers report a wheel turn sideways (`deltaX`), so the input reads whichever axis moved.
+- **Over a planet** *(Proposal)* the brake holds at 1.1 times the stall speed (the stall is 0.4 of the ship's top speed,
+  so about 26 for a stock ship), so a level ship never drops. It never speeds you up: with the throttle set lower
+  already, that stands. S can still take you under, as today.
+- **A flight control like the others** *(Ruling)*: a `brake` action in the Controls list, default Shift, saved and
+  rebindable; an old save gets the default. Shift is the one modifier that may be bound, and only to the brake: Ctrl, Alt
+  and Meta chords are the browser's (Ctrl+W closes the tab). Both Shift keys read as one. A swap that would hand Shift to
+  another action is refused with its own words. A lost window clears it, as every held key.
+- **It reaches the ship through the world** *(Ruling)*: `world.js` rebuilds the player's controls before each flight step,
+  so it passes the brake on. Under the Hegemony's siege lock the ship is held already: the brake neither ends the lock
+  nor counts as a move, and a Space held with it does not either.
+- **What shows it** *(Ruling)*: the forward retro jets, which already fire while a ship loses speed, fire fully for as
+  long as it is slowing; the flame draws in (§4); the engine's note falls with the speed (`main.js` passes the speed's
+  share in place of the throttle, in PR 1). The title's key list, the Controls section and `docs/how-to-play.md` say
+  "Shift: slow down (hold)".
+- **What a page cannot stop** *(Ruling)*, said in `docs/how-to-play.md` beside "or bind another key": five quick taps of
+  Shift open Windows' Sticky Keys prompt, and Firefox opens its menu on Shift with a right click, the secondary's
+  trigger. The builder checks Chrome, Safari and Firefox by hand.
+- **Only the player brakes.** No enemy, wingman or rival flies differently, so no difficulty band moves. A pilot who
+  brakes can make a chaser overshoot; that is the reward.
 
 ## 3. The debug layer moves off Shift
 
-- *(Proposal)* **Hold Tab** in place of Shift: Tab+X is the fleet battle, Tab+Z the raid, Tab+C the credits, Tab+9 the
-  carrier, and so on, every letter the same as today. Tab has no job in flight, and the page can keep the browser from
-  using it. Ctrl and Alt cannot serve: the browser keeps several of their chords (Ctrl+W, Ctrl+N, Ctrl+T, and on Windows
-  Alt+F and Alt+D).
-- In the dock Tab moves the focus, so the one debug key that works there, the credits, stays Shift+C *(Ruling)*: there
-  is no ship to brake.
-- The plain debug keys do not change. `DEBUG_KEYS`, the tuning panel, `CLAUDE.md`, the roadmap's key list and every
-  open line of `docs/verify-checklist.md` say Tab, in the same PR.
+- *(Proposal)* **Hold Tab** in place of Shift: Tab+X is the fleet battle, Tab+Z the raid, Tab+9 the carrier, every letter
+  as today. Tab has no job in flight. Ctrl and Alt cannot serve: the browser keeps several of their chords.
+- **A held Tab silences your actions** *(Ruling)*, as Shift does today: Tab+X must not also fire the side ability, nor
+  Tab+C a module. Steering, throttle, roll, boost and firing still answer.
+- **Only in flight** *(Ruling)*: there the page keeps Tab from moving the focus, repeats included. Everywhere else (the
+  dock, the title, the bay, the route and pause screens, the tuning panel) Tab moves the focus as today, and the
+  credits key in the dock between runs stays Shift+C.
+- The plain debug keys do not change. `DEBUG_KEYS`, the tuning panel, `docs/how-to-play.md`, `CLAUDE.md`, the roadmap's key
+  list, the shot tool's key form and the open lines of `docs/verify-checklist.md` (57 name a Shift key) all move in the
+  same PR.
 
 ## 4. Flames that show speed and size
 
-- **Length follows real speed** *(Owner)*: the flame reads how fast the ship is going, as a share of its own top
-  speed, not where the throttle stands. *(Proposal)* A small pilot flame at a crawl (0.3), today's length at cruise
-  (2.1), growing smoothly to today's boost length (5.6) at boost speed. So it stretches as you gather speed and draws in
-  as you lose it.
-- **And effort** *(Proposal)*: on top of that it swells by up to a third while the ship is gaining speed, and gutters to
-  the pilot flame while it brakes, whatever its speed. Without this a braking ship would still show a long flame.
-- **A slow giant still burns** *(Ruling)*: speed is a share of each ship's own top speed, so a carrier at its full 16
-  shows a full flame. The boss presence spec, being drafted, may ask more of a boss's engines; it uses this same call.
-- **Size follows the engine and the ship** *(Owner; the rule a Proposal)*: each flame is as wide as the nozzle it comes
-  from, and longer the bigger the ship, a little more than in proportion, so a Gunship or a Mattock plainly burns bigger
-  than an Interceptor, a frigate than a dart, a boss than all of them. Many small engines make many small flames, one
-  big engine one big flame. The plan already knows each nozzle's size where it is built and will hand it on.
-- **Every ship** *(Ruling)*: yours, wingmen, enemies, bosses, rivals and freighters, by the one `setEngines` call. Missiles
-  and creatures stay as they are. The dock's preview shows a gentle cruise flame.
-- **The capital ships get flames too** *(Proposal)*: one at each engine mouth, as wide as the mouth (the biggest in the
-  game), its length by their speed as any ship's; dark when crippled.
-- **No flicker** *(Ruling)*: the level eases over about 0.15 s. The engine's sound follows the same level.
-- **Reads, not blinds** *(Ruling)*: your own ship's glow is close to the camera and must not hide the target ahead. If a
-  bigger ship's flame does, its length grows and its glow does not.
+- **Length follows real speed** *(Owner)*. *(Proposal)* In the engine's drawn size E: 0.3 at the ship's least speed, 2.1 at
+  its top speed without boost, 5.6 at its boost speed, straight lines between and flat past either end. Each ship is
+  read against its own flight numbers as they stand (a cloak changes yours). A ship whose boost is no faster than its
+  top has no boost part; one that cannot move has no flame.
+- **And effort** *(Proposal)*: read from the change in speed over the last flight step (`thrusters.js` `shipMotion`), for
+  every ship whatever caused it. Gaining at its ordinary rate or more, the flame is up to a third longer; losing at that
+  rate or more, it draws in to the 0.3. So a braking ship shows a small flame at once, not a long one that fades.
+- **Size follows the ship and the engine** *(Owner; the numbers a Proposal)*. E is the larger of today's (0.38 of the
+  radius) and 1.7 times the engine's nozzle width, so no flame gets smaller and a big nozzle gets a big one. Measured at
+  one look: the Gunship's main pair goes from 0.93 to about 1.3 wide, the Interceptor's from 0.68 to 0.77, the Nightjar
+  keeps its 0.61. And bigger ships burn longer: the length is multiplied by (radius / 2.7) to the power 0.2: 1.1 for a
+  Mattock, 1.9 for a carrier.
+- **The capital ships get flames too** *(Proposal)*: one at each engine mouth, as wide as the mouth, by the same rule
+  against their own slow cruise; dark once crippled. These are new meshes, built in `render/capital.js`.
+- **Every other ship** *(Ruling)* goes through the one `setEngines` call: yours, wingmen, enemies, bosses, rivals,
+  freighters, and a wingman drone. Missiles and creatures stay. The dock's preview holds a gentle cruise flame and the
+  warp tunnel its full one.
+- **No flicker** *(Ruling)*: the level eases over about 0.15 s, so a knock does not flash.
+- **The glow round each engine** *(Ruling)* brightens with the same level but is never drawn larger than today's at the
+  same speed on your own ship, which sits close to the camera and would otherwise hide the target ahead.
 
 ## 5. Tests and performance
 
-- **Brake:** a held brake brings a ship from cruise and from boost to its least speed in the time above, and letting go
-  returns it to the same throttle; it ends a boost and blocks a new one; over a planet it never stalls a level ship;
-  every action key answers with Shift down; Shift binds to the brake and to nothing else; an old save without the
-  action gets the default. The control step stays pure, so replays and seeds do not change.
-- **Debug layer:** every `DEBUG_KEYS` entry fires with Tab and none with Shift in flight; Shift+C still works in the
-  dock; Tab in the dock still moves the focus.
-- **Flames:** pure functions of speed, change of speed, nozzle and radius, tested for the ends and for always growing
-  with speed and with size. `npm run shot` gets a scenario: one ship at a crawl, cruise and boost, and the six ships and
-  a gunboat, a frigate and a carrier side by side, before and after.
-- **Performance:** the same meshes and draw calls, only their scale; nothing allocated a frame; the perf tests run.
+- **Brake:** from full throttle and from a boost to the least speed in the times of §2; letting go returns to the same
+  throttle; it ends a boost, and a held Space does not restart one; over a planet a level ship never stalls and a slower
+  one is not sped up; it leaves a siege lock alone; every action answers with Shift down, the wheel too; Shift binds to
+  the brake and to nothing else; an old save gets the default.
+- **Debug layer:** every `DEBUG_KEYS` chord fires with Tab and fires no action with it; none fires with Shift in flight;
+  Shift+C still works in the dock and Tab still moves the focus there. The tests that pin today's rule change with it
+  (`bindings`, `input`, `abilityui`, `controls`).
+- **Flames:** pure functions of speed, its change, the flight numbers, the nozzle and the radius: the ends, the ships of
+  no boost or no speed, and always growing with speed and with size. A `npm run shot` scenario: one ship at least, top
+  and boost speed; the six ships, a gunboat, a frigate and a carrier side by side, before and after.
+- **Performance:** no new draw calls but the capital ships' (three on a Meridian, a few more on a Bastion); nothing
+  allocated a frame; the perf tests run.
 
 ## 6. PR plan *(Ruling)*
 
-1. **The brake and the debug keys** (small, Sonnet; Opus reviews `flight.js`): `bindings.js`, `input.js`, `flight.js`,
-   `main.js`, the texts. It moves every debug key, so it lands when no other build is editing the verify checklist.
-2. **The flames** (small, Sonnet): `ships.js`, `actors.js`, `capital.js`, `shipplan.js` (the nozzles' sizes), the audio
-   level, the shot scenario. After the capital parts build, which edits the same files.
+1. **The brake and the debug keys** (small, but it touches the flight step: Opus): `bindings.js`, `controls.js`,
+   `input.js`, `flight.js`, `world.js`, `main.js`, `screens.js`, the texts. It edits every debug key's line, so it lands
+   when no other build is open on the verify checklist.
+2. **The flames** (small, Sonnet): `ships.js`, `actors.js`, `capital.js`, `shipplan.js`, `sidekits.js` and `droneplan.js`
+   (the engines' points carry their nozzle's width, which the scaling drops today), the other `setEngines` callers
+   (`view.js`, `drone.js`, `preview.js`, `turrets.js`). After the capital parts build, which edits the same files.
 
 Each with a changelog fragment and checklist lines. A **minor** version bump: a new control, and debug keys that move.
 
