@@ -375,8 +375,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       capital turned well off your heading still read as arriving ahead of you?
 
 - [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
-      and from 200, do both ships look alive; at battle stations, do the shutters, slits and red lines read as alarm and
-      not as a dead ship; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
+      and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the
+      Hegemony's shape clear on its shaded side; at battle stations, is the dim red at the bays and bridge enough warning; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
 - [ ] A raid's frame rate and the Mac's heat alongside a capital on High, against before.
 
 ## Sector environments

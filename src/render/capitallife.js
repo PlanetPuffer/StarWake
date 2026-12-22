@@ -1,5 +1,6 @@
 // What makes a capital ship read as lived in (see docs/superpowers/specs/2026-12-21-living-capitals-design.md):
-// decks of small windows in rows (one draw: each row a strip, its windows, shutter and red line cut in the shader),
+// small windows in a few groups on a mostly plain hull (one draw: each row a strip, its panes, shutters and the alarm
+// cut in the shader),
 // the insides of its bays (one merged mesh), its lamps (one draw of points), and the state it is in (§4: at rest, on
 // watch, battle stations, damaged, crippled, falling), worked out each frame from the sim. Show only: it reads the sim
 // and never writes to it, and its variety is a hash of its own, never a stream of the run. Nothing is allocated a frame.
@@ -39,24 +40,22 @@ export const DAMAGED_PARTS = 0.2;
 /** Its length is cut into this many sections, each with its own power. */
 export const SECTIONS = 8;
 const MAX_BAYS = 12;
-/** A row's strip's height (its window, and its red line under it). */
-const STRIP = 2.4;
+/** A row's strip's height (its window, and the alarm's bar under it). */
+const STRIP = 3;
 /** Past this from the ship's middle its bays' insides are not drawn. */
 export const BAY_FAR = 1500;
 const DOUBLE_FLASH = 2; // seconds between a strobe's double flashes
 const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
 
 /**
- * Each design's character (§3). `rows`: the decks' spacing; `pitch`: a window's along its row; `lit`: the share of its rows with lights; `recess`: how dark
- * the band between a row's windows is (of the hull's paint); `rooms`: the share of a lit row's rooms that are on;
- * `ledge`: how light the deck's edge over each row is (of the hull's paint), which reads as structure with no light on it; `glass` a dark window's; `shutter` a shutter's (the
- * Bastion's is lighter than its graphite, so its rows still read at battle stations); `tint` and `share`: a second
- * window colour and the share of rooms that wear it; `glow`: how bright a lit window burns; `shutting`: seconds its
- * shutters take.
+ * Each design's character (§3). `rows`: the decks' spacing in a group of windows; `pitch`: a window's along its row;
+ * `rooms`: the share of its rooms that are on; `glass` a dark window's paint and `shutter` a shutter's (of the hull's);
+ * `tint` and `share`: a second window colour and the share of rooms that wear it; `glow`: how bright a lit window
+ * burns; `shutting`: seconds its shutters take.
  */
 export const LOOKS = Object.freeze({
-  meridian: Object.freeze({ rows: 4.2, pitch: 1.7, lit: 0.95, rooms: 0.74, recess: 0.92, ledge: 1, glass: 0.16, shutter: 0.55, tint: 0xcfe2ff, share: 0.3, glow: 0.95, shutting: 2 }),
-  bastion: Object.freeze({ rows: 6, pitch: 1.8, lit: 0.62, rooms: 0.86, recess: 0.8, ledge: 1.9, glass: 0.3, shutter: 1.05, tint: 0xff9a62, share: 0.09, glow: 1.7, shutting: 3 }),
+  meridian: Object.freeze({ rows: 4.8, pitch: 2.3, rooms: 0.74, glass: 0.22, shutter: 0.6, tint: 0xcfe2ff, share: 0.3, glow: 1.05, shutting: 2 }),
+  bastion: Object.freeze({ rows: 5.4, pitch: 2.4, rooms: 0.8, glass: 0.4, shutter: 0.9, tint: 0xff9a62, share: 0.09, glow: 1.5, shutting: 3 }),
 });
 
 /** A fixed scatter in [0, 1) for `i`: no stream, the same every build. */
@@ -105,8 +104,8 @@ function windowPatch(shader) {
   shader.uniforms.uWindow = { value: look.window };
   shader.uniforms.uTint = { value: look.tint };
   shader.uniforms.uPitch = { value: look.pitch };
-  shader.uniforms.uLook = { value: new THREE.Vector4(look.recess, look.glass, look.shutter, look.glow) };
-  shader.uniforms.uShare = { value: new THREE.Vector4(look.lit, look.share, look.rooms, look.ledge) };
+  shader.uniforms.uLook = { value: new THREE.Vector3(look.glass, look.shutter, look.glow) };
+  shader.uniforms.uShare = { value: new THREE.Vector2(look.share, look.rooms) };
   shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aStrip;\nvarying vec4 vStrip;\nvarying float vShipZ;');
   shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvStrip = aStrip;\nvShipZ = position.z;');
   shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
@@ -114,30 +113,29 @@ varying vec4 vStrip;
 varying float vShipZ;
 uniform float uTime, uShut, uRed, uPeople, uPitch;
 uniform vec3 uWindow, uTint;
-uniform vec4 uLook;
-uniform vec4 uShare;${POWER}${HASH}`);
-  // A strip: aStrip is (units along its row, 0 at its foot to 1 at its head, its row's number, its shutter's delay).
-  // The window fills the upper part of each pitch, the red line lies under it; smaller than a few pixels, both fade to
-  // their share of the pitch, so a row never shimmers.
+uniform vec3 uLook;
+uniform vec2 uShare;${POWER}${HASH}`);
+  // A strip: aStrip is (units along its row, 0 at its foot to 1 at its head, its row's number — 100 more where the
+  // alarm shows under it — and its shutter's delay). Only the window panes and that alarm are drawn, so the hull's own
+  // plating shows between them; smaller than a few pixels, a pane fades to its share of the pitch.
   shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
   vec3 windowGlow = vec3( 0.0 );
   {
     float cell = vStrip.x / uPitch, v = vStrip.y, row = floor( vStrip.z + 0.5 ); // whole, or its hash speckles
+    float alarm = step( 99.5, row );
     float i = floor( cell ), u = fract( cell );
     float aa = max( fwidth( cell ), 1e-4 ), av = max( fwidth( v ), 1e-4 );
     float far = smoothstep( 0.3, 0.8, aa );
     float pu = mix( smoothstep( 0.14 - aa, 0.14 + aa, u ) * ( 1.0 - smoothstep( 0.82 - aa, 0.82 + aa, u ) ), 0.68, far );
     float pv = smoothstep( 0.34 - av, 0.34 + av, v ) * ( 1.0 - smoothstep( 0.92 - av, 0.92 + av, v ) );
-    float line = smoothstep( 0.06 - av, 0.06 + av, v ) * ( 1.0 - smoothstep( 0.24 - av, 0.24 + av, v ) );
     float pane = pu * pv;
-    float rowLit = step( lifeHash( vec2( row, 3.0 ) ), uShare.x );
     float room = floor( ( i + floor( row * 7.0 ) ) / 3.0 );
     float period = 14.0 + 50.0 * lifeHash( vec2( room, row ) );
     float slot = floor( uTime / period + lifeHash( vec2( row, room ) ) );
-    float on = step( lifeHash( vec2( room + slot * 17.0, row ) ), uShare.z );
-    vec3 tone = mix( uWindow, uTint, step( lifeHash( vec2( room, row + 0.5 ) ), uShare.y ) );
+    float on = step( lifeHash( vec2( room + slot * 17.0, row ) ), uShare.y );
+    vec3 tone = mix( uWindow, uTint, step( lifeHash( vec2( room, row + 0.5 ) ), uShare.x ) );
     tone *= 0.75 + 0.35 * lifeHash( vec2( room + 2.0, row ) );
-    float lit = rowLit * mix( on, uShare.z, smoothstep( 0.3, 0.8, aa / 3.0 ) ); // rooms, three windows each, show from further off than windows
+    float lit = mix( on, uShare.y, smoothstep( 0.3, 0.8, aa / 3.0 ) ); // rooms, three windows each, show from further off than windows
     if ( uPeople > 0.5 && aa < 0.12 && lifeHash( vec2( room + 9.0, row ) ) < 0.45 ) { // somebody crossing behind the glass
       float h = lifeHash( vec2( row + 4.0, room ) );
       float at = abs( fract( uTime * ( 0.02 + 0.03 * h ) + h ) * 2.0 - 1.0 ) * 3.0; // there and back across its room
@@ -146,25 +144,25 @@ uniform vec4 uShare;${POWER}${HASH}`);
       float head = step( length( vec2( ( inRoom - at ) * uPitch, ( v - 0.73 ) * ${STRIP.toFixed(2)} ) ), 0.2 );
       lit *= 1.0 - 0.85 * max( body, head );
     }
-    float shut = step( vStrip.w + 1e-4, uShut ); // the wave of shutters, and of the red lines with it
+    float shut = step( vStrip.w + 1e-4, uShut ); // the wave of shutters
     float power = sectionPower( vShipZ );
     vec3 wall = diffuseColor.rgb;
-    vec3 plate = wall * uLook.z;
-    vec3 glass = wall * uLook.y;
-    float ledge = smoothstep( 0.93 - av, 0.93 + av, v ) * ( 1.0 - smoothstep( 0.4, 0.9, av ) );
-    diffuseColor.rgb = mix( wall * mix( uLook.x, uShare.w, ledge ), mix( glass, plate, shut ), pane );
-    float slit = smoothstep( 0.34 - av, 0.34 + av, v ) * ( 1.0 - smoothstep( 0.54 - av, 0.54 + av, v ) ) * pu; // the sill a shutter leaves lit
-    windowGlow = tone * uLook.w * lit * power * mix( pane, slit, shut );
-    float red = shut * uRed * mix( line, 0.16, smoothstep( 0.25, 0.7, av ) ) * power;
-    windowGlow += vec3( 0.95, 0.13, 0.06 ) * red * 1.15;
+    float slit = 1.0 - smoothstep( 0.52 - av, 0.52 + av, v ); // the sill a shutter leaves lit
+    diffuseColor.rgb = wall * mix( uLook.x, uLook.y, shut );
+    windowGlow = tone * uLook.z * lit * power * mix( 1.0, slit * 0.7, shut );
+    // The alarm: a short dim red bar under the groups that carry it, as the shutters close.
+    float bar = alarm * shut * uRed * power * smoothstep( 0.06 - av, 0.06 + av, v ) * ( 1.0 - smoothstep( 0.26 - av, 0.26 + av, v ) );
+    diffuseColor.rgb *= 1.0 - bar;
+    windowGlow = mix( windowGlow, vec3( 0.5, 0.07, 0.04 ), bar );
+    diffuseColor.a = max( pane, bar );
   }`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += windowGlow;');
 }
 
-/** The windows' material for a ship of `design`: the hull's own paint between the glass, with `fill` (see fill.js). */
+/** The windows' material for a ship of `design`, its panes lit in the hull's `fill` (see fill.js) over its own plating. */
 export function windowMaterial(design, colors, fill, uniforms) {
   const look = LOOKS[design];
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2, transparent: true, depthWrite: false }); // what is between the panes is the hull's own
   material.userData.fill = { value: fill };
   material.userData.windows = { uniforms, look: { ...look, window: new THREE.Color(colors.window), tint: new THREE.Color(look.tint) } };
   material.onBeforeCompile = windowPatch;
@@ -212,7 +210,6 @@ function shutterDelay(design, hull, y, z, row) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-const FORE = new THREE.Vector3(0, 0, 1);
 
 /** Whether `p` is inside one of the plan's bays (grown by `pad`), or its mouth. */
 function inBay(plan, p, pad) {
@@ -244,12 +241,49 @@ function clearOfSolids(solids, gap) {
 }
 
 /**
- * The windows of `plan`'s decks on `ship` (its hull in its own frame), from `faces` (its plated faces, see capital.js
- * outerFaces): rows up every upright face, round each ring's outer face and both its sides, broken wherever anything
- * stands over them, at a gun or a bay. Returns `{ geometry, windows }`.
+ * Where each design's windows are: a few groups where people would be (its bridge or citadel, over its bays' mouths, a
+ * crew deck here and there), the rest of its plate bare. `flat(x, y, z, nx, nz, length, rows)` is a group on an upright
+ * face at (x, y, z) facing (nx, 0, nz); `arc(z, facing, radius, angle, length, rows)` one bent round a ring's side.
+ * The bridge's and the bays' groups carry the alarm (`alarm`).
  */
-export function buildWindows(plan, ship, faces) {
-  if (!BUILT.has(plan)) BUILT.set(plan, layWindows(plan, ship, faces));
+const WINDOWS = Object.freeze({
+  meridian(plan, flat, arc) {
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;
+    for (const side of [1, -1]) flat(side * bx, by + bh - 13, bz, side, 0, 2 * bd - 8, 5, true);
+    for (const end of [1, -1]) flat(0, by + bh - 13, bz + end * bd, 0, end, 2 * bx - 8, 5, true);
+    for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 12, b.center[2], b.open[0], 0, 2 * b.half[2], 3, true);
+    for (const side of [1, -1]) {
+      // Low on the fore block (its hull code is above); on the upper deck plates between the bays' groups, clear of the
+      // guns abeam (at 135); along the lower plates; and either side of the aft block's band.
+      for (const [z, y, length, rows] of [[-326, -24, 60, 5], [-274, -32, 36, 3], [-226, -34, 48, 4], [-228, 36, 40, 4], [228, 36, 40, 4], [-44, 34, 40, 4], [-46, -34, 40, 4], [44, 34, 40, 3], [46, -34, 44, 4], [226, -34, 48, 3], [312, 22, 60, 5], [350, -24, 40, 4]]) {
+        flat(side * 80, y, z, side, 0, length, rows);
+      }
+    }
+    for (const [k, r] of plan.rings.entries()) for (const end of [1, -1]) {
+      for (const [angle, length] of [[0.55, 76], [3.5, 46]]) arc(r.z + end * r.half, end, r.inner + 18, angle + k * 1.9, length, 3);
+    }
+  },
+
+  bastion(plan, flat) {
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;
+    for (const side of [1, -1]) flat(side * bx, by + bh - 15, bz, side, 0, 2 * bd - 10, 5, true);
+    for (const end of [1, -1]) flat(0, by + bh - 31, bz + end * bd, 0, end, 2 * bx - 10, 4, true); // under its fore face's band
+    for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 10, b.center[2], b.open[0], 0, 2 * b.half[2], 2, true); // under the sponson's roof
+    const [upper, lower] = plan.terraces;
+    for (const side of [1, -1]) {
+      for (const [z, length, rows] of [[-212, 56, 5], [-112, 34, 3], [152, 62, 5]]) flat(side * upper.half, upper.top - 21, z, side, 0, length, rows);
+      for (const [z, length, rows] of [[-258, 40, 4], [-150, 52, 4], [118, 36, 3], [262, 56, 4]]) flat(side * lower.half, lower.top - 23, z, side, 0, length, rows);
+      for (const [z, length, rows] of [[-278, 36, 4], [-34, 60, 4], [46, 34, 3], [292, 56, 5]]) flat(side * 130, -20, z, side, 0, length, rows); // the keep, clear of the sponsons
+    }
+  },
+});
+
+/**
+ * The windows of `plan` on `ship` (its hull in its own frame), its WINDOWS groups, each row broken wherever anything
+ * stands over it, at a gun or a bay. Returns `{ geometry, windows }`.
+ */
+export function buildWindows(plan, ship) {
+  if (!BUILT.has(plan)) BUILT.set(plan, layWindows(plan, ship));
   const { geometry, windows } = BUILT.get(plan);
   return { geometry: geometry.clone(), windows };
 }
@@ -257,38 +291,42 @@ export function buildWindows(plan, ship, faces) {
 /** Each plan's windows, laid once: a ship of it built again takes a copy. */
 const BUILT = new WeakMap();
 
-function layWindows(plan, ship, faces) {
-  const look = LOOKS[plan.design], colors = plan.colors, batch = stripBatch(look.pitch);
-  const hullColor = new THREE.Color(colors.hull), trimColor = new THREE.Color(colors.trim);
+function layWindows(plan, ship) {
+  const look = LOOKS[plan.design], batch = stripBatch(look.pitch);
+  const color = new THREE.Color(plan.colors.hull);
   const mounts = plan.mounts.map((m) => new THREE.Vector3(...m.pos));
-  const proud = 2 * LAYER, open = clearOfSolids(ship.hull.solids, proud * 0.5), clear = (p) => open(p) && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
-  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3();
+  const proud = 2 * LAYER, open = clearOfSolids(ship.hull.solids, proud * 0.5), outside = clearOfSolids(ship.hull.solids, 0);
+  const clear = (p) => open(p) && !inBay(plan, p, 0.6) && !mounts.some((m) => m.distanceToSquared(p) < 36);
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), behind = new THREE.Vector3();
   let row = 0;
   /**
-   * One row along `point(s, out)` (the row's middle line, `from` to `to`), sampled every `step`, facing `normal(s)`, its
-   * height along `up(s)`: each clear run of it a strip per `piece` units.
+   * One row along `point(s, out)` (the row's middle line, 0 to `length`), sampled every `step`, facing `normal(s)`, its
+   * height along `up(s)`: each clear run of it, trimmed to whole windows, a strip per `piece` windows, the alarm under it
+   * where `alarm`.
    */
-  function lay(from, to, step, piece, point, normal, up, color) {
-    row++;
+  function lay(length, step, piece, point, normal, up, alarm) {
+    const number = (row++ % 97) + (alarm ? 100 : 0);
     let start = null;
     const flush = (end) => {
-      if (start === null || end - start < 2 * look.pitch) { start = null; return; }
-      const pieces = Math.max(1, Math.ceil((end - start) / piece - 1e-6)), size = (end - start) / pieces;
-      for (let k = 0; k < pieces; k++) {
-        const s0 = start + k * size, s1 = s0 + size;
+      if (start === null) return;
+      const first = Math.ceil(start / look.pitch - 1e-6), last = Math.floor(end / look.pitch + 1e-6); // whole windows
+      start = null;
+      if (last - first < 2) return;
+      for (let k = first; k < last; k += piece) {
+        const s0 = k * look.pitch, s1 = Math.min(last, k + piece) * look.pitch;
         point(s0, a);
         point(s1, b);
-        batch.add(a, b, normal((s0 + s1) / 2), up((s0 + s1) / 2), s0 - from, row % 97, shutterDelay(plan.design, ship.hull, a.y, a.z, row), shutterDelay(plan.design, ship.hull, b.y, b.z, row), color);
+        batch.add(a, b, normal((s0 + s1) / 2), up((s0 + s1) / 2), s0, number, shutterDelay(plan.design, ship.hull, a.y, a.z, row), shutterDelay(plan.design, ship.hull, b.y, b.z, row), color);
       }
-      start = null;
     };
+    /** Whether a window can stand at `s`: nothing over it, and hull behind it. */
     const ok = (s) => {
       point(s, p);
-      const u = up(s);
-      return [-STRIP / 2, STRIP / 2].every((k) => clear(t.copy(p).addScaledVector(u, k)));
+      const u = up(s), n = normal(s);
+      return [-STRIP / 2, STRIP / 2].every((k) => clear(t.copy(p).addScaledVector(u, k)) && !outside(behind.copy(t).addScaledVector(n, -proud - 0.2)));
     };
-    let last = from;
-    for (let s = from; s <= to + 1e-9; s += step) {
+    let last = 0;
+    for (let s = 0; s <= length + 1e-9; s += step) {
       if (ok(s)) {
         start ??= s;
         last = s;
@@ -297,35 +335,25 @@ function layWindows(plan, ship, faces) {
     flush(last);
   }
 
-  for (const f of faces) {
-    if (Math.abs(f.n.y) > 0.5 || (f.spec.part === 'engine' && f.n.z > 0.5) || inBay(plan, f.c, -0.1)) continue;
-    const flank = Math.abs(f.n.x) > 0.5, half = flank ? f.spec.half[2] : f.spec.half[0], tall = f.spec.half[1];
-    const across = new THREE.Vector3().crossVectors(UP, f.n); // so across × up = the face's normal
-    const color = ['bridge', 'engine', 'keel'].includes(f.spec.part) ? trimColor : hullColor;
-    const rows = Math.floor((2 * tall - 4) / look.rows);
-    for (let j = 0; j <= rows; j++) {
-      const y = f.c.y + (j - rows / 2) * look.rows;
-      lay(-half + 1.2, half - 1.2, 0.8, 1e9,
-        (s, out) => out.copy(f.c).addScaledVector(across, s).addScaledVector(f.n, proud).setY(y),
-        () => f.n, () => UP, color);
+  /** How far the `j`th of `rows` rows of a group stands over its middle, and how long it is: ragged, so no group is a slab. */
+  const shape = (j, rows, length) => [(j - (rows - 1) / 2) * look.rows, length * (0.65 + 0.35 * scatter(row * 3 + j))];
+  const flat = (x, y, z, nx, nz, length, rows, alarm = false) => {
+    const n = new THREE.Vector3(nx, 0, nz), across = new THREE.Vector3().crossVectors(UP, n); // so across × up = the face's normal
+    for (let j = 0; j < rows; j++) {
+      const [over, long] = shape(j, rows, length);
+      lay(long, 0.8, Infinity, (s, out) => out.set(x, y + over, z).addScaledVector(across, s - long / 2).addScaledVector(n, proud), () => n, () => UP, alarm && j === 0);
     }
-  }
+  };
   const radial = (angle, out) => out.set(Math.cos(angle), Math.sin(angle), 0);
   const upV = new THREE.Vector3();
-  for (const r of plan.rings) {
-    const outer = r.outer + proud; // round its outer face, either side of its stripe
-    for (const dz of [-11.4, -7, 7, 11.4]) {
-      lay(0, 2 * Math.PI * outer, 1.2, 10,
-        (s, out) => radial(s / outer, out).multiplyScalar(outer).setZ(r.z + dz),
-        (s) => radial(s / outer, n), () => FORE, hullColor);
+  const arc = (z, facing, radius, angle, length, rows) => {
+    const normal = new THREE.Vector3(0, 0, facing);
+    for (let j = 0; j < rows; j++) {
+      const [over, long] = shape(j, rows, length), r = radius + over, at = (s) => angle - (facing * (s - long / 2)) / r;
+      lay(long, 1.2, 4, (s, out) => radial(at(s), out).multiplyScalar(r).setZ(z + facing * proud), () => normal, (s) => radial(at(s), upV), false);
     }
-    for (const side of [1, -1]) for (const radius of [r.inner + 10, r.inner + 16, r.inner + 22]) { // and on its two sides, past its spokes' ends
-      const z = r.z + side * (r.half + proud), normal = new THREE.Vector3(0, 0, side);
-      lay(0, 2 * Math.PI * radius, 1.2, 10,
-        (s, out) => radial((-side * s) / radius, out).multiplyScalar(radius).setZ(z),
-        () => normal, (s) => radial((-side * s) / radius, upV), hullColor);
-    }
-  }
+  };
+  WINDOWS[plan.design](plan, flat, arc);
   return { geometry: batch.geometry(), windows: batch.windows };
 }
 
@@ -467,7 +495,7 @@ uniform float uBayOn[ ${MAX_BAYS} ];${POWER}`);
   {
     diffuseColor.rgb *= 1.0 + vBay.x;
     float lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0, 0.16, 0.09 ) * lum * 1.3, uRed );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.17, 0.11 ) * lum, 0.7 * uRed );
     float on = uBayOn[ int( vBay.y + 0.5 ) ];
     diffuseColor.rgb *= mix( 0.07, 1.0, sectionPower( vShipZ ) * on );
   }`);
