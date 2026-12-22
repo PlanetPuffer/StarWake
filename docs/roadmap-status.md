@@ -194,19 +194,19 @@ reaches 80% (37% at 22:50). The 5-hour limit is the brake: start nothing new pas
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
-6 to 10 ms a frame), #262 (the desert's storms), and the specs #245, #249 to #254, #256, #259, #261, #263.
+6 to 10 ms a frame), #262 (the desert's storms), #267 (the Reaver bigger), #255 (the bounty ace), #270 (the tools), #265
+(the Shift brake, debug keys on Tab), #271 (ground targets lit), and the specs #245, #249 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `reaver-size` | The Reaver bigger | final checks |
-| `bounty-ace` (#255) | The ace's skill and dodge | sent back to ease sectors 2 to 6 for a lightly upgraded ship; check that table |
-| `run-over-screen` | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
-| `boss-staying` | Bosses harden and seal (boss presence PR 1) | merge together with PR 2, the carrier's course, not before |
-| `lit-targets` | Ground targets lit, muted paints | |
-| `shift-brake` | Shift slows down, debug keys on Tab | |
-| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot |
+| `run-over-screen` (#268) | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
+| `boss-staying` (#269) | Bosses harden and seal (boss presence PR 1) | built and checked; merge together with `carrier-course`, not before |
+| `carrier-course` | The carrier's course and weapons (boss presence PR 2, offence PR 1) | stacked on `boss-staying` |
+| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
+| `engine-flames` | Flames tied to speed and ship size (brake spec, build 2) | |
+| `squad-wing` | The wing (squadron duel PR 1) | stops and asks if the squadron bands cannot hold |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -236,7 +236,9 @@ alone on a quiet machine and look at it. The war's pace for weak play is thin (1
 bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that build stops and asks if they cannot hold.
 
 **Open with the owner**: should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under
-the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%).
+the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%);
+should strong and weak hits still show on a hardened boss, going dull only while it is sealed (recommended: a fully
+upgraded ship sees dull hits for about 93% of a sector 1 carrier fight in #269); is the mauve convoy paint too colourful.
 
 ### Handover, 2026-12-11
 
