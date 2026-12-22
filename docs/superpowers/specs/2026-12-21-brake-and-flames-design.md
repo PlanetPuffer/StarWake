@@ -166,7 +166,7 @@ Seen in Chrome (headless, the installed one, on real key events): §2's times, t
 rebind and its save, every chord, Tab in the dock, the pause, route and tuning screens, 26.4 held level over a planet.
 Not tried: Safari and Firefox by hand, a real mouse wheel turned with Shift held (the sideways event was sent), Windows.
 
-## Built: the flames (PR #FLAMEPR)
+## Built: the flames (PR #274)
 
 As §4 and §5. The rule is one pure module, `src/render/flames.js`; `ships.js` and `capital.js` draw what it says. Each
 ship is read against its own flight numbers: `makeShip` now keeps them on the ship (`params`), so the view needs no
