@@ -7,11 +7,12 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { planDrone } from '../src/gen/droneplan.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
-import { flameBase, flameStretch, FLAME_WIDTH } from '../src/render/flames.js';
+import { flameBase, flameLength, flameStretch, FLAME_WIDTH, GLOW_FLOOR } from '../src/render/flames.js';
+import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-const { buildShipMesh } = await import('../src/render/ships.js');
+const { buildShipMesh, partGeometries, shipGeometries } = await import('../src/render/ships.js');
 const { buildCapitalMesh, createCapitals } = await import('../src/render/capital.js');
 const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 
@@ -54,19 +55,42 @@ test('a flame is as wide as its nozzle and radius say, and as long as its level,
   }
 });
 
-test('the glow follows the level, and is never larger than the speed’s own (today’s)', () => {
+test('the glow grows and brightens with speed: at its floor at the least, today’s own at the top and boost speeds', () => {
   const p = plan('gunship'), mesh = buildShipMesh(p, SHIP_PALETTE);
   const { sprites } = enginesOf(mesh);
   const today = (heat) => p.radius * 0.38 * (1 + heat * 0.9);
-  const size = () => sprites[0].scale.x;
-  mesh.userData.setEngines(2.1, 2.1);
-  assert.ok(Math.abs(size() - today(1)) < 1e-9);
-  mesh.userData.setEngines(2.8, 2.1); // gaining: a longer flame, the glow no bigger
-  assert.ok(Math.abs(size() - today(1)) < 1e-9);
-  mesh.userData.setEngines(0.3, 2.1); // braking: it draws in
-  assert.ok(Math.abs(size() - today(0.35)) < 1e-9);
-  mesh.userData.setEngines(5.6, 5.6);
-  assert.ok(Math.abs(size() - today(1.8)) < 1e-9);
+  const at = (speed) => {
+    const length = flameLength(speed, 0, FLIGHT_DEFAULTS);
+    mesh.userData.setEngines(length, length);
+    for (const s of sprites) assert.equal(s.scale.x, sprites[0].scale.x);
+    return { size: sprites[0].scale.x, bright: sprites[0].material.opacity };
+  };
+  const { minSpeed, maxSpeed, boostSpeed } = FLIGHT_DEFAULTS;
+  const least = at(minSpeed), top = at(maxSpeed), boost = at(boostSpeed);
+  assert.ok(Math.abs(least.size - today(0.35) * GLOW_FLOOR.size) < 1e-9);
+  assert.ok(Math.abs(least.bright - GLOW_FLOOR.bright) < 1e-9);
+  assert.ok(Math.abs(top.size - today(1)) < 1e-9 && top.bright === 1, 'today’s at the top');
+  assert.ok(Math.abs(boost.size - today(1.8)) < 1e-9 && boost.bright === 1, 'and at the boost');
+  let last = least;
+  for (let speed = minSpeed + 2; speed <= boostSpeed; speed += 2) {
+    const now = at(speed);
+    assert.ok(now.size > last.size, `size at ${speed}`);
+    assert.ok(speed <= maxSpeed + 2 ? now.bright > last.bright || last.bright === 1 : now.bright === 1, `brightness at ${speed}`);
+    last = now;
+  }
+  assert.equal(new Set(sprites.map((s) => s.material)).size, sprites.length, 'each dims its own material');
+  mesh.userData.dispose();
+});
+
+test('a surge leaves the glow at the speed’s own; braking draws it down with the flame', () => {
+  const p = plan('gunship'), mesh = buildShipMesh(p, SHIP_PALETTE);
+  const [sprite] = enginesOf(mesh).sprites;
+  const look = (length, steady) => {
+    mesh.userData.setEngines(length, steady);
+    return [sprite.scale.x, sprite.material.opacity];
+  };
+  assert.deepEqual(look(1.6, 1.2), look(1.2, 1.2), 'gaining');
+  assert.deepEqual(look(0.3, 2.1), look(0.3, 0.3), 'braking');
   mesh.userData.dispose();
 });
 
@@ -118,4 +142,33 @@ test('its flames shorten as it slows, go dark once crippled, and a broken engine
   capitals.sync(1, 'low', 6);
   assert.equal(flames.visible, false);
   capitals.dispose();
+});
+
+test('the lit nozzle faces dim with the glow, and nothing else that glows does: no new material or mesh', () => {
+  let others = 0;
+  for (const p of [...SHIPS.map((role) => plan(role)), planDrone()]) { // the drone's eye and lines are other lights
+    const role = p.role, mesh = buildShipMesh(p, SHIP_PALETTE);
+    const lit = [];
+    mesh.traverse((o) => { if (o.isMesh && o.geometry.attributes.nozzle) lit.push(o); });
+    assert.ok(lit.length > 0 && lit.every((o) => ['glow', 'engine'].includes(o.material.name)), role);
+    const marks = lit.flatMap((o) => [...o.geometry.attributes.nozzle.array]);
+    assert.ok(marks.includes(1), `${role} has nozzle faces`);
+    // Each mark is its part's: every other light stays 0 and is left alone.
+    const count = (parts) => parts.reduce((n, x) => n + partGeometries(x).reduce((m, g) => m + g.attributes.position.count, 0), 0);
+    const lights = p.parts.filter((x) => x.material === 'glow' || x.material === 'engine');
+    assert.equal(marks.filter((v) => v === 1).length, count(lights.filter((x) => x.kind === 'nozzle')), `${role} marks its nozzles`);
+    assert.equal(marks.filter((v) => v === 0).length, count(lights.filter((x) => x.kind !== 'nozzle')), `${role} leaves the rest`);
+    others += marks.filter((v) => v === 0).length;
+    const at = (length) => {
+      mesh.userData.setEngines(length, length);
+      return lit.map((o) => o.material.userData.nozzle.value);
+    };
+    for (const v of at(0.3)) assert.equal(v, GLOW_FLOOR.nozzle);
+    for (const v of [...at(2.1), ...at(5.6)]) assert.equal(v, 1, 'today’s at the top and boost');
+    let meshes = 0;
+    mesh.traverse((o) => { if (o.isMesh && o.name !== 'flame') meshes++; });
+    assert.equal(meshes, Object.keys(shipGeometries(p)).length, 'a mesh a material, as before');
+    mesh.userData.dispose();
+  }
+  assert.ok(others > 0, 'the drone’s other lights are checked');
 });

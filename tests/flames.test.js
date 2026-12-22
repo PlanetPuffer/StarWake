@@ -2,7 +2,7 @@
 // the radius (the brake and flames design, §4 and §5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLAME, easeFlame, flameBase, flameLength, flameStretch, glowHeat } from '../src/render/flames.js';
+import { FLAME, GLOW_FLOOR, easeFlame, flameBase, flameLength, flameStretch, glowBright, glowSize, nozzleBright } from '../src/render/flames.js';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { STATION_FLIGHT } from '../src/sim/defend.js';
 
@@ -70,10 +70,17 @@ test('it eases over about 0.15 s, and is where it was after no time', () => {
   assert.ok(easeFlame(0, 1, 1 / 60) < 0.15, 'a knock does not flash');
 });
 
-test('the glow is today’s at the same speed: throttle and boost read back from the length', () => {
-  near(glowHeat(flameLength(P.minSpeed, 0, P)), 0.35);
-  near(glowHeat(flameLength(P.maxSpeed, 0, P)), 1.0);
-  near(glowHeat(flameLength(P.boostSpeed, 0, P)), 1.8);
-  near(glowHeat(0), 0.35);
-  near(glowHeat(10), 1.8);
+test('the glow: its floor at the least speed, today’s size and brightness at the top and boost speeds', () => {
+  const at = (speed) => flameLength(speed, 0, P);
+  near(glowSize(at(P.minSpeed)), (1 + 0.9 * 0.35) * GLOW_FLOOR.size);
+  near(glowBright(at(P.minSpeed)), GLOW_FLOOR.bright);
+  near(nozzleBright(at(P.minSpeed)), GLOW_FLOOR.nozzle);
+  near(nozzleBright(at(P.maxSpeed)), 1);
+  near(nozzleBright(at(P.boostSpeed)), 1);
+  near(glowSize(at(P.maxSpeed)), 1.9);
+  near(glowSize(at(P.boostSpeed)), 1 + 0.9 * 1.8);
+  near(glowBright(at(P.maxSpeed)), 1);
+  near(glowBright(at(P.boostSpeed)), 1);
+  near(glowBright(0), GLOW_FLOOR.bright);
+  near(glowBright(10), 1);
 });

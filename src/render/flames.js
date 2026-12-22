@@ -39,5 +39,21 @@ export const flameStretch = (radius) => (radius / FLAME.reference) ** FLAME.grow
 /** A flame at `level` eased toward `target` over `dt` s. */
 export const easeFlame = (level, target, dt) => target + (level - target) * Math.exp(-dt / FLAME.ease);
 
-/** The heat of an engine's glow at flame `length`: 0.35 at the least, 1 at the top speed, 1.8 at the boost speed. */
-export const glowHeat = (length) => 0.35 + 0.65 * share(length, FLAME.least, FLAME.top) + 0.8 * share(length, FLAME.top, FLAME.boost);
+/**
+ * The glow round each engine at the least speed: this much of its size and brightness there before it followed the
+ * speed, and this much of the lit nozzle face's (its colour is far past white, so a third of it still clips). All rise
+ * to the whole at the top speed, and stay there into the boost.
+ */
+export const GLOW_FLOOR = Object.freeze({ size: 0.4, bright: 1 / 3, nozzle: 0.1 });
+
+/** How far a glow at flame `length` has risen from its floor to the whole of it. */
+const risen = (floor, length) => floor + (1 - floor) * share(length, FLAME.least, FLAME.top);
+
+/** A glow's size at flame `length`, in FLAME.radius of its ship's radius: it grows all the way to the boost. */
+export const glowSize = (length) => (1 + 0.9 * (0.35 + 0.65 * share(length, FLAME.least, FLAME.top) + 0.8 * share(length, FLAME.top, FLAME.boost))) * risen(GLOW_FLOOR.size, length);
+
+/** A glow's brightness at flame `length`, 1 at its brightest. */
+export const glowBright = (length) => risen(GLOW_FLOOR.bright, length);
+
+/** A lit nozzle face's brightness at flame `length`, 1 at its brightest. */
+export const nozzleBright = (length) => risen(GLOW_FLOOR.nozzle, length);

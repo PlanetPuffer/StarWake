@@ -177,8 +177,14 @@ Rulings:
 
 - **The nozzle's width is the engine can's** (twice the radius the engine was built with), in both sides' kits. It gives
   the spec's own measures for the Gunship (wider) and the Nightjar (as before).
-- **The glow round an engine** keeps its old size rule, fed by the flame's length but never past what the speed alone
-  gives, on every ship, not only yours: a surge lengthens the flame and leaves the glow.
+- **The glow round an engine follows the level in size and brightness**, on every ship (`glowSize`, `glowBright`): 0.4
+  of its old size and a third of its brightness at the least speed, the old look at the top speed and at boost, never
+  more than it at any speed. It is fed by the flame's length but never past what the speed alone gives: a surge
+  lengthens the flame and leaves the glow. Each engine sprite already had its own material, so it dims by its opacity.
+- **The lit nozzle face dims too**, to 0.1 at the least speed (`nozzleBright`): its colour is far past white, so it was
+  two white discs over the hull with the glow dimmed. A `nozzle` mark on those vertices and one uniform on the ship's
+  own `glow` and `engine` materials: no new material, mesh or draw, and its other lights stay as they were.
+- **The dock's bay** shows a ship at level 1, so its glow and nozzles are softer there than before.
 - **The easing's time constant is 0.15 s**, and the level is eased, not the speed.
 - **A capital's flames are one instanced mesh**, one draw each, not one a mouth. Their width is the mouth's; they have no
   surge or draw-in (a capital has no rate of its own to gain or lose speed at). A mouth whose engine part is broken burns

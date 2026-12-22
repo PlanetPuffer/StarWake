@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
-import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowHeat } from './flames.js';
+import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
@@ -102,6 +102,30 @@ function lightGround(materials, finish) {
     if (!skin) Object.assign(m, GROUND_SURFACE);
   }
   return materials;
+}
+
+const LIT_KEYS = new Set(['glow', 'engine']); // the materials an engine's lit nozzle face is drawn in
+
+/**
+ * A lit nozzle face dimmed with its ship's engines (see setEngines): `uNozzle` on the vertices marked `nozzle`, the
+ * rest of the material's lights as they are. One function, so every ship's lights share one program.
+ */
+function nozzlePatch(shader) {
+  shader.uniforms.uNozzle = this.userData.nozzle;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float nozzle;\nvarying float vNozzle;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvNozzle = nozzle;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uNozzle;\nvarying float vNozzle;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= mix( 1.0, uNozzle, vNozzle );');
+}
+
+/** A light's material in `color`, whose nozzle faces dim with the engines. */
+function nozzleMaterial(color) {
+  const material = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  material.userData.nozzle = { value: 1 };
+  material.onBeforeCompile = nozzlePatch;
+  return material;
 }
 
 /** A painted part's material in `finish` and `color`; with a `rim` colour (an enemy's), it wears that rim. */
@@ -328,7 +352,13 @@ export function partGeometries(part) {
 export function shipGeometries(plan) {
   const byMaterial = {};
   const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : part.pivot !== undefined ? `@${part.elevates ? 'elev' : 'pivot'}${part.pivot}` : ''}`;
-  for (const part of plan.parts) (byMaterial[keyOf(part)] ??= []).push(...partGeometries(part));
+  for (const part of plan.parts) {
+    const geometries = partGeometries(part);
+    if (LIT_KEYS.has(part.material)) { // each vertex says whether it is a nozzle's face (see nozzlePatch)
+      for (const g of geometries) g.setAttribute('nozzle', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(part.kind === 'nozzle' ? 1 : 0), 1));
+    }
+    (byMaterial[keyOf(part)] ??= []).push(...geometries);
+  }
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
     out[material] = mergeGeometries(list);
@@ -364,8 +394,8 @@ export function materialsFor(palette) {
     mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
-    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(lamps), toneMapped: false }),
-    engine: new THREE.MeshBasicMaterial({ color: new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST), toneMapped: false }), // a side's nozzles
+    glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(lamps)),
+    engine: nozzleMaterial(new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST)), // a side's nozzles
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     // The docked drone's hull and lights, as it flies (render/drone.js); in the ship's finish, so they compile nothing new.
@@ -481,16 +511,19 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   }
   const rims = Object.values(materials).filter((m) => m.userData.rimBase);
 
-  const glowSize = plan.radius * FLAME.radius, stretch = flameStretch(plan.radius);
+  const glowBase = plan.radius * FLAME.radius, stretch = flameStretch(plan.radius);
   group.userData = {
     /**
      * Its engines at flame `length` (see flames.js), on a ship whose speed alone would give `steady`: the glow round
-     * each follows the length but never passes the speed's own, so a surge does not hide what is ahead.
+     * each, and the lit face of each nozzle, brightens with the length but never passes the speed's own, so a surge
+     * does not hide what is ahead.
      */
     setEngines(length, steady = length) {
-      const heat = glowHeat(Math.min(length, steady));
+      const lit = Math.min(length, steady), wide = glowBase * glowSize(lit), bright = glowBright(lit);
+      materials.glow.userData.nozzle.value = materials.engine.userData.nozzle.value = nozzleBright(lit);
       for (const { sprite, flame, size } of engines) {
-        sprite.scale.setScalar(glowSize * (1.0 + heat * 0.9));
+        sprite.scale.setScalar(wide);
+        sprite.material.opacity = bright;
         flame.scale.set(size * FLAME_WIDTH, size * FLAME_WIDTH, size * length * stretch);
       }
     },

@@ -657,7 +657,7 @@ const flameShots = (side, sector) => [
   { call: DARTS_AHEAD(90) },
   { call: HOLD_FOR(0.5) },
   ...['least', 'top', 'boost'].flatMap((at) => [{ call: FLYING_AT(at) }, { shot: `flying-${at}` }]),
-  ...['top', 'boost'].flatMap((at) => [
+  ...['least', 'top', 'boost'].flatMap((at) => [
     { call: SHIP_COPIES(at) },
     { call: FLAME_ROW(at, PLAYER_SHIPS, ['gunboat', 'frigate'], 14, 2) },
     { shot: `row-${at}` },
@@ -672,7 +672,7 @@ const flameShots = (side, sector) => [
 
 export const SCENARIOS = {
   flames: {
-    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at top and boost, and beside a carrier at top; a Meridian and a Bastion from astern',
+    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
   },
   'run-over': {
