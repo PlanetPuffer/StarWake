@@ -376,13 +376,18 @@ test('a rival one of the wing remembers is spoken of as they arrive and as they 
     lines.length = 0;
     f.sim.spawnRival(pilot, new Vector3(0, 0, -1500));
     step(300);
-    return lines.filter((l) => l.what === 'rivalIn' || l.talk);
+    return lines.filter((l) => l.what === 'rivalIn' || l.what === 'swear' || l.talk);
   };
   const foe = pilot.callsign[0] + pilot.callsign.slice(1).toLowerCase();
-  const [line, ...more] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }]);
-  assert.equal(more.length, 0);
-  assert.equal(line.id, a.id, 'the one who remembers');
-  assert.ok([`${foe}. I know that paint.`, `That's ${foe}. Everyone act natural.`, `${foe}. That's the one who got Lark.`].includes(line.text), line.text);
+  const said = (deed) => {
+    const [line, ...more] = heard([{ name: 'LARK', at: 1, ...deed }]);
+    assert.equal(more.length, 0);
+    assert.equal(line.id, a.id, 'the one who remembers');
+    assert.ok(BANK[line.what].some((l) => l.text.replaceAll('{foe}', foe).replaceAll('{who}', 'Lark') === line.text), line.text);
+    return line.what;
+  };
+  assert.equal(said({ what: 'got', who: pilot.id }), 'rivalIn');
+  assert.equal(said({ what: 'lost', who: 'pdead', by: pilot.id }), 'swear', 'a friend killed is a score to settle (story.js)');
   assert.deepEqual(heard([]), []);
   // Not had yet: the mate speaks first in an exchange with them instead, and says it once.
   const [first, ...rest] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }], { exchanged: false });

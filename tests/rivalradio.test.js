@@ -364,7 +364,7 @@ test('one with a score to settle says so before anything else, on the card and b
     assert.equal(line.title, TITLES.closer);
   }
   // Once flown with you, now your nemesis: the exchange about it, whole.
-  const old = sector({ memory: past(CAST[0], { downed: 1, kills: 1, wing: 4 }) });
+  const old = sector({ quiet: 20, memory: past(CAST[0], { downed: 1, kills: 1, wing: 4 }) });
   bring(old, { ...CAST[0], rival: true, nemesis: { title: TITLES.friend, falls: 0 } });
   assert.deepEqual(callouts(hold(old, 12)).filter((c) => c.talk).map((c) => c.text), EXCHANGES.find((x) => x.needs.includes('oldFriend')).turns.map((t) => t.text));
 });
