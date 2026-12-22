@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBackdrop } from '../src/render/backdrop.js';
 import { createView } from '../src/render/view.js';
+import { seedFor } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
 
 // Enough of a 2D canvas for the glow textures (see showview.test.js).
@@ -68,7 +69,7 @@ test('a sector bakes its sky and planets once as it loads, whatever is drawn aft
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer, quality: 'high', compile() {}, render() {},
     bake(draw) { draw(renderer); baked.push(draw); return () => baked.splice(baked.indexOf(draw), 1); },
   };
-  const sim = createSim({ seed: 4 }), bodies = 1 + sim.plan.planets.length;
+  const sim = createSim({ seed: seedFor('ringed', 1) }), bodies = 1 + sim.plan.planets.length;
   assert.ok(bodies > 1, 'no planet in this sector');
   const view = createView(sim, gfx);
   for (let i = 0; i < 3; i++) view.frame(1 / 60, 1, new THREE.Quaternion());
@@ -82,4 +83,12 @@ test('a sector bakes its sky and planets once as it loads, whatever is drawn aft
   for (const map of maps) map.addEventListener('dispose', () => freed++);
   view.dispose();
   assert.deepEqual([freed, baked.length], [bodies, 0]);
+});
+
+test('a sector with no planet loads without a word on the console', (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const sim = createSim({ seed: seedFor('nebula', 1) });
+  assert.equal(sim.plan.planets.length, 0);
+  createView(sim, { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} }).dispose();
+  assert.equal(errors.mock.callCount(), 0);
 });

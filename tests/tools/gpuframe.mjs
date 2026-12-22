@@ -27,7 +27,7 @@ const SEED = 7, SECTOR = 9;
 /** Page code: sector `n` again with `changes` (no planet, twist or battle unless they say so), then `seconds` of play. */
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
-  ready(); sw.advance(${seconds}); ${then}`;
+  sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
 /** Page code: your ship held at \`at\` (a page expression for { x, y, z }) facing \`to\`, for half a second. */
 const FACE = (at, to) => `{
   const f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
@@ -44,7 +44,7 @@ const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 
   if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
-  ready(); sw.advance(2); ${then}`;
+  sw.sim.invincible = true; sw.advance(2); ${then}`;
 const XYZ = ([x, y, z]) => ({ x, y, z });
 const AT = (arr) => `(${XYZ})(${arr})`;
 /** Page code: your ship \`far\` off the middle of the first capital ship that \`pick\` holds for, looking at its side. */
@@ -52,14 +52,14 @@ const BY_CAPITAL = (pick, far) => FACE(
   `(() => { const c = sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]; return c.flight.position.clone().add(c.flight.position.clone().set(${far}, ${far * 0.3}, ${far * 0.35}).applyQuaternion(c.flight.quaternion)); })()`,
   `(sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]).flight.position`);
 
-/** Each scene: page code over `sw` (window.starwake), `key(code, shift)` and `ready()` (see setScene); every one starts from its own sector. */
+/** Each scene: page code over `sw` (window.starwake) and `key(code, shift)`; every one starts from its own sector. */
 const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
   orbit: `
     if (!sw.jumpToSector(${SECTOR}, { planet: true, spaceWaves: 0, twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
-    ready(); sw.advance(1);
+    sw.sim.invincible = true; sw.advance(1);
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
   wrecks: SPACE('wrecks', 8),
@@ -68,9 +68,9 @@ const SCENES = {
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);
     sw.advance(0.25);
   }`),
-  battle: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(14);`,
-  capital: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
-  bastion: `${SPACE('belt', 1)} key('KeyX', true); ready(); sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
+  battle: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(14);`,
+  capital: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
+  bastion: `${SPACE('belt', 1)} key('KeyX', true); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
@@ -102,6 +102,17 @@ function options(argv) {
   return o;
 }
 
+/**
+ * Page code: three draws its objects' ids from Math.random too, so a build that makes one object more would scatter its
+ * dust and sparks elsewhere and its picture could not be compared. The ids get numbers of their own.
+ */
+const IDS_APART = `(() => {
+  const random = Math.random;
+  let id = 0;
+  Error.stackTraceLimit = 3;
+  Math.random = () => (new Error().stack.includes('generateUUID') ? (++id * 0.6180339887) % 1 : random());
+})()`;
+
 /** A page playing the build in `file`, in a run, paused. */
 async function openGame(browser, file, o) {
   const context = await browser.newContext({ viewport: { width: o.size[0], height: o.size[1] }, deviceScaleFactor: o.ratio, serviceWorkers: 'block' });
@@ -113,6 +124,7 @@ async function openGame(browser, file, o) {
     return url.hostname === 'cdn.jsdelivr.net' && existsSync(lib) ? route.fulfill({ path: lib, contentType: 'text/javascript' }) : route.abort();
   });
   await context.addInitScript(seededRandomSource(SEED));
+  await context.addInitScript(IDS_APART);
   const tab = await context.newPage();
   tab.on('pageerror', (e) => console.log(`page error: ${e.message}`));
   tab.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) console.log(`console: ${m.text()}`); });
@@ -130,9 +142,7 @@ async function openGame(browser, file, o) {
 
 const setScene = (tab, code) => tab.evaluate(`(() => {
   const sw = starwake;
-  // three draws its objects' ids from Math.random, so two builds that make a different number of them would then scatter
-  // their sparks differently: the numbers start again once a sector is built.
-  const ready = () => { sw.sim.invincible = true; __shotReseed(${SEED}); };
+  __shotReseed(${SEED});
   const key = (code, shiftKey = false) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code, shiftKey })); };
   if (sw.gfx.quality !== 'high') sw.gfx.setQuality('high');
   ${code}

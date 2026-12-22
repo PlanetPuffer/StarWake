@@ -37,7 +37,7 @@ function createSpaceWorld(sim, root, gfx) {
   const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
   root.add(clouds.object);
   const planets = sim.plan.planets.map((p) => createPlanet(p, sim.plan.star.pos));
-  root.add(...planets.map((p) => p.object));
+  for (const planet of planets) root.add(planet.object);
   const kept = [backdrop, ...planets], forget = kept.map((body) => gfx.bake(body.bake)); // their noise, drawn once
   const star = createStar(sim.plan.star);
   root.add(star.object);

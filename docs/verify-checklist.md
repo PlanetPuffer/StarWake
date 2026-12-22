@@ -648,3 +648,12 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 - [ ] The bigger point-defence turrets and terrace batteries: easier to hit, and not too big for the hull.
 - [ ] A ringfort, a leviathan, a maelstrom and a dreadnought: their bigger turrets, pylons, nodes and broadside batteries
       sit well on them, and the fights last about as long as before.
+
+## High quality's cost (high-perf)
+
+- [ ] High quality on the MacBook Pro, full screen: a space sector, a fleet battle (Shift+X), a surface (L) and a city
+      hold the frame rate; P shows the worst frame, its GPU part well under 16 ms.
+- [ ] The sky while turning slowly all the way round and over the top, on High and Low: no seams between its parts, no
+      steps in the dark clouds, the stars as sharp as before; the same in a nebula sector (Shift+N until one).
+- [ ] A planet sector's opening, flying down to the planet: its ground stays as sharp as before right up to the clouds.
+- [ ] Switching High and Low back and forth in the pause screen, and resizing the window, on both: no black or stretched frame.
