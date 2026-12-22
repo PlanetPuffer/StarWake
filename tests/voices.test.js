@@ -75,7 +75,7 @@ test('what was heard is saved in a few characters, repaired, and kept through a 
   for (const junk of [null, 7, {}, 'abc', 'ab cd', '||', 'éééé']) assert.equal(mergeHeard(junk), '', JSON.stringify(junk));
   assert.equal(mergeHeard('AAAABBBBAAAA'), 'AAAABBBB', 'nor twice in one run');
   assert.equal(mergeHeard('AAAABBBB|xyz|CCCCAAAA'), 'BBBB|CCCCAAAA', 'a broken run dropped, a line twice kept once');
-  const long = Array.from({ length: 600 }, (_, i) => String(i).padStart(4, '0')).join('');
+  const long = Array.from({ length: HEARD_MAX + 200 }, (_, i) => String(i).padStart(4, '0')).join('');
   assert.equal(heardRuns(mergeHeard(long)).flat().length, HEARD_MAX);
   assert.equal(resetProgress({ ...startingProgress(1), heard: 'AAAA' }, 2).heard, 'AAAA', 'you heard it, whatever you own');
 });
@@ -268,6 +268,41 @@ test('facts of a mate down: by a shot, beside whom, burning or broken up', () =>
     f.sim.pilotLog[lost.mate.id].downed = { how, by: 'other' };
     assert.deepEqual(['burned', 'brokeUp'].map((h) => holds(f, h, { lost })), ['burned', 'brokeUp'].map((h) => h === how));
   }
+});
+
+test('facts of a plain kill: where it was from you, what it was, and how many are left', () => {
+  const f = flown(), { sim, w } = f, p = sim.player;
+  sim.enemies.length = 0;
+  const at = (dir, dist) => ({ enemy: foe(sim, from(p, dir, dist)) });
+  const where = ['above', 'below', 'left', 'right', 'ahead'];
+  for (const [dir, fact] of [[[0, 1, 0], 'above'], [[0, -1, 0], 'below'], [[-1, 0, 0], 'left'], [[1, 0, 0], 'right'], [[0, 0, -1], 'ahead']]) {
+    const about = at(dir, 500);
+    assert.deepEqual(where.filter((x) => holds(f, x, about)), [fact], fact);
+    about.enemy.alive = false;
+  }
+  assert.ok(holds(f, 'close', at([0, 0, -1], 200)) && !holds(f, 'far', at([0, 0, -1], 200)));
+  assert.ok(holds(f, 'far', at([0, 0, -1], 1200)) && !holds(f, 'close', at([0, 0, -1], 1200)));
+  sim.enemies.length = 0;
+  const left = () => ['noneLeft', 'oneLeft', 'fewLeft', 'manyLeft'].filter((x) => holds(f, x));
+  assert.deepEqual(left(), ['noneLeft']);
+  for (const [n, want] of [[1, ['oneLeft']], [3, ['fewLeft']], [4, []], [8, ['manyLeft']]]) {
+    while (sim.enemies.length < n) foe(sim, from(p, [0, 0, -1], 600));
+    assert.deepEqual(left(), want, `${n}`);
+  }
+  const is = (role) => ['fighter', 'gunboatKill', 'sniperKill', 'mineKill', 'rammerKill'].filter((x) => holds(f, x, { enemy: { role } }));
+  assert.deepEqual(['dart', 'strafer', 'gunboat', 'sniper', 'minelayer', 'rammer', 'jelly'].map(is), [['fighter'], ['fighter'], ['gunboatKill'], ['sniperKill'], ['mineKill'], ['rammerKill'], []]);
+  assert.ok(holds(f, 'eliteKill', { enemy: { kit: {} } }) && !holds(f, 'eliteKill', { enemy: { kit: null } }));
+  w.dmg.hull = 0.4 * w.dmg.hullMax;
+  p.dmg.hull = 0.4 * p.dmg.hullMax;
+  assert.ok(holds(f, 'hurtBad') && holds(f, 'youHurt'));
+  w.dmg.hull = w.dmg.hullMax;
+  p.dmg.hull = p.dmg.hullMax;
+  assert.ok(!holds(f, 'hurtBad') && !holds(f, 'youHurt'));
+  assert.ok(!holds(f, 'longRun') && holds(flown({ run: { sector: 8 } }), 'longRun'));
+  assert.ok(!holds(f, 'justUs'));
+  for (const s of sim.wing) if (s !== w) s.alive = false;
+  assert.ok(holds(f, 'justUs'));
+  assert.ok(holds(f, 'few', { groups: [{ count: 3 }] }) && !holds(f, 'few', { groups: [{ count: 4 }] }));
 });
 
 test("a pilot's kills are those on their record, the run's and this sector's", () => {

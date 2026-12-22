@@ -9,7 +9,7 @@ import { pastFor, rivalPast } from '../src/sim/warpast.js';
 import { NAMES } from '../src/sim/pilots.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRng } from '../src/core/rng.js';
-import { BANK, CALLS, LINE_MAX, QUIET_AFTER, RIVAL_BANK, createRadio, speaks } from '../src/sim/radio.js';
+import { BANK, CALLS, LINE_MAX, QUIET_AFTER, RIVAL_BANK, createRadio, nameOf, speaks } from '../src/sim/radio.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { createRun, endRun, sectorOptions } from '../src/sim/run.js';
 import { squadronFor } from '../src/sim/squadron.js';
@@ -280,7 +280,8 @@ test('the Reaver says a line about the metal as it arrives, and another as you f
     shoot(sim, reaver, 1, 'player', sim.player.id);
     said.push(...theirs(run(sim, 12, () => controls(sim))).filter((c) => c.what === 'reaverTurn'));
   }
-  assert.deepEqual(said.map((c) => c.text), ['Leave it, leave it. Fine. Them first, then the scrap.']);
+  assert.equal(said.length, 1);
+  assert.ok(RIVAL_BANK.reaverTurn.some((l) => l.text === said[0].text), said[0].text);
 });
 
 test('the bounty ace says their piece as they arrive and as they fall', () => {
@@ -322,7 +323,7 @@ test('the echo: a mate the Bloom takes for good sends their last line back broke
   const [echo, heard] = callouts(events).filter((c) => ['echo', 'echoed'].includes(c.what));
   assert.deepEqual([echo.id, echo.echo, echo.text], [w.mate.id, true, 'tucked in... close. tucked in. close.']);
   assert.equal(heard.id, other.mate.id);
-  assert.match(heard.text, /voice|channels/);
+  assert.ok(BANK.echoed.some((l) => l.text.replace('{who}', nameOf(w.mate.callsign)) === heard.text), heard.text);
 });
 
 test('talk changes nothing: a sector with rivals, the radio on and silenced, ends the same', () => {
@@ -349,13 +350,13 @@ test('rivals are held to the limits and never say a line twice in a run', () => 
   const radio = createRadio(createRng(1).fork('radio'));
   const who = { pilot: { id: 'x', callsign: 'SLAG', side: 'hegemony', tier: 'regular', traits: { nerve: 0.5, aggression: 0.5 } } };
   const said = new Set();
-  for (let t = 0; t < 2000; t += 20) {
+  for (let t = 0; t < 8000; t += 20) {
     const line = radio.say({ what: 'taunt', from: [who], is: () => false }, t);
     if (!line) continue;
     assert.ok(!said.has(line.text), line.text);
     said.add(line.text);
   }
-  assert.equal(said.size, 2, "both of the Hegemony's taunts, once each");
+  assert.equal(said.size, RIVAL_BANK.taunt.filter((l) => l.voice === 'hegemony').length, "all of the Hegemony's taunts, once each");
 });
 
 test('a line its names would carry past 72 characters is not offered to that speaker', () => {
@@ -367,7 +368,7 @@ test('a line its names would carry past 72 characters is not offered to that spe
   };
   assert.ok(offered('LARK').some((t) => t.startsWith('This is Lark.')));
   const long = offered('LODESTAR');
-  assert.ok(long.every((t) => t.length <= LINE_MAX) && !long.some((t) => t.startsWith('This is Lodestar. I')), long.join('\n'));
+  assert.ok(long.every((t) => t.length <= LINE_MAX) && !long.some((t) => t.startsWith("This is Lodestar. I'd")), long.join('\n'));
 });
 
 test('a rival already shot down says nothing as their last bolt takes you', () => {
