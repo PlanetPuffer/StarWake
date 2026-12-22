@@ -11,7 +11,7 @@ export const SIDES = Object.freeze(['compact', 'hegemony', 'bloom']);
 const PORT_SEARCH = 100; // how many ports past the first are tried
 
 export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
-       [--port N] [--gpu] [--sheet] [--before dir]
+       [--port N] [--gpu] [--fonts] [--sheet] [--before dir]
        npm run shot -- --list`;
 
 const int = (text, what, min, max) => {
@@ -26,10 +26,10 @@ export const isOwnerPort = (port) => OWNER_PORTS.includes(port);
 
 /**
  * `argv` (the words after the script name) as options: `{ scenario, side, seed, sector, size: {width, height}, out,
- * port, gpu, list, sheet, before }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
+ * port, gpu, fonts, list, sheet, before }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
  */
 export function parseArgs(argv) {
-  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, list: false, sheet: false, before: null };
+  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null };
   const list = [...argv];
   const value = (flag) => {
     const v = list.shift();
@@ -67,6 +67,7 @@ export function parseArgs(argv) {
         break;
       }
       case '--gpu': o.gpu = true; break;
+      case '--fonts': o.fonts = true; break;
       case '--sheet': o.sheet = true; break;
       case '--before':
         o.before = value(flag);

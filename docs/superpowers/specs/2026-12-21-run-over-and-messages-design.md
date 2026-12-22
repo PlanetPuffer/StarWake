@@ -243,3 +243,26 @@ Each brings a changelog fragment and checklist lines. A **minor** version bump.
 3. **May a rival's hail take the centre for 3.5 seconds, once a sector?** *Recommended: yes*: it is a story, not a
    notice.
 4. **Voices and news as two groups, not one list?** *Recommended: yes*, so a bounty never cuts a conversation.
+
+## Built
+
+### PR 1, the run-over screen (branch `run-over-screen`)
+
+Built as layout A: `src/ui/summarymodel.js` (what it says), `src/ui/runover.js` (the page, the reveal, the keys,
+Details), its markup and CSS in `index.template.html`. `summaryRows`, `warRows`, `summaryMaps` and the map's `ending`
+are gone. `endRun` adds `was` and `word` (null until the radio build). `npm run shot -- run-over` draws every kind of
+run over a bright planet, open space and pure white, mid-reveal and the Details; `--fonts` (new) with the real typeface.
+
+Rulings:
+
+- **A long score shrinks** to leave kills and credits their room (a seven-figure score ran off a 1000 px window).
+- **Mastery at rank 0** is "Gunship mastery" with no number ("8 points to mastery 1").
+- **Several ships with a rank reached:** the one of them that gained most.
+- **Details** also holds the best score, the standing gained and the runs in this war. Close stays at its foot.
+- **Keys:** shortcuts with Ctrl, Cmd or Alt are never taken. A click on open space leaves the focus on Continue.
+- **The reveal** is skipped for a saved summary and with reduced motion; the half second of ignored keys holds always.
+- **A war lost that is also a new best** stays red; the score line says "a new best".
+- **The corner sound button** hides while Details is open (it sat on the panel).
+- **Test pilots' lines** in the shot scenario are the mock-up's placeholders; the game writes none.
+- A debug hook `starwake.showRunOver(summary)` in `main.js` serves the shot tool.
+

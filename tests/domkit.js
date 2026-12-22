@@ -107,12 +107,13 @@ export class FakeElement {
   /** Fires `type` at this element and up through its ancestors; true unless a listener prevented its default. */
   dispatch(type, props = {}) {
     let prevented = false;
-    const event = { type, target: this, ...props, preventDefault: () => { prevented = true; } };
+    const event = { type, target: this, ...props, preventDefault: () => { prevented = true; }, stopPropagation: () => {} };
     for (let n = this; n; n = n.parentElement) for (const fn of n.listeners[type] ?? []) fn(event);
     return !prevented;
   }
   click() { if (!this.disabled) this.dispatch('click'); }
   focus() { document.activeElement = this; }
+  blur() { if (document.activeElement === this) document.activeElement = null; }
   getContext() { return null; } // a canvas: no WebGL, no 2D
 }
 
@@ -134,12 +135,24 @@ function parse(selector) {
 
 /** Installs the stand-in's `document`, `ResizeObserver` and `window` on the global object. */
 export function installDom() {
+  const listeners = {};
   globalThis.document = {
     activeElement: null,
+    addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+    /** A key or other event at the document; true unless a listener prevented its default. */
+    dispatch(type, props = {}) {
+      let prevented = false;
+      const event = { type, ...props, preventDefault: () => { prevented = true; } };
+      for (const fn of listeners[type] ?? []) fn(event);
+      return !prevented;
+    },
     body: new FakeElement('body'),
     createElement: (tag) => new FakeElement(tag),
     createElementNS: (ns, tag) => new FakeElement(tag),
   };
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
   globalThis.window ??= { devicePixelRatio: 1 };
+  globalThis.matchMedia ??= () => ({ matches: false });
+  globalThis.requestAnimationFrame = () => 0; // no frames: a test drives the reveal by its clock
+  globalThis.cancelAnimationFrame = () => {};
 }

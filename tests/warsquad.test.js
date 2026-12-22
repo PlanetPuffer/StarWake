@@ -11,8 +11,8 @@ import { SHIP_IDS } from '../src/sim/progress.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { NO_PERKS, rankPerks } from '../src/sim/ranks.js';
 import { createRng } from '../src/core/rng.js';
-import { createRun, sectorOptions } from '../src/sim/run.js';
-import { warRows } from '../src/ui/warmodel.js';
+import { createRun, mergeSummary, sectorOptions } from '../src/sim/run.js';
+import { summaryModel } from '../src/ui/summarymodel.js';
 import { ELITE_WING_FIRE, MATE_FIRE, MATE_PRESENCE, WING_PRESENCE, squadronWing } from './curvekit.js';
 
 const NO_TALLY = Object.freeze({ rivalCleared: 0, borderCleared: 0, frontLost: 0 });
@@ -232,14 +232,15 @@ test("the run summary's Squadron row: each mate's kills and fate, their downing 
       { id: 'b', name: 'Bram Teo', callsign: 'ORCA', kills: 0, fate: 'downed', out: 2 },
     ],
     pilots: [
-      { id: 'b', name: 'Bram Teo', callsign: 'ORCA', what: 'downed', out: 2 },
-      { id: 'a', name: 'Anwen Soll', callsign: 'KITE', what: 'promoted', tier: 'regular' },
+      { id: 'b', side: 'compact', name: 'Bram Teo', callsign: 'ORCA', what: 'downed', out: 2 },
+      { id: 'a', side: 'compact', name: 'Anwen Soll', callsign: 'KITE', what: 'promoted', tier: 'regular' },
     ],
   };
-  const rows = Object.fromEntries(warRows(line));
-  assert.equal(rows.Squadron, 'KITE (Anwen Soll) 3 kills · came home · ORCA (Bram Teo) no kills · shot down, out 2 runs');
-  assert.equal(rows.Pilots, 'KITE (Anwen Soll) made regular');
-  assert.equal(Object.hasOwn(Object.fromEntries(warRows({ ...line, squadron: [] })), 'Squadron'), false);
+  const shown = (w) => summaryModel({ ...mergeSummary({}), war: w });
+  const m = shown(line);
+  assert.deepEqual(m.crew.map((c) => `${c.callsign} ${c.small}: ${c.word}`), ['KITE Anwen Soll · 3 kills: Came home', 'ORCA Bram Teo: Shot down, back in 2 runs']);
+  assert.deepEqual(m.news.lines.map((n) => `${n.callsign} ${n.text}`), ['KITE is now a regular']);
+  assert.deepEqual(shown({ ...line, squadron: [] }).crew, []);
 });
 
 test("the curve's model of a squadron: mates take places first, each a whole wingman at their tier's measured fire, under an elite's", () => {

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FLANK, GAP, HOME, MAP_H, MAP_W, destinationLabel, destinationTag, lineX, mapSides, mapSummary, pendingLine, pilotMarks,
-  placeCards, routeKey, routeMapView, sightingsAfter, spotOf, summaryMaps, warTabView, zoneOf,
+  placeCards, routeKey, routeMapView, sightingsAfter, spotOf, warTabView, zoneOf,
 } from '../src/ui/frontmapmodel.js';
 import { cardLines } from '../src/ui/routemodel.js';
 import { createRun, warReport } from '../src/sim/run.js';
@@ -277,16 +277,4 @@ test('the War tab\'s view: the line now from your side, where it stood before th
   const done = { ...progress, war: { ...progress.war, history: [{ name: 'Varga Shoals', side: 'compact', won: true, runs: 8, dead: [] }] } };
   assert.deepEqual(warTabView(done).history, ['Varga Shoals, won for the Compact in 8 runs']);
   assert.equal(warTabView({ ...progress, side: null }).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact · paused');
-});
-
-test('the summary\'s maps: the line moving from where it stood to where it stands; a war\'s end and the next front', () => {
-  const line = { name: 'Ostrel Narrows', side: 'hegemony', from: 10, to: 18, runs: 4, weight: 1, reasons: [], resolved: null };
-  const [m] = summaryMaps(line);
-  assert.deepEqual([m.name, m.near, m.far, m.from, m.line, m.ending], ['Ostrel Narrows', 'hegemony', 'compact', 10, 18, null]);
-  const won = summaryMaps({ ...line, to: 100, resolved: { won: true, runs: 4, path: [10, 100], next: 'Varga Shoals' } });
-  assert.equal(won.length, 2);
-  assert.deepEqual([won[0].line, won[0].ending], [100, 'WAR WON']);
-  assert.deepEqual([won[1].name, won[1].line, won[1].from, won[1].ending], ['Varga Shoals', 0, null, 'NEXT FRONT']);
-  assert.equal(summaryMaps({ ...line, to: -100, resolved: { won: false, runs: 9, path: [], next: 'X' } })[0].ending, 'WAR LOST');
-  assert.deepEqual(summaryMaps(null), []);
 });

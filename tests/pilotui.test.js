@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kitLine, pilotArriveText, pilotDownText, pilotMarks, destroyedText } from '../src/ui/hud.js';
-import { warRows } from '../src/ui/warmodel.js';
+import { summaryModel } from '../src/ui/summarymodel.js';
+import { mergeSummary } from '../src/sim/run.js';
 import { dossier, pilotTiles, rosterTiles, traitWords } from '../src/ui/pilotsmodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { HABITS, fullName } from '../src/sim/pilots.js';
@@ -45,10 +46,13 @@ test("the summary says what the war's pilots did, and why the line moved for the
       { id: 'd', side: 'compact', name: 'Neve Novaline', callsign: 'HALO', what: 'joined', tier: 'rookie' },
     ],
   };
-  const rows = Object.fromEntries(warRows(war));
-  assert.equal(rows.Why, '7 pilots of yours +21 · 8 rival pilots −24');
-  assert.equal(rows.Pilots, 'ANVIL (Aldrek Ashgrave) killed · KILN (Borek Brask) shot down, out 2 runs · LARK (Lisette Lucerne) made veteran · HALO (Neve Novaline) joined, a rookie');
-  assert.equal(Object.hasOwn(Object.fromEntries(warRows({ ...war, pilots: [] })), 'Pilots'), false);
+  const rows = (title, w = war) => summaryModel({ ...mergeSummary({}), war: w }).details.find((d) => d.title === title)?.rows;
+  assert.deepEqual(rows('The front · Ostrel Narrows').slice(0, 2), [['7 pilots of yours', '+21'], ['8 rival pilots', '−24']]);
+  assert.deepEqual(rows('Pilots').map((r) => r.join(' ')), [
+    'LARK (Lisette Lucerne) is now a veteran', 'HALO (Neve Novaline) joined your side, a rookie',
+    'ANVIL (Aldrek Ashgrave) of the Hegemony was killed', 'KILN (Borek Brask) of the Hegemony was shot down, out 2 runs',
+  ]);
+  assert.equal(rows('Pilots', { ...war, pilots: [] }), undefined);
 });
 
 test("traits in words: each of four steps", () => {

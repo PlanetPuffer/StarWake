@@ -718,3 +718,15 @@ are there from the start.
       so bright they look like lamps.
 - [ ] The beacon (and the radar's amber one), smaller and higher: still findable from far off.
 - [ ] The first convoy of a sector arrives without a stall (its programs are compiled with the view's).
+
+## The run-over screen (run-over-screen)
+
+Seen by the builder only as stills (`npm run shot -- run-over`, software WebGL; `--fonts` for the real typeface).
+
+- [ ] Die in a run: does the reveal (about three seconds: the title landing, each part rising, the numbers counting)
+      feel good, and is it smooth over the live backdrop?
+- [ ] Die with keys held (boost, throttle, fire): the screen does not skip or continue by itself; one press ends the
+      reveal, the next is Continue. A click on Continue continues at once.
+- [ ] A real record run, a war won and a war lost: does the hero line carry the moment?
+- [ ] Details: open, read, Esc and Close; Tab stays inside. With a screen reader, the screen reads once, in final values.
+- [ ] Close the page mid-run and reopen it: the screen is simply there, with no reveal.

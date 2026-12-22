@@ -1,11 +1,13 @@
-// The side-choice face of the title screen (src/ui/screens.js), on the screen's own markup from the page template,
-// built into the DOM stand-in (see domkit.js): a card per side, and a click on a card chooses its side.
+// The side-choice face of the title screen and the run-over screen (src/ui/screens.js, runover.js), on the screen's own
+// markup from the page template, built into the DOM stand-in (see domkit.js): a card per side, a click choosing it; the
+// run-over screen's reveal, keys, Continue and Details.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeElement, installDom } from './domkit.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { PLAYABLE_SIDES, SIDES } from '../src/sim/sides.js';
+import { mergeSummary } from '../src/sim/run.js';
 
 installDom();
 const { createScreens, sideCards } = await import('../src/ui/screens.js');
@@ -35,11 +37,11 @@ function screenMarkup() {
 }
 
 function chooser() {
-  const chosen = [];
+  const chosen = [], continued = [];
   const root = screenMarkup();
   const noop = () => {};
-  const screens = createScreens(root, { onStart: noop, onResume: noop, onQuality: noop, onLoadout: noop, onEndRun: noop, onContinue: noop, onChooseSide: (id) => chosen.push(id) });
-  return { root, screens, chosen };
+  const screens = createScreens(root, { onStart: noop, onResume: noop, onQuality: noop, onLoadout: noop, onEndRun: noop, onContinue: () => continued.push(true), onChooseSide: (id) => chosen.push(id) });
+  return { root, screens, chosen, continued };
 }
 
 test('the side choice shows a card per side, its lines and look, and hides the rest of the screen', () => {
@@ -72,18 +74,107 @@ test('a click anywhere on a card chooses its side, once; a click between the car
   assert.equal(sides.querySelectorAll('button[data-side]').length, PLAYABLE_SIDES.length, 'shown again: its cards stacked up');
 });
 
-// The run summary's front map (the war design, §4): the line moving to where the run left it, a war's end and the next front.
-test("the summary draws the front with the line moved by the run; a war's end and the next front as a second map; none without a line", () => {
-  const { root, screens } = chooser();
-  const base = { score: 0, best: 0, newBest: false, sector: 4, sectorsCleared: 3, kills: 0, credits: 0, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, fromWar: 0, spent: 0, mastery: [], standing: null };
-  const war = { name: 'Ostrel Narrows', side: 'compact', from: 10, to: 18, runs: 4, weight: 1, reasons: [], pilots: [], resolved: null };
-  screens.showSummary({ ...base, war });
-  const maps = () => root.querySelectorAll('.summary-map');
-  assert.equal(maps().length, 1);
-  assert.equal(maps()[0].querySelector('figcaption').textContent, 'FRONT · OSTREL NARROWS');
-  assert.ok(maps()[0].querySelector('.front-line').classList.contains('moved'), 'the line slides from where it stood');
-  screens.showSummary({ ...base, war: { ...war, to: 100, resolved: { won: true, runs: 4, path: [10, 100], next: 'Varga Shoals' } } });
-  assert.deepEqual(maps().map((m) => m.querySelector('figcaption').textContent), ['FRONT · OSTREL NARROWS · WAR WON', 'NEXT FRONT · VARGA SHOALS']);
-  screens.showSummary({ ...base, war: null });
-  assert.equal(maps().length, 0);
+const RUN = mergeSummary({
+  score: 84210, best: 84210, was: 57393, newBest: true, sector: 14, sectorsCleared: 13, kills: 212, credits: 6480, fromScore: 4210, spent: 1450,
+  war: { name: 'Varga Shoals', side: 'compact', from: 22, to: 36, runs: 9, squadron: [{ id: 'a', name: 'Ana Voss', callsign: 'KITE', kills: 11, fate: 'flew' }] },
+});
+
+/** The run-over screen shown with a clock the test drives; `key` is a keydown, answering whether the browser would act on it. */
+function over(t, how) {
+  installDom(); // a fresh document: an earlier test's screen no longer hears the keys
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const made = chooser();
+  made.screens.showSummary(RUN, how);
+  const q = (sel) => made.root.querySelector(sel);
+  const summary = q('#summary');
+  return {
+    ...made, q, summary,
+    after(ms) { now += ms; },
+    still: () => summary.hasAttribute('data-still'),
+    key: (code, more = {}) => document.dispatch('keydown', { code, repeat: false, ...more }),
+    score: () => summary.querySelectorAll('.ro-score').at(-1).textContent,
+  };
+}
+
+test('the run-over screen takes the whole window, Continue focused, its parts counting up in turn', (t) => {
+  const s = over(t);
+  assert.equal(s.summary.hidden, false);
+  assert.equal(s.q('.screen-inner').hidden, true);
+  assert.ok(s.root.classList.contains('over'));
+  assert.equal(document.activeElement, s.q('#btn-continue'));
+  assert.equal(s.still(), false);
+  assert.equal(s.score(), '0', 'counting up from nothing');
+  assert.equal(s.q('.ro-mid').querySelector('.sr-only').textContent, '84,210', 'read once, at its end');
+  assert.match(s.q('.ro-gains').textContent, /The front moved forward 14/);
+  assert.equal(s.q('.ro-mate').textContent, 'KITEAna Voss · 11 killsCame home');
+  s.screens.showSides(startingProgress());
+  assert.equal(s.q('.screen-inner').hidden, false, 'the other faces are laid out as before');
+  assert.equal(s.root.classList.contains('over'), false);
+});
+
+test('keys in the first half second and repeats are ignored; the next key ends the reveal and presses nothing', (t) => {
+  const s = over(t);
+  s.after(400);
+  assert.equal(s.key('Space'), false, 'held as you died');
+  assert.equal(s.still(), false);
+  s.after(200);
+  assert.equal(s.key('Enter', { repeat: true }), false);
+  assert.equal(s.still(), false, 'a repeat does nothing');
+  assert.equal(s.key('Enter'), false, 'this one ends the reveal, and does not press Continue');
+  assert.equal(s.still(), true);
+  assert.equal(s.score(), '84,210');
+  assert.equal(s.key('Enter', { repeat: true }), false, 'nor does its repeat');
+  assert.equal(s.key('Enter'), true, 'the next one is Continue\'s');
+});
+
+test('the reveal over by itself, a key is Continue\'s at once; the browser\'s own shortcuts are never taken', (t) => {
+  const s = over(t);
+  assert.equal(s.key('KeyR', { metaKey: true }), true);
+  s.after(10000);
+  assert.equal(s.key('Enter'), true);
+});
+
+test('a click ends the reveal; a click on Continue continues at once', (t) => {
+  const s = over(t);
+  s.q('.ro-main').dispatch('pointerdown');
+  assert.equal(s.still(), true);
+  const again = over(t);
+  again.q('#btn-continue').click();
+  assert.equal(again.continued.length, 1);
+});
+
+test('with reduced motion, or for a saved run shown on opening the page, it is simply there', (t) => {
+  assert.equal(over(t, { still: true }).still(), true);
+  t.mock.method(globalThis, 'matchMedia', () => ({ matches: true }));
+  const s = over(t);
+  assert.equal(s.still(), true);
+  assert.equal(s.score(), '84,210');
+});
+
+test('Details opens over the screen, keeps the focus, and Esc or Close shuts it back to its button', (t) => {
+  const s = over(t, { still: true });
+  s.after(1000);
+  const panel = s.q('.ro-details');
+  assert.equal(panel.hidden, true);
+  s.q('#btn-details').click();
+  assert.equal(panel.hidden, false);
+  assert.equal(document.activeElement, s.q('.ro-close'));
+  assert.ok(s.q('.ro-main').hasAttribute('inert') && s.q('.ro-foot').hasAttribute('inert'));
+  assert.match(panel.textContent, /Warp shop−1,450/);
+  assert.equal(s.key('Tab'), false, 'Tab stays inside');
+  assert.equal(document.activeElement, s.q('.ro-close'));
+  s.key('Escape');
+  assert.equal(panel.hidden, true);
+  assert.equal(document.activeElement, s.q('#btn-details'));
+  assert.equal(s.q('.ro-main').hasAttribute('inert'), false);
+  s.q('#btn-details').click();
+  s.q('.ro-close').click();
+  assert.equal(panel.hidden, true);
+});
+
+test('keys are left alone once the screen is gone', (t) => {
+  const s = over(t);
+  s.screens.hide();
+  assert.equal(s.key('Space'), true);
 });

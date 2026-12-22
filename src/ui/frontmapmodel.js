@@ -287,17 +287,3 @@ export function warTabView(progress) {
     history: history.map((h) => `${h.name}, ${h.won ? 'won' : 'lost'} for the ${SIDES[h.side].short} in ${runsText(h.runs)}`),
   };
 }
-
-/**
- * The run summary's maps for its war line (see campaign.js bankWar; none for no line): the front with the line
- * moving `from` where it stood to where it stands, from the run's side; for a war it ended, its end (`ending`) and
- * the next front, its line at the middle.
- */
-export function summaryMaps(war) {
-  if (!war) return [];
-  const near = war.side, far = SIDE_IDS.find((s) => s !== near);
-  const map = (name, from, line, ending) => ({ name, campaign: null, run: null, near, far, aligned: true, from, line, pending: null, marks: [], ending });
-  const r = war.resolved;
-  if (!r) return [map(war.name, war.from, war.to, null)];
-  return [map(war.name, war.from, war.to, r.won ? 'WAR WON' : 'WAR LOST'), map(r.next, null, 0, 'NEXT FRONT')];
-}
