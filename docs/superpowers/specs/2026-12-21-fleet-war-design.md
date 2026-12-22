@@ -270,7 +270,7 @@ the owner plays before 5 and 6.
 
 ## Built
 
-### Build 1: read the fight (branch `read-the-fight`)
+### Build 1: read the fight (branch `read-the-fight`, PR #297)
 
 §2, with no balance change: the sim's step is untouched (`battleStatus`, read by the HUD, gained each capital's gun
 scale and parts standing). `src/sim/battlenext.js` picks `NEXT` (pure); `ui/hud.js` marks it with the raid's mark, writes
@@ -279,7 +279,7 @@ the goal line and steps, `GUNS ×n` and the closed words; `ui/messages.js` words
 step), `node tests/tools/readfight.mjs`, `npm run shot -- readfight --side compact --sector 8` (and `hegemony`).
 
 Measured (three battles each, both sides): `NEXT` stays a median of 8 to 14 s on a pilot who shoots what it marks (the
-shortest 1 s: a bomber broke it first), 28 to 80 s on one who does not; 0.5 to 2.1 news lines a minute from the fight;
+shortest 1 s: a bomber broke it first), 29 to 82 s on one who does not; 0.7 to 2.2 news lines a minute;
 three centre cards, then the result.
 
 Rulings, and where it leaves §2:
