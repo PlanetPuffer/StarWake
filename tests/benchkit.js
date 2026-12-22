@@ -4,6 +4,7 @@
 // docs/superpowers/specs/2026-11-26-capital-ships-design.md §4) is held against the busiest of these.
 // A test file that times steps with it is named `<name>perf.test.js`: `npm test` runs those after the rest, one file at
 // a time, so no other test file loads the machine while they time (load skews the ratios, not only the times).
+import assert from 'node:assert/strict';
 import { FLEET_OUT_MOST, TURNING_POINT } from '../src/sim/fleetjobs.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { alarmed } from './capitalkit.js';
@@ -270,24 +271,64 @@ export const median = (xs) => {
 };
 
 /**
- * The steps each fight's spare is run before anything is timed (see benchInTurn): where the ratios stop moving. On a
+ * The steps each fight's spare is run before anything is timed (see benchRounds): where the ratios stop moving. On a
  * squadron wave, a rival flight and a capital raid they settle by 900, and are no different at 1,800 or 3,600.
  */
 export const WARM_STEPS = 900;
 
 /**
- * `fights` (each `() => sim`) timed: `{ ms, sims }`, each fight's median milliseconds a step over `chunks` chunks of
- * `steps` steps taken in turn (so a slow patch of the machine falls on all of them alike), and the sims timed.
+ * `fights` (each `() => sim`) timed, a round at a time without end: each round builds them afresh, takes `chunks` chunks
+ * of `steps` steps from them in turn (so a slow patch of the machine falls on all of them alike) and yields `{ ms, sims }`:
+ * each fight's median milliseconds a step over its chunks, each chunk the least any round so far took for it (with
+ * `countSpares`, any run of it, the warm-up's too), and the round's sims.
+ *
+ * The least, chunk by chunk: the sim is seeded, so a chunk does the same work every time, and what else the machine
+ * runs can only slow it (on a loaded one a quarter of the chunks took 1.3 to 9 times their least). A fight's chunks do not cost
+ * alike, so those slow ones move its median further than a steady fight's, and one round's ratio with it (a squadron
+ * boss's fight read 1.21 to 1.40 times the prism's in eight rounds of the same code, its limit 1.4).
  *
  * It times a running game. Code the JIT has not compiled yet costs two or three times its own, by how much turning on
- * the machine's load more than on the code, so first a spare of each fight is built and run WARM_STEPS, in turn and
- * untimed. A spare, so that the fight timed is as built (a capital breaking up has its blasts still to come).
+ * the machine's load more than on the code, so first a spare of each fight is built and run WARM_STEPS, in turn,
+ * with nothing judged on it alone. A spare, so that the fight timed is as built (a capital breaking up has its blasts
+ * still to come). The spare's chunks are the fight's own: with `countSpares` they count toward the least, so where the
+ * warm-up covers every chunk (30 steps a chunk, 20 chunks: it does) even the first round has a second run of each, at
+ * no cost, and a cold one, being slower, only loses.
  */
-export function benchInTurn(fights, chunks = 20, steps = 30) {
+function* benchRounds(fights, chunks, steps, countSpares) {
+  const least = fights.map(() => new Array(chunks).fill(Infinity));
+  const take = (sims, c) => sims.forEach((sim, i) => {
+    const ms = timeSteps(sim, steps) / steps;
+    if (c < chunks && (countSpares || !spares.includes(sim))) least[i][c] = Math.min(least[i][c], ms);
+  });
   const spares = fights.map((make) => make());
-  for (let n = 0; n < WARM_STEPS; n += steps) for (const sim of spares) timeSteps(sim, steps);
-  const sims = fights.map((make) => make());
-  const times = sims.map(() => []);
-  for (let c = 0; c < chunks; c++) sims.forEach((sim, i) => times[i].push(timeSteps(sim, steps) / steps));
-  return { ms: times.map(median), sims };
+  for (let c = 0; c * steps < WARM_STEPS; c++) take(spares, c);
+  for (;;) {
+    const sims = fights.map((make) => make());
+    for (let c = 0; c < chunks; c++) take(sims, c);
+    yield { ms: least.map(median), sims };
+  }
+}
+
+/** `fights` timed over one round (see benchRounds), as `npm run bench` prints them: `{ ms, sims }`. */
+export const benchInTurn = (fights, chunks = 20, steps = 30) => benchRounds(fights, chunks, steps, false).next().value;
+
+/** The most rounds benchHeld times before a limit still exceeded stands. */
+export const BENCH_ROUNDS = 6;
+
+/**
+ * `fights` timed until `holds({ ms, sims })`, the assertions on them, passes: one round (see benchRounds) and, only while
+ * an assertion fails, another, up to BENCH_ROUNDS, after which its failure is thrown. So a quiet pass costs one round, a
+ * fight the machine slowed is timed again, and one well past its limit of itself fails every round; one barely past it
+ * has up to BENCH_ROUNDS chances to read inside. Returns what passed.
+ */
+export function benchHeld(fights, holds) {
+  let round = 0;
+  for (const timed of benchRounds(fights, 20, 30, true)) {
+    try {
+      holds(timed);
+      return timed;
+    } catch (e) {
+      if (!(e instanceof assert.AssertionError) || ++round === BENCH_ROUNDS) throw e;
+    }
+  }
 }

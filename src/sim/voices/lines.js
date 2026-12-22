@@ -954,6 +954,12 @@ export const LINES = Object.freeze({
       ],
     },
   },
+  rout: { // your side of a squadron duel breaks off (see duelfight.js)
+    any: ["That's it for us. Everyone out.", "We can't hold this. Pull back together.", 'Break off. All of us.',
+      "We're done here. Turn away.", 'Time to go. Stay close to me.', "We've lost this one. Leaving.",
+      'Let this one go. Come on.', wry('Right. Running away. As a team.'), wry('Same direction, everyone. Away.'),
+    ],
+  },
   clear: {
     any: ["That's the last of them.", "Quiet. I'd forgotten quiet.", wry('All done. Count your fingers.'), "Sky's clear.",
       wry('Nobody left to argue with.'),

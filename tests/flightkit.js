@@ -75,7 +75,7 @@ export function fightFlight({ hands = 'average', seconds = 300, log = null, ...o
 /** The run's sector's rival flight as it stands, as the world draws it (see world.js createSim), or null. */
 export function flightIn(run) {
   const { seed, sector: s } = sectorOptions(run);
-  if (!s.pilots || s.battle || s.capital || ['escort', 'defend', 'intercept'].includes(s.mix?.kind)) return null; // no waves of their own there
+  if (!s.pilots || s.battle || s.capital || s.mix?.duel || ['escort', 'defend', 'intercept'].includes(s.mix?.kind)) return null; // no waves of their own there
   const waves = planWaves(createRng(seed).fork('waves'), s.number, environmentOf(seed), {
     spaceWaves: s.spaceWaves, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory: s.territory, mix: s.mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),

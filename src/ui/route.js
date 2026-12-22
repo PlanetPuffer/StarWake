@@ -7,6 +7,8 @@ import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from 
 import { MAP_H, MAP_W, destinationLabel, destinationTag, placeCards } from './frontmapmodel.js';
 import { drawFrontMap } from './frontmap.js';
 import { bossSector } from '../sim/run.js';
+import { SHAPE_GLYPHS } from './hud.js';
+import { SIDE_MARKS } from './sidemarks.js';
 
 const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
@@ -157,6 +159,11 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
         Object.assign(button.style, { left: `${(x / MAP_W) * 100}%`, top: `${(y / MAP_H) * 100}%` });
         el('span', 'route-key', button, String(i + 1));
         if (bossSector(cards[i])) icon('boss', button, 'route-icon route-dest-boss'); // the boss mark (the boss odds design, §5): its tag says BOSS too
+        if (cards[i].mix?.duel) { // both sides' marks (see sidemarks.js): yours, then theirs
+          const marks = el('span', 'route-dest-marks', button);
+          marks.setAttribute('aria-hidden', 'true');
+          for (const mark of [SIDE_MARKS.ally, SIDE_MARKS[map.far]]) el('span', null, marks, SHAPE_GLYPHS[mark.shape]).style.color = mark.css;
+        }
         el('span', 'route-dest-tag', button, destinationTag(cards[i], zone, map));
         // A touch has no hover, so its first tap reads the card and a second chooses; a mouse or a key chooses at once.
         button.addEventListener('pointerdown', (e) => { readFirst = e.pointerType === 'touch' && shownCard !== i; });

@@ -1,5 +1,5 @@
 // One mind for a side of named pilots (docs/superpowers/specs/2026-12-21-squadron-duel-design.md, §3 and §4.1's nerve):
-// a rival flight of two or more, and later a duel's squadrons. Pure: a view of the fight in, orders out, its own clocks
+// a rival flight of two or more, and a duel's squadrons (yours takes its nerve and pulling out alone, stepNerve). Pure: a view of the fight in, orders out, its own clocks
 // kept in the side's state. They arrive in formation behind their leader; two at a time pick on one of yours, by turns;
 // never more than two come for you; when one pulls out hurt the nearest turns on whoever is chasing; and nerve, one
 // number a side, breaks them off together. It draws nothing. rivalsquad.js builds its view and carries out its orders.
@@ -66,18 +66,15 @@ const gap = (a, b) => a.pos.distanceTo(b.pos);
 const nearest = (list, to) => list.reduce((best, m) => (!best || gap(m, to) < gap(best, to) ? m : best), null);
 
 /**
- * `side` a step on. `view`: `members`, those of it flying and still its own, each `{ id, pos, hull (share), stubborn,
- * hunter, hitByYou, chaser (the id of who last hit them, -1 none) }`; `yours`, the ships that fly with you, each
- * `{ id, pos, health (share) }`; and `you`, `{ id, pos, seen }`. Returns `{ orders, focus, pulled, broke, gone }`:
- * `orders` by member id, each `{ leave }` (pull out, that long left), `{ quarry }` (go for that ship), `{ spare: true }`
- * (anything but you) or `{}` (fly by their habit); `focus`, the one of yours they pick on; `pulled`, who began to pull
- * out hurt; `broke`, the step they break; `gone`, who jumps away now.
+ * The nerve of `side` a step on, for any side of named pilots (yours in a duel too): those pulling out run their time
+ * down, one under its `pullAt` of hull (SQUAD.pullAt unless it says) begins to, unless stubborn, and at half the rest
+ * break off with them. `members`: those of it flying and still its own, each `{ id, hull (share), stubborn, pullAt? }`.
+ * Returns `{ here (those not gone), pulled, broke (it breaks this step), gone (who jumps away now) }`.
  */
-export function stepSide(side, view, dt) {
-  side.t += dt;
-  const out = { orders: new Map(), focus: null, pulled: [], broke: false, gone: [] };
-  const members = view.members.filter((m) => !side.out.has(m.id));
-  for (const m of members) {
+export function stepNerve(side, members, dt) {
+  const out = { here: [], pulled: [], broke: false, gone: [] };
+  const own = members.filter((m) => !side.out.has(m.id));
+  for (const m of own) {
     const left = side.leaving.get(m.id);
     if (left === undefined) continue;
     if (left - dt > 0) side.leaving.set(m.id, left - dt);
@@ -87,10 +84,10 @@ export function stepSide(side, view, dt) {
       out.gone.push(m.id);
     }
   }
-  const here = members.filter((m) => !side.out.has(m.id));
+  out.here = own.filter((m) => !side.out.has(m.id));
   if (!side.broken) {
-    for (const m of here) {
-      if (m.stubborn || m.hull >= SQUAD.pullAt || side.leaving.has(m.id)) continue;
+    for (const m of out.here) {
+      if (m.stubborn || m.hull >= (m.pullAt ?? SQUAD.pullAt) || side.leaving.has(m.id)) continue;
       side.leaving.set(m.id, SQUAD.leave);
       charge(side, m.id, SQUAD.pulled);
       out.pulled.push(m.id);
@@ -98,13 +95,33 @@ export function stepSide(side, view, dt) {
     if (breaks(side.nerve, side.size)) side.broken = out.broke = true;
   }
   // Every one of a broken side leaves, one back from a rider's hold after it broke too.
-  if (side.broken) for (const m of here) if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
+  if (side.broken) for (const m of out.here) if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
+  return out;
+}
+
+/** `side` breaks off now, whatever its nerve (a duel's time up, or its other side gone): as it steps, all of it leaves. */
+export function rout(side) {
+  side.broken = true;
+}
+
+/**
+ * `side` a step on. `view`: `members`, those of it flying and still its own, each `{ id, pos, hull (share), stubborn,
+ * pullAt?, hunter, hitByYou, chaser (the id of who last hit them, -1 none) }`; `yours`, the ships that fly with you, each
+ * `{ id, pos, health (share) }`; and `you`, `{ id, pos, seen }`. Returns `{ orders, focus, pulled, broke, gone }`:
+ * `orders` by member id, each `{ leave }` (pull out, that long left), `{ quarry }` (go for that ship), `{ spare: true }`
+ * (anything but you) or `{}` (fly by their habit); `focus`, the one of yours they pick on; `pulled`, `broke` and `gone`
+ * as stepNerve's.
+ */
+export function stepSide(side, view, dt) {
+  side.t += dt;
+  const { here, pulled, broke, gone } = stepNerve(side, view.members, dt);
+  const out = { orders: new Map(), focus: null, pulled, broke, gone };
   const fit = here.filter((m) => !side.leaving.has(m.id));
   for (const m of here) if (side.leaving.has(m.id)) out.orders.set(m.id, { leave: side.leaving.get(m.id) });
   if (fit.length === 0) return out;
 
   const ship = (id) => (id === view.you.id ? (view.you.seen ? view.you : null) : view.yours.find((y) => y.id === id) ?? null);
-  cover(side, fit, here, out.pulled, ship);
+  cover(side, fit, here, pulled, ship);
   const covering = side.cover?.by ?? null;
   out.focus = focus(side, fit, view.yours, covering);
   const onYou = places(side, fit, view.you, covering);

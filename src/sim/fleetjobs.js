@@ -36,7 +36,7 @@ export const HEAVY = Object.freeze(new Set(['bomb', 'break', 'raid']));
  */
 export const FLEET_ORDER = Object.freeze({
   compact: Object.freeze([
-    'swarm', 'interceptors', 'bombing', 'guards', 'interceptors', 'navy', 'swarm', 'interceptors', 'breakers', 'swarm', 'raiders',
+    'swarm', 'interceptors', 'bombing', 'guards', 'interceptors', 'swarm', 'interceptors', 'breakers', 'navy', 'swarm', 'raiders',
     'bombing', 'breakers', 'swarm', 'guards', 'navy',
   ]),
   hegemony: Object.freeze([

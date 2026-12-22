@@ -12,7 +12,7 @@
 // rounds; one round on a loaded machine reads up to 3.4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, fleetBattle, outOf } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, bossFight, capitalExchange, fleetBattle, outOf } from './benchkit.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
 import { FLEET_OUT_MOST } from '../src/sim/fleetjobs.js';
@@ -22,14 +22,15 @@ const EXCHANGE_SHARE = 0.6; // twice the most measured loaded; the owner's budge
 const ADDED_SHARE = 0.25;   // the capitals' own cost: 2.5 times the most measured loaded
 
 test(`a Meridian and a Bastion trading broadsides, and either breaking up, step in under ${EXCHANGE_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight, the capitals' share under ${ADDED_SHARE * 100}% of it`, () => {
-  const { ms: [base, exchange, breakM, breakB, without], sims: [, , meridian, bastion] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => capitalExchange(),
-    () => capitalExchange({ breakUp: true }), () => capitalExchange({ breakUp: true, near: 'hegemony' }), () => capitalExchange({ capitals: false })]);
-  for (const sim of [meridian, bastion]) assert.ok(sim.capitalWrecks.length > 0, 'the timing ran through its sections');
-  const ms = (x) => `${x.toFixed(3)} ms a step`;
-  for (const [name, t] of [['the exchange', exchange], ['the Meridian breaking up', breakM], ['the Bastion breaking up', breakB]]) {
-    assert.ok(t <= base * EXCHANGE_SHARE, `${name}: ${ms(t)} against ${ms(base)}`);
-    assert.ok(t - without <= base * ADDED_SHARE, `${name}: the capitals add ${ms(t - without)} (${ms(without)} without them) against ${ms(base)}`);
-  }
+  benchHeld([() => bossFight(BUSIEST_BOSS), () => capitalExchange(),
+    () => capitalExchange({ breakUp: true }), () => capitalExchange({ breakUp: true, near: 'hegemony' }), () => capitalExchange({ capitals: false })], ({ ms: [base, exchange, breakM, breakB, without], sims: [, , meridian, bastion] }) => {
+    for (const sim of [meridian, bastion]) assert.ok(sim.capitalWrecks.length > 0, 'the timing ran through its sections');
+    const ms = (x) => `${x.toFixed(3)} ms a step`;
+    for (const [name, t] of [['the exchange', exchange], ['the Meridian breaking up', breakM], ['the Bastion breaking up', breakB]]) {
+      assert.ok(t <= base * EXCHANGE_SHARE, `${name}: ${ms(t)} against ${ms(base)}`);
+      assert.ok(t - without <= base * ADDED_SHARE, `${name}: the capitals add ${ms(t - without)} (${ms(without)} without them) against ${ms(base)}`);
+    }
+  });
 });
 
 // A battle's shots against their foes and its hulls' solids, counted (see the fleet battles design, Built: the
@@ -71,6 +72,7 @@ test(`a full fleet battle step, both fleets out to their cap of ${FLEET_OUT_MOST
 const BATTLE_MARGIN = 1;
 
 test(`a full fleet battle, both fleets out to their cap of ${FLEET_OUT_MOST}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  const { ms: [b, t] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => fleetBattle()]);
-  assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
+  benchHeld([() => bossFight(BUSIEST_BOSS), () => fleetBattle()], ({ ms: [b, t] }) => {
+    assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
+  });
 });

@@ -48,6 +48,12 @@ function holderLines(territory, mix) {
     return mix.wing > 0 ? [kind, { kind: 'wing', text: wing }] : [kind];
   }
   if (!isSquadron(mix)) return [{ kind: 'territory', text: `${holderText(territory)} · SOLO` }];
+  if (mix.duel) { // your wing's places against their ships (see duel.js)
+    return [
+      { kind: 'squadron', text: `${holderText(territory)} · SQUADRON DUEL` },
+      { kind: 'wing', text: `${mix.wing} OF YOURS AGAINST ${mix.duel.theirs} OF THEIRS` },
+    ];
+  }
   const defence = mix.role === 'defence';
   const wing = defence
     ? { kind: 'attacker', text: `${sideName(territory.sides[0])} ATTACKS · ${mix.wing} WINGMEN` }
@@ -78,6 +84,7 @@ const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER' };
  * its bonus).
  */
 function bossLine(card, sector) {
+  if (card.mix?.duel) return { kind: 'finale', text: 'ENDS WHEN A SQUADRON BREAKS' };
   if (card.capital) return { kind: 'capital', text: `CAPITAL SHIP · ${CAPITAL_NAMES[card.capital]}` };
   if (card.battle) return { kind: 'capital', text: `RIVAL CAPITAL · ${CAPITAL_NAMES[battleDesign(card.battle.rival)]} · ${scoreText(battlePay(sector))} CREDITS TO WIN` };
   if (isObjective(card.mix)) {
