@@ -700,13 +700,13 @@ export function kitLine(ship) {
 export const aceName = (ace) => `ACE ${ace.ace}`;
 
 /** Why a thing cannot be hurt, or what to know of one that can, in a few words (see targeting.js). */
-const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR' });
+const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
+  own: 'BEHIND THE HULL', hull: 'BEHIND THE HULL', cover: 'BEHIND COVER' });
 
 /** The word under the dashed bracket on `ship`, which you point at and cannot hurt for `why`: behind a capital's hull, the raid marks' own word for where it is (see markSide). */
 export function closedWord(why, ship) {
-  if (why !== 'hidden') return WHY_WORDS[why];
-  if (ship.mount?.host.capital) return markSide(ship);
-  return ship.grounded ? 'BEHIND COVER' : 'BEHIND THE HULL';
+  if (why === 'own' && ship.mount.host.capital) return markSide(ship);
+  return WHY_WORDS[why];
 }
 
 /**

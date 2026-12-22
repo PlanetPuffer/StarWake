@@ -9,9 +9,9 @@ import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
 import {
   ALLY_RANGE, GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, QUARRY_EVERY, avoidance, leadTarget, pickQuarry, pullUp, quarry, sideQuarry,
-  steerToward, targetable, throttleFor,
+  steerToward, throttleFor,
 } from './ai.js';
-import { FACING_AWAY, facing, hurtable } from './targeting.js';
+import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -171,10 +171,10 @@ const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.
   || sim.freighters.some((f) => f.alive && f.convoy !== undefined && f.flight.position.distanceTo(e.flight.position) <= CONVOY_GUARD);
 
 /**
- * Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part), and
+ * Fair game for a wingman: alive, targetable (never hidden, nor a jammed gear: see targeting.js sound), flying (never a ground target or a boss's pinned part), and
  * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`).
  */
-const fair = (e) => targetable(e) && !e.grounded && !e.friendly;
+const fair = (e) => sound(e) && !e.grounded && !e.friendly;
 
 /**
  * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
@@ -195,7 +195,7 @@ export const yoursToTake = (e) => Boolean(e.ace) || e.role === 'courier';
  * May wingman `w` go for `e` (`sim`'s): fair game, and if it is yours to take (see yoursToTake), your target or the one
  * that shot `w`. What it hunts (see weighed) and what its swarm paints.
  */
-export const huntable = (w, e, sim) => fairFor(w, e) && hurtable(sim, e) && (!yoursToTake(e) || e === sim.player.target || e.id === w.attacker);
+export const huntable = (w, e, sim) => fairFor(w, e) && (!yoursToTake(e) || e === sim.player.target || e.id === w.attacker);
 
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
 export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe : null);

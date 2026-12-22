@@ -9002,7 +9002,7 @@ export function createSim({
     const found = [];
     if (stormy(pos)) return found;
     for (const e of foesOf(ownerOf(shooter), firesFor(shooter))) {
-      if (!(shooter === player ? hurtable(sim, e) && targeting.sees(e) : huntable(shooter, e, sim)) || stormy(e.flight.position)) continue;
+      if (!(shooter === player ? hurtable(sim, e) : huntable(shooter, e, sim)) || stormy(e.flight.position)) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
       if (d > TARGET_RANGE || d < 1e-6) continue;
@@ -9035,7 +9035,7 @@ export function createSim({
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
       const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length, fullBefore = fullyOvercharged(s);
-      const candidates = held && s.use === 'paint' ? swarmCandidates(player, controls.aimDir, s.stats.cone) : NONE;
+      const candidates = held && s.use === 'paint' ? targeting.paintable(swarmCandidates(player, controls.aimDir, s.stats.cone), s.painted) : NONE;
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (fullyOvercharged(s) && !fullBefore) emit({ type: 'overcharged' });
