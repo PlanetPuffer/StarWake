@@ -63,7 +63,7 @@ Measured after, the share of picks behind a hull: bosses 0 to 9% (7 to 47), capi
 ground sites 0% (12 to 40). No part in the open under the aim was refused. Past the gun's flight the capitals' share is
 higher, 28 to 44% (17 to 34): the hidden near parts are no longer taken, so what is left in view is often a far one, and
 in about 9 in 10 of those nothing within reach was in the cone. A fleet battle's step takes 0.02 looks and no more hull
-tests than before; a raid flown round its capital takes about 0.5 looks a step and about 0.005 ms.
+tests than before; a raid flown round its capital takes about 0.5 looks a step and about 0.01 ms.
 
 Rulings:
 
