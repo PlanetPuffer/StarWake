@@ -1,15 +1,13 @@
-// A surface's hazard on screen, read from the sim's state each frame: a desert's sandstorms as walls of dust (and the
-// fog closing in while the camera is inside one), lava's vents as cracks that glow through their tell and then a
+// A surface's hazard on screen, read from the sim's state each frame: a desert's walls of dust and tornadoes (see
+// storm.js), lava's vents as cracks that glow through their tell and then a
 // column of fire, ice's wind as snow streaks blowing past the camera while it rises and gusts, the ocean's
 // waterspouts as twisting funnels over a ring of spray, and a rocky world's rockfall as a dust puff and pebbles at
 // a cliff's top, then tumbling boulders.
 import * as THREE from 'three';
-import { GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, SPOUT_PROFILE, STORM_TOP, boulderRadius, gustStrength, inStorm } from '../sim/hazards.js';
+import { GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, boulderRadius, gustStrength } from '../sim/hazards.js';
 import { radialFog } from './fog.js';
+import { createStorms, funnelRadiusGLSL } from './storm.js';
 
-export const STORM_FOG = [20, 160]; // the fog's near and far inside a storm…
-const FOG_RATE = 2;                 // …closing in and clearing at this rate (a second's share per second)
-const SAND = new THREE.Color(0xc8a070);
 const FIRE = new THREE.Color(0xff7a2a);
 const CRACK = new THREE.Color(0x401008);
 const STREAKS = 280;                // snow streaks round the camera in a gust…
@@ -24,32 +22,8 @@ const PUFF = 24;                    // a rockfall's tell: this many motes of dus
 const PEBBLES = 24;                 // …and pebbles
 const PEBBLE_G = 60;
 
-/** How far the fog has closed in, 0 to 1, after `dt` toward `inside` (true while the camera is in a storm). */
-export const closeFog = (k, inside, dt) => Math.min(1, Math.max(0, k + (inside ? 1 : -1) * FOG_RATE * dt));
-
-const dustShader = {
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform vec3 uColor;
-    uniform float uTime;
-    varying vec2 vUv;
-    void main() {
-      float swirl = 0.5 + 0.5 * sin(vUv.x * 62.83 + vUv.y * 9.0 - uTime * 0.8) * sin(vUv.x * 25.13 - uTime * 0.5 + vUv.y * 4.0);
-      float a = (1.0 - smoothstep(0.0, 1.0, vUv.y)) * (0.55 + 0.35 * swirl);
-      gl_FragColor = vec4(uColor, a);
-    }
-  `,
-};
-
-// A waterspout's funnel: the sim's profile (SPOUT_PROFILE: wide at the sea, pinched at its waist, flaring at the top),
+// A waterspout's funnel: the sim's profile (SPOUT: wide at the sea, pinched at its waist, flaring at the top),
 // swaying a little (well inside a ship's pad) and striped as it turns.
-const P = SPOUT_PROFILE, f = (v) => v.toFixed(4);
 const spoutShader = {
   vertexShader: /* glsl */ `
     #include <fog_pars_vertex>
@@ -58,7 +32,7 @@ const spoutShader = {
     void main() {
       vUv = uv;
       float y = position.y;
-      float r = ${f(P.waist)} + ${f(P.foot)} * (1.0 - smoothstep(0.0, ${f(P.footTo)}, y)) + ${f(P.flare)} * smoothstep(${f(P.flareFrom)}, 1.0, y);
+      float r = ${funnelRadiusGLSL(SPOUT, 'y')};
       vec3 p = vec3(position.x * r + 0.06 * y * sin(y * 5.0 + uTime * 1.3), y, position.z * r + 0.06 * y * cos(y * 4.0 + uTime));
       vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
       gl_Position = projectionMatrix * mvPosition;
@@ -79,25 +53,13 @@ const spoutShader = {
   `,
 };
 
-/** The hazard of `sim` (a surface's; none is drawn for null) in `root`, its storms' fog on `scene`'s fog. */
+/** The hazard of `sim` (a surface's; none is drawn for null) in `root`, its walls of dust closing `scene`'s fog. */
 export function createHazards(sim, root, scene) {
-  const h = sim.hazards, terrain = sim.terrain;
+  const h = sim.hazards;
   const disposables = [];
   const keep = (o) => (disposables.push(o), o);
 
-  // Storms: an open, scrolling wall of dust, thick at its foot.
-  const wall = keep(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true).translate(0, 0.5, 0));
-  const storms = h.storms.map((s) => {
-    const material = keep(new THREE.ShaderMaterial({
-      ...dustShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-      uniforms: { uColor: { value: SAND }, uTime: { value: 0 } },
-    }));
-    const mesh = new THREE.Mesh(wall, material);
-    root.add(mesh);
-    return { s, mesh };
-  });
-  const fog = scene.fog, clear = fog ? [fog.near, fog.far] : null;
-  let closed = 0;
+  const storms = h.kind === 'storm' ? createStorms(sim, root, scene) : null;
 
   // Vents: a crack that glows through the tell, and a column of fire over the burn.
   const crackGeo = keep(new THREE.CircleGeometry(GEYSER.radius * 0.8, 20).rotateX(-Math.PI / 2));
@@ -118,7 +80,7 @@ export function createHazards(sim, root, scene) {
   const funnelGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 32, 24, true).translate(0, 0.5, 0));
   const sprayGeo = keep(new THREE.RingGeometry(0.6, 2, 32).rotateX(-Math.PI / 2));
   const sprayMat = keep(new THREE.MeshBasicMaterial({ color: SPRAY, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
-  const spouts = h.spouts.map((p) => {
+  const spouts = h.spouts.filter((p) => p.funnel === SPOUT).map((p) => {
     const material = keep(radialFog(new THREE.ShaderMaterial({ // the surface's fog, by distance, as the sea under it wears
       ...spoutShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uColor: { value: FUNNEL }, uTime: { value: 0 } },
@@ -158,18 +120,10 @@ export function createHazards(sim, root, scene) {
   let blown = 0;
 
   return {
-    update(dt, time, camera) {
-      for (const { s, mesh } of storms) {
-        mesh.position.set(s.x, terrain.surfaceAt(s.x, s.z) - 30, s.z);
-        mesh.scale.set(s.radius, STORM_TOP + 30, s.radius);
-        mesh.material.uniforms.uTime.value = time;
-      }
-      if (fog && storms.length) {
-        const c = camera.position;
-        closed = closeFog(closed, inStorm(h, terrain, c.x, c.y, c.z), dt);
-        fog.near = THREE.MathUtils.lerp(clear[0], STORM_FOG[0], closed);
-        fog.far = THREE.MathUtils.lerp(clear[1], STORM_FOG[1], closed);
-      }
+    /** How deep in a wall of dust the camera was at the last update, 0 to 1. */
+    dust: 0,
+    update(dt, time, camera, quality) {
+      if (storms) this.dust = storms.update(time, camera, quality);
       for (const { v, crack, fire } of vents) {
         const glow = v.phase === 'tell' ? 1 - v.timer / GEYSER_TELL : v.phase === 'burn' ? 1 : 0;
         crack.material.color.copy(CRACK).lerp(FIRE, glow).multiplyScalar(1 + 2 * glow);
@@ -230,7 +184,7 @@ export function createHazards(sim, root, scene) {
       }
     },
     dispose() {
-      for (const { mesh } of storms) root.remove(mesh);
+      storms?.dispose();
       for (const { crack, fire } of vents) root.remove(crack, fire);
       for (const { funnel, spray } of spouts) root.remove(funnel, spray);
       root.remove(motes, boulders);

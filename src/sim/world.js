@@ -774,7 +774,7 @@ export function createSim({
       touched: -Infinity, // when its contact last hurt the player (see stepContact)
       jam: 0, // seconds a gear has left jammed (see jamGear)
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
-      spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
+      spoutAgain: 0, // the sim time before which a waterspout or a tornado can't throw the ship again
       climbOut: { until: -Infinity, dir: new Vector3() }, // its way out of the ground, held till then (see ai.js pullUp)
       wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
@@ -9192,11 +9192,11 @@ export function createSim({
     });
   }
 
-  /** Whether `p` is inside a sandstorm. */
+  /** Whether `p` is inside a wall of dust. */
   const stormy = (p) => inStorm(sim.hazards, terrain, p.x, p.y, p.z);
 
   /**
-   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout throws up and
+   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout (or a tornado) throws up and
    * hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first ship it meets,
    * and breaks; a gust shoves the player. All untyped.
    */

@@ -346,6 +346,42 @@ const BASTION_HULL = [['ringed', 'high'], ['nebula', 'high'], ['ringed', 'low']]
   ])),
 ]);
 
+/**
+ * On a desert: its storms stilled and set out for a look, and `__P` the places found for them: `open`, a stretch of sand
+ * with room to stand back from it on the `sg` side of x, and `mesa`, a cliff facing that way with sand before it.
+ */
+const STORM_PLACES = `(() => {
+  const sim = starwake.sim, t = sim.terrain, at = (x, z) => t.surfaceAt(x, z), h = sim.hazards;
+  if (!h?.storms.length) return 'FAIL: no storms on this ' + t.plan.biome;
+  for (const s of h.storms) Object.assign(s, { vx: 0, vz: 0, radius: 220, heading: 0 });
+  for (const p of h.spouts) Object.assign(p, { vx: 0, vz: 0, timer: 1e9 });
+  const under = (x, z, r, lim) => { for (let a = 0; a < 6.28; a += 0.3) for (const k of [0, 0.4, 0.7, 1]) if (at(x + Math.cos(a) * r * k, z + Math.sin(a) * r * k) > lim) return false; return true; };
+  const P = {};
+  let high = -1;
+  for (let x = -1200; x <= 1200; x += 60) for (let z = -1200; z <= 1200; z += 60) for (const sg of [1, -1]) {
+    if (!P.open && at(x, z) < 45 && under(x, z, 330, 60) && under(x + sg * 700, z, 60, 60) && under(x + sg * 400, z, 100, 60)) P.open = { x, z, sg };
+    if (at(x, z) > 150 && at(x + sg * 90, z) < 60 && under(x + sg * 330, z, 160, 60) && under(x + sg * 620, z, 100, 70)) {
+      let n = 0;
+      for (let k = -300; k <= 300; k += 50) n += at(x - sg * 30, z + k) > 150 ? 1 : 0;
+      if (n > high) { high = n; P.mesa = { x: x + sg * 10, z, sg }; }
+    }
+  }
+  if (!P.open || !P.mesa) return 'FAIL: no room for the storms: ' + JSON.stringify(P);
+  window.__P = P;
+  return JSON.stringify(P);
+})()`;
+/** The storms put at offsets [x to the camera's side, z] from place `at` of STORM_PLACES, or out of the way (null): walls first, then tornadoes. */
+const PUT_STORMS = (at, walls, tornadoes = []) => `(() => {
+  const P = window.__P.${at}, h = starwake.sim.hazards, t = starwake.sim.terrain;
+  const put = (s, o, k) => { s.x = o ? P.x + P.sg * o[0] : 9000 + k * 900; s.z = o ? P.z + o[1] : 9000; };
+  h.storms.forEach((s, k) => put(s, ${JSON.stringify(walls)}[k], k));
+  h.spouts.forEach((p, k) => { put(p, ${JSON.stringify(tornadoes)}[k], k + 4); p.y = t.surfaceAt(p.x, p.z); });
+  return 'storms at the ${at} place';
+})()`;
+/** Look from offset [x to the camera's side, height over the mean ground, z] of place `at` toward another. */
+const LOOK_AT_STORM = (at, eye, to) => LOOK(...[eye, to].map(([x, y, z]) => `{ x: window.__P.${at}.x + window.__P.${at}.sg * ${x}, y: starwake.sim.terrain.mean + ${y}, z: window.__P.${at}.z + ${z} }`));
+const QUALITY = (q) => ({ call: `(() => { starwake.gfx.setQuality('${q}'); starwake.view.redraw(); return '${q}'; })()` });
+
 export const SCENARIOS = {
   title: {
     describe: 'the title screen',
@@ -479,6 +515,27 @@ export const SCENARIOS = {
         ...[0, 1, 2].flatMap((i) => [{ call: LOOK_AT_SITE(`sites[${i}]`) }, { shot: `${biome}-${i}` }]),
       ]),
     ],
+  },
+  storms: {
+    describe: "a desert's walls of dust and tornadoes: on open sand, across a mesa, at the edge, inside, two at once, from afar; High and then Low",
+    steps: ({ side, sector }) => {
+      const views = [
+        ['open', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [640, 95, -200], [0, 145, 0])],
+        ['mesa', PUT_STORMS('mesa', [[0, 0]]), LOOK_AT_STORM('mesa', [640, 95, -200], [0, 145, 0])],
+        ['near', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [260, 65, 20], [0, 80, 0])],
+        ['edge', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [165, 65, 20], [0, 80, 0])],
+        ['along', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [210, 60, -420], [120, 90, 300])],
+        ['inside', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [60, 40, 0], [400, 20, 60])],
+        ['over', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [420, 480, -300], [0, 200, 0])],
+        ['tornado', PUT_STORMS('open', [], [[0, 0]]), LOOK_AT_STORM('open', [560, 85, -160], [0, 215, 0])],
+        ['tornado-near', PUT_STORMS('open', [], [[0, 0]]), LOOK_AT_STORM('open', [170, 40, -40], [0, 90, 0])],
+        ['two', PUT_STORMS('open', [[-320, -160], [-80, 620]], [[60, 230]]), LOOK_AT_STORM('open', [700, 120, 60], [0, 150, 150])],
+        ['afar', PUT_STORMS('open', [[-700, -260]], [[-450, 260]]), LOOK_AT_STORM('open', [700, 120, 0], [0, 190, 0])],
+      ];
+      const only = process.env.VIEWS?.split(',');
+      const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
+      return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
+    },
   },
   convoy: {
     describe: "a convoy (moving targets): trucks, a city's train and an alien brood, each driving its road (from behind, from over it), its shelter; a bridge (sector 9 up)",
