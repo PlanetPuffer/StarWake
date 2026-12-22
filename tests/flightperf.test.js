@@ -13,7 +13,10 @@ import { DT } from './simkit.js';
 
 const FLIGHT_SHARE = 0.8; // the squadron duel design's limit
 
-/** A sector 12 squadron attack, its first waves in, then five veteran rivals ahead of you; none of them or you can fall. */
+/**
+ * A sector 12 squadron attack, its first waves in, then five veteran rivals ahead of you (`sim.flightShips`); none of
+ * them or you can fall.
+ */
 function flightOfFive() {
   const sim = squadronSim({ number: 12, wing: 4, level: 5, seed: 7 });
   sim.invincible = true;
@@ -28,13 +31,12 @@ function flightOfFive() {
   const ships = sim.spawnFlight(flightOf('compact', 5, 7, 'veteran'), f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), 600));
   for (const e of ships) e.dmg.hull = e.dmg.hullMax = 1e9;
   run(2);
-  return { sim, ships };
+  return Object.assign(sim, { flightShips: ships });
 }
 
 test(`a flight of five over a squadron wave with four wingmen steps within ${FLIGHT_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight`, (t) => {
-  const { sim, ships } = flightOfFive();
-  const [base, flight] = benchInTurn([bossFight(BUSIEST_BOSS), sim]);
+  const { ms: [base, flight], sims: [, sim] } = benchInTurn([() => bossFight(BUSIEST_BOSS), flightOfFive]);
   t.diagnostic(`${flight.toFixed(3)} ms a step against ${base.toFixed(3)}`);
-  assert.ok(ships.every((e) => e.alive), 'the flight flew through the timing');
+  assert.ok(sim.flightShips.every((e) => e.alive), 'the flight flew through the timing');
   assert.ok(flight <= base * FLIGHT_SHARE, `${flight.toFixed(3)} ms a step against ${base.toFixed(3)}`);
 });

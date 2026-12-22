@@ -50,7 +50,8 @@ const leads = (g) => Boolean(g.elite || g.lead || g.ace);
 /** The enemies within `reach` of you that are free to turn on you: no part of a ship. */
 const foesWithin = (sim, reach) => sim.enemies.filter((e) => e.alive && !e.friendly && !e.mount && e.side !== sim.player.side && near(sim.player, e, reach));
 const headsFor = (e, s) => forwardOf(e.flight.quaternion, _nose).dot(_to.copy(s.flight.position).sub(e.flight.position).normalize()) >= AT_YOU;
-const ships = (groups) => groups.reduce((n, g) => n + g.count, 0);
+/** The ships a wave's `groups` bring, a rival flight that comes with one among them (see seating.js). */
+const ships = (groups) => groups.reduce((n, g) => n + g.count + (g.flight?.length ?? 0), 0);
 /** Your mates shot down in this sector (this leg of it). */
 const down = (sim, air) => air.squadron.filter((id) => sim.pilotLog[id]?.downed).length;
 /** The navy you fight holds this space (`rival`), or yours does (`yours`), or it is fought over (`border`), and not the Bloom's. */
@@ -132,7 +133,7 @@ export const FACTS = Object.freeze({
   sniperIn: firstIn((g) => g.role === 'sniper'),
   minelayerIn: firstIn((g) => g.role === 'minelayer'),
   gunboats: inWave((g) => g.role === 'gunboat'),
-  mostlyDarts: ({ groups }) => ships(groups.filter((g) => g.role === 'dart')) > ships(groups) / 2,
+  mostlyDarts: ({ groups }) => groups.reduce((n, g) => n + (g.role === 'dart' ? g.count : 0), 0) > ships(groups) / 2, // a flight's ships are no darts
   rogues: ({ groups }) => groups.some((g) => g.side === 'rogue' && !g.ace) && groups.some((g) => g.side !== 'rogue'),
   // How many are still here (more waves may come)
   noneLeft: ({ sim }) => foesLeft(sim) === 0,
