@@ -181,3 +181,43 @@ Each adds a changelog fragment, checklist lines and a Built section here. Each i
 
 The hard edges in the trial's outline (`storm-entering.jpg`, `storm-mesa.jpg`) are a flaw to fix in the build: the shell is
 never seen as polygons against the sky. §7's builds stay two; the tornado belongs to the second.
+
+## Built: the wall of dust and the tornado (PR #NNN, branch `dust-storms`)
+
+Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the new `render/storm.js`.
+
+- **One shape.** `stormGap` measures how far a point is from a wall's edge (the lobed oval, narrowed by its dome, under the
+  level top); `inStorm` is its sign. The shader walks the same formula (`WALL_GAP`), and the tornado's `FUNNEL_GAP` the
+  same `funnelRadius` and `funnelLean` as `inSpout`. `tests/storm.test.js` runs both shaders' formulas as JavaScript
+  against the sim's.
+- **A walked volume, not a shell** *(Ruling)*. §5 proposed two displaced shells. A shell's corners are what the owner's
+  note asked to be rid of, so each storm is one plain hull whose shader walks the view ray through the dust. The outline is
+  soft from any distance, rock stands out of the dust at the right depth, and it is one draw a storm where §6 allowed two.
+  The wisps are in the same draw, on High only.
+- **The tornado is a waterspout** *(Ruling)*: it lives in `hazards.spouts` with a `funnel` of its own (`TORNADO`; the
+  sea's is `SPOUT`), so the touch, hurt, throw and wait are one code for both. 470 high, leaning up to 40, swaying; the
+  rule leans and sways with the drawing.
+- **Where a tornado goes** *(Ruling)*: ground no more than 20 over the mean, at 12 points 60 round it, off the clearings,
+  and 110 or more from a wall's edge; where the next step would break that, it turns. A wall turns back from a tornado as
+  it does at the arena's edge. Over 60 surfaces and three minutes each, none came nearer than 110 and none was stuck.
+- **Drift** *(Ruling)*: a wall turns back by undoing the whole step, its heading kept. The first two storms start where
+  they did before; the lobes' phases and the tornadoes are drawn after.
+- **The fog closes by shares** *(Ruling)*: from 25 outside to 35 inside, each step of depth takes the same share of the
+  view, so it never opens on the way in. On Low, three lays fog on after its film curve, so the fog there is given the
+  dust's colour as the curve shows it (`filmed`); otherwise far mesas stood out dark against the dusty sky.
+- **Seen from afar** *(Ruling)*: distance hazes a storm by nine tenths at most, so it is still there across the arena.
+- **Cost**, on an M2 Pro at 1280×720 (the GPU time of a frame with the storm less one without; the machine was busy with
+  other builds, so these are the best of the rounds and a little high):
+
+  | | High | Low |
+  |---|---|---|
+  | A wall filling the screen | 0.64 to 0.77 ms | 0.52 |
+  | Its edge, the camera in it | 0.68 to 0.78 | 0.45 |
+  | Beside a tornado | 0.42 to 0.47 | 0.44 |
+  | Deep inside (fog and puffs) | 0.10 | 0.07 |
+
+  High is inside its 1.0; Low is at its 0.5, a filled screen a hair over. At load, about 50 ms for the noise (once, then
+  kept) and 20 for a desert's height map: the first desert is about 10 over the 60 budgeted, every later one 20.
+- **No HUD text.** The waterspout has none (nothing in `ui/` reads its event), so the tornado is named in
+  `docs/how-to-play.md` only.
+- **Shots.** `npm run shot -- storms --gpu`: twelve views, on High and then Low.

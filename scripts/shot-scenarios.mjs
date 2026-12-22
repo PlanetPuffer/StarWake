@@ -517,7 +517,7 @@ export const SCENARIOS = {
     ],
   },
   storms: {
-    describe: "a desert's walls of dust and tornadoes: on open sand, across a mesa, at the edge, inside, two at once, from afar; High and then Low",
+    describe: "a desert's walls of dust and tornadoes: on open sand, across a mesa, at the edge, inside, two at once, from afar; High and then Low (VIEWS=open,near for some of them; add --gpu)",
     steps: ({ side, sector }) => {
       const views = [
         ['open', PUT_STORMS('open', [[0, 0]]), LOOK_AT_STORM('open', [640, 95, -200], [0, 145, 0])],
