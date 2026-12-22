@@ -85,7 +85,7 @@ void main() {
 /**
  * The sky of `nebula` (a sector plan's), `seed` picking its clouds: `object` goes in the scene, taking its fog from it (a
  * nebula's FogExp2) as every fogged material does. `bake(renderer)` draws the nebula, before the first frame and again if
- * the GPU loses it; `dispose()` frees it.
+ * the GPU loses it; `dispose()` frees what it drew (the scene's owner frees the rest).
  */
 export function createBackdrop(nebula, seed) {
   const offset = new THREE.Vector3((seed % 97) * 1.37, (seed % 89) * 2.11, (seed % 83) * 0.71);
@@ -108,10 +108,6 @@ export function createBackdrop(nebula, seed) {
   return {
     object,
     bake: map.bake,
-    dispose() {
-      map.dispose();
-      geometry.dispose();
-      object.material.dispose();
-    },
+    dispose: map.dispose,
   };
 }

@@ -11,7 +11,8 @@
 //                       image of the difference, ten times as bright; the PNGs are of the first quality given
 //
 // The budget: at most 12 ms on High in every scene on an M2 Pro with nothing else running, never past 16.6. The `best` of
-// the rounds is the reading to trust; the `median` shows how busy the machine was. The pages are served to the browser
+// the rounds is the reading to trust; the `median` shows how busy the machine was. It is wall time with the GPU waited for, so a frame the GPU makes in a
+// millisecond or two (Low's) may read as what the CPU took to ask for it. The pages are served to the browser
 // from this process, so no port is used and no save is touched.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -202,7 +203,8 @@ const compare = (tab, a, b) => tab.evaluate(async ([a, b]) => {
 const o = options(process.argv.slice(2));
 if (!o.html) {
   const dist = join(root, 'dist', 'starwake.html');
-  if (isStale(dist, [join(root, 'src'), join(root, 'build.mjs')])) spawnSync(process.execPath, [join(root, 'build.mjs')], { cwd: root, stdio: 'inherit' });
+  if (isStale(dist, [join(root, 'src'), join(root, 'build.mjs'), join(root, 'package.json')])
+    && spawnSync(process.execPath, [join(root, 'build.mjs')], { cwd: root, stdio: 'inherit' }).status !== 0) throw new Error('the build failed: nothing measured');
   o.html = [['now', dist]];
 }
 const save = (name, url) => writeFileSync(join(o.shots, name), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBackdrop } from '../src/render/backdrop.js';
+import { createBakes } from '../src/render/cubebake.js';
 import { createView } from '../src/render/view.js';
 import { seedFor } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
@@ -91,4 +92,17 @@ test('a sector with no planet loads without a word on the console', (t) => {
   assert.equal(sim.plan.planets.length, 0);
   createView(sim, { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} }).dispose();
   assert.equal(errors.mock.callCount(), 0);
+});
+
+test('a bake is drawn at once, again each time a lost context is back, and no more once forgotten', () => {
+  const canvas = new EventTarget(), renderer = {}, drawn = [];
+  const bakes = createBakes(canvas, renderer);
+  const forget = bakes.add((r) => drawn.push(['sky', r === renderer]));
+  bakes.add((r) => drawn.push(['planet', r === renderer]));
+  assert.deepEqual(drawn, [['sky', true], ['planet', true]]);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.deepEqual(drawn.slice(2), [['sky', true], ['planet', true]], 'a lost context leaves one black');
+  forget();
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.deepEqual(drawn.slice(4), [['planet', true]]);
 });

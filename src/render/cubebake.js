@@ -7,7 +7,7 @@ const FACE = 1024; // a face, in pixels: about 0.0015 of a radian each, so what 
 /**
  * The cube map of `material` (a ShaderMaterial's options) on the inside of `geometry` (a sphere round the origin, whose
  * `position` gives the direction). `texture` is what a shader reads, by direction; `bake(renderer)` draws it, before the
- * first frame and again if the GPU loses it (see renderer.js bake); `dispose()` frees it, the geometry being the caller's.
+ * first frame and again if the GPU loses it (see createBakes); `dispose()` frees it, the geometry being the caller's.
  */
 export function createCubeBake(geometry, material) {
   // Half floats, as the frame it is drawn into: in bytes, dark shades and the edges cut from a noise would step.
@@ -22,5 +22,22 @@ export function createCubeBake(geometry, material) {
       drawn.dispose();
     },
     dispose() { map.dispose(); },
+  };
+}
+
+/**
+ * What is drawn once by `renderer` and kept in a texture. A lost context takes its pixels with it, and only three's own
+ * textures come back by themselves, so `add(draw)` runs `draw(renderer)` now and again each time `canvas` has its context
+ * back; it returns what forgets it. Made after the renderer: listeners run in turn, and three's own has to come first.
+ */
+export function createBakes(canvas, renderer) {
+  const bakes = new Set();
+  canvas.addEventListener('webglcontextrestored', () => { for (const draw of bakes) draw(renderer); });
+  return {
+    add(draw) {
+      bakes.add(draw);
+      draw(renderer);
+      return () => bakes.delete(draw);
+    },
   };
 }

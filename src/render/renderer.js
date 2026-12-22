@@ -1,6 +1,7 @@
 // WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to 2x); 'low' drops bloom
 // and renders at 1x, straight to the canvas.
 import * as THREE from 'three';
+import { createBakes } from './cubebake.js';
 import { createHighFrame } from './highframe.js';
 import { createGpuTimer } from './gputimer.js';
 
@@ -24,10 +25,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
 
   const high = createHighFrame();
 
-  // What is drawn once and kept (see `bake`): a lost context takes its pixels with it, and only three's own textures come
-  // back by themselves. three listens on the canvas first, so by this listener the renderer is ready again.
-  const bakes = new Set();
-  canvas.addEventListener('webglcontextrestored', () => { for (const draw of bakes) draw(renderer); });
+  const bakes = createBakes(canvas, renderer); // after the renderer, whose own listener readies it for them
 
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
@@ -59,12 +57,8 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       renderer.compile(scene, camera);
       renderer.setRenderTarget(target);
     },
-    /** Run `draw(renderer)` now, to draw something kept in a texture, and again after a lost context; returns what forgets it. */
-    bake(draw) {
-      bakes.add(draw);
-      draw(renderer);
-      return () => bakes.delete(draw);
-    },
+    /** Draw something kept in a texture, now and whenever it is lost (see createBakes). */
+    bake: bakes.add,
     setQuality(q) {
       gfx.quality = q;
       gfx.resize();
