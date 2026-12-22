@@ -379,8 +379,8 @@ extra lines (PR 7) are the next radio build.
 each to its facts, its length and no "he" or "she".
 
 **Measured**: 200 careers of ten runs (`radiorepeat.mjs`): 0 repeats in a run, 58 of the squad's lines heard again over ten
-(at most 60). Eight sets of ten flown runs (`radiorun.mjs`): rivals said 153 lines, none twice in a run, 29 heard again
-over its ten; the squad said 766 lines against 773 without rivals.
+(at most 60). Eight sets of ten flown runs (`radiorun.mjs`), with the wing in: rivals said 139 lines, none twice in a run,
+26 heard again over its ten. On the base before the wing the squad said 766 lines with rivals on the air and 773 without.
 
-**How often a rival is heard: in about 3 runs of 10** (25 of 80; from none in ten to six), the bounty ace or a Reaver in a
-similar number. Who flies against you is not changed here: that is rival flights' job.
+**How often a rival is heard: in about 3 or 4 runs of 10** (28 of 80; from none in ten to seven), the bounty ace or a
+Reaver in about 3 of 10. Who flies against you is not changed here: that is rival flights' job.
