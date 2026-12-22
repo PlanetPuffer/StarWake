@@ -561,8 +561,10 @@ treatment, §1, given to the radar). What was built, and every ruling:
   (open ground) to 1.75× (city) as fast for a pilot who misses some, the radar about 1.7× to 2.1×; no faster for one
   who never misses.
 - **The bands.** `tests/curvekit.js` has no surface model and ROLE_STATS is unchanged, so no curve band can move:
-  every `tests/curve*.js` file (the squad bands in `tests/squadbands.js` with them) passes before and after, 919 tests,
-  their printed figures the same. `node tests/tools/siteclear.mjs`, main against the branch: SITECLEAR_LINE
+  every `tests/curve*.js` file (the squad bands in `tests/squadbands.js` with them) passes before and after, 919
+  tests, their printed figures the same. `node tests/tools/siteclear.mjs`, main against the branch: every biome's
+  targets, tour, guards and blocked the same (none blocked), the trigger seconds the same but lava 5 15.2 → 15.3 and
+  city 5 18.7 → 18.8 (its clear 67 → 68 s); the convoys the same.
 - **Shots.** `npm run shot -- radar` (new scenario; `--sector 12 --seed 1` finds a radar on both): the first standing
   radar on an open surface and in a city, close from 130 out and 80 up (HUD hidden), then from about 260 behind it at
   flying height with the HUD.
