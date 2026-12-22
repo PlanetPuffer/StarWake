@@ -29,7 +29,7 @@ import { MAX_RELAYS } from '../gen/sites.js';
 import { MAX_DISTRICTS } from '../gen/districts.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { fullName } from '../sim/pilots.js';
-import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
+import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { boresight, projectToScreen } from './aim.js';
@@ -47,6 +47,7 @@ import { createRadar } from './radar.js';
 import { setAttr, setHidden, setText } from './write.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
+import { TRAIL_TIME, raidMarks, sectionOf, sectionWord } from '../sim/capitalraid.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
@@ -790,12 +791,13 @@ export function runLabel(sim) {
 /**
  * The line beneath it: where the sector stands. A wave keeps its number through the breather after it (a boss-less
  * sector's last says it is the final wave), and on a planet
- * sector's space leg says the descent follows; on a surface it is the height over the ground (or water) below. On a
+ * sector's space leg says the descent follows; in a capital raid it is the goal line (see raidGoal); on a surface it is
+ * the height over the ground (or water) below. On a
  * planet sector's surface leg it says to climb once the targets are down, and warns near the ceiling while they stand
  * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
-export function phaseLabel(sim, status) {
+export function phaseLabel(sim, status, raid) {
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
@@ -804,7 +806,7 @@ export function phaseLabel(sim, status) {
       return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
-    case 'raid': return 'BREAK ITS THREE SECTIONS';
+    case 'raid': return raidGoal(raid === undefined ? sim.raidStatus?.() : raid);
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
       return ((status === undefined ? sim.battleStatus?.() : status)?.theirs.core ?? null) === null ? 'BREAK ITS DEFENCES' : 'FINISH ITS CORE';
@@ -842,23 +844,140 @@ export function phaseLabel(sim, status) {
   }
 }
 
-/** What each step of a section asks, as the raid says it. */
+/** What each step of a section asks, as the goal line says it, of `total` things. */
 const STEP_ASKS = Object.freeze({
-  shield: 'BREAK THE SHIELD', batteries: 'SILENCE THE BATTERIES', coolant: 'CUT THE COOLANT', control: 'KNOCK OUT FIRE CONTROL', bay: 'WRECK ITS BAY',
+  shield: () => 'BREAK THE SHIELD', batteries: () => 'SILENCE THE BATTERIES', coolant: () => 'CUT THE COOLANT',
+  control: () => 'KNOCK OUT ITS FIRE CONTROL', bay: (total) => (total > 1 ? 'WRECK ITS BAYS' : 'WRECK ITS BAY'),
 });
+/** A step's name under the goal line (a Bastion's bays are its hangars). */
+const STEP_NAMES = Object.freeze({ shield: 'SHIELD', batteries: 'BATTERIES', coolant: 'COOLANT', control: 'FIRE CONTROL', bay: 'BAY' });
+const stepName = (id, total, design) => (id === 'bay' ? `${design === 'bastion' ? 'HANGAR' : 'BAY'}${total > 1 ? 'S' : ''}` : STEP_NAMES[id]);
 
 /**
- * A capital raid's line (see the sim's raidStatus), or null with none: the section, the one thing to break there next and
- * how much of it is done, where it is, and its fighters out; once crippled, only that.
+ * A capital raid's goal line from `raid` (the sim's raidStatus), '' with none: the section, the one job there and, of
+ * more than one thing, how many are done; once crippled, only that.
  */
-export function raidLine(sim) {
-  const s = sim.raidStatus?.();
-  if (!s) return null;
-  if (s.crippled || !s.job) return `${CAPITAL_NAMES[s.design]} CRIPPLED`;
-  const { name, id, down, total, where } = s.job;
-  const out = s.out > 0 ? ` · ${s.out} ${s.out === 1 ? 'FIGHTER' : 'FIGHTERS'} OUT` : '';
-  return `${name} · ${STEP_ASKS[id]} · ${down} OF ${total} · ${where}${out}`;
+export function raidGoal(raid) {
+  if (!raid) return '';
+  if (raid.crippled || !raid.job) return `${CAPITAL_NAMES[raid.design]} CRIPPLED`;
+  const { name, id, down, total } = raid.job;
+  return `${name} · ${STEP_ASKS[id](total)}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
 }
+
+/** The engaged section's steps under the goal line, each `{ text, state }`: 'done' (ticked), 'now' or 'next'. */
+export function raidSteps(raid) {
+  if (!raid?.job) return [];
+  return raid.steps.map(({ id, down, total }) => {
+    const state = down === total ? 'done' : id === raid.job.id ? 'now' : 'next';
+    return { text: `${state === 'done' ? '✓ ' : ''}${stepName(id, total, raid.design)}`, state };
+  });
+}
+
+/** What a marked part is called (see capitalraid.js raidMarks). */
+const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL' });
+const markName = (part, design) => MARK_NAMES[part.role] ?? (design === 'bastion' ? 'HANGAR' : 'BAY');
+
+/** Where on its ship a part stands, for one you cannot see: by the way it faces in the ship's frame (its bow is -z). */
+export function markSide(part) {
+  const { x, y, z } = part.mount.normal;
+  if (Math.abs(z) > Math.max(Math.abs(x), Math.abs(y))) return z < 0 ? 'AT THE BOW' : 'AT THE STERN';
+  if (Math.abs(y) > Math.abs(x)) return y > 0 ? 'ON TOP' : 'UNDERNEATH';
+  return 'FAR SIDE';
+}
+
+/**
+ * A mark's label: its name and distance; with no section engaged (each section has one mark then), its section's word
+ * before it; and `hidden` behind its own ship's hull, where it is after it (see markSide).
+ */
+export function markLabel(part, distance, engaged, hidden = false) {
+  const cap = part.mount.host;
+  const section = engaged ? '' : `${sectionWord(cap.plan.sections[sectionOf(part)].name)} · `;
+  return `${section}${markName(part, cap.design)} ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`;
+}
+
+/** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */
+const RAID_LINE = 16, RAID_STEP = 18, RAID_TRIES = 24;
+/** A card of the enemy's roster, in height with the gap under it. */
+const FOE_CARD_HIGH = 58;
+/** A raid's arrows stand this far apart along the edge. */
+const ARROW_APART = 24;
+/** A raid's arrow stands this far in from the window's edge. */
+const EDGE_INSET = 40;
+
+/**
+ * Where the HUD's own words and gauges stand in a `width` × `height` window, which the marks' labels and arrows stay
+ * clear of: the goal line and its steps, the radar and gauges, the kit, and, while one is up (`card`), the centre card.
+ */
+export function markKeepOuts(width, height, card, foes = 0) {
+  const out = [
+    { x: 0, y: 0, w: Math.min(width, 700), h: 100 },
+    { x: width - 200, y: 0, w: 200, h: 90 }, // the score and combo
+    { x: width / 2 - 60, y: height / 2 - 40, w: 120, h: 90 }, // the reticle and your heading
+    { x: 0, y: height - 290, w: 420, h: 290 },
+    { x: width - 290, y: height - 130, w: 290, h: 130 },
+  ];
+  if (foes) out.push({ x: width - 270, y: 150, w: 270, h: foes * FOE_CARD_HIGH }); // the enemy's roster
+  if (card) out.push({ card: true, x: width / 2 - 280, y: height * 0.15 - 4, w: 560, h: 110 });
+  return out;
+}
+
+const meets = (ax, ay, aw, ah, b) => ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y;
+
+/**
+ * Lay the first `n` of `marks` out in a `width` × `height` window, clear of `keep` and of one another. Each is `{ x, y,
+ * seen (its part is in view), half (its bracket's half size), text }`; a seen one's label goes under its bracket, else
+ * over it, else further off; one out of view gets an arrow at the edge (`ax`, `ay`, turned `turn` degrees) with its
+ * label inward of it. Writes `lx`, `ly` (the label's middle and baseline) and returns `marks`.
+ */
+export function layoutMarks(marks, n, width, height, keep) {
+  const cx = width / 2, cy = height / 2;
+  for (let i = 0; i < n; i++) {
+    const m = marks[i], w = m.text.length * LABEL_CHAR + 8;
+    let x = m.x, y = m.y + m.half + 14, other = m.y - m.half - 8, step = RAID_STEP;
+    if (!m.seen) {
+      const angle = Math.atan2(m.y - cy, m.x - cx), cos = Math.cos(angle), sin = Math.sin(angle);
+      const k = Math.min((cx - EDGE_INSET) / Math.abs(cos || 1e-6), (cy - EDGE_INSET) / Math.abs(sin || 1e-6));
+      m.ax = cx + cos * k;
+      m.ay = cy + sin * k;
+      for (const r of keep) if (meets(m.ax - 10, m.ay - 10, 20, 20, r)) m.ay = r.y + r.h / 2 < cy ? r.y + r.h + 12 : r.y - 12;
+      const upright = Math.abs(m.ax - cx) > cx - EDGE_INSET - 1; // on a side edge: it steps up or down it, else along the top or foot
+      const free = (ax, ay) => keep.every((r) => !meets(ax - 10, ay - 10, 20, 20, r))
+        && marks.every((o, j) => j >= i || o.seen || Math.hypot(ax - o.ax, ay - o.ay) >= ARROW_APART);
+      for (let k = 1; !free(m.ax, m.ay) && k <= RAID_TRIES; k++) {
+        const step = k * ARROW_APART;
+        const ax = m.ax, ay = m.ay;
+        for (const way of [1, -1]) {
+          const tx = upright ? ax : ax + way * step, ty = upright ? ay + way * step : ay;
+          if (tx >= 10 && tx <= width - 10 && ty >= 10 && ty <= height - 10 && free(tx, ty)) [m.ax, m.ay] = [tx, ty];
+        }
+      }
+      m.turn = (angle * 180) / Math.PI + 90;
+      x = m.ax - cos * (20 + (w / 2) * Math.abs(cos));
+      y = m.ay - sin * 24 + 4;
+      other = y;
+      step = m.ay < cy ? RAID_STEP : -RAID_STEP; // away from its edge
+    }
+    x = Math.max(w / 2 + 4, Math.min(width - w / 2 - 4, x));
+    const clear = (ly) => {
+      const lx = x - w / 2, top = ly - 12;
+      if (top < 0 || top + RAID_LINE > height) return false;
+      for (const r of keep) if (meets(lx, top, w, RAID_LINE, r)) return false;
+      for (let j = 0; j < i; j++) {
+        const o = marks[j], ow = o.text.length * LABEL_CHAR + 8;
+        if (meets(lx, top, w, RAID_LINE, { x: o.lx - ow / 2, y: o.ly - 12, w: ow, h: RAID_LINE })) return false;
+      }
+      return true;
+    };
+    let at = clear(y) ? y : clear(other) ? other : null;
+    for (let k = 1; at === null && k <= RAID_TRIES; k++) at = clear(y + k * step) ? y + k * step : clear(other - k * step) ? other - k * step : null;
+    m.lx = x;
+    m.ly = at ?? y;
+  }
+  return marks;
+}
+
+/** The most raid marks at once (four bay mouths is the most a step asks), and the most fighters bracketed. */
+export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
@@ -1071,6 +1190,72 @@ export function createHud(root) {
     svg('text', { y: 16 }, mark).textContent = 'DOCKING';
     return mark;
   });
+  // A capital raid's marks (see raidMarks): amber corners round each part to break next with its name and distance, and
+  // out of view an amber edge arrow with the same label; and red corners on a fighter just out of its bay.
+  const raidEls = Array.from({ length: RAID_MARKS }, () => ({
+    corners: svg('path', { class: 'raid-mark' }, overlay),
+    label: svg('text', { class: 'raid-label' }, overlay),
+    arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-12 9,9 0,4 -9,9' }, overlay),
+  }));
+  const launchEls = Array.from({ length: LAUNCH_MARKS }, () => svg('path', { class: 'launch-mark' }, overlay));
+  const clearTo = new THREE.Vector3();
+  const marked = [], laid = Array.from({ length: RAID_MARKS }, () => ({ x: 0, y: 0, seen: false, half: 0, hidden: false, text: '', lx: 0, ly: 0, ax: 0, ay: 0, turn: 0 }));
+  /** The four corners of a box `half` out from (`x`, `y`), each arm `arm` long. */
+  const corners = (x, y, half, arm) => {
+    const l = (x - half).toFixed(1), r = (x + half).toFixed(1), t = (y - half).toFixed(1), b = (y + half).toFixed(1), a = arm.toFixed(1);
+    return `M${l} ${t}h${a}M${l} ${t}v${a}M${r} ${t}h-${a}M${r} ${t}v${a}M${l} ${b}h${a}M${l} ${b}v-${a}M${r} ${b}h-${a}M${r} ${b}v-${a}`;
+  };
+
+  /** The raid's marks and the brackets on its fighters just launched, this frame. */
+  function drawRaid(sim, raid, view, camera, width, height) {
+    const p = sim.player;
+    const targets = raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0) ? raidMarks(raid.cap, p.flight.position, marked) : (marked.length = 0, marked);
+    const n = Math.min(targets.length, RAID_MARKS), engaged = n > 0 && raid.cap.engaged !== null && !raid.cap.fallen.has(raid.cap.engaged);
+    const focal = (camera.projectionMatrix.elements[5] * height) / 2; // pixels a unit spans at a unit's distance
+    const me = n > 0 ? view.poseOf(p).position : null;
+    for (let i = 0; i < n; i++) {
+      const part = targets[i], m = laid[i], at = view.poseOf(part).position, s = projectToScreen(at, camera, width, height);
+      m.seen = onScreen(s, width, height);
+      m.x = s.inFront ? s.x : width - s.x; // behind, mirrored back, for the way its arrow points
+      m.y = s.inFront ? s.y : height - s.y;
+      m.half = Math.max(16, Math.min(56, (1.4 * part.radius * focal) / Math.max(1, at.distanceTo(camera.position))));
+      clearTo.copy(part.mount.normal).applyQuaternion(raid.cap.flight.quaternion).multiplyScalar(part.radius).add(at); // just off the hull it sits on
+      m.hidden = shipHit(raid.cap, camera.position, clearTo, 0, 1) !== null;
+      m.text = markLabel(part, at.distanceTo(me), engaged, m.hidden);
+    }
+    const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null, foeState.ui.length) : null, card = keep && messages.centre !== null ? keep.find((r) => r.card) : null;
+    if (keep) layoutMarks(laid, n, width, height, keep);
+    raidEls.forEach(({ corners: box, label, arrow }, i) => {
+      const m = laid[i], on = i < n;
+      box.style.display = on && m.seen ? '' : 'none';
+      label.style.display = on ? '' : 'none';
+      arrow.style.display = on && !m.seen ? '' : 'none';
+      if (!on) return;
+      if (m.seen) {
+        setAttr(box, 'd', corners(m.x, m.y, m.half, m.half * 0.45));
+        box.classList.toggle('behind', m.hidden); // dashed: the hull is between
+        box.classList.toggle('under', card !== null && meets(m.x - m.half, m.y - m.half, 2 * m.half, 2 * m.half, card)); // faint under a card
+      }
+      else setAttr(arrow, 'transform', `translate(${m.ax},${m.ay}) rotate(${m.turn})`);
+      setText(label, m.text);
+      setAttr(label, 'x', m.lx);
+      setAttr(label, 'y', m.ly);
+    });
+    let k = 0;
+    if (raid && p.alive) {
+      for (const e of sim.enemies) {
+        if (k === LAUNCH_MARKS) break;
+        if (!e.alive || !(sim.time - e.scrambled < TRAIL_TIME)) continue;
+        const at = view.poseOf(e).position, s = projectToScreen(at, camera, width, height);
+        if (!onScreen(s, width, height)) continue;
+        const half = Math.max(8, Math.min(30, (1.6 * e.radius * focal) / Math.max(1, at.distanceTo(camera.position))));
+        setAttr(launchEls[k], 'd', corners(s.x, s.y, half, half * 0.5));
+        launchEls[k].style.display = '';
+        k++;
+      }
+    }
+    for (; k < LAUNCH_MARKS; k++) launchEls[k].style.display = 'none';
+  }
   // A bomber on its run at a capital's parts: a small downward triangle with BOMBER under it, in view only, azure for
   // your side's, red for the rival's.
   const bomberMarks = Array.from({ length: BOMBER_MARKS }, () => {
@@ -1202,10 +1387,11 @@ export function createHud(root) {
   const status = el('div', 'status', root);
   const sector = el('div', 'status-sector', status);
   const phase = el('div', 'status-phase', status);
+  const stepsEl = el('div', 'status-steps', status); // a capital raid's section's steps, under its goal (see raidSteps)
+  const stepEls = [0, 1, 2].map(() => el('span', 'status-step', stepsEl));
+  stepsEl.hidden = true;
   const twist = el('div', 'status-twist', status);
   const callsEl = el('div', 'status-calls', status);
-  const capitalsEl = el('div', 'status-capitals', status); // a capital raid's line (see raidLine)
-  capitalsEl.hidden = true;
   const bayEl = el('div', 'status-bay', status);
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
@@ -1529,12 +1715,18 @@ export function createHud(root) {
       boost(p.flight.boost, sim.playerParams.boostMax);
       setText(sector, runLabel(sim));
       const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
-      setText(phase, phaseLabel(sim, battle));
+      const raid = sim.phase === 'raid' ? sim.raidStatus() : null; // once a frame: it counts the fighters
+      setText(phase, phaseLabel(sim, battle, raid));
+      const steps = raidSteps(raid);
+      setHidden(stepsEl, steps.length === 0);
+      stepEls.forEach((ui, i) => {
+        setHidden(ui, !steps[i]);
+        if (!steps[i]) return;
+        setText(ui, steps[i].text);
+        setAttr(ui, 'data-state', steps[i].state);
+      });
       setText(twist, twistTag(sim));
       setText(callsEl, callsText(sim));
-      const readout = raidLine(sim);
-      setHidden(capitalsEl, readout === null);
-      if (readout !== null) setText(capitalsEl, readout);
       const bay = bayLine(sim);
       setText(bayEl, bay.text);
       bayEl.classList.toggle('fast', bay.fast);
@@ -1698,6 +1890,8 @@ export function createHud(root) {
         mark.style.display = seen ? '' : 'none';
         if (seen) setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
       });
+
+      drawRaid(sim, raid, view, camera, width, height);
 
       // Each bomber on its run: its mark in view.
       const bombers = p.alive ? bombersOnRun(sim) : [];
@@ -1894,7 +2088,7 @@ export function createHud(root) {
       // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
       // of them say anything), the roster or the window.
       const lines = (sector.textContent && 1) | (phase.textContent && 2) | (twist.textContent && 4) | (callsEl.textContent && 8)
-        | (!capitalsEl.hidden && 16) | (bayEl.textContent && 32) | (bars !== null && 64);
+        | (!stepsEl.hidden && 16) | (bayEl.textContent && 32) | (bars !== null && 64);
       const changed = drawn !== messages.version;
       if (changed) {
         drawn = messages.version;

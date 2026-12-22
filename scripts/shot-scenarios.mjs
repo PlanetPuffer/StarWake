@@ -237,6 +237,48 @@ const RAID_STEPS = [
   ]),
 ]);
 
+/**
+ * Advance `seconds` holding your ship `back` off `aim` (an expression of `sim` and `cap` for a world point) toward
+ * `from` (one for the direction, off `aim`), looking at it; the raid's fighters are left flying.
+ */
+const HELD = (aim, from, back, seconds) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals[0];
+  for (let t = 0; t < ${seconds}; t += 1 / 30) {
+    const at = ${aim}, eye = ${from}.normalize().multiplyScalar(${back}).add(at);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 30);
+  }
+  document.getElementById('screen')?.style.setProperty('display', 'none');
+  return sim.enemies.filter((e) => !e.mount).length + ' fighters out';
+})()`;
+
+/** The fore bay's middle, the way out of its mouth, and a point on the part `role` first marks. */
+const FORE_BAY = `cap.parts.find((p) => p.role === 'bay').flight.position.clone()`;
+const OUT_OF_BAY = `new V(...cap.plan.bays[cap.parts.find((p) => p.role === 'bay').mount.bay].open).applyQuaternion(cap.flight.quaternion).add(new V(0.3, 0.45, 0.25).applyQuaternion(cap.flight.quaternion))`;
+const NODE_AT = `cap.parts.find((p) => p.role === 'firenode' && p.alive).flight.position.clone()`;
+const OVER_NODE = `cap.parts.find((p) => p.role === 'firenode' && p.alive).mount.normal.clone().applyQuaternion(cap.flight.quaternion).add(new V(0.12, 0, -0.2).applyQuaternion(cap.flight.quaternion))`;
+
+/** A raid's first alarm: one light hit of yours on the first part it asks you to break. */
+const FIRST_HIT = `(() => {
+  const sim = starwake.sim, cap = sim.capitals[0];
+  const p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));
+  const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+  sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  return 'hit ' + p.role;
+})()`;
+
+/** The scramble: its bay flaring, its fighters leaving with their trails, and then the fire-control node close up. */
+const SCRAMBLE_SHOTS = [
+  { call: FIRST_HIT },
+  ...[['1-flare', 1], ['2-launch', 2.3], ['3-out', 2.2]].flatMap(([name, seconds]) => [{ call: HELD(FORE_BAY, OUT_OF_BAY, 230, seconds) }, { shot: name }]),
+  { call: BREAK_FORE(['emitter', 'terracegun']) },
+  ...[['4-node-close', 55], ['5-node-near', 130], ['6-node-far', 420]].flatMap(([name, back]) => [{ call: HELD(NODE_AT, OVER_NODE, back, 3) }, { shot: name }]),
+];
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -1228,6 +1270,10 @@ export const SCENARIOS = {
   'raid-steps': {
     describe: "a capital raid's fore section at each step (shield or batteries, fire control, bay, fallen), 150 and 450 off, the HUD on (--side compact: the Bastion, hegemony: the Meridian)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...RAID_STEPS],
+  },
+  'raid-scramble': {
+    describe: "a capital raid's first alarm seen from off its bay (flare, launch, fighters out), then its fire-control node 55, 130 and 420 off (--side compact: the Bastion, hegemony: the Meridian)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...SCRAMBLE_SHOTS],
   },
   'capital-rest': {
     describe: "your own capital (--side compact: the Meridian, hegemony: the Bastion) at rest, no enemy near: 600, 220 and 55 off its lit flank and 450 off its shaded one",

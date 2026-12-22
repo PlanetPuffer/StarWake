@@ -9,7 +9,7 @@ import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { DOOR_HOLD, DOOR_OPENING, doorShut } from '../src/sim/capitaldoors.js';
 import { GLIDE_TIME, LAND_SPEED, approachOf, inBay } from '../src/sim/landing.js';
 import { DT, controls, run } from './simkit.js';
-import { fightersOf, raidSector, watch } from './capitalkit.js';
+import { breakPart, fightersOf, opener, raidSector, watch } from './capitalkit.js';
 import { ALONG, AT, approach, flyIn, maxedShip, quiet, typed } from './landingkit.js';
 
 test('a Compact pilot\'s raid in Hegemony space meets a Bastion, every door shut as it jumps in and none open but a launching bay\'s', () => {
@@ -21,8 +21,10 @@ test('a Compact pilot\'s raid in Hegemony space meets a Bastion, every door shut
   assert.deepEqual(cap.colors, cap.plan.colors, 'in its own colours');
   assert.ok(cap.doors.every((d) => d.swing === 0 && d.hold === 0), 'every door shut as it jumps in');
   const scrambled = new Set();
-  watch(sim, CAPITAL_ARRIVAL + 2, (ev) => {
-    if (ev.type === 'scramble') scrambled.add(cap.parts.find((p) => p.id === ev.id).mount.bay);
+  watch(sim, CAPITAL_ARRIVAL);
+  breakPart(sim, opener(cap, 0), 1);
+  watch(sim, 8, (ev) => {
+    if (ev.type === 'bayFlare') scrambled.add(cap.parts.find((p) => p.id === ev.id).mount.bay);
   });
   cap.doors.forEach((d, i) => {
     if (d.hold > 0 || d.swing > 0) assert.ok(scrambled.has(i), `door ${i} open only for its bay's launch`);
@@ -33,11 +35,13 @@ test('a bay opens its door to launch, the first fighter out once it has swung op
   const sim = raidSector(3, 8, 'hegemony');
   watch(sim, CAPITAL_ARRIVAL + DT);
   const [cap] = sim.capitals, known = new Set(sim.enemies.map((e) => e.id));
+  breakPart(sim, opener(cap, 0), 1); // the first alarm
+  sim.drainEvents();
   let scramble = null, first = null, bay = -1, lastOut = null, shutAt = null;
   for (let i = 0; i < 40 / DT && shutAt === null; i++) {
     sim.step(DT, controls(sim));
     for (const ev of sim.drainEvents()) {
-      if (ev.type !== 'scramble' || scramble) continue;
+      if (ev.type !== 'bayFlare' || scramble) continue;
       scramble = sim.time;
       bay = cap.parts.find((p) => p.id === ev.id).mount.bay;
       assert.ok(cap.doors[bay].hold > 0, 'its door opens as it starts');

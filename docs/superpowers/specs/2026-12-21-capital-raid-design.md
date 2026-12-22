@@ -253,6 +253,34 @@ Rulings made while building:
 - A shot-up small gun pays its flat points, no share of the capital's pay.
 - A burst shell is a bolt that strikes a ship within the burst's reach; rocks and hulls still stop it at its own size.
 
+### PR 2: the goal line, marks and cards, and the scramble
+
+Rules in `src/sim/capitalraid.js` (`SCRAMBLE`, `scrambleOf`, `raidMarks`, the launch numbers), flown by `world.js`
+(`raiseAlarm`, `stepScramble`); the words and marks in `ui/hud.js` and `ui/messages.js`; the bay's flare and the trails
+in `render/scramble.js` (two draw calls), the siren in `audio.js`. `tests/capitalscramble.test.js`,
+`capitalraidmarks.test.js` and `capitalraidlayout.test.js` (in Chrome, three sizes). Shots: `npm run shot --
+raid-steps` and `raid-scramble`. The finisher's rows of §5 are PR 3's.
+
+Where it leaves the sections above:
+
+- **Intervals**: the Meridian's small guns fire every 1.8 s and the Bastion's every 2.3 s (§7 staged 1.9 and 2.4);
+  batteries 0.55 s. The model now takes one wave an alarm, as a group comes only when you open a new section (one wave
+  of the whole defence stepped 16 to 45% into a raid, against 8%), and leaves the follower out, as it comes after the
+  win. §7's 1.9 and 2.4 counted it, and without it the unaligned gunned floor read 0.892 against 0.90.
+- **The follower** (the twenty-fifth) jumps in behind you as the last section falls, where the finisher will open. In
+  this PR that is the win.
+- **A target behind its own hull** is bracketed in dashes and says where it is (`AT THE BOW`, `ON TOP`,
+  `UNDERNEATH`, `AT THE STERN`, `FAR SIDE`): the Bastion's fore node stands on its bow face, where from a flank a
+  bracket alone pointed at blank hull.
+- A raided capital's alarm rings on your or your wing's first damage to a section, an engine counting for none; with
+  no bay standing it rings nothing. So on a Bastion, felling the fore and aft works (every hangar) before touching the
+  canyon keeps the hunters and their Tether aboard, though the model counts them.
+- The bay is asked again before each launch, not once a group: one you have turned from is left for one you look at,
+  and a bay flares again whenever the group moves to it or has been held back by a full field longer than a flare.
+  Measured with `tests/tools/raid.mjs --fighters` (five seeds): 4 to 96% of the Meridian's launches in view and 0 to
+  77% of the Bastion's, by loadout; the scripted pilot never turns to a flare, so a player should see more.
+- The guard's minelayer runs across the mouth of the bay standing nearest it, 50 out, not ahead of you.
+
 ## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **Half as many small guns, each half again as big and firing faster?** Recommended: yes. It is what you asked of "so

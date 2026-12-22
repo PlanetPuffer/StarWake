@@ -12,7 +12,7 @@ import { SECTION_ROLL, SECTION_ROLL_RATE, crippled, dark, jobOf, open, paidParts
 import { BOSS_CLEAR_SHARE, capitalPay } from '../src/sim/bosspay.js';
 import { POINTS } from '../src/sim/world.js';
 import { reflectBolt } from '../src/sim/reflect.js';
-import { raidLine } from '../src/ui/hud.js';
+import { raidGoal, raidSteps } from '../src/ui/hud.js';
 import { DT, controls, run } from './simkit.js';
 import { breakPart, fell, partsOf, raidSector, typed, watch, withParts } from './capitalkit.js';
 
@@ -226,22 +226,24 @@ test('the job asked is the engaged section\'s, the one you last hurt, else the n
   assert.equal(raidJob(cap, from(-270)).name, 'FORE SECTION');
   assert.equal(raidJob(cap, from(270)).name, 'AFT SECTION');
   breakPart(sim, partsOf(cap, 'emitter').find((p) => p.mount.shields === 1), 5);
-  assert.deepEqual(raidJob(cap, from(-270)), { section: 1, name: 'MIDSHIP', id: 'shield', down: 0, total: 2, where: cap.plan.where.shield });
+  assert.deepEqual(raidJob(cap, from(-270)), { section: 1, name: 'MIDSHIP', id: 'shield', down: 0, total: 2 });
   fell(sim, cap, 1);
   assert.equal(raidJob(cap, from(100)).name, 'AFT SECTION');
 });
 
-test('the raid\'s line says the section, the one thing to break next, how much of it is done, and where it is', () => {
+test('the goal line says the section and the one job, how much of it is done, with its steps under it', () => {
   const sim = raidSector();
   watch(sim, 4);
-  const cap = sim.capitals[0];
-  const e = partsOf(cap, 'emitter').find((p) => p.mount.shields === 0);
-  breakPart(sim, e);
-  assert.match(raidLine(sim), /^FORE SECTION · BREAK THE SHIELD · 1 OF 2 · ON ITS RING, ONE EACH SIDE( · \d+ FIGHTERS? OUT)?$/);
+  const cap = sim.capitals[0], said = () => raidGoal(sim.raidStatus());
+  const steps = () => raidSteps(sim.raidStatus()).map((s) => `${s.text}:${s.state}`);
+  breakPart(sim, partsOf(cap, 'emitter').find((p) => p.mount.shields === 0));
+  assert.equal(said(), 'FORE SECTION · BREAK THE SHIELD · 1 OF 2');
+  assert.deepEqual(steps(), ['SHIELD:now', 'FIRE CONTROL:next', 'BAY:next']);
   breakPart(sim, partsOf(cap, 'emitter').find((p) => p.alive && p.mount.shields === 0));
-  assert.match(raidLine(sim), /^FORE SECTION · KNOCK OUT FIRE CONTROL · 0 OF 1 · ON TOP OF THE SPINE, AT ITS RING/);
+  assert.equal(said(), 'FORE SECTION · KNOCK OUT ITS FIRE CONTROL');
   breakPart(sim, inSection(cap, 'firenode', 0)[0]);
-  assert.match(raidLine(sim), /^FORE SECTION · WRECK ITS BAY · 0 OF 1/);
+  assert.equal(said(), 'FORE SECTION · WRECK ITS BAY');
+  assert.deepEqual(steps(), ['✓ SHIELD:done', '✓ FIRE CONTROL:done', 'BAY:now']);
 });
 
 test('bombers go for emitters, batteries and fire control first; a silenced gun counts as a defence down', () => {

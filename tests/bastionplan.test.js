@@ -26,7 +26,7 @@ test('the Bastion is the Hegemony\'s, 900 long, bulkier than the Meridian and ne
   assert.ok(wide >= 380 && wide <= 420, `${wide} across`);
   assert.ok(tall >= 250, `${tall} tall`);
   assert.ok(hull.solids.length <= 90, `${hull.solids.length} solids`);
-  for (const k of ['solids', 'bays', 'engines', 'mounts', 'partMounts', 'guns', 'core', 'colors', 'sections', 'where', 'fireEvery']) assert.ok(k in BASTION && k in MERIDIAN, `both plans have ${k}`);
+  for (const k of ['solids', 'bays', 'engines', 'mounts', 'partMounts', 'guns', 'core', 'colors', 'sections', 'fireEvery']) assert.ok(k in BASTION && k in MERIDIAN, `both plans have ${k}`);
 });
 
 test('it is a terraced fortress: each terrace narrower than the one under it, stepping up from the keel to the citadel', () => {

@@ -2,7 +2,7 @@
 // §1, §2 and "Built: PR 2", and 2026-12-21-capital-raid-design.md §2): the numbers, its three sections and their steps,
 // which parts are open, the crippled rule, the fighters it carries and how they come and go, and when
 // a route card holds a capital. The world pins the parts on, flies the fighters and directs the sector (see world.js);
-// the run draws the cards and plans the complement (see run.js). Pure: every draw is from the stream it is handed.
+// the run draws the cards (see run.js). Pure: every draw is from the stream it is handed.
 import { Vector3 } from 'three';
 import { doorShut } from './capitaldoors.js';
 import { hullPoint } from './boss.js';
@@ -56,14 +56,45 @@ export const CRIPPLED_ROLL = (0.6 * Math.PI) / 180;
 const _middle = new Vector3(), _at = new Vector3();
 
 /**
- * The fighters it carries: its complement is this share of what its sector's waves would be (see run.js
- * planComplement): less than half, as its turrets fight beside them and its repaired fighters come back (the bands
- * put it here, with the turrets' fire interval, see tests/curve.test.js).
+ * The scramble (the capital raid design, §3): a raided capital's defence comes by alarm, not by section, and is the same
+ * in every sector (its hull and damage grow). The patrol is out as it warps in; each alarm after it rings as you first
+ * damage a section not yet attacked (see world.js). Each group is `{ role, count, elite }`, `navy` standing for the
+ * side's own ship (see NAVY).
  */
-export const COMPLEMENT_SHARE = 0.47;
-/** The first of its groups, this much of it, warp in beside it as its escort; the rest launch from its bays. */
-export const ESCORT_SIZE = 3;
-/** Each bay launches its next group this often while the field has room for it… */
+const group = (role, count, elite = false) => Object.freeze({ role, count, elite });
+export const SCRAMBLE = Object.freeze([
+  Object.freeze([group('strafer', 3)]),                                                  // the patrol
+  Object.freeze([group('strafer', 2, true), group('strafer', 1), group('dart', 3)]),     // interceptors
+  Object.freeze([group('shielder', 1), group('strafer', 1, true), group('strafer', 1), group('minelayer', 1), group('dart', 3)]), // the guard
+  Object.freeze([group('sniper', 1), group('strafer', 2, true), group('strafer', 1), group('dart', 3), group('navy', 1)]), // hunters
+]);
+/** The side's own warship, in the last group. */
+export const NAVY = Object.freeze({ compact: 'aegis', hegemony: 'tether' });
+/**
+ * The one that follows you as the last section falls, where the finisher opens (the design, §4): the twenty-fifth
+ * fighter. It comes after the win, so the difficulty model does not count it (see tests/curvekit.js raidWaves).
+ */
+export const FOLLOWER = group('strafer', 1, true);
+/** Alarm `k`'s groups (0 the patrol) for a capital flown by `side`. */
+export const scrambleOf = (k, side) => SCRAMBLE[k].map((g) => (g.role === 'navy' ? { ...g, role: NAVY[side] } : g));
+
+/** An alarm's group leaves its bay one ship at a time, this long apart… */
+export const LAUNCH_GAP = 0.9;
+/** …its bay flaring this long before the first… */
+export const FLARE_TIME = 2;
+/** …a bay you are looking at, or, after waiting this long for one, the one facing you best. */
+export const BAY_WAIT = 5;
+/** A bay is in view within this angle (radians) of where you point, its mouth facing you with a clear line to it. */
+export const BAY_VIEW = (38 * Math.PI) / 180;
+/** A launched fighter keeps its trail and bracket this long. */
+export const TRAIL_TIME = 3;
+/** The follower jumps in this far behind you. */
+export const FOLLOW_BEHIND = 220;
+/** …and no hull within this of the way there from you. */
+export const FOLLOW_CLEAR = 10;
+/** The guard's minelayer runs across a bay this far out of its mouth. */
+export const HAUNT_OUT = 50;
+/** A battle's bays each launch their next group this often while the field has room for it… */
 export const LAUNCH_EVERY = 5;
 /** …each ship of a group this long after the one before, out of the same mouth (as a carrier boss's bays fling them). */
 export const LAUNCH_RIPPLE = 0.45;
@@ -76,7 +107,7 @@ export const APPROACH = 70;
 /** …once it is this near that point. */
 export const LINED_UP = 25;
 
-/** A raid's escort jumps in this far off the capital's flank toward you, and this far apart along it. */
+/** A raid's patrol jumps in this far off the capital's flank toward you, and this far apart along it. */
 export const ESCORT_OUT = 260;
 export const ESCORT_SPREAD = 40;
 /** A raid's capital warps in this far ahead of you as the sector opens, broadside, so you watch it come. */
@@ -158,10 +189,13 @@ export function counts(p) {
   return s !== null && jobOf(p.mount.host, s)?.role === p.role;
 }
 
+/** A section's name in a word: FORE, MIDSHIP, AFT, CANYON. */
+export const sectionWord = (name) => name.replace(/^THE /, '').split(' ')[0];
+
 /**
  * The job `cap` asks of a player at `from` (a world point), or null once it is crippled: in the section they are
  * engaged with (`cap.engaged`, the one whose part they last damaged) while it stands, else the nearest standing, the
- * step to do next: `{ section, name, id, down, total, where }` (`where`: where on the ship its parts are).
+ * step to do next: `{ section, name, id, down, total }`.
  */
 export function raidJob(cap, from) {
   let best = null, near = Infinity;
@@ -172,8 +206,7 @@ export function raidJob(cap, from) {
   });
   if (best === null) return null;
   const { id, down, total } = jobOf(cap, best);
-  const where = cap.plan.where[id]; // one for the ship, or one a section
-  return { section: best, name: cap.plan.sections[best].name, id, down, total, where: Array.isArray(where) ? where[best] : where };
+  return { section: best, name: cap.plan.sections[best].name, id, down, total };
 }
 
 /**
@@ -185,11 +218,27 @@ export function paidParts(cap) {
   return cap.parts.filter((p) => p.role !== TURRET && (p.mount.twin === null || (!twins.has(p.mount.twin) && twins.add(p.mount.twin))));
 }
 
-/** How many of `groups`, from the first, make its escort: up to ESCORT_SIZE ships, one group at least. */
-export function escortOf(groups) {
-  let n = 0, ships = 0;
-  while (n < groups.length && (n === 0 || ships + groups[n].count <= ESCORT_SIZE)) ships += groups[n++].count;
-  return n;
+/**
+ * The parts of `cap` to mark for a player (the design, §5), into `out`: with a section engaged and standing, all that
+ * its step in hand asks for; before that, or once it has fallen, the nearest such part of each standing section to
+ * `from`. Each is open to them (see open), else nothing of it is marked. Returns `out`.
+ */
+export function raidMarks(cap, from, out = []) {
+  out.length = 0;
+  const engaged = cap.engaged !== null && !cap.fallen.has(cap.engaged) ? cap.engaged : null;
+  for (let s = 0; s < cap.plan.sections.length; s++) {
+    if (cap.fallen.has(s) || (engaged !== null && s !== engaged)) continue;
+    const job = jobOf(cap, s);
+    let best = null, near = Infinity;
+    for (const p of cap.parts) {
+      if (!p.alive || p.role !== job.role || sectionOf(p) !== s || !open(p)) continue;
+      if (engaged !== null) { out.push(p); continue; }
+      const d = p.flight.position.distanceToSquared(from);
+      if (d < near) [best, near] = [p, d];
+    }
+    if (best) out.push(best);
+  }
+  return out;
 }
 
 /**
