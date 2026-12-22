@@ -18,4 +18,8 @@ Owner's decisions to carry (from chat, not yet in the spec):
 - <decision, or "none">
 
 Likely files: <paths>. Out of scope: <what not to touch>.
+
+Full suite: `npm run test:queue` (it waits its turn itself; never wait for a quiet machine).
+Report in at most 25 lines, in this order: PR, what works now, numbers against target, tests, what was not checked,
+questions for the owner. The rest goes in the PR body.
 ```
