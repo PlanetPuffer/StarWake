@@ -33,18 +33,22 @@ The side in the sun is no better today: 91% near black on the truck.
 - **A light floor on every face** *(Proposal)*: a term in the rim's shader (`rimPatch`) adds the part's own colour as
   light, a little more where it faces you or the sky, so shape still reads. It is set by **luminance**, the same for
   every paint (body 0.075, trim 0.12, dark parts 0.035, linear), because a flat share leaves navy and plum black.
-- **Painted, not metal** *(Ruling)*: metalness 0.08 and roughness 0.7 on ground vehicles; a thin warm rim.
+- **Painted, not metal** *(Ruling)*: metalness 0.08 and roughness 0.7, set on the ground target's own materials: the
+  `clean` finish is every raider's and stays. Vehicles also get a thin warm rim.
 - **Brighter paints, the same hues** *(Proposal; it moves the owner's "dark colours, not black or grey" of 2026-12-08
   to mid-tones)*: cobalt `#2a5ab8` and crimson `#a62436` for the Compact and Hegemony; rust `#b8501c`, bottle green
   `#23803f`, teal `#188494`, plum `#8e2e86` for the rest. Saturation stays over 0.5, lightness goes from 0.2–0.3 to
   0.32–0.44, trims are paler. *(Ruling)* **No rust on rocky or desert ground**: it was the one paint to sink into it.
 - **Trims and lamps that draw the shape** *(Proposal)*: a truck gets a pale cab roof, a pale edge round its load and
   along its chassis, side windows, head and tail lamps and two lit slits a side; a rail car, pale roof edges and lit end
-  windows. Lamps burn at half today's glow, so bloom does not wash the paint out.
-- **The brood** *(Proposal)*: brighter flesh (violet `#6e38a8`, green `#1f7a5c`, red `#a03248`), pale legs, a pale rim.
+  windows. All of a vehicle's glow parts burn at half today's strength (they share one material), so bloom does not wash
+  the paint out. **Its size must not move**: a plan is scaled by its furthest part (`finishPlan`), and the size drives the
+  hit area, so the trims stay out of that measure (`reach`).
+- **The brood** *(Proposal)*: a palette of its own, brighter flesh (violet `#6e38a8`, green `#1f7a5c`, red `#a03248`),
+  pale legs, a pale rim. Today it draws from every creature's palettes; those stay as they are.
 - **The riding gun** *(Ruling)* wears the same floor and its column's paint, as now.
-- **A beacon that clears the body** *(Proposal)*: 1.15 times the radius across and 0.62 over the top; colour and pulse as
-  now, for every beacon, the radar's amber one too.
+- **A beacon that clears the body** *(Proposal)*: 1.15 times the radius across and 0.62 over the top, so its lower edge stands
+  clear of the target. Colour and pulse as now; the radar's amber one moves too.
 - **The fixed targets and guards** *(Proposal)*: give them the floor, the paint finish and the beacon, and keep their
   colours. They fail the same way: in a spot check of one of each on five grounds, 55–82% of their shaded pixels were
   near black on all but one target. Lit vehicles beside black generators would look wrong.
@@ -53,7 +57,7 @@ The side in the sun is no better today: 91% near black on the truck.
 rock, snow, sand, lava and city, and the brood on alien ground:
 
 1. at most **15%** of its pixels near black (the trial: 0–12%);
-2. median L\* of at least **22** (the trial: 23–46);
+2. median L\* of at least **22** (the trial: 23–46 at 250; the rail car's 22 above is at 85);
 3. a colour difference (CIE ΔE) of at least **15** between its median and the ground's behind it (the trial: 16–45; rust
    fell to 11 on sand from another angle, hence the ruling above).
 
@@ -107,8 +111,9 @@ moment of entry at full boost, and how a lit convoy reads at speed. Those need t
   `inStorm`, so they follow with no change of their own. Low down you hide in as much ground as before, in a wider,
   shallower shape. **High up you hide less**: over about 400 you are in clear air, where today you are hidden to 610 or
   more. A storm between two ships still blocks neither's sight, as today.
-- **Drift** *(Ruling)*: its heading is set once. At the arena's edge it goes back the way it came; today it bounces off
-  one axis, which would spin an oval. The phase is drawn after the storms' other numbers, so they start where they do.
+- **Drift** *(Ruling)*: its heading is a field of its own, set once. At the arena's edge it goes back the way it came;
+  today it bounces off one axis, which would spin an oval. The lobes' phases are drawn after all three storms are, so
+  every storm starts where it does now.
 - **The body** *(Proposal)*: a closed shell, its foot at the lowest ground near each column, so the terrain itself cuts
   it: dust stands on the plain, meets the cliff and rolls over the top, and a rock spur sticks out of it. Billows push it
   in and out, lit by the surface's sun, darker in the creases and fading into the sand at the foot. A second, thinner
@@ -121,8 +126,9 @@ moment of entry at full boost, and how a lit convoy reads at speed. Those need t
 ## 6. Performance budget *(Ruling)*
 
 Measured on the trial (M2 Pro, 1280×720, a storm filling the screen, frames alternating with and without it): with noise
-computed per pixel the storm cost 6.6 ms; with **noise baked once into a small 3D texture, 0.45 ms**, and it looked softer.
-Today's costs about 0.03. So baked noise is part of the design, not a later saving.
+computed per pixel the storm cost 6.6 ms; with **noise baked once into a small 3D texture, 0.45 ms**, and it looked
+softer. Today's costs about 0.03. So baked noise is part of the design. The trial's 8-bit texture bands faintly up close
+(`storm-entering.jpg`); the build bakes it at 16 bits.
 
 | | High | Low |
 |---|---|---|
@@ -139,18 +145,22 @@ Today's costs about 0.03. So baked noise is part of the design, not a later savi
 
 ## 7. PR plan *(Ruling)*
 
-Two small builds. They share no source file, so they can run side by side.
+Two small builds. They share no source file, so they can run side by side (both may add to `scripts/shot-scenarios.mjs`).
 
-1. **Ground targets lit** (Sonnet; render and paint only). `render/ships.js`, `render/actors.js`, `gen/palettes.js`,
-   `gen/shipplan.js`, `sim/world.js` for the paint's ground only. Tests: the floor's luminance is met by every paint and
-   part; paints' lightness (`convoysim.test.js` pins 0.2–0.3 today); no rust on rock or sand; the beacon's lower edge clears the body's middle; a
-   vehicle's size, hit area and deck unchanged by its trims; no program compiled by the first convoy. The three targets
-   of §2 are checked by a new shot scenario and a small measuring tool in `tests/tools/`, by hand, not in `npm test`.
-2. **The wall of dust** (Opus: it changes a sim rule). `sim/hazards.js`, `render/hazards.js`, `render/surface.js` (the
-   sky's dust), a new `render/storm.js`. Tests: `inStorm` on the plain and on the mesa of one storm, over the dome, and
-   round the lobes; the top unmoved as the centre crosses a cliff; the drawn shape against the rule at sampled points; a
-   storm turning back without turning round; storms starting where they did; fog by depth; no terrain call in a frame.
-   Tests that pin today's top, bounce and fog timer change with it (`hazards.test.js`). `npm run bench`, before and after.
+1. **Ground targets lit** (Sonnet; no balance). `render/ships.js`, `render/actors.js`, `gen/palettes.js`,
+   `gen/shipplan.js`, and `sim/world.js` where a convoy is painted (by ground, and the brood's palette). Tests: every
+   paint and part meets the floor; no rust on rock or sand; the beacon clears the target's top; a vehicle's size, hit
+   area and deck unmoved by its trims; the first convoy compiles no program. Changed on purpose: `convoysim.test.js` (paint
+   lightness, 0.2–0.3 and at most 0.35), `groundtargets.test.js` (the beacon under 0.3 over the top), `rim.test.js`
+   (ground targets have no rim patch). The three targets of §2 are measured by a new shot scenario and a small tool in
+   `tests/tools/`, by hand, not in `npm test`.
+2. **The wall of dust** (Opus: it changes a sim rule). `sim/hazards.js`, `render/hazards.js`, a new `render/storm.js`,
+   `render/surface.js` (the sky's dust) and `render/view.js` (hand the hazards the quality, and the sky how deep you are
+   in). Tests: `inStorm` on the plain and on the mesa of one storm, over the dome and round the lobes; the top unmoved as
+   the centre crosses a cliff; the drawn shape against the rule at sampled points; a storm turning back without spinning;
+   storms starting where they did; fog by depth; no terrain call in a frame. Changed on purpose, in `hazards.test.js`: the
+   top, the fog's timer, and storms placed by hand (150 from a 200 storm's centre may now be outside, by its heading).
+   `npm run bench`, before and after.
 
 Each adds a changelog fragment, checklist lines and a Built section here. Each implies a **minor** version bump.
 
@@ -159,5 +169,5 @@ Each adds a changelog fragment, checklist lines and a Built section here. Each i
 1. **Which storm: A, the wall, or B, the tornado?** *Recommended: A.*
 2. **May the storm be lower and wider?** *Recommended: yes*: 370 high, not 600, hiding the same ground; you can fly over it.
 3. **May convoys go from dark to mid-tone paints, in the same hues?** *Recommended: yes.* Dark paint with only the light
-   floor would read, but with less detail.
+   floor should read, but with less detail (not tried).
 4. **Should the fixed targets and guards get the same light?** *Recommended: yes*, keeping their colours.
