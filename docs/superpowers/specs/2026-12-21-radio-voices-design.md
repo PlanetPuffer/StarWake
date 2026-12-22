@@ -1,0 +1,266 @@
+# Voices on the radio
+
+Squadmates with something to say, rivals who remember you, and what it changes in the fight. Drafted 2026-12-21 from the
+owner's requests of that day; **approved by the owner on 2026-12-21** with the recommended answers. Builds on `2026-12-07-squad-voices-design.md`,
+`2026-11-26-war-campaign-design.md` (§2, §3), `2026-12-08-rival-flights-design.md` (its PRs 2 and 3 still to build) and
+the screens spec (`2026-12-21-run-over-and-messages-design.md`, branch `spec-screens`, itself a draft). The finished
+lines, ten exchanges and the builders' notes are in `2026-12-21-radio-voices-lines.md`: **read that first to judge the
+voices.** Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec; *(Ruling)* a detail this
+spec settles. Numbers in a proposal are starting points the builder measures.
+
+## Intent
+*(Owner, 2026-12-21)* "The pilot chat is very repetitive. A certain pilot always says the same thing on a new wave."
+"Spec the enemy pilots into our chat as well... they know when they downed you last, when x downed them last, seeking
+vengeance. If it achieves anything also chat." "Overall just want the chat content overhaul." "Feel free to build more
+mechanic behind the chats."
+
+Not here: the log's look (the screens spec's), voice audio, a key to answer with, rivals who change an ordinary sector.
+
+## 1. What it is today
+Read from the code on main after #249, and measured (§2.4).
+
+- **The same pilot opens every sector.** All your mates warp in on the same instant, in the order you picked them, and
+  each asks to speak. The radio keeps 3.5 s between lines, so the first pick speaks and the rest are dropped, every
+  time, from a pool of two or three lines. That is the line you keep hearing.
+- **A habit's pool replaces the others** (`radio.js` `poolFor`): a wingmate has 2 arrivals and 2 all-clears, however
+  bold or shaky. There are 112 lines in all.
+- **Nothing is remembered.** A pilot avoids only their own last line, and the radio is made anew for every sector and
+  every leg of a planet sector.
+- **Kills drown the rest**: 88% of what was said in 18 recorded sectors. `clear` is said once a sector, not each wave
+  (`payClear`), and no line marks a new wave: what you hear then is a kill.
+- **Only squadmates speak**, in the sectors a wing flies: about 2 of an ordinary run, 4 of a deep one. **Rivals are
+  silent and rare**: 0.63 met a run (the war's model) until rival flights PR 2. A record keeps counts only
+  (`record.you`), and a downing "by you" or "by another", not which squadmate.
+
+## 2. Your squadron
+### 2.1 A voice made of layers *(Proposal)*
+A pilot's voice is **everything true of them**, not one pool: their **habit** (as today), their **temper** (bold, shaky
+or neither, by today's rule) and a **background** drawn once from their seed, so nothing is saved. Compact: raised in a
+**choir**, among **charts**, at **cards**, in an orbital **garden** or on the **stage**. Hegemony: from the **yard**, a
+**galley**, a **mine**, the **ledger**, or a writer of **letters** home. A line may come from any layer, and a pilot who
+flew your wing keeps their background when they hail you from the other side.
+
+### 2.2 Lines from facts *(Owner; the list a Proposal)*
+A line may ask for facts and is offered only when all are true: the twist, the place, whose space, the front line, your
+capital, the wave's make-up, runs flown with you, back from recovery, just promoted, a streak, who saved whom, who is
+missing, a flawless sector, a rival's name and what is between you. A fact line is three times as likely as a general
+one, a personal one twice. The few facts the sim does not have yet are listed in the appendix's builders' notes.
+
+### 2.3 Never the same line twice *(Proposal)*
+- **Not twice in a run.** A line heard this run is out of the draw. If nothing else fits, nobody speaks; only a downing
+  and a story line (§3, §4) may fall back on the one heard longest ago.
+- **A memory across runs.** The last 400 lines heard are saved, and unheard ones go first, then the one heard longest
+  ago. The small talk (kills, waves, arrivals, hits, coming back) stays silent rather than repeat the last three runs.
+- **Saved cheaply** *(Ruling)*: `progress.heard`, one string, four characters a line (a hash of its words) with a mark
+  between runs, 1.7 KB at most. A reworded line counts as new; a save without it starts empty; a test refuses a hash
+  clash.
+- **Turns**: when someone speaks for the wing (an arrival, a wave, a clear, a loss), it is whoever has spoken least. An
+  arrival is one call for the whole wing, not one a mate.
+- **Silence is a choice**: arrivals are said 7 times in 10, waves 5, clears 7, plain kills 1 in 8. Never over eight
+  lines in a minute or three in ten seconds; a mate's death is always heard.
+- **The radio lasts the run** *(Ruling)*: what was heard and who has spoken pass from sector to sector and leg to leg;
+  its clocks do not, as the sim's time starts again.
+
+### 2.4 Measured
+18 squadron sectors recorded from the sim, replayed through today's radio and through a prototype of §2.3 reading the
+appendix's own lines (the method and its limits are at the appendix's end). The mean of 60 careers of ten runs:
+
+| Ten runs of | | Lines said | Repeats inside a run | Repeats over the ten |
+|---|---|---|---|---|
+| Ordinary play (to sector 4–10) | today | 223 | 100 | 187 |
+| | proposed, the appendix's 263 squad lines | 140 | **0** | 47 |
+| | proposed, twice as many lines | 156 | **0** | **25** |
+| Deep play (to sector 10–16) | today | 483 | 282 | 442 |
+| | proposed, the appendix | 259 | **0** | 139 |
+| | proposed, twice as many lines | 305 | **0** | **108** |
+
+Today 44% of arrivals are the same pilot with the same line as the last one; proposed, none. The rule stops the
+repeating; the number of lines decides how long it stays fresh. So a words-only PR later doubles the squad's part. PR 1
+commits the measure (`tests/tools/radiorepeat.mjs`, with its recordings) and a test: no repeat inside a run, at most 60
+in ten ordinary ones.
+
+## 3. Rivals on the air
+### 3.1 When they speak *(Owner; the odds a Proposal)*
+- **A hail** as they arrive, from the strongest thing between you: sworn, a debt, a score with you, one with a
+  squadmate, your changing sides, else their own voice. The first history in a sector gets the centre; any other rival's
+  is said in the log.
+- **In the fight**, once a sector each: a taunt (one rival in three), a hard hit (a quarter of their hull in 3 s, one in
+  two), breaking off (one in two). Always: a flight mate lost, a squadmate of yours or you shot down, last words. Now
+  and then, after a hail, a remark that you never answer.
+- **Last words never promise**: whether a pilot lived is rolled only when the run banks, and the run-over screen says
+  it. One who burned may mention a pod; one who broke up may not.
+- **From the ward** *(Proposal)*: once a run at most, entering a sector of theirs, a rival you know who is recovering
+  calls anyway. It costs the fight nothing and keeps a rare enemy present. `castFor` passes these pilots apart from the
+  cast, so they can never be drawn to fly.
+- **Exchanges** *(Owner)*: two or three lines, written whole so they always make sense, between a rival and the
+  squadmate it concerns, or your silence; the turns about 1.8 s apart, then 8 s of quiet. Only a downing cuts in; a
+  speaker shot down does not finish. One a sector.
+
+### 3.2 The voices *(Proposal)*
+- **The Compact**: courteous, exact, dry; the politeness is the threat. **The Hegemony**: blunt, heavy, workmanlike.
+- **The bounty ace** (a rogue): greedy, cheerful, insulted to the last. The **Reaver** says a line about the metal.
+  Neither is remembered.
+- **The Bloom does not speak** *(Proposal)*. But a squadmate it fuses goes on transmitting **their own last line of the
+  run**, broken, once, and the others hear it.
+- **Everyone else is silent** *(Ruling)*: anonymous wingmen, raiders, elites, bosses. A voice means a name.
+
+### 3.3 What they remember *(Owner; the shape a Ruling)*
+- **A deed**: at most four a pilot of either side, newest first: they shot someone down, were shot down, lost a friend,
+  or were let go; with whom, which run, which front and sector, and by slugs, a beam or a blast (the hit does not know
+  the weapon). The same deed again raises its count and takes the new date. Only a named pilot or you can be behind one.
+  Its shape, and what must be logged for it, are in the appendix's builders' notes.
+- **Across campaigns**: the war counts the runs you have flown in it, so a line can say how long ago; a front older than
+  the history's five is only "sector eight"; and it keeps the side you last flew for, for **changing sides**.
+- **Size**: 6.5 KB with all 16 pilots full. **Old saves**: no deeds; the counts still speak ("You shot me down once").
+- **Forgotten**: a fifth deed pushes out the oldest not about you; a deed fades after 20 runs; a dead pilot's go with
+  them.
+
+## 4. What the words change *(Owner asked for more; each a Proposal)*
+**What keeps it honest** *(Ruling)*: a new module, `src/sim/story.js`, decides what happens (from the deeds and a
+`story` fork of the sector's seed, always the same draws); the world acts on it; the radio only reports. Nothing in the
+fight reads the radio. A mechanic always has its line, a mark on the ship and its place in the log, so talk with no mark
+is only talk. You answer by flying: no new key.
+
+### 4.1 A score to settle
+- **Trigger**: a rival arrives whose latest fall was to you, or to a squadmate flying here. A squadmate swears too: at
+  the rival who shot them down or killed a friend beside them. One oath a side in a sector.
+- **In the sim**: they take the sworn pilot as their quarry above their habit whenever they see them, as a hunter does
+  you, and do not break off, as a stubborn one does not: two behaviours the game has, with no more hull, fire or skill.
+  If the squadmate they want is not in the sector (or sits in your capital's bay), they only talk.
+- **A sworn mate** goes for that rival whenever within their roam, ahead of an attacker or a hunt, behind a guard or the
+  leash. They still break off as they do today, and an escort or a defend keeps its own orders.
+- **You see** the hail's card, and `SWORN · YOU` or `SWORN · KITE` under their nameplate.
+- **Difficulty**: on you, the hunter the harness already flies; on a squadmate, a rival off you and that mate at risk.
+
+### 4.2 The nemesis
+- **Trigger**: at the bank, the living rival with the most dealings with you (by the record's counts: downings either
+  way, and quarter given), from two. One at a time.
+- **In the sim**: they get a **title** from what you have done to each other, are drawn before any other rival with a
+  score, lead their flight, and go on to the next front whatever their tier (in one of its three veteran places). At
+  least a regular, they grow by experience as any pilot does. Once named, they live through your first two victories
+  over them; **the third is the last.** A squadmate's kill or a death you had no part in counts for nothing: they come
+  back.
+- **If you change sides**, the title sleeps while they are a colleague (they may even fly your wing) and wakes if you
+  change back; meanwhile the new enemy may earn one.
+- **You see** the title on the card, nameplate, War tab and dossier; at the end, last words of their own, a line in the
+  war's history, and a painted **bar on your ship** (six at most).
+- **How often** (the war's model, 40 careers of 30 runs): 9 in 10 have one, the first at about run 10, met about 5 times
+  in 30 runs, finished in every other career. Rival flights PR 2 raises all of it.
+
+### 4.3 A duel, and quarter
+- **The duel. Trigger**: a rival with a history and steady nerve (0.5 or more), the only named rival left flying and not
+  sworn, about one in three. **You accept** by hitting them within 20 s. Then your wing, your called strikes and your
+  capital's guns no longer count them as a target, a stray hit aside, and they fight only you and never break off. **It
+  is off** if you down anyone else, or stay 1,400 away for 8 s; what your wing downs does not matter. The wave does not
+  stop: the cost is flying under its fire with your guns on one ship. **The reward** is `50 × the sector` credits.
+  Letting it pass costs nothing.
+- **Quarter. Trigger**: a rival breaking off hurt on their nerve (today once a sector, and only a nervous one) asks to
+  go, half the time; never one sworn or a nemesis. **You accept** by leaving them unhit for the 4 s they already fly
+  away holding fire (what was in the air when they asked does not count); your side stops firing on them. Then they
+  jump, as an intercept's courier does, and count as gone for the wave. Hit them, and it is today's fight.
+- **What quarter is worth**: no kill or points, half a downing for the war (`MOVES.rivalLet` 3, against 6), out three
+  runs. And a debt, paid once: next time they hold fire on you for 30 s, or until you hit them.
+
+### 4.4 A call for help, and trust
+- **Trigger**: a mate goes under half hull, and whoever hit them last did so within 3 s and is within 600 of them. One
+  call open at a time, one a mate a sector. The attacker is marked `ON KITE` for 12 s; **you answer** by hitting or
+  downing it in time.
+- **Trust** (0 to 3, on the pilot) rises by one for a call answered, once a sector, and falls by one only if nobody came
+  and they were shot down for it.
+- **What it changes**: a mate at 2 or more, once a sector as your hull goes under a third, drops their fight and guards
+  you for 8 s, by the guardian's own rule. Never better aim or more hull. At 0 a mate flies as today.
+
+### 4.5 The warning
+- **Trigger**: an enemy whose quarry is you closes within 400 from behind (more than 110° off your nose, whatever the
+  camera shows), with a mate within 600 of you, who calls it after 0 to 1.5 s by their reflexes. One in 25 s; checked
+  four times a second.
+- **You see** its edge arrow and radar mark pulse amber for 3 s. The builder measures how long before its first shot,
+  and drops the mechanic if that is under a second. It changes only what you know.
+
+### 4.6 The bands
+None is loosened. **The war's pace** is touched by §4.2 and §4.3 only, and barely: in the war's own model
+(`tests/warpace.test.js`, copied and patched for this spec) ordinary play takes 9.55 runs today, 9.54 with the nemesis,
+9.48 with quarter given to everyone who could ask and 9.47 with both (6 to 10 allowed), and weak play loses 17 wars of
+30 in every case (over 15 needed). Re-measured in their PRs.
+
+- **The rival's time to kill** (`RIVAL_FLOOR`), threat, and rival flights' ceiling *K*: the reference pilot fights alone
+  and never gives quarter, so only the oath and a leading nemesis reach them. Measured with both on, inside *K*. A duel
+  is your choice: reported, not held.
+- **The squad bands** (closest: 0.904 against 0.9, 1.999 against 2.0): only trust and the warning reach a sector with no
+  rival. A squadron at full trust is measured paired, seed by seed, as the guardian was; if its fire moves past the
+  error the 8 s shorten, and if that is not enough trust becomes words only.
+- **A sector with no rival and no squadmates plays out exactly as today** (tested).
+
+**Left out**: rivals who defect in mid-run, squadmates who disobey or quit (it punishes a weak pilot), trust that
+sharpens aim (no room in the bands), rivals calling reinforcements (relays do), choosing a reply (needs a key).
+
+## 5. Writing
+**Style.** Spoken, not written. A squadmate's line is 60 characters at most, a rival's 72 with its names filled in, and
+most are under 44. One idea a line; the joke or the chill comes last. A line may invent colour, never a fact of the
+fight. They/them for every pilot (three of today's lines say "he", and go). No real-world places, faiths, brands or
+dates; nothing from any film. No swearing, and nothing cruel about bodies or families: cold is distance, not relish.
+Your ship never speaks, and everyone has noticed.
+
+**The bank** is the appendix: 402 finished lines (263 squad, 124 rivals, 14 others), ten titles, ten exchanges. A test
+checks every line: its length, no "he" or "she", its facts known, its placeholders filled, no two alike. The triggers
+are its headings, and relaunch, guard and grudge, which keep today's lines without the "he".
+
+## 6. What the display must do
+The look belongs to the screens spec. This spec holds to its limits: 72 characters, three voice lines up at once, eight
+a minute and three in ten seconds, exchanges of three lines kept whole and followed by 8 s of quiet, one centre hail a
+sector for 3.5 s, news in a group of its own. Its message build comes first. What the content needs from it:
+
+1. **`callout` events** as it asks: `what, id, name, text`, and `side`, `foe`, `rival`, `talk: { id, last }`, `hail`.
+   Two more, each optional: **`title`**, a nemesis's, shown beside the callsign, and **`echo`**, a broken look in the
+   Bloom's colour under the lost pilot's name.
+2. **A turn may come late.** In a duel or quarter the last line waits on what you do; it starts a new block.
+3. **Under a nameplate**, for as long as it is true: `SWORN · YOU`, `SWORN · KITE`, `DUEL`, `ON KITE`. The hail's card
+   names which it is.
+4. **The run-over screen's one quoted line** (`word: { callsign, side, text }`): the rival who shot you down, else a
+   mate who came home. Its pilot news says **who** did it: "KITE shot down ANVIL. Anvil lives."
+
+**No portrait** *(Ruling)*: the side's mark is enough at this size.
+
+**Elsewhere** *(Proposal)*. *The War tab*: the nemesis at the head of the rival pilots with the title and the score; a
+mark on rivals sworn to you or a squadmate; finished nemeses in the history. *The dossier*: "Remembers", up to four
+lines ("Shot down by you at the Varga Gulf, sector 8, two runs back"); for your own pilots also their background and
+trust.
+
+**A radio blip** *(Proposal)*: none for ordinary lines, as ruled on 2026-12-07 (every short tone already means
+something). One for the centre hail, which asks for your eyes: two low soft notes, a chime for the Compact, a hammer on
+plate for the Hegemony, well away from the lock and missile tones.
+
+## 7. Tests and performance *(Ruling)*
+- **Talk changes nothing**: a sector with the radio on, silenced, and with another `heard` ends identically; the same
+  seed and save say the same lines and bring the same story.
+- **Selection** over many seeds, with a line for every trigger and every kind of pilot; **each deed** through a run, a
+  planet's legs, the bank and an old save; **each mechanic's** trigger, effect, limit and end.
+- **Performance**: a line is chosen a few times a minute, never per frame; the warning allocates nothing; the bars are
+  paint. The perf tests run.
+
+## 8. PR plan *(Ruling)*
+
+| PR | What | Size, model | When |
+|---|---|---|---|
+| 1 | Voices for the squad: layers, facts, selection and its memory, the wing's one arrival and the new calls, the squad's lines but those of PRs 2 to 5, the measuring tool | full, Opus | after the screens spec's message build (it only needs today's chat, so it could start sooner if that one waits) |
+| 2 | Memory: who shot whom down, deeds, the clock, old saves, the dossier and War tab lines, the squad's lines about the past | full, Opus | after 1 |
+| 3 | Rivals on the air: hails, exchanges, the ward, the ace, the Reaver, the echo, the hail's tone, the run-over line | full, Opus | after 2 and the screens spec's run-over build |
+| 4 | The score to settle and the nemesis, the hull bar | full, Opus | after 3 and rival flights PR 2 |
+| 5 | Help, trust and the warning, with their lines | full, Opus | after 1 (better after 3); not beside any build on the squad bands |
+| 6 | The duel and quarter | full, Opus | after 4 |
+| 7 | More lines: the squad's part doubled, the owner reading them in the PR | small, Opus | any time after 3 |
+
+One at a time (they share `world.js` and `radio.js`), and PRs 3, 4 and 6 never beside a rival flights PR or the bounty
+ace's build, which works on the same pilot code. Rival flights PR 3 keeps its survival odds and Encounters; **its
+callouts and radio move here**, to PR 3. A changelog fragment, checklist lines and a Built section each; a **minor**
+version bump: new behaviour, and old saves read unchanged.
+
+## For the owner *(answered 2026-12-21: the recommendation in each)*
+1. **All the mechanics of §4, or a shorter list?** *Recommended: all, in the order above.* Stopping after PR 3 gives the
+   whole chat overhaul with no change to the fight. If one goes, cut the duel.
+2. **May a nemesis survive until you have beaten them three times?** *Recommended: yes*, or a dice roll ends the story.
+3. **Should letting a rival go count in the war?** *Recommended: yes, half a kill* (3 against 6), so mercy is a choice.
+4. **Should trust ever change how a squadmate fights?** *Recommended: only the one rescue a sector*; the squad's
+   difficulty has almost no room for better aim.
+5. **Is the Bloom's echo right?** *Recommended: yes*: it never speaks, and a pilot it takes repeats their last words.
+6. **A short tone for the centre hail?** *Recommended: yes, that one only*; ordinary lines stay silent, as ruled before.
