@@ -1,6 +1,7 @@
 # Squadron against squadron: a wing that helps, and an enemy who brings one too
 
-Drafted 2026-12-21 from the owner's requests of that day; **awaiting the owner.** Builds on
+Drafted 2026-12-21 from the owner's requests of that day; **approved by the owner on 2026-12-21** with
+the recommended answers. Builds on
 `2026-11-26-war-campaign-design.md` (§3: your squadron "help and never carry"), `2026-12-08-rival-flights-design.md`
 (amended in §7), `2026-12-21-radio-voices-design.md`, `2026-12-21-hangar-command-design.md` and the draft
 `2026-12-21-fleet-war-design.md`. Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec;
@@ -247,7 +248,7 @@ and the nemesis (radio voices PR 4), calls and trust (PR 5)** and rivals' 0.2 su
 them the leader is the best pilot and the focused mate is only marked; whichever lands second joins the two. Each has a
 changelog fragment and a **minor** version bump.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each)*
 1. **Your wing waits for you**: at most half of them hunt at once, and they hold when you stop shooting. A squadron
    sector takes about half as long again as today. *Recommended: yes.* The other way, weaker mates, makes named pilots
    feel poor.

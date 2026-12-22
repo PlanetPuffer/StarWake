@@ -326,8 +326,8 @@ focus (the owner may reorder them):
   squadron and the win rates; 5 repairs; 6 the spectacle. Builds 2 to 6 are in `world.js`, one at a time.
 - **Squadron against squadron** (`2026-12-21-squadron-duel-design.md`; the owner, 2026-12-21: squadron sectors feel
   overpowered but are liked, and a squadron v squadron sector is wanted that does not empty either roster). A wing that
-  hunts in pairs and waits for your lead, and a **squadron duel** that ends when a side breaks. **Drafted, awaiting the
-  owner**: six questions at its end. Three PRs: the wing; rival flights PR 2, amended; the duel.
+  hunts in pairs and waits for your lead, and a **squadron duel** that ends when a side breaks. **Approved by the
+  owner on 2026-12-21**. Three PRs: the wing; rival flights PR 2, amended; the duel.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
