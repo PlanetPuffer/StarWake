@@ -58,15 +58,15 @@ export const CALLS = Object.freeze({
   relaunch: call(1, 1, SMALL),
   wave: call(1, 0.5, SMALL),
   kill: call(1, 1 / 8, SMALL),
-  streak: call(1, 0.5, SMALL),
-  spree: call(1, 0.35, SMALL),
+  streak: call(1, 0.2, SMALL),
+  spree: call(1, 0.25, SMALL),
   count: call(2, 1, SMALL),
   save: call(2, 0.8),
   saved: call(2, 0.8),
   rivalIn: call(2, 1, SMALL),
   rival: call(2, 1),
-  guard: call(1, 0.5, SMALL),
-  grudge: call(1, 1, SMALL),
+  guard: call(1, 0.3, SMALL),
+  grudge: call(1, 0.6, SMALL),
   hurt: call(1, 0.7, SMALL),
   break: call(2, 0.9),
   back: call(1, 0.6, { small: true, answers: 'break' }),
@@ -83,12 +83,14 @@ export const KILL_COUNTS = Object.freeze({ 25: 'twenty-five', 50: 'fifty', 100: 
 
 /** A line about a fact is this many times as likely as anyone's, and one of the pilot's own (their habit's, temper's or background's) this many. */
 const FACT_WEIGHT = 3, OWN_WEIGHT = 2;
+/** A plain line is this many times as likely as a wry one like it (voices/lines.js): two lines in three heard are plain. */
+const PLAIN_WEIGHT = 2;
 
 /** Lines by call as `{ text, key, voice (null for a fact's), needs, weight, count }` (see voices/lines.js). */
 const bankOf = (lines) => Object.freeze(Object.fromEntries(Object.entries(lines).map(([what, { facts = {}, ...voices }]) => {
   const entry = (line, voice, fact, weight) => {
-    const { text, needs = [], count = null } = typeof line === 'string' ? { text: line } : line;
-    return Object.freeze({ text, key: lineKey(text), voice, needs: Object.freeze(fact ? [fact, ...needs] : needs), weight, count });
+    const { text, needs = [], count = null, wry = false } = typeof line === 'string' ? { text: line } : line;
+    return Object.freeze({ text, key: lineKey(text), voice, needs: Object.freeze(fact ? [fact, ...needs] : needs), weight: weight * (wry ? 1 : PLAIN_WEIGHT), count, wry });
   };
   return [what, Object.freeze([
     ...Object.entries(voices).flatMap(([voice, lines]) => lines.map((l) => entry(l, voice, null, voice === 'any' ? 1 : OWN_WEIGHT))),
