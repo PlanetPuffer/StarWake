@@ -352,8 +352,8 @@ Rulings, and where it leaves the design:
 **The step** (§10): the first cut (29 idle parts a capital pair out of the loops that think, fly and fire) and three savings
 that change nothing (a grid query without a set, the hull tests without garbage): every other fight is the same to the last
 bit (`simtrace.mjs`). The second cut was already there: a battle's guns look only every `QUARRY_EVERY`. The third was tried and
-left out: it made no difference that could be measured. With 18 a side the step is **1.6 to 1.8 times the prism's** by the least of a few rounds and 1.6 to
-1.9 by CPU time (all on a loaded machine), against 0.9 to 1.0 before; the limit stays 2.0, and little of it is left. The GPU on High: 5.7 ms against 5.6.
+left out: it made no difference that could be measured. With 18 a side the step is **1.6 to 1.8 times the prism's** by the least of a few rounds (what the test
+holds) and 1.6 to 2.0 by CPU time, 1.7 the median of nine runs (all on a loaded machine), against 0.9 to 1.0 before; the limit stays 2.0, and little of it is left. The GPU on High: 5.7 ms against 5.6.
 
 **The sphere counts**, measured again for 36 ships as §11 asks (`fleetperf.test.js`), for the owner to see:
 
