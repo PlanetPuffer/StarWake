@@ -83,7 +83,7 @@ test('a door shut fills its bay\'s mouth; open, its halves are in the decks over
   setDoors(HIGH, BASTION.doors.map(() => 0));
 });
 
-test('at high quality it has the Meridian\'s detail, plating and panel lines and its decks of windows; at low the same windows, no plating, fewer sides', () => {
+test('at high quality it has the Meridian\'s detail, plating and panel lines and its groups of windows; at low the same windows, no plating, fewer sides', () => {
   const meridian = buildCapitalMesh(MERIDIAN, 'high');
   assert.ok(HIGH.userData.windows >= meridian.userData.windows * 0.6, `${HIGH.userData.windows} windows (the Meridian's ${meridian.userData.windows})`);
   assert.ok(HIGH.userData.plates >= meridian.userData.plates, `${HIGH.userData.plates} plates (the Meridian's ${meridian.userData.plates})`);

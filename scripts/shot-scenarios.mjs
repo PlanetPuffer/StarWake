@@ -153,15 +153,15 @@ const MINE = 'sim.home.cap';
 const INTRUDER = (off) => `if (!sw.__intruder?.alive) sw.__intruder = sim.spawnEnemy('dart', cap.flight.position.clone(), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
     if (sw.__intruder) { sw.__intruder.arrival = 0; sw.__intruder.flight.velocity.set(0, 0, 0); sw.__intruder.flight.position.set((cap.plan.design === 'meridian' ? 80 : 194) + ${off}, 60, 330).applyQuaternion(cap.flight.quaternion).add(cap.flight.position); }`;
 
-/** The other side's capital with its parts, arrived, alone in the middle of a fresh field. */
-const ENEMY_CAPITAL = (side) => [
+/** The other side's capital, arrived, alone in the middle of a fresh field: with its parts it is a raid's (at battle stations), without at rest. */
+const ENEMY_CAPITAL = (side, parts = true) => [
   { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('belt', 4242) }), `!starwake.sim.home`) },
   { call: `(() => {
     starwake.sim.invincible = true;
     const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
     sim.killAllEnemies();
     const design = '${side}' === 'compact' ? 'bastion' : 'meridian';
-    return sim.warpCapital(new V(0, 0, 0), new Q(), design, { side: design === 'meridian' ? 'compact' : 'hegemony', parts: true, arrived: true }) ? design : 'FAIL: no capital';
+    return sim.warpCapital(new V(0, 0, 0), new Q(), design, { side: design === 'meridian' ? 'compact' : 'hegemony', parts: ${parts}, arrived: true }) ? design : 'FAIL: no capital';
   })()` },
 ];
 const THEIRS = 'sim.capitals[0]';
@@ -981,6 +981,20 @@ export const SCENARIOS = {
       { call: SETTLE_STATE(MINE, 4, INTRUDER(80)) }, ...STATE_SHOTS('own', MINE, INTRUDER(80)),
       ...ENEMY_CAPITAL(side), { call: SETTLE_STATE(THEIRS, 4, CLEAR_FIELD) }, ...STATE_SHOTS('enemy', THEIRS, CLEAR_FIELD),
     ],
+  },
+  'capital-states': {
+    describe: "one sheet to compare two looks by: your own capital then the other side's, at rest and at battle stations (the other side's damaged too; yours cannot be), 600 and 220 off its lit flank and 450 off its shaded one",
+    steps: ({ side, sector }) => {
+      const three = (name, pick, hold) => STATE_SHOTS(name, pick, hold).slice(0, 6);
+      return [
+        ...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side),
+        ...three('own-rest', MINE, 'sim.killAllEnemies();'),
+        { call: SETTLE_STATE(MINE, 5, INTRUDER(80)) }, ...three('own-stations', MINE, INTRUDER(80)),
+        ...ENEMY_CAPITAL(side, false), { call: SETTLE_STATE(THEIRS, 4, CLEAR_FIELD) }, ...three('enemy-rest', THEIRS, CLEAR_FIELD),
+        ...ENEMY_CAPITAL(side), { call: SETTLE_STATE(THEIRS, 4, CLEAR_FIELD) }, ...three('enemy-stations', THEIRS, CLEAR_FIELD),
+        { call: SETTLE_STATE(THEIRS, 4, `${CLEAR_FIELD} ${DAMAGE}`) }, ...three('enemy-damaged', THEIRS, CLEAR_FIELD),
+      ];
+    },
   },
   'capital-damaged': {
     describe: "the other side's capital damaged (a third of its parts down), then crippled as its power dies and once it has, then falling",
