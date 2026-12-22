@@ -243,3 +243,35 @@ course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `t
   stand (floors 150 averaged, 60 in each); the ace 0 throughout (limit 15). Flak on the ace: none of 23 shells, 2 of 29,
   3 of 38, and 8 of 38 in the last stand, with six fighters on him. Over a stock ship's whole fight, 65 s: the strafer 290
   of its 100, the ace 0. The strafer flies far enough off that no flare struck him; `carrierweapons` tests the flares.
+
+## Built: PR 2, the leviathan and clinging acid (`leviathan-offence`)
+
+§2 and §5's acid. `src/sim/lunge.js` holds the lunge's numbers, line and flight, `ai.js` its mind, `cloud.js` `CLING`.
+`tests/leviathan.test.js` holds each attack, `tests/leviathanfight.test.js` §6's bands.
+
+- **The lunge**: a charge within 150 becomes it. It stops (from 120 to nothing in about half a second), draws its body
+  up by 30% and turns its nose onto its line, for 1 s; then 360 for at most 1 s, or until 90 past you. 95 times the
+  damage scale, 108 at sector 3. The line runs from where it will stop to where you will be if you go on as you are,
+  turning included, so one who flies on is hit. A change of course half a second into the tell, boosting, clears it.
+- **It lunges only down a line clear of a planet, moon or star's heat** (by 40), and stops short of one behind you. With
+  one in the way it goes on with its charge, which no longer bites: beside a planet you are safe from the lunge.
+- **The spit**: four globs, 26 times the damage scale (30 at sector 3), at 130. *(Departure)* **They are spaced 24 apart
+  where they land, not by a fixed angle, and are at least 1 s in the air** (slower when close). By angle, all four
+  landed together from the coil's 75, half a second after they left: 57 globs a minute and no time to turn off.
+- *(Departure)* **The coil rests longer**: 11 s between charges and 6 between spits, for 6 and 4. With each hit two to
+  four times heavier, the old pace cost the strafer 1,610 hull a minute there.
+- **The acid**: §5's as written. It is one number, `player.acid`, fed to the same drain; `SHED`'s fresh skin takes it off.
+- **The nodes**: a tenth off both rests each; the last one gone, FRENZIED on the boss bar (no card) and two lunges in a
+  row, each with its own tell.
+- **The tell is drawn by contrast**: its nodes and body go dark as its jaws light. A line down its path was tried and
+  dropped: end on it is a wide red beam across the screen.
+- **Its hull is 1,480, not 1,600**, to keep its fight as long as it was: the pulse at sector 12 measures 61 s against its
+  limit of 62 (before: 58 by the test's three seeds, 62 by nine).
+- **Measured**, sector 3, a stock Wayfarer, hull a minute by phase (before in brackets): the strafer 168, 502 and 800
+  (22, 55, 131), 490 averaged (69; floors 150 averaged, 60 in each); one who sits still 931, 1,138 and 1,066; the follower
+  392, 632 and 585; the ace 0, 0 and 1 (limit 10 kept, 15 asked), and 0 throughout against one in its frenzy. It lunges at
+  the ace 5 or 6 times a minute, 11 or 12 in the frenzy: over six seeds none landed. New ceilings: 900 for the strafer, 1,200 for
+  one who sits still.
+- **Kill times**, sector 4 (before): pulse 55 s (53), rail 34 (37), needle 43 (37), scatter 42 (37), beam 38 (44), acid 47
+  (51), half-upgraded 45 (45), stock 174 (187).
+- **The ovarch** gains only the cling; its fight bands hold.
