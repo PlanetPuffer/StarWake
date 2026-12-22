@@ -186,9 +186,55 @@ The owner's approved queue, in order (2026-12-07; updated at the handovers of 20
 start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
 
+### Handover, 2026-12-21 (night)
+
+**Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
+(a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
+reaches 80% (37% at 22:50). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
+
+**Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
+6 to 10 ms a frame), #262 (the desert's storms), and the specs #245, #249 to #254, #256, #259, #261, #263.
+
+**Building now** (each in its own worktree beside this checkout):
+
+| Branch | What | Note |
+|---|---|---|
+| `reaver-size` | The Reaver bigger | final checks |
+| `bounty-ace` (#255) | The ace's skill and dodge | sent back to ease sectors 2 to 6 for a lightly upgraded ship; check that table |
+| `run-over-screen` | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
+| `boss-staying` | Bosses harden and seal (boss presence PR 1) | merge together with PR 2, the carrier's course, not before |
+| `lit-targets` | Ground targets lit, muted paints | |
+| `shift-brake` | Shift slows down, debug keys on Tab | |
+| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot |
+
+**The order after these** (all specs approved; see each bullet below and its spec's PR plan):
+
+1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
+   PR 1 and 2 replace it, so skip it if they come first).
+2. Messages in flight (run-over spec, build 2), then the radio's PR 1 (it speaks through it).
+3. Boss presence PR 2: the carrier's course with boss offence PR 1; merge with PR 1.
+4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
+5. The wing (squadron duel PR 1), then rival flights PR 2 as amended, then the duel.
+6. Engine flames (brake spec, build 2); living capitals PR 1 and on.
+7. Fleet war builds 1 to 4 (your guns at half); **then the owner plays** before 5 and 6.
+8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
+9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
+   (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look; new primaries; Bloom work;
+   side ships.
+
+Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
+
+**Watch**: `tests/capitalperf.test.js` fails about one run in three on main under load and sits close to its limit: run it
+alone on a quiet machine and look at it. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
+bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that build stops and asks if they cannot hold.
+
+**Open with the owner**: should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under
+the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%).
+
 ### Handover, 2026-12-11
 
-**Building now: nothing. No worktrees, no build branches, no stashes.** Main is at #241.
+*(Superseded by the handover above.)* Main was at #241.
 
 - **Waiting on the owner:** nothing. The weapons and Nightjar spec was approved on 2026-12-11 and merged with this
   handover (#241).
