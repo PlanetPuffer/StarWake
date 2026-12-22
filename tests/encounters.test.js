@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, addSideCounts, isEncounter } from '../src/sim/encounters.js';
 import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfacts.js';
+import { SEAL_TIME } from '../src/sim/staying.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
 import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from '../src/sim/ai.js';
@@ -329,6 +330,17 @@ test("the ovarch's entry names its lobs and their clouds, its shoals sent at you
   assert.match(tip, /head-on/);
   assert.match(tip, /square/);
   assert.doesNotMatch(tip, /get behind it/, 'the stream sweeps; there is no safe side to get to');
+});
+
+test("a boss's page says its hull hardens, how that shows, and where it seals; nothing else's does", () => {
+  for (const id of ENCOUNTER_IDS) {
+    const { staying, section, class: cls } = encounterFacts(id);
+    if (section !== 'Bosses') { assert.equal(staying, null, id); continue; }
+    assert.match(staying, /hull hardens/, id);
+    assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
+    assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
+    assert.ok(staying.includes(`${SEAL_TIME} s`), id);
+  }
 });
 
 test('a boss lists its parts, each with its own weaknesses', () => {

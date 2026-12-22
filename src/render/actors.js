@@ -14,6 +14,7 @@ import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
 import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
+import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { HULK_FILL } from '../sim/wreck.js';
@@ -36,6 +37,9 @@ import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
 
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
+const SEAL_FLASH = 0.6; // s a boss's seams flare for as its hull seals…
+const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
+const SEAL_REACH = 1.6; // and its ring runs out to this many of its radii
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
@@ -306,6 +310,16 @@ export function createActors(sim, root) {
   }
 
   /**
+   * Boss `entry`'s hull bracing (see sim/staying.js): its seams heating as heavy fire hardens it and cooling as it
+   * eases, white-hot while it is sealed, flaring as it seals.
+   */
+  function braceLook(entry, dt) {
+    const s = entry.ship.dmg.staying;
+    entry.sealFlash = Math.max(0, (entry.sealFlash ?? 0) - dt);
+    entry.mesh.userData.setBrace(s.seal > 0 ? 1 : hardness(s) ** 2, s.seal > 0, 1 + SEAL_FLARE * (entry.sealFlash / SEAL_FLASH));
+  }
+
+  /**
    * Ship `entry` while it arrives from hyperspace: drawn back along its heading by slideOffset (a boss's part by its
    * boss's, along the boss's heading, so the boss arrives whole; a capital ship's part by its capital's slide, see
    * capital.js), the streak laid along the way it came (a part lays none: its host's covers it). Whether it is still
@@ -492,6 +506,17 @@ export function createActors(sim, root) {
         if (entry) damage.shed(entry);
         break;
       }
+      case 'bossSeal': { // and its hull seals: its seams flash, and a ring runs out over it
+        const entry = ships.get(ev.id);
+        if (entry) entry.sealFlash = SEAL_FLASH;
+        ordnance.ripple(ev.pos, ev.radius * SEAL_REACH);
+        break;
+      }
+      case 'bossUnseal': { // a guard lost while it was sealed tears into it now
+        const entry = ev.torn ? ships.get(ev.id) : null;
+        if (entry) damage.shed(entry);
+        break;
+      }
       case 'domeHit': domes?.hit(ev); break;
       case 'domeBreak': domes?.broke(ev); break;
       case 'domeBack': domes?.back(ev); break;
@@ -539,6 +564,7 @@ export function createActors(sim, root) {
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
+        if (ship.dmg.staying) braceLook(entry, dt);
         damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();

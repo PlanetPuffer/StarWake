@@ -312,6 +312,42 @@ test("a boss's phase mark tears panels off its hull", () => {
   actors.dispose();
 });
 
+test("a boss's seams heat as it hardens, flare white as it seals and cool after; its parts' never do", () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  boss.arrival = 0;
+  let t = 0;
+  const step = () => { for (const e of sim.enemies) e.stun = 100; sim.step(DT, controls(sim)); return frame(actors, ++t * DT); };
+  frame(actors, t);
+  const glowOf = (ship) => {
+    let hull = null;
+    actors.meshOf(ship).traverse((m) => { if (m.material?.userData.brace) hull = m.material; });
+    return hull.userData.brace.value;
+  };
+  const s = boss.dmg.staying;
+  assert.equal(glowOf(boss).r, 0);
+  s.heat = 4 * s.knee * s.full;
+  step();
+  assert.ok(glowOf(boss).r > glowOf(boss).b, 'hot');
+  s.heat = 0;
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new THREE.Vector3(0, 0, 60)), vel: new THREE.Vector3(0, 0, -900), damage: 1e9, owner: 'player', life: 1, radius: 1, pierce: 4 });
+  boss.dmg.shield = 0;
+  let sealed = false;
+  while (t < 60 && !sealed) sealed = step().some((e) => e.type === 'bossSeal');
+  assert.ok(sealed, 'it never sealed');
+  const flare = glowOf(boss).b;
+  assert.ok(flare > glowOf(boss).r, 'white');
+  for (let k = 0; k < 90; k++) step();
+  assert.ok(glowOf(boss).b > 0 && glowOf(boss).b < flare / 2, 'the flare dies down to a steady glow');
+  for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p).b, 0, p.role);
+  s.heat = 0;
+  for (let k = 0; k < 20 / DT; k++) step();
+  assert.equal(s.seal, 0);
+  assert.ok(glowOf(boss).r < 0.01, 'cool again');
+  actors.dispose();
+});
+
 test("a shockwave emitter's glow, from its role's own pulse: a shock machine's and a pulse drone's dim between pulses and blaze through the tell", async () => {
   const { ROLE_STATS } = await import('../src/sim/ai.js');
   for (const role of ['pulser', 'pulsedrone']) {

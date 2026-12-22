@@ -10,6 +10,7 @@ import { buildersOf, planRole } from '../gen/sidekits.js';
 import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
 import { CONVOY_FROM } from '../gen/convoys.js';
 import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from './ai.js';
+import { BOSS_PHASES } from './boss.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
@@ -19,6 +20,7 @@ import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, ac
 import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
+import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITALS, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
 import { DOOR_HOLD } from './capitaldoors.js';
@@ -488,10 +490,18 @@ function partsOf(id) {
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
+/** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
+function stayingOf(id) {
+  const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
+  const at = phases.filter((p) => !p.shatters).map((p) => `${p.at * 100}%`).join(' and again at ');
+  return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
+    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. Its parts never harden: spend that fire on them.`;
+}
+
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
  * for none) and base hull, shield and points (a boss's: its whole pay where it is first found); its weaknesses layer by
- * layer (the matchup table's); where it is found and from which sector; for a host (a boss, a machine with parts), its
+ * layer (the matchup table's); what makes a boss's hull last (null on the rest); where it is found and from which sector; for a host (a boss, a machine with parts), its
  * parts; and for a kit role, its elites (see eliteOf).
  */
 export function encounterFacts(id) {
@@ -503,7 +513,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

@@ -337,6 +337,7 @@ function route(ev) {
       audio.bossAlarm();
       break;
     case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.phase]}`, 2.5); break;
+    case 'bossSeal': audio.bossSeal(Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // its hull takes nothing for a while: the bar says SEALED and for how long
     case 'beamCharge':
       hud.message(BEAM_NOTES[ev.role], 1.8);
       audio.lockTone();

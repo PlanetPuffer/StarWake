@@ -1152,14 +1152,15 @@ export function raidLine(sim) {
 
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
- * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, the hull shares where its phases
+ * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, whether heavy fire has hardened
+ * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), the hull shares where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
  */
 export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
-    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, marks: [], fuse: null };
+    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, marks: [], fuse: null };
   }
   if (!b?.alive) return null;
   const d = b.dmg;
@@ -1168,9 +1169,17 @@ export function bossBar(sim) {
     hull: d.hull / d.hullMax,
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
     armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
+    hardened: d.staying.hard,
+    sealed: d.staying.seal,
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
+}
+
+/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
+export function bossTags(bar) {
+  const braced = bar.sealed > 0 ? `SEALED ${Math.ceil(bar.sealed)}` : bar.hardened ? 'HARDENED' : '';
+  return [bar.armored ? 'ARMORED' : '', braced].filter(Boolean).join(' · ');
 }
 
 /**
@@ -1482,12 +1491,12 @@ export function createHud(root) {
   const links = createLinks();
   let blinkIds = [], blinkUntil = -Infinity; // the ships whose objective markers blink, until this sim time (see blinkTarget)
 
-  // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks, and
+  // Top centre while a boss lives: its name, its tags (see bossTags), the hull bar with a shield line and the phase marks, and
   // while it is split into shards a thin strip under it that empties as its fuse runs down.
   const bossEl = el('div', 'boss', root);
   const bossHead = el('div', 'boss-head', bossEl);
   const bossName = el('span', 'boss-name', bossHead);
-  const bossTag = el('span', 'boss-tag', bossHead, 'ARMORED');
+  const bossTag = el('span', 'boss-tag', bossHead);
   const bossTrack = el('div', 'boss-track', bossEl);
   const bossShield = el('div', 'boss-shield', bossTrack);
   const bossHull = el('div', 'boss-hull', bossTrack);
@@ -1812,7 +1821,9 @@ export function createHud(root) {
       if (bar) {
         if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
         bossName.textContent = bar.name;
-        bossTag.hidden = !bar.armored;
+        bossTag.textContent = bossTags(bar);
+        bossTag.hidden = bossTag.textContent === '';
+        bossEl.classList.toggle('sealed', bar.sealed > 0);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
         bossFuse.hidden = bar.fuse === null;

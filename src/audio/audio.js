@@ -26,7 +26,7 @@ const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
   'flak', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
-  'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+  'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -319,7 +319,8 @@ function buildSound(ctx, every) {
     },
     /**
      * Shields ring like glass (high inharmonic sines and a sparkle); the hull crunches. `effect` is the hit's matchup
-     * (see sim/matchups.js): a strong hit rings out with a sharp bright crack on top; a weak one is a dull muffled tap.
+     * (see sim/matchups.js): a strong hit rings out with a sharp bright crack on top; a weak one is a dull muffled tap. A hit on a boss's
+     * hardened or sealed hull (`hard`) clanks off it: a short dull knock on plate, with none of the crunch.
      */
     hit(shield, gain = 1, effect = null) {
       if (gain < 0.02) return;
@@ -331,6 +332,11 @@ function buildSound(ctx, every) {
         }
         else tone('triangle', 70, 40, t, 0.08, 0.05 * gain); // a dull thud
         burst(t, 0.06, 0.06 * gain, 'lowpass', 600, 200);
+        return;
+      }
+      if (effect === 'hard') {
+        tone('triangle', 310, 285, t, 0.07, 0.05 * gain);
+        tone('sine', 740, 700, t, 0.05, 0.02 * gain);
         return;
       }
       if (shield) {
@@ -572,6 +578,15 @@ function buildSound(ctx, every) {
         tone('square', 620, 440, t + i * 0.42, 0.18, 0.05);
         tone('square', 465, 330, t + i * 0.42 + 0.2, 0.18, 0.05);
       }
+    },
+    /** A boss's hull seals at its phase mark: a heavy slam, and one long low note ringing through the plate. */
+    bossSeal(gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      burst(t, 0.18, 0.2 * gain, 'lowpass', 900, 140);
+      tone('sine', 196, 196, t, 1.1, 0.12 * gain);
+      tone('triangle', 392, 388, t, 0.8, 0.05 * gain);
+      tone('sine', 541, 536, t, 0.5, 0.03 * gain); // off the octave, as struck plate rings
     },
     /** The gate opens: four rising sines. */
     gateChime() {

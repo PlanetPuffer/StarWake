@@ -840,6 +840,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'enc-desc', card, f.description);
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);
+    if (f.staying) {
+      el('h4', null, card, 'Hull');
+      el('p', 'enc-desc', card, f.staying);
+    }
     const stats = el('div', 'enc-stats', card);
     for (const [label, value] of [['Hull (base)', f.hull], ['Shield (base)', f.shield], ['Points', f.points]]) {
       const stat = el('span', 'dock-stat', stats);
