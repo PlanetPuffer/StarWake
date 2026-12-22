@@ -214,13 +214,16 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
 
   | | High | Low |
   |---|---|---|
-  | A wall filling the screen | 0.64 to 0.85 ms | 0.52 to 0.53 |
+  | A wall filling the screen | 0.64 to 0.85 ms | 0.45 to 0.53 |
   | Its edge, the camera in it | 0.68 to 0.85 | 0.45 to 0.52 |
   | Beside a tornado | 0.42 to 0.47 | 0.42 to 0.44 |
   | Deep inside (fog and puffs) | 0.10 | 0.07 |
 
-  High is inside its 1.0; Low is at its 0.5 and up to 0.03 over it. At load, about 50 ms for the noise (once, then
-  kept) and 20 for a desert's height map: the first desert is about 10 over the 60 budgeted, every later one 20.
+  High is inside its 1.0; Low is at its 0.5, the last readings (0.45, 0.49 and 0.43) under it. A whole frame at 1728×1000
+  and ratio 2 (`npm run gpuframe`, where `stormwall` and `tornado` are new): a wall filling the view 10.9 ms on High and
+  1.8 on Low, a tornado close by 10.7 and 2.3, deep inside 7.7 and 1.4, a desert with neither near 7.6 and 1.5. The
+  budget there is 12 on High. At load, about 50 ms for the noise (once, then kept) and 20 for a desert's height map, on
+  the busy machine: the first desert is about 10 over the 60 budgeted, every later one 20.
 - **The sim's step** on a desert goes from 0.012 to 0.052 ms (processor time, best of rounds against main): each tornado
   looks at the ground at 13 points a step. A boss fight's step is about 0.17, and no other biome's changed, so
   `npm run bench`, which flies no surface, was not run.
