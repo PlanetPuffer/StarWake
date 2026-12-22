@@ -59,7 +59,7 @@ const _aim = new Vector3(), _to = new Vector3(), _rel = new Vector3(), _fwd = ne
  * The fights over one checkout's `src`, whose modules `m` holds (the tool compares two). `fight(role, name, options)`
  * flies one and `quickest` the better of the two ways: straight at the hull, and its guards first.
  */
-export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning, damage }) {
+export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning }) {
   const { TUNING_DEFAULTS } = tuning;
 
   /** The Wayfarer at `level` on every track, flying for `side`. */

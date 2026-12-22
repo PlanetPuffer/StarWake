@@ -82,7 +82,9 @@ const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5,
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
-// than the tuning's enemy bolt.
+// than the tuning's enemy bolt. `knee`: a boss's, the share of its full hull a second past which heavy fire hardens it
+// (see staying.js), and `free`, if it has its own, the share a second that always lands in full; both measured, with
+// tests/tools/bossfights.mjs, to keep it up 30 to 60 s (tests/bosstime.test.js).
 export const ROLE_STATS = {
   // A named rival (the rival flights design, §4): one of the six player ships, built by the world (see its addRival).
   // Its hull, shield and flight are its ship's, never these (none here); a light ship under its shield as a fighter
@@ -238,7 +240,7 @@ export const ROLE_STATS = {
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
-    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, knee: 0.0225, creature: true,
+    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, knee: 0.0232, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, contact: Object.freeze({ damage: 12, shove: 30, rest: 1 }), flight: FLIGHT_DEFAULTS },
