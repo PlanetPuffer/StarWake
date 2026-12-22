@@ -205,7 +205,7 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 | `boss-staying` (#269) | Bosses harden and seal (boss presence PR 1) | built and checked; merge together with `carrier-course`, not before |
 | `carrier-course` | The carrier's course and weapons (boss presence PR 2, offence PR 1) | stacked on `boss-staying` |
 | `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
-| `engine-flames` | Flames tied to speed and ship size (brake spec, build 2) | |
+| `engine-flames` (#FLAMEPR) | Flames tied to speed and ship size (brake spec, build 2) | built, awaiting the owner's merge; the carrier's course can sit on its rule |
 | `squad-wing` | The wing (squadron duel PR 1) | stops and asks if the squadron bands cannot hold |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
@@ -344,7 +344,7 @@ focus (the owner may reorder them):
 - **The brake, and flames that show your speed** (`2026-12-21-brake-and-flames-design.md`; the owner, 2026-12-21: hold
   Shift to slow down, the debug keys moved off Shift, flames tied to speed and ship size). **Spec approved** by
   the owner on 2026-12-21 with its recommendations. PR 1, the brake and the debug keys on Tab, **built in PR #265**.
-  Next: PR 2, the flames.
+  PR 2, the flames, **built in PR #FLAMEPR**.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
   **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268** (branch
