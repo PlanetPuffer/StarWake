@@ -93,8 +93,8 @@ export function createCapitalFight(sim, root, effects) {
         case 'coreHit': effects.sparks(ev.pos, false, 'strong'); break;
         case 'capitalDown': effects.explosion(ev.pos, 14); break;
         case 'capitalBlast': effects.explosion(ev.pos, ev.size * BLAST_SCALE); break;
-        case 'capitalBreak':
-          dropCore(ev.id);
+        case 'capitalBreak': case 'ringTorn':
+          if (ev.type === 'capitalBreak') dropCore(ev.id);
           for (const s of ev.sections) {
             const section = sim.capitalWrecks.find((w) => w.id === s.id);
             if (!section) continue;

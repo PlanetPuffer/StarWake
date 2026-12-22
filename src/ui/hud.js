@@ -880,6 +880,8 @@ const stepName = (id, total, design) => (id === 'bay' ? `${design === 'bastion' 
  */
 export function raidGoal(raid) {
   if (!raid) return '';
+  if (raid.finisher && !raid.finisher.over) return finisherGoal(raid.finisher);
+  if (raid.finisher?.over === 'finished') return `${CAPITAL_NAMES[raid.design]} BREAKING UP`;
   if (raid.crippled || !raid.job) return `${CAPITAL_NAMES[raid.design]} CRIPPLED`;
   const { name, id, down, total } = raid.job;
   return `${name} · ${STEP_ASKS[id](total)}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
@@ -903,8 +905,16 @@ export function nextGoal(part, job = nextJob(part)) {
   return `BREAK ITS ENGINES · ${engines.filter((p) => !p.alive).length} OF ${engines.length}`;
 }
 
+/** A raid's finisher's goal line (see finisher.js): the rings broken and the run's clock, or how the forge is hurt. */
+function finisherGoal({ kind, broken, run }) {
+  if (kind === 'forge') return 'THE FORGE · HIT IT FROM INSIDE';
+  const done = `${broken.filter(Boolean).length} OF ${broken.length}`;
+  return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done} · ${clock(run)}`;
+}
+
 /** The engaged section's steps under the goal line, each `{ text, state }`: 'done' (ticked), 'now' or 'next'. */
 export function raidSteps(raid) {
+  if (raid?.finisher && !raid.finisher.over) return [{ text: `IT JUMPS IN ${clock(raid.finisher.jump)}`, state: 'now' }];
   if (!raid?.job) return [];
   return raid.steps.map(({ id, down, total }) => {
     const state = down === total ? 'done' : id === raid.job.id ? 'now' : 'next';
@@ -913,7 +923,7 @@ export function raidSteps(raid) {
 }
 
 /** What a marked part is called (see capitalraid.js raidMarks). */
-const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL' });
+const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL', coupling: 'COUPLING', forge: 'FORGE' });
 const markName = (part, design) => MARK_NAMES[part.role] ?? (design === 'bastion' ? 'HANGAR' : 'BAY');
 
 /** Where on its ship a part stands, for one you cannot see: by the way it faces in the ship's frame (its bow is -z). */
@@ -930,7 +940,7 @@ export function markSide(part) {
  */
 export function markLabel(part, distance, engaged, hidden = false) {
   const cap = part.mount.host;
-  const section = engaged ? '' : `${sectionWord(cap.plan.sections[sectionOf(part)].name)} · `;
+  const section = engaged || sectionOf(part) === null ? '' : `${sectionWord(cap.plan.sections[sectionOf(part)].name)} · `;
   return `${section}${markName(part, cap.design)} ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`;
 }
 
@@ -1303,7 +1313,7 @@ export function createHud(root) {
   /** The raid's marks (a fleet battle's one, `next`) and the brackets on a raid's fighters just launched, this frame. */
   function drawRaid(sim, raid, next, view, camera, width, height) {
     const p = sim.player;
-    if (raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0)) raidMarks(raid.cap, p.flight.position, raidMarked);
+    if (raid && (!raid.crippled || raid.finisher) && p.alive && !(raid.cap.arrival > 0)) raidMarks(raid.cap, p.flight.position, raidMarked);
     else {
       raidMarked.length = 0;
       if (next && p.alive) raidMarked.push(next);
