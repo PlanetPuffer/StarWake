@@ -19,7 +19,7 @@ const own = (...lines) => lines.map((text) => needs('own', text));
  */
 const call = (priority, chance, wait, more = {}) => Object.freeze({ priority, odds: 1, chance, wait, small: false, answers: null, ...more });
 export const RIVAL_CALLS = Object.freeze({
-  hail: call(2, 1, 3),
+  hail: call(2.25, 1, 3),
   ward: call(2, 1, 20),
   silence: call(1, 1 / 3, 5, { answers: 'hail' }),
   taunt: call(1, 1 / 3, 10),
@@ -28,7 +28,7 @@ export const RIVAL_CALLS = Object.freeze({
   mateLost: call(2, 1, 8),
   gloat: call(2, 1, 8),
   downsYou: call(3, 1, 0), // your death: heard as a mate's is
-  lastWords: call(2, 1, 8),
+  lastWords: call(2.5, 1, 8), // a downing: it cuts in on small talk, their own hail of a moment ago included
   aceArrive: call(2, 1, 4),
   aceHit: call(2, 1, 3),
   aceFalls: call(2, 1, 8),
@@ -51,7 +51,8 @@ export const RIVAL_LINES = Object.freeze({
       counting('wing', 'turned turnedMany', "{n} runs I held your wing. I know what you do when you're frightened."),
     ],
     hegemony: [
-      ...own('{me}. Hold still. It hurts less.', "You're a long way from home. That's all right. So am I.", "{me} here. I build things and I break things. It's not a building day.", 'The yards send their regards. All at once.'),
+      ...own('{me}. Hold still. It hurts less.', "{me} here. I build things and I break things. It's not a building day.", 'The yards send their regards. All at once.'),
+      needs('own abroad', "You're a long way from home. That's all right. So am I."),
       needs('score youShot youShotAt', "{place}. They sent me the bill for that ship. It's yours."),
       counting('downed', 'score youShotMany', "You've had {n} ships off me. The yard sends its thanks."),
       needs('score youShotOnce', "You put me down once. I got up. That's the whole story."),
@@ -137,10 +138,13 @@ export const RIVAL_LINES = Object.freeze({
   reaverTurn: { any: ['Leave it, leave it. Fine. Them first, then the scrap.'] },
 });
 
+/** Seconds a hail's card holds the centre (ui/messages.js); the first answer to it waits for it to leave (onair.js). */
+export const HAIL_TIME = 3.5;
+
 /** Every fact a rival's line may need (onair.js works them out). */
 export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
-  'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate',
+  'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
 ]);
 

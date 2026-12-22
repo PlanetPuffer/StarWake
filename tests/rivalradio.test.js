@@ -69,10 +69,10 @@ function bring(sim, pilot, z = -900) {
   return e;
 }
 /** A bolt of `damage` from `owner` (fired by `source`) that lands on `ship` in a step. */
-function shoot(sim, ship, damage, owner, source = -1) {
+function shoot(sim, ship, damage, owner, source = -1, side = undefined) {
   ship.dmg.shield = 0;
   ship.arrival = 0;
-  sim.projectiles.spawn({ pos: ship.flight.position.clone().setY(ship.flight.position.y + ship.radius + 3), vel: new Vector3(0, -420, 0), damage, owner, life: 1, radius: 0.6, source });
+  sim.projectiles.spawn({ pos: ship.flight.position.clone().setY(ship.flight.position.y + ship.radius + 3), vel: new Vector3(0, -420, 0), damage, owner, life: 1, radius: 0.6, source, ...(side ? { side } : {}) });
 }
 const pattern = (text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`, 'i');
 const lineOf = (e) => ALL.find((l) => l.what === e.what && pattern(l.text).test(e.text));
@@ -379,4 +379,132 @@ test('a rival already shot down says nothing as their last bolt takes you', () =
   shoot(sim, sim.player, 1e6, 'enemy', e.id);
   assert.deepEqual(theirs(hold(sim, 1)).filter((c) => c.what === 'downsYou'), []);
   assert.equal(sim.radio.carried?.word ?? null, null);
+});
+
+/** The lines said from the moment `e` goes down, each with the seconds it took. */
+function after(sim, seconds) {
+  const out = [], from = sim.time;
+  for (let t = 0; t < seconds; t += DT) for (const c of theirs(hold(sim, DT))) out.push({ ...c, at: sim.time - from });
+  return out;
+}
+
+test('last words come at once, however lately their speaker or your wing has had the air', () => {
+  for (const before of [0.5, 1.5, 3, 8]) {
+    const sim = sector();
+    for (const w of sim.wing) w.stun = 1e3;
+    const e = bring(sim, CAST[0]);
+    hold(sim, before);
+    shoot(sim, e, 1e6, 'player', sim.player.id);
+    const last = after(sim, 6).find((c) => c.what === 'lastWords');
+    assert.ok(last && last.at < 2.5, `down ${before} s after arriving: ${last ? last.at.toFixed(1) : 'never'}`);
+  }
+});
+
+test('the Bloom does not speak: a rival it has taken says nothing as themselves', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = sector({ seed });
+    const e = bring(sim, CAST[0]);
+    hold(sim, 1.5);
+    e.side = 'bloom';
+    e.fusion = 'hegemony';
+    const said = theirs(hold(sim, 30));
+    shoot(sim, e, 1e6, 'player', sim.player.id);
+    assert.deepEqual([...said, ...theirs(hold(sim, 8))].map((c) => c.text), [], `seed ${seed}`);
+  }
+});
+
+test('"good shot" is for you and your wing: another ship\'s hit draws none of it', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const sim = sector({ seed });
+    for (const w of sim.wing) w.stun = 1e3;
+    const e = bring(sim, CAST[0]);
+    hold(sim, 4);
+    shoot(sim, e, e.dmg.hullMax * 0.4, 'enemy', 99999, 'bloom'); // the Bloom's
+    const hurt = theirs(hold(sim, 8));
+    assert.ok(e.dmg.hull < e.dmg.hullMax * 0.75, 'the set-up: it landed');
+    shoot(sim, e, 1e6, 'enemy', 99999, 'bloom');
+    for (const c of [...hurt, ...theirs(hold(sim, 6))]) {
+      assert.notEqual(c.what, 'hitHard', c.text);
+      if (c.what === 'lastWords') assert.ok(!lineOf(c).needs.includes('shot'), c.text);
+    }
+  }
+});
+
+test('what a hail claims is so: a mate "not flying today" is in no run of it, a place "looks empty" only unpicked', () => {
+  const mates = matesOf(2);
+  const [gone] = WAR.campaign.rosters.compact.slice(2);
+  const fell = { what: 'fell', who: gone.id, name: gone.callsign, at: 7 };
+  const hails = (memory, change = () => {}) => {
+    const out = [];
+    for (let seed = 1; seed <= 25; seed++) {
+      const sim = sector({ seed, mates, memory: structuredClone(memory), quiet: 0 });
+      change(sim);
+      hold(sim, 6);
+      bring(sim, CAST[0]);
+      out.push(...callouts(hold(sim, 2)).map((c) => c.text));
+    }
+    return out.join('\n');
+  };
+  const memory = past(CAST[0], { deeds: [fell] });
+  assert.match(hails(memory), /not flying today/);
+  const flying = hails(memory, (sim) => { sim.run0.war.squadron = [...sim.run0.war.squadron, { id: gone.id }]; });
+  assert.match(flying, /\S/);
+  const lost = [{ what: 'lost', who: 'pdead', by: CAST[0].id, name: 'LARK', at: 7 }];
+  const friend = mates.map((m, i) => (i ? m : { ...m, deeds: lost }));
+  const place = (fallen) => {
+    const out = [];
+    for (let seed = 1; seed <= 25; seed++) {
+      const sim = sector({ seed, mates: friend, memory: { ...past(CAST[0]), fallen } });
+      bring(sim, CAST[0]);
+      out.push(...callouts(hold(sim, 2)).map((c) => c.text));
+    }
+    return out.join('\n');
+  };
+  assert.doesNotMatch(place(null), /looks empty/);
+  assert.match(place('LARK'), /looks empty/);
+});
+
+test('"a long way from home" is said only where neither navy is at home', () => {
+  const said = (kind) => {
+    const out = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const sim = sector({ seed, quiet: 0 });
+      Object.assign(sim, { territory: { kind, sides: kind === 'rival' ? ['hegemony'] : ['hegemony', 'compact'] } });
+      hold(sim, 6);
+      bring(sim, CAST[0]);
+      out.push(...theirs(hold(sim, 2)).map((c) => c.text));
+    }
+    return out.join('\n');
+  };
+  assert.doesNotMatch(said('rival'), /long way from home/);
+  assert.doesNotMatch(said('yours'), /long way from home/);
+  assert.match(said('border'), /long way from home/);
+});
+
+test('an exchange keeps 8 s of quiet after its last turn, though the first answer waited for the card', () => {
+  const radio = createRadio(createRng(1).fork('radio'));
+  const by = { pilot: { id: 'x', callsign: 'SLAG', side: 'hegemony', tier: 'regular', traits: { nerve: 0.5, aggression: 0.5 } } };
+  const mate = { mate: { id: 'm' }, pilot: { id: 'm', callsign: 'KITE', habit: null, traits: { nerve: 0.5, aggression: 0.5 } } };
+  const first = radio.say({ what: 'hail', from: [by], talks: [{ turns: [{ by, text: 'One.', after: 0 }, { by: mate, text: 'Two.', after: 1.8 }] }] }, 0);
+  radio.turn(first.turns[0], 3.6);
+  const ask = (t) => radio.say({ what: 'gloat', from: [by], who: 'LARK' }, t);
+  assert.equal(ask(3.6 + QUIET_AFTER - 0.1), null);
+  assert.ok(ask(3.6 + QUIET_AFTER));
+  assert.equal(radio.notes.lastSaid.m, 'Two.', 'and a turn of a mate\'s is their last line, for the echo');
+});
+
+test("a returning rival with nothing left unsaid between you hails in their own voice", () => {
+  const sim = sector({ memory: past(CAST[0], {}, {}), mates: [] });
+  const deeds = [{ what: 'fell', who: 'gone', name: 'WREN', at: 7 }];
+  sim.run0.war.past.rivals.foes[CAST[0].id].deeds = deeds;
+  const gone = sector({ mates: [], memory: past(CAST[0], { deeds }, { mine: ['gone'] }) });
+  const texts = [];
+  for (let i = 0; i < 3; i++) {
+    const e = bring(gone, CAST[0]);
+    texts.push(theirs(hold(gone, 2)).filter((c) => c.what === 'hail').map((c) => c.text).join());
+    e.alive = false;
+    hold(gone, 12);
+  }
+  assert.match(texts[0], /not flying today/);
+  assert.ok(texts[1] && texts[2], JSON.stringify(texts));
 });

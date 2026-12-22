@@ -368,8 +368,19 @@ extra lines (PR 7) are the next radio build.
 - "We met at {there}" and "I put you down {since}" were renamed from the appendix's one place and time, so your downing of
   them and theirs of you each name their own.
 - §6's pilot news saying who did it was not part of this PR.
+- The Bloom does not speak: a rival it has turned or taken is silent while it has them.
+- "Good shot", "Oh. Well flown." and the hit lines need the blow to be yours or your side's.
+- "Looks empty" needs the place unpicked (as "{who}'s slot is empty" does), "not flying today" a mate who did not launch,
+  and "a long way from home" a sector that is neither navy's.
+- A rival with nothing left unsaid between you hails in their own voice.
+- A hail and last words cut in on the squad's small talk; a hail's words hold the card 2.5 s at least.
 
 **Adding lines**: a line goes in its call's list in `rivals.js` or `lines.js` (an exchange in `EXCHANGES`); the tests hold
 each to its facts, its length and no "he" or "she".
 
-**How often a rival is heard**: REPEATS_AND_HEARD
+**Measured**: 200 careers of ten runs (`radiorepeat.mjs`): 0 repeats in a run, 58 of the squad's lines heard again over ten
+(at most 60). Eight sets of ten flown runs (`radiorun.mjs`): rivals said 153 lines, none twice in a run, 29 heard again
+over its ten; the squad said 766 lines against 773 without rivals.
+
+**How often a rival is heard: in about 3 runs of 10** (25 of 80; from none in ten to six), the bounty ace or a Reaver in a
+similar number. Who flies against you is not changed here: that is rival flights' job.

@@ -122,7 +122,7 @@ const fill = (text, named) => text.replace(/\{(\w+)\}/g, (_, k, at) => {
 /** The calls whose words may be quoted on the run-over screen: what a mate who came home said of a thing done. */
 const QUOTED = new Set(['clear', 'bossDown', 'rival', 'count', 'streak', 'spree']);
 /** What the radio keeps over a run beside what was said and who has spoken (see createRadio's `notes`). */
-const NOTES = Object.freeze(['warded', 'hailedIn', 'exchangedIn', 'lastSaid', 'quotes', 'word']);
+const NOTES = Object.freeze(['warded', 'hailedIn', 'exchangedIn', 'tauntedIn', 'lastSaid', 'quotes', 'word']);
 
 /** A callsign as a name said on the radio: KITE as Kite. */
 export const nameOf = (callsign) => callsign.charAt(0) + callsign.slice(1).toLowerCase();
@@ -250,7 +250,14 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
     },
     /** A later turn of an exchange `say` chose, said at `time`: its room was kept for it. */
     turn({ what, by, key, text }, time) {
-      return spoke(what, by, key, text, time);
+      quietUntil = Math.max(quietUntil, time + QUIET_AFTER); // a turn may come later than written (a hail's card, onair.js)
+      const out = spoke(what, by, key, text, time);
+      if (by.mate) (notes.lastSaid ??= {})[out.id] = text;
+      return out;
+    },
+    /** Whether `what` still has a line for `w` that is true (`is`) and unsaid in this run. */
+    left(what, w, is) {
+      return linesOf(what).some((l) => !now.includes(l.key) && speaks(w.pilot, l) && l.needs.every((f) => is(f, w)));
     },
     /**
      * The last line of mate `id` of the run, for the Bloom to send back broken (onair.js): heard as any line is, once the

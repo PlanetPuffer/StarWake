@@ -15,7 +15,7 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { CALLS, nameOf } from '../sim/radio.js';
-import { RIVAL_CALLS } from '../sim/voices/rivals.js';
+import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
@@ -61,7 +61,9 @@ export const HEAD_MAX = 18, DANGER_MAX = 20, UNDER_MAX = 44;
 /** A card's weight: a heavier one replaces what is up at once. */
 const CHAPTER = 1, TURNING = 2, DANGER = 3, DEATH = 4;
 /** Seconds a card stays up: a chapter or a turning point, a hail, a danger (your death stays). */
-const CARD_TIME = 2.5, HAIL_TIME = 3.5, DANGER_TIME = 1.8;
+const CARD_TIME = 2.5, DANGER_TIME = 1.8;
+/** A hail's words stay this long at least, however late they reach its card. */
+const WORDS_TIME = 2.5;
 
 const chapter = (head, more) => ({ head, style: 'chapter', weight: CHAPTER, seconds: CARD_TIME, ...more });
 const turning = (head, more) => chapter(head, { weight: TURNING, ...more });
@@ -546,10 +548,12 @@ export function createBoard() {
       const same = [cur, waiting].find((c) => c?.style === 'hail' && c.who === card.who);
       if (same) { // the pilot's words take their card's line under
         Object.assign(same, { under: card.under, voice: card.voice ?? same.voice, lost: same.lost });
+        if (same === cur && card.voice) same.left = Math.max(same.left, WORDS_TIME);
         changed();
         return;
       }
       if (hailed !== null && hailed !== card.who) return drop(card); // once a sector
+      if (hailed === card.who && card.voice) return leave(card); // their card has gone: the words are for the log
       hailed = card.who;
     }
     if (!cur) up(card);
