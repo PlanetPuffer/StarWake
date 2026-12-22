@@ -71,7 +71,7 @@ test('its parts are planned as a boss\'s are, from its part mounts (its gun moun
   }
   const turrets = parts.filter((p) => p.role === 'pdturret');
   assert.ok(turrets.every((p) => p.plan === turrets[0].plan || p.plan.design === turrets[0].plan.design), 'its turrets share one design');
-  assert.ok(turrets[0].plan.radius <= 3.5, `a turret ${turrets[0].plan.radius} round: point defence, 6 across`);
+  assert.ok(turrets[0].plan.radius <= 5, `a turret ${turrets[0].plan.radius} round: point defence, under 10 across`);
   assert.ok(turrets[0].plan.pivots?.length > 0, 'an aimed gun');
   assert.deepEqual(bossParts(MERIDIAN, 7).map((p) => p.plan.radius), parts.map((p) => p.plan.radius), 'from its look alone');
 });

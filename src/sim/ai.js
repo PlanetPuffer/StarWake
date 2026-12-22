@@ -234,7 +234,7 @@ export const ROLE_STATS = {
   hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // A dreadnought's broadside battery: armoured, and no guard. Its fire interval is the gap between a volley's bolts.
-  broadside: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: 0.12, boltSpeed: 420, spread: 1, flight: FLIGHT_DEFAULTS },
+  broadside: { class: 'armoured', big: true, hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 420, spread: 1, flight: FLIGHT_DEFAULTS },
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {

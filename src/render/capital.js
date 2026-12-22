@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { hullGap, hullOf } from '../sim/boss.js';
-import { PD_SIZE, basis } from '../gen/capitalplan.js';
+import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 
 const GLOW_BOOST = 2.2;
@@ -43,7 +43,7 @@ const MARK = 3 * LAYER;              // markings and stripes stand this proud of
 /** How far short of its height a door's halves are drawn sliding open (see setDoors). */
 export const DOOR_LIP = 2 * LAYER;
 const MAST = 4.2;                    // a mast's height, its marker lamp (if it has one) on its tip
-const MOUNT_RISE = 1.6;              // a bigger mount (a terrace battery) stands no taller than this many point-defence mounts
+const MOUNT_RISE = 4.9;              // a mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -174,15 +174,15 @@ function turretFittings(spec, sides, colors) {
 
 /**
  * A point-defence mount or a terrace battery at its mount point, in its own frame (y up from the hull, z along its
- * aim): base, dome, twin guns, as wide and long as its size (a point-defence mount's size is the scale they are given
- * at) and no taller than MOUNT_RISE point-defence mounts, so a terrace battery sits low on its roof.
+ * aim), in its parts' paint (the plan's partColors): base, dome, twin guns, all scaled by its size (the size of the gun
+ * that stands there on a capital with parts) but no taller than one of MOUNT_RISE, so a terrace battery sits low on its roof.
  */
-function mountPieces(m, colors) {
-  const s = m.size, k = s / PD_SIZE, h = Math.min(k, MOUNT_RISE);
+function mountPieces(m, { body, accent, dark }) {
+  const s = m.size, h = Math.min(s, MOUNT_RISE);
   const parts = [
-    paint(new THREE.CylinderGeometry(s, s, 1.5 * h, 10), colors.gun).translate(0, 0.75 * h, 0),
-    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / k, 1), colors.trim).translate(0, 1.5 * h, 0),
-    ...[-0.8, 0.8].map((x) => paint(block(0.35 * k, 0.35 * h, 2.5 * k), colors.gun).translate(x * k, 2.4 * h, 2.3 * k)),
+    paint(new THREE.CylinderGeometry(s, s, 0.5 * h, 10), dark).translate(0, 0.25 * h, 0),
+    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / s, 1), body).translate(0, 0.5 * h, 0),
+    ...[-0.27, 0.27].map((x) => paint(block(0.12 * s, 0.12 * h, 0.83 * s), accent).translate(x * s, 0.8 * h, 0.77 * s)),
   ];
   const turn = basis(m.up, m.aim);
   return parts.map((g) => seat(g, { turn, center: m.pos }));
@@ -472,6 +472,42 @@ const BASTION_DETAIL = {
   },
 };
 
+/**
+ * `material` with a fill (a plan's `fill`): a share of its own paint given off as light, most from what faces the view.
+ * Space lights a shaded flank with next to nothing, so a dark hull's would show as black; this tells its faces, seams
+ * and bronze apart there, and hardly shows where the star lights it.
+ */
+function filled(material, fill) {
+  material.userData.fill = { value: fill };
+  material.onBeforeCompile = fillPatch;
+  return material;
+}
+function fillPatch(shader) { // one function for every fill, so they share one program (as ships.js rimPatch)
+  shader.uniforms.uFill = this.userData.fill;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform float uFill;')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * ( 0.4 + 0.6 * saturate( dot( normal, normalize( vViewPosition ) ) ) );');
+}
+const hullMaterial = (fill) => filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill);
+const doorMaterial = (color, fill) => filled(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill);
+
+/** Hidden meshes in a capital's hull and door materials, for the view to compile as it is built: one arriving mid-fight then compiles nothing. */
+export function capitalSwatches() {
+  const object = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1);
+  object.visible = false;
+  box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
+  const hull = new THREE.Mesh(box, hullMaterial(0)), doors = new THREE.InstancedMesh(box, doorMaterial(0xffffff, 0), 1);
+  object.add(hull, doors);
+  return {
+    object,
+    dispose() {
+      doors.dispose();
+      box.dispose();
+      for (const mesh of object.children) mesh.material.dispose();
+    },
+  };
+}
+
 /** What each design draws of its own: its markings, structure, lights and marker lamps. */
 const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL };
 
@@ -489,7 +525,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const hullPieces = [
     ...plan.solids.flatMap((s) => solidPieces(s, sides, colors)),
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => turretFittings(s, sides, colors)),
-    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m) => mountPieces(m, colors)) : []),
+    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m) => mountPieces(m, plan.partColors)) : []),
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
@@ -497,7 +533,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const lit = high ? windows(plan, ship, panes, colors) : 0;
   const group = new THREE.Group();
   group.name = 'capital';
-  const hull = new THREE.Mesh(mergeGeometries(hullPieces), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }));
+  const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill));
   hull.name = 'hull';
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   glow.color.setScalar(GLOW_BOOST);
@@ -519,7 +555,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
  */
 function doorMesh(plan) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), new THREE.MeshStandardMaterial({ color: plan.colors.door, roughness: 0.5, metalness: 0.35 }), plan.doors.length * 2);
+  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), doorMaterial(plan.colors.door, plan.fill), plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { HULK_FADE } from '../sim/wreck.js';
 import { coreOf } from '../sim/capitalfight.js';
-import { buildSectionMesh } from './capital.js';
+import { buildSectionMesh, capitalSwatches } from './capital.js';
 
 export const MAX_SHELLS = 16;   // shells drawn at once: two capitals' broadsides, with room
 const SHELL_LENGTH = 16;        // a shell is drawn this long…
@@ -44,13 +44,14 @@ export function createCapitalFight(sim, root, effects) {
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
   const sectionMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 });
-  // Shown to the view's compile from the start (hidden), so the first core or section compiles nothing mid-fight.
+  // Shown to the view's compile from the start (hidden), so the first capital's hull, core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
   swatch.visible = false;
   const swatchSection = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sectionMaterial);
   swatchSection.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(swatchSection.geometry.attributes.position.count * 3).fill(1), 3));
   swatch.add(swatchSection, new THREE.Mesh(coreGeometry, coreMaterial));
-  root.add(swatch);
+  const hulls = capitalSwatches();
+  root.add(swatch, hulls.object);
 
   const flying = []; // { from, to, delay, travel, t, fired }
   const cores = new Map(); // a capital's id → its glow
@@ -151,7 +152,8 @@ export function createCapitalFight(sim, root, effects) {
     dispose() {
       for (const id of [...sections.keys()]) dropSection(id);
       for (const id of [...cores.keys()]) dropCore(id);
-      root.remove(shells, swatch);
+      root.remove(shells, swatch, hulls.object);
+      hulls.dispose();
       shells.geometry.dispose();
       shells.dispose();
       swatchSection.geometry.dispose();

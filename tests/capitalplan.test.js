@@ -87,7 +87,7 @@ test('its point-defence mounts are many, small, named, and sit on the hull\'s su
   const pds = MERIDIAN.mounts.filter((m) => m.kind === 'pd');
   assert.ok(pds.length >= 24, `${pds.length} point-defence mounts`);
   for (const m of pds) {
-    assert.ok(m.size <= 4, `${m.name} is ${m.size} round`);
+    assert.ok(m.size <= 5, `${m.name} is ${m.size} round`);
     const at = new Vector3(...m.pos);
     assert.ok(Math.abs(gapAt(at)) < 1, `${m.name} at ${m.pos} is ${gapAt(at).toFixed(2)} off the hull`);
   }

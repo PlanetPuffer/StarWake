@@ -22,15 +22,17 @@ export const ROLE_RADIUS = {
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as command ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
-  carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
-  // A capital ship's parts (see gen/capitalplan.js): a point-defence turret on a mount 6 across, a bay at the back of a
-  // hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick, and the Bastion's terrace
-  // battery on a sponson roof 64 across.
-  pdturret: [2.6, 3], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [9, 10],
+  carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.1, 6.9],
+  // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
+  // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick, and
+  // the Bastion's terrace battery on a sponson roof 64 across. Its guns, and a ringfort's, a leviathan's, a maelstrom's and
+  // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
+  // (tests/partsfit.test.js).
+  pdturret: [4.2, 4.8], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [11.3, 12.5],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
-  barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
-  ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
+  barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
+  ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2], // a ring is planned at its share of its fort's radius
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
@@ -494,7 +496,7 @@ export const eye = (w, pos, opts = {}) => part('eye', 'box', [w, w * 0.2, 0.04],
 /** The parts that make a carrier's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
 const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom', 'spine', 'barrel', 'fin', 'prong']);
 const TAPER_CUTS = 6; // a tapered part's hit box is cut this many times along its length
-/** The share of its host's radius a carrier's or a dreadnought's turret is planned at: what it stood at before they grew. */
+/** The share of its host's radius a carrier's or a dreadnought's turret is planned at: what it stood at before they grew, as big as their decks have room for (tests/partsfit.test.js). */
 export const TURRET_SHARE = Object.freeze({ carrier: 0.0625, dreadnought: 0.055 });
 
 /**
@@ -691,6 +693,19 @@ function turretDesign(r) {
 }
 
 /**
+ * A capital ship's gun (a point-defence turret, a terrace battery): a turret with glowing tips, so it is found on its
+ * hull from attack range: a light at each muzzle, elevating with its barrel, and one on its crown. They lie inside the
+ * turret's reach, so they size nothing.
+ */
+function capitalGunDesign(r) {
+  const built = turretDesign(r), twin = built.design === 'twin', on = { pivot: 0, material: 'glow' };
+  const width = twin ? 0.4 : 0.3;
+  for (const [x, y, z] of built.guns.filter(([gx]) => gx > 0)) built.parts.push(part('tip', 'cylinder', [width, width, 0.2], [x, y, z + 0.18], { ...on, mirror: true, elevates: true }));
+  built.parts.push(part('tip', 'sphere', [0.8, 0.5, 0.8], [0, twin ? 0.86 : 0.78, 0.15], on));
+  return built;
+}
+
+/**
  * A carrier's hangar bay, facing -Z: a hood over a glowing mouth (a clam), or a wide slot crossed by ribs (a slot). Each
  * has ribs across its frame's top, an apron out under its mouth with a guide rail down each side, and a row of landing
  * lights along the mouth's sill.
@@ -744,8 +759,8 @@ export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0
 const HATCH_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: -0.3 }); // a dreadnought's hatches pop out
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
 export const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
-const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
-const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
+const BROADSIDE_AT = [0.26, 0.482]; // a dreadnought's batteries sit these shares of the way down its hull from the prow (clear of its turrets on every hull)…
+const BROADSIDE_LOW = -0.2;      // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
 const TUBES_AT = [-0.22, -0.17, -0.12]; // its missile tubes (its `guns`) along its spine, these shares of its length from the middle
 
@@ -1746,7 +1761,7 @@ const RING_GAP = Math.PI / 4;        // …those within this of its own -Z (a qu
 const RING_TILT = Math.PI / 4;       // its turrets face out from the band, tipped this far toward one face or the other…
 const RING_CONE = Math.cos(Math.PI / 3); // …and fire only at a player within 60° of that (see createMount's `cone`)
 const FORT_RINGS = [0.66, 1];        // a ringfort's inner and outer rings' radii, as shares of its own
-const FORT_PYLON = 0.71;             // its pylons stand this far out (between the rings' bands)…
+const FORT_PYLON = 0.68;             // its pylons stand this far out (between the rings' bands)…
 const FORT_PYLON_TILT = (40 * Math.PI) / 180; // …tipped this far out of its middle plane, up and down by turns
 const CANNON_DRUM = 0.3;    // its core's flak cannons: the drum's radius, as a share of the core's half-width…
 const CANNON_SEAT = 0.8;    // …its centre this many of its radii above its cap's face…
@@ -1975,7 +1990,7 @@ const MAEL_ARC = (80 * Math.PI) / 180;      // …each this long, the gaps betwe
 const MAEL_SECTIONS = 8;                    // …in this many straight sections…
 const MAEL_RING = 0.85;                     // …at this share of its radius
 const MAEL_GUN = (28 * Math.PI) / 180;      // its turrets stand this far either side of an arc's middle…
-export const MAEL_TURRET = 0.04;            // …this big, as a share of its radius (they are turrets of a ship this size)
+export const MAEL_TURRET = 0.056;           // …this big, as a share of its radius (they are turrets of a ship this size)
 const MAEL_DISC = [0.17, 0.23, 0.29, 0.35, 0.42]; // its accretion disc's rings, out from the core
 
 /** A point at angle `a` round the upright axis from -Z (toward +X), `r` out, `y` up. */
@@ -2460,7 +2475,7 @@ const DESIGNS = {
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],

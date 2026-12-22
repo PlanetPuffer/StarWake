@@ -1723,3 +1723,11 @@ Bugs the owner reported; not yet investigated beyond a first look at where each 
 - **Weak play barely loses the war** (`tests/warpace.test.js`): 17 of 30 campaigns against a floor of over 15 (54% over
   300; it was 65%), since fewer defences means fewer front lines lost. The next change that takes defences or defends off
   the route must re-measure; `MOVES.frontLost`, not the floor, is the lever.
+
+## Capital and boss parts, and the Bastion's hull (capital-parts)
+
+- **A turret's shader compiles as the first turrets arrive**: `turrets.js` draws them instanced, and `ships.js rimSwatches`
+  holds only plain meshes, so the instanced program is compiled mid-fight (as before this PR). Add an instanced swatch.
+- **A leviathan's node touches the next segment's hit sphere** by 0.2 at its biggest, and a **maelstrom's turret base
+  overhangs its section** by up to 0.5. Neither shows in play; `tests/partsfit.test.js` covers neither.
+- **The Bastion's bronze bands and its parts' bronze are close** (their glow and rim tell them apart).

@@ -21,7 +21,7 @@ test('a battery is an armoured part, not a guard, in a casemate or a sponson wit
   assert.equal(s.big, true);
   assert.ok(!s.guard, 'not a guard');
   assert.equal(s.shield, 0);
-  assert.ok(s.hull >= 100 && s.hull <= 140);
+  assert.ok(s.hull >= 140 && s.hull <= 180);
   assert.ok(POINTS.broadside > 0);
   assert.equal(designsOf('broadside').length, 1);
   const designs = new Set();

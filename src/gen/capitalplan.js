@@ -10,6 +10,7 @@
 // point-defence mounts (drawn only: each stands a few units proud of the hull). Each solid names its `part`, for the
 // look, and a gun's solids name their `mount`.
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { ROLE_RADIUS } from './shipplan.js';
 
 const Z = new Vector3(0, 0, 1);
 
@@ -28,8 +29,8 @@ const SECTION = [55, BAY.long, 48, BAY.long, 55];
 const SECTIONS = Object.freeze([[-254, -HUB], [HUB, 254]]);
 /** A main battery: its housing's radius and half-height, its barrels' half-sizes (width, height, length). */
 const MAIN = { radius: 18, half: 7, barrels: [10, 4, 35] };
-/** A point-defence mount's base radius. */
-export const PD_SIZE = 3;
+/** A point-defence mount's base radius: the biggest turret's that stands on one. */
+export const PD_SIZE = ROLE_RADIUS.pdturret[1];
 
 const box = (part, center, half, turn = null) => ({ type: 'box', part, center, half, turn });
 
@@ -157,7 +158,8 @@ const MOUNTS = [...MAINS, ...pdMounts()];
  * hull with its `up` out of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's
  * base radius; a main battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see
  * meridianParts), `cripple` (its turrets down, with every bay, that cripple it: two thirds of its 36, see
- * sim/capitalraid.js crippled) and its colours.
+ * sim/capitalraid.js crippled), its colours, and its `partColors`: the paint its parts wear (and its guns' mounts where it
+ * carries none), its side's colours apart from its hull's, with the glow of their tips and the rim round them.
  */
 export const MERIDIAN = freeze({
   design: 'meridian', side: 'compact', name: 'Meridian carrier', length: LENGTH,
@@ -177,6 +179,8 @@ export const MERIDIAN = freeze({
     hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
+  fill: 0.06, // what its shaded side gives off of its own (see render/capital.js filled): a little lighter than the Bastion's
+  partColors: { body: 0x1f56a8, accent: 0xd4ecff, dark: 0x16233a, glow: 0x28d2ff, rim: 0x28d2ff }, // azure and ice on its ivory, lit cyan
 });
 
 // The Bastion (the Hegemony's): a terraced fortress, as bulky as the Meridian is long. A base keep runs most of its
@@ -199,7 +203,7 @@ const B_SPONSONS = Object.freeze([-170, 170]); // each sponson's middle along th
 const B_SECTION = [30, BAY.long, 30, BAY.long, 30]; // along a sponson from its fore end: bulkhead, bay, bulkhead, bay, bulkhead
 const B_DOOR = 4;                          // a door's thickness, flush with its mouth
 const B_NOZZLES = [-78, -26, 26, 78];
-const B_BATTERY = 10;                      // a terrace battery's base radius
+const B_BATTERY = ROLE_RADIUS.terracegun[1]; // a terrace battery's base radius, as PD_SIZE
 const B_CORE = [0, 30, 0];                 // the forge core, in the canyon's floor
 
 /** Its main batteries: on the upper terrace, the lower terrace's shoulders, the prongs and the keel, all aimed along the nose. */
@@ -320,10 +324,12 @@ export const BASTION = freeze({
   guns: [[B_BASE.half[0] + 1, 0, -265], [B_BASE.half[0] + 1, 0, -40], [B_BASE.half[0] + 1, 0, 40], [B_BASE.half[0] + 1, 0, 295]],
   core: B_CORE, // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the canyon
   colors: {
-    hull: 0x4a5058, stripe: 0xc8964a, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x2c3036,
-    gun: 0x5a5148, panel: 0x1e2125, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
-    forge: 0xff7a26, door: 0x3a3f46,
+    hull: 0x70777f, stripe: 0xe8a94e, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x4e545c,
+    gun: 0x86684a, panel: 0x1c1f24, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
+    forge: 0xff7a26, door: 0x8a6236,
   },
+  fill: 0.18, // its graphite is dark, so a bigger share
+  partColors: { body: 0xd8a04c, accent: 0x7a2420, dark: 0x1c1d20, glow: 0xffa21e, rim: 0xffa21e }, // polished bronze and oxblood on its graphite, lit amber
 });
 
 /** Every capital ship's plan by its design. */

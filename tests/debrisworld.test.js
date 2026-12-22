@@ -175,19 +175,27 @@ test('the player\'s bolts and blasts hurt a flung piece', () => {
 test("the player's lance burns a held piece and a flung one on its line", () => {
   const { sim, boss } = field({ loadout: { secondarySlots: 1, secondaries: [{ id: 'lance', level: 1 }, null, null] } });
   const f = sim.player.flight, st = sim.player.secondaries[0].stats;
-  const lance = (p) => { // charged, then let go facing `p`
+  const open = (piece) => { // whether none of the ship's parts stands near the line to it: the aim assist would take the lance to that part
+    const line = piece.pos.clone().sub(f.position).normalize();
+    return boss.parts.every((e) => {
+      const to = e.flight.position.clone().sub(f.position), far = to.length();
+      return line.angleTo(to) > Math.asin(Math.min(1, e.radius / far)) + 0.1;
+    });
+  };
+  const lance = (pick) => { // charged, then let go facing the piece `pick` gives; that piece, and the step's events
     sim.player.secondaries[0].charges = 1;
     steps(sim, st.chargeTime + 0.1, () => false, () => controls(sim, { secondary: true }));
+    const p = pick();
     f.quaternion.setFromRotationMatrix(new Matrix4().lookAt(f.position, p.pos, new Vector3(0, 1, 0)));
     sim.player.target = null;
-    return steps(sim, DT);
+    return [p, steps(sim, DT)];
   };
   steps(sim, DT);
-  const [p, q] = held(sim);
-  const first = lance(p);
+  const [p, first] = lance(() => held(sim).find(open));
   assert.ok(!p.alive && first.some((ev) => ev.type === 'debrisBreak'), 'a held piece');
+  const q = held(sim).find(open);
   fling(q, q.pos.clone().sub(boss.flight.position).normalize(), SPEC.speed);
-  const second = lance(q);
+  const [, second] = lance(() => q);
   assert.ok(!q.alive && second.some((ev) => ev.type === 'debrisBreak'), 'a flung piece');
 });
 

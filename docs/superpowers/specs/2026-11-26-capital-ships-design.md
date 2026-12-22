@@ -730,3 +730,56 @@ the head-on test)*; (3) the NPC turn-for-home test passed without `homeward` (a 
 ship is now limp, so only the edge's turn flies it, and it fails without `homeward`; (4) doc claims (the head-on
 slowing, the cost, the open-space spots, simkit's comment): corrected. Not taken: making `offBody` foresee a turn's
 swing (the floor's search now keeps the capital moving, and the turn's loss is a few units).
+
+### Parts you can see and hit (the owner, 2026-12-08 and 2026-12-21: parts lost against the hull, small; a Bastion too dark to see)
+
+**The parts' look.** Each plan has `partColors`, the paint its parts wear: azure and ice lit cyan on the Meridian's
+ivory, polished bronze and oxblood lit amber on the Bastion's graphite. `armParts` gives every part one palette of it, with
+its `rim`, so the bosses' rim light (`ships.js`, `turrets.js`) picks them up with no new code or per-frame work; a
+capital's turrets and terrace batteries also have a glowing crown and muzzles (`shipplan.js capitalGunDesign`). A capital
+drawn without parts paints its fixed mounts the same. The Bastion's amber is close to the type colour of a ship that hurts
+on contact *(a ruling for the owner to check: the warm colours are all taken, by types, windows and the beacons, and these
+are guns bolted to a hull)*.
+
+**The Bastion's hull.** Two causes. Its paint gave back about 8% of the light (the Meridian's about 78%), with its trim
+and doors darker still, so its star hardly showed it and its seams were lost; and space lights a shaded flank with next
+to nothing, so there it was black. The paint is a lighter graphite (about 18%, less than a quarter of the Meridian's), with
+bronze guns and doors and brighter bands; and its hull and doors have a **fill** (`BASTION.fill`, `capital.js filled`): a
+share of their own paint given off as light, most from what faces the view. The Meridian has a
+small one (0.06) only so that the Bastion stays the darker of the two on their shaded sides *(my call)*. It is one line in the
+materials it already had, so no new draw calls; a hidden swatch has both compiled with the view, so a capital
+arriving compiles nothing for its hull and doors (its turrets' instanced shader never had a swatch: backlog). Rulings *(mine)*: the scene's lights are left alone (they light every ship); in a nebula
+the gas takes 91 to 98% of any light by 600 and all of it by 900, whatever the paint: that is what a nebula is for
+(it hides ships), so it is left, and is on the checklist for the owner. Low quality draws no windows, seams or
+buttresses, as before; its terraces, bands and doors are told apart by the paint and fill.
+
+**The parts' size.** One size, a part's plan radius (`ROLE_RADIUS`, `MAEL_TURRET`), gives its model, hit sphere, muzzles,
+seat, wreck and preview; a capital's mounts now take theirs from it too (`PD_SIZE`, `B_BATTERY`). `tests/partsfit.test.js`
+holds, over 40 looks of each host, that no two parts' hit spheres overlap, a ringfort's pylons clear its rings all the way
+round their turn (they stand 0.68 of its radius out, from 0.71, to make room; a
+dreadnought's batteries moved a little along and up its flanks for the same reason), every turret stands on its hull or ring with its
+muzzles clear of it wherever it fires, and bays, engines and emitters fit their slot, nozzle and ring.
+
+Seconds to break one (`tests/tools/partkill.mjs`: a stock Wayfarer 350 off, an aim wandering 1.2 degrees; the median of 24, of 72 for the broadside battery),
+before and after, with aim assist (the default) and without:
+
+| Part | Radius (px at 1080) | Hull | With assist | Without |
+|---|---|---|---|---|
+| Point-defence turret (either capital) | 2.7 to 4.3 (12 to 19) | 50 | 1.3, 1.3 | 5.3, 2.8 |
+| Terrace battery | 9.7 to 12.2 (43 to 54) | 120 | 2.6, 2.6 | 2.7, 2.5 |
+| Broadside battery (dreadnought) | 5.6 to 6.7 (25 to 30) | 120 to 170 | 3.4, 3.3 | 5.5, 5.9 |
+| Ringfort's pylon | 4.9 to 6.1 (22 to 27) | 150+50 | 4.1, 4.1 | 14.2, 10.4 |
+| Ringfort's turret | 2.7 to 3.8 (12 to 17) | 70 | 1.6, 1.6 | 8.6, 4.6 |
+| Leviathan's node | 2.9 to 3.6 (13 to 16) | 120 | 3.4, 3.4 | 11.8, 7.6 |
+| Maelstrom's turret | 3.8 to 5.3 (17 to 23) | 70 | 1.9, 1.9 | 35.6, 19.3 |
+
+Rulings *(mine)*: kill time is judged with aim assist, as the game is played by default; without it the small ones fall
+faster, which is what "easier to hit" asks. **Left at their size:** a shield emitter (bigger, it falls faster, and the hull
+to make up for it takes the Hegemony's step into the Meridian raid at sector 8 from 7.0% to past its 8% band), a bay (big
+enough already, and its hull is held by the same band), a carrier's and a dreadnought's turrets (bigger, they overlap and
+dip their muzzles in the deck), engines, hangars, vents, plates, capacitors and clamps (26 pixels across or more) and an ovarch's
+glands (its own kind of target).
+
+**The review** (a fresh reviewer on the whole diff) found the ringfort's bigger pylon reaching its crossed outer ring (fixed,
+its test seen failing first), the amber above, and the swatch claim too wide (corrected). Left: a leviathan's node now just
+touches its neighbour segment's hit sphere (by 0.2), and a maelstrom's turret base overhangs its section by 0.5 at worst.

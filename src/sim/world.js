@@ -3560,14 +3560,13 @@ export function createSim({
 
   /**
    * Capital ship `cap`'s parts (its plan's partMounts: turrets, bays, engines and its rings' emitters) pinned on as it
-   * jumps in, on its clock, in its paint, of its side, and sharing by their POINTS its pay less the clear's (see
+   * jumps in, on its clock, in their own paint (its plan's partColors), of its side, and sharing by their POINTS its pay less the clear's (see
    * bosspay.js capitalPay). Its hull keeps no health: only its parts break (see capitalraid.js). A raid's are fenced
    * as a boss's are (they fight only you). A fleet battle's (`battle`) are not: its turrets fire on the other side's
    * ships, and the other side's bombers can break them (see hurt); no ship takes one as its quarry but a bomber.
    */
   function armParts(cap, battle = false) {
-    const c = cap.colors;
-    cap.palette = { body: c.hull, accent: c.stripe, glow: c.engine, dark: c.panel, ...RAIDER_FINISH };
+    cap.palette = { ...cap.plan.partColors, ...RAIDER_FINISH };
     cap.fenced = !battle;
     cap.battle = battle;
     cap.look = capitalLookRng.int(0, 0xffffffff);
