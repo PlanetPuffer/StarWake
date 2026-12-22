@@ -16,7 +16,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
-import { raidSector } from './capitalkit.js';
+import { breakPart, raidSector } from './capitalkit.js';
 
 const GATE_FAR = 550; // the farthest of world.js GATE_DISTANCES: a gate no farther came from a turn of the nose
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
@@ -80,20 +80,19 @@ test("a rival capital downed as you face its core: the gate opens clear of its h
   }
 });
 
-test("a raid's capital crippled as you face it: the gate opens clear of its hull, and it never drifts into the gate", () => {
+test("a raid's capital finished as you face it: the gate opens clear of its sections and torn rings, and none drifts into it", () => {
   for (const seed of [3, 4]) {
     const sim = raidSector(seed);
     fly(sim, CAPITAL_ARRIVAL + 1);
     const [cap] = sim.capitals;
+    sim.skipWave(); // crippled at once
+    assert.ok(fly(sim, 1, (e) => e.type === 'finisherOpen'), `seed ${seed}: the finisher opens`);
+    for (const part of sim.finisher.parts) breakPart(sim, part); // each ring torn loose, then the ship breaks up
     const middle = cap.flight.position.clone(), up = new Vector3(0, 1, 0).applyQuaternion(cap.flight.quaternion);
     aim(sim, middle.clone().addScaledVector(up, cap.hull.max.y + 150), middle);
-    assert.ok(hullGap(cap, ahead(sim)) < GATE_RADIUS + GATE_CLEAR, `seed ${seed}: no room ahead, by its hull`);
-    sim.skipWave(); // crippled at once
-    assert.ok(fly(sim, 2, (e) => e.type === 'gateOpen'), `seed ${seed}: the gate opens`);
-    assert.ok(cap.crippled);
-    assert.ok(hullGap(cap, sim.gate.pos) >= GATE_RADIUS + GATE_CLEAR, `seed ${seed}: the gate opens ${hullGap(cap, sim.gate.pos).toFixed(0)} from its hull`);
-    const gap = nearestHull(sim, 60);
-    assert.ok(gap >= 0, `seed ${seed}: it drifted ${(-gap).toFixed(0)} inside the gate's ring`);
+    assert.ok(fly(sim, BREAKUP_TIME + 1, (e) => e.type === 'gateOpen'), `seed ${seed}: the gate opens`);
+    const gap = nearestHull(sim, BREAKUP_TIME + HULK_LIFE.capital + 1);
+    assert.ok(gap >= 0, `seed ${seed}: a section came ${(-gap).toFixed(0)} inside the gate's ring`);
   }
 });
 

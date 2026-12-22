@@ -81,6 +81,13 @@ export const SCENES = {
       sw.sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
       sw.advance(4);
     }`,
+  ringrun: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
+    { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
+      ${FACE('at(-19, 111, -440)', 'at(20, 130, -270)')} }`,
+  forge: `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, capital: 'bastion', mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+    sw.sim.invincible = true; sw.advance(6); sw.sim.skipWave(); sw.advance(3); // the other finisher: in the canyon, its columns up
+    { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
+      ${FACE('at(120, 70, -24)', 'at(0, 45, 0)')} }`,
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
