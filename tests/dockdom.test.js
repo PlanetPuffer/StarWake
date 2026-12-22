@@ -2,6 +2,7 @@
 // phase stepper, its note with no WebGL, and the run so far counted mid-run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FakeElement, installDom } from './domkit.js';
 
 installDom();
@@ -179,6 +180,9 @@ test("a side's Pilots page: the rival's pilots on theirs, none on yours; choosin
   const theirs = progress.war.campaign.rosters.hegemony;
   assert.deepEqual(pilotTiles().map((t) => t.dataset.id), theirs.map((p) => `pilot:${p.id}`));
   assert.equal(root.querySelectorAll('.enc-tile').length, theirs.length, 'a roster tile on the Pilots page');
+  const grid = root.querySelector('.enc-tiles'); // straight under the count line, with no section heading to space it
+  assert.equal(grid.parentElement, root.querySelector('.enc-page'));
+  assert.match(readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8'), /^\.enc-page > \.enc-tiles \{ margin-top: 16px; \}$/m);
   const p = theirs[0];
   tile(`pilot:${p.id}`).click();
   assert.equal(tile(`pilot:${p.id}`).getAttribute('aria-pressed'), 'true');

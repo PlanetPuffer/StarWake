@@ -233,3 +233,42 @@ test('a capital ship show draws the whole ship and frames all of it, not one of 
     view.dispose();
   }
 });
+
+// The preview's canvas at 1280x720 and at 1600x900, in pixels, and a narrow one.
+const STAGES = [[518, 237], [660, 303], [360, 220]];
+
+/** The box on screen (normalised device coordinates) of every vertex `view` draws of its capital ship. */
+function capitalOnScreen(view) {
+  let ship = null;
+  view.scene.traverse((o) => { if (o.userData.lamps) ship = o; });
+  view.scene.updateMatrixWorld(true);
+  view.camera.updateMatrixWorld();
+  const box = new THREE.Box2(), p = new THREE.Vector3(), q = new THREE.Vector2();
+  ship.traverseVisible((o) => {
+    const at = o.isMesh && !o.isInstancedMesh ? o.geometry.attributes.position : null;
+    for (let i = 0; i < (at?.count ?? 0); i++) {
+      p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).project(view.camera);
+      box.expandByPoint(q.set(p.x, p.y));
+    }
+  });
+  return box;
+}
+
+test('a capital ship show, settled, holds the whole ship in the middle of the preview, filling most of it', () => {
+  for (const id of ['meridian', 'bastion']) {
+    for (const [width, height] of STAGES) {
+      const view = createShowView(options(id));
+      for (let frame = 1; frame <= 20 / DT; frame++) {
+        view.frame(DT, width, height);
+        if (frame * DT < OPENING + 2 || frame % 30) continue; // settled, then every half second of its turn
+        const box = capitalOnScreen(view), where = `${id} at ${width}x${height}, ${(frame * DT).toFixed(1)} s`;
+        const mid = box.getCenter(new THREE.Vector2()), size = box.getSize(new THREE.Vector2()).multiplyScalar(0.5);
+        assert.ok(box.min.x >= -1 && box.min.y >= -1 && box.max.x <= 1 && box.max.y <= 1, `${where}: not whole`);
+        assert.ok(Math.abs(mid.x) < 0.03 && Math.abs(mid.y) < 0.03, `${where}: off centre by ${mid.x.toFixed(2)}, ${mid.y.toFixed(2)}`);
+        const fill = Math.max(size.x * width, size.y * height) / Math.min(width, height);
+        assert.ok(fill > 0.6, `${where}: fills only ${fill.toFixed(2)} of the preview's shorter dimension`);
+      }
+      view.dispose();
+    }
+  }
+});

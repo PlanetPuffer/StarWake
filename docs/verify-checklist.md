@@ -633,6 +633,6 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 ## Encounters fixes (encounters-fixes)
 
 - [ ] Dock, Encounters, Capital ships (both destroyed at least once): the Meridian's and the Bastion's previews show the
-      whole ship through its jump in, big enough to read (it shares the frame with your stand-in), and hold the frame rate.
+      whole ship, centred and large once it has jumped in, as the view turns round it, and hold the frame rate.
 - [ ] Flying for the Bloom: both navies' Pilots pages show their rosters, and a tile opens its dossier.
 - [ ] Encounters, Bosses: the carrier and the dreadnought read as command ships.

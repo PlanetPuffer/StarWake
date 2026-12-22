@@ -1717,8 +1717,6 @@ Bugs the owner reported; not yet investigated beyond a first look at where each 
 
 - A Bloom pilot meets no rival flights (`castFor` in `src/sim/campaign.js` gives none to a side not at war), though
   the Encounters tab now shows both navies' pilots. Owner to say whether the Bloom should meet them.
-- On a Pilots page the roster tiles sit hard under, and slightly over, the "n / 54 defeated" line (seen in
-  `npm run shot -- encounters`; not new with this PR).
 
 ## Squadron sectors down to 30% (squadron-share)
 
