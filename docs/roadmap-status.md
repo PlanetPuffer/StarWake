@@ -302,8 +302,8 @@ focus (the owner may reorder them):
   PR 2); help, trust and a warning; the duel and quarter; more lines.
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
-  pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec drafted, awaiting the
-  owner.** Three full PRs on Opus, one at a time; none beside another build in `world.js`.
+  pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
+  owner on 2026-12-21**, bombers cheaper and named pilots dearer. Three full PRs on Opus, one at a time; none beside another build in `world.js`.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface

@@ -2,7 +2,8 @@
 
 Designed 2026-12-21 from the owner's request of that day. Builds on `2026-11-26-landing-design.md` (the bay),
 `2026-11-26-capital-ships-design.md` (your capital in the field), `2026-11-26-fleet-battles-design.md` (the bands of a
-battle) and `2026-11-26-war-campaign-design.md` (the roster). **Drafted, awaiting the owner.** Marks: *(Owner)* decided
+battle) and `2026-11-26-war-campaign-design.md` (the roster). **Approved by the owner on 2026-12-21** with the
+recommended answers and two prices changed (bombers down, named pilots up; see the end). Marks: *(Owner)* decided
 by the owner; *(Proposal)* awaits the owner's approval with this spec; *(Ruling)* a detail this spec settles. Prices are
 base prices: multiply by 1.24 at sector 4, 1.56 at 8, 1.88 at 12. Mockup:
 `docs/mockups/hangar-command/hangar-command.html` (open it in a browser; its buttons and number keys work).
@@ -64,17 +65,18 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
 |---|---|---|---|---|---|---|
 | Fighters | 250 | 310 | 390 | 470 | any | two plain wingmen |
 | Elite | 350 | 430 | 550 | 660 | Corporal | one elite wingman, full kit |
-| A named pilot | 200 / 300 / 500 | 250 / 370 / 620 | 310 / 470 / 780 | 380 / 560 / 940 | Sergeant | a rookie / regular / veteran, own ship |
-| Bomber flight | 700 | none: from sector 7 | 1,090 | 1,320 | Lieutenant | a gunboat and a frigate; battles only |
+| A named pilot | 350 / 500 / 800 | 430 / 620 / 990 | 550 / 780 / 1,250 | 660 / 940 / 1,500 | Sergeant | a rookie / regular / veteran, own ship |
+| Bomber flight | 450 | none: from sector 7 | 700 | 850 | Lieutenant | a gunboat and a frigate; battles only |
 | *Rescue shuttle (§2)* | 300 | 370 | 470 | 560 | any | one pod fetched |
 | *Hurry the crews (§2)* | 100 | 120 | 160 | 190 | any | 4 s repairs, this landing |
 
 - **Prices that climb** *(Proposal)*: each further order in a sector costs half the base more (×1, ×1.5, ×2). The bay's
   sector factor and your rank's discount apply; its extra for a second visit does not.
-- **What a bay costs you**: in a battle at sector 8, the bombers and any two more come to **2,300 to 3,400**, against
+- **What a bay costs you**: in a battle at sector 8, the bombers and any two more come to **2,300 to 4,100**, against
   about 4,300 for winning it. In a squadron sector the wing's places allow 400 to 1,200.
-- **Priced by what they land**, by the harness's measures: an elite fires 1.75 times a plain wingman from one place, a
-  pair 2 from two; a named rookie, regular and veteran 0.92, 1.05 and 1.36. A pilot is cheap because you risk a person.
+- **Priced by what they land, and by who they are**, by the harness's measures: an elite fires 1.75 times a plain wingman from one place, a
+  pair 2 from two; a named rookie, regular and veteran 0.92, 1.05 and 1.36. A pilot costs more than that alone would make them
+  *(Owner, 2026-12-21)*: they fly a player's ship with a mind of their own, and may be asked for by name again.
   They cost the tier they **fly** at (a high rank lifts it), not the one they hold.
 - **Limits, not price, hold a rich pilot** *(Ruling)*: each order once a sector, three a sector over all your landings,
   never past the wing's four places (`MAX_WING`), and in a squadron sector an elite **or** a named pilot, not both
@@ -198,7 +200,7 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
   A battle does not, since mates now dock there: its bands are run again.
 - **Ships on the field**: a battle may hold two bombers over its twelve, and four in the wing as now.
   `fleetperf.test.js` is run with them out against its same limit (twice the prism fight). Not timed here; if it fails,
-  the bombers wait for two places in the fleet and the price falls to 350.
+  the bombers wait for two places in the fleet and the price falls to 250.
 
 ## 9. PR plan *(Ruling)*: one at a time, none beside another build in `world.js`
 
@@ -210,7 +212,16 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
 
 A minor version bump each (new behaviour, old saves read). A changelog fragment with each.
 
-## For the owner
+## Decided by the owner (2026-12-21)
+
+The recommendation in each question below, with two prices changed: "lower the cost of the bombers and increase cost for a
+named pilot, aren't those pilots more overpowered?" *(Ruling, the coordinating session's numbers)*: the bomber flight's
+base falls from 700 to 450, a named pilot's rises from 200 / 300 / 500 to 350 / 500 / 800, so a rookie costs what an elite
+does and a veteran is the dearest thing on the menu. PR 2 and PR 3 measure what each brings in a battle, dodging and
+survival included, not only what it fires, and set the prices by that. The fleet war spec, being drafted, may change
+what bombers are worth and whether the rival buys too; where it does, it amends this one.
+
+## The questions, as asked
 
 1. **Free to call home, paid to hurry?** *Recommended: yes*; ships already retreat for free.
 2. **The prices and limits of §3**: fighters 250, elite 350, a pilot 200 to 500, bombers 700; each once and three a
