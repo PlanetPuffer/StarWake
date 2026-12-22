@@ -77,7 +77,7 @@ test("a mate's kill of the one shooting at you is a save; of a rival pilot, the 
   assert.equal(save?.what, 'save');
   assert.equal(save.id, w.pilot.id);
   const rival = foeAt(sim, w.flight.position, new Vector3(-1, 0, 0), 150);
-  rival.pilot = { id: 'prival', callsign: 'ANVIL', habit: 'stubborn', traits: {}, fly: {}, broke: false, breakT: 0, hurtBy: -1 };
+  rival.pilot = { id: 'prival', callsign: 'ANVIL', broke: false, breakT: 0 };
   sim.pilotLog.prival = { downed: null, killedYou: false, kills: 0 };
   fresh(sim);
   shoot(sim, rival, 1e6, 'wing', w.id);

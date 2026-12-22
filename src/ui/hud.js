@@ -916,7 +916,7 @@ export function twistNote(twist) {
   switch (twist) {
     case 'ion': return 'ION STORM · SHIELDS RECHARGE AT HALF RATE';
     case 'elite': return `ELITE WAVE AHEAD · ${pct('elite')} CREDITS IF CLEARED`;
-    case 'bounty': return 'BOUNTY · AN ACE FLIES WITH THE ENEMY';
+    case 'bounty': return 'BOUNTY · AN ACE IS HUNTING YOU';
     case 'salvage': return 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN';
     default: return '';
   }
@@ -989,6 +989,9 @@ export function foeRows(sim, max = FOE_ROSTER_MAX) {
 
 /** The message as a lone elite arrives (an eliteArrive event): ELITE and its role's name. */
 export const eliteText = (ev) => `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`;
+
+/** The message as a bounty's ace arrives (an aceArrive event): its rank and name, and its hull. */
+export const aceArriveText = (ev) => `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`;
 
 /** The message as a bounty is paid (a bounty event): a bounty's ace by name, or a rogue's. */
 export const bountyText = (ev) => (ev.name ? `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS` : `ROGUE BOUNTY · +${ev.credits} CREDITS`);

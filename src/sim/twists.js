@@ -16,8 +16,11 @@ export const TWISTS = Object.freeze({
   ambush: { name: 'AMBUSH', reward: 25 },         // the first wave is already there, on both sides
 });
 
-/** The credits a bounty on sector `n`'s ace pays: about what a sector earns. */
-export const bountyFor = (n) => 100 + 100 * n;
+/**
+ * The credits a bounty on sector `n`'s ace pays (the bounty ace design, §5): from about sector 8 more than any other
+ * twist adds, as the only one you must win a duel for; still well under what the sector itself banks.
+ */
+export const bountyFor = (n) => 50 + 150 * n;
 
 /** What `twist` (an id, or null for none) adds to a cleared sector that earned `credits`, rounded down. */
 export const twistReward = (twist, credits) => (twist ? Math.floor((TWISTS[twist].reward * credits) / 100) : 0);

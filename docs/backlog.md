@@ -602,9 +602,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Against the rogue reference a Compact on plain pulse blasters sits at 0.893× on the gunned floor (the owner's 0.9×);
   the bands are measured against each side's rival because rogues send no raids yet. Re-measure it when rogues raid
   (PR 3).
-- A bounty twist's ace is not fenced, so a rival's fire can kill it and its bounty is lost (a kill by an NPC pays
-  nothing), though the wing treats it as yours to take (wing.js `huntable`). The owner's call: fence the ace, or
-  accept the loss as part of infighting.
 - The surface director's fliers (faster while a radar dish stands) are not fenced: only the packs a caller summons
   are read as the spec's "reinforcements". The owner's call whether that stream counts too.
 
@@ -1723,3 +1720,17 @@ it), and add new deferred findings here in the PR that defers them.
 - **A leviathan's node touches the next segment's hit sphere** by 0.2 at its biggest, and a **maelstrom's turret base
   overhangs its section** by up to 0.5. Neither shows in play; `tests/partsfit.test.js` covers neither.
 - **The Bastion's bronze bands and its parts' bronze are close** (their glow and rim tell them apart).
+
+## The bounty ace buffed (bounty-ace)
+
+- **A light ship meets a wall at sector 7.** The ace's dodge eases in from sector 4 (the spec's Built section), and the
+  last steps, to 3 times a rival's rest and then a rival's own, cost a lighter ship most: half upgraded, the scripted pilot
+  takes a median of 29 s in sector 6, 56 in 7 and 70 in 8, and with nothing upgraded it does not down one in 120 s from
+  sector 7 (38 s in sector 8 before the dodge). It weaves on a fixed rhythm and fires no secondary, so it is a warning, not
+  a measure. If it plays so, ease the dodge in to a later sector (`ACE_DODGE.full`, which moves the gunboat's
+  `ACE_EASED` hull and gun with it); sector 8's `ACE_FLOOR` holds how far. A fully upgraded ship downs a sector 6 ace a
+  slug sooner (19 s) than one that never dodged (21): its rare rolls there help you a little.
+- **An ace you leave alone lands more than it used to** (`aceduel.mjs --away`; the spec's Built section): about half as
+  much again at sector 8 and over three times from sector 12, on a pilot who neither turns to it nor fires. No
+  term holds it. If a bounty's middle wave feels unfair while you clear the rest, `ACE_FIRE` or its second secondary's
+  sector are the levers.

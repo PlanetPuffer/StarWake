@@ -15,7 +15,8 @@ import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
 import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
-import { ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
+import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
+import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
@@ -462,7 +463,10 @@ function eliteOf(id) {
   const later = (KIT_NEW_GUNS[id] ?? []).map((g) => `from sector ${KIT_GUN_FROM[g]} ${/^[aeiou]/i.test(ITEMS[g].name) ? 'an' : 'a'} ${orList([g])}`);
   const carries = [primary, secondaries, modules].filter((ids) => ids.length > 0).map(orList).join('; ') + (later.length ? `; ${later.join(', ')} in place of its guns` : '');
   const wider = ACE_ROLES.includes(id) ? aceSecondaries(id).filter((s) => !secondaries.includes(s)) : null;
-  const aces = wider ? `An ace also carries a ${orList(ACE_SHIELDS)}${wider.length ? `, and may carry ${orList(wider)}` : ''}.` : null;
+  const [low, mid, top] = ACE_KIT;
+  const aces = wider
+    ? `An ace also carries a ${orList(ACE_SHIELDS)}${wider.length ? `, and may carry ${orList(wider)}` : ''}. Its kit is at level ${low.level}, ${mid.level} from sector ${mid.from} and ${top.level} from ${top.from}, with a second secondary from ${top.from}, and from sector ${ACE_DODGE.from} it dodges once you line it up.`
+    : null;
   const emp = secondaries.includes('emp') || Boolean(wider?.includes('emp'));
   return { from: ELITE_FROM, carries, aces, tip: ELITE_TIP + (emp ? EMP_TIP : '') };
 }

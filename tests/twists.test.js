@@ -41,7 +41,7 @@ test("a reward multiplies the sector's credits", () => {
     if (share % 100 === 0) assert.equal(twistReward(id, credits) * 100, share);
   }
   assert.equal(twistReward(null, 600), 0);
-  assert.equal(bountyFor(3), 400);
+  assert.deepEqual([2, 4, 8, 12, 15].map(bountyFor), [350, 650, 1250, 1850, 2300]);
 });
 
 // ---- On the cards ----
@@ -253,11 +253,12 @@ test('a bounty puts a named ace in the middle wave, and pays when it falls', () 
   const orbit = twistSim('bounty', { planet: true, stage: 'orbit' });
   assert.equal(orbit.aceDue, false, 'the orbit leg has no waves, so no ace');
   toWave(sim, mid);
+  const arrivals = [];
   const comes = (s) => { // the ace is its wave's last group: clear the field each second until it has come
     for (let i = 0; i < 30 / DT; i++) {
       if (i % 60 === 59) s.killAllEnemies();
       s.step(DT, controls(s));
-      s.drainEvents();
+      arrivals.push(...ofType(s.drainEvents(), 'aceArrive'));
       const found = s.enemies.find((e) => e.ace && e.alive);
       if (found) return found;
     }
@@ -265,13 +266,15 @@ test('a bounty puts a named ace in the middle wave, and pays when it falls', () 
   };
   const ace = comes(sim);
   assert.ok(ace, 'the ace never came');
+  assert.deepEqual(arrivals, [{ type: 'aceArrive', id: ace.id, name: ace.ace, role: ace.role }], 'its arrival is called, once');
+  assert.ok(EVENT_TYPES.includes('aceArrive'));
   assert.equal(sim.aceDue, false, 'it has come');
   const skipped = twistSim('bounty');
   toWave(skipped, mid);
   skipped.skipWave(); // debug: the rest of the ace's wave never comes
   assert.equal(skipped.aceDue, false, 'its wave skipped before it came');
   assert.ok(ACE_NAMES.includes(ace.ace), ace.ace);
-  assert.equal(ace.dmg.hullMax, ACE_HULL * ROLE_STATS[ace.role].hull * difficulty(3).hull);
+  assert.equal(ace.dmg.hullMax, ACE_HULL[ace.role] * ROLE_STATS[ace.role].hull * difficulty(3).hull);
   for (const e of sim.enemies) if (e !== ace && e.wave === mid) e.alive = false;
   fly(sim, 3);
   assert.equal(sim.phase, 'wave', 'the wave waits for its ace');

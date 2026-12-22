@@ -129,7 +129,7 @@ export function planWing(rng, kitRng, count, sector, taken, elite = null, lift =
   const roll = rng.next();
   const isElite = regulars || (elite ?? roll < eliteOdds(sector, lift));
   const halved = !regulars && isElite && (elite !== null || roll < eliteOdds(sector));
-  return planArrival(rng, halved ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman', false, open) : null }));
+  return planArrival(rng, halved ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman', null, open) : null }));
 }
 
 /** The wing's growth with the sector: half the enemies' (`k`, a difficulty multiplier), so 1 stays 1. */
@@ -201,7 +201,7 @@ export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe :
  * a freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther.
  */
 function weighed(w, e, sim) {
-  const p = sim.player, habit = w.pilot?.habit;
+  const p = sim.player, habit = w.flying?.habit;
   if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam * (habit === 'wingmate' ? MATE_ROAM : 1)) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
   if (e === p.target) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
@@ -212,7 +212,7 @@ function weighed(w, e, sim) {
 
 /** The enemy that shot `w` lately, while it is fair and near enough to fight; else null. */
 function attackerOf(w, sim) {
-  if (sim.time - w.attackedAt > (w.pilot?.habit === 'grudge' ? Infinity : ATTACKER_TIME)) return null;
+  if (sim.time - w.attackedAt > (w.flying?.habit === 'grudge' ? Infinity : ATTACKER_TIME)) return null;
   const e = sim.enemies.find((x) => x.id === w.attacker);
   return e && fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
 }
@@ -294,9 +294,9 @@ export function think(w, sim, rng, dt) {
   if (m.doing === 'escort') m.linger -= dt;
   if (m.foe && !fairFor(w, m.foe)) m.think = 0;
   if (m.think > 0) return;
-  m.think = w.temper.repick * (w.pilot?.fly.repick ?? 1);
+  m.think = w.temper.repick * (w.flying?.fly.repick ?? 1);
   const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
-  const guard = leashed || w.pilot?.habit !== 'guardian' ? null : guardOf(w, sim);
+  const guard = leashed || w.flying?.habit !== 'guardian' ? null : guardOf(w, sim);
   const attacker = leashed || guard ? null : attackerOf(w, sim);
   const foe = guard ?? attacker ?? (leashed ? null : hunt(w, sim));
   if (foe) {
@@ -344,7 +344,7 @@ export function rivalThink(e, sim, dt) {
   }
   m.think -= dt;
   if (m.think <= 0 || (ai.quarry && ai.quarry !== p && !ai.quarry.alive)) {
-    m.think = QUARRY_EVERY * e.pilot.fly.repick;
+    m.think = QUARRY_EVERY * e.flying.fly.repick;
     ai.quarry = pickQuarry(e, sim);
   }
   const foe = sideQuarry(e, sim) ?? (ai.quarry === p && p.alive && !p.unseen ? p : null);
@@ -393,7 +393,7 @@ function guardThink(w, sim) {
 }
 
 /** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one. */
-export const nerveGone = (w) => !w.pilot.broke && w.pilot.habit !== 'stubborn' && w.dmg.hull < w.pilot.fly.breakAt * w.dmg.hullMax;
+export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
 
 /**
  * Named pilot `w` (a squadron mate, see squadron.js, or a rival) is breaking off hurt: below their nerve's `breakAt` of
@@ -493,7 +493,7 @@ export function bulk(sim) {
 function steerFor(w, sim, seek) {
   _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid, bulk(sim)), AVOID_WEIGHT);
   keepApart(w, sim, _desired);
-  if (w.role === 'rival' && w.pilot?.habit === 'wingmate') matePull(w, sim, _desired);
+  if (w.role === 'rival' && w.flying?.habit === 'wingmate') matePull(w, sim, _desired);
   if (_desired.lengthSq() < 1e-12) _desired.copy(seek);
   return steerToward(w.flight, _desired.normalize());
 }
@@ -505,7 +505,7 @@ function steerFor(w, sim, seek) {
  * when they fire. On a surface the pull-up has the last word, with the fight or the spot as its goal.
  */
 export function wingControls(w, sim, dt) {
-  const f = w.flight, p = w.params, m = w.mind, { speed, reach } = gunOf(w, sim), fly = w.pilot?.fly;
+  const f = w.flight, p = w.params, m = w.mind, { speed, reach } = gunOf(w, sim), fly = w.flying?.fly;
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
@@ -540,29 +540,38 @@ export function wingControls(w, sim, dt) {
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
   if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
-  if (w.pilot?.dodge) dodgeControls(w, sim, c, dt); // a rival's (see the world's addRival): never yet a mate's or an ace's
+  if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's (see the world's addRival): never yet a mate's
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
 /** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. */
 function mateControls(w, sim, c) {
   if (w.pilot.breakT > 0) return { ...c, fire: false, aim: null };
-  if (w.pilot.habit !== 'jinker' || !chased(w, sim)) return c;
+  if (w.flying.habit !== 'jinker' || !chased(w, sim)) return c;
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
 }
 
 // Dodging (the rival flights design, §4, the owner's of 2026-12-08): a named pilot lined up in your sights, or hit,
-// dodges, each by their own traits and in their habit's style. One mechanism for every named pilot (`pilot.dodge`, see
-// createDodge); this PR turns it on for rivals alone: your squadron's mates and the bounty's ace each get it in a build
-// of their own (mates dodging moves the squadron bands).
+// dodges, each by their own traits and in their habit's style. One mechanism for every named pilot (`flying.dodge`, see
+// createFlying): the rivals and the bounty's ace have it on; your squadron's mates get it in a build of their own (it
+// moves the squadron bands).
+
+/**
+ * How a ship flown by someone flies (`ship.flying`: a rival's, a squadron mate's, a bounty ace's; null for any other):
+ * their `traits` and `habit` (pilots.js), `fly` (the multipliers their traits give on their map: pilots.js rivalFlying,
+ * pilotFlying), their `dodge` state at `pace` (see createDodge; null, at a null pace, for one who does not dodge), when a
+ * shot last hit them (`hitAt`) and who last did (`hurtBy`, a ship's id; -1 for none). Who a named pilot is stays on
+ * `ship.pilot`: an ace has none.
+ */
+export const createFlying = ({ traits, habit }, map, pace) => ({ traits, habit, fly: map(traits), dodge: pace ? createDodge(pace) : null, hitAt: -Infinity, hurtBy: -1 });
 
 /**
  * The dodge's numbers: a pilot is lined up while you have them as your target with your lead within `cone` (radians),
  * or was hit within `hit` seconds; they start a dodge once lined up for `react` seconds times their reflexes' react
  * (pilots.js rivalFlying), and on an attack run (firing on their foe) `hold` seconds more times their nerve (a steady
  * pilot holds the run, a nervous one breaks away early); a dodge lasts `time` seconds times their aggression's press
- * (a pushy pilot turns back in sooner), then they rest `rest` times press before the next. `rate`: a jink's or a
- * roll's turns a second (radians).
+ * (a pushy pilot turns back in sooner), then they rest `rest` times press (and the dodge's `pace`) before the next.
+ * `rate`: a jink's or a roll's turns a second (radians).
  */
 export const DODGE = Object.freeze({ cone: (4 * Math.PI) / 180, hit: 0.5, react: 0.5, hold: 0.6, time: 0.9, rest: 1.5, rate: 4.5, kick: 0.4 });
 /**
@@ -570,34 +579,38 @@ export const DODGE = Object.freeze({ cone: (4 * Math.PI) / 180, hit: 0.5, react:
  * your line of fire), the rest break hard across it, boosting, holding fire.
  */
 export const DODGE_STYLE = Object.freeze({ jinker: 'jink', hunter: 'roll', guardian: 'break', grudge: 'break', stubborn: 'break', wingmate: 'break' });
-/** A named pilot's dodge state (`pilot.dodge`): how long lined up, the dodge's time left and the rest after, its side (±1) and count. */
-export const createDodge = () => ({ lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0 });
+/**
+ * A dodge's state (`flying.dodge`, see createFlying): how long lined up, the dodge's time left and the rest after, its
+ * side (±1) and count; and its `pace`, how many times DODGE's rest it takes: 1 a rival's, an ace's longer in the early
+ * sectors (pilots.js aceDodgeAt).
+ */
+export const createDodge = (pace = 1) => ({ lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, pace });
 
 /**
- * Named pilot `w`'s controls `c` (changed in place) with their dodge a step on (see DODGE, DODGE_STYLE): out of a
+ * The controls `c` of `w` (a named pilot or an ace, changed in place) with their dodge a step on (see DODGE, DODGE_STYLE): out of a
  * dodge, the time they have been lined up (by you, or a hit) runs, and once it passes their delay a dodge starts, to
  * the side of your line of fire they draw by turns (each dodge the other way, its first by their ship's id); in one,
  * the style steers. Draws nothing.
  */
 export function dodgeControls(w, sim, c, dt) {
-  const d = w.pilot.dodge, fly = w.pilot.fly, p = sim.player;
+  const { dodge: d, fly, traits, habit, hitAt } = w.flying, p = sim.player;
   if (d.left <= 0) {
     d.rest = Math.max(0, d.rest - dt);
     const aimed = p.alive && p.target === w && p.leadAngle <= DODGE.cone;
-    const hit = sim.time - (w.pilot.hitAt ?? -Infinity) <= DODGE.hit;
+    const hit = sim.time - hitAt <= DODGE.hit;
     d.lined = aimed || hit ? d.lined + dt : 0;
-    const delay = DODGE.react * fly.react + (c.fire ? DODGE.hold * w.pilot.traits.nerve : 0);
+    const delay = DODGE.react * fly.react + (c.fire ? DODGE.hold * traits.nerve : 0);
     if (d.rest > 0 || d.lined < delay) return c;
     d.n++;
     d.sign = (d.n + w.id) % 2 === 0 ? 1 : -1;
     d.left = DODGE.time * fly.press;
-    d.rest = DODGE.rest * fly.press;
+    d.rest = DODGE.rest * d.pace * fly.press;
     d.t = 0;
     d.lined = 0;
   }
   d.left -= dt;
   d.t += dt;
-  const f = w.flight, style = DODGE_STYLE[w.pilot.habit] ?? 'break';
+  const f = w.flight, style = DODGE_STYLE[habit] ?? 'break';
   if (style === 'jink') {
     c.yaw = d.sign * Math.sin(DODGE.rate * d.t);
     c.pitch = Math.cos(DODGE.rate * d.t * 0.7);

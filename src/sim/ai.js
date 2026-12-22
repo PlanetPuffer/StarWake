@@ -860,13 +860,19 @@ const hold = (ship) => ship.ai?.shoal ?? ship.ai;
 export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.alive && comesForYou(ship, sim) ? sim.player : null);
 
 /**
+ * Whether `e` is a bounty's ace the other enemies leave to you: they neither go for it nor hurt it (the bounty ace
+ * design, §2). Not while it flies for your side, a Bloom pilot's rider having turned it.
+ */
+export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
+
+/**
  * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for, and
  * a wingman the Bloom has turned (see wing.js). The player counts (seen and alive) at QUARRY_YOU of their distance (a
  * hunting creature at PREY_YOU, a rider at RIDER_YOU), so it prefers them; then the live wing (in an escort at
  * QUARRY_GUARD of its distance, and in a defend), the freighters (a distress call's, an escort's convoy), a defend's
  * station (at QUARRY_STATION of its distance to its hull's reach), and every other enemy of a
  * hostile side that shows (not hidden), flies free (not a part pinned to its host) and is not fenced off (see the
- * world's makeShip: no boss, add, ground site or hostile satellite). A
+ * world's makeShip: no boss, add, ground site or hostile satellite), nor a bounty's ace (see leftToYou). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
@@ -874,7 +880,7 @@ export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.aliv
 export function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
-  const habit = ship.pilot?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  const habit = ship.flying?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
     if (g && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
@@ -892,12 +898,12 @@ export function pickQuarry(ship, sim) {
   for (const w of sim.wing) nearer(w, guarding ? QUARRY_GUARD : 1);
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
-  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
+  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
   return best;
 }
 
-/** Who named pilot `ship` (a grudge-holder) last took a hit from (`pilot.hurtBy`, a ship's id: see the world's hurt; see foeOf). */
-const grudgeOf = (ship, sim) => foeOf(ship, sim, ship.pilot.hurtBy);
+/** Who named pilot `ship` (a grudge-holder) last took a hit from (`flying.hurtBy`, a ship's id: see the world's hurt; see foeOf). */
+const grudgeOf = (ship, sim) => foeOf(ship, sim, ship.flying.hurtBy);
 
 /**
  * Whom guardian `ship` (a named rival, see pilots.js HABITS) comes for: the ship that last hurt one of their side
@@ -910,14 +916,14 @@ function guardOf(ship, sim) {
 
 /**
  * The ship of id `id` while it lives, shows and flies for a side hostile to `ship`'s: you, a wingman, a freighter or a
- * rival. Else null (and for no id, -1).
+ * rival, never a bounty's ace (see leftToYou). Else null (and for no id, -1).
  */
 function foeOf(ship, sim, id) {
   if (id < 0) return null;
   const p = sim.player;
   if (p.id === id) return p.alive && !p.unseen && hostile(ship.side, p.side) ? p : null;
   const w = sim.wing.find((x) => x.id === id) ?? sim.freighters.find((x) => x.id === id) ?? sim.enemies.find((x) => x.id === id);
-  return w?.alive && !w.hidden && !arriving(w) && hostile(ship.side, w.side) ? w : null;
+  return w?.alive && !leftToYou(w) && !w.hidden && !arriving(w) && hostile(ship.side, w.side) ? w : null;
 }
 
 /**
@@ -2818,7 +2824,12 @@ export const JINK = 0.6, JINK_RATE = 3, JINK_RANGE = 350, JINK_CONE = Math.cos((
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire (a wingman too, see the world). */
 export const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 
-export function aiControls(ship, sim, dt) {
+/**
+ * Enemy `ship`'s controls this step: its role's behaviour (see BEHAVIOURS), a stunned one's STUNNED. `dodge` (wing.js
+ * dodgeControls, the world's to pass for a bounty's ace; null for a ship that does not dodge) runs over them, before a
+ * surface's pull-up has the last word.
+ */
+export function aiControls(ship, sim, dt, dodge = null) {
   if (ship.stun > 0) {
     INTERRUPTS[ship.role]?.(ship.ai, ship);
     return STUNNED;
@@ -2829,6 +2840,7 @@ export function aiControls(ship, sim, dt) {
   const e = ship.erratic, clock = e ? dt * e.pace : dt;
   const flown = BEHAVIOURS[ship.role](ship, sim, clock);
   const c = e ? erraticControls(e, flown, dt) : flown;
+  if (dodge) dodge(ship, sim, c, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
   return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });

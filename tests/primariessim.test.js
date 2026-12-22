@@ -165,6 +165,7 @@ test("the Needle gun's look: thin silver darts, the enemy's and the wing's in th
 
 test("a wingman's darts hit as hard as its kit's budget allows by its pilot's aim: an elite's uncut, a mate's cut by their stray", async () => {
   const { pilotFlying } = await import('../src/sim/pilots.js');
+  const { createFlying } = await import('../src/sim/wing.js');
   const { KIT_HOMING_ALLY } = await import('../src/sim/kits.js');
   const dartOf = (accuracy) => {
     const sim = arena();
@@ -174,7 +175,8 @@ test("a wingman's darts hit as hard as its kit's budget allows by its pilot's ai
     const [w] = landed(sim.callWing({ kit: KIT }));
     if (accuracy !== null) {
       const traits = { accuracy, aggression: 1, nerve: 1, reflexes: 1 };
-      w.pilot = { id: 'm', habit: 'stubborn', traits, fly: pilotFlying(traits), broke: false, breakT: 0, hurtBy: -1 };
+      w.pilot = { id: 'm', broke: false, breakT: 0 };
+      w.flying = createFlying({ traits, habit: 'stubborn' }, pilotFlying, null);
     }
     let damage = null;
     for (let i = 0; i < 600 && damage === null; i++) {

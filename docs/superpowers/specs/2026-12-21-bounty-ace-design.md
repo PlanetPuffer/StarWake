@@ -164,3 +164,90 @@ PR 2, so not beside it.
    a larger build.
 3. **Should the rest of its wave leave the ace alone?** *Recommended: yes*, so nobody else can take your bounty.
 4. **Is `50 + 150 × the sector` the right bounty?** *Recommended: yes*: 1,250 at sector 8 where it is 900.
+
+## Built (PR #255, 2026-12-21)
+
+All of §2 to §7, in one PR. Measured with `tests/tools/aceduel.mjs` (one ace alone, 48 seeds of kit, the reference pilot
+at full upgrades on a maxed rail driver, weaving) and held in `tests/aces.test.js`:
+
+| Sector | 4 | 8 | 12 | 15 |
+|---|---|---|---|---|
+| Median to kill, before this PR (this harness) | 15.6 s | 21.8 s | 23.2 s | 23.7 s |
+| Median, the spec's target (§4) | 21.8 s | 29.1 s | 33.9 s | 36.3 s |
+| **Median, built** | **19.3 s** | **29.1 s** | **33.9 s** | **36.3 s** |
+| 10th to 90th percentile, built | 16.3–21.8 | 21.9–33.9 | 26.7–41.1 | 29.1–43.5 |
+| `ACE_FLOOR` | 18 | 25 | 29 | 31 |
+| Past 60 s (`ACE_CEILING`: at most 5 of 48; no median over 40 s) | 0 | 0 | 0 | 0 |
+| Lands a second, before | 17.7 | 19.5 | 19.5 | 19.5 |
+| Lands a second, the spec's (§4) | 14 | 17 | 17 | 18 |
+| **Lands a second, built** (`ACE_THREAT` 15, 17, 17.5, 17.5, within 25%) | **16.9** | **16.9** | **17.5** | **17.5** |
+
+A median moves in steps of about 2.4 s, one slug of that pilot's rail driver. Sector 4's is under §4's 22 s, since its
+dodge comes in by degrees (below); it holds its floor.
+
+**Left alone it hurts more than it did.** The terms measure a pilot fighting the ace. One that flies on, neither turning
+to it nor firing (16 seeds, weaving), is landed on for 2.9, 4.5, 9.4 and 9.4 a second at sectors 4, 8, 12 and 15, where
+the old ace landed 2.5 to 2.7: it dodges only when lined up or hit, so it then has its steadier aim, `ACE_FIRE` and its
+second secondary with no dodge to pay for them. Still well under what it lands in a duel; reported, not held.
+
+**A whole bounty sector**, in the curve model's units: the ace's work (its hull and shield against that pilot's gun) and
+what it lands a second, beside the sector's plain waves (no boss):
+
+| Sector | Its work, of one wave's | Of all the waves' | Lands, of a full field's |
+|---|---|---|---|
+| 4 | 206% (206% before) | 51% (51%) | 144% (151%) |
+| 8 | 110% (158%) | 28% (39%) | 131% (151%) |
+| 12 | 109% (156%) | 27% (39%) | 137% (154%) |
+
+From sector 8 its work falls because a gunboat's hull does; what it costs you is time, which the dodge adds and the
+model cannot see.
+
+**The ordinary bands are unchanged**: no file of theirs is touched but `curvekit.js`, which only gains the ace's terms.
+
+**The dodge comes in by the sector** (the coordinating session's ruling of 2026-12-21, on this build's measure of a
+lighter ship). At a rival's own rate from sector 2, the dodge broke §4's ruling that sectors 2 and 3 stay gentle: for the
+same scripted pilot in the starting ship with nothing upgraded, on level 1 pulse blasters, most sector 2 aces and every
+sector 3 one outlasted 120 s, and sector 4's took a median of 112 s. So:
+
+- in sectors 2 and 3 an ace does not dodge at all, and is otherwise as built;
+- from sector 4 it rests longer between two dodges, 9 times a rival's rest in sector 4, then 7, 5 and 3, and a rival's own
+  from sector 8 (`pilots.js` `ACE_DODGE`, by the curve's sector as its kit is). A slower first reaction was tried and left
+  out: it made the light ship's fight no shorter and the full one's shorter;
+- until sector 8 a gunboat ace keeps the 4 times hull it had before this PR and its gun hits 0.8 times as hard as an
+  elite's (`world.js` `ACE_EASED`), this build's own ruling. At 2.8 no rest held both the light ship's target and
+  `ACE_FLOOR` in sector 4, and at `ACE_FIRE` an ace that dodges so seldom lands 30 a second there, twice
+  `ACE_THREAT`. Sector 7 to 8 is so a step: the gun from 0.8 to 1.5, the hull from 4 to 2.8, the rest from 3 to 1.
+
+Medians to kill and, in brackets, how many of 48 fights pass 90 s (cut at 120 s), then what it lands a second:
+
+| Sector | Nothing upgraded | Half upgraded (level 3) | Fully upgraded |
+|---|---|---|---|
+| 2 (strafer) | 90 s (23), 1.8 | 27 s (0), 1.9 | 12 s (0), 2.1 |
+| 3 (frigate) | 85 s (17), 5.5 | 27 s (0), 5.6 | 17 s (0), 8.7 |
+| **4** | **36 s (0)**, 19.5 | 25 s (0), 18.0 | 19 s (0), 16.9 |
+| 5 | 49 s (0), 20.2 | 19 s (0), 19.3 | 21 s (0), 17.8 |
+| **6** | 72 s (11), 20.2 | **29 s (0)**, 21.7 | 19 s (0), 19.8 |
+| 7 | over 120 s (48), 16.0 | 56 s (3), 18.4 | 29 s (0), 19.9 |
+| 8 | over 120 s (48), 14.5 | 70 s (16), 16.9 | 29 s (0), 16.9 |
+
+For the full ship sector 6 is the soft spot: the rare dodge there shortens its fight by a slug (21.3 s with no dodge, as
+before this PR). A rest of 4 there, not 5, gave 19.8 s and took the half upgraded ship to 34 s, so it was left.
+
+The targets were 45 s or less, and at most a quarter past 90 s, with nothing upgraded in sector 4, and 35 s or less half
+upgraded in sector 6. Before this PR the pilot with nothing upgraded took 85, 88, 28, 36 and 38 s in sectors 2, 3, 4, 6 and
+8 (24 seeds), so sectors 2 and 3 are the fights they were: slow ones, since that pilot rarely gets a bead on a fast
+strafer. `ACE_LIGHT` holds sectors 2, 3 and 4 with nothing upgraded and sector 6 half upgraded.
+
+Rulings:
+
+- `ACE_HULL` is by role: a gunboat **2.8** once its dodge is full (the spec's start of 3 gave 31.5, 36.2 and 38.6 s in
+  sectors 8, 12 and 15), the rest 4. `ACE_FIRE` stays 1.5 but for a gunboat's before then (`ACE_EASED`, above).
+- The record is `ship.flying` (`wing.js` `createFlying`): traits, habit, map, dodge, `hitAt` and `hurtBy`. Your squadron's
+  mates carry one too, with no dodge, since they share its readers (their seeker's lock, their shots' spread). `ship.pilot`
+  keeps who a pilot is and their nerve (`broke`, `breakT`).
+- The dodge runs inside `aiControls`, handed in by the world, before a surface's pull-up, which keeps the last word.
+- The truce covers ships on your own side as well where they pick a quarry: they leave the ace to you as your wing does.
+  Their fire can still hurt it, as your wing's can. The truce ends while the ace flies for you (a Bloom pilot's Rider has
+  turned it): then the rest go for it and hurt it as they do any ship of yours (`ai.js` `leftToYou`).
+- The ace's kit is planned by the curve's sector; its bounty counts by the sector number a player sees.
+- `sim.makeAce` is on the sim as `makeElite` is, so the harness and the tests make an ace as the director does.

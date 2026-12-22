@@ -78,7 +78,7 @@ function untilDodge(sim, e, { fire = false, seconds = 5 } = {}) {
   for (let t = 0; t < seconds; t += DT) {
     Object.assign(sim.player, { target: e, leadAngle: 0 });
     dodgeControls(e, sim, { pitch: 0, yaw: 0, roll: 0, throttle: 0.5, boost: false, fire, aim: null }, DT);
-    if (e.pilot.dodge.left > 0) return t + DT;
+    if (e.flying.dodge.left > 0) return t + DT;
   }
   return null;
 }
@@ -86,13 +86,13 @@ function untilDodge(sim, e, { fire = false, seconds = 5 } = {}) {
 test('reflexes: lined up in your sights, a sharp rival dodges sooner than a slow one; neither before their delay', () => {
   const quick = lined(T(1)), slow = lined(T(0));
   const tq = untilDodge(quick.sim, quick.e), ts = untilDodge(slow.sim, slow.e);
-  assert.ok(Math.abs(tq - DODGE.react * quick.e.pilot.fly.react) <= 2 * DT, `quick ${tq}`);
-  assert.ok(Math.abs(ts - DODGE.react * slow.e.pilot.fly.react) <= 2 * DT, `slow ${ts}`);
+  assert.ok(Math.abs(tq - DODGE.react * quick.e.flying.fly.react) <= 2 * DT, `quick ${tq}`);
+  assert.ok(Math.abs(ts - DODGE.react * slow.e.flying.fly.react) <= 2 * DT, `slow ${ts}`);
   assert.ok(tq < ts);
   const free = lined(T(1));
   free.sim.player.target = null;
   for (let i = 0; i < 120; i++) dodgeControls(free.e, free.sim, { pitch: 0, yaw: 0, roll: 0, throttle: 1, boost: false, fire: false, aim: null }, DT);
-  assert.equal(free.e.pilot.dodge.n, 0, 'never with you off them');
+  assert.equal(free.e.flying.dodge.n, 0, 'never with you off them');
 });
 
 test('nerve: on an attack run a steady rival holds it under your guns longer than a nervous one', () => {
@@ -105,18 +105,18 @@ test('aggression: a pushy rival turns back in sooner after a dodge', () => {
   const pushy = lined(T(0.5, { aggression: 1 })), timid = lined(T(0.5, { aggression: 0 }));
   untilDodge(pushy.sim, pushy.e);
   untilDodge(timid.sim, timid.e);
-  assert.ok(pushy.e.pilot.dodge.left < timid.e.pilot.dodge.left);
-  const length = (x) => x.e.pilot.dodge.left + DT; // its first step run already
-  assert.ok(Math.abs(length(timid) / length(pushy) - timid.e.pilot.fly.press / pushy.e.pilot.fly.press) < 1e-6);
+  assert.ok(pushy.e.flying.dodge.left < timid.e.flying.dodge.left);
+  const length = (x) => x.e.flying.dodge.left + DT; // its first step run already
+  assert.ok(Math.abs(length(timid) / length(pushy) - timid.e.flying.fly.press / pushy.e.flying.fly.press) < 1e-6);
 });
 
 test('a hit lines them up too', () => {
   const { sim, e } = lined(T(0.5));
   sim.player.target = null;
-  e.pilot.hitAt = sim.time;
+  e.flying.hitAt = sim.time;
   let t = 0;
-  for (; t < 2 && e.pilot.dodge.left <= 0; t += DT) dodgeControls(e, sim, { pitch: 0, yaw: 0, roll: 0, throttle: 1, boost: false, fire: false, aim: null }, DT);
-  assert.ok(e.pilot.dodge.left > 0 && t <= DODGE.hit + DT);
+  for (; t < 2 && e.flying.dodge.left <= 0; t += DT) dodgeControls(e, sim, { pitch: 0, yaw: 0, roll: 0, throttle: 1, boost: false, fire: false, aim: null }, DT);
+  assert.ok(e.flying.dodge.left > 0 && t <= DODGE.hit + DT);
 });
 
 test("the style is the habit's: a jinker weaves with their guns on you, the rest turn across your line of fire holding it", () => {
@@ -137,8 +137,8 @@ test("the style is the habit's: a jinker weaves with their guns on you, the rest
   // A break swings them off your line: flown out, they end up across it, not along it.
   const { sim, e } = lined(T(0.5), 'stubborn');
   sim.invincible = true;
-  e.pilot.dodge.left = DODGE.time;
-  e.pilot.dodge.sign = 1;
+  e.flying.dodge.left = DODGE.time;
+  e.flying.dodge.sign = 1;
   for (let i = 0; i < 40; i++) sim.step(DT, controls(sim));
   const line = e.flight.position.clone().sub(sim.player.flight.position).normalize();
   const nose = new Vector3(0, 0, -1).applyQuaternion(e.flight.quaternion);
@@ -154,7 +154,7 @@ test('a dodge is the same for the same seed', () => {
     }
   }
   assert.deepEqual(a.e.flight.position.toArray(), b.e.flight.position.toArray());
-  assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0 });
+  assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, pace: 1 });
 });
 
 test("the floor's seeds fly every one of the six ships", () => {
@@ -179,7 +179,7 @@ test('a grudge-holder hunts whoever hurt them last; a hunter comes for you over 
   };
   assert.equal(of('stubborn'), rogue, 'the set-up: a plain rival takes the nearer rogue');
   assert.equal(of('hunter'), sim.player);
-  assert.equal(of('grudge', (e) => { e.pilot.hurtBy = sim.player.id; }), sim.player);
+  assert.equal(of('grudge', (e) => { e.flying.hurtBy = sim.player.id; }), sim.player);
   sim.hurtSide.hegemony = { by: sim.player.id, of: mate.id, at: sim.time };
   assert.equal(of('guardian'), sim.player);
   sim.hurtSide.hegemony = { by: sim.player.id, of: mate.id, at: sim.time - GUARD_TIME - 0.1 };

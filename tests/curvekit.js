@@ -279,6 +279,29 @@ const threatOf = (rank) => (rank === true ? ELITE_THREAT : 1);
 export const RIVAL_SEEDS = 48;
 export const RIVAL_FLOOR = Object.freeze({ rookie: 10, regular: 15, veteran: 25 });
 export const RIVAL_THREAT = Object.freeze({ rookie: 2.6, regular: 4.8, veteran: 9 });
+/**
+ * A bounty ace's terms (the bounty ace design, §6), measured in tests/aces.test.js against one ace alone in the rivals'
+ * duel (tests/rivalkit.js), by sector, over ACE_SEEDS seeds of kit:
+ * - ACE_FLOOR: the least median time (seconds) the reference pilot takes to down it, a little under the owner's targets
+ *   of 2026-12-21 (about 22 s in sector 4 rising to about 34 in 12);
+ * - ACE_CEILING: no `median` over this, and at most `long` of the seeds past 60 s, so the duel never drags;
+ * - ACE_THREAT: what it lands a second on that pilot's hull and shield, weaving, at the sector's damage;
+ * - ACE_LIGHT: a lighter pilot's median (seconds) at most, and at most how much of the fights past 90 s, by sector: at
+ *   `level` 1 with nothing upgraded, at 3 half upgraded (rivalkit.js duel). Sectors 2 and 3 are the undodging ace's of
+ *   before the buff (85 and 88 s, two fights in five past 90 s) with a margin, 4 and 6 the coordinating session's of
+ *   2026-12-21: a fight in the early sectors stays gentle (the spec's §4).
+ * No band case holds an ace (each plans a sector with no twist), so these are all that measure one.
+ */
+export const ACE_SEEDS = 48;
+export const ACE_FLOOR = Object.freeze({ 4: 18, 8: 25, 12: 29, 15: 31 });
+export const ACE_CEILING = Object.freeze({ median: 40, long: 5 });
+export const ACE_THREAT = Object.freeze({ 4: 15, 8: 17, 12: 17.5, 15: 17.5 });
+export const ACE_LIGHT = Object.freeze([
+  { sector: 2, level: 1, median: 105, long: 0.65 },
+  { sector: 3, level: 1, median: 105, long: 0.65 },
+  { sector: 4, level: 1, median: 45, long: 0.25 },
+  { sector: 6, level: 3, median: 35, long: 0.25 },
+].map(Object.freeze));
 /** Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. */
 export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;

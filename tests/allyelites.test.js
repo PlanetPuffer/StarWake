@@ -9,7 +9,7 @@ import { ALLY_KIT, KIT_DPS, RANKED_GUNS, gunsAtRank, kitLoadout, kitSecondarySta
 import { mateKit } from '../src/sim/squadron.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { rankPerks } from '../src/sim/ranks.js';
-import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
+import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, createFlying, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
 import { ION_REGEN, createSim } from '../src/sim/world.js';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -677,7 +677,8 @@ function wingLands(primary, seed, accuracy = null, seconds = 60) {
   w.kit.secondaries.length = 0;
   if (accuracy !== null) {
     const traits = { accuracy, aggression: accuracy, nerve: 1, reflexes: accuracy };
-    w.pilot = { id: 'm', habit: 'stubborn', traits, fly: pilotFlying(traits), broke: false, breakT: 0, hurtBy: -1 };
+    w.pilot = { id: 'm', broke: false, breakT: 0 };
+    w.flying = createFlying({ traits, habit: 'stubborn' }, pilotFlying, null);
   }
   for (let i = 0; i < Math.round(seconds / DT); i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   return foes.reduce((n, e) => n + 1e7 - e.dmg.hull, 0) / seconds;

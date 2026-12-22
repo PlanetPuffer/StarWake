@@ -88,6 +88,33 @@ const OBJECTIVE_SECTOR = (n, side, kind, slot, check) => JUMP(n, JSON.stringify(
   planet: false, twist: null, capital: null, battle: null,
 }), check);
 
+/** Clear a bounty sector's field each second until its ace has come, your ship held at the start so no edge warning takes the message slot. */
+const ACE_IN = `(() => {
+  const sim = starwake.sim, home = sim.player.flight.position.clone();
+  for (let i = 0; i < 100; i++) {
+    sim.player.flight.position.copy(home);
+    sim.player.flight.velocity.set(0, 0, 0);
+    starwake.advance(1);
+    const ace = sim.enemies.find((e) => e.ace && e.alive);
+    if (ace) return 'ace ' + ace.ace + ' in wave ' + (sim.waveIndex + 1) + ', ' + ace.kit.secondaries.map((s) => s.id).join(' and ');
+    sim.killAllEnemies();
+  }
+  return 'FAIL: no ace in 100 s';
+})()`;
+
+/** From sector n up, open the route cards until one is a bounty, and focus it. */
+const BOUNTY_CARD = (from) => `(() => {
+  for (let n = ${from}; n < ${from} + 60; n++) {
+    starwake.jumpToSector(n);
+    starwake.warpToRoute();
+    for (const b of document.querySelectorAll('.route-dest')) {
+      b.focus();
+      if (/CREDIT BOUNTY/.test(document.querySelector('.route-detail')?.textContent ?? '')) return 'a bounty card from sector ' + n;
+    }
+  }
+  return 'FAIL: no bounty card in 60 sectors';
+})()`;
+
 /**
  * Your ship put `far` from the ship `pick` (a page expression over `sim`) on its `side` ('behind': looking at it; 'away':
  * looking the other way, so it is behind you), held there for half a second of game time so the camera and the HUD settle.
@@ -512,6 +539,27 @@ export const SCENARIOS = {
   'bastion-hull': {
     describe: "an enemy Bastion's lit and shaded flanks, 300, 600 and 900 off, in the open and in a nebula, and 300 off at low quality",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...BASTION_HULL],
+  },
+  ace: {
+    describe: "a bounty sector (sector 4 up; 10 up for its second secondary): its opening note, the ace's arrival call, the ace with its roster card, and a bounty's card on the route",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 4);
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ twist: 'bounty', planet: false, capital: null, battle: null, mix: { kind: 'solo', wing: 0 } }), `starwake.sim.twist === 'bounty'`) },
+        { settle: 1 },
+        { shot: 'note' },
+        { call: ACE_IN },
+        { wait: 1500 },
+        { shot: 'arrival' },
+        { settle: 2 },
+        { call: FLY_BY('sim.enemies.find((e) => e.ace && e.alive)', 160, 'behind') },
+        { shot: 'flying' },
+        { call: BOUNTY_CARD(n) },
+        { settle: 2 }, { wait: 800 },
+        { shot: 'card' },
+      ];
+    },
   },
   route: {
     describe: "the warp tunnel's route screen: the map with its boss marks, a boss card and a boss-less (final wave) card",
