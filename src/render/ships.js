@@ -66,8 +66,9 @@ export function beaconPulse(time) {
  * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
  * the view, so the silhouette shows against space. And a boss's bracing (see setBrace): `uBrace`, black on every hull
  * not braced, lit in the seams between the panels (the dark lines of the hull's map, read sharper than the hull is so
- * they hold up at a fight's range) and faintly over them; a skin, which has none, blanches with it instead. One function for every rimmed hull, so they share one program; each material carries its own rim
- * (`userData.rim`), and a ship's all share its bracing (`userData.brace`).
+ * they hold up at a fight's range) and faintly over them; a skin, which has none, blanches with it instead. One
+ * function for every rimmed hull, so they share one program; each material carries its own rim (`userData.rim`), and a
+ * ship's all share its bracing (`userData.brace`).
  */
 function rimPatch(shader) {
   shader.uniforms.uRim = this.userData.rim;
