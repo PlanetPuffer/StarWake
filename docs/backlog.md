@@ -1501,8 +1501,7 @@ it), and add new deferred findings here in the PR that defers them.
   owner wants the model to know habits, measure each habit's landed fire and size a squadron by its picks.
 - **No radio blip.** A callout is silent: every short tone the game has means something in a fight. A soft new sound
   (a squelch) would make the radio easier to notice; the owner's call.
-- **Rival aces say nothing.** A named rival's taunt as they warp in, or a line when you down one, would be the same
-  radio on the other side.
+- ~~**Rival aces say nothing.**~~ Rivals on the air are PR 3 of the radio (`2026-12-21-radio-voices-design.md`).
 - **A guardian rival's charge is the side's last hurt ship**, one record a side: two guardians of a side answer the
   same attacker, and a hit on a guardian themselves leaves them to their plain pick (it is the grudge's habit).
 
@@ -1738,3 +1737,14 @@ it), and add new deferred findings here in the PR that defers them.
   much again at sector 8 and over three times from sector 12, on a pilot who neither turns to it nor fires. No
   term holds it. If a bounty's middle wave feels unfair while you clear the rest, `ACE_FIRE` or its second secondary's
   sector are the levers.
+
+## Voices for the squad (radio-voices)
+
+- **A guardian talks more than the rest.** They turn on whoever is shooting at you about six times a sector, and get most of
+  the saves too, so a run with one can be a third their voice. That call is said whenever the air is clear, as before the
+  overhaul, and the spec gives it no odds; a half (`CALLS` in `src/sim/radio.js`) would space it out, though it hardly
+  moves the repeats (57 to 56 in ten ordinary runs). The owner's call.
+- **The count, streak and spree calls have two lines or one each**, so over ten runs they are what you hear again first.
+  The spec's PR 7 (the squad's lines doubled) should start with them.
+- **A promotion from kills is not in the news.** `pilots.js settlePilots` reports a pilot as promoted only when the run's
+  own experience takes them over the line, not when a kill's did. As before; seen while adding `last.up`, which counts both.

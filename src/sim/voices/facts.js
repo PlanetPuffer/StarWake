@@ -1,0 +1,119 @@
+// What is so at the moment a pilot speaks (docs/superpowers/specs/2026-12-21-radio-voices-design.md §2.2): a line that
+// says something of the fight, the place or the pilot is offered only while its fact holds (lines.js). Each fact is a
+// question of `{ sim, air, w, ...call }`: the sim, what the run brought into it for the radio (`air`, see run.js
+// airOf), the wingman who would speak, and what the call is about (the world's callout). Asked only as a line is about
+// to be chosen, a few times a minute; pure, and nothing here writes to the sim.
+import { Vector3 } from 'three';
+import { LINE_END } from '../campaign.js';
+import { forwardOf } from '../flight.js';
+
+/** A ship this near another is right beside it. */
+const BESIDE = 400;
+/** An enemy this near behind you is on your six. */
+const SIX = 600;
+/** The front is far forward, or far back, with the line this share of the way to its end. */
+const FAR = 0.6;
+/** Your hull is sound at this share of it or more… */
+const SOUND = 0.8;
+/** …and low under this. */
+const LOW = 0.25;
+/** One within this (a sniper's reach and more), heading this near straight at you (the cosine), is after you. */
+const AFTER_YOU = 1500, AT_YOU = 0.9;
+/** A wave of this many ships or more is a lot of them. */
+const MANY = 11;
+
+/** What a radio with no run behind it knows (a debug sector, a test). */
+export const NO_AIR = Object.freeze({ heard: '', said: '', turns: Object.freeze({}), line: null, met: Object.freeze({}), squadron: Object.freeze([]), lost: 0 });
+
+const _to = new Vector3();
+const _nose = new Vector3();
+const near = (a, b, within) => a.flight.position.distanceTo(b.flight.position) <= within;
+/** Whether ship `e` is behind ship `s`: more than square off its nose. */
+const behind = (s, e) => forwardOf(s.flight.quaternion, _nose).dot(_to.copy(e.flight.position).sub(s.flight.position)) < 0;
+const hullShare = (s) => s.dmg.hull / s.dmg.hullMax;
+const inWave = (test) => ({ groups }) => groups.some(test);
+/** Of a wave's first group, which is here as it is called; the rest come after it. */
+const firstIn = (test) => ({ groups }) => groups.length > 0 && test(groups[0]);
+const leads = (g) => Boolean(g.elite || g.lead || g.ace);
+/** The enemies within `reach` of you that are free to turn on you: no part of a ship. */
+const foesWithin = (sim, reach) => sim.enemies.filter((e) => e.alive && !e.friendly && !e.mount && e.side !== sim.player.side && near(sim.player, e, reach));
+const headsFor = (e, s) => forwardOf(e.flight.quaternion, _nose).dot(_to.copy(s.flight.position).sub(e.flight.position).normalize()) >= AT_YOU;
+const ships = (groups) => groups.reduce((n, g) => n + g.count, 0);
+/** Your mates shot down in this sector (this leg of it). */
+const down = (sim, air) => air.squadron.filter((id) => sim.pilotLog[id]?.downed).length;
+/** The navy you fight holds this space (`rival`), or yours does (`yours`), or it is fought over (`border`), and not the Bloom's. */
+const space = (sim, ...kinds) => kinds.includes(sim.territory?.kind) && !sim.territory.sides.includes('bloom');
+const atFront = (air) => (air.line ?? 0) / LINE_END;
+
+/** The kills mate `w` has: those on their record at launch, the run's since, and this sector's. */
+export const killsOf = (sim, air, w) => (w.mate.kills ?? 0) + (air.met[w.mate.id]?.kills ?? 0) + sim.pilotLog[w.mate.id].kills;
+
+export const FACTS = Object.freeze({
+  // The sector
+  ion: ({ sim }) => sim.twist === 'ion',
+  ambush: ({ sim }) => sim.twist === 'ambush',
+  salvage: ({ sim }) => sim.twist === 'salvage',
+  bounty: ({ sim }) => sim.twist === 'bounty',
+  corona: ({ sim }) => sim.plan.environment === 'corona',
+  nebula: ({ sim }) => sim.plan.environment === 'nebula',
+  wrecks: ({ sim }) => sim.plan.environment === 'wrecks',
+  ringed: ({ sim }) => sim.plan.environment === 'ringed',
+  theirSpace: ({ sim }) => space(sim, 'rival'),
+  ourSpace: ({ sim }) => space(sim, 'yours'),
+  frontForward: ({ sim, air }) => atFront(air) >= FAR && space(sim, 'rival', 'border'),
+  frontBack: ({ sim, air }) => atFront(air) <= -FAR && space(sim, 'yours', 'border'),
+  ourCapital: ({ sim }) => sim.home !== null && sim.home.cap.alive,
+  /** No fight yet: the sector's quiet arrival, nobody here but you. */
+  quiet: ({ sim }) => sim.phase === 'arrive' && !sim.enemies.some((e) => e.alive && !e.friendly),
+  // You
+  yourHullSound: ({ sim }) => hullShare(sim.player) >= SOUND,
+  yourHullLow: ({ sim }) => hullShare(sim.player) < LOW,
+  /** Untouched here, and nothing left on you from the sectors before. */
+  flawless: ({ sim }) => sim.flawless && hullShare(sim.player) >= 1,
+  // The one speaking, and the runs behind you both (squadron.js squadronFor)
+  firstRun: ({ w }) => w.mate.wing === 0,
+  tenthRun: ({ w }) => w.mate.wing === 9,
+  fromTheWard: ({ air, w }) => firstTime(air, w) && w.mate.last?.fate === 'downed',
+  promoted: ({ air, w }) => firstTime(air, w) && w.mate.last?.up === true,
+  sawYouFall: ({ air, w }) => firstTime(air, w) && w.mate.last?.saw === true,
+  unhurt: ({ w }) => hullShare(w) >= SOUND,
+  beside: ({ sim, w }) => near(w, sim.player, BESIDE),
+  // The squadron
+  /** All your squadron who launched, flying here: none lost, none without a place in this sector. */
+  allHere: ({ sim, air }) => air.squadron.every((id) => sim.wing.some((s) => s.alive && s.mate?.id === id)),
+  /** Nobody of yours lost, named or not. A planet sector's later legs do not know who fell in the first. */
+  everyoneHome: ({ sim, air }) => sim.stage === null && sim.wingLost === 0 && air.lost === 0 && down(sim, air) === 0,
+  oneDown: ({ sim, air }) => down(sim, air) === 1,
+  twoDown: ({ sim, air }) => down(sim, air) >= 2,
+  // The wave coming (`groups`, `index`)
+  second: ({ index }) => index === 1,
+  /** The last of them: no planet's fight after it, and nothing calling more. */
+  last: ({ sim, index }) => index === sim.waveTotal - 1 && sim.stage === null && !sim.calls,
+  many: ({ groups }) => ships(groups) >= MANY,
+  eliteLeads: inWave(leads),
+  leadsIn: firstIn(leads),
+  sniperIn: firstIn((g) => g.role === 'sniper'),
+  minelayerIn: firstIn((g) => g.role === 'minelayer'),
+  gunboats: inWave((g) => g.role === 'gunboat'),
+  mostlyDarts: ({ groups }) => ships(groups.filter((g) => g.role === 'dart')) > ships(groups) / 2,
+  rogues: ({ groups }) => groups.some((g) => g.side === 'rogue' && !g.ace) && groups.some((g) => g.side !== 'rogue'),
+  // The enemy it is about (`enemy`: killed, or a boss)
+  creature: ({ enemy }) => enemy.class === 'creature',
+  carrier: ({ enemy }) => enemy.role === 'carrier',
+  behindYou: ({ sim, enemy }) => behind(sim.player, enemy),
+  sixClear: ({ sim, enemy }) => behind(sim.player, enemy) && !foesWithin(sim, SIX).some((e) => behind(sim.player, e)),
+  youClear: ({ sim }) => !foesWithin(sim, AFTER_YOU).some((e) => headsFor(e, sim.player)),
+  behindThem: ({ w, enemy }) => behind(w, enemy),
+  theirFoe: ({ w, enemy }) => w.mind.foe === enemy,
+  // The mate shot down (`lost`), and whether a shot did it (`shot`)
+  shot: ({ shot }) => shot,
+  besideThem: ({ w, lost }) => near(w, lost, BESIDE),
+  burned: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed.how === 'burned',
+  brokeUp: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed.how === 'brokeUp',
+});
+
+/** Whether pilot `w` has yet to fly a sector of this run before this one. */
+const firstTime = (air, w) => !air.met[w.mate.id];
+
+/** Asks a fact by name, or that it does not hold (`!` before it), of the wingman who would speak: see FACTS for `about`. */
+export const asking = (about) => (fact, w) => (fact[0] === '!' ? !FACTS[fact.slice(1)]({ ...about, w }) : FACTS[fact]({ ...about, w }));

@@ -182,12 +182,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
         what the survival roll made of it.
 - **Squad voices (your mates' callouts, the guardian habit).** Nothing of it was looked at in a browser.
-  - [ ] A squadron sector (Y to cycle to one, or a squadron card) with two or more mates picked: a mate's "Kite: on
-        your wing" in the comms feed atop the left column, over the roster, the name in the ally blue. Fly the sector:
-        kills ("splash one"), a save when a mate kills what was shooting you ("got the one on your six"), a mate hit
-        hard, one breaking off and back about four seconds later, a mate down said by another ("Lark: Moth is
-        down!"), and "that's the last of them" as the sector clears. Is the feed readable without stealing the eye,
-        does it ever feel like spam, and does any line read wrongly for its moment?
+  - [ ] Three or four whole runs with two or more mates picked, for the talk itself (the voices of `radio-voices`): one
+        arrival for the wing and not every time, new waves, kills now and then, a save, your thanks when you shoot one
+        off a mate, hits, one breaking off and back, a boss, your hull nearly gone, a mate down, and the sector clear.
+        Does it read like people? Did you hear any line twice in a run (you should not)? Does any line say something
+        that was not so, or come at the wrong moment? Is it ever too much, or too quiet?
+  - [ ] Can you tell your pilots apart by what they say, after a few runs with the same ones?
   - [ ] The feed never hides a gameplay message (the centre message slot) and fades out line by line; at about
         800×600 and 800×450 the left column (feed, roster, radar, gauges) stays clear of the status at the top left
         (on a short window the feed shows two lines).

@@ -280,6 +280,7 @@ test("a mate the Bloom takes for good is lost: downed (burned) for the bank's su
   assert.equal(fused.name, `${w.mate.given} ${w.mate.family}`);
   assert.deepEqual(sim.pilotLog[w.mate.id].downed, { how: 'burned', by: 'other' });
   assert.equal(w.pilot, null, 'they fly as their pilot no more');
+  assert.equal(sim.wingLost, 1, 'and nobody says everyone is home');
   // a fusion shot at, and flying on, says nothing (squad voices)
   sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, w.radius + 3, 0)), vel: new Vector3(0, -600, 0), damage: 50, owner: 'player', life: 0.1, radius: 0.6 });
   const spot = w.flight.position.clone();
