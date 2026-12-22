@@ -1,0 +1,135 @@
+// `npm run test:queue`: the full suite as package.json's `test` runs it, one at a time across every worktree of this
+// repository on this machine, first come first served, so timing tests are not failed by another run's load.
+//
+//   npm run test:queue                                 wait for the turn, then run everything
+//   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
+//   npm run test:queue -- --wait --files ...           only those files, but in the queue
+//
+// Stdout is at most ten lines: commit, counts, each failing test, the log's path (the whole output of the run) and the
+// exit code. A failing timing test (*perf.test.js) is rerun once alone and said to be flaky if it then passes. What it
+// waits for goes to stderr. Ctrl+C or a kill gives the turn up; a turn held by a process that is gone is taken over.
+// The queue and the logs are in git's common directory (STARWAKE_QUEUE_DIR overrides it); STARWAKE_TEST_CONCURRENCY
+// sets how many test files run at once (default: four fewer than the cores).
+import { execFileSync, spawn } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from 'node:fs';
+import { availableParallelism, uptime } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { enqueue, finish, isPerf, parseEvents, partition, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const reporter = pathToFileURL(join(root, 'scripts', 'test-reporter.mjs')).href;
+const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+const POLL_MS = 3000;
+const KEPT_LOGS = 30;
+
+const pidAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+};
+
+const args = process.argv.slice(2);
+const wait = args[0] === '--wait';
+if (wait) args.shift();
+let named = null;
+if (args[0] === '--files') named = args.slice(1).map((f) => resolve(process.cwd(), f));
+if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f))) {
+  console.error('usage: npm run test:queue [-- [--wait] --files <test file> ...]   (the files must exist)');
+  process.exit(2);
+}
+
+const queue = process.env.STARWAKE_QUEUE_DIR || join(resolve(root, git('rev-parse', '--git-common-dir')), 'starwake-test-queue');
+const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+const commit = () => `${git('rev-parse', '--short', 'HEAD')} on ${branch}${git('status', '--porcelain') ? ' with uncommitted changes' : ''}`;
+
+let ticket = null;
+let child = null;
+const release = () => {
+  if (ticket !== null) finish(queue, ticket);
+};
+process.on('exit', release);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(sig, () => {
+    child?.kill(sig);
+    console.error(`test:queue stopped by ${sig}`);
+    process.exit(130);
+  });
+}
+
+if (!named || wait) {
+  ticket = enqueue(queue, { pid: process.pid, branch, worktree: root });
+  const env = { pidAlive, bootedAt: Date.now() - uptime() * 1000 - 60000 };
+  let said = '';
+  for (let ahead = ticketsAhead(queue, ticket, env); ahead.length; ahead = ticketsAhead(queue, ticket, env)) {
+    const [now] = ahead;
+    const line = `test:queue waiting: ${ahead.length} ahead; running now ${now.branch} (pid ${now.pid}, ${now.worktree}, joined ${new Date(now.at).toLocaleTimeString()})`;
+    if (line !== said) console.error((said = line));
+    await new Promise((ok) => setTimeout(ok, POLL_MS));
+  }
+}
+
+const logs = join(queue, 'logs');
+mkdirSync(logs, { recursive: true });
+for (const old of readdirSync(logs).filter((f) => f.endsWith('.log')).sort().slice(0, -KEPT_LOGS)) rmSync(join(logs, old), { force: true });
+const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
+const log = join(logs, `${stamp}-${branch.replace(/[^\w.-]/g, '_')}-${process.pid}.log`);
+const fd = openSync(log, 'a');
+const at = commit();
+const concurrency = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, availableParallelism() - 4);
+console.error(`test:queue running ${at}; log ${log}`);
+
+/** One `node --test` run of `files`, `n` at a time, into the log; resolves with its parsed results. */
+async function run(title, files, n) {
+  writeSync(fd, `\n=== ${title}: ${files.length} files, ${n} at a time ===\n`);
+  const events = `${log}.events`;
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT; // set when this runs inside a test, and would swallow the output
+  const code = await new Promise((ok, fail) => {
+    child = spawn(process.execPath, ['--test', `--test-concurrency=${n}`,
+      '--test-reporter=spec', '--test-reporter-destination=stdout',
+      `--test-reporter=${reporter}`, `--test-reporter-destination=${events}`, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
+    child.once('error', fail);
+    child.once('exit', (c) => ok(c ?? 1));
+  });
+  child = null;
+  const result = parseEvents(existsSync(events) ? readFileSync(events, 'utf8') : '');
+  rmSync(events, { force: true });
+  result.failures = result.failures.map((f) => ({ ...f, file: f.file && relative(root, f.file) }));
+  if (code !== 0 && !result.failures.length) result.failures.push({ name: `the ${title} run exited ${code} with no failing test reported` });
+  return result;
+}
+
+const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
+const failures = [];
+const flaky = [];
+/** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
+async function part(title, files, n) {
+  const r = await run(title, files, n);
+  for (const k of Object.keys(counts)) counts[k] += r.counts[k];
+  const again = new Map();
+  for (const file of new Set(r.failures.filter((f) => f.file && isPerf(f.file)).map((f) => f.file))) {
+    again.set(file, await run(`${file} again, alone`, [file], 1));
+  }
+  const left = [];
+  for (const f of r.failures) (again.get(f.file)?.failures.length === 0 ? flaky : left).push(f);
+  failures.push(...left);
+  return left.length === 0;
+}
+
+let note;
+if (named) {
+  await part('named files', named, concurrency);
+} else {
+  const { main, perf } = partition(readdirSync(join(root, 'tests')).map((f) => `tests/${f}`));
+  if (await part('suite', main, concurrency)) await part('timing', perf, 1);
+  else note = 'timing part not run';
+}
+closeSync(fd);
+release();
+const code = failures.length ? 1 : 0;
+console.log(summaryLines({ commit: at, counts, failures, flaky, note, log, code }).join('\n'));
+process.exitCode = code;

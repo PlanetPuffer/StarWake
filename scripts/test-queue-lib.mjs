@@ -1,0 +1,113 @@
+// The parts of `npm run test:queue` (see scripts/test-queue.mjs) that tests/testqueue.test.js covers without running
+// the suite: which files run in which part, the queue's ticket files, reading the results and the ten-line summary.
+//
+// The queue: a ticket is `<number>.json` in the queue folder, numbered one past the highest there, and the live ticket
+// with the lowest number has the turn. A ticket is created whole and in one step (a hard link of a finished file, which
+// fails if the number is taken), so whoever holds a number sees every lower one. A finished ticket stays, marked done,
+// so numbers are never handed out again; old ones are pruned.
+import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+export const MAX_LINES = 10;
+const KEPT_DONE = 50;
+const TICKET = /^(\d{8})\.json$/;
+
+/** True for a timing test file: rerun alone when it fails. */
+export const isPerf = (file) => basename(file).endsWith('perf.test.js');
+
+/** `files` as package.json's `test` script runs them: all but `*?perf.test.js` together, then those one at a time. */
+export function partition(files) {
+  const tests = files.filter((f) => f.endsWith('.test.js')).sort();
+  const timed = (f) => /.perf\.test\.js$/.test(basename(f));
+  return { main: tests.filter((f) => !timed(f)), perf: tests.filter(timed) };
+}
+
+const numbers = (dir) => readdirSync(dir).map((f) => TICKET.exec(f)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
+const pathOf = (dir, n) => join(dir, `${String(n).padStart(8, '0')}.json`);
+const read = (dir, n) => {
+  try {
+    return JSON.parse(readFileSync(pathOf(dir, n), 'utf8'));
+  } catch {
+    return null; // pruned meanwhile
+  }
+};
+
+/** Join the queue in `dir` with `info` (`pid`, and whatever a waiter should be told); returns the ticket's number. */
+export function enqueue(dir, info) {
+  mkdirSync(dir, { recursive: true });
+  const draft = join(dir, `draft-${info.pid}-${process.hrtime.bigint()}`);
+  writeFileSync(draft, JSON.stringify({ at: Date.now(), ...info }));
+  try {
+    for (;;) {
+      const all = numbers(dir);
+      const n = (all.at(-1) ?? 0) + 1;
+      try {
+        linkSync(draft, pathOf(dir, n));
+      } catch (e) {
+        if (e.code === 'EEXIST') continue;
+        throw e;
+      }
+      for (const old of all.slice(0, -KEPT_DONE)) if (read(dir, old)?.done) rmSync(pathOf(dir, old), { force: true });
+      return n;
+    }
+  } finally {
+    rmSync(draft, { force: true });
+  }
+}
+
+/** Whether a ticket still counts: not done, taken since the machine started, and its process is still there. */
+export function isLive(ticket, { pidAlive, bootedAt }) {
+  return !!ticket && !ticket.done && ticket.at >= bootedAt && pidAlive(ticket.pid);
+}
+
+/** The live tickets before ticket `n`, the one running first. Empty means it is `n`'s turn. */
+export function ticketsAhead(dir, n, env) {
+  return numbers(dir).filter((m) => m < n).map((m) => read(dir, m)).filter((t) => isLive(t, env));
+}
+
+/** Give up ticket `n` (finished, stopped or interrupted). */
+export function finish(dir, n) {
+  const ticket = read(dir, n);
+  if (!ticket || ticket.done) return;
+  const draft = join(dir, `draft-done-${ticket.pid}-${n}`);
+  writeFileSync(draft, JSON.stringify({ ...ticket, done: true }));
+  renameSync(draft, pathOf(dir, n));
+}
+
+/** The reporter's JSON lines as `{ counts, failures }`; a parent that failed only through its subtests is left out. */
+export function parseEvents(text) {
+  const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
+  const failures = [];
+  for (const line of text.split('\n')) {
+    let e;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue; // empty, or cut off by a kill
+    }
+    if (e.t === 'diagnostic') {
+      const m = /^(\w+) (\d+)$/.exec(e.message);
+      if (m && m[1] in counts) counts[m[1]] = Number(m[2]);
+    } else if (e.t === 'fail' && e.type !== 'subtestsFailed') {
+      failures.push({ name: e.name, file: e.file, line: e.line });
+    }
+  }
+  return { counts, failures };
+}
+
+const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
+const where = (f) => (f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '');
+
+/**
+ * What goes to stdout, at most MAX_LINES: commit, counts, the flaky timing tests, the failing tests, the log, the exit
+ * code. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
+ */
+export function summaryLines({ commit, counts, failures, flaky = [], note, log, code }) {
+  const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
+  if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map((f) => `${f.name}${where(f)}`).join('; ')}`, 300));
+  const tail = [`log ${log}`, `exit ${code}`];
+  const room = MAX_LINES - head.length - tail.length;
+  let listed = failures.map((f) => clip(`FAIL ${f.name}${where(f)}`));
+  if (listed.length > room) listed = [...listed.slice(0, room - 1), `FAIL ... ${listed.length - room + 1} more in the log`];
+  return [...head, ...listed, ...tail];
+}
