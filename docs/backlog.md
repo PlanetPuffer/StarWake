@@ -1743,3 +1743,10 @@ it), and add new deferred findings here in the PR that defers them.
   ship's at sector 12 (287 s on a leviathan). The tool prints both.
 - **The hits of one step that come after the one that takes a prism to 30% still land**: it shatters as the step ends.
   The worst seen in 16 fights was 29.55%.
+
+## The carrier's course (carrier-course)
+
+- About a pilot who cruises near a planet or a star, a carrier now and then brushes into its harm: 8 fights of 133 in a
+  sweep, against 14 before the course, the deepest 85 (belt, seed 7). A leg is looked at only as it begins, with the
+  pilot where they were. Trace that seed first; looking again part way along a leg may be all it needs.
+- A pilot parked within 20 of the arena's edge can draw it past the edge by a few units (one fight in 38).

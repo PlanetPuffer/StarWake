@@ -737,5 +737,7 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
 - [ ] Fly in along its flank: the flares come off the side you are on, chase you a little and give up. Fire a missile at it: the flares meet it.
 - [ ] Shoot both bays: LAST STAND, the hatches underneath open, an elite dart leads the reserve out, and the
       carrier draws off. Is it a finish, or does it drag?
+- [ ] In the last stand, shoot only the plain darts: every launch brings another elite, so they gather (five in a minute).
+      Is that right, or should a new one wait until the last is down?
 - [ ] Park in front of its bow: it goes round you.
 - [ ] Encounters, Bosses, Carrier: the page and its tip fit and read well.

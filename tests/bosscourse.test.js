@@ -17,6 +17,7 @@ const SEEDS = [1, 2, 3];
 const START = [new Vector3(0, 0, -600), new Vector3(420, 300, -300), new Vector3(-250, -420, 350), new Vector3(60, 580, 90)];
 const SIDE_ON = Math.cos(Math.PI / 4); // side-on: the player within 45° of straight off its flank
 const DEG = 180 / Math.PI;
+const UP = new Vector3(0, 1, 0);
 
 const still = (sim) => {
   sim.player.flight.velocity.set(0, 0, 0);
@@ -119,12 +120,32 @@ for (const role of COURSED) {
   });
 
   test(`the ${role} gives a pilot parked on the arena's edge room, whatever else it is short of`, () => {
-    for (const environment of ENVIRONMENTS) for (const seed of SEEDS) {
+    for (const environment of ENVIRONMENTS) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const { near } = fly(role, (sim) => {
         sim.player.flight.position.set(Math.cos(2 * seed), 0, Math.sin(2 * seed)).multiplyScalar(sim.plan.arena - 20);
         return still(sim);
       }, { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
       assert.ok(near > 90, `${environment}, seed ${seed}: came to ${near.toFixed(0)}`);
+    }
+  });
+
+  test(`the ${role} never puts its middle in a body's harm about a pilot who cruises to and fro by one`, () => {
+    for (const environment of ENVIRONMENTS) for (const seed of SEEDS) {
+      let body = null, r = 0;
+      const out = fly(role, (sim) => {
+        const me = sim.player.flight;
+        if (!body && sim.bodies.length) {
+          body = sim.bodies.reduce((a, c) => (a.pos.length() - a.harm < c.pos.length() - c.harm ? a : c));
+          r = body.harm + 250;
+        }
+        if (body) { // along an arc on the arena's side of it, at cruise
+          const at = (t) => body.pos.clone().negate().setY(0).normalize().applyAxisAngle(UP, (Math.abs(((60 * t) % (2.4 * r)) - 1.2 * r) - 0.6 * r) / r).multiplyScalar(r).add(body.pos);
+          me.position.copy(at(sim.time));
+          me.velocity.copy(at(sim.time + 0.05)).sub(me.position).multiplyScalar(20);
+        }
+        return controls(sim, { throttle: 0 });
+      }, { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
+      assert.ok(out.body > -out.boss.radius, `${environment}, seed ${seed}: ${(-out.body).toFixed(0)} into a body`); // what a ship's middle is out of does not hurt it
     }
   });
 

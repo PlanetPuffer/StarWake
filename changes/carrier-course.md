@@ -6,7 +6,7 @@
   - **Side flares.** Come within 250 of its flanks and it throws a spread of flares at you, which spend your missiles too.
     They burn 3 seconds, never leave its side, and can be shot down.
   - **A last stand.** With both hangar bays down it opens the range, and its reserve scrambles out of hatches in its
-    belly, an elite dart among them, again and again until it is dead. The first six you down pay.
+    belly, an elite dart among them, again and again until it is dead. Six of them pay in all, the elite among them.
 
 ### Changed
 

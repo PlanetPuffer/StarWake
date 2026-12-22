@@ -16,12 +16,11 @@ const EASE = 90;       // …and the engines ease this long before that
 const BEHIND = 200;    // the player this much farther off than a leg ends: it makes its top speed after them
 const CLIMB = Math.tan((15 * Math.PI) / 180); // it climbs or dives no steeper than this to the player's level: a great ship does not dive
 const BERTH = 90;      // it passes no nearer the player than this past its own radius…
-const YIELD = 5;       // …and with no way that has room, being short of that counts this many times being short of any other: it never rams
+const YIELD = 5;       // …and with no way that has room, being short of that counts this many times being short of any other: it crowds them last
 const SWING = 100;     // …nor a body's harm than this: the turn's room
 const EDGE = 120;      // a leg ends this far inside the arena
 const OVERRUN = 250;   // …and leaves all that room this far straight on past its end too: the turn off it swings as wide
-const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another…
-const STIR = 40;       // …once they have moved this far since it began: it was laid with them where they were
+const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another
 const WAYS = [1, 0.7, 1.35, 0.4, 1.7]; // shares of `round` tried, the first with room each way taken…
 const STEP = 1, STEPS = 30; // a leg is looked at this far on, s and steps of it
 const PASSING = 60;    // they fly across its line this fast before it goes the other way than its nose is on, to pass them
@@ -124,7 +123,7 @@ export function stepCourse(course, ship, mark, going, spec, params, sim, dt) {
   const at = ship.flight.position;
   course.age += dt;
   const left = toward(at, course.to, course.dir);
-  const crossed = course.age > REST && course.from.distanceTo(mark) > STIR
+  const crossed = course.age > REST
     && passes(at, _p.copy(at).addScaledVector(course.dir, left), mark) < ship.radius + BERTH && _w.copy(mark).sub(at).dot(course.dir) > 0;
   if (course.spec !== spec || left < CORNER || crossed || course.phase !== ship.phase || course.from.distanceTo(mark) > spec.moved) {
     begin(course, ship, mark, going, spec, params, sim);

@@ -335,7 +335,8 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
 - **It looks before it takes a leg**: it flies each one out in its head, turn and lag and all, and 250 past its end for
   the turn off it, and takes the first with room of bodies, the arena's edge and you; with none, the one with most, your
   room counting five times. Without the 250 a leg could end nose on to a planet with no clear one after it: about a
-  pilot hiding by a body, 22 fights of 60 touched its harm, and now none.
+  pilot parked by a body, 22 fights of 60 touched its harm, and now none. About one who cruises near a body a few still
+  do, as before this build (`docs/backlog.md`).
 - **It flies level**, climbing or diving at most 15° to your height. The first build laid each leg round the great circle
   it was on, so one that arrived from above dived past you nose down for the whole fight, which looked nothing like a great ship.
 - **It goes round you the way that passes you.** A pilot who circled the same way as it was going kept it nose or stern
@@ -343,7 +344,8 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
 - **Measured**, 90 s in open space from three arrivals: a still pilot is gone round 224 to 237° a minute, side-on 95 to
   97%, average speed 32, every leg 20 to 40. A pilot circling at cruise sees its side 69 to 97% of the time. The
   prototype averaged 36 and 331° a minute: this one eases longer for each turn.
-- **It never rams**: parked 200 ahead of its bow, it came no nearer than 32; 300 ahead, 119.
+- **It never rams**: parked 200 ahead of its bow, it came no nearer than 32; 300 ahead, 119. It goes nowhere at you, but it
+  does not stop for you: a pilot who holds a blind course at cruise can still fly into its side (one in 32 circling it).
 - **During a seal** (§3, item 2) it makes its phase's move: it turns onto a new leg and launches along it.
 - **Kill times** (`bossfights.mjs`): sector 1, 35 to 45 s over the eight fully upgraded loadouts, half-upgraded 42,
   stock 63 (limit 90). Sector 12: 40 to 49, half 49, stock 97. **The hull is untrimmed at 1,380.**
