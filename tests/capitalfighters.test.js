@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_ENEMIES } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { LAUNCH_EVERY, REPAIR_TIME, RETREAT_AT, SCRAMBLE } from '../src/sim/capitalraid.js';
+import { REPAIR_TIME, RETREAT_AT, SCRAMBLE } from '../src/sim/capitalraid.js';
 import { capitalPay } from '../src/sim/bosspay.js';
 import { inBay } from '../src/sim/landing.js';
 import { BASTION } from '../src/gen/capitalplan.js';
@@ -99,7 +99,7 @@ test(`a fighter hurt to ${RETREAT_AT} of its hull flies back into a bay, is repa
   assert.equal(sim.raidStatus().repair, 1, 'in repair');
   const dockedAt = sim.time, known = new Set(sim.enemies.map((e) => e.id));
   let back = null;
-  for (let t = 0; t < REPAIR_TIME + LAUNCH_EVERY * 3 && !back; t += DT) {
+  for (let t = 0; t < REPAIR_TIME + 15 && !back; t += DT) {
     for (const e of fightersOf(sim, cap)) if (e.look !== f.look) breakPart(sim, e); // room in the field for it
     watch(sim, DT);
     back = fightersOf(sim, cap).find((e) => !known.has(e.id) && e.look === f.look && e.role === f.role) ?? null;
@@ -175,7 +175,7 @@ test('crippled, it launches nothing, and the sector clears paying the top of its
   const seeClear = (ev) => { if (ev.type === 'sectorClear') clear = ev; };
   watch(sim, 0.1, seeClear); // the follower jumps in (see capitalscramble.test.js)
   const known = new Set(sim.enemies.map((e) => e.id));
-  watch(sim, LAUNCH_EVERY * 3, (ev) => {
+  watch(sim, 15, (ev) => {
     seeClear(ev);
     for (const e of sim.enemies) if (!known.has(e.id) && e.carrier === cap.id) fresh++;
   });

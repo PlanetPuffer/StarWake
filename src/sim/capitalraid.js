@@ -94,9 +94,7 @@ export const FOLLOW_BEHIND = 220;
 export const FOLLOW_CLEAR = 10;
 /** The guard's minelayer runs across a bay this far out of its mouth. */
 export const HAUNT_OUT = 50;
-/** A battle's bays each launch their next group this often while the field has room for it… */
-export const LAUNCH_EVERY = 5;
-/** …each ship of a group this long after the one before, out of the same mouth (as a carrier boss's bays fling them). */
+/** A battle's group leaves its bay a ship at a time, this long apart, out of the same mouth (as a carrier boss's bays fling them). */
 export const LAUNCH_RIPPLE = 0.45;
 /** A fighter of its whose hull falls to this share breaks off for a bay… */
 export const RETREAT_AT = 0.4;

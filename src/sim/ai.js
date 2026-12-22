@@ -973,6 +973,7 @@ export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station &
  */
 function stepQuarry(ship, sim, dt) {
   const ai = hold(ship);
+  if (onDuty(ship)) return; // its task says (see fleetjobs.js)
   if (ship.latch) {
     ai.quarry = ship.latch.host;
     ai.quarryT = 0;
@@ -994,8 +995,14 @@ function stepQuarry(ship, sim, dt) {
  */
 export const quarry = (ship, sim) => goesFor(ship, sim) ?? { position: sim.startPoint, velocity: sim.zero };
 
+/** `ship` is about its fleet's business: a battle fleet's (see fleetjobs.js) that no rider has turned. */
+export const onDuty = (ship) => Boolean(ship.task) && ship.side === ship.task.home.side;
+
+/** `ship` is on duty with nobody to fight: it waits at its `post`. */
+const waits = (ship, sim) => onDuty(ship) && ship.ai.quarry !== sim.player;
+
 /** What `ship` goes for (see quarry), or null when it may go for nothing: one of your side's with no side quarry. */
-const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
+const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (waits(ship, sim) ? ship.post : comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
 
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
@@ -1014,7 +1021,7 @@ export const visible = (sim, ship) => {
   const p = ship.flight.position;
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
   const w = sideQuarry(ship, sim);
-  if (!w) return comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
+  if (!w) return !waits(ship, sim) && comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
   const q = w.flight.position;
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
