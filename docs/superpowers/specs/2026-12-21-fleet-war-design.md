@@ -1,8 +1,8 @@
 # Fleet battles that feel like war
 
 Designed 2026-12-21 from the owner's requests of that day. Builds on the specs `2026-11-26-fleet-battles` (the tug of
-war), `2026-12-21-capital-raid` (awaiting the owner; the capitals' sections, parts and finishers, shared),
-`2026-12-21-hangar-command` (amended in §9) and `2026-12-08-rival-flights`. **Draft, awaiting the owner.** *(Owner)*:
+war), `2026-12-21-capital-raid` (approved; the capitals' sections, parts and finishers, shared),
+`2026-12-21-hangar-command` (amended in §9) and `2026-12-08-rival-flights`. **Approved by the owner on 2026-12-21, with one change** (your guns, see the end). *(Owner)*:
 decided by the owner; *(Proposal)*: awaits approval with this spec; *(Ruling)*: a detail settled here. "Measured": a
 throwaway prototype in the real sim, on the parts of main at `2adec9b`; the builder measures again.
 
@@ -154,7 +154,7 @@ nearest thing, shut or not). Mean margin, and battles won:
 **The last row can be lost, and is near the targets, not on them**: the average pilot loses it by a hair, the strong one
 still wins too often, and it barely tells average from weak. Build 4 tunes these dials, in this order, and if no mix
 lands inside the bands it stops and asks:
-1. **Your share of the wrecking**: a battle's parts take a third of your damage. Bombers' stays, and a raid's takes all.
+1. **Your share of the wrecking**: a battle's parts take **half** of your damage *(Owner, 2026-12-21; a third was proposed)*. Bombers' stays, and a raid's takes all.
 2. **Engines** (`ENGINE_LOSS` 0.5 to 0.25): four engines down today halve its guns within two minutes.
 3. **Defences** (`DEFENCE_GAIN` 1.2 to 0.8): closer margins and a longer fight, for everyone.
 4. **The enemy squadron**: its strikers' fire and its tier.
@@ -247,7 +247,17 @@ the raid's PR 1 and the graphics build. 4 after hangar command PR 1 and rival fl
 6 after the main batteries' build. Builds 2 to 6 edit `world.js`: one at a time. Opus for 2 to 5, Sonnet for 1 and 6.
 Each a **minor** bump, with a changelog fragment.
 
-## For the owner
+## Decided by the owner (2026-12-21)
+
+"I like all of them. Make the guns do half the damage." So the recommendation in each question below, but a battle's
+capital parts take **half** of your guns' damage, not a third. *(Ruling, the coordinating session's)*: in this spec's trial
+the strong pilot still won 10 of 10 at half, so the rest of the way to the win rates (about 70, 50 to 55 and 30%) comes from
+the enemy, not from your guns: its squadron, its commander, its reserve's timing, its bombers. Build 4 tunes those first. If
+the strong pilot cannot be brought near 70% with half, it stops and shows the owner the numbers. The raid's PR 1 changes the
+parts (13 things to break, nodes that silence six guns), so measure again on top of it. Builds 1 to 4 come first, then
+the owner plays before 5 and 6.
+
+## The questions, as asked
 1. **The win rates** (about 70, 50 to 55 and 30%) need two things: the old rule "best play wins by over 0.4 of a bar"
    goes, and your guns count a third as much against a battle's parts. *Recommended: yes to both.* At half, the strong
    pilot still won ten of ten.
