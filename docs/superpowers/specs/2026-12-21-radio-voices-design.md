@@ -393,7 +393,7 @@ Reaver in about 3 of 10. Who flies against you is not changed here: that is riva
 
 ## Built: more lines (PR #285, branch `squad-lines`)
 
-The squad's lines go from 258 to 534 (276 new), and rivals' last words from 7 to 19. Every new one is under "More lines
+The squad's lines go from 258 to 531 (273 new), and rivals' last words from 7 to 19. Every new one is under "More lines
 (PR 7)" in `2026-12-21-radio-voices-lines.md`, by call and voice. No approved line is changed, and no rule of the
 radio's: who speaks, how often and the no-repeat memory are as built.
 

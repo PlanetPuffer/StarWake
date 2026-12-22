@@ -369,7 +369,7 @@ The Bloom does not speak. A pilot it has fused goes on transmitting their own la
 
 # More lines (PR 7): every one here is new
 
-By call, then by who may say it, as above; a fact in brackets must be true. 276 squad lines and 12 rivals' last words, for the owner to read and approve before the PR merges.
+By call, then by who may say it, as above; a fact in brackets must be true. 273 squad lines and 12 rivals' last words, read and approved by the owner on 2026-12-22, who cut three.
 
 ## arrive
 - **new** any: Radio check. No need to answer, lead. You won't.
@@ -500,7 +500,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 276 
 - **new** shaky: Was that really {foe}? We did that?
 
 ## guard
-- **new** any: Keep flying. I'll handle the rude one. · Leave that one to me. You've got enough on. · Wrong lead to pick on. · Not while I'm looking. · Carry on. I've got the one with opinions. · Hold on, lead. I'll have a word. · Something's bothering you. I'll see to it.
+- **new** any: Keep flying. I'll handle the rude one. · Leave that one to me. You've got enough on. · Wrong lead to pick on. · Not while I'm looking. · Hold on, lead. I'll have a word. · Something's bothering you. I'll see to it.
 - **new** bold: Oi. Over here. Try me.
 - **new** shaky: Oh no you don't. Oh. Now I have to.
 
@@ -508,7 +508,6 @@ By call, then by who may say it, as above; a fact in brackets must be true. 276 
 - **new** any: I was having a nice day. · That was my good side. · I'll know you again. · There goes my forgiving nature. · Right. You. Yes, you. · Until just now, I'd no quarrel with that one. · Now I've got something to do.
 - **new** bold: Oh, you shouldn't have.
 - **new** shaky: That one scares me, so that one goes.
-- **new** ledger: Opening a new account.
 
 ## hurt
 - **new** any: That one got through. · Still here. Slightly less of me. · Ow. Noted. · Something fell off. Hope it wasn't important.
@@ -576,7 +575,6 @@ By call, then by who may say it, as above; a fact in brackets must be true. 276 
 ## lastHull
 - **new** any: Lead, pieces of you keep going past. · Please don't. I've only just got used to you. · Easy now. Nobody needs a hero today.
 - **new** guardian: Behind me, lead. No arguing.
-- **new** bold: Very brave, the leaking. Stop it.
 - **new** shaky: That noise is your ship. Please be careful.
 - **new** grudge: Whoever did that to you is on my list.
 - **new** wingmate: Don't you dare leave me out here.

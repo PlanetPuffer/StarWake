@@ -461,7 +461,6 @@ export const LINES = Object.freeze({
       "Leave that one to me. You've got enough on.",
       'Wrong lead to pick on.',
       "Not while I'm looking.",
-      "Carry on. I've got the one with opinions.",
       "Hold on, lead. I'll have a word.",
       "Something's bothering you. I'll see to it.",
     ],
@@ -487,9 +486,6 @@ export const LINES = Object.freeze({
     ],
     shaky: [
       'That one scares me, so that one goes.',
-    ],
-    ledger: [
-      'Opening a new account.',
     ],
   },
   hurt: {
@@ -700,7 +696,6 @@ export const LINES = Object.freeze({
       'Behind me, lead. No arguing.',
     ],
     bold: ["Hang on. We're not done being insufferable.",
-      'Very brave, the leaking. Stop it.',
     ],
     shaky: [needs('yourHullLow', "Lead? You're on fire. Did you know?"),
       'That noise is your ship. Please be careful.',
