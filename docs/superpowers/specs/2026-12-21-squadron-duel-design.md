@@ -284,9 +284,9 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 
 - **Alone it never clears**: four veterans, sectors 5, 8 and 12, both sides, idle or firing at nothing.
   `tests/winghelps.test.js` holds that and the shares, for regulars, over the twelve rosters together.
-- **Who your mates are matters**: §1 flew campaign 8's first four, a strong four. Beside those the wing still does 54, 60
-  and 62% of an average Compact pilot's killing (sectors 5, 8, 12), and Hegemony veterans 58, 56 and 63%: over the 55 the
-  average holds to. Slowing the wing for them would take a Hegemony pilot's regulars under the good pilot's 25%.
+- **Who your mates are matters**: §1 flew campaign 8's first four, a strong four. Beside those the wing still does 56, 58
+  and 60% of an average Compact pilot's killing (sectors 5, 8, 12), and Hegemony veterans 56, 57 and 61%: a little over the
+  55 that rosters in general hold to. `tests/winghelps.test.js` flies twelve rosters, so it does not hold this one.
 - **The hands were set again**: §1's own code was not kept, so `tests/handskit.js`'s two pilots were fitted on the wing as
   it was to §1's shares beside campaign 8's four (30, 26 and 29% of the kills theirs; 39, 43 and 43%).
 
@@ -312,7 +312,9 @@ own roster; the time counts a sector not cleared in 300 s as 300):
   `OBJECTIVE_BASE`.
 - **The term** is `PAIRS_FIRE` (`tests/curvekit.js`): what a wing that waits lands of what it landed, by how many fly and
   each mate's tier, 0.44 to 0.87.
-#SENS
+- **The bands hold by less than the term is known to.** `PAIRS_FIRE` is measured to a few hundredths. With it 2% off either
+  way every mix still holds; 5% lower takes a Compact pilot's kill time to 2.0005, and 5% higher puts the geared one a
+  hair under 0.9. The margins before this were as thin, on terms measured the same way.
 - `squadmix.mjs` flew no unnamed wing, and now does. An unnamed wing of three was held by nothing, and a geared Compact
   pilot with the Aegis bubble read 0.886 there; it reads 0.925 now.
 - `HOME_WING` (a wing your capital launches) is multiplied by the new term and was not measured again.

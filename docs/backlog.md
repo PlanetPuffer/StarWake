@@ -1008,6 +1008,10 @@ it), and add new deferred findings here in the PR that defers them.
   waves, a wing of four's), and the waves round coarsely near the curve's top. The next change to squadron sectors
   (named pilots, the squadron's veterans, the waiting rank perks) must re-measure; a finer lever would be sizing the
   field and waves by the wing's strength rather than its count.
+  (Re-measured by the squadron duel's PR 1, its spec's Built section: kill time 1.9956×, gunned 0.901×, attrition 1.497×,
+  the step 1.0795 of 1.08. They hold with the wing's fire 2% off what was measured and not with it 5% off.)
+- **A wing your capital launches under the wing's new rules**: `HOME_WING` (`tests/curvekit.js`) was measured with a wing
+  that hunts freely, and is multiplied by `PAIRS_FIRE` unmeasured. Fly it with `tests/handskit.js`'s pilots.
 - **When a special kind lands** (objective sectors, capital raids, fleet battles): add its `[id, share]` to
   `SPECIAL_KINDS`, give its card words in `routemodel.js holderLines`, and re-run `tests/warpace.test.js`: solo's share
   falls, so the campaign's pace and the mix-weighted diagnostics move.
