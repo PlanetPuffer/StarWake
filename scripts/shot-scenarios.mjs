@@ -732,6 +732,22 @@ export const SCENARIOS = {
       ];
     },
   },
+  radio: {
+    describe: 'your squadmates on the radio, as the sim has them talk: an escort (an ordinary fight) at its first two lines and a squadron sector at its first four; then the longest line',
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 5);
+      return [
+        ...launchRun(side, n), ...invincible,
+        ...[['escort', 2, { kind: 'escort', wing: 2 }], ['squadron', 4, { kind: 'squadron', role: 'attack', wing: 3 }]].flatMap(([name, shots, mix]) => [
+          { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix, planet: false, twist: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) },
+          ...Array.from({ length: shots }, (_, i) => [{ call: FLY_UNTIL(`document.querySelector('.log .voice')`, 120) }, { wait: 500 }, { shot: `${name}-${i + 1}` }, QUIET(6)]).flat(),
+        ]),
+        { call: INJECT(JSON.stringify([LINE('Fletcher', "Dear Tilde: we lost Tinderbox. I can't write this one yet.")])) },
+        { call: `(() => { const v = [...document.querySelectorAll('.log .voice')].at(-1), rows = Math.round((v.clientHeight - 6) / (15 * 1.35)); return rows <= 2 ? rows + ' rows' : 'FAIL: ' + rows + ' rows'; })()` },
+        { wait: 500 }, { shot: 'longest' },
+      ];
+    },
+  },
   'run-over': {
     describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
     steps: ({ side }) => [

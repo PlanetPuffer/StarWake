@@ -33,10 +33,14 @@ when the way of working changes (edit it in a PR like any other file).
   against the reference pilot (`--level 1`: one with nothing upgraded) by sector, its time to kill and what it lands,
   in seconds, for tuning its numbers; `--sector` sets it beside its sector's waves (see that file);
   `tests/aces.test.js` stays the authority.
+- `node tests/tools/radiorepeat.mjs [careers]`: how often the squad's radio says a line you have heard, in a run and over
+  ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
+- `node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side s] [--reach 4-10] [--quiet]`: flies whole runs in the sim and
+  prints everything your squadron said, to read as a player would hear it, and counts what was said again (see that file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, route, planet, planet-down, planet-waves,
   surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, ground-lit, messages, run-over, flames) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, ground-lit, messages, radio, run-over, flames) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
