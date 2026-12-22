@@ -1,0 +1,264 @@
+// What your squadmates say (docs/superpowers/specs/2026-12-21-radio-voices-design.md §2, §5, §7): every line's length,
+// words, facts and names; and that a fact is so when the sim says it is, and only then, so that no line states what is
+// not true. How they are chosen is in radio.test.js, and when the world asks in squadvoices.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRng } from '../src/core/rng.js';
+import { NAMES, HABIT_IDS, mergePilot, newRookie } from '../src/sim/pilots.js';
+import { BANK, CALLS, KILL_COUNTS, createRadio, speaks } from '../src/sim/radio.js';
+import { BACKGROUNDS, backgroundOf } from '../src/sim/voices/background.js';
+import { FACTS, NO_AIR, asking, killsOf } from '../src/sim/voices/facts.js';
+import { LINES } from '../src/sim/voices/lines.js';
+import { HEARD_MAX, heardRuns, mergeHeard } from '../src/sim/voices/heard.js';
+import { Vector3 } from 'three';
+import { createSim } from '../src/sim/world.js';
+import { bankWar, newWar, toggleMate } from '../src/sim/campaign.js';
+import { NO_TALLY } from '../src/sim/campaign.js';
+import { squadronFor } from '../src/sim/squadron.js';
+import { rankPerks } from '../src/sim/ranks.js';
+import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
+import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
+
+const ALL = Object.entries(BANK).flatMap(([what, lines]) => lines.map((l) => ({ what, ...l })));
+const CALLSIGNS = Object.values(NAMES).flatMap((n) => n.callsigns);
+const LONGEST = CALLSIGNS.reduce((a, b) => (b.length > a.length ? b : a));
+
+test('every line: 60 characters at most with the longest names in it, no "he" or "she", nothing left unfilled, no two alike', () => {
+  const COUNT = Object.values(KILL_COUNTS).reduce((a, b) => (b.length > a.length ? b : a));
+  for (const { what, text } of ALL) {
+    const said = text.replace(/\{who\}|\{foe\}/g, LONGEST).replace('{n}', COUNT);
+    assert.ok(said.length > 0 && said.length <= 60, `${what}: ${said.length} "${said}"`);
+    assert.doesNotMatch(text, /\b(he|she|him|his|her|hers|he's|she's)\b/i, text);
+    assert.doesNotMatch(said, /[{}]/, text);
+    assert.match(text, /^[A-Z{].*[.!?"]$/, `a sentence: ${text}`);
+  }
+  assert.equal(new Set(ALL.map((l) => l.text)).size, ALL.length, 'no two alike');
+  assert.equal(new Set(ALL.map((l) => l.key)).size, ALL.length, 'no two of one hash (voices/heard.js)');
+  const named = { down: ['who'], rival: ['foe'], count: ['n'] };
+  for (const { what, text } of ALL) for (const [, k] of text.matchAll(/\{(\w+)\}/g)) assert.ok(named[what]?.includes(k), `${what} knows no {${k}}: ${text}`);
+});
+
+test("every line's voice is one there is, and every fact it asks for is known", () => {
+  const voices = new Set(['any', 'bold', 'shaky', ...HABIT_IDS, ...Object.values(BACKGROUNDS).flat()]);
+  for (const l of ALL) {
+    assert.ok(l.voice === null || voices.has(l.voice), `${l.what}: ${l.voice}`);
+    for (const f of l.needs) assert.ok(Object.hasOwn(FACTS, f.replace('!', '')), `${l.what}: ${f}`);
+  }
+  const used = new Set(ALL.flatMap((l) => l.needs.map((f) => f.replace('!', ''))));
+  assert.deepEqual(Object.keys(FACTS).filter((f) => !used.has(f)), [], 'no fact nobody speaks of');
+});
+
+test('every call has something to say from every kind of pilot, whatever the facts', () => {
+  for (const what of Object.keys(CALLS)) {
+    for (const habit of HABIT_IDS) for (const nerve of [0.1, 0.5]) for (const aggression of [0.5, 0.9]) for (const background of Object.values(BACKGROUNDS).flat()) {
+      const by = { habit, background, traits: { nerve, aggression } };
+      assert.ok(BANK[what].some((l) => speaks(by, l) && l.needs.length === 0), `${what}: ${habit} ${background}`);
+    }
+  }
+  assert.ok(Object.keys(LINES).every((w) => Object.hasOwn(CALLS, w)));
+});
+
+test("a background is one of the pilot's side's, from their seed alone, and each is drawn", () => {
+  for (const [side, all] of Object.entries(BACKGROUNDS)) {
+    const drawn = Array.from({ length: 200 }, (_, s) => backgroundOf(s, side));
+    assert.deepEqual([...new Set(drawn)].sort(), [...all].sort());
+    assert.deepEqual(drawn, Array.from({ length: 200 }, (_, s) => backgroundOf(s, side)));
+  }
+});
+
+test('what was heard is saved in a few characters, repaired, and kept through a reset; a save from before it starts empty', () => {
+  assert.equal(startingProgress(1).heard, '');
+  assert.equal(mergeProgress({}, 1).heard, '');
+  for (const junk of [null, 7, {}, 'abc', 'ab cd', '||', 'éééé']) assert.equal(mergeHeard(junk), '', JSON.stringify(junk));
+  assert.equal(mergeHeard('AAAABBBB|xyz|CCCCAAAA'), 'BBBB|CCCCAAAA', 'a broken run dropped, a line twice kept once');
+  const long = Array.from({ length: 600 }, (_, i) => String(i).padStart(4, '0')).join('');
+  assert.equal(heardRuns(mergeHeard(long)).flat().length, HEARD_MAX);
+  assert.equal(resetProgress({ ...startingProgress(1), heard: 'AAAA' }, 2).heard, 'AAAA', 'you heard it, whatever you own');
+});
+
+// ---- The facts, in a real sim: two Compact mates in a squadron attack of three places.
+const HEGEMONY_SPACE = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
+const picked = (n, seed = 8) => {
+  let c = newWar(seed).campaign;
+  c = { ...c, squadron: { ...c.squadron, compact: [] } };
+  for (const p of c.rosters.compact.slice(0, n)) c = toggleMate(c, 'compact', p.id, 4);
+  return c;
+};
+const matesOf = (n) => squadronFor(picked(n), 'compact', rankPerks(9));
+function flown({ mates = matesOf(2), run = {}, war = {}, wing = 3 } = {}) {
+  const base = createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates);
+  const it = { ...base, sector: 5, planet: false, twist: null, territory: HEGEMONY_SPACE, mix: { kind: 'squadron', role: 'attack', wing }, ...run, war: { ...base.war, ...war } };
+  const options = sectorOptions(it), sim = createSim({ ...options, ship: shipStats({ ...startingProgress(7), side: 'compact' }) });
+  return { sim, air: options.sector.radio, w: sim.wing.find((s) => s.mate), run: it };
+}
+/** Whether `fact` holds in `f` (flown's), of `about`. */
+const holds = (f, fact, about = {}) => asking({ sim: f.sim, air: f.air, ...about })(fact, f.w);
+const foe = (sim, at) => { const e = sim.spawnEnemy('strafer', at); e.arrival = 0; return e; };
+const from = (s, dir, dist) => s.flight.position.clone().addScaledVector(new Vector3(...dir).applyQuaternion(s.flight.quaternion), dist);
+
+test('facts of the sector: its twist, its place, whose space it is, and the front', () => {
+  for (const twist of ['ion', 'ambush', 'salvage', 'bounty', null]) {
+    const f = flown({ run: { twist } });
+    for (const t of ['ion', 'ambush', 'salvage', 'bounty']) assert.equal(holds(f, t), t === twist, `${t} in ${twist}`);
+    assert.equal(holds(f, 'quiet'), twist !== 'ambush', 'an ambush is no quiet arrival');
+  }
+  const f = flown();
+  for (const env of ['corona', 'nebula', 'wrecks', 'ringed']) assert.equal(holds(f, env), f.sim.plan.environment === env);
+  assert.ok(holds(f, 'theirSpace') && !holds(f, 'ourSpace') && holds(f, '!ourSpace'));
+  const ours = { territory: { kind: 'yours', sides: ['hegemony'] } }, bloom = { territory: { kind: 'rival', sides: ['bloom'] } }, line = (n) => ({ war: { line: n } });
+  assert.ok(holds(flown({ run: ours }), 'ourSpace') && !holds(flown({ run: ours }), 'theirSpace'));
+  assert.ok(!holds(flown({ run: bloom }), 'theirSpace'), "the Bloom's is nobody's to wipe your feet in");
+  assert.deepEqual([80, 0, -80].map((n) => holds(flown(line(n)), 'frontForward')), [true, false, false]);
+  assert.deepEqual([80, 0, -80].map((n) => holds(flown({ ...line(n), run: ours }), 'frontBack')), [false, false, true]);
+  assert.ok(!holds(flown({ ...line(80), run: ours }), 'frontForward'), 'not from your own space');
+  assert.ok(!holds(f, 'ourCapital'));
+  assert.ok(holds(flown({ run: { mix: { kind: 'squadron', role: 'attack', wing: 3, capital: 'meridian' } } }), 'ourCapital') === (flown({ run: { mix: { kind: 'squadron', role: 'attack', wing: 3, capital: 'meridian' } } }).sim.home !== null));
+});
+
+test('facts of your ship: sound, low, untouched', () => {
+  const f = flown(), d = f.sim.player.dmg;
+  assert.ok(holds(f, 'yourHullSound') && !holds(f, 'yourHullLow') && holds(f, 'flawless'));
+  d.hull = 0.5 * d.hullMax;
+  assert.ok(!holds(f, 'yourHullSound') && !holds(f, 'yourHullLow'));
+  d.hull = 0.2 * d.hullMax;
+  assert.ok(holds(f, 'yourHullLow'));
+});
+
+test('facts of the pilot: their runs with you, and how the last one went, said the first time out only', () => {
+  const as = (more) => { const [a, b] = matesOf(2); return flown({ mates: [{ ...a, ...more }, b] }); };
+  assert.ok(holds(as({ wing: 0 }), 'firstRun') && !holds(as({ wing: 1 }), 'firstRun'));
+  assert.ok(holds(as({ wing: 9 }), 'tenthRun') && !holds(as({ wing: 10 }), 'tenthRun'));
+  const last = { fate: 'downed', up: true, saw: true };
+  for (const fact of ['fromTheWard', 'promoted', 'sawYouFall']) {
+    assert.ok(holds(as({ last }), fact), fact);
+    assert.ok(!holds(as({ last: null }), fact), `${fact}: a save from before it says nothing`);
+    assert.ok(!holds(as({ last: { fate: 'home', up: false, saw: false } }), fact), fact);
+    const [a, b] = matesOf(2), again = flown({ mates: [{ ...a, last }, b], war: { met: { [a.id]: { downed: null, killedYou: false, kills: 2 } } } });
+    assert.ok(!holds(again, fact), `${fact}: they said hello sectors ago`);
+  }
+});
+
+test('how a run went is written as it banks: down or home, a tier reached, and whether they saw you fall; an old save has none', () => {
+  const c = picked(2), w = { ...newWar(8), campaign: c }, mates = squadronFor(c, 'compact', rankPerks(9));
+  const [a, b] = mates, log = (downed) => ({ downed, killedYou: false, kills: 0 });
+  for (let seed = 0; seed < 12; seed++) {
+    const run = { side: 'compact', sector: 6, seed, war: { line: 0, squadron: mates } };
+    const out = (fell) => bankWar(w, run, NO_TALLY, { [a.id]: log({ how: 'burned', by: 'other' }), [b.id]: log(null) }, undefined, fell).war.campaign.rosters.compact;
+    const find = (roster, id) => roster.find((p) => p.id === id);
+    const hurt = find(out(true), a.id); // unless they died of it
+    if (hurt) assert.deepEqual([hurt.last.fate, hurt.last.saw], ['downed', false], 'down themselves, they saw nothing');
+    assert.deepEqual([find(out(true), b.id).last.fate, find(out(true), b.id).last.saw], ['home', true]);
+    assert.equal(find(out(false), b.id).last.saw, false);
+    assert.ok(out(true).filter((p) => !mates.some((m) => m.id === p.id)).every((p) => p.last === undefined), 'only those who launched with you');
+  }
+  const near = { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((p) => (p.id === b.id ? { ...p, xp: 3 } : p)) } };
+  const rose = bankWar({ ...w, campaign: near }, { side: 'compact', sector: 6, seed: 1, war: { line: 0, squadron: squadronFor(near, 'compact', rankPerks(9)) } }, NO_TALLY, { [b.id]: { ...log(null), kills: 3 } }).war.campaign.rosters.compact.find((p) => p.id === b.id);
+  assert.equal(rose.last.up, true, 'by kills or by the run');
+  const rookie = newRookie(3, 'compact', 0, [], []);
+  assert.ok(!('last' in mergePilot(rookie, 'compact')));
+  assert.deepEqual(mergePilot({ ...rookie, last: { fate: 'downed', up: true, saw: 1, junk: 2 } }, 'compact').last, { fate: 'downed', up: true, saw: false });
+  for (const last of [null, 'x', { fate: 'eaten' }]) assert.ok(!('last' in mergePilot({ ...rookie, last }, 'compact')));
+});
+
+test('facts of the squadron: who is missing, in this sector and in the run', () => {
+  const f = flown(), [a, b] = f.run.war.squadron.map((m) => m.id);
+  assert.ok(holds(f, 'noneLost') && holds(f, 'everyoneHome') && !holds(f, 'oneDown'));
+  f.sim.pilotLog[a].downed = { how: 'burned', by: 'other' };
+  assert.ok(!holds(f, 'noneLost') && !holds(f, 'everyoneHome') && holds(f, 'oneDown') && !holds(f, 'twoDown'));
+  f.sim.pilotLog[b].downed = { how: 'burned', by: 'other' };
+  assert.ok(!holds(f, 'oneDown') && holds(f, 'twoDown'));
+  const mates = matesOf(3), later = flown({ mates, war: { met: { [mates[2].id]: { downed: { how: 'burned', by: 'other' }, killedYou: false, kills: 0 } } } });
+  assert.ok(!holds(later, 'noneLost') && !holds(later, 'everyoneHome'), 'one lost sectors ago is still lost');
+  const anon = flown();
+  const nobody = anon.sim.wing.find((w) => !w.mate);
+  assert.ok(nobody, 'the set-up: an unnamed wingman flies');
+  nobody.arrival = 0;
+  nobody.dmg.shield = 0;
+  anon.sim.projectiles.spawn({ pos: nobody.flight.position.clone(), vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'enemy', life: 1, radius: 5, source: -1 });
+  for (let i = 0; i < 30 && nobody.alive; i++) anon.sim.step(1 / 60, still(anon.sim));
+  assert.ok(!nobody.alive, 'the set-up: down');
+  assert.ok(holds(anon, 'noneLost') && !holds(anon, 'everyoneHome'), 'everyone means the unnamed too');
+});
+const still = (sim) => ({ aimDir: new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, fire: false, secondary: false, roll: 0, strafe: 0 });
+
+test('facts of a wave: what is in it, and whether it is the last', () => {
+  const f = flown(), g = (role, count = 1, more = {}) => ({ role, count, side: 'hegemony', ...more });
+  const wave = (groups, index = 1) => (fact) => holds(f, fact, { groups, index });
+  const plain = wave([g('strafer', 3)]);
+  for (const fact of ['snipers', 'minelayers', 'gunboats', 'mostlyDarts', 'rogues', 'eliteLeads', 'many']) assert.ok(!plain(fact), fact);
+  assert.ok(wave([g('sniper')])('snipers') && wave([g('minelayer')])('minelayers') && wave([g('gunboat')])('gunboats'));
+  assert.ok(wave([g('dart', 3), g('strafer', 2)])('mostlyDarts') && !wave([g('dart', 3), g('strafer', 3)])('mostlyDarts'));
+  assert.ok(wave([g('strafer', 2, { elite: true })])('eliteLeads') && wave([g('strafer', 1, { lead: true })])('eliteLeads'));
+  assert.ok(wave([g('strafer'), g('strafer', 2, { side: 'rogue' })])('rogues'));
+  assert.ok(!wave([g('strafer', 2, { side: 'rogue' })])('rogues'), 'all of them rogues: nobody else to be in the mix');
+  assert.ok(wave([g('dart', 11)])('many') && !wave([g('dart', 10)])('many'));
+  const total = f.sim.waveTotal;
+  assert.ok(total >= 3, 'the set-up');
+  assert.ok(wave([g('dart')], 1)('second') && !wave([g('dart')], 2)('second'));
+  assert.ok(wave([g('dart')], total - 1)('last') && !wave([g('dart')], total - 2)('last'));
+  const planet = flown({ run: { planet: true, leg: 'space', spaceWaves: 2 } });
+  assert.ok(!holds(planet, 'last', { groups: [g('dart')], index: planet.sim.waveTotal - 1 }), "a planet's fight goes on below");
+});
+
+test('facts of a kill: what it was, where, and who was fighting it', () => {
+  const f = flown(), { sim, w } = f, p = sim.player;
+  const ahead = foe(sim, from(p, [0, 0, -1], 300)), astern = foe(sim, from(p, [0, 0, 1], 300));
+  assert.ok(!holds(f, 'behindYou', { enemy: ahead }) && holds(f, 'behindYou', { enemy: astern }));
+  assert.ok(!holds(f, 'sixClear', { enemy: ahead }), 'it was never on your six');
+  assert.ok(!holds(f, 'sixClear', { enemy: astern }), 'and there it still is');
+  astern.alive = false;
+  assert.ok(holds(f, 'sixClear', { enemy: astern }));
+  const another = foe(sim, from(p, [0.5, 0, 1], 200));
+  assert.ok(!holds(f, 'sixClear', { enemy: astern }), 'another takes its place');
+  another.alive = false;
+  assert.ok(holds(f, 'behindThem', { enemy: foe(sim, from(w, [0, 0, 1], 50)) }) && !holds(f, 'behindThem', { enemy: foe(sim, from(w, [0, 0, -1], 50)) }));
+  w.mind.foe = ahead;
+  assert.ok(holds(f, 'theirFoe', { enemy: ahead }) && !holds(f, 'theirFoe', { enemy: astern }));
+  assert.ok(holds(f, 'beside'), 'the set-up: they arrived on your wing');
+  w.flight.position.x += 1000;
+  assert.ok(!holds(f, 'beside'));
+  assert.ok(!holds(f, 'creature', { enemy: ahead }) && holds(f, 'creature', { enemy: sim.spawnEnemy('jelly', from(p, [0, 1, 0], 400)) }));
+  w.dmg.hull = 0.5 * w.dmg.hullMax;
+  assert.ok(!holds(f, 'unhurt'));
+});
+
+test('facts of a mate down: by a shot, beside whom, burning or broken up', () => {
+  const f = flown(), [w, lost] = f.sim.wing.filter((s) => s.mate);
+  assert.ok(holds(f, 'shot', { shot: true }) && !holds(f, 'shot', { shot: false }));
+  assert.ok(holds(f, 'besideThem', { lost }));
+  lost.flight.position.x += 1000;
+  assert.ok(!holds(f, 'besideThem', { lost }));
+  assert.ok(w !== lost);
+  for (const how of ['burned', 'brokeUp']) {
+    f.sim.pilotLog[lost.mate.id].downed = { how, by: 'other' };
+    assert.deepEqual(['burned', 'brokeUp'].map((h) => holds(f, h, { lost })), ['burned', 'brokeUp'].map((h) => h === how));
+  }
+});
+
+test("a pilot's kills are those on their record, the run's and this sector's", () => {
+  const [a, b] = matesOf(2), f = flown({ mates: [{ ...a, kills: 20 }, b], war: { met: { [a.id]: { downed: null, killedYou: false, kills: 3 } } } });
+  f.sim.pilotLog[a.id].kills = 2;
+  assert.equal(killsOf(f.sim, f.air, f.w), 25);
+});
+
+test('what a run has heard goes with it over its sectors, into the next run, and into the save', () => {
+  const progress = { ...startingProgress(7), side: 'compact', heard: 'AAAA' };
+  const mates = matesOf(3);
+  const run = { ...createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates, progress.heard), territory: HEGEMONY_SPACE, mix: { kind: 'squadron', role: 'attack', wing: 3 } };
+  assert.deepEqual(run.radio, { heard: 'AAAA', said: '', turns: {} });
+  const sim = createSim({ ...sectorOptions(run), ship: shipStats(progress) });
+  const w = sim.wing.filter((s) => s.mate);
+  sim.radio.say({ what: 'down', from: w, who: 'KITE' }, 50);
+  const { said } = sim.radio.carried;
+  assert.ok(said.length >= 4);
+  const next = advanceRun(run, sim, routeCards(run)[0]);
+  assert.deepEqual(next.radio, { heard: 'AAAA', ...sim.radio.carried });
+  assert.deepEqual(sectorOptions(next).sector.radio.said, said);
+  const sim2 = createSim({ ...sectorOptions(next), ship: shipStats(progress) });
+  assert.equal(endRun(next, sim2, progress).progress.heard, `AAAA|${sim2.radio.carried.said}`);
+  assert.ok(sim2.radio.carried.said.startsWith(said));
+});
+
+test('a radio with no run behind it knows nothing of one', () => {
+  assert.deepEqual(createRadio(createRng(1), NO_AIR).carried, { said: '', turns: {} });
+});

@@ -622,7 +622,7 @@ function takeSide(id) {
 function launch() {
   dock.close();
   const { campaign } = progress.war;
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks));
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard);
   sightings = {};
   domeTaught = false;
   buildSector();

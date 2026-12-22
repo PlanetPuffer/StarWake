@@ -292,12 +292,18 @@ export const RIVAL_RECOVERY = Object.freeze([5, 7]);
 /** The most runs a downed pilot is out recovering (see campaign.js). */
 export const RECOVERY_MAX = Math.max(RECOVERY[1], RIVAL_RECOVERY[1]);
 
+/** The run a pilot last launched with you, from whatever was saved: see settlePilots `last`; undefined for none. */
+function mergeLast(saved) {
+  if (!isRecord(saved) || !['home', 'downed'].includes(saved.fate)) return undefined;
+  return { fate: saved.fate, up: saved.up === true, saw: saved.saw === true };
+}
+
 /**
  * A saved pilot of `side`, repaired field by field, or null with no id, no name or callsign, or no kit role: its seed
  * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
  * (else the role's first; a save's opener, the habit the guardian replaced, a guardian), its experience whole, its
  * runs out recovering whole and at most RECOVERY_MAX, its record whole numbers (the runs on your wing 0 for a save
- * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them).
+ * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them), and its last run with you (`last`, none for a save from before it).
  */
 export function mergePilot(saved, side) {
   if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
@@ -305,7 +311,7 @@ export function mergePilot(saved, side) {
   const r = isRecord(saved.record) ? saved.record : {};
   const you = isRecord(r.you) ? r.you : {};
   const habit = saved.habit === 'opener' ? 'guardian' : saved.habit;
-  const upgrades = mergeUpgrades(saved.upgrades);
+  const upgrades = mergeUpgrades(saved.upgrades), last = mergeLast(saved.last);
   return {
     id: saved.id, seed: isU32(saved.seed) ? saved.seed : hashSeed(saved.id), side,
     given: saved.given, family: saved.family, callsign: saved.callsign, role: saved.role,
@@ -314,6 +320,7 @@ export function mergePilot(saved, side) {
     xp: whole(saved.xp), out: Math.min(RECOVERY_MAX, whole(saved.out)),
     record: { runs: whole(r.runs), kills: whole(r.kills), downed: whole(r.downed), you: { kills: whole(you.kills), downed: whole(you.downed), wing: whole(you.wing) } },
     ...(upgrades ? { upgrades } : {}),
+    ...(last ? { last } : {}),
   };
 }
 
@@ -385,7 +392,9 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  * run) and `rookies` is the tier its rookies arrive at. A pilot of the flown side lives more often by their ejection
  * seat and recovers sooner by their field medic (see upgradesOf). In order, for each side:
  * - a pilot recovering counts down a run, and flies none;
- * - each mate of yours who launched with the run (not recovering) counts a run on your wing (`record.you.wing`);
+ * - each mate of yours who launched with the run (not recovering) counts a run on your wing (`record.you.wing`), and
+ *   keeps how it went (`last`: `fate` 'home' or 'downed', `up` a tier reached in it, `saw` whether they were still
+ *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js);
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives), a survivor out
  *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
@@ -396,13 +405,13 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  * veteran or one who fought you: downed you or was downed by you); `news` what the summary tells (`{ id, side, name, callsign, what, tier?,
  * out? }`, `what` one of downed, killed, joined, promoted).
  */
-export function settlePilots(rosters, { side, rival, met, squadron = [], rng, seed, made, taken, perks }) {
+export function settlePilots(rosters, { side, rival, met, squadron = [], rng, seed, made, taken, perks, fell = false }) {
   const settled = {}, dead = [], news = [];
   let n = made;
   const say = (p, what, more = {}) => news.push({ id: p.id, side: p.side, name: fullName(p), callsign: p.callsign, what, ...more });
   for (const s of [side, rival]) {
     const roster = rosters[s].map(copyPilot);
-    const flew = new Set(), gone = new Set();
+    const flew = new Set(), gone = new Set(), launchedAt = new Map(); // launchedAt: your mates' tiers as they launched with you
     for (const p of roster) {
       if (p.out > 0) p.out--;
       else flew.add(p.id);
@@ -421,8 +430,12 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
     };
     for (const p of roster) {
       const mate = s === side && flew.has(p.id) && squadron.includes(p.id); // flew with you: their fate is the sectors'
-      if (mate) p.record.you.wing++;
       const m = s === rival || mate ? met[p.id] : undefined;
+      if (mate) {
+        p.record.you.wing++;
+        p.last = { fate: m?.downed ? 'downed' : 'home', up: false, saw: fell && !m?.downed };
+        launchedAt.set(p.id, tierOf(p.xp));
+      }
       if (m) {
         flew.add(p.id);
         p.record.kills += m.kills + (m.killedYou ? 1 : 0);
@@ -439,6 +452,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       const was = tierOf(p.xp);
       p.xp += RUN_XP;
       if (tierOf(p.xp) !== was) say(p, 'promoted', { tier: tierOf(p.xp) });
+      if (launchedAt.has(p.id)) p.last.up = tierOf(p.xp) !== launchedAt.get(p.id);
     }
     settled[s] = [];
     for (const p of roster) {

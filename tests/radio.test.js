@@ -1,100 +1,217 @@
-// Squad voices (docs/superpowers/specs/2026-12-07-squad-voices-design.md): your named squadron mates call out what
-// happens on the wing. A pure radio: the lines, drawn from small pools by the speaker's habit or temper, the gaps that
-// keep it from chattering, and the priority that lets a downing through.
+// The radio (docs/superpowers/specs/2026-12-21-radio-voices-design.md §2): who of your squadron speaks and what they
+// say. A voice of layers, turns, no line twice in a run, a memory over runs, small talk that would rather be quiet, and
+// the gaps and priorities that keep the air clear. The lines and their facts are in voices.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { CALLS, CUT_GAP, LINES, PILOT_GAP, RADIO_GAP, URGENT, createRadio, nameOf, poolFor } from '../src/sim/radio.js';
-import { HABIT_IDS } from '../src/sim/pilots.js';
+import { BANK, CALLS, CROWDED, CUT_GAP, PILOT_GAP, RADIO_GAP, STREAK_TIME, URGENT, createRadio, nameOf, speaks, temperOf } from '../src/sim/radio.js';
+import { bankHeard, heardRuns, lineKey } from '../src/sim/voices/heard.js';
 
 const STEADY = Object.freeze({ accuracy: 0.5, aggression: 0.5, nerve: 0.5, reflexes: 0.5 });
 let ids = 0;
-const mate = (habit = 'stubborn', traits = STEADY, callsign = 'KITE') => ({ id: `p${ids++}`, callsign, habit, traits });
-const radio = (seed = 1) => createRadio(createRng(seed).fork('radio'));
+/** A wingman as the radio reads one. */
+const mate = (callsign = 'KITE', habit = 'stubborn', traits = STEADY, background = 'choir') => ({ pilot: { id: `p${ids++}`, callsign, habit, traits: { ...STEADY, ...traits }, background } });
+const radio = (seed = 1, carried) => createRadio(createRng(seed).fork('radio'), carried);
+/** Every line said by asking `r` for `what` from `from`, far apart, until it has nothing left or `most` asks. */
+function drain(r, what, from, { most = 400, start = 0, ...more } = {}) {
+  const said = [];
+  for (let i = 0; i < most; i++) {
+    const line = r.say({ what, from, ...more }, start + i * 100);
+    if (line) said.push(line);
+  }
+  return said;
+}
+const keyOf = (what, text) => BANK[what].find((l) => l.text === text).key;
 
-test('every call has a priority, odds and a base pool; every pool two lines or more, each short; a downing is urgent', () => {
+test('every call has a priority and odds, a downing is urgent, and only a downing', () => {
+  assert.deepEqual(Object.keys(CALLS).sort(), Object.keys(BANK).sort(), 'every call has its lines, every line its call');
   for (const [what, c] of Object.entries(CALLS)) {
     assert.ok(c.priority >= 1 && c.priority <= URGENT, what);
     assert.ok(c.odds > 0 && c.odds <= 1, what);
-    assert.ok(LINES[what]?.base?.length >= 2, `${what} has a base pool`);
-    for (const [pool, lines] of Object.entries(LINES[what])) {
-      assert.ok(pool === 'base' || pool === 'bold' || pool === 'shaky' || HABIT_IDS.includes(pool), `${what}.${pool}`);
-      assert.ok(lines.length >= 2, `${what}.${pool}: two lines or more, so none is said twice running`);
-      for (const l of lines) assert.ok(l.length > 0 && l.length <= 40, `${what}.${pool}: "${l}"`);
-    }
+    assert.equal(c.priority === URGENT, what === 'down', what);
   }
-  assert.equal(CALLS.down.priority, URGENT);
-  assert.ok(Object.keys(LINES).every((w) => Object.hasOwn(CALLS, w)));
+  const { arrive, wave, clear, kill } = CALLS;
+  assert.deepEqual([arrive.odds, wave.odds, clear.odds, kill.odds], [0.7, 0.5, 0.7, 1 / 8], 'silence is a choice (§2.3)');
 });
 
-test("the owner's lines are there: breaking off, the one on your six, a mate down", () => {
-  assert.ok(LINES.break.base.includes("breaking off, hull's gone"));
-  assert.ok(LINES.save.base.includes('got the one on your six'));
-  assert.ok(LINES.down.base.includes('{who} is down!'));
+test('a voice is layers: anyone\'s lines, their habit\'s, their temper\'s and their background\'s, all together', () => {
+  assert.equal(temperOf({ ...STEADY, nerve: 0.2 }), 'shaky');
+  assert.equal(temperOf({ ...STEADY, aggression: 0.9 }), 'bold');
+  assert.equal(temperOf({ ...STEADY, aggression: 0.9, nerve: 0.1 }), 'shaky', 'the nerve shows first');
+  assert.equal(temperOf(STEADY), null);
+  const w = mate('KITE', 'hunter', { nerve: 0.1 }, 'cards');
+  const said = new Set(drain(radio(3), 'kill', [w], { most: 2000 }).map((l) => keyOf('kill', l.text)));
+  const voices = new Set(BANK.kill.filter((l) => said.has(l.key)).map((l) => l.voice));
+  assert.deepEqual([...voices].sort(), ['any', 'cards', 'hunter', 'shaky']);
+  for (const l of BANK.kill) assert.equal(speaks(w.pilot, l), ['any', 'cards', 'hunter', 'shaky'].includes(l.voice), l.text);
 });
 
-test("a mate speaks their habit's lines where it has them, else their temper's, else the base", () => {
-  assert.equal(poolFor('arrive', mate('guardian')), LINES.arrive.guardian);
-  assert.equal(poolFor('break', mate('guardian')), LINES.break.base, 'a guardian has no breaking-off lines of their own');
-  assert.equal(poolFor('break', mate('stubborn', { ...STEADY, nerve: 0.2 })), LINES.break.shaky, 'low nerve: shaky');
-  assert.equal(poolFor('kill', mate('stubborn', { ...STEADY, aggression: 0.9 })), LINES.kill.bold, 'aggressive: bold');
-  assert.equal(poolFor('kill', mate('stubborn', { ...STEADY, aggression: 0.9, nerve: 0.1 })), LINES.kill.shaky, 'shaky wins over bold');
-  assert.equal(poolFor('kill', mate('hunter', { ...STEADY, nerve: 0.1 })), LINES.kill.hunter, 'the habit over the temper');
-  for (const what of Object.keys(CALLS)) assert.ok(poolFor(what, mate()).length > 0, what);
+test('a line about a fact is said only while it holds, and is likelier than the general ones', () => {
+  const w = mate();
+  const first = (is, seed) => {
+    for (let t = 0; ; t += 100) {
+      const line = radio(seed + t).say({ what: 'arrive', from: [w], is }, 0);
+      if (line) return line.text;
+    }
+  };
+  const about = BANK.arrive.filter((l) => l.needs.includes('ion')).map((l) => l.text);
+  let ion = 0;
+  for (let s = 0; s < 300; s++) {
+    assert.ok(!about.includes(first((f) => f[0] === '!', s)), 'no storm, no word of one');
+    if (about.includes(first((f) => f === 'ion', s))) ion++;
+  }
+  // Two storm lines at 3 each; anyone's two that need nothing... at 1, their habit's four and background's two at 2.
+  const others = BANK.arrive.filter((l) => l.voice !== null && l.needs.length === 0 && speaks(w.pilot, l)).reduce((n, l) => n + l.weight, 0);
+  const share = 6 / (6 + others);
+  assert.ok(Math.abs(ion / 300 - share) < 0.09, `${ion / 300} against ${share}`);
 });
 
-test("a line says who speaks (their callsign as a name), and fills in who is down and which rival fell", () => {
+test('a line says who speaks, and fills in who is down, which rival fell and a count', () => {
   assert.equal(nameOf('KITE'), 'Kite');
   assert.equal(nameOf('SEAGLASS'), 'Seaglass');
   const r = radio();
-  const down = r.say({ what: 'down', by: mate('stubborn', STEADY, 'LARK'), who: 'MOTH' }, 0);
+  const down = r.say({ what: 'down', from: [mate('LARK')], who: 'MOTH' }, 0);
   assert.equal(down.name, 'Lark');
   assert.equal(down.what, 'down');
   assert.match(down.text, /Moth/);
-  assert.doesNotMatch(down.text, /\{|\}/);
-  const fell = r.say({ what: 'rival', by: mate('stubborn', STEADY, 'WREN'), foe: 'ANVIL' }, 100);
-  assert.match(fell.text, /Anvil/);
+  assert.match(r.say({ what: 'rival', from: [mate('WREN')], foe: 'ANVIL' }, 100).text, /Anvil/);
+  assert.match(r.say({ what: 'count', from: [mate('WREN')], n: 'fifty' }, 200).text, /That makes fifty\./);
+});
+
+test('no line is said twice in a run, whoever would say it; with nothing left nobody speaks, but a mate down always is', () => {
+  for (const what of Object.keys(CALLS)) {
+    const said = drain(radio(5), what, [mate('KITE'), mate('LARK', 'hunter', {}, 'cards')], { most: 600, who: 'MOTH', foe: 'ANVIL', n: 'fifty', is: () => true }).map((l) => l.text);
+    if (what === 'down') {
+      assert.equal(said.length, 600, 'a downing is always heard');
+      const fresh = new Set(said).size;
+      assert.equal(new Set(said.slice(0, fresh)).size, fresh, 'each line once first');
+      for (let i = 1; i < said.length; i++) assert.notEqual(said[i], said[i - 1], 'then the one heard longest ago');
+    } else {
+      assert.ok(said.length > 0, what);
+      assert.equal(new Set(said).size, said.length, what);
+    }
+  }
+});
+
+test('what was heard, and who has spoken, carry from sector to sector; the clocks do not', () => {
+  const pair = [mate('KITE'), mate('LARK', 'hunter', {}, 'cards')];
+  let carried = { heard: '', said: '', turns: {} };
+  const said = [];
+  for (let sector = 0; sector < 12; sector++) {
+    const r = radio(sector, carried);
+    const line = r.say({ what: 'break', from: pair }, 0); // at 0 again: the last sector's gap is over
+    if (line) said.push(line);
+    carried = { ...carried, ...r.carried };
+  }
+  assert.ok(said.length >= 4);
+  assert.equal(new Set(said.map((l) => l.text)).size, said.length);
+  const by = pair.map((w) => said.filter((l) => l.id === w.pilot.id).length);
+  assert.deepEqual(by, pair.map((w) => carried.turns[w.pilot.id] ?? 0));
+  assert.equal(carried.said.length, 4 * said.length, 'four characters a line');
+});
+
+test('for the wing it is whoever has spoken least, and of the able', () => {
+  const [a, b, c] = [mate('KITE'), mate('LARK'), mate('WREN')];
+  const r = radio(2, { turns: { [a.pilot.id]: 3, [b.pilot.id]: 1, [c.pilot.id]: 2 } });
+  const order = [];
+  for (let t = 0; order.length < 4; t += 100) {
+    const line = r.say({ what: 'clear', from: [a, b, c] }, t);
+    if (line) order.push(line.name);
+  }
+  assert.equal(order[0], 'Lark', 'the quietest first');
+  assert.ok(!order.slice(0, 3).includes('Kite'));
+  const near = radio(2, { turns: { [a.pilot.id]: 3 } });
+  assert.ok(near.say({ what: 'break', from: [b] }, 0));
+  assert.equal(near.say({ what: 'relaunch', from: [a, b] }, RADIO_GAP).name, 'Kite', 'Lark has just spoken');
+});
+
+test('across runs: what you have not heard goes first, then what you heard longest ago; small talk keeps quiet instead for three runs', () => {
+  const w = mate('KITE', 'stubborn', {}, 'charts');
+  const lines = BANK.clear.filter((l) => speaks(w.pilot, l) && l.needs.length === 0);
+  const [old, older] = lines, rest = lines.slice(2).map((l) => l.key);
+  const heard = [older.key, old.key, rest.slice(0, 2).join(''), rest.slice(2).join('')].filter(Boolean).join('|');
+  const [first, second] = drain(radio(4, { heard }), 'clear', [w]);
+  assert.equal(first.text, older.text, 'all heard: the one heard longest ago');
+  assert.equal(second.text, old.text);
+  const unheard = drain(radio(4, { heard: older.key }), 'clear', [w]);
+  assert.equal(unheard.at(-1).text, older.text, 'the one heard comes last');
+
+  const small = BANK.kill.filter((l) => speaks(w.pilot, l) && l.needs.length === 0).map((l) => l.key);
+  assert.ok(CALLS.kill.small && !CALLS.clear.small);
+  assert.deepEqual(drain(radio(4, { heard: small.join('') }), 'kill', [w]), [], 'all heard last run: nobody says a word');
+  assert.ok(drain(radio(4, { heard: [small.join(''), 'AAAA', 'BBBB', 'CCCC'].join('|') }), 'kill', [w]).length > 0, 'three runs on they may again');
+});
+
+test('what is remembered: run by run, a line heard again counted once and as new, the last 400', () => {
+  assert.equal(bankHeard('', 'AAAABBBB'), 'AAAABBBB');
+  assert.equal(bankHeard('AAAABBBB', 'CCCCAAAA'), 'BBBB|CCCCAAAA');
+  assert.equal(bankHeard('AAAA|BBBB', ''), 'AAAA|BBBB', 'a run that heard nothing pushes nothing out');
+  let heard = '';
+  for (let r = 0; r < 60; r++) heard = bankHeard(heard, Array.from({ length: 20 }, (_, i) => lineKey(`${r} ${i}`)).join(''));
+  assert.equal(heardRuns(heard).flat().length, 400);
+  assert.ok(heardRuns(heard).at(-1).includes(lineKey('59 19')));
+  assert.ok(heard.length <= 1700, `${heard.length} characters`);
 });
 
 test('the radio keeps a gap between lines, and longer between one pilot\'s; a weightier line cuts in; a downing is always heard', () => {
-  const r = radio(), a = mate('stubborn', STEADY, 'KITE'), b = mate('stubborn', STEADY, 'WREN');
-  assert.ok(r.say({ what: 'arrive', by: a }, 10));
-  assert.equal(r.say({ what: 'back', by: b }, 10 + RADIO_GAP - 0.1), null, 'too soon after the last');
-  assert.ok(r.say({ what: 'back', by: b }, 10 + RADIO_GAP));
-  assert.equal(r.say({ what: 'hurt', by: a }, 10 + PILOT_GAP - 0.1), null, 'too soon for that pilot');
-  assert.ok(r.say({ what: 'hurt', by: a }, 10 + PILOT_GAP));
+  const r = radio(1), a = mate('KITE'), b = mate('WREN');
+  const say = (what, w, t, more) => r.say({ what, from: [w], ...more }, t);
+  assert.ok(say('relaunch', a, 10));
+  assert.equal(say('relaunch', b, 10 + RADIO_GAP - 0.1), null, 'too soon after the last');
+  assert.ok(say('relaunch', b, 10 + RADIO_GAP));
+  assert.equal(say('relaunch', a, 10 + PILOT_GAP - 0.1), null, 'too soon for that pilot');
+  assert.ok(say('relaunch', a, 10 + PILOT_GAP));
   const t = 10 + PILOT_GAP;
-  assert.equal(r.say({ what: 'break', by: b }, t + CUT_GAP - 0.1), null, 'even a weightier line waits a moment');
-  assert.ok(r.say({ what: 'break', by: a }, t + CUT_GAP), 'a weightier line cuts in, even the same pilot\'s');
-  assert.equal(r.say({ what: 'back', by: b }, t + CUT_GAP + 0.5), null, 'chatter waits on it');
-  assert.ok(r.say({ what: 'down', by: b, who: 'KITE' }, t + CUT_GAP + 0.1), 'a downing is heard at once');
-  assert.ok(r.say({ what: 'down', by: b, who: 'ORCA' }, t + CUT_GAP + 0.2), 'and another');
+  assert.equal(say('rival', b, t + CUT_GAP - 0.1, { foe: 'ANVIL' }), null, 'even a weightier line waits a moment');
+  assert.ok(say('rival', a, t + CUT_GAP, { foe: 'ANVIL' }), 'a weightier line cuts in, even the same pilot\'s');
+  assert.equal(say('guard', b, t + CUT_GAP + 0.5), null, 'chatter waits on it');
+  assert.ok(say('down', b, t + CUT_GAP + 0.1, { who: 'KITE' }), 'a downing is heard at once');
+  assert.ok(say('down', b, t + CUT_GAP + 0.2, { who: 'ORCA' }), 'and another');
+});
+
+test('never over three lines in ten seconds or eight in a minute, a downing aside', () => {
+  assert.deepEqual(CROWDED, [[3, 10], [8, 60]]);
+  for (const seed of [1, 2, 3]) {
+    const r = radio(seed), wing = ['KITE', 'WREN', 'LARK', 'OPAL'].map((c, i) => mate(c, ['hunter', 'grudge', 'jinker', 'guardian'][i]));
+    const calls = ['kill', 'save', 'hurt', 'break', 'rival', 'clear', 'wave', 'guard'], times = [];
+    for (let t = 0; t < 600; t += 0.25) if (r.say({ what: calls[Math.round(t * 4) % calls.length], from: wing, foe: 'ANVIL', is: () => true }, t)) times.push(t);
+    for (const t of times) {
+      assert.ok(times.filter((u) => u <= t && t - u < 10).length <= 3, `${t}`);
+      assert.ok(times.filter((u) => u <= t && t - u < 60).length <= 8, `${t}`);
+    }
+  }
 });
 
 test("coming back answers breaking off: heard whatever the pilot's gap, once the air is clear", () => {
-  const r = radio(), a = mate();
-  assert.ok(r.say({ what: 'break', by: a }, 0));
-  assert.equal(r.say({ what: 'back', by: a }, RADIO_GAP - 0.1), null, 'the radio gap still holds');
-  assert.ok(r.say({ what: 'back', by: a }, RADIO_GAP));
-  assert.equal(r.say({ what: 'hurt', by: a }, 2 * RADIO_GAP), null, 'anything else waits on the pilot gap');
-});
-
-test("a plain kill is called only at its odds, a pilot never says the same line twice running, and it's all deterministic", () => {
-  const heard = (seed) => {
+  let heard = 0;
+  for (let seed = 0; seed < 40; seed++) {
     const r = radio(seed), a = mate();
-    return Array.from({ length: 200 }, (_, i) => r.say({ what: 'kill', by: a }, i * 100)?.text ?? null);
-  };
-  const lines = heard(3);
-  const share = lines.filter(Boolean).length / lines.length;
-  assert.ok(Math.abs(share - CALLS.kill.odds) < 0.1, `${share}`);
-  const said = lines.filter(Boolean);
-  for (let i = 1; i < said.length; i++) assert.notEqual(said[i], said[i - 1]);
-  assert.deepEqual(heard(3), lines, 'the same seed, the same radio');
-  assert.notDeepEqual(heard(4), lines);
+    if (!r.say({ what: 'break', from: [a] }, 0)) continue;
+    assert.equal(r.say({ what: 'back', from: [a] }, RADIO_GAP - 0.1), null, 'the radio gap still holds');
+    if (!r.say({ what: 'back', from: [a] }, RADIO_GAP)) continue;
+    heard++;
+    assert.equal(r.say({ what: 'guard', from: [a] }, 2 * RADIO_GAP), null, 'anything else waits on the pilot gap');
+  }
+  assert.ok(heard > 10, `${heard}`);
 });
 
-test('the voice for the wing is drawn from the mates there are, and none with none', () => {
-  const r = radio(), ms = [mate(), mate(), mate()];
-  assert.ok(ms.includes(r.pick(ms)));
-  assert.equal(r.pick([]), null);
+test('a call is said at its odds, and the same seed says the same', () => {
+  let said = 0;
+  for (let seed = 0; seed < 800; seed++) if (radio(seed).say({ what: 'kill', from: [mate()] }, 0)) said++;
+  assert.ok(Math.abs(said / 800 - CALLS.kill.odds) < 0.04, `${said / 800}`);
+  const wing = [mate('KITE'), mate('LARK', 'hunter')];
+  const flown = (seed) => ['arrive', 'wave', 'kill', 'save', 'kill', 'hurt', 'clear'].map((what, i) => radio(seed).say({ what, from: wing }, i * 60));
+  assert.deepEqual(flown(3), flown(3));
+});
+
+test('the third kill within fifteen seconds is a streak, and starts the count again', () => {
+  const r = radio();
+  assert.deepEqual([0, 5, STREAK_TIME].map((t) => r.third('a', t)), [false, false, true]);
+  assert.deepEqual([16, 17, 18].map((t) => r.third('a', t)), [false, false, true]);
+  assert.deepEqual([100, 110, 116, 120].map((t) => r.third('a', t)), [false, false, false, true]);
+  assert.equal(r.third('b', 120), false, 'each their own');
+});
+
+test('nobody to speak: nobody does', () => {
+  assert.equal(radio().say({ what: 'down', from: [], who: 'KITE' }, 0), null);
 });
