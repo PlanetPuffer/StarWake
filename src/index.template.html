@@ -37,6 +37,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .sight { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(159, 226, 255, 0.8)); }
 .hud-svg .sight.hot { stroke: var(--hull); filter: drop-shadow(0 0 4px var(--hull)); }
 .hud-svg .bracket { fill: none; color: var(--danger); stroke: currentColor; stroke-width: 1.5; opacity: 0.85; } /* in the target's side mark (see sidemarks.js) */
+.hud-svg .bracket.closed { stroke-dasharray: 5 4; } /* pointed at, and nothing to hurt */
 .hud-svg .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
 /* An enemy's edge arrow in its side mark (see sidemarks.js; amber where it has none), outlined red while it is about to hurt you. */
 .hud-svg .arrow { color: var(--hull); fill: currentColor; opacity: 0.85; }

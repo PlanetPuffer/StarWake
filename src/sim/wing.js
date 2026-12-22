@@ -9,8 +9,9 @@ import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
 import {
   ALLY_RANGE, GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, QUARRY_EVERY, avoidance, leadTarget, pickQuarry, pullUp, quarry, sideQuarry,
-  steerToward, targetable, throttleFor,
+  steerToward, throttleFor,
 } from './ai.js';
+import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -170,10 +171,10 @@ const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.
   || sim.freighters.some((f) => f.alive && f.convoy !== undefined && f.flight.position.distanceTo(e.flight.position) <= CONVOY_GUARD);
 
 /**
- * Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part), and
+ * Fair game for a wingman: alive, targetable (never hidden, nor a jammed gear: see targeting.js sound), flying (never a ground target or a boss's pinned part), and
  * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`).
  */
-const fair = (e) => targetable(e) && !e.grounded && !e.friendly;
+const fair = (e) => sound(e) && !e.grounded && !e.friendly;
 
 /**
  * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
@@ -208,6 +209,7 @@ function weighed(w, e, sim) {
   const p = sim.player, habit = w.flying?.habit;
   if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam * (habit === 'wingmate' ? MATE_ROAM : 1)) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
+  if (!facing(e, w.flight.position)) d *= FACING_AWAY; // its hull is in the way from here
   if (e === p.target) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
   if (sideQuarry(e, sim)?.freighter) d *= RESCUE; // not while a decoy has it
   if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;

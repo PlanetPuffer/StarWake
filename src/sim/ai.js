@@ -2723,8 +2723,9 @@ function endRake(ai) {
 }
 
 /** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss split into shards (its shards are its bodies). */
-export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted
-  && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock
+export const targetable = (ship) => markable(ship) && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock
+/** A ship there to be seen and pointed at, open or not (see targeting.js). */
+export const markable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';

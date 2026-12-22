@@ -699,14 +699,24 @@ export function kitLine(ship) {
 /** An ace's name over its marker: its rank and name, 'ACE VEX'. */
 export const aceName = (ace) => `ACE ${ace.ace}`;
 
+/** Why a thing cannot be hurt, or what to know of one that can, in a few words (see targeting.js). */
+const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
+  own: 'BEHIND THE HULL', hull: 'BEHIND THE HULL', cover: 'BEHIND COVER' });
+
+/** The word under the dashed bracket on `ship`, which you point at and cannot hurt for `why`: behind a capital's hull, the raid marks' own word for where it is (see markSide). */
+export function closedWord(why, ship) {
+  if (why === 'own' && ship.mount.host.capital) return markSide(ship);
+  return WHY_WORDS[why];
+}
+
 /**
  * The line under a target's bracket: an anonymous elite's rank and role ('ELITE STRAFER'; an ace's and a named pilot's
- * markers name them already), then its ward line (see wardLine); never its kit, which the right roster shows. '' for a
- * plain, unwarded ship, or none.
+ * markers name them already), then its ward line (see wardLine), then what to know of your shot at it (see WHY_WORDS);
+ * never its kit, which the right roster shows. '' for a plain, unwarded ship in reach, or none.
  */
 export function targetLine(ship, sim) {
   const plate = ship?.kit && !ship.ace && !ship.pilot ? `ELITE ${encounterName(ship.role).toUpperCase()}` : '';
-  return [plate, wardLine(ship, sim)].filter(Boolean).join(' · ');
+  return [plate, wardLine(ship, sim), WHY_WORDS[sim.player?.why]].filter(Boolean).join(' · ');
 }
 
 /**
@@ -1199,7 +1209,7 @@ export function createHud(root) {
   }));
   const launchEls = Array.from({ length: LAUNCH_MARKS }, () => svg('path', { class: 'launch-mark' }, overlay));
   const clearTo = new THREE.Vector3();
-  const marked = [], laid = Array.from({ length: RAID_MARKS }, () => ({ x: 0, y: 0, seen: false, half: 0, hidden: false, text: '', lx: 0, ly: 0, ax: 0, ay: 0, turn: 0 }));
+  const raidMarked = [], laid = Array.from({ length: RAID_MARKS }, () => ({ x: 0, y: 0, seen: false, half: 0, hidden: false, text: '', lx: 0, ly: 0, ax: 0, ay: 0, turn: 0 }));
   /** The four corners of a box `half` out from (`x`, `y`), each arm `arm` long. */
   const corners = (x, y, half, arm) => {
     const l = (x - half).toFixed(1), r = (x + half).toFixed(1), t = (y - half).toFixed(1), b = (y + half).toFixed(1), a = arm.toFixed(1);
@@ -1209,7 +1219,7 @@ export function createHud(root) {
   /** The raid's marks and the brackets on its fighters just launched, this frame. */
   function drawRaid(sim, raid, view, camera, width, height) {
     const p = sim.player;
-    const targets = raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0) ? raidMarks(raid.cap, p.flight.position, marked) : (marked.length = 0, marked);
+    const targets = raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0) ? raidMarks(raid.cap, p.flight.position, raidMarked) : (raidMarked.length = 0, raidMarked);
     const n = Math.min(targets.length, RAID_MARKS), engaged = n > 0 && raid.cap.engaged !== null && !raid.cap.fallen.has(raid.cap.engaged);
     const focal = (camera.projectionMatrix.elements[5] * height) / 2; // pixels a unit spans at a unit's distance
     const me = n > 0 ? view.poseOf(p).position : null;
@@ -2046,19 +2056,23 @@ export function createHud(root) {
         sight.classList.toggle('hot', p.onTarget);
       }
 
-      if (targetAt) {
-        rel.copy(target.flight.velocity).sub(p.flight.velocity);
-        const s = projectToScreen(targetAt, camera, width, height);
-        const size = bracketSize(targetAt.distanceTo(camera.position));
+      // What you point at and cannot hurt gets the bracket instead, dashed, with why; a raid mark says it already.
+      const shut = !target && p.alive && p.closed?.alive && !raidMarked.includes(p.closed) ? p.closed : null;
+      const held = target ?? shut, heldAt = shut ? view.poseOf(shut).position : targetAt;
+      if (held) {
+        const s = projectToScreen(heldAt, camera, width, height);
+        const size = bracketSize(heldAt.distanceTo(camera.position));
         setAttr(bracket, 'x', s.x - size / 2); setAttr(bracket, 'y', s.y - size / 2);
         setAttr(bracket, 'width', size); setAttr(bracket, 'height', size);
         bracket.style.display = '';
-        tint(bracket, markOf(target, sim));
-        setText(plateText, targetLine(target, sim));
-        tint(plateText, markOf(target, sim));
-        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, target.ace || target.pilot ? ACE_LABEL_Y : 0) + 14); // under an ace's or a pilot's name
+        bracket.classList.toggle('closed', shut !== null);
+        tint(bracket, markOf(held, sim));
+        setText(plateText, shut ? closedWord(p.why, shut) : raidMarked.includes(target) ? '' : targetLine(target, sim));
+        tint(plateText, markOf(held, sim));
+        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + 14); // under an ace's or a pilot's name
         plateText.style.display = '';
-        const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
+        // as the sim aims the guns
+        const aim = target && leadTarget(me.position, targetAt, rel.copy(target.flight.velocity).sub(p.flight.velocity), p.primary.shot.speed, w);
         if (aim) {
           const l = projectToScreen(aim, camera, width, height);
           setAttr(lead, 'transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);
