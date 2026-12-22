@@ -260,8 +260,8 @@ focus (the owner may reorder them):
   growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
   the carrier does not ram.) **Its PR 1, the carrier, waits for the boss presence spec
   below**, which amends it.
-- **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **drafted,
-  awaiting the owner** (its six questions). From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
+- **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
+  by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.

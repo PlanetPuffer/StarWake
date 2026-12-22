@@ -1,7 +1,8 @@
 # Boss presence: bosses that fly with weight and last like bosses
 
 Designed 2026-12-21 from the owner's play. Builds on the boss code (`src/sim/boss.js`, `ai.js`, `world.js`) and amends
-`2026-12-08-boss-offence-design.md` (approved, not built; §4 says what changes). **Drafted, awaiting the owner.** Marks:
+`2026-12-08-boss-offence-design.md` (approved, not built; §4 says what changes). **Approved by the owner on
+2026-12-21** with one change, a little more health for the carrier (see "Decided by the owner" at the end). Marks:
 *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec; *(Ruling)* a detail this spec settles.
 *measure* marks a number the builder sets in the harness (§5).
 
@@ -230,7 +231,19 @@ One at a time; they share `ai.js`, `world.js` and `boss.js`. This order rebuilds
 All are full builds on Opus. "Honest targeting" and "capital and boss parts scaled up" (roadmap) come after 1, measured
 with its tool. Each PR: a changelog fragment, checklist lines, a Built section here. A **minor** version bump.
 
-## For the owner
+## Decided by the owner (2026-12-21)
+
+The recommendation in each question below, and one change:
+
+- **The carrier gets a little more health**: "Add a slight more boost to the carrier health". *(Ruling, the coordinating
+  session's)*: its hull goes from 1,200 to about 1,380 (15%), its shield and parts as they are. This is the one hull
+  this spec raises. Its fully upgraded fights must still end within 60 s (they were 36 to 53), so the builder measures it
+  with the knee and trims the hull before it breaks the ceiling. The curve's boss work rises a little with it: check that
+  no band moves.
+- On the length for a new ship: "Yes I like the time for brand new ship". Bosses fly better, pay no more, and a bad
+  matchup means a longer fight.
+
+## The questions, as asked
 
 *Decided: 30 to 60 s for a fully upgraded ship, by loadout.*
 
