@@ -221,11 +221,11 @@ const ENTRIES = {
     tip: 'Explosives make short work of it.',
   },
   carrier: {
-    name: 'Carrier', description: 'A capital ship that circles you while its parts fight: turrets on its hull, and two hangar bays launching fighters.',
+    name: 'Carrier', description: 'A command ship that circles you while its parts fight: turrets on its hull, and two hangar bays launching fighters.',
     tip: 'Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull.',
   },
   dreadnought: {
-    name: 'Dreadnought', description: 'A capital ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',
+    name: 'Dreadnought', description: 'A command ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',
     tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, turn square across its line and hold, or boost: it turns after you slower than you fly. Flare its missiles, and stay off its flanks, or break its batteries.',
   },
   leviathan: {

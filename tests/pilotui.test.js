@@ -97,3 +97,13 @@ test("the War tab's rosters: both sides', yours first, a tile a pilot with its d
   const unaligned = rosterTiles({ ...progress, side: null });
   assert.deepEqual(unaligned.map((s) => s.title), ['Meridian Compact', 'Corvane Hegemony'], 'unaligned: neither is yours');
 });
+
+test("a Bloom pilot fights both navies, so both Pilots pages show their rosters", () => {
+  const bloom = { ...progress, side: 'bloom' };
+  for (const side of ['compact', 'hegemony']) {
+    const page = pilotTiles(bloom, side);
+    assert.equal(page.note, null, side);
+    assert.deepEqual(page.tiles, rosterTiles(bloom).find((r) => r.side === side).tiles, side);
+    assert.equal(page.tiles.length, progress.war.campaign.rosters[side].length, side);
+  }
+});

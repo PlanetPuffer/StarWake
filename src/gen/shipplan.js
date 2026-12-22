@@ -20,7 +20,7 @@ export const ROLE_RADIUS = {
   reaver: [5, 5.8], scrap: [1.4, 1.7], // the rogues' frigate (see sidekits.js), a gunboat's size; a plate it bolts on
   tether: [5, 5.8], tetherarm: [1.7, 2.1], // the Hegemony's own frigate (sidekits.js), a gunboat's size; its arms planned at their share (TETHER_ARM)
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
-  // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
+  // at, so they read as command ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
   carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
   // A capital ship's parts (see gen/capitalplan.js): a point-defence turret on a mount 6 across, a bay at the back of a

@@ -215,3 +215,21 @@ test('a boss show opens on its arrival framed where it arrives: the camera holds
   assert.ok(spots.every((q) => inView(q)), 'its spot stays on screen the whole arrival');
   view.dispose();
 });
+
+test('a capital ship show draws the whole ship and frames all of it, not one of its parts', () => {
+  for (const id of ['meridian', 'bastion']) {
+    const view = createShowView(options(id));
+    play(view, 8);
+    const cap = view.show.sim.capitals[0];
+    assert.ok(cap, `${id}: no capital staged`);
+    const hulls = [];
+    view.scene.traverse((o) => { if (o.name === 'section' || o.userData.lamps) hulls.push(o); });
+    assert.ok(hulls.length > 0, `${id}: its hull is not in the scene`);
+    const half = cap.plan.length / 2, along = new THREE.Vector3(0, 0, 1).applyQuaternion(cap.flight.quaternion);
+    for (const end of [half, -half]) {
+      const q = onScreen(view.camera, new THREE.Vector3().copy(cap.flight.position).addScaledVector(along, end));
+      assert.ok(inView(q), `${id}: an end of the ship is out of frame`);
+    }
+    view.dispose();
+  }
+});

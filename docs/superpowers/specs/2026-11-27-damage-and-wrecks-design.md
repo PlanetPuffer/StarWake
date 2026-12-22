@@ -28,7 +28,7 @@ still arriving from hyperspace shows nothing, so the damage never gives it away.
 
 Each ship gets fixed wound points on its hull, chosen once from its own plan's parts (not glow parts), drawn from an
 rng seeded by the ship's id so a ship always smokes from the same places. A state opens its count of wounds: one,
-two, three; a ship of radius 15 or more (the bosses) has twice as many, so a capital ship burns along its length.
+two, three; a ship of radius 15 or more (the bosses) has twice as many, so a command ship burns along its length.
 
 Each wound emits at fixed rates per second through carried accumulators (not a dice roll per frame), so the look
 does not depend on the frame rate. The puffs are left in the world where they are laid, so a moving ship draws a

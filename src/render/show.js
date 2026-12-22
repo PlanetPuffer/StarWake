@@ -12,6 +12,7 @@ import { arriving } from '../sim/hyperspace.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
+import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
 import { createChaseRig, updateChaseCamera } from './camera.js';
@@ -63,14 +64,23 @@ const STAND_IN = -1; // the stand-in's key among what is framed
 const memberAt = (out, n) => (out[n] ??= { key: 0, at: new THREE.Vector3(), r: 0 });
 
 /**
- * What the camera keeps in view, into `out`'s first entries (see memberAt; their count is returned): a boss whole (its
- * hull and parts), as drawn (or, while it is still jumping in, where it is arriving: the camera waits for it there,
+ * What the camera keeps in view, into `out`'s first entries (see memberAt; their count is returned): a capital ship
+ * whole, or a boss whole (its hull and parts),
+ * as drawn (or, while it is still jumping in, where it is arriving: the camera waits for it there,
  * not chasing its slide); else the lead of the group staged (the first of it still flying: a pack breaking away
  * spreads far too wide to frame whole, and its others pass through the lead's frame), or its structures, or a
  * derelict. Each `key` is its own (a ship's, a structure's or a rock's), so a change in what is framed shows.
  */
 function membersOf({ sim, staged }, poseOf, out) {
   let n = 0;
+  for (const c of sim.capitals) { // a capital ship whole: its parts and escort are on its hull or beside it, so they are no frame of their own
+    if (!c.alive) continue;
+    const m = memberAt(out, n++);
+    m.key = c.id * 3;
+    m.at.copy(c.flight.position);
+    m.r = c.radius;
+  }
+  if (n > 0) return n;
   for (const e of staged.ships) {
     if (!e.alive) continue;
     const m = memberAt(out, n++);
@@ -150,6 +160,7 @@ export function createShowView({ compile = () => {}, ...options }) {
     const root = new THREE.Group();
     scene.add(root);
     const actors = createActors(show.sim, root);
+    const capitals = createCapitals(show.sim, root, actors.effects); // a capital ship is drawn by its own view, not the actors'
     let rocks = null;
     if (show.sim.asteroids.length) {
       rocks = [createAsteroids(show.sim), createSatellites(show.sim)];
@@ -169,7 +180,7 @@ export function createShowView({ compile = () => {}, ...options }) {
       ground = { object, meshes, material };
     }
     const n = membersOf(show, actors.poseOf, members);
-    stage = { show, root, actors, rocks, centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, rocks, centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -177,8 +188,9 @@ export function createShowView({ compile = () => {}, ...options }) {
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, rocks, root }) {
+  function dropStage({ actors, capitals, rocks, root }) {
     actors.dispose();
+    capitals.dispose();
     for (const r of rocks ?? []) r.dispose();
     scene.remove(root);
     root.traverse((o) => {
@@ -278,11 +290,14 @@ export function createShowView({ compile = () => {}, ...options }) {
       acc = r.acc;
       for (let i = 0; i < r.steps; i++) {
         stage.actors.beforeStep();
+        stage.capitals.beforeStep();
         stage.show.step(FIXED_DT);
       }
       if (stage.show.ended) restage();
       const { sim } = stage.show;
-      stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further
+      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's arrival
+      stage.capitals.sync(acc / FIXED_DT, 'high', sim.time);
+      for (const ev of events) stage.capitals.handle(ev);
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       placeCamera(width / height, dt);
       stage.actors.draw(dt, camera, height);
