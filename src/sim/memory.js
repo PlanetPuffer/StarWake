@@ -81,26 +81,13 @@ export function recordDeeds(rosters, { met, was, side, squadron, at, front }) {
 }
 
 /** Whether a pilot of `roster` flies under `callsign`: a dead pilot's goes back to be drawn again. */
-const flies = (roster, callsign) => roster.some((p) => p.callsign === callsign);
+export const flies = (roster, callsign) => roster.some((p) => p.callsign === callsign);
 
 /**
  * The deeds of pilot `p` of `roster` that their mate may speak of: not a friend lost whose callsign another now flies
  * under, who would be taken for them.
  */
 export const deedsToSay = (p, roster) => (p.deeds ?? []).filter((d) => d.what !== 'lost' || !flies(roster, d.name));
-
-/**
- * What a run for `side`, with `slots` places in its squadron, takes of the war's memory for the radio (voices/facts.js):
- * `fallen`, the callsign of the last squadmate killed flying with you in the last FALLEN_RUNS runs of this campaign (null:
- * none, every place picked again, or another pilot flies under it now), `knew`, the ids of those who flew with them
- * then, and `changedSides`, whether you last flew for the other side.
- */
-export function pastFor(war, side, slots) {
-  const c = war.campaign, at = flownOf(war), roster = c.rosters[side] ?? [];
-  const room = (c.squadron[side]?.length ?? 0) < slots;
-  const fallen = room ? c.dead.findLast((d) => d.side === side && at - d.lost < FALLEN_RUNS && !flies(roster, d.callsign)) : undefined;
-  return { fallen: fallen?.callsign ?? null, knew: fallen?.with ?? [], changedSides: war.lastSide !== undefined && war.lastSide !== side };
-}
 
 const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 const count = (v) => Number.isInteger(v) && v >= 0;
@@ -119,7 +106,7 @@ export function mergeDeeds(saved) {
 
 /** How long ago a deed `back` runs before the last was, in words. */
 const AGO = ['last time out', 'two runs back', 'three runs back', 'four runs back', 'five runs back'];
-const ago = (back) => AGO[back] ?? 'a long while back';
+export const ago = (back) => AGO[back] ?? 'a long while back';
 const TIMES = ['', '', ' twice', ' three times', ' four times', ' five times'];
 
 /**

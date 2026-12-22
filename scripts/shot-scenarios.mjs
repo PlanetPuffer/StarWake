@@ -759,8 +759,7 @@ const LOOK_AT_STORM = (at, eye, to) => LOOK(...[eye, to].map(([x, y, z]) => `{ x
 const QUALITY = (q) => ({ call: `(() => { starwake.gfx.setQuality('${q}'); starwake.view.redraw(); return '${q}'; })()` });
 
 /**
- * Stored run summaries for the run-over screen, one per kind of run it has to lay out. Test data: the pilots' lines are
- * the mock-up's placeholders, standing in for the radio build's.
+ * Stored run summaries for the run-over screen, one per kind of run it has to lay out. Test data.
  */
 const RUN_OVERS = (() => {
   const base = { score: 0, best: 57393, newBest: false, was: 57393, sector: 1, sectorsCleared: 0, kills: 0, credits: 0, fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, fromWar: 0, spent: 0, mastery: [], standing: null, war: null, word: null };
@@ -773,7 +772,7 @@ const RUN_OVERS = (() => {
     ...base, score: 84210, best: 84210, newBest: true, sector: 14, sectorsCleared: 13, kills: 212, credits: 6480, fromScore: 4210, fromSectors: 1950, fromChips: 640, fromTwists: 830, fromRescues: 300, spent: 1450,
     standing: standing('compact', 54, 104, 4, true), mastery: [mastery('gunship', 9, 16, 2, true)],
     war: war('compact', 22, 36, { squadron: [mate('KITE', 'Ana Voss', 11, 'flew'), mate('XENON', 'Piers Hallam', 7, 'downed', 2), mate('PLUMB', 'Odile Marsh', 4, 'killed'), mate('WREN', 'Tomas Reyl', 9, 'flew')], pilots: [news('DIREWOLF', 'hegemony', 'promoted', { tier: 'veteran' }), news('SABLE', 'compact', 'joined', { tier: 'rookie' }), news('VESPER', 'hegemony', 'killed'), news('RUNE', 'hegemony', 'joined', { tier: 'rookie' }), news('TIDE', 'hegemony', 'downed', { out: 3 })] }),
-    word: { callsign: 'DIREWOLF', side: 'hegemony', text: 'Fourteen sectors. I had to come and end it myself.' },
+    word: { callsign: 'DIREWOLF', side: 'hegemony', text: "Somebody fetch them out. I'm not finished with that one." },
   };
   return {
     poor: { ...base, war: war('hegemony', -7, -12, { runs: 3, weight: 0.25, reasons: [{ key: 'ourPilots', count: 7, move: 16.25 }, { key: 'theirPilots', count: 8, move: -21.25 }], squadron: [mate('QUENCH', 'Radomir Ashgrave', 0, 'flew'), mate('BRASS', 'Wilmar Ulmgard', 0, 'flew')], pilots: [news('TIDEMARK', 'hegemony', 'promoted', { tier: 'veteran' })] }), word: { callsign: 'VESPER', side: 'compact', text: 'Out already? I barely got my guns warm.' } },
@@ -976,6 +975,33 @@ export const SCENARIOS = {
         { call: INJECT(JSON.stringify([LINE('Fletcher', "Dear Tilde: we lost Tinderbox. I can't write this one yet.")])) },
         { call: `(() => { const v = [...document.querySelectorAll('.log .voice')].at(-1), rows = Math.round((v.clientHeight - 6) / (15 * 1.35)); return rows <= 2 ? rows + ' rows' : 'FAIL: ' + rows + ' rows'; })()` },
         { wait: 500 }, { shot: 'longest' },
+      ];
+    },
+  },
+  rivals: {
+    describe: "the other side on the radio, over a squadron sector: a rival's hail at the centre with its line, the exchange it opens in the log, their last words, the Bloom's echo, a carrier's LAST STAND taking the card from a hail, and the run-over screen's quoted word",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 5);
+      const talk = (last) => ({ talk: { id: 'h1', ...(last ? { last } : {}) } });
+      const hail = { ...RIVAL, what: 'hail', id: 'p' };
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) },
+        QUIET(10),
+        { call: INJECT(JSON.stringify([PILOT_IN, LINE('Pyre', 'Two ships I\'ve lost to you, and I\'ve never heard your voice.', { ...hail, hail: true, ...talk() })])) },
+        { wait: 500 }, { shot: 'hail' },
+        QUIET(4),
+        { call: INJECT(JSON.stringify([LINE('Pyre', 'Not even now?', { ...hail, ...talk() }), LINE('Kite', "Don't take it to heart. Lead doesn't talk to us either.", { what: 'hail', ...talk(true) })])) },
+        { wait: 500 }, { shot: 'log' },
+        QUIET(12),
+        { call: INJECT(JSON.stringify([LINE('Pyre', "If there's a pod in this heap, I'll see you again.", { ...RIVAL, what: 'lastWords' }), LINE('Xenon', 'tucked in... close. tucked in. close.', { what: 'echo', echo: true }), LINE('Kite', 'Switch channels. Please, somebody switch channels.', { what: 'echoed' })])) },
+        { wait: 500 }, { shot: 'echo' },
+        { call: JUMP(n + 1, JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, capital: null, battle: null }), `true`) },
+        QUIET(10),
+        { call: INJECT(JSON.stringify([{ ...PILOT_IN, callsign: 'SABLE' }, { type: 'lastStand', role: 'carrier' }])) },
+        { wait: 500 }, { shot: 'last-stand' },
+        { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.record)}, { still: true }) ?? 'ok'` },
+        { wait: 300 }, { shot: 'run-over' },
       ];
     },
   },

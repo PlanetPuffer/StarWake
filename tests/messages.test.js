@@ -303,6 +303,27 @@ test('a hail callout speaks on the card, and its line goes to the voices as the 
   assert.deepEqual(voices(b), ['DIREWOLF']);
 });
 
+test("an answer to a hail still on the card puts the hail's line in the log first", () => {
+  const b = createBoard();
+  const talk = { id: '5:p1', last: false };
+  say(b, arrive('DIREWOLF'));
+  b.show(line('Direwolf', { foe: true, side: 'compact', rival: true, hail: true, talk }));
+  b.show(line('Kite', { talk }));
+  assert.deepEqual(voices(b), ['DIREWOLF', 'KITE']);
+  run(b, 4);
+  assert.equal(b.voices.filter((v) => v.name === 'DIREWOLF').length <= 1, true, 'and only once');
+});
+
+test("the Bloom's echo is a voice of its own: the lost pilot's name under the Bloom's mark", () => {
+  const b = createBoard();
+  b.show(line('Kite', { what: 'echo', echo: true }));
+  b.show(line('Argent'));
+  const [echo, mate] = b.voices.map((v) => v.lines[0]);
+  assert.equal(echo.echo, true);
+  assert.notEqual(echo.css, mate.css);
+  assert.equal(mate.echo, undefined);
+});
+
 test('a hail that never gets the centre still says the pilot came', () => {
   const b = createBoard();
   b.show(centre('BEAM', 3, { seconds: 10 }));
@@ -431,4 +452,25 @@ test('a card with a total cut short, waiting or never shown says it as news, onc
   targets.show(messageFor({ type: 'objectiveDone', bonus: 1200, deduction: 0 }, {}));
   targets.show(turnBack());
   assert.ok(newsOf(targets).includes('TARGETS DOWN · +1,200'));
+});
+
+test("a hail yields to a boss's turning points: neither a LAST STAND nor a boss inbound is hidden, held or cut by it", () => {
+  for (const ev of [{ type: 'lastStand', role: 'carrier' }, { type: 'bossWarning', role: 'carrier' }]) {
+    const hail = () => line('Direwolf', { foe: true, side: 'compact', rival: true, hail: true });
+    const head = messageFor(ev, simOf()).centre.head;
+    const upFirst = createBoard(); // the hail on the card as the boss's comes
+    say(upFirst, arrive('DIREWOLF'));
+    upFirst.show(hail());
+    say(upFirst, ev);
+    assert.deepEqual([card(upFirst), upFirst.centre.style, upFirst.centre.seconds], [head, 'danger', 2.5]);
+    assert.deepEqual(voices(upFirst), ['DIREWOLF'], 'and the hail is in the log');
+
+    const bossFirst = createBoard(); // the boss's card up as the hail comes, then another behind it
+    say(bossFirst, { type: 'sectorClear', role: 'dreadnought', bonus: 10, boss: 10, flawless: false });
+    say(bossFirst, ev);
+    say(bossFirst, arrive('DIREWOLF'));
+    bossFirst.show(hail());
+    run(bossFirst, 2.6);
+    assert.equal(card(bossFirst), head, 'what waited was not pushed out by the hail');
+  }
 });

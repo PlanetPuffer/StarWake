@@ -47,7 +47,7 @@ import { BATTLE_MIX } from './sim/battleroute.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
-import { pastFor } from './sim/memory.js';
+import { pastFor } from './sim/warpast.js';
 import { buyMate, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -251,6 +251,7 @@ function route(ev) {
       break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
+    case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
       timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death

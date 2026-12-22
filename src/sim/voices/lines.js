@@ -5,7 +5,7 @@
 //
 // A line never states what is not so: one with a detail of the fight in it `needs` that fact (facts.js), and is offered
 // only while it holds ('!' before a fact: while it does not). `{who}` is the mate down, `{foe}` a rival, `{n}` a count
-// in words. The spec's lines for rivals, a nemesis, help, trust and the warning come with their builds.
+// in words. Rivals' lines are in rivals.js; the spec's for a nemesis, help, trust and the warning come with their builds.
 
 /** `text`, offered only while each of `facts` (names of facts.js FACTS, spaced) holds. */
 const needs = (facts, text) => ({ text, needs: facts.split(' ') });
@@ -214,4 +214,5 @@ export const LINES = Object.freeze({
     },
   },
   bossDown: { any: ["It's coming apart. Give it room.", 'We did that. Us.'] },
+  echoed: { any: ["That's {who}'s voice. That's not {who}.", 'Switch channels. Please, somebody switch channels.'] },
 });

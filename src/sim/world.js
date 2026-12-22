@@ -104,6 +104,7 @@ import {
 } from './wing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
+import { createOnAir } from './voices/onair.js';
 import { blowAt, remembers } from './memory.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
@@ -702,7 +703,11 @@ export function createSim({
   const hazardRng = createRng(seed).fork('hazard steps'); // its own stream, so a hazard leaves the rest of the sim alone
   let events = [];
   let nextId = 0;
-  const emit = (ev) => events.push(ev);
+  let onAir = null; // the other side on the radio (voices/onair.js), which hears every event
+  const emit = (ev) => {
+    events.push(ev);
+    onAir?.saw(ev);
+  };
   const air = { ...NO_AIR, ...sector?.radio }; // what the run brings the radio (run.js airOf)
 
   // A defend sector (see defend.js): its station stands at the arena's middle, in a clearing of STATION_ROOM.
@@ -1474,6 +1479,7 @@ export function createSim({
     },
     step,
   };
+  onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
   const player = sim.player;
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
@@ -4552,6 +4558,7 @@ export function createSim({
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
+    onAir?.struck(ship, by, source);
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
       ship.attackedAt = sim.time;
@@ -9681,6 +9688,7 @@ export function createSim({
       return;
     }
     direct(dt);
+    onAir.step(); // the other side answers what this step brought
   }
 
   return sim;

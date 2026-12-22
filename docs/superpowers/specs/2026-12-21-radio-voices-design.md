@@ -341,3 +341,52 @@ loads unchanged (`tests/fixtures/save-before-memory.json`, written on `main`).
 **How often it is heard: seldom.** The bot's careers (`tests/tools/radiorun.mjs`, 120 runs) met about two dozen rivals
 and none came back to a mate who remembered them, so none of the new lines was said. With met rivals brought back
 (`--return`) they read as intended. Rival flights PR 2 (more rivals, more often) is what would let this be heard.
+
+## Built: rivals on the air (branch `radio-rivals`)
+
+§3.1 and §3.2 but what belongs to later PRs, the hail's tone and the run-over line of §6. `src/sim/voices/rivals.js`
+holds the lines, exchanges and odds, `onair.js` who speaks when; `radio.js` chooses among them under the same gaps, limits
+and no-repeat rule as the squad's. The fight is unchanged, and tests keep it so.
+
+**The owner, 2026-12-22**: a guardian's "on the one shooting at you" is said half as often (odds 1/2, in this PR); the
+extra lines (PR 7) are the next radio build.
+
+**Rulings while building**
+- A rival's line is never said twice in a run; with nothing unheard left for them the moment passes in silence.
+- Your death is as urgent as a mate's, so their word on it is said. A rival already gone when their bolt lands says
+  nothing.
+- A squadmate whose line with a rival opens an exchange says it there, in place of "as a remembered rival arrives"; with
+  the sector's exchange had, the hail comes first and the mate's word after it, as PR 2 ruled.
+- A line that a long callsign would carry past 72 characters is not offered to that speaker.
+- The answer to a hail waits for the card to go (3.6 s); one that is said sooner sends the card's line to the log first.
+- The ward: a rival you have a history with who is recovering, once a run, 6 s into a sector of their side's space.
+- The run-over line: the rival who shot you down, else the last thing said of what was done (the sector cleared, a boss or
+  rival down, a count) by a squadmate who came home, else nothing.
+- Left out, with the PRs they belong to: a sworn score, a debt, the duel, quarter and the nemesis (exchanges 4, 5 and 10).
+  The lines of a flight's leader are not written in; "a flight mate lost" is built and cannot happen until rival flights
+  PR 2 flies more than one.
+- "We met at {there}" and "I put you down {since}" were renamed from the appendix's one place and time, so your downing of
+  them and theirs of you each name their own.
+- §6's pilot news saying who did it was not part of this PR.
+- The Bloom does not speak: a rival it has turned or taken is silent while it has them.
+- "Good shot", "Oh. Well flown." and the hit lines need the blow to be yours or your side's.
+- "Looks empty" needs the place unpicked (as "{who}'s slot is empty" does), "not flying today" a mate who did not launch,
+  and "a long way from home" a sector that is neither navy's.
+- A rival with nothing left unsaid between you hails in their own voice.
+- A hail and last words cut in on the squad's small talk; a hail's words hold the card 2.5 s at least.
+- On the centre's card a hail yields to every turning point of the fight (a boss inbound, LAST STAND, a sector clear): it
+  is cut to the log rather than holding one back or pushing one out.
+- "Only you turned up" needs nobody flying beside you; "a flight mate lost" needs the downing to be yours or your wing's,
+  as every one of its lines answers you for it.
+- The echo needs the taken mate to have said something in the run; one who never spoke sends nothing back (13 of 18
+  takings echoed in scripted sectors, the other 5 had never spoken).
+
+**Adding lines**: a line goes in its call's list in `rivals.js` or `lines.js` (an exchange in `EXCHANGES`); the tests hold
+each to its facts, its length and no "he" or "she".
+
+**Measured**: 200 careers of ten runs (`radiorepeat.mjs`): 0 repeats in a run, 58 of the squad's lines heard again over ten
+(at most 60). Eight sets of ten flown runs (`radiorun.mjs`), with the wing in: rivals said 139 lines, none twice in a run,
+26 heard again over its ten. On the base before the wing the squad said 766 lines with rivals on the air and 773 without.
+
+**How often a rival is heard: in about 3 or 4 runs of 10** (28 of 80; from none in ten to seven), the bounty ace or a
+Reaver in about 3 of 10. Who flies against you is not changed here: that is rival flights' job.
