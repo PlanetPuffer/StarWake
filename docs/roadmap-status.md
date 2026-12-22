@@ -208,9 +208,7 @@ to #254, #256, #259, #261, #263.
 
 | Branch | What | Note |
 |---|---|---|
-| `raid-sections` | Capital raid PR 1: parts, sections, steps, fewer and bigger guns | in `world.js` |
-| `rival-flights-2` (#286, draft) | Rival flights PR 2: flights of two to five | finished but for one limit: a flight of five over a squadron wave steps at 0.90 to 1.06 of the prism's fight, limit 0.8, not to be raised. Waits on `step-cost` (#291: the perf tests now time a warmed game, and the flight reads 0.63 to 0.71), then merges main, changes `tests/flightperf.test.js` to hand `benchInTurn` makers (`() => sim`; it returns `{ ms, sims }`; assert the ships of the sim it timed) and reruns it and the full suite |
-| `step-cost` (#291) | Squadron fights cheaper to step, behaviour identical | built: the perf tests time a warmed game, a small saving in `ai.js`; the obstacle grid change is in the backlog |
+| `rival-flights-2` (#286) | Rival flights PR 2: flights of two to five | built, ready for review: with #291 in, a flight of five over a squadron wave steps at 0.56 to 0.71 of the prism's fight (limit 0.8) |
 | `city-life` | City look PR 2: air traffic and lights | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
@@ -249,7 +247,7 @@ change to a squadron sector measures them again.
 
 **Rival flights (#286), 2026-12-22.** The owner: "Keep them deadly": big flights keep their strength and size when you
 have no wingmen. The ceiling *K* is 7 from sector 4 (the coordinating session's choice following from that; the owner
-may still change it). The 0.8 step-cost limit stays: #286 waits, a draft, for the `step-cost` build.
+may still change it). The 0.8 step-cost limit stays, and holds with the `step-cost` build (#291) in.
 
 **Open with the owner** (the coordinating session's pick first):
 
@@ -309,7 +307,7 @@ focus (the owner may reorder them):
   **PR 1 built in PR #239** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
-  **PR 2 built** (flights of 2 to 5 flying as a squad, in PR #286, a draft until `step-cost` is in; the ceiling *K*
+  **PR 2 built** (flights of 2 to 5 flying as a squad, in PR #286; the ceiling *K*
   7 from sector 4), then PR 3. **Dodging for your squadron's mates** is built with the
   squadron duel's PR 1 (#279), in squadron sectors only; the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a

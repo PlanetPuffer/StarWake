@@ -237,7 +237,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (!s.yours) return; // a mate of theirs answers for it to you only when it was you or your wing
     for (const other of speakers.values()) {
       if (other === s || other.kind !== 'rival' || !here(other) || !sim.pilotLog[other.pilot.id]?.flight?.includes(s.pilot.id)) continue;
-      due('mateLost', () => !here(other) || Boolean(say(other, 'mateLost', new Set(), { who: s.pilot.callsign })));
+      // 'staying': not pulling out as it is said (a flight that has lost its nerve jumps).
+      due('mateLost', () => !here(other) || Boolean(say(other, 'mateLost', new Set(other.ship.pilot.breakT > 0 ? [] : ['staying']), { who: s.pilot.callsign })));
     }
   }
 
@@ -322,7 +323,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       s.hull = hull;
       if (s.kind === 'rival' && s.ship.pilot?.breakT > 0 && !s.said.has('break')) {
         s.said.add('break');
-        due('breakOff', () => !here(s) || Boolean(say(s, 'breakOff')));
+        // 'hurt': under half their hull, as one breaking off alone is; a broken flight takes the unhurt with it.
+        due('breakOff', () => !here(s) || Boolean(say(s, 'breakOff', new Set(s.ship.dmg.hull < s.ship.dmg.hullMax / 2 ? ['hurt'] : []))));
       }
     }
   }
