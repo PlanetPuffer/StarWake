@@ -44,7 +44,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, ground-lit, messages, radio, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, ground-lit, messages, radio, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`

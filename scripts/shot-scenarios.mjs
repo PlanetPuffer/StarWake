@@ -183,7 +183,7 @@ const SETTLE_STATE = (pick, seconds, hold) => `(() => {
 })()`;
 
 const DAMAGE = `for (let i = 0; i < cap.parts.length; i += 3) cap.parts[i].alive = false;`;
-const CRIPPLE = `for (const p of cap.parts) if (p.role === 'bay' || p.role === 'pdturret' || p.role === 'terracegun') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
+const CRIPPLE = `for (const p of cap.parts) if (p.role !== 'engine') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
 const EXPOSE = `cap.core ??= { hp: 400, left: 20, foe: -1 }; ${CLEAR_FIELD}`;
 
 /**

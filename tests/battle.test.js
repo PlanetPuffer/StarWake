@@ -49,7 +49,7 @@ test("the rank perks make your side's fleet ships tougher: a tier, the bombers, 
 });
 
 test('a bomber marks the nearest part it can hurt', () => {
-  const near = part('pdturret', 50, true, [10, 0, 0]), shut = part('bay', 140, true, [5, 0, 0]), far = part('emitter', 100, true, [90, 0, 0]);
+  const near = part('emitter', 100, true, [10, 0, 0]), shut = part('bay', 140, true, [5, 0, 0]), far = part('emitter', 100, true, [90, 0, 0]);
   const cap = { parts: [part('pdturret', 50, false, [1, 0, 0]), shut, near, far] };
   assert.equal(bombTarget(cap, new Vector3(), (p) => p !== shut), near);
   assert.equal(bombTarget({ parts: [] }, new Vector3(), () => true), null);

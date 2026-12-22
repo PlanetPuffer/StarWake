@@ -21,7 +21,7 @@ test('a raid card names its capital ship in the boss\'s place', () => {
   assert.equal(cardLines({ ...card, capital: null }, 8).at(-1).text, `BOSS · CARRIER · ${scoreText(bossPay('carrier', 8))} CREDITS`);
 });
 
-test('the phase line and the readout: its complement aboard, out and in repair, the one thing to break next; crippled, only that', () => {
+test('the phase line and the readout: the one thing to break next and its fighters out; crippled, only that', () => {
   const sim = raidSector();
   watch(sim, CAPITAL_ARRIVAL + 1);
   assert.equal(phaseLabel(sim), 'BREAK ITS THREE SECTIONS');

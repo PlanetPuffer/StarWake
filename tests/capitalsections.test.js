@@ -11,6 +11,7 @@ import { CAPITAL_SPEED } from '../src/sim/capital.js';
 import { SECTION_ROLL, SECTION_ROLL_RATE, crippled, dark, jobOf, open, paidParts, raidJob, settle, shielded, silenced, stepsOf } from '../src/sim/capitalraid.js';
 import { BOSS_CLEAR_SHARE, capitalPay } from '../src/sim/bosspay.js';
 import { POINTS } from '../src/sim/world.js';
+import { reflectBolt } from '../src/sim/reflect.js';
 import { raidLine } from '../src/ui/hud.js';
 import { DT, controls, run } from './simkit.js';
 import { breakPart, fell, partsOf, raidSector, typed, watch, withParts } from './capitalkit.js';
@@ -113,6 +114,23 @@ test('a turret\'s shell bursts beside you: a near miss lands a bolt\'s damage', 
   assert.ok(cap.parts.length);
 });
 
+test('a shell turned back bursts no more: it must strike, as your shot does', () => {
+  const bolt = { pos: new Vector3(), prev: new Vector3(), vel: new Vector3(0, 0, -300), hits: [], damage: 7, burst: 10 };
+  reflectBolt(bolt, new Vector3(), new Vector3(0, 0, 1), { damage: 1, life: 1 }, -1, 'player');
+  assert.equal(bolt.burst, 0);
+});
+
+test('the same seed, the same raid', () => {
+  const flown = () => {
+    const sim = raidSector(9);
+    sim.invincible = false;
+    watch(sim, 20);
+    const cap = sim.capitals[0];
+    return JSON.stringify([cap.flight.position.toArray(), cap.flight.quaternion.toArray(), sim.player.dmg.hull, sim.player.dmg.shield, sim.enemies.map((e) => e.flight.position.toArray())]);
+  };
+  assert.equal(flown(), flown());
+});
+
 test('each ship\'s guns fire at its plan\'s interval', () => {
   for (const design of ['meridian', 'bastion']) {
     const { sim, cap } = withParts(5, design);
@@ -147,8 +165,10 @@ test('its pay less the clear\'s is split over the thirteen and the engines: guns
     const { sim, cap } = withParts(5, design);
     const paid = paidParts(cap);
     assert.equal(paid.length, 13 + cap.plan.engines.length, design);
-    const whole = paid.reduce((n, p) => n + Math.round(POINTS[p.role] * cap.payScale), 0);
-    assert.ok(Math.abs(whole - 10 * capitalPay(sim.sector ?? 1) * (1 - BOSS_CLEAR_SHARE)) <= paid.length, `${whole}`);
+    for (const s of [0, 1, 2]) fell(sim, cap, s);
+    for (const p of partsOf(cap, 'engine')) breakPart(sim, p);
+    const whole = 10 * capitalPay(sim.sector ?? 1) * (1 - BOSS_CLEAR_SHARE);
+    assert.ok(Math.abs(cap.partsPaid - whole) <= paid.length, `${design}: ${cap.partsPaid} of ${whole}`);
   }
 });
 

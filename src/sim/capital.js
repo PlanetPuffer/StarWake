@@ -172,11 +172,6 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
     holdClear(cap, _was, _wasTurn, before, near);
     return;
   }
-  if (cap.roll > 0) { // a section fallen: it rolls to a fresh side
-    const by = Math.min(cap.roll, SECTION_ROLL_RATE * dt);
-    f.quaternion.multiply(_home.setFromAxisAngle(NOSE, by));
-    cap.roll -= by;
-  }
   const turn = CAPITAL_TURN * cap.drive * dt;
   if (!cap.battle) pace *= Math.max(0, 1 - SECTION_SLOW * cap.fallen.size);
   const slow = near.length ? offBody(cap, near, _off) : 1;
@@ -193,6 +188,19 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
   f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive * pace * slow);
   f.position.addScaledVector(f.velocity, dt);
   holdClear(cap, _was, _wasTurn, before, near, turn); // may swing it either way as far as it may turn, to keep it moving
+  if (cap.roll > 0) rollOn(cap, dt, Math.min(before, CAPITAL_KEEP), near);
+}
+
+/**
+ * A section of `cap`'s has fallen: it rolls a step on toward a fresh side, waiting while the roll would swing its hull
+ * into a body's harm (nearer than `floor` to one of `near`).
+ */
+function rollOn(cap, dt, floor, near) {
+  const f = cap.flight, by = Math.min(cap.roll, SECTION_ROLL_RATE * dt);
+  _wasTurn.copy(f.quaternion);
+  f.quaternion.multiply(_home.setFromAxisAngle(NOSE, by));
+  if (near.length && bodyClearance(cap.hull, f.position, f.quaternion, near, floor) < floor) f.quaternion.copy(_wasTurn);
+  else cap.roll -= by;
 }
 
 /**

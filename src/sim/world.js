@@ -5679,7 +5679,7 @@ export function createSim({
    */
   function bomb(e) {
     const foe = e.bomber, ai = e.ai, q = ai.quarry;
-    if (q?.alive && q.mount?.host === foe && open(q)) return; // on its run
+    if (q?.alive && q.mount?.host === foe && openPart(q)) return; // on its run
     const mark = foe.alive && foe.hullBar.hp > 0 ? bombTarget(foe, e.flight.position, openPart) : null;
     if (mark) {
       ai.quarry = mark;

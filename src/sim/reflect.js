@@ -21,6 +21,7 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.damage *= rule.damage;
   bolt.damageKind = kind;
   bolt.pierce = 1;
+  bolt.burst = 0; // a shell turned back must strike, as any shot of yours
   bolt.hits.length = 0;
   bolt.source = source;
   bolt.life = rule.life;

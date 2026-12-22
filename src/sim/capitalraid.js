@@ -35,8 +35,6 @@ export const TURRET = 'pdturret', BATTERY = 'terracegun', BAY = 'bay', ENGINE = 
 export const NODE = 'firenode', COOLANT = 'coolant';
 /** Its guns. */
 export const TURRETS = Object.freeze(new Set([TURRET, BATTERY]));
-/** Its bays, as a set of roles alongside TURRETS. */
-export const BAYS = Object.freeze(new Set([BAY]));
 /**
  * A section's steps in order, each the parts of one role in it: open it (its ring's emitters, its batteries or its
  * coolant lines, whichever it has), silence it (its fire control), gut it (its bay). A step done early stays done.
