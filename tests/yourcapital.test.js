@@ -44,7 +44,7 @@ test("your capital comes only to a squadron card, your side's own, never a plane
 
 test('on the route: a share of squadron cards carries your capital in its mix, a defence more often than an attack', () => {
   for (const side of ['compact', 'hegemony']) {
-    const cards = cardsAt(side, 8);
+    const cards = cardsAt(side, 8, 2000); // about 13% of cards are an attack and 13% a defence, so 400 seeds hold too few to read a share
     const squads = cards.filter((c) => c.mix.kind === 'squadron');
     for (const c of cards) {
       if (c.mix.kind !== 'squadron' || c.planet) assert.equal(capitalOf(c.mix), null);

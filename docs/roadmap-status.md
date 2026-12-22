@@ -120,7 +120,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| The sector mix: about 40% solo, 30% squadron, 30% the rest | merged #180 |
+| The sector mix: about 40% solo, 30% squadron, 30% the rest (51 / 19 / 30 since squadron sectors came down to 30% from sector 3) | merged #180 |
 | Objective sectors PR 1: the frame, with escort | merged #187 |
 | Objective sectors PR 2: defend | merged #192 |
 | Objective sectors PR 3: intercept | merged #195 |
@@ -268,9 +268,10 @@ focus (the owner may reorder them):
   - *The main batteries fire the broadsides* (full): broadsides leave four bare spots on the flank while the six main
     battery models are static and unused. The owner chose the better level: the batteries become moving mounts that
     swing to the rival capital and recoil as they fire, the shells leaving their barrels.
-- **Squadron sectors down to 30%** (the owner: "We need to tune it down a bit. Like 30%"; today about 42% a sector
-  from sector 3, up to 52% at either end of the war line, because `SECTOR_MIX.squadron` 0.3 is lifted by 1.4). A small
-  tuning build on Opus (it moves `tests/squadbands.js`); no band is loosened.
+- **Squadron sectors down to 30%** (the owner: "We need to tune it down a bit. Like 30%"). **Built in PR #247**: 30%
+  of the sectors from sector 3 on the mean over the war line, 27% at the middle and 33% at either end (it was 42% and
+  52%); what they gave up is solo's. No band moved. See the objective sectors design, "Built: squadron sectors down to
+  30%".
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface

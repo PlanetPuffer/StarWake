@@ -1015,8 +1015,8 @@ it), and add new deferred findings here in the PR that defers them.
   `SPECIAL_KINDS`, give its card words in `routemodel.js holderLines`, and re-run `tests/warpace.test.js`: solo's share
   falls, so the campaign's pace and the mix-weighted diagnostics move.
 - **Owner's call: the Brigadier's trigger.** Kept as the rank design words it ("in your own territory"), it now
-  fires only after a squadron's defence: 20.7% of cards from sector 3 with the line in the middle, 5.6% pushed
-  forward, 46.2% pushed back (was about 30% everywhere). Keying it on any squadron sector would restore the old rate.
+  fires only after a squadron's defence or a defend: 17% of cards from sector 3 with the line in the middle, 7%
+  pushed forward, 34% pushed back (measured with squadron sectors at 30%; was about 30% everywhere). Keying it on any squadron sector would restore the old rate.
 - **Capital raids are their own draw, not yet a special kind** (`capitalraid.js raidCard`, now solo cards only). Fold
   them into `SPECIAL_KINDS` as `['raid', share]` (their rarity as the share, the caps and the planet rule kept on the
   card) and re-tune the raid's bands; until then they come out of solo's share uncounted by `tests/sectormix.test.js`.
@@ -1365,7 +1365,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Capital raids are rarer for side pilots** (the owner's call). A fleet battle takes solo rival cards, which is the
   ground `raidCard` draws a raid from, so raids fell from 1.71% to 0.96% of cards from sector 8 to 15, for either
-  side (the cards of seeds 1 to 300; 2.12% before intercept and the battles). `tests/capitalraidcards.test.js` now
+  side (the cards of seeds 1 to 300; 2.12% before intercept and the battles). *Since squadron sectors came down to 30%
+  they are back to 1.68%, the line in the middle, and 1.33% at either end.* `tests/capitalraidcards.test.js` now
   holds each sector over none and the sectors pooled over 0.5%, in place of intercept's per-sector 0.5%. The proper fix is raids as
   a special kind with their own share in `sectormix.js SPECIAL_KINDS`, as battles and the objectives have, rather
   than a draw out of solo's share.
@@ -1718,3 +1719,9 @@ Bugs the owner reported; not yet investigated beyond a first look at where each 
   the Encounters tab now shows both navies' pilots. Owner to say whether the Bloom should meet them.
 - On a Pilots page the roster tiles sit hard under, and slightly over, the "n / 54 defeated" line (seen in
   `npm run shot -- encounters`; not new with this PR).
+
+## Squadron sectors down to 30% (squadron-share)
+
+- **Weak play barely loses the war** (`tests/warpace.test.js`): 17 of 30 campaigns against a floor of over 15 (54% over
+  300; it was 65%), since fewer defences means fewer front lines lost. The next change that takes defences or defends off
+  the route must re-measure; `MOVES.frontLost`, not the floor, is the lever.

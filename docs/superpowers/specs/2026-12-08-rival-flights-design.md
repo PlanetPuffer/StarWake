@@ -262,7 +262,8 @@ Each is a full build (Opus), one at a time: they share `run.js`, `world.js`, `se
   ships stay the mark of a roster pilot) and to buff it in its own small spec: better flying, a kit that rises with the
   sector, a bounty to match.
 - **Squadron sectors down to 30%** (your decision, 2026-12-08: today about 42% from sector 3, up to 52% at either end
-  of the war line) is a separate tuning build; it is in the queue in `docs/roadmap-status.md`.
+  of the war line) was a separate tuning build, since built (the objective sectors design, "Built: squadron
+  sectors down to 30%").
 - **Hopping in and out of the bay** is not limited by the 30-second bay clock (#234); only rising prices discourage it.
 
 ## Built: PR 1 (a flight of one)
