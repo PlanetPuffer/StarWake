@@ -144,7 +144,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## The war
 
-- [ ] The war caption under the warp screen's title and the "From the war" rows on the run summary.
+- [ ] The war caption under the warp screen's title.
 - **The front map (war PR 4).** Only the War tab was looked at in a browser, at 800×450 (it read clearly: grounds,
   flanks, the line, rosters and a dossier). Not looked at:
   - [ ] The warp screen's map (fly through a gate; for a squadron card, a side and sector 3+): the destinations where
@@ -157,8 +157,6 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A narrow window (about 375 wide): the map under the title, keys only on the points, the card under the map,
         the shop under that; a tap on a phone shows a destination's card and a second tap chooses it. A short window
         (about 500 tall): the map shrinks with the height and the hint stays on screen.
-  - [ ] The run summary's map: the line sliding from where it stood (about a second and a half); a war's end ("WAR
-        WON" or "WAR LOST") and the next front's map beside it; Continue still on screen on a short window.
   - [ ] The War tab at a narrow width: the rail as a strip of two pages (Front, Squadron); the Front's map, campaign,
         both rosters and a dossier in one scrolling column; the line's slide plays once when the dock opens, not on
         every click.
@@ -175,7 +173,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] Do mates feel like themselves? A skittish one breaking off hurt and coming back after about four seconds; a
         jinker weaving with an enemy on its tail; a hunter on your target.
   - [ ] A mate shot down: "KITE DOWN · ANWEN SOLL · BURNING" (or BROKE UP); they do not come back in the next
-        squadron sector of the run; the run summary's Squadron row ("came home", "shot down, out 2 runs", "killed").
+        squadron sector of the run; the run-over screen's card for them ("Came home", "Shot down, back in 2 runs", "Killed").
   - [ ] A fleet battle (Tab+X): your mates jump in with you, no anonymous wingmen.
   - [ ] A squadron sector with your capital: your mates launch from its bays first ("KITE AND ORCA LAUNCH FROM THE
         MERIDIAN"); one hurt flies in, and comes out again as themselves.

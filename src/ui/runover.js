@@ -11,6 +11,8 @@ export const RISE = 500;
 export const COUNT = 900;
 /** Keys are ignored for this long after the screen appears: you die with keys held. */
 export const KEY_GRACE = 500;
+/** The keys whose repeats are ignored at any time: they would press a button, or walk the focus off the Details. */
+const PRESSES = new Set(['Enter', 'NumpadEnter', 'Space', 'Tab']);
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -145,7 +147,6 @@ export function createRunOver(root, { onContinue }) {
 
     if (m.crew.length > 0 || m.news.lines.length > 0) {
       const crew = part('div', 'ro-crew');
-      crew.style.setProperty('--m', Math.max(1, m.crew.length));
       for (const c of m.crew) {
         const card = el('div', `ro-mate ${c.fate}`, crew);
         el('b', null, card, c.callsign);
@@ -220,8 +221,10 @@ export function createRunOver(root, { onContinue }) {
   document.addEventListener('keydown', (e) => {
     if (root.hidden || root.parentElement.hidden) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return; // the browser's own shortcuts
-    if (e.repeat || performance.now() - openedAt < KEY_GRACE) {
+    if (performance.now() - openedAt < KEY_GRACE) {
       e.preventDefault();
+    } else if (e.repeat) {
+      if (PRESSES.has(e.code)) e.preventDefault(); // the rest repeat as ever: arrows scroll
     } else if (revealing()) {
       e.preventDefault(); // the key that ends the reveal presses nothing
       settle();

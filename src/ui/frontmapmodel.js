@@ -2,7 +2,7 @@
 // MAP_H down), your side's ground on the left edge and the rival's on the right, the line between them where it
 // stands, open space along the top flank and the Bloom's along the foot. A warp's destinations are points on it,
 // placed from each card's own data and the line alone (where a point sits says what it is), and the named pilots are
-// marks on it. The warp screen, the run summary and the hangar's War tab draw it (see frontmap.js).
+// marks on it. The warp screen and the hangar's War tab draw it (see frontmap.js).
 import { LINE_END, lineFor } from '../sim/campaign.js';
 import { SIDES, SIDE_IDS } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';

@@ -224,7 +224,7 @@ test('banking a run settles its squadron, and the dead leave the pick (their roo
   assert.ok(TIER_XP.regular > 0);
 });
 
-test("the run summary's Squadron row: each mate's kills and fate, their downing not said again among the pilots", () => {
+test("the run-over screen's squadron cards: each mate's kills and fate, their downing not said again among the pilots", () => {
   const line = {
     name: 'The Rim', side: 'compact', from: 0, to: 3, runs: 2, reasons: [], weight: 1, resolved: null,
     squadron: [

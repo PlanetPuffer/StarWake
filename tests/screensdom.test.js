@@ -178,3 +178,31 @@ test('keys are left alone once the screen is gone', (t) => {
   s.screens.hide();
   assert.equal(s.key('Space'), true);
 });
+
+test('a held arrow still scrolls; a held Enter, Space or Tab does nothing', (t) => {
+  const s = over(t, { still: true });
+  s.after(1000);
+  assert.equal(s.key('ArrowDown', { repeat: true }), true);
+  for (const code of ['Enter', 'Space', 'Tab']) assert.equal(s.key(code, { repeat: true }), false, code);
+});
+
+test('the numbers count up frame by frame to their ends, then no frame is asked for', (t) => {
+  const frames = [];
+  t.mock.method(globalThis, 'requestAnimationFrame', (fn) => frames.push(fn));
+  const s = over(t);
+  const run = (ms) => { s.after(ms); frames.shift()(); };
+  run(1400);
+  const middle = Number(s.score().replaceAll(',', ''));
+  assert.ok(middle > 0 && middle < 84210, s.score());
+  run(5000);
+  assert.equal(s.score(), '84,210');
+  assert.equal(frames.length, 0);
+});
+
+test('a press on open space keeps the focus on Continue; on a button, or over the Details, it is left alone', (t) => {
+  const s = over(t, { still: true });
+  assert.equal(s.q('.ro-main').dispatch('mousedown'), false);
+  assert.equal(s.q('#btn-details').dispatch('mousedown'), true);
+  s.q('#btn-details').click();
+  assert.equal(s.q('.ro-sheet').dispatch('mousedown'), true);
+});

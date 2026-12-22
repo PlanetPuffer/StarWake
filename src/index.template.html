@@ -968,8 +968,8 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .ro-line .now { top: 0; height: 14px; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 10px #fff; }
 .ro-ends { display: flex; justify-content: space-between; gap: 8px; font: 500 11px var(--font-mono); letter-spacing: 0.06em; color: var(--soft); text-transform: uppercase; }
 /* Your squadron as people, and the other pilots' news under them. */
-.ro-crew { display: grid; grid-template-columns: repeat(var(--m), minmax(0, 232px)); justify-content: center; gap: 10px; width: min(960px, 100%); text-align: left; }
-.ro-mate { display: grid; gap: 3px; align-content: start; padding: 9px 12px; border-left: 3px solid var(--ally); background: rgba(4, 10, 20, 0.66); }
+.ro-crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: min(960px, 100%); text-align: left; }
+.ro-mate { flex: 1 1 180px; max-width: 232px; min-width: 0; display: grid; gap: 3px; align-content: start; padding: 9px 12px; border-left: 3px solid var(--ally); background: rgba(4, 10, 20, 0.66); }
 .ro-mate b { font-size: 18px; letter-spacing: 0.06em; line-height: 1; }
 .ro-mate small { font-size: 13px; color: var(--soft); }
 .ro-mate span { font-size: 14px; }
@@ -978,7 +978,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .ro-mate.killed { border-color: var(--red); border-left-style: double; border-left-width: 4px; }
 .ro-mate.killed b { color: var(--soft); }
 .ro-mate.killed span { color: var(--red); font-weight: 600; }
-.ro-news { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--soft); text-shadow: 0 1px 8px rgba(4, 6, 12, 0.9); }
+.ro-news { flex-basis: 100%; margin: 0; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--soft); text-shadow: 0 1px 8px rgba(4, 6, 12, 0.9); }
 .ro-news b { color: var(--ink); font-weight: 600; letter-spacing: 0.04em; }
 .ro-foot { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 10px 24px clamp(14px, 2.8vh, 30px); }
 .ro-foot button { background: rgba(4, 8, 16, 0.72); padding: 13px 22px; }
@@ -1005,7 +1005,7 @@ body:has(.ro-details:not([hidden])) #btn-sound { display: none; } /* it would si
 @media (max-width: 820px) {
   #screen.over { background: rgba(4, 6, 12, 0.8); }
   .ro-gains { grid-template-columns: minmax(0, 1fr); width: min(440px, 100%); }
-  .ro-crew { grid-template-columns: repeat(min(var(--m), 2), minmax(0, 220px)); }
+  .ro-mate { flex-basis: calc(50% - 5px); }
 }
 @media (max-width: 520px) {
   .ro-title { letter-spacing: 0.14em; margin-right: -0.14em; }
@@ -1016,7 +1016,7 @@ body:has(.ro-details:not([hidden])) #btn-sound { display: none; } /* it would si
   .ro-num.kills, .ro-num.pay, .ro-num.owed { text-align: center; }
   .ro-hero.bare .ro-num { display: none; }
   .ro-num .ro-label { letter-spacing: 0.04em; }
-  .ro-crew { grid-template-columns: minmax(0, 1fr); }
+  .ro-mate { flex-basis: 100%; max-width: none; }
   .ro-word { font-size: 17px; }
   .ro-foot { padding-left: 16px; padding-right: 16px; }
   .ro-foot #btn-continue { flex: 1; padding-left: 10px; padding-right: 10px; }
