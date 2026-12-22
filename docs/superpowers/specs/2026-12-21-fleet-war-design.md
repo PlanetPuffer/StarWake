@@ -267,3 +267,40 @@ the owner plays before 5 and 6.
 4. **Repairs: three a battle, 500 to 700 each before the sector's factor, dearer than a bomber flight.** *Recommended:
    yes.*
 5. **Build all six, or stop and look?** *Recommended: 1 to 4, play a few battles, then decide on 5 and 6.*
+
+## Built
+
+### Build 1: read the fight (branch `read-the-fight`)
+
+§2, with no balance change: the sim's step is untouched (`battleStatus`, read by the HUD, gained each capital's gun
+scale and parts standing). `src/sim/battlenext.js` picks `NEXT` (pure); `ui/hud.js` marks it with the raid's mark, writes
+the goal line and steps, `GUNS ×n` and the closed words; `ui/messages.js` words the news and the three cards. Checks:
+`tests/battlenext.test.js`, `battlehud.test.js` (a whole battle's cards and news; the same seed, read or not, step for
+step), `node tests/tools/readfight.mjs`, `npm run shot -- readfight --side compact --sector 8` (and `hegemony`).
+
+Measured (three battles each, both sides): `NEXT` stays a median of 8 to 14 s on a pilot who shoots what it marks (the
+shortest 1 s: a bomber broke it first), 28 to 80 s on one who does not; 0.5 to 2.1 news lines a minute from the fight;
+three centre cards, then the result.
+
+Rulings, and where it leaves §2:
+
+- **Held by section.** "It stays until that part dies or another section is 600 nearer": after its part dies the same
+  section carries on until it falls, so one ring's second emitter follows its first and the goal line does not jump.
+- **An engine never takes over a mark.** An engine is marked when one is nearer than any step as the mark is chosen, but
+  only another section takes a held mark: the stern's engines are some 750 from the bow's parts, and a lap of the ship
+  traded the two every half lap.
+- **None** once its core is exposed, once it is crippled (its guns are at their floor: no part changes anything), or
+  once the battle is lost (the goal line says to leave).
+- **The goal line** for an engine is `BREAK ITS ENGINES · n OF m`; crippled, `BASTION CRIPPLED`.
+- **The closed words** extend honest targeting's own (`closedBy`, so `open`): the word sits under the dashed bracket
+  where you point. The shield's ripple is the flash a shielded part already gives a hit. A raid's words are unchanged.
+- **`GUNS` to two decimals** (§2's `×1.3` is one): an emitter moves it by about 0.04, which one decimal would not show.
+  It stands under each bar, at the inner ends so the two read side by side; the bar of the ship that lost a part blinks,
+  a gun too.
+- **News** only for what changes the fight: a section opened, silenced or dark, a bay (with the fighters lost in it) and
+  an engine. A single gun or the first of a pair is on the bar, not in the feed. No rate limit was needed.
+- **The cards.** `THE FLEETS CLOSE` replaces the `FLEET BATTLE` card. `RESERVES OUT` is at the first hull bar to half
+  (§3's turning point): **today no reserve is held back**, so the words run ahead of the game until build 2. `CORE
+  EXPOSED` is once; a second core is news. Still in the centre: what is about you (`SHIP DESTROYED`, `TURN BACK`, a ship
+  swapped aboard) and how it ended (`SECTOR CLEAR`, `BATTLE LOST`, `CAPITAL CRIPPLED`, the warp gate).
+- **Marks keep clear** of the log and the roster under it (a raid's too: an edge label could stand on the roster).

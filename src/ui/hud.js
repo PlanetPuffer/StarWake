@@ -37,7 +37,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
-import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, reservesMessage, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -47,7 +47,8 @@ import { createRadar } from './radar.js';
 import { setAttr, setHidden, setText } from './write.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
-import { TRAIL_TIME, raidMarks, sectionOf, sectionWord } from '../sim/capitalraid.js';
+import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
+import { nextPart } from '../sim/battlenext.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
@@ -703,8 +704,15 @@ export const aceName = (ace) => `ACE ${ace.ace}`;
 const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
   own: 'BEHIND THE HULL', hull: 'BEHIND THE HULL', cover: 'BEHIND COVER' });
 
-/** The word under the dashed bracket on `ship`, which you point at and cannot hurt for `why`: behind a capital's hull, the raid marks' own word for where it is (see markSide). */
+/** What to break to open a fleet battle's shut part (the fleet war design §2). */
+const BREAK_WORDS = Object.freeze({ shield: 'BREAK ITS EMITTERS', door: 'BREAK ITS BATTERY' });
+
+/**
+ * The word under the dashed bracket on `ship`, which you point at and cannot hurt for `why`: behind a capital's hull, the
+ * raid marks' own word for where it is (see markSide); shut in a fleet battle, what opens it too.
+ */
 export function closedWord(why, ship) {
+  if (ship.mount?.host.battle && BREAK_WORDS[why]) return `${WHY_WORDS[why]} · ${BREAK_WORDS[why]}`;
   if (why === 'own' && ship.mount.host.capital) return markSide(ship);
   return WHY_WORDS[why];
 }
@@ -807,7 +815,7 @@ export function runLabel(sim) {
  * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
-export function phaseLabel(sim, status, raid) {
+export function phaseLabel(sim, status, raid, next = null) {
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
@@ -819,7 +827,10 @@ export function phaseLabel(sim, status, raid) {
     case 'raid': return raidGoal(raid === undefined ? sim.raidStatus?.() : raid);
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
-      return ((status === undefined ? sim.battleStatus?.() : status)?.theirs.core ?? null) === null ? 'BREAK ITS DEFENCES' : 'FINISH ITS CORE';
+      const theirs = (status === undefined ? sim.battleStatus?.() : status)?.theirs;
+      if ((theirs?.core ?? null) !== null) return 'FINISH ITS CORE';
+      if (theirs?.crippled) return `${CAPITAL_NAMES[theirs.design]} CRIPPLED`;
+      return next ? nextGoal(next) : 'BREAK ITS DEFENCES';
     }
     case 'escort': {
       const m = sim.mission;
@@ -874,6 +885,24 @@ export function raidGoal(raid) {
   return `${name} · ${STEP_ASKS[id](total)}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
 }
 
+/**
+ * The section of the part a fleet battle marks NEXT, as a raid's status says its own (see raidGoal and raidSteps), or
+ * null for an engine, which is in none.
+ */
+export function nextJob(part) {
+  const s = sectionOf(part), cap = part.mount.host;
+  if (s === null) return null;
+  const { id, down, total } = jobOf(cap, s);
+  return { design: cap.design, crippled: false, job: { section: s, name: cap.plan.sections[s].name, id, down, total }, steps: stepsOf(cap, s) };
+}
+
+/** The goal line for the part marked NEXT: its section's step and count, or the engines'. */
+export function nextGoal(part) {
+  if (part.role !== ENGINE) return raidGoal(nextJob(part));
+  const engines = part.mount.host.parts.filter((p) => p.role === ENGINE);
+  return `BREAK ITS ENGINES · ${engines.filter((p) => !p.alive).length} OF ${engines.length}`;
+}
+
 /** The engaged section's steps under the goal line, each `{ text, state }`: 'done' (ticked), 'now' or 'next'. */
 export function raidSteps(raid) {
   if (!raid?.job) return [];
@@ -905,8 +934,26 @@ export function markLabel(part, distance, engaged, hidden = false) {
   return `${section}${markName(part, cap.design)} ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`;
 }
 
+/** What breaking the part marked NEXT gives, by its role. */
+const GIVES = Object.freeze({ emitter: 'OPENS THIS SECTION', terracegun: 'OPENS THIS SECTION', coolant: 'OPENS THIS SECTION',
+  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER GUNS' });
+/** What a part marked NEXT is called, short. */
+const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'NODE', bay: 'BAY', engine: 'ENGINE' });
+
+/** The NEXT mark's two lines: how far off it is (and, `hidden`, where on its ship), over what it is and what it gives. */
+export function nextLabel(part, distance, hidden = false) {
+  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
+}
+
 /** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */
 const RAID_LINE = 16, RAID_STEP = 18, RAID_TRIES = 24;
+/** A mark's second line stands this far under its first. */
+const SUB_LINE = 15;
+/** A mark's label box: as wide as its longer line, as high as its lines. */
+const labelWide = (m) => Math.max(m.text.length, m.sub?.length ?? 0) * LABEL_CHAR + 8;
+const labelHigh = (m) => RAID_LINE + (m.sub ? SUB_LINE : 0);
+/** A fleet battle's two hull bars across the top, in size, and how far down they and the status lines under them reach. */
+const BARS_WIDE = 740, BARS_HIGH = 70, STATUS_UNDER_BARS = 140;
 /** A card of the enemy's roster, in height with the gap under it. */
 const FOE_CARD_HIGH = 58;
 /** A raid's arrows stand this far apart along the edge. */
@@ -918,16 +965,17 @@ const EDGE_INSET = 40;
  * Where the HUD's own words and gauges stand in a `width` × `height` window, which the marks' labels and arrows stay
  * clear of: the goal line and its steps, the radar and gauges, the kit, and, while one is up (`card`), the centre card.
  */
-export function markKeepOuts(width, height, card, foes = 0) {
+export function markKeepOuts(width, height, card, foes = 0, bars = false) {
   const out = [
-    { x: 0, y: 0, w: Math.min(width, 700), h: 100 },
+    { x: 0, y: 0, w: Math.min(width, 700), h: bars ? STATUS_UNDER_BARS : 100 },
     { x: width - 200, y: 0, w: 200, h: 90 }, // the score and combo
     { x: width / 2 - 60, y: height / 2 - 40, w: 120, h: 90 }, // the reticle and your heading
     { x: 0, y: height - 290, w: 420, h: 290 },
     { x: width - 290, y: height - 130, w: 290, h: 130 },
   ];
   if (foes) out.push({ x: width - 270, y: 150, w: 270, h: foes * FOE_CARD_HIGH }); // the enemy's roster
-  if (card) out.push({ card: true, x: width / 2 - 280, y: height * 0.15 - 4, w: 560, h: 110 });
+  if (bars) out.push({ x: (width - BARS_WIDE) / 2, y: 0, w: BARS_WIDE, h: BARS_HIGH });
+  if (card) out.push({ card: true, x: width / 2 - 280, y: (bars ? Math.max(height * 0.15, 140) : height * 0.15) - 4, w: 560, h: 110 });
   return out;
 }
 
@@ -937,13 +985,14 @@ const meets = (ax, ay, aw, ah, b) => ax < b.x + b.w && ax + aw > b.x && ay < b.y
  * Lay the first `n` of `marks` out in a `width` × `height` window, clear of `keep` and of one another. Each is `{ x, y,
  * seen (its part is in view), half (its bracket's half size), text }`; a seen one's label goes under its bracket, else
  * over it, else further off; one out of view gets an arrow at the edge (`ax`, `ay`, turned `turn` degrees) with its
- * label inward of it. Writes `lx`, `ly` (the label's middle and baseline) and returns `marks`.
+ * label inward of it. A label may have a second line, `sub`. Writes `lx`, `ly` (the label's middle and first baseline)
+ * and returns `marks`.
  */
 export function layoutMarks(marks, n, width, height, keep) {
   const cx = width / 2, cy = height / 2;
   for (let i = 0; i < n; i++) {
-    const m = marks[i], w = m.text.length * LABEL_CHAR + 8;
-    let x = m.x, y = m.y + m.half + 14, other = m.y - m.half - 8, step = RAID_STEP;
+    const m = marks[i], w = labelWide(m), high = labelHigh(m);
+    let x = m.x, y = m.y + m.half + 14, other = m.y - m.half - 8 - (high - RAID_LINE), step = RAID_STEP;
     if (!m.seen) {
       const angle = Math.atan2(m.y - cy, m.x - cx), cos = Math.cos(angle), sin = Math.sin(angle);
       const k = Math.min((cx - EDGE_INSET) / Math.abs(cos || 1e-6), (cy - EDGE_INSET) / Math.abs(sin || 1e-6));
@@ -963,18 +1012,18 @@ export function layoutMarks(marks, n, width, height, keep) {
       }
       m.turn = (angle * 180) / Math.PI + 90;
       x = m.ax - cos * (20 + (w / 2) * Math.abs(cos));
-      y = m.ay - sin * 24 + 4;
+      y = m.ay - sin * 24 + 4 - (sin > 0 ? high - RAID_LINE : 0);
       other = y;
       step = m.ay < cy ? RAID_STEP : -RAID_STEP; // away from its edge
     }
     x = Math.max(w / 2 + 4, Math.min(width - w / 2 - 4, x));
     const clear = (ly) => {
       const lx = x - w / 2, top = ly - 12;
-      if (top < 0 || top + RAID_LINE > height) return false;
-      for (const r of keep) if (meets(lx, top, w, RAID_LINE, r)) return false;
+      if (top < 0 || top + high > height) return false;
+      for (const r of keep) if (meets(lx, top, w, high, r)) return false;
       for (let j = 0; j < i; j++) {
-        const o = marks[j], ow = o.text.length * LABEL_CHAR + 8;
-        if (meets(lx, top, w, RAID_LINE, { x: o.lx - ow / 2, y: o.ly - 12, w: ow, h: RAID_LINE })) return false;
+        const o = marks[j], ow = labelWide(o);
+        if (meets(lx, top, w, high, { x: o.lx - ow / 2, y: o.ly - 12, w: ow, h: labelHigh(o) })) return false;
       }
       return true;
     };
@@ -1023,8 +1072,9 @@ export function bossTags(bar) {
 
 /**
  * A fleet battle's two hull bars (see the sim's battleStatus), or null with none: `ours` and `theirs`, each its
- * capital's name (its side's and its design's), its `hull` share, and its `state`: its hull's percent (never 0% while
- * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP.
+ * capital's name (its side's and its design's), its `hull` share, its `state`: its hull's percent (never 0% while
+ * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP, its `guns`' strength (times their base,
+ * see battle.js gunScale) and how many of its parts are `standing`.
  */
 export function battleBars(sim, s = sim.battleStatus?.()) {
   if (!s) return null;
@@ -1032,10 +1082,43 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
     const state = c.breaking ? 'BREAKING UP'
       : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
         : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
-    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state };
+    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, guns: c.guns, standing: c.standing };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }
+
+/** A changed gun strength counts to its new value over this long. */
+export const GUNS_COUNT = 0.8;
+
+/**
+ * A capital's gun strength as its bar says it, `GUNS ×1.30`: `step(scale, dt)` moves `text` toward the scale, counting
+ * over GUNS_COUNT, and says whether it has just changed; `reset()` forgets it, for a new battle.
+ */
+export function gunsCounter() {
+  let from = 0, to = null, t = 0;
+  const value = () => from + (to - from) * Math.min(1, t / GUNS_COUNT);
+  const counter = {
+    text: '',
+    step(scale, dt) {
+      const want = Math.round(100 * scale) / 100;
+      const changed = to !== null && want !== to;
+      if (to === null) [from, to, t] = [want, want, GUNS_COUNT];
+      else if (changed) [from, to, t] = [value(), want, 0];
+      else if (t >= GUNS_COUNT && counter.text) return false;
+      t += dt;
+      counter.text = `GUNS ×${value().toFixed(2)}`;
+      return changed;
+    },
+    reset() {
+      to = null;
+      counter.text = '';
+    },
+  };
+  return counter;
+}
+
+/** Whether a battle's turning point has come (see messages.js reservesMessage): a hull bar (from battleBars) at half. */
+export const reservesDue = (bars) => Math.min(bars.ours.hull, bars.theirs.hull) <= 0.5;
 
 /** The most bombers marked at once. */
 export const BOMBER_MARKS = 6;
@@ -1205,22 +1288,28 @@ export function createHud(root) {
   const raidEls = Array.from({ length: RAID_MARKS }, () => ({
     corners: svg('path', { class: 'raid-mark' }, overlay),
     label: svg('text', { class: 'raid-label' }, overlay),
+    sub: svg('text', { class: 'raid-label' }, overlay), // a label's second line: what breaking NEXT gives
     arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-12 9,9 0,4 -9,9' }, overlay),
   }));
   const launchEls = Array.from({ length: LAUNCH_MARKS }, () => svg('path', { class: 'launch-mark' }, overlay));
   const clearTo = new THREE.Vector3();
-  const raidMarked = [], laid = Array.from({ length: RAID_MARKS }, () => ({ x: 0, y: 0, seen: false, half: 0, hidden: false, text: '', lx: 0, ly: 0, ax: 0, ay: 0, turn: 0 }));
+  const raidMarked = [], laid = Array.from({ length: RAID_MARKS }, () => ({ x: 0, y: 0, seen: false, half: 0, hidden: false, text: '', sub: '', lx: 0, ly: 0, ax: 0, ay: 0, turn: 0 }));
   /** The four corners of a box `half` out from (`x`, `y`), each arm `arm` long. */
   const corners = (x, y, half, arm) => {
     const l = (x - half).toFixed(1), r = (x + half).toFixed(1), t = (y - half).toFixed(1), b = (y + half).toFixed(1), a = arm.toFixed(1);
     return `M${l} ${t}h${a}M${l} ${t}v${a}M${r} ${t}h-${a}M${r} ${t}v${a}M${l} ${b}h${a}M${l} ${b}v-${a}M${r} ${b}h-${a}M${r} ${b}v-${a}`;
   };
 
-  /** The raid's marks and the brackets on its fighters just launched, this frame. */
-  function drawRaid(sim, raid, view, camera, width, height) {
+  /** The raid's marks (a fleet battle's one, `next`) and the brackets on a raid's fighters just launched, this frame. */
+  function drawRaid(sim, raid, next, view, camera, width, height) {
     const p = sim.player;
-    const targets = raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0) ? raidMarks(raid.cap, p.flight.position, raidMarked) : (raidMarked.length = 0, raidMarked);
-    const n = Math.min(targets.length, RAID_MARKS), engaged = n > 0 && raid.cap.engaged !== null && !raid.cap.fallen.has(raid.cap.engaged);
+    if (raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0)) raidMarks(raid.cap, p.flight.position, raidMarked);
+    else {
+      raidMarked.length = 0;
+      if (next && p.alive) raidMarked.push(next);
+    }
+    const targets = raidMarked, cap = next ? next.mount.host : raid?.cap;
+    const n = Math.min(targets.length, RAID_MARKS), engaged = !next && n > 0 && raid.cap.engaged !== null && !raid.cap.fallen.has(raid.cap.engaged);
     const focal = (camera.projectionMatrix.elements[5] * height) / 2; // pixels a unit spans at a unit's distance
     const me = n > 0 ? view.poseOf(p).position : null;
     for (let i = 0; i < n; i++) {
@@ -1229,16 +1318,19 @@ export function createHud(root) {
       m.x = s.inFront ? s.x : width - s.x; // behind, mirrored back, for the way its arrow points
       m.y = s.inFront ? s.y : height - s.y;
       m.half = Math.max(16, Math.min(56, (1.4 * part.radius * focal) / Math.max(1, at.distanceTo(camera.position))));
-      clearTo.copy(part.mount.normal).applyQuaternion(raid.cap.flight.quaternion).multiplyScalar(part.radius).add(at); // just off the hull it sits on
-      m.hidden = shipHit(raid.cap, camera.position, clearTo, 0, 1) !== null;
-      m.text = markLabel(part, at.distanceTo(me), engaged, m.hidden);
+      clearTo.copy(part.mount.normal).applyQuaternion(cap.flight.quaternion).multiplyScalar(part.radius).add(at); // just off the hull it sits on
+      m.hidden = shipHit(cap, camera.position, clearTo, 0, 1) !== null;
+      if (next) Object.assign(m, nextLabel(part, at.distanceTo(me), m.hidden));
+      else [m.text, m.sub] = [markLabel(part, at.distanceTo(me), engaged, m.hidden), ''];
     }
-    const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null, foeState.ui.length) : null, card = keep && messages.centre !== null ? keep.find((r) => r.card) : null;
+    const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null, foeState.ui.length, next !== null) : null, card = keep && messages.centre !== null ? keep.find((r) => r.card) : null;
+    if (keep && logTop < height) keep.push({ x: 0, y: logTop, w: 420, h: height - logTop });
     if (keep) layoutMarks(laid, n, width, height, keep);
-    raidEls.forEach(({ corners: box, label, arrow }, i) => {
+    raidEls.forEach(({ corners: box, label, sub, arrow }, i) => {
       const m = laid[i], on = i < n;
       box.style.display = on && m.seen ? '' : 'none';
       label.style.display = on ? '' : 'none';
+      sub.style.display = on && m.sub ? '' : 'none';
       arrow.style.display = on && !m.seen ? '' : 'none';
       if (!on) return;
       if (m.seen) {
@@ -1250,6 +1342,10 @@ export function createHud(root) {
       setText(label, m.text);
       setAttr(label, 'x', m.lx);
       setAttr(label, 'y', m.ly);
+      if (!m.sub) return;
+      setText(sub, m.sub);
+      setAttr(sub, 'x', m.lx);
+      setAttr(sub, 'y', m.ly + SUB_LINE);
     });
     let k = 0;
     if (raid && p.alive) {
@@ -1389,9 +1485,19 @@ export function createHud(root) {
     const head = el('div', 'battle-head', box);
     const name = el('span', 'battle-name', head), state = el('span', 'battle-state', head);
     const fill = el('div', 'battle-hull', el('div', 'battle-track', box));
-    return { name, state, fill };
+    return { box, name, state, fill, guns: el('div', 'battle-guns', box), count: gunsCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
+  let next = null, reservesSaid = false; // the part a fleet battle marks NEXT (see battlenext.js), and its turning point told
+  /** A new sector: the last battle's marks and counts are forgotten. */
+  function forgetBattle() {
+    next = null;
+    reservesSaid = false;
+    for (const side of [battleOurs, battleTheirs]) {
+      side.count.reset();
+      side.standing = 0;
+    }
+  }
   battleEl.hidden = true;
 
   const status = el('div', 'status', root);
@@ -1436,7 +1542,7 @@ export function createHud(root) {
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
-  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null;
+  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null, logTop = Infinity; // where the log (and the roster under it) starts, for the marks
 
   // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
   const log = el('div', 'log', gauges);
@@ -1657,6 +1763,7 @@ export function createHud(root) {
     let limit = status.getBoundingClientRect().bottom;
     if (width < CARD_BESIDE && !card.hidden) limit = Math.max(limit, card.getBoundingClientRect().bottom);
     fitLog(messages, () => log.getBoundingClientRect().top, limit + 6, drawLog);
+    logTop = log.getBoundingClientRect().top; // empty, it is the roster's top: the log stands on it
   }
 
   const w = new THREE.Vector3();
@@ -1678,6 +1785,7 @@ export function createHud(root) {
     /** A new sector: nothing said in the last one carries over. */
     clear(sector) {
       messages.clear(sector);
+      forgetBattle();
     },
     /** Blink the objective markers (or edge arrows) of the ships `ids` (one id, or a list) from sim time `now` for `seconds`. */
     blinkTarget(ids, seconds, now) {
@@ -1726,8 +1834,13 @@ export function createHud(root) {
       setText(sector, runLabel(sim));
       const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
       const raid = sim.phase === 'raid' ? sim.raidStatus() : null; // once a frame: it counts the fighters
-      setText(phase, phaseLabel(sim, battle, raid));
-      const steps = raidSteps(raid);
+      // A fleet battle's NEXT, until it is over; held through your death.
+      const foe = battle && !battle.over ? sim.capitals.find((c) => c.battle && c.side !== sim.ship.side) : null;
+      if (!foe) next = null;
+      else if (p.alive) next = nextPart(foe, p.flight.position, next);
+      const nextUp = next?.alive ? next : null;
+      setText(phase, phaseLabel(sim, battle, raid, nextUp));
+      const steps = raidSteps(raid ?? (nextUp && nextJob(nextUp)));
       setHidden(stepsEl, steps.length === 0);
       stepEls.forEach((ui, i) => {
         setHidden(ui, !steps[i]);
@@ -1771,10 +1884,18 @@ export function createHud(root) {
       status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
       card.classList.toggle('under-bars', bars !== null);
       if (bars) {
-        for (const [box, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
-          setText(box.name, b.name);
-          setText(box.state, b.state);
-          box.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
+        for (const [side, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
+          setText(side.name, b.name);
+          setText(side.state, b.state);
+          side.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
+          if (side.count.step(b.guns, dt)) restart(side.guns, 'changed'); // a part's fall, felt in the guns
+          setText(side.guns, side.count.text);
+          if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
+          side.standing = b.standing;
+        }
+        if (!reservesSaid && !battle.over && reservesDue(bars)) {
+          reservesSaid = true;
+          messages.show(reservesMessage());
         }
       }
 
@@ -1901,7 +2022,7 @@ export function createHud(root) {
         if (seen) setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
       });
 
-      drawRaid(sim, raid, view, camera, width, height);
+      drawRaid(sim, raid, nextUp, view, camera, width, height);
 
       // Each bomber on its run: its mark in view.
       const bombers = p.alive ? bombersOnRun(sim) : [];

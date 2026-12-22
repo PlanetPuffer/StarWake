@@ -2,12 +2,18 @@
 // the battle, the bombers on their runs marked, the phase line, and the end said plainly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMBER_MARKS, battleBars, bombersOnRun, gateText, phaseLabel } from '../src/ui/hud.js';
+import {
+  BOMBER_MARKS, GUNS_COUNT, battleBars, bombersOnRun, closedWord, gateText, gunsCounter, nextGoal, nextJob, nextLabel, phaseLabel,
+  raidSteps, reservesDue,
+} from '../src/ui/hud.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { arena } from './simkit.js';
-import { battleSector, capitalsOf, fly } from './battlekit.js';
+import { DT, arena, controls } from './simkit.js';
+import { breakPart } from './capitalkit.js';
+import { closedBy } from '../src/sim/targeting.js';
+import { nextPart } from '../src/sim/battlenext.js';
+import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 import { cardSaid, newsSaid } from './messagekit.js';
-import { launchWarning, messageFor } from '../src/ui/messages.js';
+import { createBoard, launchWarning, messageFor, reservesMessage } from '../src/ui/messages.js';
 
 test('both hull bars through the battle, yours and the rival\'s, each with its name and state; none without a battle', () => {
   assert.equal(battleBars(arena()), null);
@@ -15,8 +21,8 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   fly(sim, CAPITAL_ARRIVAL + 0.5);
   const { ours, theirs } = capitalsOf(sim);
   assert.deepEqual(battleBars(sim), {
-    ours: { name: 'COMPACT MERIDIAN CARRIER', hull: 1, state: '100%' },
-    theirs: { name: 'HEGEMONY BASTION', hull: 1, state: '100%' },
+    ours: { name: 'COMPACT MERIDIAN CARRIER', hull: 1, state: '100%', guns: 1, standing: ours.parts.length },
+    theirs: { name: 'HEGEMONY BASTION', hull: 1, state: '100%', guns: 1, standing: theirs.parts.length },
   });
   theirs.hullBar.hp = theirs.hullBar.max / 2;
   ours.hullBar.hp = 1;
@@ -33,8 +39,8 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
 
 test('the battle opening says who fights whom, how it is won, and, as it opens in your bay, how to launch at once', () => {
   const opens = (rival, side) => cardSaid({ type: 'battleOpen', rival }, { sector: 9, plan: { environment: 'belt' }, ship: { side } });
-  assert.equal(opens('hegemony', 'compact'), 'FLEET BATTLE / Compact against Hegemony');
-  assert.equal(opens('compact', 'hegemony'), 'FLEET BATTLE / Hegemony against Compact');
+  assert.equal(opens('hegemony', 'compact'), 'THE FLEETS CLOSE / Compact against Hegemony');
+  assert.equal(opens('compact', 'hegemony'), 'THE FLEETS CLOSE / Hegemony against Compact');
   assert.equal(launchWarning({ opening: { phase: 'bay' } }), 'FIRE TO LAUNCH'); // how it is won is the status line's
 });
 
@@ -83,8 +89,145 @@ test('your capital fallen: the phase line points to the warp hole; its marker sa
   assert.equal(gateText(399.6, false), 'GATE 400');
   const half = { type: 'sectorClear', battle: 'lost', crippled: true, role: 'bastion', bonus: 2000, boss: 2250, flawless: false };
   assert.deepEqual([cardSaid(half), newsSaid(half)], ['CAPITAL CRIPPLED / Half clear bonus · +4,250', 'BASTION CRIPPLED']);
-  assert.equal(cardSaid({ type: 'gateOpen', hole: true }), 'WARP HOLE OPEN / or stay and fight');
+  assert.equal(newsSaid({ type: 'gateOpen', hole: true }), 'WARP HOLE OPEN · OR STAY AND FIGHT', 'the lost card is up: news');
   assert.equal(cardSaid({ type: 'gateOpen', hole: false }), 'WARP GATE OPEN');
   // Launched as your capital falls, in the same frame as the loss (the card says that), its news that you are out.
   assert.equal(newsSaid({ type: 'launch', forced: true }), 'YOUR CAPITAL IS DOWN · LAUNCHED');
+});
+
+// Reading the fight (the fleet war design §2).
+
+const snapshot = (sim) => JSON.stringify([
+  sim.time, sim.capitals.map((c) => [c.hullBar.hp, c.guns.scale, c.parts.map((p) => [p.alive, p.dmg.hull, p.dmg.shield])]),
+  sim.enemies.filter((e) => e.alive).map((e) => [e.id, ...e.flight.position.toArray()]),
+]);
+
+/**
+ * A whole battle read as the HUD reads it, every step: its NEXT, goal, bars and every message through a board. Says the
+ * centre's cards and the news lines in order, how long each NEXT stayed, and the sim's state every ten seconds.
+ */
+function readWhole(sim, read = true) {
+  const board = createBoard(), cards = [], lines = [], states = [];
+  let next = null, card = null, t = 0;
+  const seen = new Set(), home = sim.player.flight.position.clone();
+  let parked = false, ours = null, theirs = null;
+  fly(sim, 10 * 60, (ev) => {
+    if (read) board.show(messageFor(ev, sim));
+    return ev.type === 'battleOver';
+  }, () => {
+    if (!ours && sim.capitals.length === 2) ({ ours, theirs } = capitalsOf(sim));
+    // Launched and then held by your capital, so no card of your own flying (TURN BACK) is among the battle's.
+    if (!sim.opening && !sim.player.landing) {
+      if (!parked) home.copy(sim.player.flight.position);
+      parked = true;
+      sim.player.flight.position.copy(home);
+    }
+    if (t++ % 600 === 0) states.push(snapshot(sim));
+    if (read && theirs) {
+      next = sim.battleOver ? null : nextPart(theirs, sim.player.flight.position, next);
+      const status = sim.battleStatus(), bars = battleBars(sim, status);
+      phaseLabel(sim, status, null, next);
+      if (next) nextJob(next);
+      if (!sim.battleOver && reservesDue(bars)) board.show(reservesMessage());
+      board.step(DT);
+      if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
+      for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines.push(l); }
+    }
+    return controls(sim);
+  });
+  if (read) { // the step that ended it
+    board.step(DT);
+    if (board.centre && board.centre !== card) cards.push(board.centre.head);
+  }
+  return { cards, lines, states, ours, theirs };
+}
+
+test('the goal line says the section\'s step and count, as in a raid, or the engines\'', () => {
+  const sim = launched(battleSector());
+  const { theirs } = capitalsOf(sim);
+  const next = nextPart(theirs, sim.player.flight.position);
+  assert.match(phaseLabel(sim, sim.battleStatus(), null, next), /^(FORE WORKS|THE CANYON|AFT WORKS) · (SILENCE THE BATTERIES|CUT THE COOLANT) · 0 OF 2$/);
+  assert.deepEqual(raidSteps(nextJob(next)).map((x) => x.state).slice(0, 1), ['now']);
+  const engine = theirs.parts.find((p) => p.role === 'engine');
+  assert.equal(nextGoal(engine), 'BREAK ITS ENGINES · 0 OF 4');
+  assert.equal(nextJob(engine), null);
+  theirs.crippled = true;
+  assert.equal(phaseLabel(sim, sim.battleStatus(), null, null), 'BASTION CRIPPLED');
+});
+
+test('the NEXT mark says what breaking it gives', () => {
+  const part = (role, z = 0) => ({ role, mount: { normal: { x: 0, y: 0, z } } });
+  assert.deepEqual(nextLabel(part('emitter'), 420.4), { text: 'NEXT 420', sub: 'EMITTER · OPENS THIS SECTION' });
+  assert.equal(nextLabel(part('terracegun'), 1).sub, 'BATTERY · OPENS THIS SECTION');
+  assert.equal(nextLabel(part('coolant'), 1).sub, 'COOLANT LINE · OPENS THIS SECTION');
+  assert.equal(nextLabel(part('firenode'), 1).sub, 'NODE · SILENCES ITS GUNS');
+  assert.equal(nextLabel(part('bay'), 1).sub, 'BAY · FEWER SHIPS');
+  assert.equal(nextLabel(part('engine', -1), 90, true).text, 'NEXT 90 · AT THE BOW');
+  assert.equal(nextLabel(part('engine'), 90).sub, 'ENGINE · WEAKER GUNS');
+});
+
+test('a shut part of a battle says why and what opens it, by the one rule; a raid\'s says why', () => {
+  const sim = launched(battleSector({ side: 'hegemony', rival: 'compact' }));
+  const gun = capitalsOf(sim).theirs.parts.find((p) => p.role === 'pdturret');
+  assert.equal(closedBy(sim, gun), 'shield');
+  assert.equal(closedWord(closedBy(sim, gun), gun), 'SHIELDED · BREAK ITS EMITTERS');
+  assert.equal(closedWord('door', gun), 'DOOR SHUT · BREAK ITS BATTERY');
+  assert.equal(closedWord('shield', { mount: { host: {} } }), 'SHIELDED');
+});
+
+test('each capital\'s guns, as a number that counts to its new value', () => {
+  const guns = gunsCounter();
+  assert.equal(guns.step(1, 0.016), false, 'the first reading is no change');
+  assert.equal(guns.text, 'GUNS ×1.00');
+  assert.equal(guns.step(1, 0.016), false);
+  assert.equal(guns.step(1.23, GUNS_COUNT / 2), true);
+  assert.match(guns.text, /^GUNS ×1\.1[12]$/, 'half way there');
+  assert.equal(guns.step(1.23, GUNS_COUNT), false);
+  assert.equal(guns.text, 'GUNS ×1.23');
+  guns.reset();
+  assert.equal(guns.step(0.5, 0.016), false);
+  assert.equal(guns.text, 'GUNS ×0.50');
+});
+
+test('a part falling is news, joined: a section opened, its guns silenced, dark, a bay with what it took, an engine', () => {
+  const sim = launched(battleSector({ side: 'hegemony', rival: 'compact' }));
+  const { ours, theirs } = capitalsOf(sim);
+  const said = (cap, role, board = createBoard()) => {
+    for (const p of cap.parts.filter((q) => q.role === role && q.mount.section === 2 || q.role === role && q.mount.shields === 2)) {
+      if (p.alive) for (const ev of breakPart(sim, p)) board.show(messageFor(ev, sim));
+    }
+    return board.news.map((l) => l.text);
+  };
+  assert.deepEqual(said(theirs, 'emitter'), ['AFT SECTION OPEN'], 'once, at the second of the pair');
+  assert.deepEqual(said(theirs, 'firenode'), ['AFT GUNS SILENCED']);
+  assert.match(said(theirs, 'bay').join(' / '), /THEIR BAY IS GONE( · \d+ LOST)? \/ AFT SECTION DARK/);
+  const board = createBoard(), engines = theirs.parts.filter((p) => p.role === 'engine');
+  for (const p of engines.slice(0, 1)) for (const ev of breakPart(sim, p)) board.show(messageFor(ev, sim));
+  assert.equal(board.news.at(-1).text, 'THEIR ENGINE IS GONE');
+  const mine = ours.parts.filter((p) => p.role === 'engine');
+  assert.equal(mine.length, 4, 'yours is the Bastion');
+  for (const p of mine.slice(0, 2)) {
+    p.alive = false; // your own fire cannot break it: as the rival's bombers would
+    board.show(messageFor({ type: 'explode', id: p.id, role: p.role }, sim));
+  }
+  assert.equal(board.news.at(-1).text, 'WE LOST 2 ENGINES');
+});
+
+test('the centre says three things in a whole battle, each once, and then only how it ended; the news keeps to about six a minute', (t) => {
+  for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+    const sim = battleSector({ side, rival });
+    const { cards, lines, ours, theirs } = readWhole(sim);
+    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
+    assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
+    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
+    t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
+    assert.ok(lines.length / minutes <= 6, `${(lines.length / minutes).toFixed(1)} a minute`);
+  }
+});
+
+test('reading the fight changes nothing: the same seed, the same battle, step for step', () => {
+  const run = (read) => readWhole(battleSector({ seed: 5 }), read).states;
+  const plain = run(false), looked = run(true);
+  assert.ok(plain.length > 30);
+  assert.deepEqual(looked, plain);
 });

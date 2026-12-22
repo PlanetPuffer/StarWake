@@ -13,7 +13,7 @@ import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
-import { sectionWord } from '../sim/capitalraid.js';
+import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { CALLS, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
@@ -355,15 +355,83 @@ const rogueBounties = (paid) => (paid.every((c) => c === paid[0])
   ? `ROGUE BOUNTY · +${paid[0]} CREDITS${paid.length > 1 ? ` ×${paid.length}` : ''}`
   : `ROGUE BOUNTIES ×${paid.length} · +${paid.reduce((a, b) => a + b, 0)} CREDITS`);
 
+/** The roles that are a section's steps (see capitalraid.js STEPS). */
+const STEP_ROLES = new Set(STEPS.map((step) => step.role));
+
+/** Whether capital `cap` of a fleet battle is your side's. */
+const ours = (cap, sim) => cap.side === sim.ship.side;
+
+/**
+ * Your capital's bays or the rival's gone, joined: how many of their pairs, and how many fighters were lost aboard them
+ * (`values`: 0 for a pair, a count for its fighters).
+ */
+const baysGone = (mine) => (values) => {
+  const pairs = values.filter((v) => v === 0).length, lost = values.reduce((a, b) => a + b, 0);
+  const bays = pairs > 1 ? `${pairs} BAYS ARE` : 'BAY IS';
+  return `${mine ? 'OUR' : 'THEIR'} ${bays} GONE${lost > 0 ? ` · ${lost} LOST` : ''}`;
+};
+const bayNews = (mine, count) => {
+  const join = baysGone(mine);
+  return news(mine ? 'bad' : 'good', join([0, count]), { key: `bay ${mine}`, value: count, join });
+};
+
+/**
+ * What a part falling in a fleet battle is worth saying (the fleet war design §2): an engine or a bay gone, a section
+ * opened, its guns silenced, or the whole of it dark; your capital's in red, the rival's in green. Null for a gun, a
+ * part that finishes no step, or a part of no fleet battle's capital.
+ */
+function fightNews(ev, sim) {
+  for (const cap of sim.capitals ?? []) {
+    if (!cap.battle) continue;
+    const part = cap.parts.find((p) => p.id === ev.id);
+    if (!part) continue;
+    const mine = ours(cap, sim), tone = mine ? 'bad' : 'good';
+    if (part.role === ENGINE) {
+      const join = (n) => (n.length > 1 ? `${mine ? 'WE' : 'THEY'} LOST ${n.length} ENGINES` : mine ? 'WE LOST AN ENGINE' : 'THEIR ENGINE IS GONE');
+      return [news(tone, join([1]), { key: `engine ${mine}`, value: 1, join })];
+    }
+    if (!STEP_ROLES.has(part.role)) return null;
+    const lines = [];
+    if (part.role === BAY && !part.burnt) lines.push(bayNews(mine, 0)); // a twin burnt with its pair is that pair
+    const s = sectionOf(part), word = sectionWord(cap.plan.sections[s].name);
+    const said = (what, theirs, own) => lines.push(news(tone, mine ? own : theirs, { key: `${what} ${mine} ${s}` }));
+    if (cap.fallen.has(s)) said('dark', `${word} SECTION DARK`, `OUR ${word} SECTION IS DARK`);
+    else if (part.role !== BAY) {
+      const { down, total } = stepsOf(cap, s).find((step) => step.role === part.role);
+      if (down === total && part.role === NODE) said('silent', `${word} GUNS SILENCED`, `OUR ${word} GUNS SILENCED`);
+      else if (down === total) said('open', `${word} SECTION OPEN`, `OUR ${word} SECTION IS OPEN`);
+    }
+    return lines;
+  }
+  return null;
+}
+
+/** A capital's core exposed: the centre's once a battle, the other's after it as news. */
+function coreCard(ev, sim) {
+  const mine = ours(sim.capitals.find((c) => c.id === ev.id), sim);
+  return {
+    centre: turning('CORE EXPOSED', {
+      once: 'core', style: 'danger', under: mine ? 'Ours · your capital is going down' : 'Theirs · fire into it to finish',
+      lost: news(mine ? 'bad' : 'good', mine ? 'OUR CORE IS EXPOSED' : 'THEIR CORE IS EXPOSED', { ends: true }),
+    }),
+  };
+}
+
+/** The battle's turning point, a hull bar past half (see the fleet war design §3): the HUD says it, once a battle. */
+export const reservesMessage = () => ({ centre: turning('RESERVES OUT', { once: 'reserves', under: 'A capital is down to half its hull' }) });
+
 /**
  * Where event `ev` says its words in `sim`: `{ centre?, news?, kit?, reticle?, boss?, voice? }`, or null when it has none
  * (the screen says it some other way).
  */
 export function messageFor(ev, sim) {
   switch (ev.type) {
-    case 'explode':
+    case 'explode': {
+      const lines = fightNews(ev, sim);
+      if (lines) return lines.length > 0 ? { news: lines } : null;
       if (ev.role === 'relay') return { news: news('good', 'RELAY DOWN · REINFORCEMENTS CUT') };
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
+    }
     case 'shieldDown': return { reticle: { key: 'shields', text: 'SHIELDS DOWN', seconds: 1.5, flash: true } };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { weight: DEATH, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
     case 'boundary': return ev.inside ? null : { centre: danger('TURN BACK', { under: 'Leaving the sector' }) };
@@ -388,8 +456,13 @@ export function messageFor(ev, sim) {
     case 'sectionDark':
       return { centre: turning(`${sectionWord(ev.name)} DARK`, { under: `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three` }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;
-    case 'fightersLost': return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
-    case 'battleOpen': return { centre: chapter('FLEET BATTLE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
+    case 'fightersLost': {
+      const cap = sim.capitals?.find((c) => c.id === ev.capital);
+      if (cap?.battle) return { news: bayNews(ours(cap, sim), ev.count) };
+      return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
+    }
+    case 'coreExposed': return coreCard(ev, sim);
+    case 'battleOpen': return { centre: chapter('THE FLEETS CLOSE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'bossWarning': return { centre: turning(BOSS_NAMES[ev.role], { style: 'danger', under: 'Inbound' }) };
@@ -423,8 +496,8 @@ export function messageFor(ev, sim) {
     case 'objectiveDone':
       return { centre: totalled(chapter('TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
     case 'descent': return { centre: chapter('DESCEND', { under: 'Destroy the ground targets' }) };
-    case 'gateOpen': // a hole's fight already over (the rival crippled) says nothing more
-      return { centre: ev.hole ? chapter('WARP HOLE OPEN', { under: 'or stay and fight', still: () => sim.phase === 'battle' }) : chapter('WARP GATE OPEN') };
+    case 'gateOpen': // a warp hole opens on a lost battle, whose card is up
+      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT') } : { centre: chapter('WARP GATE OPEN') };
     case 'pickup': return { kit: pickupNote(ev) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed) };
     case 'distress': return { centre: chapter('DISTRESS CALL', { under: 'Protect the freighter' }), news: news('bad', distressText(ev)) };
@@ -481,6 +554,7 @@ const SPEAK_GAP = 2;
  */
 export function createBoard() {
   let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn;
+  const told = new Set(); // the cards said once a sector (their `once`)
   const board = { centre: null, news: [], kit: [], voices: [], reticle: [], boss: null, spoken: { text: '', seq: 0 }, version: 0 };
   const changed = () => { board.version++; };
 
@@ -558,6 +632,10 @@ export function createBoard() {
   }
 
   function offer(card) {
+    if (card.once) {
+      if (told.has(card.once)) return drop(card);
+      told.add(card.once);
+    }
     const cur = board.centre;
     if (card.style === 'hail') {
       const same = [cur, waiting].find((c) => c?.style === 'hail' && c.who === card.who);
@@ -694,6 +772,7 @@ export function createBoard() {
     clear(sector) {
       if (sector === undefined || sector !== hailedIn) hailed = null; // a planet sector's next leg is the same sector
       hailedIn = sector;
+      told.clear();
       board.centre = board.boss = null;
       board.news = [];
       board.kit = [];
