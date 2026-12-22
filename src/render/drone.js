@@ -57,7 +57,7 @@ export function createDroneView(scene) {
   craft.visible = false;
   scene.add(craft);
   let flying = false; // whether it flew last frame: a launch faces at once, then it turns
-  let flame = 0, was = 0; // its flame's length, eased, and its speed as the last step began
+  let flame = 0, glow = 0, was = 0; // its flame's length and its speed's own, both eased, and its speed as the last step began
 
   return {
     /** Before each sim step, for the change in its speed over it. */
@@ -81,8 +81,9 @@ export function createDroneView(scene) {
       const speed = drone.vel.length(), steady = flameLength(speed, 0, FLIGHT_DEFAULTS);
       const target = flameLength(speed, stepDt > 0 && flying ? (speed - was) / stepDt : 0, FLIGHT_DEFAULTS);
       flame = flying ? easeFlame(flame, target, dt) : target;
+      glow = flying ? easeFlame(glow, steady, dt) : steady;
       flying = true;
-      craft.userData.setEngines(flame, steady);
+      craft.userData.setEngines(flame, glow);
       halo.material.opacity = 0.75 + 0.25 * Math.sin(time * 9);
     },
     dispose() {

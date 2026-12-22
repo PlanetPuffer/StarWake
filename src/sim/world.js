@@ -3175,7 +3175,7 @@ export function createSim({
     Object.assign(w, {
       spec, // what it came from, so your capital can launch it again repaired (see stowAlly)
       carrier: spec.carrier ?? null, dock: null, // the capital that launched it (see wing.js spares), and its way back to a bay (see dockAlly)
-      wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true, params,
+      wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true,
       attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
       mind: createMind(),
       // A called side fighter's (see abilities.js CALLS): its job (see wing.js), the ability that called it, how its
@@ -3224,7 +3224,7 @@ export function createSim({
     const params = scaledParams(tuning, wingShip(shipId));
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
-      shipId, look, params, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
+      shipId, look, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
       pilot: { ...pilot, broke: false, breakT: 0 }, flying: createFlying(pilot, rivalFlying, 1),
     });
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };

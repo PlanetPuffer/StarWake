@@ -12,7 +12,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, flightOf, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -349,12 +349,12 @@ export function createActors(sim, root) {
    */
   function burn(entry, stepDt, dt) {
     const { ship, mesh } = entry;
-    // Its flight numbers as built (a cloak changes the player's as it goes), but a leviathan's turn in its coil.
-    const params = ship.role === 'leviathan' ? flightOf(ship) : ship.params;
-    const speed = ship.flight.velocity.length(), steady = flameLength(speed, 0, params);
-    const target = stepDt > 0 ? flameLength(speed, (speed - entry.prevSpeed) / stepDt, params) : steady;
+    const speed = ship.flight.velocity.length(), steady = flameLength(speed, 0, ship.params);
+    const target = stepDt > 0 ? flameLength(speed, (speed - entry.prevSpeed) / stepDt, ship.params) : steady;
+    // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
-    mesh.userData.setEngines(entry.flame, steady);
+    entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
+    mesh.userData.setEngines(entry.flame, entry.steady);
   }
 
   /** What an engined ship's jets need between frames: its velocity as the last step began, and each jet's level. */
