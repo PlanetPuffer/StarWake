@@ -275,8 +275,8 @@ focus (the owner may reorder them):
     speeds reinforcements and tightens ground fire) is half a generator's size with no beacon or mark. Give it the
     same growth, hit area, beacon and a HUD mark. The owner (2026-12-08): scale the other ground guards with it (flak, battery,
     mortar, beam tower, point defence), a little under the required targets so those stay the largest.
-  - *Capital ships' parts visible* (**built in PR #PRNUM**, open for review, with the Bastion's dark hull made readable;
-    see the capital ships design, "Built: parts you can see and hit"): turrets, bays, emitters and engines wear the hull's own colour with no rim light.
+  - *Capital ships' parts visible* (**built in PR #258**, open for review, with the Bastion's dark hull made readable;
+    see the capital ships design, "Parts you can see and hit"): turrets, bays, emitters and engines wear the hull's own colour with no rim light.
     Give them a palette of their own, the bosses' rim light and a glowing tip. The owner (2026-12-08) also wants
     capital and boss parts scaled up where it helps: a full build, since bigger parts are easier to hit and that
     moves kill times; it measures the boss and capital bands before and after and stops if one cannot hold.
