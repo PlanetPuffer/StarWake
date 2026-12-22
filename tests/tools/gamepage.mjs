@@ -43,6 +43,10 @@ const BY_CAPITAL = (pick, far) => FACE(
   `(() => { const c = sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]; return c.flight.position.clone().add(c.flight.position.clone().set(${far}, ${far * 0.3}, ${far * 0.35}).applyQuaternion(c.flight.quaternion)); })()`,
   `(sw.sim.capitals.find(${pick}) ?? sw.sim.capitals[0]).flight.position`);
 
+/** Page code: a raid on `capital`, whoever the page's pilot flies for, held by `holder`. */
+const RAIDED = (capital, holder) => `if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: '${capital}', mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['${holder}'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+  sw.sim.invincible = true; sw.advance(6);`;
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -85,11 +89,23 @@ export const SCENES = {
       sw.sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
       sw.advance(4);
     }`,
-  ringrun: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
+  raidlook: `${RAIDED('meridian', 'compact')} // a raided Meridian from 500 off: a section fallen, one opened, one shielded
+    { const s = sw.sim, cap = s.capitals[0];
+      const due = () => cap.parts.filter((p) => p.alive && ((p.mount.section ?? p.mount.shields) === 0 ? ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role) : p.mount.shields === 1 && p.role === 'emitter'));
+      for (let k = 0; k < 40 && due().length; k++) {
+        for (const p of due()) {
+          const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+          s.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+        }
+        sw.advance(0.2);
+      }
+      if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall');
+      sw.advance(4); }
+    ${BY_CAPITAL('(c) => !c.battle', 500)}`,
+  ringrun: `${RAIDED('meridian', 'compact')} sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(-19, 111, -440)', 'at(20, 130, -270)')} }`,
-  forge: `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, capital: 'bastion', mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
-    sw.sim.invincible = true; sw.advance(6); sw.sim.skipWave(); sw.advance(3); // the other finisher: in the canyon, its columns up
+  forge: `${RAIDED('bastion', 'hegemony')} sw.sim.skipWave(); sw.advance(3); // the other finisher: in the canyon, its columns up
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(120, 70, -24)', 'at(0, 45, 0)')} }`,
   rocky: SURFACE('rocky', 220),
