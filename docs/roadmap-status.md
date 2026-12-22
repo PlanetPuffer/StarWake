@@ -210,6 +210,21 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
+0. **Tools that save the coordinating session's tokens and the Mac's time** (the owner asked for it on 2026-12-21; one
+   small Sonnet build, first after the 5-hour limit resets):
+   - *A queue for full test runs* (`npm run test:queue`): one full suite at a time across all worktrees, in order, with its
+     log and a five-line result. Tonight several ran at once (load over 100), perf tests failed falsely, and two builds
+     idled for an hour waiting for a gap.
+   - *A merge script* (`scripts/merge-pr.sh <n>`): refuses unless the PR is open, mergeable and its worktree clean; then
+     squash, pull, rebuild, remove the worktree and branch. Done by hand a dozen times tonight.
+   - *A check script* (`scripts/check-pr.mjs <n>`): in under 40 lines: files by area, authors, any attribution line, any
+     difficulty band or perf limit touched, tests changed, the related test files run, what the PR says it did not check.
+   - *One contact sheet for screenshots* (`npm run shot -- <scenario> --sheet`): before and after side by side in one small
+     picture, not six large ones.
+   - *Fewer docs conflicts*: git's union merge for files that are only appended to (`docs/verify-checklist.md`,
+     `docs/backlog.md`), if it proves safe.
+   - *Shorter reports*: `docs/build-brief.md` asks for at most 25 lines in a fixed order (PR, result, numbers against
+     target, not checked, owner's questions); the rest belongs in the PR.
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
 2. Messages in flight (run-over spec, build 2), then the radio's PR 1 (it speaks through it).
@@ -217,7 +232,8 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
 5. The wing (squadron duel PR 1), then rival flights PR 2 as amended, then the duel.
 6. Engine flames (brake spec, build 2); living capitals PR 1 and on.
-7. Fleet war builds 1 to 4 (your guns at half); **then the owner plays** before 5 and 6.
+7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+   let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look; new primaries; Bloom work;
