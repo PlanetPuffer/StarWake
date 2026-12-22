@@ -2,7 +2,7 @@
 
 Designed 2026-12-21 from the owner's request of that day. Builds on `2026-11-26-capital-ships-design.md` (the ships and
 their parts), `2026-11-26-fleet-battles-design.md` (broadsides, the break-up) and `2026-11-26-landing-design.md` (the
-bay). **Draft, awaiting the owner.** Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec;
+bay). **Approved by the owner on 2026-12-21** with the recommended answers. Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec;
 *(Ruling)* a detail this spec settles. Pictures, from a throwaway prototype in the real game:
 `docs/mockups/living-capitals/`.
 
@@ -194,7 +194,7 @@ fragment and a **minor** version bump.
    Bastion's doors (`world.js`, `yourcapital.js`; §5.4), with the Hegemony capital bands.
 5. *Only if the owner wants it*: **missiles shot down** (§5.3), alone.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each)*
 1. **Should your own capital's turrets really shoot down missiles?** *Recommended: not now*: missiles seldom come near
    it, and it means re-measuring what the ship is worth to you. Its guns will turn and fire at fighters either way.
    **And a rival's, at yours?** *Recommended: never*; it would blunt seekers, swarms and the penetration missile against
