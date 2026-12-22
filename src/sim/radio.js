@@ -65,7 +65,7 @@ export const CALLS = Object.freeze({
   saved: call(2, 0.8),
   rivalIn: call(2, 1, SMALL),
   rival: call(2, 1),
-  guard: call(1, 0.5, SMALL),
+  guard: call(1, 0.3, SMALL),
   grudge: call(1, 0.6, SMALL),
   hurt: call(1, 0.7, SMALL),
   break: call(2, 0.9),

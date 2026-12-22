@@ -615,7 +615,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 273 
 
 # Plain lines (PR 8): every one here is new
 
-By call, then by who may say it, as above; a fact in brackets must be true. 382 squad lines and 51 rivals'.
+By call, then by who may say it, as above; a fact in brackets must be true. 362 squad lines and 51 rivals'.
 Plain talk: what a pilot sees, does and needs, with no joke in it. In `lines.js` and `rivals.js` each earlier line with a
 joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice as likely as a wry one like it.
 
@@ -640,7 +640,7 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 - **new** jinker: Keep moving. Don't give them a line.
 
 ## kill
-- **new** any: Target's down. · Done with that one. Who needs me? · It's down. I'm looking for another. [more still here] · That one won't be coming back. · Down it goes. · There. It's down. · Just one more that I can see. [one enemy left here] · I only see a couple now. [two or three left] · Still plenty more out there. [eight or more left] · One down. A lot to go. [eight or more left] · That was the last one I can see. [none left here] · Got it. That was right by you. [it was close to you] · It was in close. Not now. [it was close to you] · Got one a long way out from you. [it was a long way off] · That one was well away from you. [it was a long way off] · Got the one up high. [above you] · Got one below you. [below you] · That's the one on the left gone. [on your left] · The one on the right is down. [on your right] · Took the one in front of you. [ahead of you] · One of the small ones. Down. [a dart or strafer] · The gunboat's down. [a gunboat] · Big one's gone. That took work. [a gunboat] · Sniper's down. Fly easier. [a sniper] · That minelayer's done. Watch what it left. [a minelayer] · Stopped the rammer. [a rammer] · Got one of their good ones. [an elite] · It's stopped moving. [a creature] · That creature's dead. [a creature] · Got it. I'm not in great shape. [the speaker under half hull] · Got it. I'm holding up fine. [the speaker unhurt] · Got it. I'm still beside you. [right beside you] · Got one. Watch that hull. [your hull under half] · Another one. I'm getting tired. [sector eight or later] · That's dealt with. · Took care of it. · I made sure of that one. · Off the scope. Moving on. · It's finished. Still with you. · That's the one I was after. · Gone. Keeping my eyes open. · I put that one down. · Got one dead ahead. [ahead of you] · Cleared one from close by. [it was close to you] · Got one. There are lots more. [eight or more left] · Plenty left. Keep picking them off. [eight or more left] · Caught a quick one. [a dart or strafer] · Little one's down. [a dart or strafer] · That was a tough one. Done. [an elite] · Still getting them. Just about. [sector eight or later] · Got one. I haven't left your side. [right beside you] · That thing's gone still. [a creature]
+- **new** any: Target's down. · Done with that one. Who needs me? · It's down. I'm looking for another. [more still here] · That one won't be coming back. · Down it goes. · There. It's down. · Just one more that I can see. [one enemy left here] · I only see a couple now. [two or three left] · Still plenty more out there. [eight or more left] · One down. A lot to go. [eight or more left] · That was the last one I can see. [none left here] · Got it. That was right by you. [it was close to you] · It was in close. Not now. [it was close to you] · Got one a long way out from you. [it was a long way off] · That one was well away from you. [it was a long way off] · Got the one up high. [above you] · Got one below you. [below you] · That's the one on the left gone. [on your left] · The one on the right is down. [on your right] · Took the one in front of you. [ahead of you] · One of the small ones. Down. [a dart or strafer] · The gunboat's down. [a gunboat] · Big one's gone. That took work. [a gunboat] · Sniper's down. Fly easier. [a sniper] · That minelayer's done. Watch what it left. [a minelayer] · Stopped the rammer. [a rammer] · Got one of their good ones. [an elite] · It's stopped moving. [a creature] · That creature's dead. [a creature] · Got it. I'm not in great shape. [the speaker under half hull] · Got it. I'm holding up fine. [the speaker unhurt] · Got it. I'm still beside you. [right beside you] · Got one. Watch that hull. [your hull under half] · Another one. I'm getting tired. [sector eight or later] · That's dealt with. · Off the scope. Moving on. · It's finished. Still with you. · Gone. Keeping my eyes open. · I put that one down. · Plenty left. Keep picking them off. [eight or more left] · Caught a quick one. [a dart or strafer] · That was a tough one. Done. [an elite] · Long day. Still hitting them. [sector eight or later]
 - **new** guardian: It won't get near you now. · Cleared it out of your path.
 - **new** hunter: Tracked it all the way down. · Saw it early. Took it.
 - **new** grudge: I wanted that one. · That settles it.
@@ -651,7 +651,7 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 - **new** shaky: It's down. Is it down? It's down. · I got one. My hands won't stop shaking. · Okay. That's one. Okay.
 
 ## streak
-- **new** any: That's three of mine. · Three down. Still looking. · Three, one after another. · Three of them. Back to it. · Three now. I'm still all right. · Third one's down. · Three so far. Anyone need help? · That's my third. Staying close. · Three. I'm getting my eye in. · That's three. I can do more. · Three of them gone. Where next? · Three from me. How are you holding up?
+- **new** any: That's three of mine. · Three down. Still looking. · Three, one after another. · Three of them. Back to it. · Three now. Keeping count. · Three just now. Anyone need help? · Three. I'm getting my eye in. · That's three. I can do more. · Three from me. How are you holding up?
 - **new** guardian: Three fewer to worry you.
 - **new** bold: Three. Don't stop now.
 - **new** shaky: Three. I didn't expect that.
@@ -676,7 +676,7 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 - **new** stubborn: Took me a while. You're free.
 
 ## saved
-- **new** any: Thank you. · Thanks. I couldn't get clear. · I owe you, lead. · Good shooting. Thank you. · I was in trouble there. · It had me. Thanks. · That was close. Thank you. · Clear now. Coming back to you. · I can breathe again. · Thank you. I didn't see a way out. · Appreciate that, lead. · Okay. I'm free. Thanks. · You were there for me. · It's off me. Good. · Thanks. One more hit and I was done. [the speaker under half hull] · Thank you. My hull's in a bad way. [the speaker under half hull] · Thanks. My hull's still good. [the speaker unhurt] · Couldn't shake it. Thank you. [it was behind them] · That was close to you too. Thanks. [it was close to you] · Glad you're out here with me. [no other wingman left]
+- **new** any: Thank you. · Thanks. I couldn't get clear. · I owe you, lead. · Good shooting. Thank you. · I was in trouble there. · It had me. Thanks. · That was close. Thank you. · Clear now. Coming back to you. · I can breathe again. · Thank you. I didn't see a way out. · Appreciate that, lead. · Okay. I'm free. Thanks. · You were there for me. · It's off me. Good. · Thanks. One more hit and I was done. [the speaker under half hull] · Thank you. My hull's in a bad way. [the speaker under half hull] · Thanks. My hull's still good. [the speaker unhurt] · Couldn't shake it. Thank you. [it was behind them] · That one was near you too. Thanks. [it was close to you] · Glad you're out here with me. [no other wingman left]
 - **new** guardian: I should be doing that for you.
 - **new** stubborn: All right. I needed that.
 - **new** bold: You got there first. Thank you.
@@ -684,7 +684,7 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 - **new** hunter: I didn't see it. Thank you.
 - **new** wingmate: Knew you were there.
 - **new** jinker: Couldn't dodge it. Thanks.
-- **new** grudge: I won't forget that. Thank you.
+- **new** grudge: That meant a lot. Thank you.
 
 ## rivalIn
 - **new** any: {foe} is here. Watch yourself. [one of the wing remembers them] · That's {foe}. We've met. [one of the wing remembers them] · I see {foe}. Stay sharp. [one of the wing remembers them] · {foe} again. Careful with this one. [one of the wing remembers them] · Contact. It's {foe}. [one of the wing remembers them] · {foe}'s back. Keep them in sight. [one of the wing remembers them] · I know {foe}. Don't get close. [one of the wing remembers them] · Heads up, that's {foe}. [one of the wing remembers them]
@@ -697,12 +697,12 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 - **new** shaky: {foe}'s down. I can stop looking now.
 
 ## guard
-- **new** any: I see it. I'm coming. · Hold your line. I've got it. · Turning onto it now. · Stay steady. Help's coming. · Don't turn yet. I have it. · Coming across to you. · Hang on, lead. I'm on the way. [your hull under half] · Get clear. I'll take it. [your hull under a quarter] · I've seen who's on you. On my way. · Somebody's shooting at you. I'm going. · I'll pull that one off you. · Keep dodging while I line up. · Changing targets. You need me. · Dropping what I had. You first. · I won't let that one stay on you. · Breaking off mine to help you. · Try to hold on. Turning now. · Don't stop moving. I'm on it. · I can see the fire on you. Coming. · Give me a moment to get an angle.
+- **new** any: I see it. I'm coming. · Hold your line. I've got it. · Turning onto it now. · Stay steady. Help's coming. · Don't turn yet. I have it. · Coming across to you. · Hang on, lead. I'm on the way. [your hull under half] · Get clear. I'll take it. [your hull under a quarter] · I've seen who's on you. On my way. · Somebody's shooting at you. I'm going. · I'll pull that one off you. · Try to hold on. Turning now. · Don't stop moving. I'm on it. · Give me a moment to get an angle.
 - **new** bold: Hey. Pick on me.
 - **new** shaky: I'm coming. I'm coming.
 
 ## grudge
-- **new** any: I know which one hit me. · I'm going after that one. · That one's mine now. · I've marked the one that did that. · I'm not letting that go. · That one hit me. Turning on it. · I've found who shot me. · Going back at the one that hit me. · I'll deal with that one myself.
+- **new** any: I know which one hit me. · I'm going after that one. · That one's mine now. · I've marked the one that did that. · I'm not letting that go. · That one hit me. Turning on it. · I'll deal with that one myself.
 
 ## hurt
 - **new** any: I'm hit. Still flying. · Taking fire. [a shot did it] · They've got my range. [a shot did it] · Lost some armour there. · Hull damage. I'm all right for now. · I've got warnings lighting up. · Shields aren't holding. · I need to shake this off. · Damage on my side. · I'm all right. Keep going. · Holding together. · That was a hard one. · I'll have to be more careful. · Somebody's found me. [a shot did it] · They're hitting the hull. [a shot did it] · We're both getting chewed up. [your hull under half] · I'm hit. Don't leave me out here. [no other wingman left] · Too long out here. I'm getting slow. [sector eight or later]
@@ -756,7 +756,7 @@ joke, a boast or a turn of phrase is now marked `wry`, and a plain line is twice
 - **new** any: That sounded like {who}. · I heard that. Don't listen to it.
 
 ## hail (rivals)
-- **new** compact: This is {me}. I have you on my scope. [nothing between you] · {me} here. Turn back while you can. [nothing between you] · {me} here. It will be me against you. [nothing between you] · You shot me down. I have not forgotten. [you shot them down before] · I beat you once. I will be careful anyway. [they shot you down before] · I remember flying beside you. I am sorry for this. [you changed sides]
+- **new** compact: This is {me}. I have you on my scope. [nothing between you] · {me} here. Turn back while you can. [nothing between you] · I am {me}. Let us settle this. [nothing between you] · You shot me down. I have not forgotten. [you shot them down before] · I beat you once. I will be careful anyway. [they shot you down before] · I remember flying beside you. I am sorry for this. [you changed sides]
 - **new** hegemony: {me}. I see you. [nothing between you] · This is {me}. You should not be here. [nothing between you] · {me} here. Last chance to turn round. [nothing between you] · You put me in a pod. I came back. [you shot them down before] · I have beaten you before. Get ready. [they shot you down before] · You were one of ours. I have not forgotten. [you changed sides]
 
 ## silence (rivals)

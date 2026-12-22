@@ -54,7 +54,7 @@ export const RIVAL_LINES = Object.freeze({
       counting('wing', 'turned turnedMany', "{n} runs I held your wing. I know what you do when you're frightened."),
       needs('own', 'This is {me}. I have you on my scope.'),
       needs('own', '{me} here. Turn back while you can.'),
-      needs('own', '{me} here. It will be me against you.'),
+      needs('own', 'I am {me}. Let us settle this.'),
       needs('score youShot', 'You shot me down. I have not forgotten.'),
       needs('score theyShot', 'I beat you once. I will be careful anyway.'),
       needs('turned', 'I remember flying beside you. I am sorry for this.'),
