@@ -57,6 +57,10 @@ test('every call has something to say from every kind of pilot, whatever the fac
   assert.ok(Object.keys(LINES).every((w) => Object.hasOwn(CALLS, w)));
 });
 
+test('no line waits on a moment its speaker never has: a stubborn pilot never breaks off, so never comes back', () => {
+  for (const what of ['break', 'back']) assert.deepEqual(BANK[what].filter((l) => l.voice === 'stubborn').map((l) => l.text), [], what);
+});
+
 test("a background is one of the pilot's side's, from their seed alone, and each is drawn", () => {
   for (const [side, all] of Object.entries(BACKGROUNDS)) {
     const drawn = Array.from({ length: 200 }, (_, s) => backgroundOf(s, side));

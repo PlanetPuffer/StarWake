@@ -859,3 +859,9 @@ In a capital raid (Tab+Z; flying for either side, both ships):
 - [ ] The fire control's node: recognisable as the thing to hit (it borrows a generator's look until the look PR)?
 - [ ] A squadron sector with your own capital: does it still cover you about as much?
 
+## More lines (squad-lines)
+
+- [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "More lines (PR 7)") and strike any
+  that do not sound like the pilot who says them.
+- [ ] Two or three runs with two or more mates picked: whether the squad now talks too much (more moments find a line, a
+  third kill in a moment above all).
