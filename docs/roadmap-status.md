@@ -304,6 +304,11 @@ focus (the owner may reorder them):
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
   owner on 2026-12-21**, bombers cheaper and named pilots dearer. Three full PRs on Opus, one at a time; none beside another build in `world.js`.
+- **Capital ships that feel alive** (`2026-12-21-living-capitals-design.md`, mockups in `docs/mockups/living-capitals/`;
+  the owner, 2026-12-21: the capital ships look dead, their defences do not move). Living windows and lit bays, guns
+  that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
+  by the owner on 2026-12-21** with its recommendations. Four PRs, after the capital parts and graphics builds; it costs about 0.2 to
+  0.4 ms a frame on High, measured on a busy machine.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
