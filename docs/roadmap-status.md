@@ -290,6 +290,10 @@ focus (the owner may reorder them):
   Shift to slow down, the debug keys moved off Shift, flames tied to speed and ship size). **Spec approved** by
   the owner on 2026-12-21 with its recommendations. Next: PR 1, the brake and the debug keys (it edits every debug key's
   line, so not beside a build open on the verify checklist); then PR 2, the flames, after the capital parts build.
+- **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
+  2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
+  **Spec drafted, awaiting the owner,** with mock-ups in `docs/mockups/run-over/`. Then two small builds: the screen; the
+  messages (before the chat's builds, which speak through it).
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
