@@ -46,9 +46,11 @@ function barParts(bar) {
 }
 
 /** The landmark (`sim.landmark`) as one geometry with position, normal and colour, in the world. */
-export function landmarkGeometry(landmark) {
+export function landmarkGeometry(landmark, look = null) {
   if (landmark.wreck && !PAINT[landmark.kind]) return hulkGeometry(landmark.wreck); // a bare wreck
-  const colors = PAINT[landmark.kind].map((hex) => new THREE.Color(hex));
+  // A city's arcology wears its palette: its downtown glass and first accent.
+  const paints = landmark.kind === 'arcology' && look ? [look.clad.downtown[0], look.accents[0]] : PAINT[landmark.kind];
+  const colors = paints.map((hex) => new THREE.Color(hex));
   const parts = [
     ...(landmark.wreck ? [hulkGeometry(landmark.wreck)] : []), // a wreck under growth (an alien world's)
     ...landmark.bars.flatMap((bar) => barParts(bar).map((geo) => paint(geo, colors[bar.trim]))),
@@ -64,13 +66,18 @@ export function landmarkGeometry(landmark) {
   return merged;
 }
 
-/** The landmark of `sim` (on a surface) under `root`: `dispose()` takes it away and frees it. */
-export function createLandmark(sim, root) {
+/** The landmark of `sim` (on a surface) under `root`, a city's in `look`: `paint(look)` repaints it, `dispose()` takes it away and frees it. */
+export function createLandmark(sim, root, look = null) {
   const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark), material);
+  const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark, look), material);
   mesh.geometry.computeBoundingSphere();
   root.add(mesh);
   return {
+    paint(next) {
+      mesh.geometry.dispose();
+      mesh.geometry = landmarkGeometry(sim.landmark, next);
+      mesh.geometry.computeBoundingSphere();
+    },
     dispose() {
       root.remove(mesh);
       mesh.geometry.dispose();

@@ -90,6 +90,9 @@ test('no big prop floats: the base of every foot (both legs of an arch) is under
     for (const seed of [7, 8, 9]) {
       const t = terrain(biome, seed);
       for (const p of all(createProps(t, seed, [])).filter((q) => q.big)) {
+        // A skybridge, a pipe run or a deck is held up by what it spans, a parked ship lies on its pad and a station's
+        // roof sits on its station (city.test.js).
+        if (p.shape === 'bridge' || p.shape === 'hull' || p.kind === 'station roof') continue;
         // Each base sphere: a column's, an arch's legs, a slab's row; a dome's base is the circle its sphere cuts at its foot.
         const feet = p.shape === 'dome' ? [{ pos: [p.x, p.y, p.z], radius: Math.sqrt(p.size ** 2 - (p.size - p.height) ** 2) }] : p.spheres.filter((s) => s.pos[1] === p.y);
         if (p.shape === 'arch') assert.equal(feet.length, 2);

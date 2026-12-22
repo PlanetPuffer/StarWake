@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
-import { WINDOWS, withWindows } from '../src/render/buildings.js';
+import { setLook, withWindows } from '../src/render/buildings.js';
+import { LOOKS } from '../src/render/palettes.js';
 import { radialFog } from '../src/render/fog.js';
 import { ATMOSPHERE, PLANET_TYPES } from '../src/render/bodies.js';
 
@@ -15,8 +16,12 @@ test('the window patch lands on the real lambert shader, after the radial fog, k
   assert.ok(shader.vertexShader.includes('vFogPosition = mvPosition.xyz;'), 'the radial fog was lost');
   assert.ok(shader.vertexShader.includes('vBuildingPos'), 'no position for the windows');
   assert.ok(shader.fragmentShader.includes('windows(diffuseColor.rgb'), 'the facades have no windows');
-  assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance += windowGlow;'), 'the lit windows do not glow');
-  assert.deepEqual(shader.uniforms.uWindow.value.toArray(), [WINDOWS.bay, WINDOWS.floor, WINDOWS.lit]);
+  assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance += windowGlow + vGlow;'), 'the lit windows do not glow');
+  assert.ok(shader.vertexShader.includes('attribute vec4 facade;'), 'no facade from the vertices');
+  const lit = ({ lit: l }) => [l.downtown, l.residential, l.industrial, l.spaceport];
+  assert.deepEqual(shader.uniforms.uLit.value.toArray(), lit(LOOKS[3]));
+  setLook(material.userData.windows, LOOKS[1]); // a palette changed after the shader is compiled reaches it
+  assert.deepEqual(shader.uniforms.uLit.value.toArray(), lit(LOOKS[1]));
   assert.notEqual(material.customProgramCacheKey(), radialFog(new THREE.MeshLambertMaterial()).customProgramCacheKey());
 });
 

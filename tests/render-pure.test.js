@@ -355,7 +355,8 @@ async function biomeProps() {
 test("a chunk's props are drawn within PROP_REACH of its centre: what the surface builds a chunk for", async () => {
   const THREE = await import('three');
   const { propsGeometry } = await import('../src/render/props.js');
-  const { BUILDING_SHAPES, buildingsGeometry } = await import('../src/render/buildings.js');
+  const { buildingsGeometry } = await import('../src/render/buildings.js');
+  const { BUILDING_SHAPES } = await import('../src/gen/formations.js');
   const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { PROP_CHUNK, PROP_REACH, createProps, fieldChunks } = await import('../src/gen/props.js');
   for (const biome of BIOMES) for (const seed of [7, 8]) {
@@ -679,17 +680,27 @@ test("desert's stacks, slabs and arches are layered in colour: their bands diffe
 
 test("a city's buildings are drawn inside their spheres: a tower or a dome within 1, a slab block within half its depth's radius; each as tall as it stands", async () => {
   const THREE = await import('three');
-  const { buildingsGeometry, BUILDING_SHAPES } = await import('../src/render/buildings.js');
+  const { buildingsGeometry } = await import('../src/render/buildings.js');
+  const { BUILDING_SHAPES } = await import('../src/gen/formations.js');
   const { createCity } = await import('../src/gen/city.js');
   const { createTerrain, planSurface } = await import('../src/gen/terrain.js');
-  const city = createCity(createTerrain(planSurface(7, 'city')), 7, []);
-  const buildings = [[0, 0], [1, -2], [-3, 2], [4, 4]].flatMap(([i, j]) => city.chunk(i, j));
+  const { fieldChunks } = await import('../src/gen/props.js');
+  // Every shape, a few of every kind from a few seeds.
+  const seen = new Map(), buildings = [];
+  for (const seed of [1, 2, 7]) {
+    const city = createCity(createTerrain(planSurface(seed, 'city')), seed, []);
+    for (const p of fieldChunks(2000).flatMap(([i, j]) => city.chunk(i, j))) {
+      seen.set(p.kind, (seen.get(p.kind) ?? 0) + 1);
+      if (seen.get(p.kind) <= 6) buildings.push(p);
+    }
+  }
   assert.deepEqual([...new Set(buildings.map((p) => p.shape))].sort(), [...BUILDING_SHAPES].sort());
-  const POKE = { tower: 1, dome: 1, block: (p) => 0.55 * (p.depth / 2) }; // a slab's flat faces over its grid of spheres
+  const slab = (depth) => 0.55 * (depth / 2); // a slab's flat faces over its grid of spheres
+  const POKE = { tower: 1, spire: 1, bridge: 1, vault: 1, hull: 1, dome: 1, block: (p) => slab(p.depth), stepped: (p) => slab(p.depth) };
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
   for (const p of buildings) {
-    const geo = buildingsGeometry([p]), pos = geo.attributes.position;
-    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${p.kind}: ${name}`);
+    const geo = buildingsGeometry([p], { detail: false }), pos = geo.attributes.position; // small detail is drawn, not solid
+    for (const name of ['normal', 'color', 'facade', 'glow']) assert.equal(geo.attributes[name].count, pos.count, `${p.kind}: ${name}`);
     const poke = typeof POKE[p.shape] === 'function' ? POKE[p.shape](p) : POKE[p.shape];
     const outside = (v) => Math.min(...p.spheres.map((s) => Math.hypot(v.x - s.pos[0], v.y - s.pos[1], v.z - s.pos[2]) - s.radius));
     let worst = -Infinity, at = null;

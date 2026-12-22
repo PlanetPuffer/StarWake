@@ -87,7 +87,7 @@ export function createView(sim, gfx) {
   scene.add(camera);
 
   const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, gfx);
-  const landmark = sim.landmark ? createLandmark(sim, root) : null;
+  const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
   const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust
   if (weather) root.add(weather.object);
@@ -148,6 +148,11 @@ export function createView(sim, gfx) {
   return {
     effects,
     poseOf,
+    /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
+    nextLook() {
+      const look = world.nextLook?.();
+      if (look) landmark?.paint(look);
+    },
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();

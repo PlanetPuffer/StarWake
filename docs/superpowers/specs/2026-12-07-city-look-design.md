@@ -313,3 +313,35 @@ Semver: minor each.
 - **No red light anywhere in a city**, aircraft lights included, so the red beacons stay the only red.
 - **Two dusk palettes** (Sandstone at sunset, Neon noir at night); the other three are day, where the life is mostly
   the traffic, the steam and the blinking tops.
+
+## Built: PR 1 (structure, neighbourhoods, palettes, the elevated rail)
+
+Sim: `gen/city.js` (the plan, the neighbourhoods' uses, `planRails`), the new shapes in `gen/formations.js`. View:
+`render/buildings.js`, `render/citydetail.js`, `render/palettes.js`. Debug key Tab+L; shot scenario `citylook`.
+
+**Where main had moved.** Ground sites PR 4 (#237) was in: its city train ran along avenues at street level with a
+route planner of its own. That planner is gone; the train rides a `planRails` line to the station at its far end.
+
+**Measured** (seeds 1 to 20, the start cleared; main at ea5f5ce): buildings 778 → about 1,430 a city; solid spheres
+7,581 → about 12,000 (most 13,000; budget 12,000 on average, 14,000 at most); triangles 222,000 → 281,000 (1.27×;
+limit 2×). Surface fight tests pass with no band changed. `tests/tools/domeclear.mjs` moves by 0.5 s at most, mostly
+down. `tests/tools/siteclear.mjs`: the city's other rows are main's; the convoy's escape share is 0 (sectors 5 and 9,
+either order), clearing in 69 s and 100 s (main 57 and 101).
+
+**Rulings**, where the build differs from the text above:
+
+- The rail is planned before the landmark, and the landmark keeps out of it, so the convoy can ride it. It is planned
+  round the district clearings and the start. Its clearing is not added to `sim.clearings`.
+- A city's train has at least 1,700 of line to run: at 600 a perfect pilot let one in six escape at sector 9.
+- The station is a slab block up to the deck with a vault on top; the train levels no shelter pad.
+- The spaceport is the 8 or 9 blocks nearest its centre only; other blocks near it take the next centre's kind.
+- Mostly one rail line (`MAX_RAIL`); pipe runs in some tank farms; mid-rise 2 or 3 slabs, deeper and shorter; the
+  sizes of sheds, tanks and stacks are tuned to the sphere budget.
+- A landing pad is a cap 35 to 45 round that sinks into ground varying by up to 7 and stands 1.5 proud.
+- **Palettes are muted and few windows are lit** (the owner, after the spec: "it cant be too colorful" and "I don't
+  want a windows covered ship"): the hexes in §4 are softened, lit shares are a quarter to a half of today's. Only the
+  sky, fog and clouds change with the palette; the sun and hemisphere lights stay the plan's, so targets are lit as
+  before. A district's stand is drawn darker than the city round it.
+- A building gives off a little of its own colour, so a palette still reads on the side the sun misses.
+- Step time: `tests/cityperf.test.js` holds a city surface within 3.5 times the busiest boss fight (main measured
+  about 2.3 times).

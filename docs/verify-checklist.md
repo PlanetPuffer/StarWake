@@ -832,3 +832,14 @@ In a squadron sector (the route's SQUADRON card), with three or four mates:
 - [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
 - [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
 - [ ] An escort with a wing, and a beacon wing: just as before.
+
+## The city's structure (city-structure)
+
+On a city surface (debug Tab+L draws it in the next palette):
+
+- [ ] Fly it high, then low over downtown, the flats, the works and the spaceport. Is it still bland or empty? Too
+      busy? The works and the spaceport are low and open by design: too open?
+- [ ] A target's beacon and its HUD marker at attack height over a Neon noir downtown and a White and teal one.
+- [ ] Fly under and along the elevated rail; chase the train to its station.
+- [ ] Skybridges, pipe runs, hangars: does anything you hit differ from what you see?
+- [ ] Sandstone is close to one colour (browns). Enough?

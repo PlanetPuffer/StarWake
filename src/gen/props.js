@@ -85,9 +85,9 @@ export function fieldChunks(half) {
  * (its formation's pieces and rubble, then its small scatter), the same every time; `big(i, j)` its formation's
  * pieces alone (what the sim needs).
  */
-export function createProps(terrain, seed, clearings) {
+export function createProps(terrain, seed, clearings, rails) {
   const biome = terrain.plan.biome;
-  if (biome === 'city') return createCity(terrain, seed, clearings); // a city's big things are its buildings
+  if (biome === 'city') return createCity(terrain, seed, clearings, rails); // a city's big things are its buildings
   const smallKinds = PROP_KINDS[biome];
   const density = createNoise3D(createRng(seed).fork('props'));
   const full = new Map(), formations = new Map(), proposals = new Map(); // by chunk key
