@@ -131,7 +131,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -1175,7 +1175,8 @@ export function createSim({
     /**
      * The raid's capital for the HUD: the capital (`cap`), its `design`, `side` and whether it is `crippled`; its
      * fighters `aboard` (yet to launch), in `repair`, `out` (flying) and `lost` (with a bay that went down); the `job` it
-     * asks now (see capitalraid.js raidJob), null once crippled, and that section's `steps`. Null with no raid open.
+     * asks now (see capitalraid.js raidJob), null once crippled, and that section's `steps`; its `finisher` once open
+     * (see finisher.js openFinisher), else null. Null with no raid open.
      */
     raidStatus() {
       return raid ? fleetStatus(raid) : null;
@@ -1409,7 +1410,7 @@ export function createSim({
     },
     /**
      * Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or
-     * arrives now); in a capital raid its capital is crippled; in a fleet battle the rival's bar drops to one broadside,
+     * arrives now); in a capital raid its capital is crippled, or its finisher done; in a fleet battle the rival's bar drops to one broadside,
      * or once yours has fallen the rival capital is crippled; in an escort, the convoy's live freighters warp through
      * and its attackers blow up; in an intercept, the courier and its attackers blow up (won).
      */
@@ -4600,7 +4601,7 @@ export function createSim({
       return;
     }
     if (by === 'player' && ship.mount?.host.capital && ship.role !== ENGINE) ship.mount.host.engaged = sectionOf(ship); // the section you are at
-    if (ship.role === FORGE && raid.finisher.turnsAway((sim.wing.find((w) => w.id === source) ?? player).flight.position)) { // the heat
+    if (ship.role === FORGE && ship.mount && raid.finisher.turnsAway(shooterPos(by, source))) { // the heat
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: true, effect: 'weak' });
       return;
     }
@@ -5911,6 +5912,12 @@ export function createSim({
   }
 
   /** Debug: capital `cap` crippled, unscored: every part but its engines down. */
+  /** Where whoever dealt a hit flies, or undefined with nobody there to have. */
+  function shooterPos(by, source) {
+    if (by === 'player') return player.flight.position;
+    return (sim.wing.find((w) => w.id === source) ?? sim.enemies.find((e) => e.id === source))?.flight.position;
+  }
+
   function crippleNow(cap) {
     for (const p of cap.parts) if (p.alive && p.role !== ENGINE) destroy(p, null);
     compactEnemies();
@@ -5975,6 +5982,10 @@ export function createSim({
   function stepFleets(dt) {
     for (const fleet of fleets) {
       const cap = fleet.cap;
+      if (!cap.alive) for (const p of cap.parts) if (p.alive) { // gone (broken up, or jumped): what it carried goes with it
+        p.alive = false;
+        emit({ type: 'despawn', id: p.id });
+      }
       if (!cap.alive || cap.core) {
         for (const e of sim.enemies) if (e.alive && e.carrier === cap.id && e.dock) e.dock = null;
         continue;

@@ -625,8 +625,8 @@ export function buildSectionMesh(solids, colors, material, quality = 'high') {
   return mesh;
 }
 
-/** A ring's own stands this near its plane, off the spine (RING_OFF from the axis)… */
-const RING_NEAR = 20, RING_OFF = 100;
+/** A ring's own stands this near its plane, clear of the spine's cross-section by more than SPINE_SKIN… */
+const RING_NEAR = 20, SPINE_SKIN = 4;
 /** …and its main battery, out past MAIN_OFF, reaches this far before it. */
 const MAIN_NEAR = 80, MAIN_OFF = 190;
 
@@ -636,11 +636,10 @@ const MAIN_NEAR = 80, MAIN_OFF = 190;
  * lamps put out.
  */
 export function stripRing(group, plan, i) {
-  const { z } = plan.rings[i];
-  const ofRing = (x, y, pz) => {
-    const r = Math.hypot(x, y);
-    return (r > RING_OFF && Math.abs(pz - z) <= RING_NEAR) || (r > MAIN_OFF && pz <= z + RING_NEAR && pz >= z - MAIN_NEAR);
-  };
+  const { z } = plan.rings[i], [halfWidth, halfHeight] = plan.solids.find((s) => s.part === 'spine').half;
+  const offSpine = (x, y) => Math.abs(x) > halfWidth + SPINE_SKIN || Math.abs(y) > halfHeight + SPINE_SKIN;
+  const ofMain = (x, y, pz) => Math.hypot(x, y) > MAIN_OFF && pz <= z + RING_NEAR && pz >= z - MAIN_NEAR;
+  const ofRing = (x, y, pz) => (offSpine(x, y) && Math.abs(pz - z) <= RING_NEAR) || ofMain(x, y, pz);
   group.traverse((mesh) => {
     if (mesh.name === 'lamps') {
       const { position, aSize } = mesh.geometry.attributes;
@@ -655,8 +654,8 @@ export function stripRing(group, plan, i) {
     for (let t = 0; t + 2 < count; t += 3) {
       const corners = [of(t), of(t + 1), of(t + 2)];
       const beside = corners.every((v) => Math.abs(position.getZ(v) - z) <= RING_NEAR);
-      const main = corners.every((v) => ofRing(position.getX(v), position.getY(v), position.getZ(v)));
-      if (!main && !(beside && corners.some((v) => Math.hypot(position.getX(v), position.getY(v)) > RING_OFF))) continue;
+      const main = corners.every((v) => ofMain(position.getX(v), position.getY(v), position.getZ(v)));
+      if (!main && !(beside && corners.some((v) => offSpine(position.getX(v), position.getY(v))))) continue;
       if (index) for (let k = 1; k < 3; k++) index.setX(t + k, corners[0]);
       else for (let k = 1; k < 3; k++) position.setXYZ(t + k, position.getX(t), position.getY(t), position.getZ(t));
     }

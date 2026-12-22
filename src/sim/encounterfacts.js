@@ -290,7 +290,7 @@ const ENTRIES = {
   engine: { name: 'Engine', description: 'One of its engines. Each one down slows it and its turn; with all of them down it stops dead.' },
   terracegun: { name: 'Terrace battery', description: "A heavy gun on the Bastion's sponson roof, over two of its bays. It fires explosive shells at you while you are on its side of the hull. Destroying it jams the doors of the bays below it open for good." },
   firenode: { name: 'Fire control', description: "The node that aims a section's small guns. Destroying it silences them at once." },
-  coupling: { name: 'Coupling', description: "One in each of the Meridian's rings once it is crippled and about to jump. Break all three in one run and the ship breaks up." },
+  coupling: { name: 'Coupling', description: "One in each of the Meridian's rings once it is crippled and about to jump. Break all three and the ship breaks up." },
   forge: { name: 'Forge', description: "The Bastion's heart, open once it is crippled and about to jump. Only fire from close by harms it, between columns of flame; destroy it and the ship breaks up." },
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },

@@ -284,7 +284,7 @@ Where it leaves the sections above:
 ### PR 3: the two finishers
 
 Rules in `src/sim/finisher.js` (the lane, `finisherMounts`, the columns, `openFinisher`), flown from `world.js` (the gate
-waits for it); the break-up is `capitalbreak.js`'s (`chaseBlasts`); drawn by `render/finisher.js` (five draws, made with
+waits for it); the break-up is `capitalbreak.js`'s (`chaseBlasts`); drawn by `render/finisher.js` (five meshes, each one draw, made with
 the view) with the torn ring stripped from the capital's meshes (`render/capital.js stripRing`). Measured:
 `tests/tools/finisher.mjs`. Shots: `npm run shot -- raid-finisher` and `raid-jump`.
 

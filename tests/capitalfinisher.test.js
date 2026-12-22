@@ -11,6 +11,8 @@ import {
   columnAt, columnState, finisherMounts, lanePoint,
 } from '../src/sim/finisher.js';
 import { messageFor } from '../src/ui/messages.js';
+import { raidGoal, raidSteps } from '../src/ui/hud.js';
+import { EVENT_TYPES } from '../src/sim/world.js';
 
 /** A raid crippled and its finisher open, the ship unhurt and parked well off it; with the events of the steps it took. */
 function open(holder, seed = 3) {
@@ -220,4 +222,48 @@ test("in the middle of the screen, only the finisher's card at its opening", () 
   for (const type of ['relight', 'capitalFinished', 'capitalJumpOut']) {
     assert.equal(messageFor({ type, design: 'meridian', pay: 100 }, sim).centre, undefined, type);
   }
+});
+
+const boltAt = (sim, part, owner, source) => {
+  const up = part.mount.up.clone();
+  sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(up, part.radius + 4), vel: up.multiplyScalar(-400), damage: 10, owner, source, life: 1, radius: 0.6 });
+  sim.step(DT, controls(sim));
+};
+
+test("the forge's heat is judged from whoever fired, not from you", () => {
+  const { sim, cap, fin } = open('hegemony');
+  const [forge] = fin.parts, full = forge.dmg.hull;
+  park(sim, cap, [0, 140, 0]); // you near it
+  boltAt(sim, forge, 'wing', 999999); // nobody there to have fired it
+  assert.equal(forge.dmg.hull, full);
+});
+
+test('die during the break-up and nothing is left mounted', () => {
+  for (const holder of ['compact', 'hegemony']) {
+    const { sim, cap, fin } = open(holder);
+    fin.finish();
+    sim.player.dmg.dead = true;
+    sim.player.alive = false;
+    watch(sim, 8);
+    assert.equal(cap.alive, false, holder);
+    assert.ok(!sim.enemies.some((e) => e.alive && e.mount), holder);
+  }
+});
+
+test('finished at once by the debug skip, no coupling or forge stays marked', () => {
+  const { sim, fin } = open('compact');
+  sim.skipWave();
+  assert.ok(fin.parts.every((p) => !p.alive));
+});
+
+test('its events are listed', () => {
+  for (const type of ['finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut']) assert.ok(EVENT_TYPES.includes(type), type);
+});
+
+test('the goal line counts the rings and the line under it the jump; then it breaks up', () => {
+  const { sim, fin } = open('compact');
+  assert.equal(raidGoal(sim.raidStatus()), 'THE RING RUN · FOLLOW THE LIGHT · 0 OF 3');
+  assert.match(raidSteps(sim.raidStatus())[0].text, /^IT JUMPS IN 1:\d\d$/);
+  fin.finish();
+  assert.equal(raidGoal(sim.raidStatus()), 'MERIDIAN CARRIER BREAKING UP');
 });

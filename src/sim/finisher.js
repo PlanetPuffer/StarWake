@@ -91,12 +91,12 @@ const TEAR_SPEED = 14, TEAR_SPIN = 0.05;
 /** A turret this far off the axis stands on a ring, not the spine. */
 const ON_RING = 120;
 
-const _local = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
+const _local = new Vector3(), _at = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /**
  * The finisher of crippled capital `cap` opens. `world` is what it flies with: `{ sim, player, emit, rng (the break-ups'),
  * newId, addPart(host, plan, mount), destroy(part), despawn(part), hurt(amount, fromDir, kind) (on the player) }`.
- * `parts` its couplings or forge; `jump` seconds left; `run` the ring run's clock (null: none running); `ring` and
+ * `parts` its couplings or forge (the world takes every part off a capital that has gone, see world.js stepFleets); `jump` seconds left; `run` the ring run's clock (null: none running); `ring` and
  * `flash` the ring that flashes next and the seconds to it; `time` the forge's columns' clock; `over` null, 'finished'
  * (breaking up) or 'jumped'. `step(dt)` returns false once the ship has broken up or jumped. `turnsAway(shooter)`:
  * whether the forge's heat turns away fire from there. `finish()` finishes it at once (debug).
@@ -110,7 +110,11 @@ export function openFinisher(cap, world) {
   const hullSolids = cap.hull.solids.slice(0, cap.plan.solids.length); // by the plan's index, before any leaves
   const planned = bossParts({ partMounts: finisherMounts(cap.design), radius: cap.radius }, cap.look);
   const parts = planned.map((p) => world.addPart(cap, p.plan, mountOn(p.mount, cap.parts)));
-  const engines = () => cap.parts.filter((p) => p.role === ENGINE && !p.alive).length;
+  const engines = () => {
+    let down = 0;
+    for (const p of cap.parts) if (p.role === ENGINE && !p.alive) down++;
+    return down;
+  };
   let knocked = engines(), bite = 0, was = null;
 
   /** Ring `i` tears loose: its turrets blow, its solids leave the hull for a section sliding back behind you. */
@@ -138,6 +142,7 @@ export function openFinisher(cap, world) {
     f.over = 'finished';
     f.run = null;
     cap.finishedBy = 'player';
+    for (const p of parts) if (p.alive) world.despawn(p); // a skip leaves them standing: nothing to shoot on a ship done for
     const { z } = toLocal(cap, player.flight.position, _local);
     const end = z > 0 ? -1 : 1, reach = cap.plan.length * 0.45; // from the end farther from you to just short of you
     cap.breakup = { t: 0, blasts: chaseBlasts(cap, world.rng, end, Math.max(-reach, Math.min(reach, z + end * BLAST_TAIL))), next: 0 };
@@ -149,15 +154,9 @@ export function openFinisher(cap, world) {
   function jump() {
     f.over = 'jumped';
     f.run = null;
-    clear();
     cap.alive = false;
     sim.capitals.splice(sim.capitals.indexOf(cap), 1);
     emit({ type: 'capitalJumpOut', id: cap.id, design: cap.design, pos: cap.flight.position.clone() });
-  }
-
-  /** Every part it still carries leaves with it, unscored. */
-  function clear() {
-    for (const p of cap.parts) if (p.alive) world.despawn(p);
   }
 
   function stepRun(dt, local) {
@@ -228,21 +227,17 @@ export function openFinisher(cap, world) {
     cap, kind, parts, broken: parts.map(() => false), jump: JUMP_TIME[cap.design] + JUMP_PER_ENGINE * knocked, run: null,
     ring: 0, flash: FLASH_EVERY, time: 0, over: null,
     step(dt) {
-      if (f.over) {
-        if (cap.alive) return true; // still breaking up
-        clear();
-        return false;
-      }
+      if (f.over) return cap.alive; // breaking up
       const down = engines();
       f.jump += JUMP_PER_ENGINE * (down - knocked);
       knocked = down;
-      const local = toLocal(cap, player.flight.position, new Vector3());
+      const local = toLocal(cap, player.flight.position, _at);
       (kind === 'rings' ? stepRun : stepForge)(dt, local);
       was = local.z;
       if (!f.over && (f.jump -= dt) <= 1e-9) jump();
       return f.over !== 'jumped';
     },
-    turnsAway: (shooter) => shooter.distanceTo(parts[0].flight.position) > FORGE_REACH,
+    turnsAway: (shooter) => !shooter || shooter.distanceTo(parts[0].flight.position) > FORGE_REACH,
     finish() {
       if (!f.over) finish();
     },

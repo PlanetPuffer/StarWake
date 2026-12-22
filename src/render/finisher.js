@@ -19,7 +19,7 @@ const FLAME_COLOR = new THREE.Color(0.85, 0.24, 0.03), WARN_COLOR = new THREE.Co
 const HALO = 1.25;
 
 const additive = (more) => new THREE.MeshBasicMaterial({
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...more,
+  transparent: true, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...more,
 });
 
 function laneMesh() {
