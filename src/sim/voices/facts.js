@@ -164,8 +164,8 @@ export const FACTS = Object.freeze({
   // The mate shot down (`lost`), and whether a shot did it (`shot`)
   shot: ({ shot }) => shot,
   besideThem: ({ w, lost }) => near(w, lost, BESIDE),
-  burned: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed.how === 'burned',
-  brokeUp: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed.how === 'brokeUp',
+  burned: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed?.how === 'burned',
+  brokeUp: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed?.how === 'brokeUp',
 });
 
 /** Whether pilot `w` has yet to fly a sector of this run before this one. */

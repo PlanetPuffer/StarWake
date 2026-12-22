@@ -12,9 +12,15 @@ import { arriving } from './hyperspace.js';
 const EDGE = 150;
 /** An end waits at most this long for those breaking off to jump. */
 const CLOSING = SQUAD.leave + 2;
-/** The break-off hole's places, tried in turn: a share of DUEL.breakOff astern, turned this far (radians) about your up. */
-const ASTERN = [1, 0.8, 0.6].flatMap((far) => [0, 0.35, -0.35, 0.7, -0.7].map((turn) => ({ far, turn })));
-const UP = new Vector3(0, 1, 0);
+/**
+ * The break-off hole's places, tried in turn: a share of DUEL.breakOff astern, turned this far (radians) about your up,
+ * then tipped this far off your level. None is more than 80 degrees off dead astern: the hole is never between you and
+ * them.
+ */
+const ASTERN = [1, 0.8, 0.6, 0.45, 0.35].flatMap((far) => [0, 0.7, -0.7].flatMap((tip) => [0, 0.35, -0.35, 0.7, -0.7, 1.2, -1.2].map((turn) => ({ far, turn, tip }))));
+/** With no room astern (your back to the arena's edge), how long until it is looked for again. */
+const LOOK = 1;
+const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0);
 
 /**
  * The duel of `sim`'s sector, its `mates` and `theirs` as duel.js duelists drew them: `sim.duel` is its state
@@ -45,10 +51,22 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     state.theirs = state.squad.side;
     state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)));
     sim.phase = 'duel';
-    const place = ASTERN.map(({ far, turn }) => ahead.clone().applyAxisAngle(UP, turn).multiplyScalar(-DUEL.breakOff * far).add(f.position))
-      .find((p) => world.gateRoom(p) >= 0);
-    world.openBreakOff(place ?? world.findGateSpot());
+    openWayOut();
   }
+
+  /** The hole astern, if there is room for it now; it is looked for again in LOOK seconds if not. */
+  function openWayOut() {
+    const f = sim.player.flight, place = new Vector3();
+    for (const { far, turn, tip } of ASTERN) {
+      place.set(0, 0, DUEL.breakOff * far).applyAxisAngle(RIGHT, tip).applyAxisAngle(UP, turn).applyQuaternion(f.quaternion).add(f.position);
+      if (world.gateRoom(place) >= 0) {
+        world.openBreakOff(place);
+        return;
+      }
+    }
+    lookAt = state.t + LOOK;
+  }
+  let lookAt = 0;
 
   /** Your side a step on: who pulls out, whether it breaks, and who jumps. */
   function stepOurs(dt) {
@@ -83,6 +101,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
       rout(state.ours);
       world.routed();
     }
+    if (result !== 'lost') world.closeWayOut(); // nothing to break off from: the gate opens once they are gone
     rout(state.theirs); // beaten, or theirs won and they jump too
     const winners = result === 'won' ? state.mates : result === 'lost' ? state.foes : [];
     for (const p of winners) if (sim.pilotLog[p.id]) sim.pilotLog[p.id].duelXp = 1;
@@ -91,9 +110,17 @@ export function createDuelFight(sim, world, { mates, theirs }) {
 
   /** Those breaking off gone: the gate, and a win's pay. */
   function settle() {
+    for (const m of state.mates) { // one still turning away as the wait ran out goes now
+      const w = shipOf(m.id);
+      if (w?.leaving) world.warpOut(w);
+    }
     if (state.over === 'won') world.pay();
-    if (state.over === 'lost') sim.phase = 'gate'; // the hole stays, the only way on
-    else world.openGate();
+    if (state.over !== 'lost') {
+      world.openGate();
+      return;
+    }
+    if (!sim.gate) world.openGate(true); // no room astern all duel long: a hole where there is
+    sim.phase = 'gate'; // the hole is the only way on
   }
 
   return {
@@ -107,6 +134,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
         return;
       }
       state.t += dt;
+      if (!sim.gate && !state.over && state.t >= lookAt) openWayOut();
       stepOurs(dt);
       const flying = theirShips();
       if (flying.length === 0) rout(state.theirs);
@@ -116,7 +144,10 @@ export function createDuelFight(sim, world, { mates, theirs }) {
         return;
       }
       state.closing += dt;
-      const staying = flying.length > 0 || (state.over !== 'won' && state.mates.some((m) => shipOf(m.id)));
+      const staying = flying.length > 0 || state.mates.some((m) => { // a winner's mates stay, but for those pulling out
+        const w = shipOf(m.id);
+        return w && (state.over !== 'won' || w.leaving);
+      });
       if (!staying || state.closing >= CLOSING) settle();
     },
     /** You hit enemy `e`: each of your mates it is after, or has just hit, holds on longer before pulling out. */

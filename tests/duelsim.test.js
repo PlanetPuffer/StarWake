@@ -105,16 +105,55 @@ test('a mate under a quarter hull pulls out and is gone unhurt; one you answer f
   const { sim } = arrived();
   const [a, b] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
   const [foe] = rivals(sim);
-  b.attacker = foe.id;
-  b.attackedAt = sim.time;
   sim.spawnTimer = Infinity;
   Object.assign(a.dmg, { shield: 0, hull: a.dmg.hullMax * 0.2 });
-  foe.ai.quarry = b;
   const flight = run(sim, 0.1);
   assert.ok(of(flight, 'pilotPulls').some((e) => e.id === a.id));
   const events = run(sim, SQUAD.leave + 1);
   assert.ok(of(events, 'wingOut').some((e) => e.id === a.id));
   assert.equal(sim.pilotLog[a.mate.id].downed, null);
+
+  foe.ai.quarry = b;
+  const from = foe.flight.position.clone().add(new Vector3(0, foe.radius + 3, 0)); // you hit the one after b
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1, owner: 'player', life: 1, radius: 0.6, source: sim.player.id });
+  run(sim, 0.1);
+  b.dmg.shield = 0;
+  b.dmg.hull = b.dmg.hullMax * 0.2;
+  assert.equal(of(run(sim, 0.1), 'pilotPulls').some((e) => e.id === b.id), false, 'holds on');
+  b.dmg.shield = 0;
+  b.dmg.hull = b.dmg.hullMax * 0.1;
+  assert.ok(of(run(sim, 0.1), 'pilotPulls').some((e) => e.id === b.id), 'under an eighth');
+});
+
+test('three of yours shot down: the third got out, on no book, and the step runs on', () => {
+  const { sim } = arrived();
+  const [foe] = rivals(sim);
+  const events = mates(sim).slice(0, 3).flatMap((w) => down(sim, w, foe.id, 'enemy'));
+  assert.deepEqual(of(events, 'wingDown').map((e) => e.how === 'gotOut'), [false, false, true]);
+  assert.equal(of(events, 'despawn').length >= 3, true);
+});
+
+test('the way out is astern or not yet there, and a win closes it', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const sim = duelSim({ seed }), f = sim.player.flight;
+    sim.invincible = true;
+    run(sim, 4, () => sim.phase === 'wave');
+    sim.skipWave();
+    run(sim, 2, () => sim.phase === 'formup');
+    f.position.set(0, 0, 1500); // back to the edge
+    f.quaternion.identity();
+    f.velocity.set(0, 0, 0);
+    sim.skipWave();
+    run(sim, 2, () => sim.phase === 'duel');
+    if (sim.gate) assert.ok(sim.gate.pos.clone().sub(f.position).dot(new Vector3(0, 0, -1).applyQuaternion(f.quaternion)) < sim.gate.pos.distanceTo(f.position) * 0.5);
+    sim.duel.theirs.broken = true;
+    run(sim, 0.1);
+    assert.equal(sim.gate, null);
+    assert.equal(sim.duel.over, 'won');
+    run(sim, SQUAD.leave + 3, () => sim.phase === 'gate');
+    assert.equal(sim.cleared, true);
+    assert.ok(mates(sim).every((w) => !w.leaving));
+  }
 });
 
 /** `ship` shot down by a bolt of `owner`'s from `source`, from just above it. */

@@ -19,7 +19,7 @@
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
-import { SQUAD } from '../sim/squad.js';
+import { SQUAD, breaks } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
@@ -586,7 +586,7 @@ const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
  * opens, when nothing more is called (only a relay stands in space, where the gate opens).
  */
 const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
-export const callsText = (sim) => (sim.calls && !sim.duel && sim.phase !== 'gate' ? CALLS_LINES[sim.calls] : '');
+export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' && sim.phase !== 'formup' && sim.phase !== 'duel' ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The HUD's bay line heading for a mouth of your side's capital (see landing.js approachOf): the bay, whether your
@@ -808,7 +808,7 @@ export function phaseLabel(sim, status, raid) {
     }
     case 'boss': return 'BOSS';
     case 'formup': return `FORM UP · THEIR SQUADRON IN ${clock(sim.phaseTimer)}`;
-    case 'duel': return sim.duel.over ? 'BREAKING OFF' : `BREAK THEIR SQUADRON · ${duelBars(sim).theirs.pilots.filter((p) => p.state === 'in').length} LEFT`;
+    case 'duel': return sim.duel.over ? DUEL_ENDS[sim.duel.over] : `BREAK THEIR SQUADRON · ${theirsIn(sim.duel)} LEFT`;
     case 'raid': return raidGoal(raid === undefined ? sim.raidStatus?.() : raid);
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
@@ -1030,6 +1030,16 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }
 
+/** The goal line once a duel is decided. */
+const DUEL_ENDS = Object.freeze({ won: 'THEY BREAK OFF', lost: 'WE BREAK OFF', drawn: 'BOTH BREAK OFF' });
+
+/** How many of theirs still fight. */
+function theirsIn(d) {
+  let n = 0;
+  for (const s of d.squad.ships) if (s.alive && !d.theirs.leaving.has(s.id)) n++;
+  return n;
+}
+
 /**
  * A squadron duel's two bars once their squadron is in (see duelfight.js), else null: `{ ours, theirs }`, each side's
  * `name`, its nerve's share `hull` (it breaks at half), its `state` (how many it has left, and how near it is to
@@ -1041,9 +1051,9 @@ export function duelBars(sim) {
   if (!d?.theirs) return null;
   const bar = (name, side, pilots, held) => {
     const left = pilots.filter((p) => p.state === 'in').length;
-    const near = side.nerve - SQUAD.loss <= side.size / 2 && side.nerve < side.size;
+    const near = side.nerve < side.size && breaks(side.nerve - SQUAD.loss, side.size); // one more lost would do it
     // A side that won jumps too (see duelfight.js), and held: its flag is no break.
-    return { name, hull: Math.max(0, side.nerve / side.size), pilots, state: held ? 'HELD' : side.broken ? 'BROKEN' : `${left} LEFT${near ? ` · ${side.nerve <= side.size / 2 ? 'BREAKING' : 'NEAR BREAKING'}` : ''}` };
+    return { name, hull: side.size > 0 ? Math.max(0, side.nerve / side.size) : 0, pilots, state: held ? 'HELD' : side.broken ? 'BROKEN' : `${left} LEFT${near ? ' · NEAR BREAKING' : ''}` };
   };
   const stateOf = (ship, leaving) => (!ship?.alive ? 'gone' : leaving ? 'leaving' : 'in');
   return {

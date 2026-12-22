@@ -1653,6 +1653,7 @@ export function createSim({
       arena: plan.arena, emit, warpOut, gateRoom, findGateSpot, openGate,
       spawnFlight: (pilots, at, quaternion) => spawnFlight(pilots, at, quaternion, 1).squad,
       facing: (from, to) => lookRotation(from, to, new Quaternion()),
+      closeWayOut() { sim.gate = null; },
       openBreakOff(pos) { // the way out: a warp hole you may leave by, the duel going on
         const normal = player.flight.position.clone().sub(pos).normalize();
         sim.gate = { pos, normal, radius: GATE_RADIUS, hole: true, breakOff: true };

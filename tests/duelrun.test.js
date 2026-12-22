@@ -129,12 +129,14 @@ test('the bars say who is left on each side and how near each is to breaking', a
   const bars = duelBars(s);
   assert.deepEqual(bars.ours.pilots.map((p) => [p.name, p.state]), [['A', 'in'], ['B', 'leaving'], ['C', 'gone']]);
   assert.deepEqual(bars.theirs.pilots.map((p) => p.state), ['in', 'gone', 'in']);
-  assert.equal(bars.ours.state, '1 LEFT · BREAKING');
+  assert.equal(bars.ours.state, '1 LEFT · NEAR BREAKING');
   assert.equal(bars.ours.hull, 0.5);
   assert.equal(bars.theirs.state, '2 LEFT');
   assert.equal(phaseLabel(s), 'BREAK THEIR SQUADRON · 2 LEFT');
   s.duel.ours.nerve = 2.5;
   assert.equal(duelBars(s).ours.state, '1 LEFT · NEAR BREAKING', 'one more of yours shot down breaks it');
+  s.duel.ours = side(['a', 'b'], { nerve: 1 }); // a side of two at half is not broken
+  assert.equal(duelBars(s).ours.state, '1 LEFT · NEAR BREAKING');
   s.duel.ours.broken = true;
   assert.equal(duelBars(s).ours.state, 'BROKEN');
   assert.equal(phaseLabel({ ...s, phase: 'formup', phaseTimer: 17.2 }), 'FORM UP · THEIR SQUADRON IN 0:18');
@@ -154,5 +156,6 @@ test('the way out is marked BREAK OFF, the winner never reads as broken, and no 
   s.duel.ours = side(false);
   assert.equal(duelBars(s).ours.state, '0 LEFT');
   assert.equal(duelBars(s).theirs.state, 'BROKEN');
-  assert.equal(callsText({ calls: 'relay', phase: 'wave', duel: s.duel }), '');
+  assert.equal(callsText({ calls: 'relay', phase: 'formup', duel: s.duel }), '');
+  assert.equal(callsText({ calls: 'relay', phase: 'wave', duel: s.duel }), 'RELAY ACTIVE · REINFORCEMENTS'); // the half wave's are real
 });
