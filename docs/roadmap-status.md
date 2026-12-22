@@ -209,8 +209,8 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `raid-sections` | Capital raid PR 1: parts, sections, steps, fewer and bigger guns | in `world.js` |
-| `rival-flights-2` (#286, draft) | Rival flights PR 2: flights of two to five | finished but for one limit: a flight of five over a squadron wave steps at 0.90 to 1.06 of the prism's fight, limit 0.8, not to be raised. Waits on `step-cost`, then merges main, reruns `tests/flightperf.test.js` and the full suite |
-| `step-cost` | Squadron fights cheaper to step, behaviour identical | in `world.js`; #286 waits on it |
+| `rival-flights-2` (#286, draft) | Rival flights PR 2: flights of two to five | finished but for one limit: a flight of five over a squadron wave steps at 0.90 to 1.06 of the prism's fight, limit 0.8, not to be raised. Waits on `step-cost` (#291: the perf tests now time a warmed game, and the flight reads 0.63 to 0.71), then merges main, changes `tests/flightperf.test.js` to hand `benchInTurn` makers (`() => sim`; it returns `{ ms, sims }`; assert the ships of the sim it timed) and reruns it and the full suite |
+| `step-cost` (#291) | Squadron fights cheaper to step, behaviour identical | built: the perf tests time a warmed game, a small saving in `ai.js`; the obstacle grid change is in the backlog |
 | `city-life` | City look PR 2: air traffic and lights | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on

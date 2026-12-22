@@ -754,14 +754,17 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
 /** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
 function push(ship, o, out) {
   if (o.alive === false) return;
-  const pos = ship.flight.position, vel = ship.flight.velocity;
-  _b.copy(o.pos).sub(pos);
-  const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
-  _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
-  _b.copy(_a).sub(o.pos);
+  // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
+  // them clear of its path.
+  const pos = ship.flight.position, vel = ship.flight.velocity, at = o.pos;
+  const vx = vel.x, vy = vel.y, vz = vel.z;
+  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD)));
+  const ahead = t * LOOKAHEAD;
+  const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
   const clearance = o.radius + ship.radius + AVOID_MARGIN;
-  const d = _b.length();
+  const d = Math.sqrt(x * x + y * y + z * z);
   if (d >= clearance) return;
+  _b.set(x, y, z);
   if (d < 1e-6) upOf(ship.flight.quaternion, _b);
   else _b.divideScalar(d);
   out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
@@ -1367,17 +1370,22 @@ const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.side === s
  */
 export function shelterOf(ship, sim) {
   const f = ship.flight, { ward } = ROLE_STATS[ship.role];
-  let best = null, most = -1, nearest = Infinity;
-  for (const e of sim.enemies) {
-    if (!shelters(e, ship)) continue;
-    const d = e.flight.position.distanceTo(f.position);
-    if (d > ALLY_RANGE) continue;
-    let n = 0;
-    for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= ward.radius) n++;
-    if (n > most || (n === most && d < nearest)) { best = e; most = n; nearest = d; }
+  // Who it may shelter, gathered once, and each pair of them measured once: every warder asks this every step.
+  let n = 0;
+  for (const e of sim.enemies) if (shelters(e, ship)) { _allies[n] = e; _around[n++] = 0; }
+  for (let i = 0; i < n; i++) {
+    const at = _allies[i].flight.position;
+    for (let j = i + 1; j < n; j++) if (_allies[j].flight.position.distanceTo(at) <= ward.radius) { _around[i]++; _around[j]++; }
   }
+  let best = null, most = -1, nearest = Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = _allies[i].flight.position.distanceTo(f.position);
+    if (d <= ALLY_RANGE && (_around[i] > most || (_around[i] === most && d < nearest))) { best = _allies[i]; most = _around[i]; nearest = d; }
+  }
+  _allies.length = 0; // held no longer than the call
   return best;
 }
+const _allies = [], _around = [];
 
 /**
  * A warder (a shield drone, an Aegis) shelters its ally (see shelterOf), sitting `gap` beyond it on the far side from

@@ -256,11 +256,24 @@ export const median = (xs) => {
 };
 
 /**
- * Each sim's median milliseconds a step, over `chunks` chunks of `steps` steps taken in turn (so a slow patch of the
- * machine falls on all of them alike).
+ * The steps each fight's spare is run before anything is timed (see benchInTurn): where the ratios stop moving. On a
+ * squadron wave, a rival flight and a capital raid they settle by 900, and are no different at 1,800 or 3,600.
  */
-export function benchInTurn(sims, chunks = 20, steps = 30) {
+export const WARM_STEPS = 900;
+
+/**
+ * `fights` (each `() => sim`) timed: `{ ms, sims }`, each fight's median milliseconds a step over `chunks` chunks of
+ * `steps` steps taken in turn (so a slow patch of the machine falls on all of them alike), and the sims timed.
+ *
+ * It times a running game. Code the JIT has not compiled yet costs two or three times its own, by how much turning on
+ * the machine's load more than on the code, so first a spare of each fight is built and run WARM_STEPS, in turn and
+ * untimed. A spare, so that the fight timed is as built (a capital breaking up has its blasts still to come).
+ */
+export function benchInTurn(fights, chunks = 20, steps = 30) {
+  const spares = fights.map((make) => make());
+  for (let n = 0; n < WARM_STEPS; n += steps) for (const sim of spares) timeSteps(sim, steps);
+  const sims = fights.map((make) => make());
   const times = sims.map(() => []);
   for (let c = 0; c < chunks; c++) sims.forEach((sim, i) => times[i].push(timeSteps(sim, steps) / steps));
-  return times.map(median);
+  return { ms: times.map(median), sims };
 }

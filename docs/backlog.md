@@ -1768,3 +1768,16 @@ it), and add new deferred findings here in the PR that defers them.
 - **The lines about the past are seldom heard** until rivals are met more often (rival flights PR 2). If still seldom
   then, the forced flight could count a rival who has a deed with a squadmate as one with a score to settle
   (`campaign.js castFor`'s `rival`). That changes what flies against you, so it was not done here.
+
+## A cheaper step (step-cost)
+
+- **The obstacle grid's faster query is built and left out.** `createSpatialGrid` marking what a query has taken by
+  number, in place of a set a query, took (alone) 31% off the prism's step, 10% off a squadron wave's and 5% off a wave
+  with a rival flight, behaviour unchanged; in another sitting, with `push` and
+  `shelterOf`, 28%, 17% and 18%. It is in commit 28eee92
+  (`git fetch origin pull/291/head`, then `git show 87db46e -- src/sim/collision.js`). Left out because the prism's
+  fight is the yardstick: it gains most, so every limit set against it tightens (`capitalperf`'s "your capital's
+  squadron, its boss's fight within 40%" failed). **It needs first a baseline that doesn't move when the sim gets
+  faster.**
+- **The sim is not what heats the computer.** A squadron fight's step is about 0.1 ms, under 1% of one core at 60
+  steps a second; look at drawing (`npm run heat`).
