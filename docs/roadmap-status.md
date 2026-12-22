@@ -244,8 +244,9 @@ focus (the owner may reorder them):
   rising to 34 at 12, the gunboat hull kept, the wave leaving it to you, `50 + 150 × the sector`. Next: one small build
   on Opus (it touches balance), not beside rival flights PR 2.
 - **The moving targets readable, and the sandstorms redrawn** (`2026-12-21-surface-look-design.md`; from the owner's
-  play on 2026-12-21). **Drafted, awaiting the owner**: four questions at its end. A light floor, mid-tone paints,
-  trims and a beacon clear of the body for the convoys (and, if the owner agrees, the fixed targets and guards); the
+  play on 2026-12-21). **Approved by the owner on 2026-12-21**, with both storms (two walls of dust and two tornadoes a
+  desert) and muted paints (see the spec's end). A light floor, mid-tone paints,
+  trims and a beacon clear of the body for the convoys, the fixed targets and guards; the
   storm a low, wide wall of dust that stands on the plain and the cliff at once. Then two small builds, able to run side
   by side: the lit targets on Sonnet, the storm on Opus (it changes `inStorm`).
 - **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner

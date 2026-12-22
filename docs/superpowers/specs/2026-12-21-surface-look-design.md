@@ -1,7 +1,8 @@
 # The moving targets readable, and the sandstorms redrawn
 
 Designed 2026-12-21 from the owner's words that day. Builds on the convoys and beacons (`2026-12-07-ground-sites-design.md`
-§1, §3 and its Built sections) and the desert's hazard (`2026-11-23-planets-design.md`). **Awaiting the owner.** Marks:
+§1, §3 and its Built sections) and the desert's hazard (`2026-11-23-planets-design.md`). **Approved by the
+owner on 2026-12-21, with two changes** (see "Decided by the owner" at the end, which wins where the text above it differs). Marks:
 *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec; *(Ruling)* a detail this spec settles. The
 pictures (`docs/mockups/surface-look/`) are from throwaway code on the real game, since reverted.
 
@@ -161,10 +162,22 @@ Two small builds. They share no source file, so they can run side by side (both 
 
 Each adds a changelog fragment, checklist lines and a Built section here. Each implies a **minor** version bump.
 
-## For the owner
+## Decided by the owner (2026-12-21)
 
-1. **Which storm: A, the wall, or B, the tornado?** *Recommended: A.*
-2. **May the storm be lower and wider?** *Recommended: yes*: 370 high, not 600, hiding the same ground; you can fly over it.
-3. **May convoys go from dark to mid-tone paints, in the same hues?** *Recommended: yes.* Dark paint with only the light
-   floor should read, but with less detail (not tried).
-4. **Should the fixed targets and guards get the same light?** *Recommended: yes*, keeping their colours.
+1. **Both storms.** "Can we do both?" So a desert has the wall of dust (A, §5) **and** the dust tornado (B). *(Ruling, the
+   coordinating session's)*: two walls and two tornadoes in place of today's three storms. A wall hides you, as today. A
+   tornado is seen from afar and hides no one: it follows the ocean waterspout's rule and numbers (a touch hurts a little,
+   throws you up and spins you aside, `SPOUT_HURT`, `SPOUT_LIFT`, `SPOUT_AGAIN`), sharing that code, not a copy of it. It
+   keeps to open sand, as a spout keeps to its sea: it steers round mesas, sites and the way in, so its foot is always on
+   the ground it crosses. It never stands inside a wall. Its look is the trial's funnel, softer: torn edges, dust thrown
+   out at the foot, a leaning, swaying column, thinning into the sky, not a hard twisted cone.
+2. **Yes**: the wall is 370 high and wider.
+3. **Medium colours, but muted**: "it can't be too colorful (that'd be an unserious color)". So the paints of §2 keep
+   their hues and their mid lightness but lose strength: weathered, military tones (slate blue, brick, olive, dull teal,
+   dusty mauve), saturation about 0.25 to 0.4 in place of "over 0.5", trims a worn off-white or sand, not white. The
+   lamps and windows stay small and warm. The three targets of §2 still hold, so what is lost in colour is kept in
+   lightness and trim; the builder shows every paint on every ground before settling them. The same for the brood's flesh.
+4. **Yes**: the fixed targets and guards get the same light and keep their colours.
+
+The hard edges in the trial's outline (`storm-entering.jpg`, `storm-mesa.jpg`) are a flaw to fix in the build: the shell is
+never seen as polygons against the sky. §7's builds stay two; the tornado belongs to the second.
