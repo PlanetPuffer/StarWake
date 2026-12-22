@@ -561,6 +561,7 @@ const runOvers = (backdrop) => Object.entries(RUN_OVERS).flatMap(([name, s]) => 
   { shot: `${backdrop}-${name}` },
 ]);
 
+/**
  * The flames scenario: `ship` (a page expression) set to fly at its `top` or `boost` speed (`at`), its numbers
  * `params` (another), with no step of the sim between, so it neither gains nor loses. Only what the ship is at is set,
  * so the same shots run against a build whose flames read the throttle instead (`--before`).
