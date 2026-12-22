@@ -262,7 +262,7 @@ changelog fragment and a **minor** version bump.
 6. **Rivals you shoot down in a duel do not each push the front.** *Recommended: yes*, as in fleet battles. Fought
    to the last ship and counted apiece, a strong player's war lasts 3.2 runs in place of 3.8.
 
-## Built: a wing that helps (PR #PRNUM, branch `squad-wing`)
+## Built: a wing that helps (PR #279, branch `squad-wing`)
 
 §2, §7's dodging and §8's wing terms. The rules are pure, in the new `src/sim/pairs.js` (the lead, the turns, the shared
 gap); `wing.js` reads them (`dutyOf`: hunt, cover or hold), and `world.js` tells them of a shot and a kill. Rival flights
