@@ -362,7 +362,7 @@ test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {
 });
 
 test("a fleet battle says where it is on its opening's card, with no arrival card before it", () => {
-  const sim = { sector: 9, plan: { environment: 'belt' }, opening: { phase: 'warp' }, ship: { side: 'compact' }, waveTotal: 0, mix: { kind: 'battle' } };
+  const sim = { sector: 9, plan: { environment: 'belt' }, ship: { side: 'compact' }, waveTotal: 0, mix: { kind: 'battle' } };
   assert.equal(arrivalMessage(sim).centre, undefined);
   assert.match(messageFor({ type: 'battleOpen', rival: 'hegemony' }, sim).centre.over, /^SECTOR 9 · /);
 });

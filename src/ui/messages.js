@@ -226,7 +226,7 @@ export function arrivalMessage(sim) {
   const role = isSquadron(sim.mix) ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
   const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? `SQUADRON ${role}` : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
   // A fleet battle's opening card says where it is (see battleOpen): one card, not two.
-  const centre = sim.opening ? undefined : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
+  const centre = sim.mix?.kind === 'battle' ? undefined : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
   const lines = [];
   if (role) {
     const holder = shortName(sim.territory.sides[0]).toUpperCase();
