@@ -540,7 +540,7 @@ const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', loz
 /** A voice line's node: its speaker's side mark and callsign (a rival of yours starred), then the words. */
 function voiceNode(line) {
   const node = document.createElement('div');
-  node.className = `voice ${line.foe ? 'foe' : 'friend'}`;
+  node.className = `voice ${line.foe ? 'foe' : 'friend'}${line.echo ? ' echo' : ''}`;
   node.style.setProperty('--mark', line.css);
   el('span', 'voice-mark', node, `${SHAPE_GLYPHS[line.shape]} `);
   el('span', 'voice-name', node, line.name);

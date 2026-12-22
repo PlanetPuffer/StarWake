@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { playHail } from '../src/audio/hail.js';
 import { createAudio, startsMuted } from '../src/audio/audio.js';
 import { createStorage } from '../src/platform/storage.js';
 
@@ -7,7 +8,7 @@ const METHODS = [
   'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'flak', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'heatRoar', 'pickup',
-  'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle',
+  'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'hail',
 ];
 
 function exercise(audio) {
@@ -26,6 +27,8 @@ function exercise(audio) {
     audio.setEngine(0.7, true);
     audio.lockTick(0.5);
     audio.lockTone();
+    audio.hail('compact');
+    audio.hail('hegemony');
     audio.lockWarn(0.5);
     audio.missileWarn(false);
     audio.missileWarn(true);
@@ -379,4 +382,18 @@ test('turning sound off closes the AudioContext and its music timer; on again bu
   fake.starts.length = 0;
   playFor(fake, timer, 2);
   assert.ok(fake.starts.length > 0);
+});
+
+test("a hail's two notes: a chime for the Compact, a hammer for the Hegemony, low and soft under the warnings", () => {
+  const notes = (side) => {
+    const out = [], burst = [];
+    playHail(side, 0, (type, from, to, at, dur, gain) => out.push({ from, at, gain }), (...n) => burst.push(n));
+    return { out, burst };
+  };
+  for (const side of ['compact', 'hegemony']) {
+    const { out, burst } = notes(side);
+    assert.equal(new Set(out.map((n) => n.at)).size, 2, `${side}: two notes`);
+    assert.ok(out.every((n) => n.from <= 1100 && n.gain <= 0.1), `${side}: low and soft`);
+    assert.equal(burst.length > 0, side === 'hegemony');
+  }
 });
