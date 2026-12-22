@@ -80,15 +80,26 @@ export function recordDeeds(rosters, { met, was, side, squadron, at, front }) {
   return Object.fromEntries(Object.entries(rosters).map(([s, roster]) => [s, roster.map(after)]));
 }
 
+/** Whether a pilot of `roster` flies under `callsign`: a dead pilot's goes back to be drawn again. */
+const flies = (roster, callsign) => roster.some((p) => p.callsign === callsign);
+
 /**
- * What a run for `side` takes of the war's memory for the radio (voices/facts.js): `fallen`, the callsign of the last
- * squadmate killed flying with you in the last FALLEN_RUNS runs of this campaign (null: none, or another pilot flies
- * under it now), and `changedSides`, whether you last flew for the other side.
+ * The deeds of pilot `p` of `roster` that their mate may speak of: not a friend lost whose callsign another now flies
+ * under, who would be taken for them.
  */
-export function pastFor(war, side) {
+export const deedsToSay = (p, roster) => (p.deeds ?? []).filter((d) => d.what !== 'lost' || !flies(roster, d.name));
+
+/**
+ * What a run for `side`, with `slots` places in its squadron, takes of the war's memory for the radio (voices/facts.js):
+ * `fallen`, the callsign of the last squadmate killed flying with you in the last FALLEN_RUNS runs of this campaign (null:
+ * none, every place picked again, or another pilot flies under it now), `knew`, the ids of those who flew with them
+ * then, and `changedSides`, whether you last flew for the other side.
+ */
+export function pastFor(war, side, slots) {
   const c = war.campaign, at = flownOf(war), roster = c.rosters[side] ?? [];
-  const fallen = c.dead.findLast((d) => d.side === side && at - d.lost < FALLEN_RUNS && !roster.some((p) => p.callsign === d.callsign));
-  return { fallen: fallen?.callsign ?? null, changedSides: war.lastSide !== undefined && war.lastSide !== side };
+  const room = (c.squadron[side]?.length ?? 0) < slots;
+  const fallen = room ? c.dead.findLast((d) => d.side === side && at - d.lost < FALLEN_RUNS && !flies(roster, d.callsign)) : undefined;
+  return { fallen: fallen?.callsign ?? null, knew: fallen?.with ?? [], changedSides: war.lastSide !== undefined && war.lastSide !== side };
 }
 
 const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -97,10 +108,10 @@ const count = (v) => Number.isInteger(v) && v >= 0;
 /** A saved pilot's deeds, repaired: each with a known `what`, its `who` and `at`, the rest only where it is what it should be; at most DEEDS_MAX. Undefined for none. */
 export function mergeDeeds(saved) {
   if (!Array.isArray(saved)) return undefined;
-  const out = saved.filter((d) => d !== null && typeof d === 'object' && WHATS.includes(d.what) && text(d.who, ID_MAX) && count(d.at) && (d.what !== 'lost' || text(d.by, ID_MAX)))
+  const out = saved.filter((d) => d !== null && typeof d === 'object' && WHATS.includes(d.what) && text(d.who, ID_MAX) && (d.who === 'you' || text(d.name, ID_MAX)) && count(d.at) && (d.what !== 'lost' || text(d.by, ID_MAX)))
     .slice(0, DEEDS_MAX)
     .map((d) => ({
-      what: d.what, who: d.who, ...(text(d.name, ID_MAX) ? { name: d.name } : {}), ...(d.what === 'lost' ? { by: d.by } : {}), at: d.at,
+      what: d.what, who: d.who, ...(d.who === 'you' ? {} : { name: d.name }), ...(d.what === 'lost' ? { by: d.by } : {}), at: d.at,
       ...(text(d.front, FRONT_MAX) ? { front: d.front } : {}), ...blowAt(count(d.sector) ? d.sector : 0, d.kind), ...(count(d.n) && d.n > 1 ? { n: d.n } : {}),
     }));
   return out.length > 0 ? out : undefined;
@@ -125,7 +136,7 @@ export function remembered(pilot, war) {
     return p ? nameOf(p.callsign) : null;
   };
   return (pilot.deeds ?? []).map((d) => {
-    const who = d.who === 'you' ? 'you' : nameOf(d.name ?? 'someone');
+    const who = d.who === 'you' ? 'you' : nameOf(d.name);
     const by = d.what === 'lost' ? called(d.by) : null;
     const many = d.n ? TIMES[d.n] ?? ` ${d.n} times` : '';
     const did = d.what === 'fell' ? `Shot down${many} by ${who}` : d.what === 'got' ? `Shot ${who} down${many}` : `Lost ${who}${by ? ` to ${by}` : ''}`;

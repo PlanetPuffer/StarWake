@@ -345,7 +345,7 @@ function squadronLines(mates, met, news) {
  * squadronLines). At either end the campaign `resolved` (`{ won, runs, path, next }`, the path from the side's view and
  * `next` the new front's name), it joins the history with its notable dead, the next campaign opens, and `pay` is
  * WIN_PAY or LOSS_PAY. The war remembers the run (memory.js): its clock moves on (`flown`), it keeps the side flown for
- * (`lastSide`), the pilots their deeds, and a squadmate killed the run they were lost in (`lost`). Any other run leaves the war as it is, with no line: for a run
+ * (`lastSide`), the pilots their deeds, and a squadmate killed the run they were lost in (`lost`) and who flew with them (`with`). Any other run leaves the war as it is, with no line: for a run
  * of a side not at war (or none) the campaign is paused, its rosters' recovery included.
  */
 export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = false) {
@@ -361,7 +361,9 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
   const flown = flownOf(war) + 1;
   const rosters = recordDeeds(settled.rosters, { met, was: was.rosters, side: run.side, squadron: mates.map((m) => m.id), at: flown, front: was.front.name });
   const mateNames = new Set(mates.map(fullName));
-  const dead = settled.dead.map((d) => (d.side === run.side && mateNames.has(d.name) ? { ...d, lost: flown } : d));
+  const dead = settled.dead.map((d) => (d.side === run.side && mateNames.has(d.name)
+    ? { ...d, lost: flown, with: mates.filter((m) => fullName(m) !== d.name).map((m) => m.id) }
+    : d));
   const remembered = { flown, lastSide: run.side };
   const c = {
     ...was, rosters, made: settled.made, dead: [...was.dead, ...dead].slice(-DEAD_MAX),
@@ -448,7 +450,7 @@ function mergeSquadronLines(saved) {
 function mergeDead(saved) {
   if (!Array.isArray(saved)) return [];
   return saved.filter((d) => isRecord(d) && named(d.name) && named(d.callsign) && SIDE_IDS.includes(d.side))
-    .map((d) => ({ name: d.name, callsign: d.callsign, side: d.side, notable: d.notable === true, ...(Number.isInteger(d.lost) && d.lost > 0 ? { lost: d.lost } : {}) })).slice(-DEAD_MAX);
+    .map((d) => ({ name: d.name, callsign: d.callsign, side: d.side, notable: d.notable === true, ...(Number.isInteger(d.lost) && d.lost > 0 ? { lost: d.lost, with: Array.isArray(d.with) ? d.with.filter(named).slice(0, SQUAD_MAX) : [] } : {}) })).slice(-DEAD_MAX);
 }
 
 /** A saved front, or null when it is not one: a name, and FRONT_ENVIRONMENTS different known environments. */

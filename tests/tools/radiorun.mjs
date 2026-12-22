@@ -101,7 +101,7 @@ for (let r = 0; r < RUNS; r++) {
   progress = { ...progress, war: { ...progress.war, campaign } };
   const rng = createRng(hashSeed(SEED, 'radio run', r)), reach = rng.int(...REACH);
   const mates = squadronFor(campaign, side, perks), loadouts = { wayfarer: mergeLoadout({}) };
-  let run = createRun(hashSeed(SEED, 'run', r), [], 'wayfarer', side, loadouts, lineFor(campaign, side), castFor(campaign, side), mates, progress.heard, pastFor(progress.war, side));
+  let run = createRun(hashSeed(SEED, 'run', r), [], 'wayfarer', side, loadouts, lineFor(campaign, side), castFor(campaign, side), mates, progress.heard, pastFor(progress.war, side, perks.squadSlots));
   print(`\nRUN ${r + 1}, to sector ${reach}. With you: ${mates.map((m) => `${m.callsign} (${m.tier}, ${m.habit}, ${m.background})`).join(', ')}`);
   const said = [];
   let sim;

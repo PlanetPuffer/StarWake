@@ -43,7 +43,7 @@ const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
 export const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
 /** A run with no war remembered (not at war, or a test's): see memory.js pastFor. */
-const NO_PAST = Object.freeze({ fallen: null, changedSides: false });
+const NO_PAST = Object.freeze({ fallen: null, knew: Object.freeze([]), changedSides: false });
 
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);

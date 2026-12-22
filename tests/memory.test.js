@@ -9,7 +9,7 @@ import { DEEDS_MAX, DEED_FADE, FALLEN_RUNS, addDeed, deedWith, flownOf, mergeDee
 import { NAMES, foldMet, mergePilot } from '../src/sim/pilots.js';
 import { mergeProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 import { rankPerks } from '../src/sim/ranks.js';
-import { createRun, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -98,18 +98,18 @@ test('a deed fades after twenty runs, and a dead pilot\'s go with them', () => {
 
 test('the side you last flew for is kept, and a squadmate killed in the last three runs is missed', () => {
   const w = warOf();
-  assert.deepEqual(pastFor(w, 'compact'), { fallen: null, changedSides: false }, 'an old save knows neither');
+  assert.deepEqual(pastFor(w, 'compact', 4), { fallen: null, knew: [], changedSides: false }, 'an old save knows neither');
   const after = bank(w, {});
   assert.equal(after.lastSide, 'compact');
-  assert.equal(pastFor(after, 'compact').changedSides, false);
-  assert.equal(pastFor(after, 'hegemony').changedSides, true);
+  assert.equal(pastFor(after, 'compact', 4).changedSides, false);
+  assert.equal(pastFor(after, 'hegemony', 4).changedSides, true);
   const dead = { name: 'A B', callsign: 'NOBODYS', side: 'compact', notable: false, lost: 5 };
-  const at = (flown) => pastFor({ ...after, flown, campaign: { ...after.campaign, dead: [dead] } }, 'compact').fallen;
+  const at = (flown) => pastFor({ ...after, flown, campaign: { ...after.campaign, dead: [dead] } }, 'compact', 4).fallen;
   assert.equal(at(5), 'NOBODYS');
   assert.equal(at(5 + FALLEN_RUNS - 1), 'NOBODYS');
   assert.equal(at(5 + FALLEN_RUNS), null);
   const reused = { ...dead, callsign: after.campaign.rosters.compact[0].callsign };
-  assert.equal(pastFor({ ...after, flown: 5, campaign: { ...after.campaign, dead: [reused] } }, 'compact').fallen, null, 'someone else answers to it now');
+  assert.equal(pastFor({ ...after, flown: 5, campaign: { ...after.campaign, dead: [reused] } }, 'compact', 4).fallen, null, 'someone else answers to it now');
 });
 
 test('a save from before the memory loads unchanged, and remembers nothing', () => {
@@ -119,7 +119,7 @@ test('a save from before the memory loads unchanged, and remembers nothing', () 
   const pilots = Object.values(loaded.war.campaign.rosters).flat();
   assert.ok(pilots.every((p) => p.deeds === undefined));
   assert.ok(!('flown' in loaded.war) && !('lastSide' in loaded.war));
-  assert.deepEqual(pastFor(loaded.war, 'compact'), { fallen: null, changedSides: false });
+  assert.deepEqual(pastFor(loaded.war, 'compact', 4), { fallen: null, knew: [], changedSides: false });
   assert.equal(flownOf(loaded.war), loaded.war.campaign.runs + loaded.war.history.reduce((n, h) => n + h.runs, 0));
 });
 
@@ -135,6 +135,7 @@ test('what is kept comes back from a save, and junk does not', () => {
     assert.equal(mergeDeeds(bad), undefined, JSON.stringify(bad));
   }
   assert.equal(mergeDeeds(Array(9).fill(deed)).length, DEEDS_MAX);
+  assert.equal(mergeDeeds([{ what: 'lost', who: 'p1', by: 'p2', at: 1 }]), undefined, 'a pilot with no name could not be named');
   assert.ok(!('deeds' in mergePilot(w.campaign.rosters.hegemony[0], 'hegemony')));
 });
 
@@ -144,7 +145,7 @@ test('the most the memory adds to a save', () => {
   const id = `p${(2 ** 32 - 1).toString(36)}`;
   const deed = { what: 'lost', who: id, name: callsign, by: id, at: 99999, front: 'X'.repeat(20), sector: 999, kind: 'explosive', n: 999 };
   const perPilot = JSON.stringify({ deeds: Array(DEEDS_MAX).fill(deed) }).length;
-  assert.ok(16 * perPilot <= 11000, `${16 * perPilot} bytes`);
+  assert.ok(16 * perPilot <= 10000, `${16 * perPilot} bytes`);
 });
 
 test('a run tells the dossier what a pilot remembers, up to four lines', () => {
@@ -203,4 +204,51 @@ test('a leg after a leg keeps who downed you', () => {
   const felled = { sector: 4, kind: 'energy' };
   assert.deepEqual(foldMet({ a: log({ felled, killedYou: true }) }, { a: log() }).a.felled, felled);
   assert.deepEqual(foldMet({ a: log() }, { a: log({ felled, killedYou: true }) }).a.felled, felled);
+});
+
+test('a squadmate is missed only while their place is unfilled, and only by one who flew with them', () => {
+  const w = warOf(3), [a, b, c] = w.campaign.squadron.compact;
+  for (let seed = 1; ; seed++) {
+    assert.ok(seed < 400, 'a seed where a dies and the others live');
+    const after = bank(w, { [a]: log({ downed: { how: 'brokeUp', by: 'other' } }) }, { seed });
+    if (find(after, 'compact', a) || !find(after, 'compact', b) || !find(after, 'compact', c)) continue;
+    const name = find(w, 'compact', a).callsign;
+    const past = pastFor(after, 'compact', 3);
+    assert.equal(past.fallen, name);
+    assert.deepEqual([...past.knew].sort(), [b, c].sort());
+    assert.equal(pastFor(after, 'compact', after.campaign.squadron.compact.length).fallen, null, 'every place taken');
+    const loaded = mergeProgress(JSON.parse(JSON.stringify({ ...startingProgress(3), war: after })), 3).war;
+    assert.deepEqual(pastFor(loaded, 'compact', 3), past);
+    break;
+  }
+});
+
+test("a mate never names a lost friend whose callsign someone else now flies under", () => {
+  const c = picked(2), [first, second] = c.rosters.compact;
+  const lost = (name) => ({ what: 'lost', who: 'pdead', by: 'pfoe', name, at: 1 });
+  const deeds = [lost(second.callsign), lost('NOBODYS')];
+  const campaign = { ...c, rosters: { ...c.rosters, compact: c.rosters.compact.map((p) => (p.id === first.id ? { ...p, deeds } : p)) } };
+  assert.deepEqual(squadronFor(campaign, 'compact', rankPerks(9))[0].deeds.map((d) => d.name), ['NOBODYS']);
+});
+
+test('the war and what a run takes of it carry through legs, warps and the next front', () => {
+  const c = picked(2), past = { fallen: 'LARK', knew: ['x'], changedSides: true };
+  const run = createRun(5, [], 'wayfarer', 'compact', {}, 0, [], squadronFor(c, 'compact', rankPerks(9)), '', past);
+  const fake = { cleared: true, score: 0, bounty: 0, rescue: 0, chips: 0, kills: 0, ship: shipStats(startingProgress(3), 'wayfarer'), pilotLog: {}, scan: 0, wing: [], beacon: null, combo: 1, comboTimer: 0, flawless: true, loadout: {}, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' }, player: { dmg: { hull: 1, hullMax: 1, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], ability: null, novaArmed: false, overcharge: 0, perkUses: {}, selected: 0, consumables: [], pick: 0 } };
+  for (const next of [advanceRun(run, fake, routeCards(run)[0]), foldLeg(run, fake, 'surface')]) {
+    assert.deepEqual(sectorOptions(next).sector.radio.knew, ['x']);
+  }
+  // A front won: the next one keeps the clock, the side, and the deeds of the veterans carried over.
+  let war = { ...warOf(), campaign: { ...picked(2), line: 99 } };
+  const vet = war.campaign.rosters.compact.find((p) => p.xp >= 12);
+  const deeds = [{ what: 'got', who: 'you', at: 1, front: war.campaign.front.name }];
+  war = { ...war, campaign: { ...war.campaign, rosters: { ...war.campaign.rosters, compact: war.campaign.rosters.compact.map((p) => (p.id === vet.id ? { ...p, deeds } : p)) } } };
+  const before = war.campaign.number;
+  for (let seed = 1; war.campaign.number === before || !find(war, 'compact', vet.id); seed++) {
+    assert.ok(seed < 100, 'a win the veteran lives through');
+    const run2 = { side: 'compact', sector: 20, seed, war: { line: 99, squadron: [] } };
+    const out = bankWar({ ...warOf(), campaign: war.campaign }, run2, { ...NO_TALLY, rivalCleared: 20 }, {});
+    if (find(out.war, 'compact', vet.id) && out.war.campaign.number > before) war = out.war;
+  }
+  assert.deepEqual([war.flown, war.lastSide, find(war, 'compact', vet.id).deeds], [1, 'compact', deeds]);
 });

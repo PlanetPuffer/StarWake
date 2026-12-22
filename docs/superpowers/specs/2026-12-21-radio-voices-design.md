@@ -317,7 +317,7 @@ holds the deeds, the clock and what the radio and the dossier read of them.
 **Measured** (200 careers of ten runs, `tests/tools/radiorepeat.mjs`, which now also asks for the new lines at assumed
 odds): ordinary play 0 repeats in a run and **58** over ten (58.6 before; at most 60); deep play 0 and 166 (164.5 before).
 
-**Saved**: `deeds` on a pilot, `war.flown` and `war.lastSide`, `lost` on a dead squadmate. All 16 pilots with four deeds
+**Saved**: `deeds` on a pilot, `war.flown` and `war.lastSide`, `lost` and `with` on a dead squadmate. All 16 pilots with four deeds
 each come to about 7 KB of JSON, under 10 KB with every field at its longest; the rest under 1 KB. A save from before
 loads unchanged (`tests/fixtures/save-before-memory.json`, written on `main`).
 
@@ -329,7 +329,9 @@ loads unchanged (`tests/fixtures/save-before-memory.json`, written on `main`).
 - The appendix's "shot them down before" is the rival having shot the speaker down ("put me in the ward"), and "they
   shot it down before" the speaker having shot the rival down.
 - "A friend avenged" is said by a mate whose own deed says that rival killed their friend.
-- A squadmate missed is one killed in a run they flew with you, in this campaign, whose callsign nobody has taken.
+- A squadmate missed is one killed in a run they flew with you, in this campaign. "{who}'s slot is empty" is said only
+  while a place in your squadron is unpicked, by a mate who flew that run with them (the dead keep their ids, `with`), and
+  no mate names a lost friend whose callsign another pilot now flies under.
 - "The side you last flew for" is kept as `war.lastSide`; the run it changed is not, as nothing reads it.
 - A rival's lost friends are those of their own flight, and a flight is one pilot until rival flights PR 2.
 - Deeds hold the damage kind (`kinetic`, `energy`, `explosive`) for the hails of PR 3. A deed of letting go comes with

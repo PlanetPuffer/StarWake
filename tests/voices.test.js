@@ -303,7 +303,7 @@ test('a radio with no run behind it knows nothing of one', () => {
 
 test('a line of what is remembered is said only while it is so', () => {
   const [a, b] = matesOf(2), deed = (what, id, more = {}) => ({ what, who: what === 'lost' ? 'pdead' : id, ...(what === 'lost' ? { by: id, name: 'LARK' } : {}), at: 1, ...more });
-  const f = (deeds, past = { fallen: null, changedSides: false }) => flown({ mates: [{ ...a, deeds }, b], war: { past } });
+  const f = (deeds, past = { fallen: null, knew: [], changedSides: false }) => flown({ mates: [{ ...a, deeds }, b], war: { past } });
   const about = { rival: 'pfoe' };
   for (const [fact, what] of [['putMeDown', 'fell'], ['iPutThemDown', 'got'], ['killedFriend', 'lost'], ['avenged', 'lost']]) {
     assert.ok(holds(f([deed(what, 'pfoe')]), fact, about), fact);
@@ -312,8 +312,9 @@ test('a line of what is remembered is said only while it is so', () => {
     assert.ok(!holds(f([]), fact, about), `${fact}: nothing remembered`);
   }
   assert.ok(!holds(f([]), 'remembers', about));
-  assert.ok(holds(f([], { fallen: 'LARK', changedSides: false }), 'slotEmpty') && !holds(f([]), 'slotEmpty'));
-  assert.ok(holds(f([], { fallen: null, changedSides: true }), 'changedSides') && !holds(f([]), 'changedSides'));
+  assert.ok(holds(f([], { fallen: 'LARK', knew: [a.id], changedSides: false }), 'slotEmpty') && !holds(f([]), 'slotEmpty'));
+  assert.ok(!holds(f([], { fallen: 'LARK', knew: ['pother'], changedSides: false }), 'slotEmpty'), 'one who never flew with them');
+  assert.ok(holds(f([], { fallen: null, knew: [], changedSides: true }), 'changedSides') && !holds(f([]), 'changedSides'));
   assert.ok(!holds(flown(), 'slotEmpty') && !holds(flown(), 'changedSides'), 'a run with no war remembered');
 });
 
