@@ -345,7 +345,7 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
   97%, average speed 32, every leg 20 to 40. A pilot circling at cruise sees its side 69 to 97% of the time. The
   prototype averaged 36 and 331° a minute: this one eases longer for each turn.
 - **It never rams**: parked 200 ahead of its bow, it came no nearer than 32; 300 ahead, 119. It goes nowhere at you, but it
-  does not stop for you: a pilot who holds a blind course at cruise can still fly into its side (one in 32 circling it).
+  does not stop for you: a pilot who holds a blind course at cruise can still fly into its side (one arrival in eight, circling at one radius).
 - **During a seal** (§3, item 2) it makes its phase's move: it turns onto a new leg and launches along it.
 - **Kill times** (`bossfights.mjs`): sector 1, 35 to 45 s over the eight fully upgraded loadouts, half-upgraded 42,
   stock 63 (limit 90). Sector 12: 40 to 49, half 49, stock 97. **The hull is untrimmed at 1,380.**
