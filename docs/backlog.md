@@ -1795,3 +1795,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Past the light budget the outskirts have road pools with no lamp over them.
 - The high view over a city costs more GPU time than before (see the spec's Built section): if the laptop runs hot,
   the steam's size and the craft count are the places to cut.
+
+## Capital raid finishers (PR 3's review, deferred)
+
+- `render/finisher.js` makes two closures a frame while a finisher runs (`crackle`, the columns' loop).
+- Nothing tests banking a run (closing the page) in the middle of a finisher; it banks by `endRun` as any sector does.

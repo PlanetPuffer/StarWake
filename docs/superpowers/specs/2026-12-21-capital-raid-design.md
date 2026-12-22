@@ -299,6 +299,7 @@ Where it leaves §4 and §5:
   one card there.
 - Ring flashes and the columns' burn are scaled by the sector's damage, as the jelly's are.
 - Couplings and the forge pay no points; finishing pays.
+- Pointing at the forge from beyond its reach, the bracket says `TOO FAR` (honest targeting).
 
 ## For the owner *(answered 2026-12-21: the recommendation in each)*
 
