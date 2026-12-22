@@ -16,6 +16,7 @@ import { NO_TALLY, bankWar, castFor, newWar, toggleMate } from '../src/sim/campa
 import { squadronFor } from '../src/sim/squadron.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
+import { TITLES } from '../src/sim/story.js';
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 
 const ALL = Object.entries(BANK).flatMap(([what, lines]) => lines.map((l) => ({ what, ...l })));
@@ -25,7 +26,7 @@ const LONGEST = CALLSIGNS.reduce((a, b) => (b.length > a.length ? b : a));
 test('every line: 60 characters at most with the longest names in it, no "he" or "she", nothing left unfilled, no two alike', () => {
   const COUNT = Object.values(KILL_COUNTS).reduce((a, b) => (b.length > a.length ? b : a));
   for (const { what, text } of ALL) {
-    const said = text.replace(/\{who\}|\{foe\}/g, LONGEST).replace('{n}', COUNT);
+    const said = text.replace(/\{who\}|\{foe\}/g, LONGEST).replace('{n}', COUNT).replace('{title}', TITLES.buried);
     assert.ok(said.length > 0 && said.length <= 60, `${what}: ${said.length} "${said}"`);
     assert.doesNotMatch(text, /\b(he|she|him|his|her|hers|he's|she's)\b/i, text);
     assert.doesNotMatch(said, /[{}]/, text);
@@ -33,7 +34,7 @@ test('every line: 60 characters at most with the longest names in it, no "he" or
   }
   assert.equal(new Set(ALL.map((l) => l.text)).size, ALL.length, 'no two alike');
   assert.equal(new Set(ALL.map((l) => l.key)).size, ALL.length, 'no two of one hash (voices/heard.js)');
-  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'] };
+  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who', 'title'], swear: ['foe', 'who'], finished: ['foe'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'] };
   for (const { what, text } of ALL) for (const [, k] of text.matchAll(/\{(\w+)\}/g)) assert.ok(named[what]?.includes(k), `${what} knows no {${k}}: ${text}`);
 });
 

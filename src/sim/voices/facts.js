@@ -67,10 +67,13 @@ const atFront = (air) => (air.line ?? 0) / LINE_END;
 export const killsOf = (sim, air, w) => (w.mate.kills ?? 0) + (air.met[w.mate.id]?.kills ?? 0) + sim.pilotLog[w.mate.id].kills;
 
 /**
- * What a call about rival `pilot` carries: their callsign, their id, and for the line to name, the friend of the speaker
- * they killed.
+ * What a call about rival `pilot` carries: their callsign, their id, for the line to name, the friend of the speaker
+ * they killed and the title of your nemesis, and whom they are sworn to here (`after`, story.js; 'you' for you).
  */
-export const aboutRival = (pilot) => ({ foe: pilot.callsign, rival: pilot.id, who: (w) => deedWith(w.mate, 'lost', pilot.id)?.name ?? null });
+export const aboutRival = (pilot) => ({
+  foe: pilot.callsign, rival: pilot.id, who: (w) => deedWith(w.mate, 'lost', pilot.id)?.name ?? null,
+  names: pilot.nemesis ? { title: pilot.nemesis.title } : {}, after: pilot.sworn?.to ?? null,
+});
 
 export const FACTS = Object.freeze({
   // The sector
@@ -113,6 +116,9 @@ export const FACTS = Object.freeze({
   iPutThemDown: ({ w, rival }) => deedWith(w.mate, 'got', rival) !== undefined,
   killedFriend: ({ w, rival }) => deedWith(w.mate, 'lost', rival) !== undefined,
   avenged: ({ w, rival }) => deedWith(w.mate, 'lost', rival) !== undefined,
+  nemesis: ({ names }) => Boolean(names?.title),
+  afterYou: ({ after }) => after === 'you',
+  afterMe: ({ w, after }) => after === w.mate.id,
   // The squadron
   /** All your squadron who launched, flying here: none lost, none without a place in this sector. */
   allHere: ({ sim, air }) => air.squadron.every((id) => sim.wing.some((s) => s.alive && s.mate?.id === id)),

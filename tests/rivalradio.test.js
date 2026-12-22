@@ -17,6 +17,7 @@ import { createSim } from '../src/sim/world.js';
 import { BACKGROUNDS } from '../src/sim/voices/background.js';
 import { lineKey } from '../src/sim/voices/heard.js';
 import { broken, inWords } from '../src/sim/voices/onair.js';
+import { TITLES } from '../src/sim/story.js';
 import { EXCHANGES, RIVAL_CALLS, RIVAL_FACTS, RIVAL_LINES } from '../src/sim/voices/rivals.js';
 import { DT, controls, landed, run } from './simkit.js';
 
@@ -80,7 +81,7 @@ const lineOf = (e) => ALL.find((l) => l.what === e.what && pattern(l.text).test(
 test('every rival line: 72 characters at most with short names, no "he" or "she", its facts known, no two alike', () => {
   const short = Object.values(NAMES).flatMap((s) => s.callsigns).reduce((a, b) => (b.length < a.length ? b : a));
   const filled = (text) => text.replace(/\{(who|foe|me)\}/g, short).replace(/\{(place|there)\}/g, 'the Quillon Crossing')
-    .replace(/\{(ago|since)\}/g, 'a long while back').replace(/\{n\}/g, inWords(12));
+    .replace(/\{(ago|since)\}/g, 'a long while back').replace(/\{n\}/g, inWords(12)).replace(/\{title\}/g, TITLES.buried);
   for (const { what, text } of [...ALL, ...TURNS]) {
     assert.ok(filled(text).length <= LINE_MAX, `${what}: ${filled(text).length} "${filled(text)}"`);
     assert.doesNotMatch(text, /\b(he|she|him|his|her|hers|he's|she's)\b/i, text);
@@ -332,6 +333,74 @@ test('the echo: a mate the Bloom takes for good sends their last line back broke
   assert.deepEqual([echo.id, echo.echo, echo.text], [w.mate.id, true, 'tucked in... close. tucked in. close.']);
   assert.equal(heard.id, other.mate.id);
   assert.ok(BANK.echoed.some((l) => l.text.replace('{who}', nameOf(w.mate.callsign)) === heard.text), heard.text);
+});
+
+/** What the fact `f` alone brings to `what`, as patterns. */
+const saidOf = (what, ...facts) => (c) => c.what === what && lineOf(c).needs.some((f) => facts.includes(f));
+
+test('one with a score to settle says so before anything else, on the card and by whom they want; a nemesis by their title', () => {
+  const fell = (who, name) => [{ what: 'fell', who, name, at: 8 }];
+  const texts = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = sector({ seed, memory: past(CAST[0], { downed: 2, falls: 2, deeds: fell('you', '') }) });
+    bring(sim, { ...CAST[0], owes: 'you', rival: true });
+    const [line] = theirs(hold(sim, 2));
+    assert.ok(saidOf('hail', 'swornYou')(line), line.text);
+    assert.deepEqual([line.hail, line.sworn, line.title], [true, 'YOU', undefined]);
+    texts.add(line.text);
+  }
+  assert.ok(texts.size > 3, 'not always the same');
+  const mates = matesOf(2), atMate = sector({ mates, seed: 4, quiet: 20, memory: past(CAST[0], { deeds: fell(mates[1].id, mates[1].callsign) }) });
+  bring(atMate, { ...CAST[0], owes: mates[1].id });
+  const [first, answer] = callouts(hold(atMate, 8)).filter((c) => c.what === 'hail');
+  assert.match(first.text, new RegExp(nameOf(mates[1].callsign)));
+  assert.equal(first.sworn, mates[1].callsign);
+  assert.equal(answer.id, mates[1].id, 'the exchange: the one they want answers');
+  for (const [falls, fact] of [[1, 'nemesisOnce'], [2, 'nemesisTwice']]) {
+    const sim = sector({ memory: past(CAST[0], { downed: falls, kills: 1, falls }) });
+    bring(sim, { ...CAST[0], rival: true, nemesis: { title: TITLES.closer, falls } });
+    const [line] = theirs(hold(sim, 2));
+    assert.ok(saidOf('hail', 'nemesis', fact)(line), line.text);
+    assert.equal(line.title, TITLES.closer);
+  }
+  // Once flown with you, now your nemesis: the exchange about it, whole.
+  const old = sector({ memory: past(CAST[0], { downed: 1, kills: 1, wing: 4 }) });
+  bring(old, { ...CAST[0], rival: true, nemesis: { title: TITLES.friend, falls: 0 } });
+  assert.deepEqual(callouts(hold(old, 12)).filter((c) => c.talk).map((c) => c.text), EXCHANGES.find((x) => x.needs.includes('oldFriend')).turns.map((t) => t.text));
+});
+
+test('one who does not lead but has a score to settle speaks after their leader, in the log', () => {
+  const sim = sector();
+  const at = sim.player.flight.position.clone().add(new Vector3(0, 0, -900));
+  for (const e of sim.spawnFlight(CAST.slice(0, 3).map((p, i) => ({ ...p, tier: 'regular', rival: i === 0, ...(i === 2 ? { owes: 'you' } : {}) })), at)) e.stun = 1e3;
+  const hails = theirs(hold(sim, 25)).filter((c) => c.what === 'hail' && !c.talk);
+  assert.equal(hails.length, 2, hails.map((c) => c.text).join());
+  assert.deepEqual([hails[1].name, hails[1].hail, hails[1].sworn], [nameOf(CAST[2].callsign), undefined, 'YOU']);
+});
+
+test('a squadmate swears back in their own words, in place of a word on who has come', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const mates = matesOf(2);
+    mates[1].deeds = [{ what: 'fell', who: CAST[0].id, name: CAST[0].callsign, at: 1 }];
+    const sim = sector({ mates, seed });
+    bring(sim, CAST[0]);
+    const said = callouts(hold(sim, 25));
+    const swear = said.filter((c) => c.what === 'swear');
+    assert.deepEqual(swear.map((c) => c.id), [mates[1].id], said.map((c) => c.text).join());
+    assert.ok(!said.some((c) => c.what === 'rivalIn'));
+  }
+});
+
+test("a nemesis's end: their own last words, a while of nothing, then one of yours", () => {
+  const sim = sector({ memory: past(CAST[0], { downed: 2, falls: 2 }) });
+  const e = bring(sim, { ...CAST[0], rival: true, nemesis: { title: TITLES.closer, falls: 2 } });
+  hold(sim, 14);
+  shoot(sim, e, 1e6, 'player', sim.player.id);
+  const at = [];
+  for (let t = 0; t < 20; t += DT) for (const c of callouts(hold(sim, DT))) at.push([c.what, t]);
+  assert.deepEqual(at.slice(0, 2).map(([what]) => what), ['nemesisEnd', 'finished'], at.join());
+  assert.ok(at[0][1] < 1 && at[1][1] - at[0][1] >= QUIET_AFTER, at.join());
+  assert.ok(!at.some(([what]) => what === 'rival' || what === 'lastWords'));
 });
 
 test('talk changes nothing: a sector with rivals, the radio on and silenced, ends the same', () => {

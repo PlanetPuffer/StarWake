@@ -32,6 +32,7 @@ export const RIVAL_CALLS = Object.freeze({
   gloat: call(2, 1, 8),
   downsYou: call(3, 1, 0), // your death: heard as a mate's is
   lastWords: call(2.5, 1, 8), // a downing: it cuts in on small talk, their own hail of a moment ago included
+  nemesisEnd: call(3, 1, 8), // the third victory over a nemesis (story.js): always heard
   aceArrive: call(2, 1, 4),
   aceHit: call(2, 1, 3),
   aceFalls: call(2, 1, 8),
@@ -98,6 +99,38 @@ export const RIVAL_LINES = Object.freeze({
       mateGotThemAway: [wry("{who} not flying today? Pity. You'll pass it on.")],
       gotMate: ["{who}! They put you back together. I'd wondered."],
       killedMate: ["Is that {who}'s place behind you? It looks empty."],
+      swornYou: ["Everyone else can leave. I'm here for you.", wry("I promised someone your ship. Don't make a liar of me."),
+        'You shot me down. I came back for you.',
+        'This is between you and me.',
+        'I have no business with the others. Only with you.',
+        'I have thought about last time. I am ready now.',
+        'I will not turn back this time.',
+        'Last time you won. Try it again.',
+        wry('I owe you one ship, slightly used.'),
+        wry(needs('leads', "Flight, spread out. The quiet one's mine.")),
+      ],
+      swornMate: ['No war today. Just you, {who}.',
+        '{who}. You shot me down. My turn.',
+        'I am here for {who}. The rest of you can go.',
+        '{who}, I have been looking for you.',
+        '{who}. I hoped you would be here.',
+        wry('{who}. You still owe me a ship.'),
+      ],
+      nemesis: ['You know who this is.', wry("They gave me a name because of you. I'd have kept my own."), wry('People ask about us, you know.'),
+        'It is me again.',
+        'We keep meeting. It ends with one of us.',
+        'Here we are again.',
+        'I knew it would be you.',
+        'They call me {title} now. That is your doing.',
+      ],
+      nemesisOnce: ['One to you. It will not be two.'],
+      nemesisTwice: [wry('Every ship they give me ends up with your holes in it. Come on, then.'),
+        'If I lose this one, I am done.',
+        'You have beaten me twice. This is the last time.',
+      ],
+      leadsAlone: [wry({ text: '{n} of us, one of you. I did ask for a fair fight.', count: 'flight' }),
+        { text: '{n} of us are here. You are on your own.', count: 'flight' },
+      ],
     },
   },
   ward: {
@@ -158,6 +191,7 @@ export const RIVAL_LINES = Object.freeze({
       '{who} is out of it.',
       'That was {who}. You are next.',
     ],
+    facts: { settled: ['That was for last time, {who}.', 'I came for {who}. That is done.', wry('{who} and I are even. I feel better.')] },
   },
   downsYou: {
     compact: ['And there it is. Good fight. Go home.', wry("You'll be back. I'll leave a light on."), "I'd hoped for more, honestly.",
@@ -169,6 +203,8 @@ export const RIVAL_LINES = Object.freeze({
     ],
     facts: {
       youShotAt: ["That's for {place}."],
+      nemesis: ["I thought I'd feel something.", 'It is done, then.', 'So that is how it ends.'],
+      swornYou: ['That was for last time.', 'That is what I came for.'],
       friendOwed: ["That's for {who}."],
     },
   },
@@ -201,6 +237,12 @@ export const RIVAL_LINES = Object.freeze({
       thirdFall: [wry(counting('falls', 'thirdFall', "That's {n} ships. They'll start charging me."))],
     },
   },
+  nemesisEnd: { any: [wry("Who's going to chase you now?"), wry("I had a line ready for this. It's gone."),
+      'That is three. I am finished.',
+      'I think I always knew it would be you.',
+      'No more after this one. Goodbye.',
+      'You win. That is the end of it.',
+    ] },
   aceArrive: { any: [wry('{me}. No flag, no friends, no refunds.'), wry("Nothing personal. It's barely even professional."), wry("Someone's paying for you. Not much. Don't be hurt."), wry(needs('alone', 'Both your navies want me dead. Only you turned up.')),
       '{me}. I have been paid to find you.',
       'This is only work. Nothing more.',
@@ -232,7 +274,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
-  'hurt', 'staying',
+  'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */
@@ -240,7 +282,7 @@ const them = (text, after = 1.8) => ({ by: 'them', text, after });
 const mate = (text, after = 1.8) => ({ by: 'mate', text, after });
 /**
  * The exchanges a moment may bring in place of its one line (§3.1): the `call` it stands in for, what it `needs`, the
- * count its `{n}` is, and its turns. The appendix's numbers 4, 5 and 10 come with quarter, the duel and the nemesis.
+ * count its `{n}` is, and its turns. The appendix's numbers 4 and 5 come with quarter and the honour duel.
  */
 export const EXCHANGES = Object.freeze([
   { call: 'hail', needs: ['mateGotThem', 'mateGotThemAt'], turns: [them('Which of you is {who}?'), mate('Depends who\'s asking.'), them("You cut my tail off at {place}. I'd like yours.")] },
@@ -250,4 +292,6 @@ export const EXCHANGES = Object.freeze([
   { call: 'aceArrive', needs: [], turns: [them("Nothing personal. It's barely even professional."), mate('What are they paying?'), them("For you? Nothing. You're extra.")] },
   { call: 'hail', needs: ['own', 'isRookie'], turns: [them('This is {me}. Prepare yourself. Please.'), mate('First day?'), them('...Second.')] },
   { call: 'hail', needs: ['gotMate'], turns: [them('{who}! They put you back together.'), mate('Most of me. You kept a bit.'), them("It's on a shelf.")] },
+  { call: 'hail', needs: ['nemesis', 'oldFriend'], turns: [them('People ask about us, you know.'), mate('What do you tell them?'), them('That lead still drifts left when it matters.')] },
+  { call: 'hail', needs: ['swornMate'], turns: [them('You shot me down, {who}.'), mate('You would have done the same.'), them('I am about to.')] },
 ]);

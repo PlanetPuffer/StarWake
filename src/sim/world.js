@@ -115,7 +115,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { blowAt, remembers } from './memory.js';
-import { oaths } from './story.js';
+import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
@@ -1142,7 +1142,7 @@ export function createSim({
      */
     spawnRival(pilot, position, quaternion) {
       const aim = player.alive ? player.flight.position : startPoint;
-      return addRival(pilot, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
+      return spawnFlight([pilot], position, quaternion ?? lookRotation(position, aim, new Quaternion()), null).ships[0];
     },
     /** A rival flight of `pilots`, the leader first, arrives as a sector brings one (see spawnFlight), at `position` (else ahead of you) as spawnRival's. */
     spawnFlight(pilots, position = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(FLIGHT_AHEAD_OF_YOU).add(player.flight.position), quaternion) {
@@ -3452,7 +3452,7 @@ export function createSim({
     emit({ type: 'warpIn', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
   }
 
-  let newRival = null; // here and remembered by one of the wing, not yet said: `{ ship, until }`
+  let newRival = null; // here, and remembered by one of the wing, your nemesis or sworn to you, not yet said (a mate sworn to them says so instead: voices/onair.js): `{ ship, until }`
 
   /** Every arrival runs down; a ship (not a part) that has arrived says so. */
   function stepArrivals(dt) {
@@ -3463,7 +3463,8 @@ export function createSim({
       ship.arrival = 0; // on the step its time is up, not one later for the float's error
       if (!ship.alive || ship.mount) return;
       emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
-      if (ship.role === 'rival' && voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
+      if (ship.role !== 'rival' || sim.wing.some((w) => w.pilot?.sworn?.to === ship.pilot.id)) return;
+      if (ship.pilot.nemesis || ship.pilot.sworn?.to === 'you' || voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
     };
     sim.enemies.forEach(tick);
     sim.wing.forEach(tick);
@@ -4770,6 +4771,7 @@ export function createSim({
     if (e.mate) return; // a mate's wingDown says it (see destroy)
     // A nemesis goes down by their title, and a victory of yours over them by its count, as the bank will have it (story.js).
     const victory = p.nemesis && !spared && downed.by === 'you' ? { falls: p.nemesis.falls + 1 } : {};
+    if (p.nemesis) e.pilot.finished = victory.falls >= NEMESIS.lives;
     emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: spared ? 'gotOut' : downed.how, by: downed.by, ...(p.nemesis ? { title: p.nemesis.title } : {}), ...victory });
   }
 
@@ -5475,7 +5477,7 @@ export function createSim({
     if (e.mount) return;
     const third = sim.radio.third('you', sim.time);
     const saved = sim.wing.filter((w) => w.mate && w.attacker === e.id && sim.time - w.attackedAt <= GUARD_TIME);
-    if (e.pilot) callout('rival', voices(), aboutRival(e.pilot));
+    if (e.pilot) e.pilot.finished || callout('rival', voices(), aboutRival(e.pilot)); // your nemesis's end is not talked over (voices/onair.js)
     else if (saved.length > 0) callout('saved', saved, { enemy: e });
     else if (third) callout('spree', voices());
   }
