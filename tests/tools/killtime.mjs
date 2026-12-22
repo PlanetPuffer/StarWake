@@ -1,14 +1,16 @@
 // How long a raider takes to kill, measured in the sim: for a change to a ship's size, boxes or flight, which the
 // difficulty harness (tests/curvekit.js) cannot see, its ships being hull and shield over damage alone. The raider
-// flies as itself in an empty arena, alone, as tough as sector SECTOR makes it; you are invincible, with the stock ship and one gun:
-//   steady   held still, from 240 off, your nose wandering WANDER degrees (RMS) about the lead: a pilot who keeps his
-//            distance. Three figures: 1.5, 3 and 6 degrees (the aim assist takes your bolts onto the lead inside 2.5);
-//   chase    flown by the ship's own flight, 3 degrees of wander on the stick, keeping about 150 off it.
-// Each is seconds from the first shot to the kill (the mean over LOOKS looks, `+n` when n of them outlived CAP
-// seconds, counted at CAP). With `plates`, a
-// Reaver first strips that many wrecks beside it, you out of its reach; its plates are hit as they come.
-// Run it on this branch and, to compare, on another checkout's src (e.g. main's, extracted with
-// `git archive origin/main src | tar -x -C <dir>`, with a node_modules link beside it):
+// flies as itself in an empty arena, alone, as tough as sector SECTOR makes it; you are invincible, with the stock ship
+// and one gun:
+//   steady   held still, from 240 off, your nose wandering about the lead: a pilot who keeps his distance. Every
+//            WANDER_TIME it makes for a new point, 1.5, 3 or 6 degrees RMS off (three figures; easing between points
+//            keeps the nose itself within about 0.8 of that). The aim assist takes your bolts onto the lead inside 2.5;
+//   chase    flown by the ship's own flight, 3 degrees of the same wander on the stick, keeping about 150 off it.
+// Each is seconds from the first shot to the kill: the mean over LOOKS looks, `+n` when n of them outlived CAP seconds
+// (counted at CAP; a raider that keeps out past a gun's reach reads so all through, as a Reaver does the scatter gun's
+// from `steady`). With `plates`, a Reaver first strips that many wrecks beside it, you out of its reach; its plates are
+// hit as they come. Run it on this branch and, to compare, on another checkout's src (e.g. main's, extracted with
+// `git archive origin/main src package.json | tar -x -C <dir>`, with a node_modules link beside it):
 //
 //   node tests/tools/killtime.mjs <role>[:plates],... [<path to a src folder>]      e.g. reaver,reaver:2,gunboat
 import { resolve } from 'node:path';
@@ -55,7 +57,7 @@ function stage(role, plates, look, primary) {
   return { sim, e };
 }
 
-/** Fly `controls(i)` at `e` until it dies or CAP; `{ time, dead, landed }`, from the first shot. */
+/** Fly `controls(i)` at `e` until it dies or CAP; `{ time, dead }`, from the first shot. */
 function fight({ sim, e }, controls) {
   let first = null;
   for (let i = 0; i < Math.round((CAP + 20) / DT); i++) {

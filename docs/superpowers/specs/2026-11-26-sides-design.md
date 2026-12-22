@@ -785,7 +785,7 @@ The Compact's own frigate, the first of the side-unique roles. Plan: `docs/super
 Numbers as above unless named here. My rulings, as the builder, are marked as such; nobody was there to ask.
 
 - **The role** (`ROLE_STATS.reaver`, `src/sim/ai.js`): an armoured frigate, 110 hull and 20 shield, its turret every
-  0.4 s, 400 points, radius 5–5.8. *(Ruling)* It was planned at 160 hull with plates of 12% cover: main already sits
+  0.4 s, 400 points, radius 5–5.8 (now 130 hull and 7.5–8.7: "The Reaver, bigger" below). *(Ruling)* It was planned at 160 hull with plates of 12% cover: main already sits
   at 2.197× of the deep band's 2.2× kill-time ceiling (the unaligned pilot in Hegemony space, sector 15), and the
   planned Reaver took it to 2.202× (2.201× at 150 hull, 2.199× at 100). So its hull was cut to 110 and its plates' cover
   to 10% (2.199×), rather than the band touched. It toughens the longer it is left: at four plates every hit lands
