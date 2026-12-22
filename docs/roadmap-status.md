@@ -204,7 +204,7 @@ squad's voices, radio PR 1), and the specs #245, #249 to #254, #256, #259, #261,
 | Branch | What | Note |
 |---|---|---|
 | `carrier-course` (#275) | Bosses harden and seal, and the carrier whole (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269), which is closed when it lands; waits for the owner's answers below, then merges main again (#277 clashes in `hud.js` and `gpuframe.mjs`) |
-| `squad-wing` (#279) | The wing (squadron duel PR 1) | built and checked, no band loosened; waits for the owner's answer below. Whichever of these two lands second resolves the clash in `hud.js`, `main.js` and two test files, and runs the bands again |
+| `squad-wing` (#279) | The wing (squadron duel PR 1) | built and checked, no band loosened; **accepted as built by the owner on 2026-12-22** (the settings beyond §8, the longer sectors, and 56 to 62% of the kills beside a strong four), to be judged by playing. Lands before the carrier (#275), which then resolves the clash in `hud.js`, `main.js` and two test files, and runs the bands again |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -232,7 +232,8 @@ Most of these edit `world.js`: at most two of them at a time, the rest render or
 
 **Watch**: `tests/capitalperf.test.js` fails about one run in three on main under load and sits close to its limit: run it
 alone on a quiet machine and look at it. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
-bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that build stops and asks if they cannot hold.
+bands hold with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
+change to a squadron sector measures them again.
 
 **Open with the owner** (the coordinating session's pick first):
 
@@ -240,9 +241,6 @@ bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that bui
   (keep 10); each launch of its last stand brings another elite (keep); strong and weak hits show on a hardened boss as on
   any, dull only while it is sealed (change to that: as built, a fully upgraded ship sees dull hits for about 93% of a
   sector 1 carrier fight).
-- *The wing (#279), which waits on this*: it holds the approved 30 to 55% of an average pilot's kills over rosters in
-  general, but a strong four still does 56 to 62%, and 21 of 144 average flights had not cleared in 300 s (2 before).
-  Accept and judge by playing, or rein in strong rosters.
 - *The radio (#278)*: a guardian's "on the one shooting at you" said half as often, or every time as now; the extra lines
   (PR 7) sooner, or in the planned order. Lines heard in an earlier run are at 59 over ten runs, against a target of 60.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
@@ -299,8 +297,8 @@ focus (the owner may reorder them):
   **PR 1 built in PR #239** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
-  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** follows in a build of its
-  own (it moves the squadron bands); the bounty ace has it (below). The owner wants it for every named pilot.
+  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** is built with the
+  squadron duel's PR 1 (#279), in squadron sectors only; the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (it was fixed at level 3) and a bounty to match. **Spec approved**
@@ -392,7 +390,8 @@ focus (the owner may reorder them):
 - **Squadron against squadron** (`2026-12-21-squadron-duel-design.md`; the owner, 2026-12-21: squadron sectors feel
   overpowered but are liked, and a squadron v squadron sector is wanted that does not empty either roster). A wing that
   hunts in pairs and waits for your lead, and a **squadron duel** that ends when a side breaks. **Approved by the
-  owner on 2026-12-21**. Three PRs: the wing; rival flights PR 2, amended; the duel.
+  owner on 2026-12-21**. Three PRs: the wing (**built in PR #279**; see the spec's Built section); rival flights PR 2,
+  amended; the duel.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface

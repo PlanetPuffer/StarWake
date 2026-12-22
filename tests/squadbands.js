@@ -11,8 +11,8 @@
 // each side ability at the rank that sells it (see flightsOf). None is curve.test.js's own. An escort and an intercept that bring a wing and a defend
 // (objectives.js), the first two of the squadron flying each, hold them too (the pilot on the pulse blasters, as
 // curve.test.js holds theirs), with the step in a step between kinds: into an escort or an intercept from a solo
-// sector of its space, into a defend from a squadron's defence of the fewest places or the most, the same mates
-// flying. A squadron's defence and its attack cost the model
+// sector of its space, into a defend from a squadron's defence of every count of places, with your capital in
+// it and without, the same mates flying. An unnamed wing of three is held here too; curve.test.js holds two and four. A squadron's defence and its attack cost the model
 // the same (both fought against the rival's raiders), so the defence is measured and the attack checked equal. A
 // squadron sector is measured on both its shapes (the boss odds design, §2): with its boss and boss-less, its last
 // wave a finale, held against the boss sector it replaces (see curvekit.js holdsShapes). An objective has no boss, so one shape; the step into it from a squadron
@@ -37,11 +37,12 @@ const squad = (role, wing, capital) => Object.freeze({ kind: 'squadron', role, w
  * squadron upgrades' Built section) found closest to a band, kept so the suite catches a change that moves them: a
  * rookie beside a mate with everything bought in two places (a Compact pilot's kill time), a regular or a rookie with
  * everything bought beside a veteran in three (a gunned Compact pilot's floor, a regular beside a veteran at 0.90005
- * plain), and a rookie with two mates with everything bought in three (a Hegemony pilot's attrition).
+ * plain), a rookie with two mates with everything bought in three, and two rookies with a veteran (a Hegemony pilot's
+ * attrition).
  */
 const EDGES = [
   ['rookie', 'regular+'], ['rookie', 'rookie+'], ['regular+', 'veteran'], ['rookie+', 'veteran'],
-  ['rookie', 'regular+', 'regular+'], ['rookie', 'rookie+', 'rookie+'],
+  ['rookie', 'regular+', 'regular+'], ['rookie', 'rookie+', 'rookie+'], ['rookie', 'rookie', 'veteran'],
 ];
 /**
  * The squadrons of `wing` places measured: one mate up to `wing` of each tier, and `wing` of mixed tiers; the same
@@ -54,7 +55,7 @@ const squadsOf = (wing) => [
   ]),
   ...EDGES.filter((mates) => mates.length <= wing),
 ];
-const squadName = (mates) => (new Set(mates).size === 1 ? `${mates.length} ${mates[0]}` : mates.join(', '));
+const squadName = (mates) => (mates.length === 0 ? 'none' : new Set(mates).size === 1 ? `${mates.length} ${mates[0]}` : mates.join(', '));
 /** Every count of places a squadron sector draws (sectormix.js SQUADRON_WING, the fewest and the most). */
 const WINGS = Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i);
 
@@ -99,7 +100,7 @@ export function squadronBands(side, { capital = false } = {}) {
     assert.deepEqual(armedCost(12, p, finaleOf(attack), 0, false, mates), armedCost(12, p, finaleOf(defence), 0, false, mates));
   });
 
-  for (const wing of WINGS) for (const mates of squadsOf(wing)) {
+  for (const wing of WINGS) for (const mates of wing === 3 ? [[], ...squadsOf(wing)] : squadsOf(wing)) {
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home) };
     test(`the bands hold flying for the ${SIDES[side].short} in a squadron sector of ${wing} places${yours}, mates ${squadName(mates)} flying, on every fit at its ranks, its boss sectors and its boss-less ones`, (t) => {
       for (const { primary, fit, rank, regulars } of flightsOf(side, capital)) {
@@ -169,11 +170,11 @@ export function squadronBands(side, { capital = false } = {}) {
       const g = cost(12, gunned, { waves: of[11].waves, boss: 0 });
       t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
       holdsBands(of, g, ref);
-      for (const places of SQUADRON_WING) {
-        const before = { ...defend, mix: squad('defence', places, null) };
+      for (const places of WINGS) for (const cap of [null, CAPITALS[side]]) {
+        const before = { ...defend, mix: squad('defence', places, cap) };
         for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
           const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, before, lift, false, mates), boss: 0 }).attrition;
-          assert.ok(step <= BANDS.kinds, `sector ${s}: a wall from a squadron's defence of ${places} places (${((step - 1) * 100).toFixed(1)}%)`);
+          assert.ok(step <= BANDS.kinds, `sector ${s}: a wall from a squadron's defence of ${places} places${cap ? ` with your ${cap}` : ''} (${((step - 1) * 100).toFixed(1)}%)`);
         }
       }
     });

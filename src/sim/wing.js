@@ -2,7 +2,8 @@
 // the owner's rule: the enemy that last shot it first; else hunting the nearest fair enemy within its roam of you,
 // your target counted nearer (a nudge, not an order); and only with nothing to fight, a loose spot on your wing.
 // Each has a temperament (how far it roams, how soon it reconsiders, how long it holds a spot, its favourite spot),
-// so no two act alike and none is glued to a station. This module is pure: it plans an arrival from the wing's own
+// so no two act alike and none is glued to a station. In a squadron sector they wait for you and hunt by turns (see
+// pairs.js and dutyOf). This module is pure: it plans an arrival from the wing's own
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
@@ -13,6 +14,7 @@ import {
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
+import { inSquad, leading } from './pairs.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
 export const WING_HULL = 80;          // a wingman's hull, whatever its ship…
@@ -51,8 +53,10 @@ const PASS_FAR = 250;                 // (or until this far out)
 const KEEP_APART = 15;                // wingmen and you push apart this close
 const CLOSE_MARGIN = 25;              // it closes on its enemy at this much over the enemy's speed
 const BOOST_FAR = 350;                // it boosts toward an enemy or a spot this far off, nose on
+const CLOSE_FAR = 120;                // your squadron's wing boosts to its spot from this far off: they keep on your shoulders
 const BOOST_CONE = (25 * Math.PI) / 180;
 const AVOID_WEIGHT = 1.5;
+const COVER_REACH = 300;              // covering you, a wingman goes for an enemy this near you at most
 const SPOT_REACH = 10;                // a spot is met this close, for the pull-up
 
 const _a = new Vector3();
@@ -142,7 +146,7 @@ export const wingShip = (shipId) => {
 };
 
 /** A wingman's mind at arrival: what it is doing, and when it next reconsiders. */
-export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: null, range: 0, linger: 0, pass: 0 });
+export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: null, range: 0, linger: 0, pass: 0, duty: null });
 
 /**
  * Whom the wing flies with: an escort's convoy (the first of its freighters still out, see escort.js) while it is
@@ -210,6 +214,12 @@ function weighed(w, e, sim) {
   return d;
 }
 
+/** Whether `w` is out past its roam and LEASH from you, so comes back whatever it was doing. */
+const strayed = (w, sim) => w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
+
+/** Whether `w` has anyone to hunt from where they are (see weighed): who an empty-handed hunter's turn may go to (pairs.js). */
+export const hasPrey = (w, sim) => !strayed(w, sim) && sim.enemies.some((e) => weighed(w, e, sim) < Infinity);
+
 /** The enemy that shot `w` lately, while it is fair and near enough to fight; else null. */
 function attackerOf(w, sim) {
   if (sim.time - w.attackedAt > (w.flying?.habit === 'grudge' ? Infinity : ATTACKER_TIME)) return null;
@@ -254,6 +264,54 @@ function hunt(w, sim) {
 }
 
 /**
+ * What `w` of your squadron's wing is on in a squadron sector (see pairs.js): `'hunt'` in their turn, `'cover'` beside
+ * you while another hunts, `'hold'` while you do not fight; null in any other sector, and for a wingman a beacon or an
+ * ability brought: they fight on their own as ever.
+ */
+export function dutyOf(w, sim) {
+  if (!sim.lead || !inSquad(w, sim)) return null;
+  return w.turn.hunting ? 'hunt' : leading(sim) ? 'cover' : 'hold';
+}
+
+/** Whether enemy `e` is on you: the one that last shot you, within GUARD_TIME, or one latched onto your hull. */
+const onYou = (e, sim) => (e.id === sim.hurtYou.by && sim.time - sim.hurtYou.at <= GUARD_TIME) || e.latch?.host === sim.player;
+/** Whether enemy `e` is on one of your squadron's wing: the one that last shot them, within ATTACKER_TIME, or one latched onto them. */
+const onWing = (e, sim) => sim.wing.some((o) => inSquad(o, sim) && ((o.attacker === e.id && sim.time - o.attackedAt <= ATTACKER_TIME) || e.latch?.host === o));
+
+/**
+ * The enemy `w` takes while they cover you or hold (see dutyOf), within COVER_REACH of you: one shooting at you or, covering,
+ * on your tail; else one shooting at them or, holding, at any of the wing. The nearest you, one another of the wing is on
+ * only with no other; else null. (A guardian covering guards you by their habit first: see guardOf.)
+ */
+function coverFoe(w, sim, duty) {
+  const you = sim.player.flight;
+  let best = null, bestRank = Infinity;
+  for (const e of sim.enemies) {
+    if (!huntable(w, e, sim)) continue;
+    const d = e.flight.position.distanceTo(you.position);
+    if (d > COVER_REACH) continue;
+    forwardOf(you.quaternion, _fwd);
+    const yours = onYou(e, sim) || (duty === 'cover' && behind(you, e));
+    if (!yours && !(duty === 'hold' ? onWing(e, sim) : e.id === w.attacker && sim.time - w.attackedAt <= ATTACKER_TIME)) continue;
+    const taken = sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e);
+    const rank = d + (yours ? 0 : COVER_REACH) + (taken ? 2 * COVER_REACH : 0);
+    if (rank < bestRank) [best, bestRank] = [e, rank];
+  }
+  return best;
+}
+
+/** A wingman's spot beside you while they cover you or hold: a shoulder each, then behind and above, by their place among those there. */
+const SHOULDERS = Object.freeze(['left', 'right', 'behind', 'above']);
+function shoulder(w, sim) {
+  let i = 0;
+  for (const o of sim.wing) {
+    if (o === w) break;
+    if (inSquad(o, sim) && !o.turn.hunting) i++;
+  }
+  return SHOULDERS[i % SHOULDERS.length];
+}
+
+/**
  * A fresh spot on your wing for `w` from `rng`, held for its temperament's linger: its favourite half the time, else
  * any; at a range in SPOT_RANGE.
  */
@@ -265,9 +323,11 @@ function pickSpot(w, rng) {
 }
 
 /**
- * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian mate
- * whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort or a defend it guards the
- * convoy or the station instead (see guardThink). Draws from `rng` (the wing's stream) only for spots.
+ * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian
+ * mate whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH
+ * from you it comes back whatever it was doing. In an escort or a defend it guards the convoy or the station instead
+ * (see guardThink). In a squadron sector, only a hunter in their turn does all that; one covering you or holding
+ * keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
   if (w.side !== sim.player.side) { // a rider's, before any job of yours
@@ -293,9 +353,21 @@ export function think(w, sim, rng, dt) {
   m.think -= dt;
   if (m.doing === 'escort') m.linger -= dt;
   if (m.foe && !fairFor(w, m.foe)) m.think = 0;
+  const duty = dutyOf(w, sim);
+  if (duty !== m.duty) [m.duty, m.think] = [duty, 0];
   if (m.think > 0) return;
   m.think = w.temper.repick * (w.flying?.fly.repick ?? 1);
-  const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
+  if (duty === 'cover' || duty === 'hold') {
+    const foe = (duty === 'cover' && w.flying?.habit === 'guardian' ? guardOf(w, sim) : null) ?? coverFoe(w, sim, duty);
+    if (foe !== m.foe) m.pass = 0;
+    m.foe = foe;
+    m.doing = !foe ? 'escort' : w.flying?.habit === 'guardian' && onYou(foe, sim) ? 'guard' : 'attacker';
+    if (foe) return;
+    if (m.spot === null || m.linger <= 0) pickSpot(w, rng);
+    m.spot = shoulder(w, sim);
+    return;
+  }
+  const leashed = strayed(w, sim);
   const guard = leashed || w.flying?.habit !== 'guardian' ? null : guardOf(w, sim);
   const attacker = leashed || guard ? null : attackerOf(w, sim);
   const foe = guard ?? attacker ?? (leashed ? null : hunt(w, sim));
@@ -534,13 +606,13 @@ export function wingControls(w, sim, dt) {
     const want = rival ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
     const e = rival ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
-      ...steer, throttle: throttleFor(f, p, want), boost: d > BOOST_FAR && _fwd.angleTo(to) < BOOST_CONE,
+      ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,
       fire: e !== null, aim: e ? _fwd.clone() : null,
     };
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
   if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
-  if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's (see the world's addRival): never yet a mate's
+  if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's, or a mate's in a squadron sector (see the world's seatMate)
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
@@ -551,10 +623,10 @@ function mateControls(w, sim, c) {
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
 }
 
-// Dodging (the rival flights design, §4, the owner's of 2026-12-08): a named pilot lined up in your sights, or hit,
+// Dodging (the rival flights design, §4, the owner's of 2026-12-08): a named pilot lined up in a foe's sights, or hit,
 // dodges, each by their own traits and in their habit's style. One mechanism for every named pilot (`flying.dodge`, see
-// createFlying): the rivals and the bounty's ace have it on; your squadron's mates get it in a build of their own (it
-// moves the squadron bands).
+// createFlying): the rivals, the bounty's ace, and your squadron's mates in a squadron sector (the squadron duel
+// design, §2: the bands of the sectors they fly elsewhere stand on mates who do not).
 
 /**
  * How a ship flown by someone flies (`ship.flying`: a rival's, a squadron mate's, a bounty ace's; null for any other):
@@ -566,8 +638,8 @@ function mateControls(w, sim, c) {
 export const createFlying = ({ traits, habit }, map, pace) => ({ traits, habit, fly: map(traits), dodge: pace ? createDodge(pace) : null, hitAt: -Infinity, hurtBy: -1 });
 
 /**
- * The dodge's numbers: a pilot is lined up while you have them as your target with your lead within `cone` (radians),
- * or was hit within `hit` seconds; they start a dodge once lined up for `react` seconds times their reflexes' react
+ * The dodge's numbers: a pilot is lined up while a foe has them in their sights (see linedUpBy: yours, you with your
+ * lead within `cone`, in radians), or was hit within `hit` seconds; they start a dodge once lined up for `react` seconds times their reflexes' react
  * (pilots.js rivalFlying), and on an attack run (firing on their foe) `hold` seconds more times their nerve (a steady
  * pilot holds the run, a nervous one breaks away early); a dodge lasts `time` seconds times their aggression's press
  * (a pushy pilot turns back in sooner), then they rest `rest` times press (and the dodge's `pace`) before the next.
@@ -581,24 +653,49 @@ export const DODGE = Object.freeze({ cone: (4 * Math.PI) / 180, hit: 0.5, react:
 export const DODGE_STYLE = Object.freeze({ jinker: 'jink', hunter: 'roll', guardian: 'break', grudge: 'break', stubborn: 'break', wingmate: 'break' });
 /**
  * A dodge's state (`flying.dodge`, see createFlying): how long lined up, the dodge's time left and the rest after, its
- * side (±1) and count; and its `pace`, how many times DODGE's rest it takes: 1 a rival's, an ace's longer in the early
+ * side (±1) and count, `by` whose fire it is (a mate's foe's id); and its `pace`, how many times DODGE's rest it takes: 1 a rival's, an ace's longer in the early
  * sectors (pilots.js aceDodgeAt).
  */
-export const createDodge = (pace = 1) => ({ lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, pace });
+export const createDodge = (pace = 1) => ({ lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, by: -1, pace });
+
+/**
+ * Who has `w` in their sights: for a rival, an ace or a mate turned against you, you, with them as your target and your
+ * lead on them within DODGE.cone; for a mate of yours, the first enemy hunting them (ai.js sideQuarry) within JINK_RANGE
+ * with its nose within DODGE.cone of them. Else null.
+ */
+function linedUpBy(w, sim) {
+  const p = sim.player;
+  if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= DODGE.cone ? p : null;
+  for (const e of sim.enemies) {
+    if (!fair(e) || sideQuarry(e, sim) !== w) continue;
+    const d = _b.copy(w.flight.position).sub(e.flight.position).length();
+    if (d < JINK_RANGE && forwardOf(e.flight.quaternion, _fwd).angleTo(_b) <= DODGE.cone) return e;
+  }
+  return null;
+}
+
+/** Where the fire `w` dodges comes from: you (your last seen place with you down), or for a mate of yours the enemy they dodge, if it still flies, else straight ahead of them. */
+function fireFrom(w, sim) {
+  const p = sim.player;
+  if (!(w.wing && w.side === p.side)) return p.alive ? p.flight.position : sim.lastSeen;
+  const e = sim.enemies.find((x) => x.id === w.flying.dodge.by && x.alive);
+  return e ? e.flight.position : _b.copy(w.flight.position).addScaledVector(forwardOf(w.flight.quaternion, _fwd), 1);
+}
 
 /**
  * The controls `c` of `w` (a named pilot or an ace, changed in place) with their dodge a step on (see DODGE, DODGE_STYLE): out of a
- * dodge, the time they have been lined up (by you, or a hit) runs, and once it passes their delay a dodge starts, to
- * the side of your line of fire they draw by turns (each dodge the other way, its first by their ship's id); in one,
+ * dodge, the time they have been lined up (or hit) runs, and once it passes their delay a dodge starts, to
+ * the side of the line of fire (yours, or for a mate their foe's: see linedUpBy) they draw by turns (each dodge the other way, its first by their ship's id); in one,
  * the style steers. Draws nothing.
  */
 export function dodgeControls(w, sim, c, dt) {
   const { dodge: d, fly, traits, habit, hitAt } = w.flying, p = sim.player;
   if (d.left <= 0) {
     d.rest = Math.max(0, d.rest - dt);
-    const aimed = p.alive && p.target === w && p.leadAngle <= DODGE.cone;
-    const hit = sim.time - hitAt <= DODGE.hit;
-    d.lined = aimed || hit ? d.lined + dt : 0;
+    const by = linedUpBy(w, sim), hit = sim.time - hitAt <= DODGE.hit;
+    if (by) d.by = by.id;
+    else if (hit) d.by = w.flying.hurtBy;
+    d.lined = by || hit ? d.lined + dt : 0;
     const delay = DODGE.react * fly.react + (c.fire ? DODGE.hold * traits.nerve : 0);
     if (d.rest > 0 || d.lined < delay) return c;
     d.n++;
@@ -618,7 +715,7 @@ export function dodgeControls(w, sim, c, dt) {
     c.boost = d.t <= DODGE.kick; // a kick of boost to start it
     return c;
   }
-  _line.copy(f.position).sub(p.alive ? p.flight.position : sim.lastSeen); // your line of fire, out to them
+  _line.copy(f.position).sub(fireFrom(w, sim)); // the line of fire, out to them
   if (_line.lengthSq() < 1e-6) forwardOf(f.quaternion, _line);
   _line.normalize();
   _up.set(0, 1, 0);
@@ -702,11 +799,11 @@ function gunOf(w, sim) {
   return _gun;
 }
 
-/** A fair enemy (not one yours to take, see yoursToTake) within `reach` across `w`'s nose cone, or null: the one a wingman flying your wing fires at. */
+/** A fair enemy (not one yours to take, see yoursToTake) within `reach` across `w`'s nose cone, or null: the one a wingman flying your wing fires at; holding (see dutyOf), only one shooting at you or at them. */
 function crossing(w, sim, reach) {
-  const f = w.flight;
+  const f = w.flight, holds = w.mind.duty === 'hold';
   for (const e of sim.enemies) {
-    if (!fairFor(w, e) || yoursToTake(e)) continue;
+    if (!fairFor(w, e) || yoursToTake(e) || (holds && !onYou(e, sim) && !onWing(e, sim))) continue;
     _rel.copy(e.flight.position).sub(f.position);
     if (_rel.length() < reach && _fwd.angleTo(_rel) < WING_GUN.cone) return e;
   }

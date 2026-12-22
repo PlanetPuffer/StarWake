@@ -59,6 +59,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare.
+- `node tests/tools/wingshare.mjs [<hands>] [--seeds n] [--sectors ...] [--sides ...] [--tier ...]`: how much of a
+  squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
+  nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   band and perf limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its

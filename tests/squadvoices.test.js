@@ -301,6 +301,7 @@ test('a mate down is said by another; a grudge-holder hit says so; a guardian tu
   for (const x of c.enemies) x.alive = false;
   const closing = foeAt(c, c.player.flight.position, new Vector3(0, 1, 0), 200);
   closing.flight.velocity.set(0, -50, 0);
+  c.lead.shotAt = c.time; // you are fighting, so they hunt (see pairs.js)
   const quiet = asked(c);
   c.wing[0].mind.think = 0;
   step(c, DT);

@@ -9,6 +9,8 @@
 // Prints the case count, the failures (first 12) and the worst value seen for each band. A squadron sector is checked
 // on both its shapes, with its boss and boss-less, the boss-less one against the boss sector it replaces (the boss odds
 // design, §2 and its amendment; see curvekit.js holdsShapes): `overAtt` and `overKt` the most it comes out over it.
+// `step` is the most one sector is over the one before it, from sector 7. It holds no step between kinds of sector but
+// into an objective: tests/curve.test.js does (into a border, over a battle, out of a squadron's defence).
 import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, BOSSLESS_FROM, finaleOf, holdsBands, holdsShapes, interceptWaves, overBoss, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { RANK_TITLES, SIDE_IDS } from '../../src/sim/sides.js';
@@ -35,13 +37,14 @@ const flights = [
   ...(PRIMARY_FITS[side] ?? []).map((primary) => { const rank = rankFor([primary]); return { primary, fit: {}, rank, regulars: regularsAt(rank) }; }),
   ...abilitiesOf(side).map((ability) => ({ primary: 'pulse', fit: { ability }, rank: rankFor([ability]), regulars: false })),
 ];
+const WINGS = Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i);
 const fails = [];
 let n = 0;
-const worst = { gunned: [9], att: [0], kt: [0], s8: [9], overAtt: [0], overKt: [0] };
+const worst = { gunned: [9], att: [0], kt: [0], s8: [9], step: [0], overAtt: [0], overKt: [0] };
 const note = (k, v, w, hi) => { if (hi ? v > worst[k][0] : v < worst[k][0]) worst[k] = [v, w]; };
 const tryHold = (what, fn) => { n++; try { fn(); } catch (e) { fails.push(`${what}: ${e.message.split('\n')[0]}`); } };
-for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i)) {
-  for (let size = 1; size <= wing; size++) for (const mates of multisets(size)) {
+for (const wing of WINGS) {
+  for (let size = 0; size <= wing; size++) for (const mates of multisets(size)) { // from an unnamed wing, no mates in it
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home) };
     for (const { primary, fit, rank, regulars } of flights) {
       const lift = rankPerks(rank).allyElites, what = `${wing}p [${mates}] ${primary}${JSON.stringify(fit)} r${rank}`;
@@ -54,6 +57,7 @@ for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 
       }
       // A boss sector against the ceilings; a boss-less one against the boss sector it replaces (curvekit.js overBoss).
       for (const o of of.slice(0, 12)) { note('att', o.maxed.attrition / ref.attrition, `${what} s${o.s}`, true); note('kt', o.maxed.killTime / ref.killTime, `${what} s${o.s}`, true); }
+      for (let s = 7; s <= LAST; s++) note('step', of[s - 1].maxed.attrition / of[s - 2].maxed.attrition, `${what} s${s}`, true);
       fin.forEach((o, i) => { if (o.s < BOSSLESS_FROM) return; const over = overBoss(of[i], o); note('overAtt', over.attrition, `${what} s${o.s}`, true); note('overKt', over.killTime, `${what} s${o.s}`, true); });
       tryHold(what, () => holdsShapes(of, g, fin, gf, ref));
     }
@@ -61,7 +65,7 @@ for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 
 }
 if (!capital) {
   const objWing = 2;
-  const all = [1, 2].flatMap((k) => multisets(k));
+  const all = [0, 1, 2].flatMap((k) => multisets(k));
   const run = (name, wavesAt, from = 1, solo, defendSteps) => {
     for (const rank of ranksBy(false)) for (const mates of all) {
       const lift = rankPerks(rank).allyElites, what = `${name} [${mates}] r${rank}`;
@@ -75,11 +79,11 @@ if (!capital) {
           const before = cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, solo), boss: 0 }).attrition;
           if (!(of[s - 1].maxed.attrition / before <= BANDS.kinds)) throw new Error(`wall from solo s${s}`);
         }
-        if (defendSteps) for (const places of SQUADRON_WING) {
-          const before = { ...defendSteps, mix: squad('defence', places, null) };
+        if (defendSteps) for (const places of WINGS) for (const cap of [null, CAPITALS[side]]) {
+          const before = { ...defendSteps, mix: squad('defence', places, cap) };
           for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
             const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: wavesOf(s - 1, STOCK.kind, before, lift, false, mates), boss: 0 }).attrition;
-            if (!(step <= BANDS.kinds)) throw new Error(`wall from defence ${places} s${s}`);
+            if (!(step <= BANDS.kinds)) throw new Error(`wall from defence ${places}${cap ? ` with ${cap}` : ''} s${s}`);
           }
         }
       });
