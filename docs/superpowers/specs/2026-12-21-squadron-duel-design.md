@@ -1,0 +1,262 @@
+# Squadron against squadron: a wing that helps, and an enemy who brings one too
+
+Drafted 2026-12-21 from the owner's requests of that day; **awaiting the owner.** Builds on
+`2026-11-26-war-campaign-design.md` (§3: your squadron "help and never carry"), `2026-12-08-rival-flights-design.md`
+(amended in §7), `2026-12-21-radio-voices-design.md`, `2026-12-21-hangar-command-design.md` and the draft
+`2026-12-21-fleet-war-design.md`. Marks: *(Owner)* decided by the owner; *(Proposal)* awaits approval with this spec;
+*(Ruling)* a detail this spec settles. Numbers marked "measured" came from throwaway code in the real sim, since
+reverted; the builder measures again.
+
+## Intent
+*(Owner, 2026-12-21)*
+- "The sectors where I have my squadron or wingmen, they really feel overpowered in a way." "I really like those sectors
+  with squadrons. Not sure how to balance it."
+- "A squadron vs squadron sector would be good. Though say if we lose, don't we get downed all pilots, and same for the
+  other side? How can we balance that?"
+
+So squadron sectors stay as frequent as they are and nobody takes the squadron away: the wing leaves you half the work,
+the enemy brings a squadron of its own, and a lost duel costs a pilot or two, never the roster.
+
+## 1. What it is today (measured)
+Scripted pilots in the real sim, three seeds a row, no boss, capped at 300 s, four regular mates unless said. The
+**average** pilot has level 3 gear and is on target 8 to 16% of the time, the **good** one level 5 and 17 to 31%. They
+are guesses at human hands, and their hull is refilled so every flight runs its length: read the comparisons, not the
+seconds.
+
+| | Sector 5 | Sector 8 | Sector 12 |
+|---|---|---|---|
+| Idle, two mates: clears in | 223, 146, 165 s | 280, 192, 260 | never, 252, 291 |
+| Idle, four mates | 135, 127, 126 | 212, 165, 136 | 278, 173, 146 |
+| Average, alone | never, 262, never | never | never |
+| Average, four mates (your kills / the wing's) | 155, 98, 95 (30 / 70%) | 143, 122, 124 (26 / 72%) | 167, 116, 117 (29 / 71%) |
+| Good, alone | never, 177, never | never, 177, 176 | never |
+| Good, four mates | 121, 91, 81 (39 / 61%) | 141, 106, 93 (43 / 56%) | 157, 101, 105 (43 / 57%) |
+
+- **You are right: the wing carries.** It clears the sector with you asleep, and does 70% of an average pilot's killing.
+- **It takes none of the danger.** 80 to 91% of the enemies hunt *you*; about 3 mates fell in 70 flights.
+- **What does it**: numbers (four are half as quick again as two) and tier (a veteran fires 1.4 to 2 times a rookie), so
+  ranks 9 (the fourth place) and 10 (all veterans) are the ones that show. A mate's secondaries and modules are a third
+  of the wing's fire. **What you buy for them does nothing here**: hardly anyone shoots at them.
+- **Why every band passes**: the harness's pilot lands every shot (80 to 260 damage a second; the scripted hands land 6
+  to 17), so the wing looks like 7 to 23% of the work, and no band asks what the wing does alone. Both are fixed in §8.
+- **Tried and dropped**: pinning half the enemies to your mates changed nobody's share of the kills.
+
+## 2. A wing that helps *(Proposal)*
+In squadron sectors only, for mates and unnamed wingmen alike; an escort's, a defend's, an intercept's and a beacon's
+wings fly as today. They keep their aim, hull, damage and habits; what changes is **who they wait for**.
+
+1. **They follow your lead.** They hunt freely until 6 s after you last shot at something (an enemy within 900 and 10°
+   of your nose: firing at nothing does not count). Then they close up on your wing and shoot only what is shooting at
+   you or them. In the bay counts as fighting, so a landing costs nothing.
+2. **They fly in pairs.** With three or four, at most half hunt at once; the others cover you, taking whatever is on
+   your tail first. After a kill the hunter comes back to your wing for about 4 s and the other goes. A wing of two both
+   hunt.
+3. **They take turns with their secondaries**: one shared gap, 3 s to start for the Compact and 1.5 s for the Hegemony.
+   Today each waits only on its own 1.5 s, where the enemy's elites already share theirs. Flares against a missile stay
+   free.
+4. **Named mates dodge**, as approved for a build of its own; it moved no number, and here the bands are measured once.
+5. **The waves shrink a little**, here only: a base of about 0.035 in place of `SQUADRON_BASE` 0.08, which the objective
+   sectors keep (`waveScale` sizes both today).
+
+**What you would notice**: a mate on each shoulder, the one behind shooting the raider on your tail, `KITE · GOING IN`
+as they swap. Stop, and they gather round you and the fight waits.
+
+| Sector 8, four mates (measured) | Kills, you / the wing | Clears in | Today |
+|---|---|---|---|
+| Idle | - | **never past the first wave** (sectors 5 and 12 too) | 136 to 212 s |
+| Average, regulars, Compact | 47 / 51% | 207, 197, 161 s | 26 / 72%, 143, 122, 124 s |
+| Average, regulars, Hegemony | 66 / 32% | 265, 281, 229 s | 49 / 49% |
+| Average, veterans | 50 / 49% | 182, 249, 224 s | 31 / 69% |
+| Good, regulars, Compact | 63 / 36% | 171, 157, 124 s | 43 / 56%, 141, 106, 93 s |
+| Good, regulars, Hegemony | 78 / 21% | 159, 171, 167 s | not measured |
+
+- **The targets** *(for the harness, §8)*: an idle pilot never clears; the wing's share of kills is 30 to 55% for an
+  average pilot and at least 25% for a good one. The Hegemony's 21% was with the 3 s gap; its 1.5 s is there to mend it
+  and is not measured yet.
+- **The price is time**: a sector lasts about half as long again as today's, still far quicker than alone.
+
+## 3. How their squadron fights *(Proposal)*
+One mind for a side, `src/sim/squad.js`, pure (a view in, orders out), used by a duel and by any flight of two or more.
+- **They arrive together**, in formation, one hail from the leader: the pilot sworn to you, else the nemesis, else one
+  with a score, else the best. Player ships, callsigns and colours as rival flights has it. Your leader is your best
+  mate.
+- **They pick on one of yours**: two at a time go for the mate who is worst hurt, for 12 s, then choose again; the
+  others fly by their habit. Never more than two on you, a nemesis or a sworn rival included. The mate picked is marked
+  `ON KITE`, the call for help of radio voices §4.4: **hitting their attacker is how you save them, and it is what your
+  wing needs you for.**
+- **They cover their own**: when one pulls out hurt, the nearest turns on whoever is chasing.
+- **A fair fight between pilots** *(Ruling)*: a rival's fire on your mates is halved (`RIVAL_ON_MATE` 0.5). Today it
+  grows with the sector as an enemy's does, and your mates' does not keep up: veterans against veterans at sector 12,
+  all four of yours were out in 17 to 64 s, eight fights of eight, whoever flew. Their fire on you does not change.
+
+## 4. The squadron duel *(a sector of its own: Owner; the design a Proposal)*
+- **On the route**: one squadron card in two, from sector 4, unless one of the last two sectors flown was a duel or no
+  named mate is fit; both sides' marks and `SQUADRON DUEL`. Drawn on its own stream before the card's capital, boss and
+  twist, and a duel has none of the three. The 30% of squadron sectors stays; a run meets about one boss in twenty
+  fewer. With the spacing it is a third of the squadron sectors flown: **a duel every two or three runs** for an average
+  pilot (0.38 a run), most runs for a strong one (0.82).
+- **How it goes**: one half-size wave, then 20 s to form up once it is down, then six hundred away, facing you, their
+  squadron. No more waves: when one side breaks, it is over. Two to four minutes in all.
+- **How many**: rookies and regulars meet **one more than your wing has places**, at most five; veterans as many as they
+  are. They fly at your named mates' average tier, rounded down, whoever they are (as your rank already lifts yours,
+  `flownTier`); from sector 10 the leader one tier up.
+
+### 4.1 It ends when a side breaks, not when it is dead
+- **Nerve**, one number a side, starts at its count of ships (you are not in yours) and never rises past it. A pilot
+  shot down costs 1.5 (the leader 2), one who pulls out hurt 1 (shot down on the way, the rest of the 1.5), and downing
+  one of theirs gives back 0.5. **At half, the rest break off together** and jump 4 s later; a side of two breaks under
+  half, so not for one hurt pilot.
+- **Hurt pilots pull out first**: under a quarter of their hull a pilot turns away and is gone in 4 s, back for the next
+  sector. Chasing one down is your choice; it costs time, and the others are on your mates. A stubborn pilot and a sworn
+  rival stay until their side breaks, and then go too.
+- **At most two of a side are out afterwards** *(Ruling)*: the first two shot down settle as today. Any after them in
+  the same rush counts as pulled out, with no roll for their life.
+- **After 3 minutes** the side with the smaller share of its nerve left breaks. Level, or within a tenth, it is
+  **drawn**: they leave, the gate opens, no clear bonus and the front stays put, so hiding wins nothing. (A weak pilot's
+  duels stalled in 5 of 8.)
+- **On screen**: the goal line `BREAK THEIR SQUADRON · 3 LEFT`, and each side's nerve as a short bar that jumps.
+
+Measured, four seeds each, §2's wing and §3's focus:
+
+| | Won | Lasts | Theirs shot down / pulled out | Yours |
+|---|---|---|---|---|
+| Good, 4 regulars v 5, sector 8, damage to mates not halved | 4 of 4 | 13 to 32 s | 1 / 4 | 0 / 0 or 1 |
+| Average, the same, halved from here on | 4 of 4 | 36 to 112 s | 1 or 2 / 3 or 4 | 0 / 0 |
+| Weak, the same | 0 of 4, three undecided | over 185 s | 0 / 0 or 1 | 0 / 1 to 4 |
+| Average, 2 regulars v 3, sector 5 | 4 of 4 | 69 to 111 s | 0 or 1 / 2 or 3 | 0 / 0 |
+| Good, 4 veterans v 4, sector 12 | 4 of 4 | 61 to 80 s | 0 or 1 / 3 or 4 | 0 / 0 or 1 |
+| Average, the same | 1 of 4 | 74 to 182 s | 0 to 2 / 0 to 2 | 0 / 1 to 4 |
+
+**So a duel costs a side nobody, one or two**, and it can be won or lost. **The aim** is your fleet battle rates: a good
+pilot 70%, an average one 50 to 55%, a weak one 30%. As measured it is too kind to the good and too hard on the weak;
+four seeds a row say no more than that. The dials, in order: `RIVAL_ON_MATE`, a rival's toughness in a duel, the extra
+ship. Not in the prototype: breaking off, the draw, the stubborn, the opening wave, the cap of two.
+
+### 4.2 What it means
+| | Win | They break you | You break off |
+|---|---|---|---|
+| The front, in place of what the sector's space moves | +6 | −6 | −3 |
+| Pay | what a squadron sector there pays | your kills, no clear bonus | your kills |
+| Counts as cleared (mastery, standing) | yes | no | no |
+| Pilots shot down, theirs and yours | out 1 to 3 runs | the same | the same: leaving undoes nothing |
+| Experience | +1 for each of yours | +1 for each of theirs, one swears an oath | none |
+| Then | the gate, in place of the hole | they jump: they have what they came for | through the hole |
+
+- **No run ends unless you die.** Then it is today's death, and the front takes the −6.
+- **Breaking off** *(new: today a warp hole opens only on a lost battle)*: when they arrive, one opens 1,500 astern of
+  you, or the nearest clear spot (`findGateSpot`), marked `BREAK OFF`. Fly through and your squadron comes with you.
+- **The war counts the duel once** *(Ruling, as fleet war §7)*: a rival shot down in one moves no line and recovers as
+  your own do, whoever shot them. Your history with them keeps it: oaths and the nemesis read it.
+- **Life and death are as today** (a burned ship's pilot lives 60% of the time or better, one that broke up 25%), with
+  rival flights PR 3's 0.2 more for rivals once it lands.
+- **Reserves**: with too few fit named pilots, a side fills its places with unnamed ones at the same tier, their ships
+  and kits drawn from the duel's seed, `RESERVE` on their plates. They count for the duel, never for the roster. Nobody
+  hurt is sent up.
+
+## 5. The rosters, over a war (measured)
+The war's own model (`tests/warpace.test.js`, copied), 60 campaigns of 40 runs, three mates picked, the duels won 30, 55
+and 70% of the time. "Wiped out" is a duel fought to the last ship: the losers all shot down, by you, and worth a fleet
+battle.
+
+| | Named pilots fit after 10 runs, yours / theirs | After 30 | Runs with under half a roster, yours / theirs | Deaths a run | First war lasts |
+|---|---|---|---|---|---|
+| **Average**: today | 7.6 / 7.3 | 7.7 / 7.0 | 0 / 0% | 0.20 / 0.11 | 8.3 runs |
+| flights of 2 to 5 (approved) | 7.3 / 6.9 | 7.4 / 6.1 | 0 / 2% | 0.19 / 0.10 | 7.8 |
+| **and duels, as here** | **7.0 / 6.7** | **7.3 / 6.5** | **0 / 4%** | **0.22 / 0.13** | **8.5** |
+| and duels, wiped out | 6.5 / 5.0 | 7.2 / 6.0 | 1 / 17% | 0.33 / 0.22 | 6.5 |
+| **Strong**: today | 7.5 / 6.6 | 7.5 / 6.4 | 0 / 1% | 0.20 / 0.34 | 4.0 runs |
+| flights of 2 to 5 | 7.7 / 6.5 | 7.7 / 5.8 | 0 / 10% | 0.19 / 0.36 | 3.5 |
+| **and duels, as here** | **7.5 / 5.9** | **7.4 / 5.8** | **0 / 17%** | **0.28 / 0.40** | **3.8** |
+| and duels, wiped out | 6.9 / 5.1 | 7.3 / 6.0 | 1 / 28% | 0.40 / 0.54 | 3.2 |
+
+- **Your worry is right for the enemy, less so for you**: fought to the death, the rival is short of pilots in a quarter
+  of a strong player's runs, while your own recover in one to three runs either way.
+- **Most of their shortage comes from flights of 2 to 5**, already approved: each one you shoot down is out 5 to 7 runs.
+  The duel adds little. Reserves fill in for 5% of an average pilot's duels, 24% of a strong one's.
+- **A weak pilot's** barely move: 7.3 fit to their 7.9, before and after.
+- **Limits the harness holds** *(Ruling)*, over 60 campaigns: each side has at least 5.5 of 8 fit on average after 10
+  and 30 runs; under four fit in at most 1% of runs for yours and 20% for theirs; deaths a run at most 0.3 and 0.45; and
+  never more than two of a side out for one duel.
+
+## 6. Keeping up when it is hard *(Proposal)*
+- **Answer a call**: hit a mate's attacker and for 12 s that mate pulls out only at an eighth of their hull. **Trust**
+  works as approved: a mate at 2 or more drops their fight to cover you once.
+- **There is no bay in a duel**, so nothing is sold there. In other squadron sectors hangar command's orders stand, and
+  a ship you buy past your places hunts in its turn by §2's rules.
+
+## 7. What this changes in approved specs *(Ruling)*
+- **Rival flights PR 2** builds §3's `squad.js` (arrival, leader, focus, cover, pulling out, nerve) and `RIVAL_ON_MATE`
+  with its flights of 2 to 5, which break off by the same nerve. Its size table, chance and *K* stand; a rival shot down
+  in a flight still moves the line 6 and is out 5 to 7 runs. No flight is drawn in a duel, and as duels already bring
+  named rivals more often where you bring a squadron, its chance is not raised.
+- **Rival flights PR 3** keeps its 0.2 survival and its Encounters tab, which gains the duel.
+- **"Dodging for your squadron's mates"**, a build of its own on the queue, joins PR 1 here.
+- **Radio voices**: its "duel" is one pilot's challenge to you; neither it nor quarter is offered here, since pulling
+  out does that job. In a duel every focused mate is marked, not one call at a time (still one voice), and trust moves
+  only as there: under half hull, once a sector. A sworn rival does leave when their side breaks.
+- **Hangar command**: your capital stands in no duel, so about a third fewer squadron sectors have your bay: some 1.1
+  bays a run in place of its 1.5 (estimated). Question 3.
+- **Fleet war §7**: the same picks, leader and focus from `squad.js`; its pilots go home to a bay in place of pulling
+  out. Lead and pairs (§2) are off in a fleet battle, where a mate has a job.
+
+## 8. The bands
+**None is loosened.** The harness gets a term of its own for a squadron sector's wing, measured in the sim as
+`WING_FIRE` was; the objective sectors keep today's. Measured with half the wing's fire, about what §2 leaves:
+
+| Band | Today | Waves unchanged | Base 0.035 | Limit |
+|---|---|---|---|---|
+| Kill time to sector 12, Compact | 1.999 | **2.052, breaks** | 1.996 | 2.0 |
+| Attrition to sector 12, Hegemony | 1.497 | **1.553, breaks** | 1.488 | 1.5 |
+| Geared pilot at sector 12, Compact | 0.896* | 0.921 | 0.893* | at least 0.9 |
+| Stock pilot at sector 8, Compact | 3.007 | 3.226 | 3.099 | at least 3 |
+| The step from sector to sector | 1.075 | 1.075 | 1.079 | 1.08 |
+
+\* My copy reads this one 0.008 under the suite, which has 0.904 today. **It is the one to watch**: at a base of 0.04 it
+has room (0.901) but the Hegemony's attrition is 1.502. The gap between the two is narrow; if no base holds both, the
+builder moves the room a squadron sector's mates bring, and if that fails stops and reports.
+
+- **New terms, beside the old** *(Ruling)*: the wing alone (four veterans, sectors 5, 8 and 12, both sides; a pilot who
+  does nothing, and one who fires at nothing) does not clear in 300 s; §2's kill shares, over 12 seeds, with §1's two
+  pilots kept in `tests/handskit.js`.
+- **The duel** has win rates, not attrition: §4.1's, 24 duels a pilot, each ±10. The step bands skip it as they skip a
+  flight and a battle; the sector after it is compared with the sector before.
+- **The war's pace**: with no squadron, as its test plays, an ordinary war takes 9.8 runs (9.6 today; 6 to 10 allowed)
+  and weak play loses 32 first wars of 60 (33 today; over half needed). **Both are close.** `RECKONING` is the term to
+  move. The bought roster's floor (at least 4 runs) was not measured, and is the first thing PR 3 checks.
+
+## 9. Performance, words and tests
+- **Cost** (measured, a busy Mac, so ratios): of the busiest boss fight's step, five rivals and four mates are 0.35, a
+  full wave of a squadron sector 0.49, both at once 0.57. Limit 0.8, in `tests/perf.test.js`. No new meshes.
+- **Words**, inside the approved limits. Centre: `SQUADRON DUEL` / "Break them before they break you"; `THEY BREAK OFF`;
+  `WE BREAK OFF` / "The way out is open". News: `KITE PULLS OUT`. Voices: the leader's hail and one line a side as one
+  breaks, written in PR 3 to the radio spec's rules.
+- **Tests**: `squad.js` pure (focus, cover, nerve at every size, the leader lost, 3 minutes, two of a side at most);
+  §2's lead, pairs and turns; the bank (the line moved once, recovery, reserves never on a roster; a duel won, lost,
+  left, died in); an old save opens; a sector with no mates and no rival plays as today, seed for seed; §5's limits and
+  §8's terms. `npm run shot` gains `duel`.
+
+## 10. PR plan *(Ruling)*
+| | Build | Size, model | Order |
+|---|---|---|---|
+| 1 | **A wing that helps** (§2, §8's wing terms, mates dodging) | full, Opus | first: it answers the complaint alone |
+| 2 | **Rival flights PR 2**, with `squad.js`, nerve, pulling out and `RIVAL_ON_MATE` (§3, §7) | full, Opus | after 1 |
+| 3 | **The squadron duel** (§4, §5, §6's nerve rules, §9) | full, Opus | after 2 and the message build; before fleet war PR 3 |
+
+Each edits `world.js` and the curve harness: one at a time, and none beside hangar command or radio voices PR 5. **Oaths
+and the nemesis (radio voices PR 4), calls and trust (PR 5)** and rivals' 0.2 survival are not needed first: without
+them the leader is the best pilot and the focused mate is only marked; whichever lands second joins the two. Each has a
+changelog fragment and a **minor** version bump.
+
+## For the owner
+1. **Your wing waits for you**: at most half of them hunt at once, and they hold when you stop shooting. A squadron
+   sector takes about half as long again as today. *Recommended: yes.* The other way, weaker mates, makes named pilots
+   feel poor.
+2. **How often duels come**: one squadron card in two from sector 4, never twice in three sectors, which makes a third
+   of the squadron sectors you fly. *Recommended: yes.*
+3. **A duel has no capital of yours in it**, so you land about 1.1 times a run, not the 1.5 you approved in hangar
+   command. *Recommended: accept it*; with your capital's guns beside you it is not squadron against squadron.
+4. **How often you should win one**: 70, 50 to 55 and 30%, as you set for fleet battles. *Recommended: yes.*
+5. **A duel lost costs 6 on the front, one or two pilots for one to three runs, and no pay for the clear; leaving costs
+   3.** *Recommended: yes.*
+6. **Rivals you shoot down in a duel do not each push the front.** *Recommended: yes*, as in fleet battles. Fought
+   to the last ship and counted apiece, a strong player's war lasts 3.2 runs in place of 3.8.
