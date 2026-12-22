@@ -109,7 +109,7 @@ test('a rival you down is logged as downed by you, how by the blow: one big hit 
   shoot(sim, e, 1e6, 'player');
   settle(sim, events, () => !e.alive);
   assert.equal(e.alive, false, 'the shot missed');
-  assert.deepEqual(sim.pilotLog[pilot.id].downed, { how: 'brokeUp', by: 'you' });
+  assert.deepEqual(sim.pilotLog[pilot.id].downed, { how: 'brokeUp', by: 'you', who: 'you', sector: 5 });
   assert.deepEqual(events.find((ev) => ev.type === 'pilotDown'), { type: 'pilotDown', id: e.id, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, how: 'brokeUp', by: 'you' });
   assert.ok(BREAKUP_SHARE > 0 && BREAKUP_SHARE < 1);
 });

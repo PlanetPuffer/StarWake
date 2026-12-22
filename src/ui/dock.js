@@ -744,12 +744,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'dock-note squad-stakes', box, MATE_STAKES);
   }
 
-  /** A dossier's lines (see pilotsmodel.js dossier) into `parent`. */
+  /** A dossier's lines (see pilotsmodel.js dossier) into `parent`, a list's values one under another. */
   function drawDossierLines(parent, file) {
     const list = el('dl', 'dossier', parent);
     for (const [label, value] of file.lines) {
       el('dt', null, list, label);
-      el('dd', null, list, value);
+      const dd = el('dd', null, list, Array.isArray(value) ? null : value);
+      if (Array.isArray(value)) for (const line of value) el('div', null, dd, line);
     }
   }
 

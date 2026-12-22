@@ -6,6 +6,7 @@
 import { Vector3 } from 'three';
 import { LINE_END } from '../campaign.js';
 import { forwardOf } from '../flight.js';
+import { deedWith, remembers } from '../memory.js';
 
 /** A ship this near another is right beside it. */
 const BESIDE = 400;
@@ -23,7 +24,7 @@ const AFTER_YOU = 1500, AT_YOU = 0.9;
 const MANY = 11;
 
 /** What a radio with no run behind it knows (a debug sector, a test). */
-export const NO_AIR = Object.freeze({ heard: '', said: '', turns: Object.freeze({}), line: null, met: Object.freeze({}), squadron: Object.freeze([]), lost: 0 });
+export const NO_AIR = Object.freeze({ heard: '', said: '', turns: Object.freeze({}), line: null, met: Object.freeze({}), squadron: Object.freeze([]), lost: 0, fallen: null, knew: Object.freeze([]), changedSides: false });
 
 const _to = new Vector3();
 const _nose = new Vector3();
@@ -47,6 +48,12 @@ const atFront = (air) => (air.line ?? 0) / LINE_END;
 
 /** The kills mate `w` has: those on their record at launch, the run's since, and this sector's. */
 export const killsOf = (sim, air, w) => (w.mate.kills ?? 0) + (air.met[w.mate.id]?.kills ?? 0) + sim.pilotLog[w.mate.id].kills;
+
+/**
+ * What a call about rival `pilot` carries: their callsign, their id, and for the line to name, the friend of the speaker
+ * they killed.
+ */
+export const aboutRival = (pilot) => ({ foe: pilot.callsign, rival: pilot.id, who: (w) => deedWith(w.mate, 'lost', pilot.id)?.name ?? null });
 
 export const FACTS = Object.freeze({
   // The sector
@@ -78,6 +85,14 @@ export const FACTS = Object.freeze({
   sawYouFall: ({ air, w }) => firstTime(air, w) && w.mate.last?.saw === true,
   unhurt: ({ w }) => hullShare(w) >= SOUND,
   beside: ({ sim, w }) => near(w, sim.player, BESIDE),
+  // What is remembered (memory.js): a squadmate lost, your changing sides, and between the speaker and rival `rival`
+  slotEmpty: ({ air, w }) => air.fallen !== null && air.knew.includes(w.mate.id),
+  changedSides: ({ air }) => air.changedSides,
+  remembers: ({ w, rival }) => remembers(w.mate, rival),
+  putMeDown: ({ w, rival }) => deedWith(w.mate, 'fell', rival) !== undefined,
+  iPutThemDown: ({ w, rival }) => deedWith(w.mate, 'got', rival) !== undefined,
+  killedFriend: ({ w, rival }) => deedWith(w.mate, 'lost', rival) !== undefined,
+  avenged: ({ w, rival }) => deedWith(w.mate, 'lost', rival) !== undefined,
   // The squadron
   /** All your squadron who launched, flying here: none lost, none without a place in this sector. */
   allHere: ({ sim, air }) => air.squadron.every((id) => sim.wing.some((s) => s.alive && s.mate?.id === id)),

@@ -1744,3 +1744,9 @@ it), and add new deferred findings here in the PR that defers them.
   The spec's PR 7 (the squad's lines doubled) should start with them.
 - **A promotion from kills is not in the news.** `pilots.js settlePilots` reports a pilot as promoted only when the run's
   own experience takes them over the line, not when a kill's did. As before; seen while adding `last.up`, which counts both.
+
+## Radio memory
+
+- **The lines about the past are seldom heard** until rivals are met more often (rival flights PR 2). If still seldom
+  then, the forced flight could count a rival who has a deed with a squadmate as one with a score to settle
+  (`campaign.js castFor`'s `rival`). That changes what flies against you, so it was not done here.

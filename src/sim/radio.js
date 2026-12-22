@@ -36,7 +36,8 @@ const SMALL = Object.freeze({ small: true });
  * `small` talk (see QUIET_RUNS), and what of the speaker's own it `answers` (heard whatever that pilot's gap).
  *
  * Said for the wing, by whoever has spoken least: `arrive`, the wing warping in or launching, once a sector; `wave`, a
- * later wave coming; `spree`, your third kill in STREAK_TIME; `rival`, a named rival pilot down (by the mate whose kill
+ * later wave coming; `spree`, your third kill in STREAK_TIME; `rivalIn`, a rival one of the wing remembers arriving;
+ * `rival`, a named rival pilot down (by the mate whose kill
  * it was, else the wing); `down`, a mate shot down; `clear`, the sector's last enemy down; `lastHull`, your hull under
  * LAST_HULL; `boss` and `bossDown`, a boss arriving and breaking up. Said by one mate of themselves: `relaunch` out of
  * your capital's bay again; `kill` a plain kill; `streak` their third in STREAK_TIME; `count` one of KILL_COUNTS;
@@ -54,6 +55,7 @@ export const CALLS = Object.freeze({
   count: call(2, 1, SMALL),
   save: call(2, 0.8),
   saved: call(2, 0.8),
+  rivalIn: call(2, 1, SMALL),
   rival: call(2, 1),
   guard: call(1, 1, SMALL),
   grudge: call(1, 1, SMALL),
@@ -137,7 +139,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {} } = {}) {
     /**
      * One of the wingmen `from` (`{ pilot: { id, callsign, habit, traits, background } }`) calls `what` (CALLS) at sim
      * time `time`: whoever of them has spoken least in the run and has something to say. `who` is the callsign of a mate
-     * down, `foe` a rival's and `n` a count in words, for the line to name, and `is(fact, w)` whether a fact holds of
+     * down (or what the speaker makes it), `foe` a rival's and `n` a count in words, for the line to name, and `is(fact, w)` whether a fact holds of
      * the speaker (voices/facts.js asking). `{ what, id, name, text }`, `name` the speaker's (see nameOf), or null when
      * the air is not clear for it (see the gaps and CROWDED: heard when RADIO_GAP has passed since the last line, and
      * PILOT_GAP since the speaker's own, not counted for a line that answers theirs; each gap waived separately, after
@@ -168,7 +170,8 @@ export function createRadio(rng, { heard = '', said = '', turns = {} } = {}) {
       times.push(time);
       Object.assign(last, { at: time, priority });
       own.set(id, { what, at: time, priority });
-      const named = { who: who && nameOf(who), foe: foe && nameOf(foe), n };
+      const whom = typeof who === 'function' ? who(by) : who; // what the speaker remembers names them
+      const named = { who: whom && nameOf(whom), foe: foe && nameOf(foe), n };
       return { what, id, name: nameOf(callsign), text: line.text.replace(/\{(\w+)\}/g, (_, k) => named[k]) };
     },
     /** Counts a kill by `id` (a pilot's, or 'you') at `time`: whether it is their third within STREAK_TIME, which starts the count again. */

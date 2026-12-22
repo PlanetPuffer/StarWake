@@ -308,3 +308,36 @@ is why they stand near the limit of 60 and above the prototype's 47.
 - A run in which nobody spoke does not count towards the last three.
 - **The fight is unchanged**: 12 sectors of six kinds flown for two minutes on `main` and here gave the same events, ships
   and random numbers.
+
+## Built: memory (branch `radio-memory`)
+
+§3.3's memory, the dossier's part of §6 and the squad's lines about the past. Rivals say nothing yet. `src/sim/memory.js`
+holds the deeds, the clock and what the radio and the dossier read of them.
+
+**Measured** (200 careers of ten runs, `tests/tools/radiorepeat.mjs`, which now also asks for the new lines at assumed
+odds): ordinary play 0 repeats in a run and **58** over ten (58.6 before; at most 60); deep play 0 and 166 (164.5 before).
+
+**Saved**: `deeds` on a pilot, `war.flown` and `war.lastSide`, `lost` and `with` on a dead squadmate. All 16 pilots with four deeds
+each come to about 7 KB of JSON, under 10 KB with every field at its longest; the rest under 1 KB. A save from before
+loads unchanged (`tests/fixtures/save-before-memory.json`, written on `main`).
+
+**Rulings while building**
+- A squadmate's word as a rival arrives is built here, not left to PR 3 as PR 1 ruled: it is a line about the past. Only
+  a mate with a deed between them and that rival says anything, "I know that paint" and "Everyone act natural" included,
+  so an unknown rival still arrives in silence. It is asked from when they finish jumping in until the air is clear of
+  the arrival's or the wave's call, for at most `RADIO_GAP`. PR 3's hail comes before it.
+- The appendix's "shot them down before" is the rival having shot the speaker down ("put me in the ward"), and "they
+  shot it down before" the speaker having shot the rival down.
+- "A friend avenged" is said by a mate whose own deed says that rival killed their friend.
+- A squadmate missed is one killed in a run they flew with you, in this campaign. "{who}'s slot is empty" is said only
+  while a place in your squadron is unpicked, by a mate who flew that run with them (the dead keep their ids, `with`), and
+  no mate names a lost friend whose callsign another pilot now flies under.
+- "The side you last flew for" is kept as `war.lastSide`; the run it changed is not, as nothing reads it.
+- A rival's lost friends are those of their own flight, and a flight is one pilot until rival flights PR 2.
+- Deeds hold the damage kind (`kinetic`, `energy`, `explosive`) for the hails of PR 3. A deed of letting go comes with
+  quarter (PR 6).
+- The War tab's lines are the dossier's "Remembers" there; its sworn mark and nemesis come with PR 4. Trust comes with PR 5.
+
+**How often it is heard: seldom.** The bot's careers (`tests/tools/radiorun.mjs`, 120 runs) met about two dozen rivals
+and none came back to a mate who remembered them, so none of the new lines was said. With met rivals brought back
+(`--return`) they read as intended. Rival flights PR 2 (more rivals, more often) is what would let this be heard.
