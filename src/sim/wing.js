@@ -11,6 +11,7 @@ import {
   ALLY_RANGE, GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, QUARRY_EVERY, avoidance, leadTarget, pickQuarry, pullUp, quarry, sideQuarry,
   steerToward, targetable, throttleFor,
 } from './ai.js';
+import { FACING_AWAY, facing, hurtable } from './targeting.js';
 import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
@@ -194,7 +195,7 @@ export const yoursToTake = (e) => Boolean(e.ace) || e.role === 'courier';
  * May wingman `w` go for `e` (`sim`'s): fair game, and if it is yours to take (see yoursToTake), your target or the one
  * that shot `w`. What it hunts (see weighed) and what its swarm paints.
  */
-export const huntable = (w, e, sim) => fairFor(w, e) && (!yoursToTake(e) || e === sim.player.target || e.id === w.attacker);
+export const huntable = (w, e, sim) => fairFor(w, e) && hurtable(sim, e) && (!yoursToTake(e) || e === sim.player.target || e.id === w.attacker);
 
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
 export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe : null);
@@ -208,6 +209,7 @@ function weighed(w, e, sim) {
   const p = sim.player, habit = w.flying?.habit;
   if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam * (habit === 'wingmate' ? MATE_ROAM : 1)) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
+  if (!facing(e, w.flight.position)) d *= FACING_AWAY; // its hull is in the way from here
   if (e === p.target) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
   if (sideQuarry(e, sim)?.freighter) d *= RESCUE; // not while a decoy has it
   if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;
