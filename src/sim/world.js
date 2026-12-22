@@ -3370,7 +3370,6 @@ export function createSim({
     emit({
       type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side,
       flight: flight.length, lead: flight[0] === pilot, // of a flight, who names it (see messages.js, voices/onair.js)
-      reserve: pilot.reserve === true, // unnamed (see duel.js): they say nothing
     });
     return e;
   }

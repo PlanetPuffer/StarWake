@@ -813,7 +813,7 @@ export function advanceRun(run, sim, card) {
     battle: card.battle ?? null,
     arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
     lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,
-    lastDuel: card.mix.duel ? run.sector + 1 : run.lastDuel ?? 0,
+    lastDuel: card.mix?.duel ? run.sector + 1 : run.lastDuel ?? 0,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
