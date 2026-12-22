@@ -318,7 +318,7 @@ task's quarry or its post. `ui/hud.js` `jobMarks` words the triangles. Checks: `
 `npm run shot -- fleetwar`.
 
 **The acts in the numbers** (unaided, 24 battles; ships out at 0:30, 1:00, 3:00, 4:00 and 4:30, your side of two): about 7, 12, 13, 13
-to 16, 17; 18 at most. Wrecks: about 13 a side over a battle unaided, 25 to 48 in all with a pilot.
+to 16, 17; 18 at most. Wrecks: about 13 a side over a battle unaided, 24 to 48 in all with a pilot.
 
 **Unaided** (seeds 1 to 48, both sides, 96 battles): for the Compact +0.04 mean, for the Hegemony -0.01, 6.3 to 7.4 min. **One
 of the 96 is past 0.15** (seed 10 for the Compact, +0.23: the Bastion's fire control fell at 3:30 and silenced over half its
