@@ -266,3 +266,34 @@ Rulings:
 - **Test pilots' lines** in the shot scenario are the mock-up's placeholders; the game writes none.
 - A debug hook `starwake.showRunOver(summary)` in `main.js` serves the shot tool.
 
+### PR 2, messages in flight (branch `flight-messages`)
+
+Built as §2: `src/ui/messages.js` (pure: every event's words and home, and the board that queues, joins and ages them),
+`hud.js` draws the card, log, kit notes, reticle notes and boss tag, `main.js` says each event once
+(`hud.show(messageFor(ev, sim))`), `hud.debug(text)` is debug's. The one sim change is `side` on `pilotArrive`.
+`npm run shot -- messages` shows it (the shots inject events: they show homes, not how often things happen).
+
+**For the radio build:** speak through `hud.show(messageFor(event, sim))` with a `callout` event:
+`{ what, id, name, text }` plus optional `side, foe, rival, talk: { id, last }, hail`. A `hail` takes the centre first.
+
+Rulings:
+
+- **The delays are gone;** the queue orders a sector clear, then the gate. TARGETS DOWN is a chapter, so a clear
+  replaces it.
+- **A dome's first hit** also says HEAVY FIRE BREAKS THE DOME TOO as news: the reticle's line is too short for it.
+- **A rival's card with no turn at the centre,** or a second rival in a sector, becomes news. A hail callout for the
+  pilot on the card replaces its line under, and goes to the voices as the card leaves. A hail of up to 72 characters
+  wraps on the card, past the 44 a line under otherwise holds to.
+- **A boss's warning** is red at a turning point's weight. A card with the same head refreshes, not queues.
+- **A fleet battle's and a capital raid's arrival card is left out:** their own card carries the sector over it.
+- **A thrown-out launch** is news: YOUR CAPITAL IS DOWN · LAUNCHED.
+- **Unequal rogue bounties** join as ROGUE BOUNTIES ×2 · +200 CREDITS.
+- **Intercept's goal** is STOP THE COURIER · 1:15 (the courier's bar is beside it).
+- **A lone voice line** stays 5 s; only an exchange holds the next back 2.5 s.
+- **A fleet battle's status lines** sit below the hull bars.
+- **In a fleet battle the card's top** is 15% down but never above 112 px, so it clears the status lines there.
+- **The pointer-lock notice** moved to the foot of the window: the card stood on it.
+- **One hail a sector** holds across a planet sector's legs.
+- **A card with a total** (SECTOR CLEAR, CAPITAL CRIPPLED, TARGETS DOWN) cut short or never shown says it as news.
+- **The log is 42% of a window 860 px wide or less** (not §2.4's 372 px), so it stays clear of the reticle.
+

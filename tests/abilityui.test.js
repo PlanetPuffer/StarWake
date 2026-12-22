@@ -8,7 +8,8 @@ import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createModule } from '../src/sim/modules.js';
 import { createAbility } from '../src/sim/abilities.js';
-import { MODULE_ICONS, abilityText, moduleLayout, moduleRows } from '../src/ui/hud.js';
+import { MODULE_ICONS, moduleLayout, moduleRows } from '../src/ui/hud.js';
+import { abilityText } from '../src/ui/messages.js';
 import { ABILITY_IDS, ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
@@ -16,6 +17,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { hangarSections } from '../src/ui/hangar.js';
 import { loadoutRows, pickLoadout } from '../src/ui/loadout.js';
 import { SLOT_GROUPS } from '../src/ui/dockmodel.js';
+import { messageFor } from '../src/ui/messages.js';
 
 const DT = 1 / 60;
 const fakeInput = (held = []) => ({
@@ -91,12 +93,12 @@ test('the loadout shows a side-ability slot for the flown side, and a pick there
   }
 });
 
-test('a refused clamp says why, and a started ability names itself', () => {
+test('a refused clamp says why; a started ability says nothing: its dial shows it', () => {
   assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'none' }), 'NO TARGET TO CLAMP');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'big' }), 'TOO BIG TO CLAMP');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'far' }), 'OUT OF CLAMP REACH');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'fast' }), 'HELD FAST · NO CLAMP');
-  assert.equal(abilityText({ type: 'ability', id: 'armoursurge', on: true }), 'ARMOUR SURGE');
+  assert.equal(messageFor({ type: 'ability', id: 'armoursurge', on: true }, {}), null);
   assert.equal(abilityText({ type: 'abilityRefused', id: 'needles', reason: 'wing' }), 'WING FULL · NO ROOM');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'talons', reason: 'phase' }), 'NO FIGHTERS NOW');
 });
@@ -107,9 +109,9 @@ test("the Bloom's refusals say why in their own words", () => {
   assert.equal(abilityText({ type: 'abilityRefused', id: 'launchrider', reason: 'held' }), 'NO RIDER CAN TAKE IT');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'wakewreck', reason: 'none' }), 'NO FRESH WRECK NEAR');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'callshoal', reason: 'phase' }), 'NOTHING TO HUNT NOW');
-  assert.equal(abilityText({ type: 'ability', id: 'callshoal', on: true }), 'SHOAL');
+  assert.equal(messageFor({ type: 'ability', id: 'callshoal', on: true }, {}), null);
   assert.equal(abilityText({ type: 'abilityRefused', id: 'regrow', reason: 'whole' }), 'NOTHING TO REGROW');
-  for (const [id, name] of [['regrow', 'REGROW'], ['acidspit', 'ACID SPIT'], ['shed', 'SHED']]) assert.equal(abilityText({ type: 'ability', id, on: true }), name);
+  for (const id of ['regrow', 'acidspit', 'shed']) assert.equal(messageFor({ type: 'ability', id, on: true }, {}), null, id);
 });
 
 test("the dock's Loadout shows each of the Bloom's six with its own numbers", () => {

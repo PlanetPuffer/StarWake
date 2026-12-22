@@ -67,6 +67,14 @@ export class FakeElement {
     this.children.push(c);
     return c;
   }
+  insertBefore(c, next) {
+    c.parentElement?.removeChild(c);
+    c.parentElement = this;
+    const at = next ? this.children.indexOf(next) : -1;
+    if (at < 0) this.children.push(c);
+    else this.children.splice(at, 0, c);
+    return c;
+  }
   append(...nodes) { for (const n of nodes) this.appendChild(n); }
   prepend(c) {
     c.parentElement?.removeChild(c);

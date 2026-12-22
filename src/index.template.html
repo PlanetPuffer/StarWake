@@ -114,8 +114,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 @keyframes overcharge-flash { from { opacity: 1; } to { opacity: 0.35; } }
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
-/* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js); messages show aboard too. */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .comms, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+/* Aim overlay and warnings only mean something in flight (body[data-mode] is set by main.js); the card, the log and the kit
+   notes show aboard too. */
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .card, body:not([data-mode="playing"]):not([data-mode="aboard"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -181,16 +182,23 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .foes .roster-kit { grid-column: 1; justify-content: flex-end; }
 @media (max-height: 560px) { .foes { top: 140px; } } /* fewer cards there: foeRows' cap is foeCap's */
 
-/* Your mates' callouts (squad voices), atop the left column over the roster: a name in the ally colour, the line in
-   the HUD's; three at most, newest last, each fading out. Its own feed: the message slot stays the game's. */
-.comms { order: -2; display: grid; gap: 3px; width: min(300px, 40vw); }
-.comms:empty { display: none; }
-.comms-line { font: 500 11px/1.35 var(--font-mono); color: var(--hud); text-shadow: 0 0 8px rgba(4, 12, 24, 0.9); overflow-wrap: anywhere; transition: opacity 0.9s linear; }
-.comms-line.fading { opacity: 0; }
-.comms-name { font-weight: 600; letter-spacing: 0.08em; color: var(--ally); }
-.comms-name::after { content: ':'; }
-/* A short window: two lines, so the column keeps clear of the status at the top. */
-@media (max-height: 560px) { .comms-line:nth-last-child(n + 3) { display: none; } }
+/* The log (see ui/messages.js): what happened, standing on the left column over the roster without widening it. News
+   (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign on a dark strip: a friend's with
+   a solid azure edge, a foe's red-brown with a dashed red one). */
+.log { position: absolute; left: 0; bottom: calc(100% + 6px); display: grid; gap: 6px; justify-items: start; width: 372px; }
+.log-news, .log-voices { display: grid; gap: 3px; justify-items: start; width: 100%; }
+.log-news:empty, .log-voices:empty { display: none; }
+.news { --edge: var(--hud); padding: 3px 8px; border-left: 3px solid var(--edge); background: rgba(4, 10, 20, 0.74); font: 600 12px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.news[data-tone="good"] { --edge: var(--strong); }
+.news[data-tone="bad"] { --edge: var(--danger); }
+.news[data-tone="money"] { --edge: var(--hull); }
+.voice { box-sizing: border-box; width: 100%; padding: 3px 8px; border-left: 3px solid var(--ally); background: rgba(4, 12, 26, 0.82); font: 500 15px/1.35 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
+.voice.foe { border-left: 3px dashed var(--danger); background: rgba(34, 9, 14, 0.86); }
+.voice-mark, .voice-name, .voice-star { color: var(--mark); }
+.voice.friend .voice-mark, .voice.friend .voice-name { color: #7cb2ff; } /* the ally azure, lifted to read on the strip */
+.voice-name { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+@media (max-width: 860px) { .log { width: 42vw; } } /* clear of the reticle */
+@media (max-width: 580px) { .log { width: 50vw; } .voice { font-size: 14px; } }
 
 /* The left column, bottom left: the gauges, the radar above them and, while a wing is out, the roster atop. */
 .gauges { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 8px; width: min(300px, 40vw); }
@@ -278,7 +286,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .boss { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: min(480px, 44vw); display: grid; gap: 5px; }
 .boss[hidden] { display: none; }
 .boss-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; letter-spacing: 0.28em; color: var(--danger); }
-.boss-tag { font: 500 10px var(--font-mono); letter-spacing: 0.16em; color: var(--hud); }
+.boss-tag, .boss-note { font: 500 10px var(--font-mono); letter-spacing: 0.16em; color: var(--hud); }
+.boss-tags { display: flex; gap: 10px; }
+.boss-note { color: var(--hull); }
 .boss-track { position: relative; height: 10px; background: rgba(255, 85, 71, 0.12); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--danger); transform-origin: left; transition: transform 0.15s linear; }
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
@@ -298,7 +308,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .boss-fuse { height: 3px; background: rgba(196, 162, 255, 0.14); }
 .boss-fuse[hidden] { display: none; }
 .boss-fuse-fill { height: 100%; background: var(--boost); transform-origin: left; }
-.status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; }
+.status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; justify-items: start; }
+.status.under-bars { top: 66px; } /* a fleet battle's two hull bars run across the top */
+.status > :not(:empty) { padding: 0 6px; margin-left: -6px; background: rgba(4, 10, 20, 0.74); }
 .status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
 .status-twist { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--boost); }
@@ -315,7 +327,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .low-flight { font-size: 11px; font-weight: 600; letter-spacing: 0.16em; color: var(--gate); opacity: 0; }
 .low-flight.on { opacity: 1; }
 .fps { font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
-.probe { font-family: var(--font-mono); font-size: 11px; color: var(--ink); max-width: 46vw; text-align: right; }
+.probe, .debug-note { font-family: var(--font-mono); font-size: 11px; color: var(--ink); max-width: 46vw; text-align: right; }
+.debug-note { color: var(--hud-dim); }
 
 /* Through a planet's atmosphere: cloud in the middle, heat at the edges, covering the screen while the leg swaps. */
 .entry-wash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255, 250, 242, 0.97) 0%, rgba(255, 232, 204, 0.95) 45%, rgba(255, 128, 48, 0.92) 100%); opacity: 0; pointer-events: none; }
@@ -324,7 +337,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Shown in flight when the page refused pointer lock */
 /* Below the top status row and inset from both sides, so it can't run into the sector, score or FPS readouts. */
-.lock-notice { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
+.lock-notice { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
 .lock-notice.show { opacity: 1; transition-duration: 0.2s; }
 .steer-hint { position: absolute; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
 .steer-hint.show { display: block; }
@@ -337,9 +350,36 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .missile-warn:empty { display: none; }
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
-/* Centre message */
-.message { position: absolute; z-index: 1; left: 0; right: 0; top: 24vh; text-align: center; white-space: pre-line; line-height: 1.6; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
-.message.show { opacity: 1; }
+/* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
+   their mark, on a soft dark backing 15% down, under the boss bar and clear of your aim. Under 1200 wide the log stands
+   under it (hud.js measures); from there it is narrow enough to stand beside. */
+.card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: 15vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
+.card[hidden] { display: none; }
+.card.under-bars { top: max(15vh, 112px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
+.card-over { font: 600 12px var(--font-mono); letter-spacing: 0.22em; color: var(--ink); }
+.card-over:empty, .card-under:empty { display: none; }
+.card-head { font-size: 30px; font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }
+.card-under { font-size: 16px; font-weight: 500; letter-spacing: 0.04em; color: var(--ink); }
+.card[data-style="danger"] .card-head { color: var(--danger); }
+.card[data-style="danger"] .card-head::before { content: "▸ "; }
+.card[data-style="danger"] .card-head::after { content: " ◂"; }
+.card[data-style="hail"] .card-head { color: var(--mark); }
+@media (min-width: 1200px) {
+  .card { max-width: min(640px, calc(100vw - 824px)); }
+  .card-head { font-size: min(30px, calc((100vw - 824px) / 15)); }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Your own gear and what you picked up: notes over the consumables. */
+.kit-notes { position: absolute; right: 0; bottom: calc(100% + 10px); display: grid; gap: 3px; justify-items: end; width: max-content; max-width: 40vw; }
+.kit-note { padding: 3px 8px; border-right: 3px solid var(--hud); background: rgba(4, 10, 20, 0.74); font: 600 12px/1.4 var(--font-mono); letter-spacing: 0.06em; text-align: right; color: var(--ink); }
+/* Under the reticle, the timed warnings and what was refused (calm, not blinking). */
+.launch-warn, .reticle-note { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.2em; color: var(--danger); white-space: nowrap; text-shadow: 0 0 6px rgba(4, 8, 16, 0.9); }
+.launch-warn { color: var(--ink); }
+.launch-warn:empty, .reticle-notes:empty { display: none; }
+.reticle-notes { display: grid; justify-items: center; gap: 6px; }
+.reticle-note.calm { color: var(--ink); }
+.gauge-flash .gauge-track { animation: gauge-flash 0.5s ease-out 3; }
+@keyframes gauge-flash { from { background: var(--danger); box-shadow: 0 0 10px var(--danger); } }
 
 /* Launch / pause screen */
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }

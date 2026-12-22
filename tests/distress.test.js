@@ -15,9 +15,11 @@ import { startingProgress } from '../src/sim/progress.js';
 import { wingGrowth } from '../src/sim/wing.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ALLY_COLOR } from '../src/gen/palettes.js';
-import { FREIGHTER_NAME, distressText, freighterBox, rosterRows } from '../src/ui/hud.js';
+import { FREIGHTER_NAME, freighterBox, rosterRows } from '../src/ui/hud.js';
+import { distressText } from '../src/ui/messages.js';
 import { RADAR_RANGE, createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
+import { cardSaid } from './messagekit.js';
 import {
   WAVE_WEIGHT, advanceRun, createRun, difficulty, endRun, foldLeg, mergeSummary, roleMix, routeCards, runCredits, sectorOptions, waveCount,
 } from '../src/sim/run.js';
@@ -589,7 +591,8 @@ test('the roster: a line for the freighter after the wingmen, with its hull, shi
 });
 
 test('the distress call says it is coming, when its freighter is safe and with what pay, and when it is lost', () => {
-  assert.equal(distressText({ type: 'distress' }), 'DISTRESS CALL · PROTECT THE FREIGHTER');
+  assert.equal(distressText({ type: 'distress' }), 'DISTRESS CALL');
+  assert.equal(cardSaid({ type: 'distress' }), 'DISTRESS CALL / Protect the freighter', 'from the centre too');
   assert.equal(distressText({ type: 'freighterSafe', credits: 200 }), 'FREIGHTER SAFE · +200 CREDITS');
   assert.equal(distressText({ type: 'freighterLost' }), 'FREIGHTER LOST');
 });

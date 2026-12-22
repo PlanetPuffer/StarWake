@@ -3,24 +3,27 @@
 // both sides' rosters on the hangar's War tab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kitLine, pilotArriveText, pilotDownText, pilotMarks, destroyedText } from '../src/ui/hud.js';
+import { kitLine, pilotMarks } from '../src/ui/hud.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { mergeSummary } from '../src/sim/run.js';
 import { dossier, pilotTiles, rosterTiles, traitWords } from '../src/ui/pilotsmodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { HABITS, fullName } from '../src/sim/pilots.js';
+import { cardSaid, newsSaid } from './messagekit.js';
+import { messageFor } from '../src/ui/messages.js';
 
 const progress = { ...startingProgress(3), side: 'compact' };
 const theirs = progress.war.campaign.rosters.hegemony, mine = progress.war.campaign.rosters.compact;
 
 test('the nameplate as a pilot warps in, a rival said so; their fall; your downing by name', () => {
   const ev = { type: 'pilotArrive', ship: 'gunship', tier: 'veteran', name: 'Aldrek Ashgrave', callsign: 'ANVIL', rival: false };
-  assert.equal(pilotArriveText(ev), 'ANVIL · ALDREK ASHGRAVE · VETERAN GUNSHIP');
-  assert.equal(pilotArriveText({ ...ev, rival: true }), 'RIVAL · ANVIL · ALDREK ASHGRAVE · VETERAN GUNSHIP');
-  assert.equal(pilotDownText({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'brokeUp', by: 'you' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BROKE UP');
-  assert.equal(pilotDownText({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'burned', by: 'other' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BURNING');
-  assert.equal(destroyedText({ by: 'ANVIL' }), 'SHIP DESTROYED · BY ANVIL');
-  assert.equal(destroyedText({ by: null }), 'SHIP DESTROYED');
+  assert.equal(newsSaid({ ...ev, rival: false }), 'ANVIL ARRIVES · VETERAN');
+  const hail = messageFor({ ...ev, rival: true, side: 'hegemony' }, { player: { side: 'compact' } }).centre;
+  assert.deepEqual([hail.over, hail.head, hail.under], ['RIVAL · VETERAN', 'ANVIL ★', 'GUNSHIP'], 'a rival hails from the centre, their ship in place of the sentence');
+  assert.equal(newsSaid({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'brokeUp', by: 'you' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BROKE UP');
+  assert.equal(newsSaid({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'burned', by: 'other' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BURNING');
+  assert.equal(cardSaid({ type: 'playerDestroyed', by: 'ANVIL' }), 'SHIP DESTROYED / by Anvil');
+  assert.equal(cardSaid({ type: 'playerDestroyed', by: null }), 'SHIP DESTROYED');
 });
 
 test("a pilot's kit line names their tier and callsign in an elite's place", () => {

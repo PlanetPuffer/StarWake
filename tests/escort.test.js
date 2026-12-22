@@ -19,7 +19,9 @@ import { rideable } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
-import { arrivalText, clearText, distressText, escortNote, escortText, phaseLabel, rosterRows, waveText } from '../src/ui/hud.js';
+import { phaseLabel, rosterRows } from '../src/ui/hud.js';
+import { distressText, escortText } from '../src/ui/messages.js';
+import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const ESCORT = Object.freeze({ kind: 'escort', wing: 0 });
@@ -350,16 +352,15 @@ test('the HUD line: the convoy through of three and how far along, then once dec
 });
 
 test('the messages: an escort arrives saying so (and its wing guarding it), an attack says where from, each freighter through or lost, and the convoy', () => {
-  assert.match(arrivalText(escortSim()), /\nESCORT · GET THE CONVOY THROUGH$/);
   const winged = escortSim({ wing: 2 });
   assert.ok(winged.wing.length > 0, 'its wing is here as it arrives');
-  assert.match(arrivalText(winged), /\nESCORT · GET THE CONVOY THROUGH · (AN ELITE WINGMAN|2 WINGMEN) GUARDS? IT$/);
-  const note = (wing) => escortNote({ mission: { kind: 'escort' }, wing: wing.map((kit) => ({ alive: true, kit })) });
-  assert.equal(note([null, null]), 'ESCORT · GET THE CONVOY THROUGH · 2 WINGMEN GUARD IT');
-  assert.equal(note(['flares']), 'ESCORT · GET THE CONVOY THROUGH · AN ELITE WINGMAN GUARDS IT');
-  assert.equal(escortNote({ mission: null, wing: [] }), '', 'none outside an escort');
-  assert.equal(waveText({ index: 1, total: 4, from: 'left' }), 'ATTACK 2/4 · FROM THE LEFT');
-  assert.equal(waveText({ index: 0, total: 4, from: 'ahead' }), 'ATTACK 1/4 · FROM AHEAD');
+  for (const sim of [escortSim(), winged]) { // who guards it is the roster's
+    const said = arrivalSaid(sim);
+    assert.match(said.card, /^SECTOR \d+ · .+ \/ ESCORT$/);
+    assert.deepEqual([said.goal, said.news], ['GET THE CONVOY THROUGH', []]);
+  }
+  assert.equal(cardSaid({ type: 'waveStart', index: 1, total: 4, from: 'left' }), 'ATTACK 2/4 / From the left');
+  assert.equal(cardSaid({ type: 'waveStart', index: 0, total: 4, from: 'ahead' }), 'ATTACK 1/4 / From ahead');
   assert.equal(escortText({ type: 'convoySafe', saved: 1, total: 3 }), 'FREIGHTER THROUGH · 1/3');
   assert.equal(escortText({ type: 'freighterLost', left: 2 }), 'FREIGHTER LOST · 2 LEFT');
   assert.equal(escortText({ type: 'convoyThrough', saved: 2, total: 3 }), 'CONVOY THROUGH · 2/3 SAVED');
@@ -369,9 +370,13 @@ test('the messages: an escort arrives saying so (and its wing guarding it), an a
 
 test('the clear says how the escort went: won, with what it paid; lost, with what it cost', () => {
   const objective = (saved, deduction) => ({ kind: 'escort', saved, total: 3, won: saved > 0, deduction });
-  assert.equal(clearText({ role: 'escort', bonus: 100, boss: 400, flawless: false, objective: objective(3, 0) }), 'ESCORT WON · 3/3 THROUGH · SECTOR CLEAR · +500');
-  assert.equal(clearText({ role: 'escort', bonus: 100, boss: 400, flawless: false, objective: objective(2, 120) }), 'ESCORT WON · 2/3 THROUGH · SECTOR CLEAR · +500 · −120', 'a partial result says its share of the deduction');
-  assert.equal(clearText({ role: 'escort', bonus: 100, boss: 0, flawless: false, objective: objective(0, 350) }), 'ESCORT LOST · SECTOR CLEAR · +100 · −350');
+  const clear = (boss, o) => {
+    const ev = { type: 'sectorClear', role: 'escort', bonus: 100, boss, flawless: false, objective: o };
+    return [cardSaid(ev), newsSaid(ev)];
+  };
+  assert.deepEqual(clear(400, objective(3, 0)), ['SECTOR CLEAR / +500', 'ESCORT WON · 3/3 THROUGH']);
+  assert.deepEqual(clear(400, objective(2, 120)), ['SECTOR CLEAR / +500', 'ESCORT WON · 2/3 THROUGH · −120'], 'a partial result says its share of the deduction');
+  assert.deepEqual(clear(0, objective(0, 350)), ['SECTOR CLEAR / +100', 'ESCORT LOST · −350']);
 });
 
 test('the roster: a line for each live convoy freighter, numbered, with how far along its route it is', () => {

@@ -190,7 +190,7 @@ test("the CSS: names outlined against bright backgrounds; the right roster under
   assert.match(foes, /right: 28px/);
   assert.match(foes, /top: \d+px/);
   assert.doesNotMatch(css, /\.foes \.roster-card:nth-child/, 'the cap is foeRows\' (foeCap), so the target is never cut by the CSS');
-  assert.match(css.match(/^\.message \{([^}]*)\}/m)?.[1] ?? '', /z-index: 1/, "the game's message over the rosters");
+  assert.match(css.match(/^\.card \{([^}]*)\}/m)?.[1] ?? '', /z-index: 1/, "the game's card over the rosters");
   const hidden = css.split('\n').find((l) => l.startsWith('body:not([data-mode="playing"]) .hud-svg'));
   assert.match(hidden, /\.foes/, 'in flight only');
 });

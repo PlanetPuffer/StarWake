@@ -34,6 +34,7 @@ import { abilityLines, createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
+import { easeFlame, flameLength } from './flames.js';
 
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
@@ -342,6 +343,20 @@ export function createActors(sim, root) {
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
   }
+  /**
+   * Ship `entry`'s engine flames this frame (see flames.js): their length from its speed and how it changed over the
+   * sim's last step `stepDt` long, each against its own flight numbers as they stand, eased over the frame's `dt`.
+   */
+  function burn(entry, stepDt, dt) {
+    const { ship, mesh } = entry;
+    const speed = ship.flight.velocity.length(), steady = flameLength(speed, 0, ship.params);
+    const target = stepDt > 0 ? flameLength(speed, (speed - entry.prevSpeed) / stepDt, ship.params) : steady;
+    // Both ease, so a knock flashes neither the flame nor its glow.
+    entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
+    entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
+    mesh.userData.setEngines(entry.flame, entry.steady);
+  }
+
   /** What an engined ship's jets need between frames: its velocity as the last step began, and each jet's level. */
   const jetsOf = (ship) => {
     const n = ship.plan.thrusters.length;
@@ -373,7 +388,7 @@ export function createActors(sim, root) {
       ship, mesh,
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: jetsOf(ship),
+      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(),
     });
   }
   /**
@@ -515,7 +530,9 @@ export function createActors(sim, root) {
         entry.prevQuat.copy(entry.ship.flight.quaternion);
         entry.prevArrival = entry.ship.arrival;
         entry.jets?.prevVel.copy(entry.ship.flight.velocity);
+        entry.prevSpeed = entry.ship.flight.velocity.length();
       }
+      drone.beforeStep(sim.drone);
       stepFrom = sim.time;
     },
     sync(dt, alpha, time) {
@@ -533,7 +550,7 @@ export function createActors(sim, root) {
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
-        mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
+        burn(entry, stepDt, dt);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
@@ -557,7 +574,7 @@ export function createActors(sim, root) {
         else if (p.charged) p.mesh.userData.setGlow(0, 1);
         p.charged = charged;
       }
-      drone.update(sim.drone, sim.player, alpha, time, dt);
+      drone.update(sim.drone, sim.player, alpha, time, dt, stepDt);
       flares.sync(sim.flares, dt, time);
       let n = 0;
       for (const e of sim.enemies) {

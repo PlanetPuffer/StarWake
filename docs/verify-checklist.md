@@ -729,6 +729,34 @@ Seen by the builder only as stills (`npm run shot -- run-over`, software WebGL; 
 - [ ] Details: open, read, Esc and Close; Tab stays inside. With a screen reader, the screen reads once, in final values.
 - [ ] Close the page mid-run and reopen it: the screen is simply there, with no reveal.
 
+## Engine flames (engine-flames)
+
+- [ ] In flight, hold W to full, let go to slow with S, boost, brake with Shift: the flame grows with the speed, is a
+      third longer while you are gaining, and draws in at once as you slow. Nothing flickers on a knock.
+- [ ] Your own flame and glow at boost: the target ahead is as easy to see as before (the glow is never bigger or
+      brighter than it was at the same speed).
+- [ ] Hold Shift: your hull is readable, the glow and nozzles small and dim, and they come back smoothly with speed.
+      In the dock's bay, are the softer engines right?
+- [ ] The six ships in the dock's bay and in flight: is a bigger ship's flame clearly bigger? (Among yours the
+      difference is small: the rule changes their length by under a fifth.)
+- [ ] Enemies and wingmen (a dart, a gunboat, a frigate, your squadron): flames that follow what they do.
+- [ ] Tab+H or Tab+Z: a Meridian's and a Bastion's flames from astern and abeam: long enough, not too long; J cripples
+      it and they go out; break one engine and its mouth is dark.
+- [ ] The wingman drone and the warp tunnel: the drone's flame follows it; the tunnel's is the full one.
+
+## Messages in flight (flight-messages)
+
+Seen by the builder only as stills with injected events (`npm run shot -- messages`).
+
+- [ ] Fly some waves: is the centre quiet enough? Does anything you needed (a mate down, a station at 25%, a convoy
+      freighter lost, a dome back up) get missed now that it is bottom left?
+- [ ] The log in a fight: readable at a glance, friend and foe told apart, lines not gone before they are read.
+- [ ] Dangers (beam, rail, TURN BACK) still catch the eye; a rider or leech warning stays under the reticle while it lasts.
+- [ ] A rival arrives: the card reads as a story beat, not an interruption.
+- [ ] On an 800×600 window: is the narrower log still easy to read?
+- [ ] With a screen reader, cards and dangers are read, not every news line at once.
+- [ ] Refuse the mouse lock (Esc, then click at once): the notice, now at the foot of the window, reads clear of the gauges.
+
 ## Your wing waits for you (squad-wing)
 
 In a squadron sector (the route's SQUADRON card), with three or four mates:

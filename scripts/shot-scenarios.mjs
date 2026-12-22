@@ -16,6 +16,7 @@
 import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
 import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -560,7 +561,177 @@ const runOvers = (backdrop) => Object.entries(RUN_OVERS).flatMap(([name, s]) => 
   { shot: `${backdrop}-${name}` },
 ]);
 
+/**
+ * The flames scenario: `ship` (a page expression) set to fly at its `top` or `boost` speed (`at`), its numbers
+ * `params` (another), with no step of the sim between, so it neither gains nor loses. Only what the ship is at is set,
+ * so the same shots run against a build whose flames read the throttle instead (`--before`).
+ */
+const AT_SPEED = `(ship, params, at) => {
+  const f = ship.flight, V = f.position.constructor;
+  const speed = { least: params.minSpeed, top: params.maxSpeed, boost: params.boostSpeed }[at];
+  f.velocity.copy(new V(0, 0, -1).applyQuaternion(f.quaternion)).multiplyScalar(speed);
+  f.throttle = at === 'least' ? 0 : 1;
+  f.boosting = at === 'boost';
+}`;
+/** One frame drawn with no step of the sim, long enough for every flame to have eased to what it reads. */
+const STILL_FRAME = `starwake.view.beforeStep(); starwake.view.frame(1.5, 1, starwake.aim.quaternion, 0);`;
+
+/** Your ship in flight at `at` speed, seen from the chase camera, three darts held 160 ahead. */
+const FLYING_AT = (at) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight;
+  f.position.copy(window.__you.at);
+  f.quaternion.copy(window.__you.facing);
+  sw.aim.reset(f.quaternion);
+  (${AT_SPEED})(sim.player, sim.playerParams, '${at}');
+  for (let k = 0; k < 8; k++) { ${STILL_FRAME} }
+  return 'at ' + Math.round(f.velocity.length());
+})()`;
+
+const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
+/** A copy of each of your six ships as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
+const SHIP_COPIES = (at) => `(() => {
+  const sw = starwake;
+  window.__copies = ${JSON.stringify(PLAYER_SHIPS)}.map((id) => {
+    sw.run.ship = id;
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const sim = sw.sim;
+    (${AT_SPEED})(sim.player, sim.playerParams, '${at}');
+    ${STILL_FRAME}
+    const mesh = sw.view.poseOf(sim.player);
+    return { id, radius: sim.player.radius, mesh: mesh.clone(true) };
+  });
+  return 'copied ' + window.__copies.map((c) => c.id + ' ' + c.radius.toFixed(1)).join(', ');
+})()`;
+
+/**
+ * The copies of `names` (yours, see SHIP_COPIES) and the `roles` spawned, at their `at` speed, side by side, seen from
+ * above through a long lens, noses to the left, so their flames' lengths compare. `gap` between rows, two columns.
+ */
+const FLAME_ROW = (at, names, roles, gap, columns) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, V = cam.position.constructor;
+  const stats = ${JSON.stringify(Object.fromEntries(['gunboat', 'frigate', 'carrier'].map((r) => [r, ROLE_STATS[r].flight])))};
+  for (const e of sim.enemies) e.alive = false;
+  sw.advance(1 / 60);
+  const mid = sim.player.flight.position.clone().add(new V(0, 1500, 0));
+  const turned = new V(0, 0, -1), west = new V(-1, 0, 0);
+  const spawned = ${JSON.stringify(roles)}.map((role) => {
+    const e = sim.spawnEnemy(role, mid.clone(), undefined, 3, { side: role === 'frigate' ? 'compact' : 'hegemony' });
+    if (!e) throw new Error('no ' + role);
+    e.arrival = 0;
+    return e;
+  });
+  for (const e of sim.enemies) if (!spawned.includes(e) && !e.mount) e.alive = false;
+  const copies = ${JSON.stringify(names)}.map((id) => window.__copies.find((c) => c.id === id));
+  const all = [...copies, ...spawned];
+  const rows = Math.ceil(all.length / ${columns});
+  const place = (i) => mid.clone().add(new V((Math.floor(i / rows) - (${columns} - 1) / 2) * ${gap} * 2.4, 0, ((i % rows) - (rows - 1) / 2) * ${gap}));
+  spawned.forEach((e, i) => {
+    e.flight.position.copy(place(copies.length + i));
+    e.flight.quaternion.setFromUnitVectors(turned, west);
+    (${AT_SPEED})(e, stats[e.role], '${at}');
+  });
+  ${STILL_FRAME}
+  const root = sw.view.poseOf(sim.player).parent;
+  copies.forEach((c, i) => {
+    c.mesh.position.copy(place(i));
+    c.mesh.quaternion.setFromUnitVectors(turned, west);
+    c.mesh.visible = true;
+    root.add(c.mesh);
+  });
+  sw.view.poseOf(sim.player).visible = false;
+  const span = Math.max(rows * ${gap}, ${columns} * ${gap} * 2.4 / cam.aspect);
+  cam.fov = 18;
+  cam.position.copy(mid).add(new V(0, (span / 2) / Math.tan((cam.fov * Math.PI) / 360) * 1.08, 0));
+  cam.up.set(0, 0, -1);
+  cam.lookAt(mid);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  copies.forEach((c) => root.remove(c.mesh));
+  document.getElementById('hud').style.visibility = 'hidden';
+  return all.map((s) => (s.mesh ? s.id : s.role) + ' ' + s.radius.toFixed(1)).join(', ');
+})()`;
+
+const flameShots = (side, sector) => [
+  ...launchRun(side, sector), ...invincible,
+  { call: DARTS_AHEAD(90) },
+  { call: HOLD_FOR(0.5) },
+  ...['least', 'top', 'boost'].flatMap((at) => [{ call: FLYING_AT(at) }, { shot: `flying-${at}` }]),
+  ...['least', 'top', 'boost'].flatMap((at) => [
+    { call: SHIP_COPIES(at) },
+    { call: FLAME_ROW(at, PLAYER_SHIPS, ['gunboat', 'frigate'], 14, 2) },
+    { shot: `row-${at}` },
+    ...(at === 'top' ? [ // a carrier never boosts
+      { call: FLAME_ROW(at, ['gunship', 'mattock'], ['gunboat', 'frigate', 'carrier'], 55, 1) },
+      { shot: 'carrier' },
+    ] : []),
+    { call: `(() => { document.getElementById('hud').style.visibility = ''; starwake.jumpToSector(starwake.run.sector); return 'ok'; })()` },
+  ]),
+  ...['meridian', 'bastion'].flatMap((design) => [{ call: CAPITAL_AT(design, 900, 1, true) }, { wait: 500 }, { shot: `${design}-stern` }]),
+];
+
+/**
+ * Events handed to the game as the sim's own, so the HUD says them as in play: `events` is a page expression over `sim`
+ * giving the list. One frame is drawn.
+ */
+const INJECT = (events) => `(() => {
+  const sim = starwake.sim, drain = sim.drainEvents;
+  sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), ...(${events})]; };
+  starwake.advance(1 / 60);
+  return 'ok';
+})()`;
+/** Fly on until the page expression `until` over `sim` holds, a frame a step, so the HUD's clocks run with the sim's. */
+const FLY_UNTIL = (until, seconds = 40) => `(() => {
+  const sim = starwake.sim;
+  for (let i = 0; i < ${seconds} * 60; i++) { if (${until}) return 'ok'; starwake.advance(1 / 60); }
+  return 'FAIL: not in ${seconds} s (' + sim.phase + ')';
+})()`;
+/** Let what the HUD says run out: `seconds` of frames. */
+const QUIET = (seconds = 8) => ({ call: `(() => { for (let i = 0; i < ${seconds} * 60; i++) starwake.advance(1 / 60); return 'ok'; })()` });
+/** A pilot's line on the radio, as the sim's `callout` with what the radio build adds. */
+const LINE = (name, text, more = {}) => ({ type: 'callout', what: 'kill', id: name, name, text, ...more });
+const RIVAL = { side: 'hegemony', foe: true, rival: true };
+const NEWS_EVENTS = `[{ type: 'wingDown', callsign: 'TALLOW' }, { type: 'wingDown', callsign: 'BRINE' }, { type: 'bounty', credits: 120 }, { type: 'bounty', credits: 120 }]`;
+const EXCHANGE = [
+  LINE('Direwolf', 'You put me down at Varga. My turn.', { ...RIVAL, talk: { id: 't1' } }),
+  LINE('Xenon', 'He remembers you, lead. Stay close.', { talk: { id: 't1' } }),
+  LINE('Direwolf', 'I have looked at that scar every morning since. Then you, Xenon.', { ...RIVAL, talk: { id: 't1', last: true } }),
+];
+const PILOT_IN = { type: 'pilotArrive', id: 9001, ship: 'gunship', tier: 'veteran', name: 'Magnar Kolvane', callsign: 'PYRE', rival: true, side: 'hegemony' };
+const MESSAGES_SECTOR = (side) => JSON.stringify({ territory: fillTerritory('yours', side, 'hegemony'), mix: { kind: 'squadron', role: 'defence', wing: 4 }, planet: false, twist: 'elite', capital: null, battle: null });
+const BATTLE_SECTOR = (side) => JSON.stringify({ territory: fillTerritory('rival1', side, 'hegemony'), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: 'hegemony' } });
+
 export const SCENARIOS = {
+  flames: {
+    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
+    steps: ({ side, sector }) => flameShots(side, sector),
+  },
+  messages: {
+    describe: "what flight says: a squadron sector's arrival and a wave, a charging beam over an exchange of three lines, a rival's arrival, and a fleet battle's opening and fight (--sector 9)",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 9);
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, MESSAGES_SECTOR(side), `starwake.sim.phase === 'arrive'`) },
+        { call: FLY_UNTIL('sim.time > 0.4') }, { wait: 500 }, { shot: 'arrival' },
+        { call: FLY_UNTIL(`sim.phase === 'wave'`) },
+        { call: INJECT(`[{ type: 'pickup', kind: 'credits', credits: 30 }, { type: 'callout', what: 'kill', id: 'x', name: 'Xenon', text: 'splash one' }]`) },
+        { wait: 500 }, { shot: 'wave' },
+        QUIET(),
+        { call: INJECT(`[...${NEWS_EVENTS}, ...${JSON.stringify(EXCHANGE)}, { type: 'beamCharge', role: 'dreadnought' }]`) },
+        { wait: 500 }, { shot: 'exchange' },
+        QUIET(10),
+        { call: INJECT(`[${JSON.stringify(PILOT_IN)}]`) },
+        { wait: 500 }, { shot: 'hail' },
+        { call: JUMP(n, BATTLE_SECTOR(side), `true`) },
+        { call: FLY_UNTIL('sim.time > 0.4') }, { wait: 500 }, { shot: 'battle-open' },
+        { call: FLY_UNTIL(`sim.opening?.phase === 'bay'`) }, { wait: 500 }, { shot: 'battle-bay' },
+        { call: FLY_UNTIL('!sim.opening') }, QUIET(10),
+        { call: INJECT(`[{ type: 'fighterDocked', first: true }, ...${NEWS_EVENTS}, ...${JSON.stringify([LINE('Xenon', 'That one was on your tail, lead. Was.'), LINE('Sable', 'Enjoy it, Xenon. I am coming for you.', { side: 'hegemony', foe: true })])}]`) },
+        { wait: 500 }, { shot: 'battle' },
+      ];
+    },
+  },
   'run-over': {
     describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
     steps: ({ side }) => [
