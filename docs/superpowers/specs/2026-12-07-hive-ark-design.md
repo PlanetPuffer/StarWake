@@ -67,7 +67,7 @@ The Hive-ark is both: a raid for navy pilots in the Bloom's space, and the Bloom
   the space round it, its sacs launch skimmers on your side, your damaged skimmers mend in its maw, and the invading
   navy tries to cripple it. If it is crippled the sector goes on, as your capital falling does in a squadron sector.
 - **Landing in the maw** *(Owner: as the navies land aboard theirs)*: fly into the maw to repair, rearm, refit and
-  change ship, the landing system's PRs 1–2 unchanged, its bay the maw. Shift+H warps it in, as for the others.
+  change ship, the landing system's PRs 1–2 unchanged, its bay the maw. Tab+H warps it in, as for the others.
 - Sizing as your capital's in squadron sectors (`MATE_CAPITAL_ROOM` and its kin), re-measured for a Bloom pilot with
   a brood: it helps, never carries.
 

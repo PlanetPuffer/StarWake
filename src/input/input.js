@@ -7,11 +7,12 @@
 // That steering waits until the cursor has been to the centre since flight
 // started, because launch, resume and closing a panel leave it wherever the last
 // click was, and turning toward that would yank the aim.
-// Keys are read as their bound actions (bindings.js), never as raw codes. The module, ability, consumable and
-// secondary-pick presses count only without Shift, which is the debug layer (main.js: Shift+C, Shift+R, Shift+1…).
+// Keys are read as their bound actions (bindings.js), never as raw codes. Tab held in flight is the debug layer
+// (debugkeys.js: Tab+C, Tab+R, Tab+1…): a key down at any moment with it is part of a chord, and is no module, ability,
+// consumable or secondary-pick press until it is let go. Throttle, roll, boost, brake and the triggers go on answering.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
-import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, pressAction } from './bindings.js';
+import { MODULE_ACTIONS, SECONDARY_ACTIONS, SHIFT, keyOf, pressAction } from './bindings.js';
 
 export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window side: a resting hand doesn't drift the aim
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
@@ -45,9 +46,9 @@ export const cursorSteering = (input) => !input.locked && !input.lockPending && 
  * It also keeps `input.steerArmed`: a death disarms it, and the cursor resting in the dead zone arms it.
  */
 export function controlsFromInput(input, aim, player, tuning, dt) {
-  const held = (action) => input.isDown(keyOf(action));
+  const held = (action) => input.isDown(keyOf(action)) || (keyOf(action) === SHIFT && input.isDown('ShiftRight')); // either Shift
   const k = (action) => (held(action) ? 1 : 0);
-  const shift = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+  const pressed = (action) => held(action) && !input.inChord(keyOf(action));
   if (!player.alive) input.steerArmed = false;
   if (cursorSteering(input)) {
     const s = cursorSteer(input.cursor.x, input.cursor.y, input.viewport.width, input.viewport.height);
@@ -63,11 +64,12 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     aimUp: aim.up(new Vector3()),
     throttle: k('throttleUp') - k('throttleDown'),
     boost: held('boost'),
+    brake: held('brake'),
     fire: input.fire,
     secondary: input.secondary,
     ...takeSelection(input, player),
-    modules: MODULE_ACTIONS.map((action) => held(action) && !shift),
-    ability: held('ability') && !shift,
+    modules: MODULE_ACTIONS.map(pressed),
+    ability: pressed('ability'),
     ...takeConsumable(input),
   };
 }
@@ -109,6 +111,7 @@ function takeSelection(input, player) {
  */
 export function createInput(element, { tuning, aim }) {
   const down = new Set();
+  const chorded = new Set(); // the keys that have been down with Tab since they were pressed
   const lastCursor = { x: 0, y: 0 };
   let skipMove = false; // some Chrome builds send one large jump on the first movement after locking
   let active = false;
@@ -136,6 +139,7 @@ export function createInput(element, { tuning, aim }) {
     lockFailed: false,
     lockWorked: false,
     isDown: (code) => down.has(code),
+    inChord: (code) => chorded.has(code),
     /**
      * Drop the presses not yet taken (the game pauses or warps): the consumable keys', a pick key's and the wheel's, so none
      * is spent once flight goes on.
@@ -162,9 +166,20 @@ export function createInput(element, { tuning, aim }) {
   };
 
   window.addEventListener('keydown', (e) => {
+    const browsers = e.ctrlKey || e.altKey || e.metaKey; // a chord of the browser's
+    if (e.code === 'Tab') {
+      if (!input.active || browsers) return; // off the flight Tab moves the focus, and is no layer
+      e.preventDefault(); // repeats included
+      down.add('Tab');
+      for (const code of down) chorded.add(code);
+      return;
+    }
     down.add(e.code);
-    // The secondary picks, and use and next consumable, once a press; a Shift chord is a debug key, no action.
-    const action = pressAction(e);
+    const tab = down.has('Tab');
+    if (tab) chorded.add(e.code);
+    else if (!e.repeat) chorded.delete(e.code);
+    // The secondary picks, and use and next consumable, once a press.
+    const action = tab ? null : pressAction(e);
     if (input.active && !e.repeat) {
       const slot = SECONDARY_ACTIONS.indexOf(action);
       if (slot >= 0) input.selectSlot = slot;
@@ -174,27 +189,37 @@ export function createInput(element, { tuning, aim }) {
     // Keep bound keys and the arrows from doing their browser default (scrolling, Quick Find on / and '), but leave
     // form fields (the tuning panel) alone.
     if (e.target.closest?.('input, textarea, select, button')) return;
-    if (action !== null || e.code.startsWith('Arrow')) e.preventDefault();
+    if (action !== null || (chorded.has(e.code) && !browsers) || e.code.startsWith('Arrow')) e.preventDefault();
   });
-  window.addEventListener('keyup', (e) => down.delete(e.code));
+  const letGo = (code) => {
+    down.delete(code);
+    chorded.delete(code);
+  };
+  window.addEventListener('keyup', (e) => {
+    letGo(e.code);
+    // Of two Shifts held, Windows tells only of the last let go: with no Shift down, neither is.
+    if (e.code.startsWith('Shift') && !e.shiftKey) for (const code of ['ShiftLeft', 'ShiftRight']) letGo(code);
+  });
   window.addEventListener('blur', () => {
     down.clear();
+    chorded.clear();
     input.fire = false;
     input.secondary = false;
   });
   // One step per wheel gesture: a trackpad swipe (and its glide) or a fast spin is a stream of events, and each
   // one stepping would spin the selection past where the player meant. The deltas add up to a notch, then the
-  // rest of the gesture is ignored until the wheel goes quiet.
+  // rest of the gesture is ignored until the wheel goes quiet. With Shift held (braking) browsers turn the wheel
+  // sideways, so the axis that moved is the one read.
   let wheelTotal = 0, wheelLast = -Infinity, wheelSpent = false;
   window.addEventListener('wheel', (e) => {
-    if (!input.active) return;
+    if (!input.active || down.has('Tab')) return;
     if (e.timeStamp - wheelLast > WHEEL_QUIET_MS) {
       wheelTotal = 0;
       wheelSpent = false;
     }
     wheelLast = e.timeStamp;
     if (wheelSpent) return;
-    wheelTotal += e.deltaY * (WHEEL_MODE_SCALE[e.deltaMode] ?? 1);
+    wheelTotal += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (WHEEL_MODE_SCALE[e.deltaMode] ?? 1);
     if (Math.abs(wheelTotal) >= WHEEL_STEP) {
       input.selectStep = Math.sign(wheelTotal);
       wheelSpent = true;

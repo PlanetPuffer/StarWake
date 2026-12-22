@@ -216,7 +216,7 @@ function buildSound(ctx, every) {
   });
   let stopTicking = null;
 
-  // Engine: brown noise and a low saw through a lowpass that opens with throttle.
+  // Engine: brown noise and a low saw through a lowpass that opens with speed.
   const engFilter = ctx.createBiquadFilter();
   engFilter.type = 'lowpass';
   engFilter.frequency.value = 300;
@@ -365,11 +365,11 @@ function buildSound(ctx, every) {
       tone('square', 880, 860, t, 0.12, 0.06);
       tone('square', 440, 430, t + 0.16, 0.18, 0.06);
     },
-    setEngine(throttle, boosting) {
+    setEngine(speed, boosting) {
       const t = ctx.currentTime, b = boosting ? 1 : 0;
-      engGain.gain.setTargetAtTime(0.05 + throttle * 0.08 + b * 0.08, t, 0.15);
-      engFilter.frequency.setTargetAtTime(220 + throttle * 500 + b * 900, t, 0.2);
-      engTone.frequency.setTargetAtTime(42 + throttle * 20 + b * 25, t, 0.2);
+      engGain.gain.setTargetAtTime(0.05 + speed * 0.08 + b * 0.08, t, 0.15);
+      engFilter.frequency.setTargetAtTime(220 + speed * 500 + b * 900, t, 0.2);
+      engTone.frequency.setTargetAtTime(42 + speed * 20 + b * 25, t, 0.2);
     },
     /** The wind's strength, 0 (none: space) to 1 (full boost in atmosphere). */
     setWind(level) {

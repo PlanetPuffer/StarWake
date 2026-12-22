@@ -142,7 +142,7 @@ export const siegeBoost = (a) => (running(a, 'siegelock') ? a.stats : null);
  * Whether `controls` thrust or boost afresh against what was held on the last step (`moving`, `{ throttle, boost }`):
  * a forward throttle or boost pressed since, not one held through the press that started a siege lock (nor a brake).
  */
-export const freshMove = (moving, controls) => (controls.throttle > 0 && !moving.throttle) || (controls.boost === true && !moving.boost);
+export const freshMove = (moving, controls) => (controls.throttle > 0 && !moving.throttle) || (controls.boost === true && !moving.boost && controls.brake !== true);
 
 /** What `controls` hold, as freshMove reads it next step. */
 export const movingOf = (controls) => ({ throttle: controls.throttle > 0, boost: controls.boost === true });

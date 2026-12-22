@@ -502,7 +502,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital ships, PR 1 (the class)
 
-- Owner to check frame rate around the carrier on the bench build (debug key Shift+H) before capital ships PR 2
+- Owner to check frame rate around the carrier on the bench build (debug key Tab+H) before capital ships PR 2
   starts: §4's gate. The builder could not measure it (the browser pane was hidden and throttled).
 - A boss is not pushed out of a capital ship's hull (a ship with a hull grinds rocks instead of being pushed): the
   debug keys can stack a boss on the carrier and it flies through it. No sector stacks them (PR 2's raid sector has
@@ -635,7 +635,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Fleet battles, PR 2 (two capitals, broadsides, the core, the break-up)
 
-- Owner to check frame rate on the bench build with debug key Shift+X: two carriers trading broadsides, an exposed
+- Owner to check frame rate on the bench build with debug key Tab+X: two carriers trading broadsides, an exposed
   core, a break-up and its sections. The builder could not measure it (no browser was used).
 - Two capitals never collide with each other: their fight holds them about 900 apart, but the arena's turn-back can
   bring two capitals at its edge together, and they pass through each other.
@@ -654,7 +654,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Landing, PR 1 (landing and launching, repair and rearm, the cost)
 
-- Owner to try landing on the bench build: launch a run, press Shift+H for a Meridian carrier of your side's, and fly
+- Owner to try landing on the bench build: launch a run, press Tab+H for a Meridian carrier of your side's, and fly
   into one of its eight side slots at cruise (the HUD's "BAY n · SPEED OK" line and a bracket on the slot's mouth show
   the bay you are heading for). Check the glide, the view out of the bay behind the bay panel (the chase camera sits
   behind the ship, deep in the bay, and may look through the core's wall), Repair, Rearm, Launch and the frame rate.
@@ -749,7 +749,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital ships: the carrier resized (900 long, detailed, armed)
 
-- Owner to re-check frame rate round the reworked carrier (debug key Shift+H) on the bench build, flying along it and
+- Owner to re-check frame rate round the reworked carrier (debug key Tab+H) on the bench build, flying along it and
   through a ring, at high and low quality: the builder could not measure it (the browser pane was hidden). It draws in
   three meshes, about 26,000 triangles at high.
 - Building its mesh takes about 55 ms on the frame it first appears (plating and windows checked against the hull).
@@ -770,7 +770,7 @@ it), and add new deferred findings here in the PR that defers them.
   whole circle fits first brought the touching back (8 of 120), as did opening the range more steeply. The real fix is
   a steering design that plans each turn against both hulls' sweep and the edge (for one, the two circling the arena's
   centre opposite each other, broadside, which fits and never closes); a test should sweep random layouts. Only the
-  debug exchange (Shift+X) puts two in a fight today, and its 15% bars end it in about a minute and a half, mostly
+  debug exchange (Tab+X) puts two in a fight today, and its 15% bars end it in about a minute and a half, mostly
   before either reaches the edge.
 - The ring batteries' housings (36 round) are wider than the ring's face (30), so each overhangs its ring's edges by 3
   fore and aft. Solid as drawn, so honest to fly into, but it reads as perched; a saddle under it, or a ring battery
@@ -815,7 +815,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Landing, PR 2 (loadout and ship changes aboard, mastery by sector)
 
-- Owner to try on the bench build: buy a second ship, launch, Shift+H, land; in the bay panel try Loadout (a refit,
+- Owner to try on the bench build: buy a second ship, launch, Tab+H, land; in the bay panel try Loadout (a refit,
   free, at once; what you fit comes aboard empty) and the ship card (once per landing, the full repair of the ship you
   leave plus 150, scaled). Check the mesh swap, the dock over the view while the fight runs on, and the frame rate.
 - Owner's call (my ruling): the pause screen's Loadout now edits the run's loadout only (still applying at the next
@@ -845,8 +845,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Key labels are US-layout names of the physical key (AZERTY sees Q for the key printed A). `navigator.keyboard
   .getLayoutMap()` (Chromium only) could name the printed key; the owner to say if it is wanted.
-- The held actions (throttle, roll, boost) still count with Shift down, so a held action bound onto a Shift debug
-  key (e.g. throttle on C) also throttles during Shift+C. Debug use only; the presses already ignore Shift.
+- The held actions (throttle, roll, boost, brake) still count with Tab down, so a held action bound onto a Tab debug
+  key (e.g. throttle on C) also throttles during Tab+C. Debug use only; the presses already ignore Tab chords.
 - Comments in `src/sim/world.js` (module step, consumables step, ability step) still name the default keys Q/E/C,
   F, R and X; left to avoid conflicts with the sim builds running in parallel.
 - No DOM test drives `createHud` to show the consumables' use and next keys (`data-key`, `.supply-next`) following
@@ -858,7 +858,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Sides, PR 5a (the Aegis)
 
-- Owner to look at the Aegis on the bench build (debug key Shift+Y, flying unaligned or for the Hegemony; or its
+- Owner to look at the Aegis on the bench build (debug key Tab+Y, flying unaligned or for the Hegemony; or its
   Encounters show): its spine, ring and wings in the Compact's paint, the ring turning, the aim line from its muzzle,
   the tethers to the ships it wards and the WARDED line under a warded target. No browser was used to build it.
 - The ward's tether is drawn from the Aegis's centre, not from its ring.
@@ -898,7 +898,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Sides: the Reaver (§2, side-unique roles)
 
-- Owner to look at the Reaver on the bench build. Not checked in a browser in the PR. Steps: press Shift+' in a
+- Owner to look at the Reaver on the bench build. Not checked in a browser in the PR. Steps: press Tab+' in a
   sector: a Reaver and its two escorts spawn ahead with a Compact and a Hegemony wreck beside it. Check its look (a
   Compact airframe in rogue black and hazard yellow, the shield ring's stubs at the nose, two graphite collars, one
   turret dome, three red rings), that it flies to a wreck and strips it (the wreck shrinks to half, a scrap plate
@@ -925,7 +925,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital ships, PR 2 (parts, crippling and the capital raid)
 
-- **For the owner, on the bench build (not checked in a browser):** frame rate in a capital raid (Shift+Z, then fight
+- **For the owner, on the bench build (not checked in a browser):** frame rate in a capital raid (Tab+Z, then fight
   round the carrier with its fighters out and its turrets firing), and the look: the instanced turrets turning and
   firing, the bays' launches and dockings, the shield spark on a shielded part, the crippled carrier going dark and
   rolling. The sim's step is measured (0.135 ms against the prism's 0.17 to 0.19); the frame is not.
@@ -944,13 +944,13 @@ it), and add new deferred findings here in the PR that defers them.
   same raid held at 0.910 (the spec's "Built: PR 3" has the search). The harness rates the Hegemony's fire as hurting
   an unaligned pilot more than a shielded Compact one, so no Bastion number holds both. Revisit the model (option d):
   how the Hegemony's fire is rated against an unaligned pilot. If it changes, the unaligned rule can go.
-- Debug: the territory key (Y) keeps the run's capital raid when it changes the space, so after Shift+Z it can fly a
+- Debug: the territory key (Y) keeps the run's capital raid when it changes the space, so after Tab+Z it can fly a
   capital in a space its side does not hold (the Meridian in Hegemony space). Drop the raid, or redraw its capital
   with `raidCapital`, when the territory changes.
 
 ## Sides, PR 5b (the Tether)
 
-- Owner to look at the Tether on the bench build (debug key Shift+U, flying unaligned or for the Compact; or its
+- Owner to look at the Tether on the bench build (debug key Tab+U, flying unaligned or for the Compact; or its
   Encounters show): its spine and arms in the Hegemony's paint, the faint aim line, the beams from its arms, the pull
   and the TRACTOR LOCK warning, and whether a second of boost feels right to break free. No browser was used to build it.
 - The model takes a hold a cycle and the pilot boosting free at once. Measured in the sim ("The Tether, tougher"):
@@ -964,7 +964,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Sides: the Reaver follow-up (escorts fight on their own, derelicts stripped)
 
-- Owner to look on the bench build; not checked in a browser in the PR. In a wreck field, press Shift+' near a
+- Owner to look on the bench build; not checked in a browser in the PR. In a wreck field, press Tab+' near a
   derelict hulk (or meet a raid's Reaver from sector 8): after the key's two wrecks it should fly to the nearest hulk
   within 900, strip it in 3 s (debris and
   sparks), and the hulk turn bare (no greebles, darker) while still solid to fly into. Then fly within about 450 of

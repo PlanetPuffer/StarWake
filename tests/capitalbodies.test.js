@@ -66,7 +66,7 @@ test('placed, every capital and its line ahead keep CAPITAL_CLEAR of every body:
       assert.ok(gap >= CAPITAL_CLEAR, `${kind} ${environment} ${seed}: ${cap.design} ${gap.toFixed(0)} from a body's harm along its line`);
     }
   }
-  for (const environment of ENVIRONMENTS) for (let seed = 1; seed <= SEEDS; seed++) { // Shift+H's spot, ahead of you wherever you face
+  for (const environment of ENVIRONMENTS) for (let seed = 1; seed <= SEEDS; seed++) { // Tab+H's spot, ahead of you wherever you face
     const sim = createSim({ seed, environment });
     sim.player.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), seed);
     for (const design of ['meridian', 'bastion']) {

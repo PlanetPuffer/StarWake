@@ -8,7 +8,7 @@
 // focus on the first action, and closing gives it back to what opened the section.
 import { ACTIONS, DEBUG_CODES, currentBindings, defaultBindings, keyLabel, rebind, setBindings } from '../input/bindings.js';
 
-const NOT_BINDABLE = `Not bindable: a modifier alone, Shift, Ctrl, Alt or Meta chords, Tab, F1–F12, and the debug keys ${DEBUG_CODES.map(keyLabel).join(' ')}. Esc always pauses.`;
+const NOT_BINDABLE = `Not bindable: Ctrl, Alt or Meta, a key pressed with another, Tab, F1–F12, and the debug keys ${DEBUG_CODES.map(keyLabel).join(' ')}. Shift can only slow down. Esc always pauses.`;
 const CAPTURE = { capture: true }; // before the game's own listeners (input.js, main.js)
 const LABELS = Object.fromEntries(ACTIONS.map((a) => [a.id, a.label]));
 

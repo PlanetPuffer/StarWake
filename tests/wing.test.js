@@ -318,7 +318,7 @@ test('the beacon on F brings a wing for 40 s and spends one; pressed again while
   assert.deepEqual(sim.player.consumables, [{ id: 'beacon', count: 1 }]);
 });
 
-test('the debug beacon (Shift+B) is the beacon spending none: refused while its wing is out, its 40 s not restarted', () => {
+test('the debug beacon (Tab+B) is the beacon spending none: refused while its wing is out, its 40 s not restarted', () => {
   const sim = beaconed();
   sim.drainEvents();
   const came = sim.callBeacon();
@@ -336,7 +336,7 @@ test('the debug beacon (Shift+B) is the beacon spending none: refused while its 
   assert.deepEqual([gate.callBeacon(), gate.beacon], [[], null], 'nor does it start a timer where no wing comes');
   assert.equal(sim.callBeacon({ elite: true }).length, 0);
   const elite = beaconed().callBeacon({ elite: true });
-  assert.ok(elite.length === 1 && elite[0].kit, 'Shift+V: an elite one');
+  assert.ok(elite.length === 1 && elite[0].kit, 'Tab+V: an elite one');
 });
 
 test('the beacon is refused at the gate and on the way down, where the fight is over', () => {

@@ -217,3 +217,85 @@ test('steerTo banks by the angle it is given', () => {
   const steep = steerTo(s, aim, new Vector3(0, 1, 0), 6, ATMOSPHERE.bank);
   assert.ok(Math.abs(steep.roll) > Math.abs(gentle.roll));
 });
+
+// The brake (the brake and flames design, §2).
+import { speedShare } from '../src/sim/flight.js';
+
+/** Seconds of `controls` until the speed is `to` or less. */
+const slowTo = (s, controls, to, step = stepFlight) => {
+  let n = 0;
+  while (speed(s) > to + 1e-6 && n < 1000) {
+    step(s, { ...idle, ...controls }, P, DT);
+    n++;
+  }
+  return n * DT;
+};
+const cruising = (boost) => {
+  const s = createFlightState();
+  run(s, { throttle: 1, boost }, 2);
+  return s;
+};
+
+test('braking slows the ship to its least speed at twice its own rate, from full throttle and from a boost', () => {
+  const full = cruising(false), boosting = cruising(true);
+  assert.ok(Math.abs(speed(boosting) - P.boostSpeed) < 1e-6, `boost ${speed(boosting)}`);
+  assert.ok(Math.abs(slowTo(full, { brake: true }, P.minSpeed) - 0.65) < 0.02);
+  assert.ok(Math.abs(slowTo(boosting, { brake: true, boost: true }, P.minSpeed) - 1.775) < 0.02);
+  run(full, { brake: true }, 1);
+  assert.ok(Math.abs(speed(full) - P.minSpeed) < 1e-9, 'held there');
+});
+
+test('letting go of the brake returns to the same throttle at the ordinary rate; W and S still move it while braking', () => {
+  const s = cruising(false);
+  s.throttle = 0.8;
+  run(s, { brake: true }, 2);
+  assert.equal(s.throttle, 0.8);
+  const back = P.minSpeed + (P.maxSpeed - P.minSpeed) * 0.8;
+  run(s, {}, 0.5);
+  assert.ok(Math.abs(speed(s) - (P.minSpeed + P.accel * 0.5)) < 1e-6, `gaining at accel: ${speed(s)}`);
+  run(s, {}, 2);
+  assert.ok(Math.abs(speed(s) - back) < 1e-6);
+  run(s, { brake: true, throttle: -1 }, 0.5);
+  assert.ok(Math.abs(s.throttle - 0.4) < 1e-9);
+});
+
+test('the brake ends a boost, and a Space held through it stays spent until pressed again; the bar refills after its delay', () => {
+  const s = cruising(true);
+  run(s, { boost: true, brake: true }, DT);
+  assert.equal(s.boosting, false);
+  const left = s.boost;
+  run(s, { boost: true, brake: true }, P.boostRefillDelay - 2 * DT);
+  assert.equal(s.boost, left);
+  run(s, { boost: true, brake: true }, 1);
+  assert.ok(s.boost > left);
+  run(s, { boost: true }, 1);
+  assert.equal(s.boosting, false, 'held through the brake');
+  run(s, {}, DT);
+  run(s, { boost: true }, DT);
+  assert.equal(s.boosting, true, 'a fresh press');
+  const pressed = cruising(false);
+  run(pressed, { brake: true }, 0.2);
+  run(pressed, { brake: true, boost: true }, 0.2);
+  assert.equal(pressed.boosting, false, 'pressed under the brake');
+  run(pressed, { boost: true }, 0.2);
+  assert.equal(pressed.boosting, false);
+});
+
+test('over a planet the brake holds a level ship above its stall, so it never drops, and does not speed up a slower one', () => {
+  const s = level(1);
+  fly(s, { brake: true }, 10);
+  assert.ok(Math.abs(speed(s) - 1.1 * ATMOSPHERE.stall * P.maxSpeed) < 1e-6, `held ${speed(s)}`);
+  assert.ok(Math.abs(s.position.y - 500) < 1, `height ${s.position.y}`);
+  const slow = level(0.2), same = level(0.2); // 18.4: under the stall
+  fly(slow, { brake: true }, 1);
+  fly(same, {}, 1);
+  assert.ok(speed(slow) <= speed(same) + 1e-9);
+  fly(s, { brake: true, throttle: -1 }, 3);
+  assert.ok(speed(s) < ATMOSPHERE.stall * P.maxSpeed || s.position.y < 499, 'S takes it under');
+});
+
+test("the speed's share runs from the least speed to the top, and stays within 0 and 1", () => {
+  for (const [v, share] of [[0, 0], [P.minSpeed, 0], [(P.minSpeed + P.maxSpeed) / 2, 0.5], [P.maxSpeed, 1], [P.boostSpeed, 1]]) assert.ok(Math.abs(speedShare(v, P) - share) < 1e-9, `${v}`);
+  assert.equal(speedShare(5, { minSpeed: 8, maxSpeed: 8 }), 0);
+  assert.equal(speedShare(9, { minSpeed: 8, maxSpeed: 8 }), 1);
+});

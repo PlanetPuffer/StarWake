@@ -18,9 +18,16 @@ For building and running the game, see the [README](../README.md).
 | W / S | Throttle up / down |
 | A / D | Roll |
 | Space | Boost |
+| Shift | Slow down (hold), to your least speed; let go and the ship returns to the throttle you had set. It ends a boost. Over a planet it stops short of a stall |
 | Esc | Pause: Resume, Loadout, Quality, Sound and End run |
 | M | Sound on / off (off until you turn it on; the toggle is also in the top-right corner of the menus and on the pause screen) |
 | `` ` `` | Tuning panel |
+
+Every action keeps working while you hold Shift. A few things a page cannot stop: on Windows, five quick taps of
+Shift open the Sticky Keys prompt and the right Shift held for 8 seconds the Filter Keys one (its settings can turn
+both off), and Firefox opens its menu on a right click, the secondary's trigger, with Shift held. If they get in your
+way, bind another key to **Slow down** in the pause screen's Controls. Shift is the one modifier you can bind, and
+only to slowing down.
 
 ## A run
 
@@ -295,17 +302,17 @@ between you, or cross the line once it locks) and point defense (from 7; it
 shoots down your missiles and mines). Batteries and beam towers can also be
 required targets.
 
-Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
-pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pulse drone / scavenger / buzzsaw, `Shift+F` a skimmer shoal, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
+Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
+pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+=` / `Tab+[` a
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
-`N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
+`N` jump to the next sector (by its first route card), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space even while the route sends no one there, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
-`Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
-carry (what is left banks with the run), `Shift+B` call a beacon wing without
-spending a beacon, `Shift+V` an elite one, `Shift+G` bring a distress call now. Using any of
+`Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
+carry (what is left banks with the run), `Tab+B` call a beacon wing without
+spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), changes nothing about what a run earns:
 a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe under the FPS

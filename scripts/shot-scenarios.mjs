@@ -4,7 +4,7 @@
 //
 // A step is one of
 //   { click: selector }            click the first match (waits for it)
-//   { key: 'KeyI' }                press a key by its `code`; 'Shift+KeyJ' with Shift (the game's debug keys, see DEBUG_KEYS in src/main.js)
+//   { key: 'KeyI' }                press a key by its `code`; 'Tab+KeyJ' with Tab held (the game's debug keys, see src/input/debugkeys.js)
 //   { key: 'KeyL', until: 'js', max: 12 }  press it again until the page expression is true (at most `max` presses)
 //   { wait: ms }                   real time, for CSS and DOM settling
 //   { call: 'js' }                 run an expression in the page (`window.starwake` is the game's debug handle; await works)

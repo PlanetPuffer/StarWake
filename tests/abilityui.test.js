@@ -20,18 +20,18 @@ import { SLOT_GROUPS } from '../src/ui/dockmodel.js';
 const DT = 1 / 60;
 const fakeInput = (held = []) => ({
   fire: false, secondary: false, selectSlot: null, selectStep: 0, useConsumable: false, nextConsumable: false,
-  locked: true, lockPending: false, steerArmed: true, cursor: { x: 400, y: 300 }, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
+  locked: true, lockPending: false, steerArmed: true, cursor: { x: 400, y: 300 }, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code), inChord: () => false,
 });
 const ship = { alive: true, flight: { quaternion: new Quaternion() } };
 
-test('X is the side ability\'s key, no module\'s, and not with Shift', () => {
+test('X is the side ability\'s key, no module\'s, with the brake held too', () => {
   const d = defaultBindings();
   assert.equal(d.ability, 'KeyX');
   assert.ok(!MODULE_ACTIONS.some((m) => d[m] === d.ability));
   const ability = (held) => controlsFromInput(fakeInput(held), createAimFrame(), ship, TUNING_DEFAULTS, DT).ability;
   assert.equal(ability([]), false);
   assert.equal(ability(['KeyX']), true);
-  assert.equal(ability(['ShiftLeft', 'KeyX']), false);
+  assert.equal(ability(['ShiftLeft', 'KeyX']), true);
 });
 
 test('the HUD shows the ability after the modules, on key X, cooling down as a module does', () => {
