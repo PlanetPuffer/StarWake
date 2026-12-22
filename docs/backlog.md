@@ -1800,3 +1800,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - `render/finisher.js` makes two closures a frame while a finisher runs (`crackle`, the columns' loop).
 - Nothing tests banking a run (closing the page) in the middle of a finisher; it banks by `endRun` as any sector does.
+
+## Read the fight (fleet war build 1)
+
+- A hidden part is placed by the way it faces (`markSide`), so the coolant line at the fore end of the Bastion's canyon,
+  which faces aft, reads `AT THE STERN`.

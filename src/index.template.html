@@ -317,11 +317,18 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .battle-side.theirs .battle-head { color: var(--danger); }
 .battle-side.theirs .battle-track { background: rgba(255, 85, 71, 0.12); }
 .battle-side.theirs .battle-hull { background: var(--danger); transform-origin: right; }
+/* Each capital's broadside weight, at the bars' inner ends so the two read side by side; a change flashes, a part lost blinks its bar. */
+.battle-broadside { margin-top: 4px; font: 700 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); text-align: right; }
+.battle-side.theirs .battle-broadside { text-align: left; }
+.battle-broadside.changed { animation: broadside-changed 1.2s ease-out; }
+.battle-side.hit .battle-track { animation: part-lost 0.6s ease-out; }
+@keyframes broadside-changed { 0%, 40% { color: var(--hull); text-shadow: 0 0 8px currentColor; } }
+@keyframes part-lost { 0%, 30% { filter: brightness(2.6); } }
 .boss-fuse { height: 3px; background: rgba(196, 162, 255, 0.14); }
 .boss-fuse[hidden] { display: none; }
 .boss-fuse-fill { height: 100%; background: var(--boost); transform-origin: left; }
 .status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; justify-items: start; }
-.status.under-bars { top: 66px; } /* a fleet battle's two hull bars run across the top */
+.status.under-bars { top: 76px; } /* a fleet battle's two hull bars run across the top, their guns' strength under them */
 .status > :not(:empty) { padding: 0 6px; margin-left: -6px; background: rgba(4, 10, 20, 0.74); }
 .status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
@@ -373,7 +380,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
    under it (hud.js measures); from there it is narrow enough to stand beside. */
 .card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: 15vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
 .card[hidden] { display: none; }
-.card.under-bars { top: max(15vh, 112px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
+.card.under-bars { top: max(15vh, 140px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
 .card-over { font: 600 12px var(--font-mono); letter-spacing: 0.22em; color: var(--ink); }
 .card-over:empty, .card-under:empty { display: none; }
 .card-head { font-size: 30px; font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }

@@ -83,6 +83,19 @@ for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
 }
 const text = (m) => m.text;
 
+test('a fleet battle\'s two-line NEXT mark stays on screen and off the hull bars, the status and the card', () => {
+  for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
+    const keep = markKeepOuts(width, height, true, 0, true);
+    for (const fx of [-0.6, 0.02, 0.2, 0.5, 0.98, 1.6]) for (const fy of [-0.5, 0.03, 0.1, 0.2, 0.5, 0.9, 1.5]) {
+      const x = fx * width, y = fy * height;
+      const [m] = layoutMarks([{ x, y, seen: x >= 0 && x <= width && y >= 0 && y <= height, half: 30, text: 'NEXT 1106 · UNDERNEATH', sub: 'COOLANT LINE · OPENS THIS SECTION' }], 1, width, height, keep);
+      const box = { x: m.lx - wide(m.sub) / 2, y: m.ly - 12, w: wide(m.sub), h: 31 }, at = `${width}x${height} at ${x.toFixed(0)},${y.toFixed(0)}`;
+      assert.ok(box.x >= 0 && box.x + box.w <= width && box.y >= 0 && box.y + box.h <= height, `on screen: ${at}`);
+      for (const k of keep) assert.ok(!overlap(box, k), `clear of the HUD: ${at}`);
+    }
+  }
+});
+
 test('the cards: the scramble with its count, a shield down, a section dark, each within a card\'s length', () => {
   const { sim } = arrived();
   const centre = (ev) => messageFor(ev, sim).centre;

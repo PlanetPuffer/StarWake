@@ -5969,7 +5969,7 @@ export function createSim({
       }
       return {
         design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? c.core.left : null,
-        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers,
+        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
         aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + fleet.stowed.length + launching(fleet),
       };
     };
