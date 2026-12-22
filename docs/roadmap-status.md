@@ -243,6 +243,9 @@ change to a squadron sector measures them again.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
   so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
 - *Flames (#274)*: should they differ more between the player's own six ships (yes).
+- *Rival flights (#286)*: a flight of five over a squadron wave steps at 0.90 to 1.06 of the busiest boss fight's, over
+  the 0.8 the duel spec set (about 0.21 ms): raise that case to 1.2 (recommended), cap flights at three in squadron
+  sectors, or a build to cut the sim's per-ship cost. And the ceiling *K* (recommended 7, from sector 4).
 - Should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under the smallest required
   target); are fewer wings on escorts and intercepts fine (27%, was 43%); is the mauve convoy paint too colourful.
 
@@ -294,7 +297,7 @@ focus (the owner may reorder them):
   **PR 1 built in PR #239** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
-  **PR 2 built** (flights of 2 to 5 flying as a squad, on branch `rival-flights-2`; the ceiling *K* recommended at 7
+  **PR 2 built** (flights of 2 to 5 flying as a squad, in PR #286, a draft until the step-cost limit is settled; the ceiling *K* recommended at 7
   from sector 4, the owner's to pick), then PR 3. **Dodging for your squadron's mates** is built with the
   squadron duel's PR 1 (#279), in squadron sectors only; the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
