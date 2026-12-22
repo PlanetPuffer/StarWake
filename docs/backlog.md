@@ -1795,3 +1795,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Past the light budget the outskirts have road pools with no lamp over them.
 - The high view over a city costs more GPU time than before (see the spec's Built section): if the laptop runs hot,
   the steam's size and the craft count are the places to cut.
+
+## Read the fight (fleet war build 1)
+
+- A hidden part is placed by the way it faces (`markSide`), so the coolant line at the fore end of the Bastion's canyon,
+  which faces aft, reads `AT THE STERN`.

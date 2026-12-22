@@ -300,7 +300,10 @@ Rulings, and where it leaves §2:
 - **News** only for what changes the fight: a section opened, silenced or dark, a bay (with the fighters lost in it) and
   an engine. A single gun or the first of a pair is on the bar, not in the feed. No rate limit was needed.
 - **The cards.** `THE FLEETS CLOSE` replaces the `FLEET BATTLE` card. `RESERVES OUT` is at the first hull bar to half
-  (§3's turning point): **today no reserve is held back**, so the words run ahead of the game until build 2. `CORE
+  (§3's turning point), with whose bar under it: **today no reserve is held back**, so the words run ahead of the game until build 2. `CORE
   EXPOSED` is once; a second core is news. Still in the centre: what is about you (`SHIP DESTROYED`, `TURN BACK`, a ship
   swapped aboard) and how it ended (`SECTOR CLEAR`, `BATTLE LOST`, `CAPITAL CRIPPLED`, the warp gate).
 - **Marks keep clear** of the log and the roster under it (a raid's too: an edge label could stand on the roster).
+- **Two kinds of guns.** `NODE · SILENCES ITS GUNS` and `GUNS SILENCED` mean the section's own point guns; `GUNS ×n`
+  on the bar is a capital's broadside weight. Silencing theirs raises your number and leaves theirs. §2's words are
+  kept; whether they read as two things is for the owner to judge in play.

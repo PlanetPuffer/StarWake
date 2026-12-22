@@ -815,7 +815,7 @@ export function runLabel(sim) {
  * that climbing leaves anyway; on a boss-less one's (`endsOnSurface`, the sector ending there, the boss odds design §5)
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
-export function phaseLabel(sim, status, raid, next = null) {
+export function phaseLabel(sim, status, raid, next = null, job = next && nextJob(next)) {
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
@@ -830,7 +830,7 @@ export function phaseLabel(sim, status, raid, next = null) {
       const theirs = (status === undefined ? sim.battleStatus?.() : status)?.theirs;
       if ((theirs?.core ?? null) !== null) return 'FINISH ITS CORE';
       if (theirs?.crippled) return `${CAPITAL_NAMES[theirs.design]} CRIPPLED`;
-      return next ? nextGoal(next) : 'BREAK ITS DEFENCES';
+      return next ? nextGoal(next, job) : 'BREAK ITS DEFENCES';
     }
     case 'escort': {
       const m = sim.mission;
@@ -897,8 +897,8 @@ export function nextJob(part) {
 }
 
 /** The goal line for the part marked NEXT: its section's step and count, or the engines'. */
-export function nextGoal(part) {
-  if (part.role !== ENGINE) return raidGoal(nextJob(part));
+export function nextGoal(part, job = nextJob(part)) {
+  if (job) return raidGoal(job);
   const engines = part.mount.host.parts.filter((p) => p.role === ENGINE);
   return `BREAK ITS ENGINES · ${engines.filter((p) => !p.alive).length} OF ${engines.length}`;
 }
@@ -1496,6 +1496,8 @@ export function createHud(root) {
     for (const side of [battleOurs, battleTheirs]) {
       side.count.reset();
       side.standing = 0;
+      side.guns.classList.remove('changed'); // hidden and shown again, a class left on would play again
+      side.box.classList.remove('hit');
     }
   }
   battleEl.hidden = true;
@@ -1839,8 +1841,9 @@ export function createHud(root) {
       if (!foe) next = null;
       else if (p.alive) next = nextPart(foe, p.flight.position, next);
       const nextUp = next?.alive ? next : null;
-      setText(phase, phaseLabel(sim, battle, raid, nextUp));
-      const steps = raidSteps(raid ?? (nextUp && nextJob(nextUp)));
+      const job = nextUp && nextJob(nextUp);
+      setText(phase, phaseLabel(sim, battle, raid, nextUp, job));
+      const steps = raidSteps(raid ?? job);
       setHidden(stepsEl, steps.length === 0);
       stepEls.forEach((ui, i) => {
         setHidden(ui, !steps[i]);
@@ -1895,7 +1898,7 @@ export function createHud(root) {
         }
         if (!reservesSaid && !battle.over && reservesDue(bars)) {
           reservesSaid = true;
-          messages.show(reservesMessage());
+          messages.show(reservesMessage(bars.ours.hull <= bars.theirs.hull));
         }
       }
 

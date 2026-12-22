@@ -418,7 +418,12 @@ function coreCard(ev, sim) {
 }
 
 /** The battle's turning point, a hull bar past half (see the fleet war design §3): the HUD says it, once a battle. */
-export const reservesMessage = () => ({ centre: turning('RESERVES OUT', { once: 'reserves', under: 'A capital is down to half its hull' }) });
+export const reservesMessage = (mine) => ({
+  centre: turning('RESERVES OUT', {
+    once: 'reserves', under: `${mine ? 'Ours' : 'Theirs'} is down to half its hull`,
+    lost: news(mine ? 'bad' : 'good', 'RESERVES OUT', { ends: true }),
+  }),
+});
 
 /**
  * Where event `ev` says its words in `sim`: `{ centre?, news?, kit?, reticle?, boss?, voice? }`, or null when it has none
@@ -497,7 +502,7 @@ export function messageFor(ev, sim) {
       return { centre: totalled(chapter('TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
     case 'descent': return { centre: chapter('DESCEND', { under: 'Destroy the ground targets' }) };
     case 'gateOpen': // a warp hole opens on a lost battle, whose card is up
-      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT') } : { centre: chapter('WARP GATE OPEN') };
+      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { centre: chapter('WARP GATE OPEN') };
     case 'pickup': return { kit: pickupNote(ev) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed) };
     case 'distress': return { centre: chapter('DISTRESS CALL', { under: 'Protect the freighter' }), news: news('bad', distressText(ev)) };

@@ -106,7 +106,7 @@ const snapshot = (sim) => JSON.stringify([
  * A whole battle read as the HUD reads it, every step: its NEXT, goal, bars and every message through a board. Says the
  * centre's cards and the news lines in order, how long each NEXT stayed, and the sim's state every ten seconds.
  */
-function readWhole(sim, read = true) {
+function readWhole(sim, { read = true, breaks = 0 } = {}) {
   const board = createBoard(), cards = [], lines = [], states = [];
   let next = null, card = null, t = 0;
   const seen = new Set(), home = sim.player.flight.position.clone();
@@ -122,13 +122,15 @@ function readWhole(sim, read = true) {
       parked = true;
       sim.player.flight.position.copy(home);
     }
+    // With `breaks`, a pilot that brings the marked part down every so many seconds: the busiest feed a fight gives.
+    if (breaks && next?.alive && t % Math.round(breaks / DT) === 0) breakPart(sim, next);
     if (t++ % 600 === 0) states.push(snapshot(sim));
     if (read && theirs) {
       next = sim.battleOver ? null : nextPart(theirs, sim.player.flight.position, next);
       const status = sim.battleStatus(), bars = battleBars(sim, status);
       phaseLabel(sim, status, null, next);
       if (next) nextJob(next);
-      if (!sim.battleOver && reservesDue(bars)) board.show(reservesMessage());
+      if (!sim.battleOver && reservesDue(bars)) board.show(reservesMessage(bars.ours.hull <= bars.theirs.hull));
       board.step(DT);
       if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
       for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines.push(l); }
@@ -214,9 +216,9 @@ test('a part falling is news, joined: a section opened, its guns silenced, dark,
 });
 
 test('the centre says three things in a whole battle, each once, and then only how it ended; the news keeps to about six a minute', (t) => {
-  for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+  for (const [side, rival, breaks] of [['compact', 'hegemony', 0], ['hegemony', 'compact', 0], ['compact', 'hegemony', 6], ['hegemony', 'compact', 6]]) {
     const sim = battleSector({ side, rival });
-    const { cards, lines, ours, theirs } = readWhole(sim);
+    const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
     const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
     assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
@@ -226,8 +228,50 @@ test('the centre says three things in a whole battle, each once, and then only h
 });
 
 test('reading the fight changes nothing: the same seed, the same battle, step for step', () => {
-  const run = (read) => readWhole(battleSector({ seed: 5 }), read).states;
+  const run = (read) => readWhole(battleSector({ seed: 5 }), { read }).states;
   const plain = run(false), looked = run(true);
   assert.ok(plain.length > 30);
   assert.deepEqual(looked, plain);
+});
+
+test('a hull at half says whose, and is still said, as news, to a pilot the centre is busy with', () => {
+  assert.equal(reservesMessage(true).centre.under, 'Ours is down to half its hull');
+  assert.equal(reservesMessage(false).centre.under, 'Theirs is down to half its hull');
+  const board = createBoard();
+  board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
+  board.show(reservesMessage(false));
+  board.step(4.5); // past the longest a card waits
+  assert.ok(board.news.some((l) => l.text === 'RESERVES OUT'), 'not lost');
+});
+
+test('the warp hole after a lost battle is read aloud', () => {
+  const sim = battleSector();
+  assert.equal(messageFor({ type: 'gateOpen', hole: true }, sim).news.ends, true);
+});
+
+test('a part gone blinks its bar and guns, and a new sector does not blink them again', async () => {
+  const { installDom } = await import('./domkit.js');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  globalThis.window.innerWidth = 1280;
+  globalThis.window.innerHeight = 720;
+  const { createHud } = await import('../src/ui/hud.js');
+  const { PerspectiveCamera } = await import('three');
+  const root = document.createElement('div'), hud = createHud(root);
+  const camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  camera.updateMatrixWorld(true);
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const input = { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true };
+  const sim = launched(battleSector());
+  const draw = () => hud.update(sim, view, camera, 60, 1 / 60, input, { lock: null, incoming: [] });
+  const has = (selector, cls) => root.querySelectorAll(selector).some((e) => e.classList.contains(cls));
+  draw();
+  const theirs = capitalsOf(sim).theirs;
+  breakPart(sim, theirs.parts.find((p) => p.role === 'engine'));
+  fly(sim, 0.2);
+  draw();
+  assert.ok(has('.battle-side', 'hit'), 'the bar blinks');
+  assert.ok(has('.battle-guns', 'changed'), 'the guns blink');
+  hud.clear();
+  assert.ok(!has('.battle-side', 'hit') && !has('.battle-guns', 'changed'), 'nothing left to replay');
 });

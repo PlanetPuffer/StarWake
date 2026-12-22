@@ -74,7 +74,7 @@ function flyOne(side, pilot, seed) {
         shot = SHOT_EVERY;
       }
     }
-    if (theirs && !sim.battleOver && reservesDue(battleBars(sim))) board.show(reservesMessage());
+    if (theirs && !sim.battleOver && reservesDue(battleBars(sim))) board.show(reservesMessage(false));
     board.step(DT);
     if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
     for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines++; }
