@@ -27,8 +27,7 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
   That capital cannot be hurt. In a battle both fleets do the same and bays can be destroyed (`stepBay`, `bayLost`), but
   your own mates never dock there. You are told nothing of it.
 - **The capital really holds ships.** In a battle each side has 30 and flies 6 (`SIDE_CAP`). In three battles with
-  nobody helping, **23 of your 30 never left the bay**: the limit is the field, not the hangar. There is something to
-  sell.
+  nobody helping, **23 of your 30 never left the bay**: the limit is the field, not the hangar.
 - **How often you see a bay.** Your capital is in 8 to 12% of sectors from sector 3, a battle in about 6%. A pilot who
   picks routes at random has seen one bay or more in 42% of runs by sector 7 and 69% by 10.
 - **What you earn.** At a middling combo, a run to sector 10 banks about 21,500; clearing sector 8 earns about 2,950,
@@ -42,23 +41,22 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
 - **Free.** The price is its absence: the flight home, then the 9 s. The automatic retreat is free today; charging for
   it done sooner would teach you not to press it.
 - **It sits on the automatic retreat, not beside it** *(Ruling)*: a call enters the state the 40% rule enters
-  (`w.dock`), earlier. `Stay out` is a mark on the ship that holds the rule off until its next hit, so the two never
-  argue.
+  (`w.dock`), earlier. `Stay out` is a mark on the ship that holds the rule off until its next hit.
 - **Ships on a timer do not board** *(Ruling)*: a beacon's wing and an ability's fighters show no `Call`. Stowed, they
   would lose the timer and come back for good.
-- **Hurry the crews, 100** *(Proposal)*: for the rest of this landing, repairs aboard take 4 s in place of 9, your
-  wing's and, in a battle, your fleet's.
+- **Hurry the crews, 100** *(Proposal)*: repairs aboard take 4 s in place of 9 for the rest of this landing, the fleet's
+  too.
 - **In a battle too** *(Ruling)*: your wing docks there as the fleet does, by call and by itself at 40%. New work:
-  `sim.home` belongs to squadron sectors, so a battle's capital gets its own stowage for the wing, on the bays that can
-  break, keeping their places in the wing (`wingHeld`) and adding no cover guns.
-- **If it cannot make it** *(Ruling; battles only, for elsewhere the capital cannot be hurt)*: shot down on the way, it
-  is lost as any wingman is. Its bay destroyed, it turns to the nearest that stands, or with none back to the fight, and
-  the row says so. Aboard as the bay goes, it is lost with it as fighters are; a named mate counts as burned, and rolls.
+  `sim.home` belongs to squadron sectors, so a battle's capital gets its own stowage for the wing, on bays that can
+  break, keeping their places (`wingHeld`) and adding no cover guns.
+- **If it cannot make it** *(Ruling; battles only)*: shot down on the way, it is lost as any wingman is. Its bay
+  destroyed, it turns to the nearest that stands, or with none back to the fight, and the row says so. Aboard as the bay
+  goes, it is lost with it as fighters are; a named mate counts as burned, and rolls.
 - **Fetch a pod, the rescue shuttle, 300** *(Proposal)*. Today a roll at the bank decides whether a mate whose ship
-  burned lived (60% or better). Now they leave a pod where they fell, to the sector's end (a mark; nothing shoots it),
-  and a shuttle flies out to it and back. Home safe, **that pilot lives, for certain, and is out one run.** Shot down,
-  the money is gone and the roll stands. The shuttle is a plain wingman's hull and speed with no guns, takes no place in
-  the wing, and is hunted as a wingman is. No pod from a ship that broke up, or one the Bloom fused.
+  burned lived (60% or better). Now they leave a pod where they fell (a mark; nothing shoots it), and a shuttle flies
+  out to it and back. Home safe, **that pilot lives, for certain, and is out one run.** Shot down, the money is gone and
+  the roll stands. The shuttle is a plain wingman's hull and speed with no guns, takes no place in the wing, and is
+  hunted as a wingman is. No pod from a ship that broke up, or one the Bloom fused.
 
 ## 3. Send out *(Owner; the menu and prices a Proposal)*
 
@@ -72,7 +70,7 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
 | *Hurry the crews (§2)* | 100 | 120 | 160 | 190 | any | 4 s repairs, this landing |
 
 - **Prices that climb** *(Proposal)*: each further order in a sector costs half the base more (×1, ×1.5, ×2). The bay's
-  sector factor and your rank's discount apply; its extra for a second visit does not, since the orders already climb.
+  sector factor and your rank's discount apply; its extra for a second visit does not.
 - **What a bay costs you**: in a battle at sector 8, the bombers and any two more come to **2,300 to 3,400**, against
   about 4,300 for winning it. In a squadron sector the wing's places allow 400 to 1,200.
 - **Priced by what they land**, by the harness's measures: an elite fires 1.75 times a plain wingman from one place, a
@@ -80,23 +78,21 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
   They cost the tier they **fly** at (a high rank lifts it), not the one they hold.
 - **Limits, not price, hold a rich pilot** *(Ruling)*: each order once a sector, three a sector over all your landings,
   never past the wing's four places (`MAX_WING`), and in a squadron sector an elite **or** a named pilot, not both
-  (§4.2). With one place left, `Fighters` sells one at half price. The shuttle and the crews are not orders and do not
-  count.
+  (§4.2). With one place left, `Fighters` sells one at half price. The shuttle and the crews do not count.
 - **How they fly, chosen once** *(Proposal)*: `With me`, `Attack`, or, in a battle, `Cover the capital`. One switch
   above the menu sets it for whatever you send next; the bombers always go for the enemy capital. No order in flight,
   **no new flight key**. The first two are minds the game has (`wing.js`): the escort, and the Talons' `strike`, which
-  goes for your target or the nearest. The third is the station guard's rule given a charge per ship; today's is the
+  goes for your target or the nearest. The third is the station guard's rule, with a charge per ship in place of the
   whole wing's.
 - **Lift-off** *(Ruling)*: from the bay you stand in, past you and out of the mouth, 2 s after the press, then one each
-  5 s. Still inside as the bay is destroyed: refunded. The bombers come out of the hangar's 30; with none left it says
-  so.
+  5 s. Still inside as the bay is destroyed: refunded. The bombers come out of the hangar's 30.
 - **The named pilot** *(Owner: "pilots with their ships")*: the card shows one, an arrow the next. Anyone on your side's
   roster not recovering, not in your squadron, and not shot down or hired already this run, in the ship, look, kit and
   temper they have as a squadmate (`squadron.js`). **The risk is a mate's own**: shot down, they roll to live (or you
   send the shuttle) and are out one to three runs, and the card says so.
 - **They remember it**: they fly this sector only, and it counts in their record as a run on your wing. *(Ruling)* The
   run keeps a `hired` list beside its squadron, and `settlePilots` reads both: in the squadron they would fly on for
-  good, in neither their fate here would be ignored and rolled again.
+  good, in neither their fate here would be rolled again.
 
 **Left out**: steering fleet ships; orders in flight; hiring for the whole run (that is the squadron); buying the
 capital hull; a menu per side.
@@ -116,8 +112,7 @@ Three battles, Compact, a pilot who does nothing. The margin is your capital's b
 | *You, playing it well, with nothing bought* | | *0.97* | *5.5 min* |
 
 - **It turns an even fight into a narrow win and pulls back one slightly lost.** It is an eighth of what you do
-  yourself, so it never wins for an idle pilot; bought early it is worth about three times what it is late. The panel
-  says so.
+  yourself, so it never wins for an idle pilot; bought early it is worth about three times what it is late.
 - **The bombers fly over the fleet's cap of six**, or the order is worth half its price: they do not count in the
   fleet's `out`, and the field (`fieldMax`, exactly twelve today) grows by their two while they live.
 - **New band** *(Proposal)*: with everything bought and nobody flying, the mean margin stays at or under 0.25 and the
@@ -133,11 +128,10 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
 
 - **So the sector must answer** *(Ruling)*. For each place filled past the wing the card gave you, the enemy gets what a
   card with that many places gets (`sectormix.js`): its room in the field, and its larger waves. Both, for the field
-  alone does not hold it (0.88). So it becomes a sector the suite already measures. Waves are planned as the sector
-  opens, so `planWaves` runs again at the larger size and each wave not yet begun gains the ships it has over the first
-  plan.
-- **So a new place is sold only while a wave is still to come**; after that, `Too late`. Refilling a place someone died
-  in is sold to the end and not answered: the sector was sized for that ship.
+  alone does not hold it (0.88); then it is a sector the suite already measures. Waves are planned as the sector opens,
+  so `planWaves` runs again at the larger size and each wave not yet begun gains the ships it has over the first plan.
+- **A new place is sold only while a wave is still to come**; then `Too late`. Refilling a place someone died in is sold
+  to the end, unanswered: the sector was sized for that ship.
 - **One elite or pilot a sector is a band's rule too**: a wing of three or four all elites takes a few low-rank fits
   under the "upgrades matter" floor (2.84 against 3); with one elite every fit holds (interpolated, not flown). A
   Colonel's wing is elites already, and with the answer it holds. Bought ships leave the boss alone, as your capital's
@@ -167,8 +161,7 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
 
 - **The route card says it**: a card with your capital names `Hangar bay`, so you can choose it.
 
-## 6. The panel
-- **30 s stays** *(Owner)*: the panel must be quicker, not the clock longer. The common visit is three keys and Launch.
+## 6. The panel: 30 s stays *(Owner)*, so the common visit is three keys and Launch
 - **Order, top to bottom**: the clock and the fight (in a battle, the two capitals' bars, since your money moves them);
   **your ship** (repair, rearm; loadout and ship change as two small buttons, each opening what it opens today); **call
   home**; **send out**; credits and Launch.
@@ -178,8 +171,7 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
 - **A refusal is one or two words in the price's place**: `620, short`, `Wing full`, `At Corporal`, `Already sent`, `Too
   late`.
 - **Small windows**: the panel keeps to the right and the bay's mouth, with the ships lifting off, fills the left. At
-  680 px high or less the descriptions go; it fits 1024 × 600. Smaller, the middle scrolls; the clock and Launch never
-  leave.
+  680 px high or less the descriptions go; it fits 1024 × 600. Smaller, the middle scrolls.
 
 ## 7. With tonight's other designs
 - **Capital ships that feel alive** (being drafted in parallel) owns everything you see and cannot command: traffic,
@@ -189,13 +181,12 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
   world emits what happened (called, home, back out, sent, fetched, lost) and only a named pilot answers: a voice means
   a name. A hired pilot counts there as a squadmate: they may call for help, warn you, swear an oath and carry trust.
   *(Proposal)* Two more ways to earn its trust (§4.4): bringing a mate home whose cry for help is open, and fetching
-  their pod; still one a sector at most. A nemesis changes nothing here. Whichever is built second joins the two.
+  their pod; still one a sector at most. Whichever is built second joins the two.
 - **Quieter messages** (`2026-12-21-run-over-and-messages-design.md`, approved) owns where words show. Everything here
   without a voice is **news**, joined as it joins (`FIGHTERS AWAY`, `2 SHIPS HOME`, `POD FETCHED · LARK LIVES`), and it
-  already shows aboard, bottom left, clear of this panel. Nothing goes to the centre. Built first, this uses
-  `hud.message`.
+  already shows aboard, bottom left, clear of this panel. Built first, this uses `hud.message`.
 - **The Shepherd** (side ships): its six drones are nameless, free, rebuilt in 5 s and follow your fire. These are
-  crewed, paid for and do what they were told. A Shepherd's pilot may have both; drones take no place in the wing.
+  crewed, paid for, and do what they were told. Drones take no place in the wing.
 
 ## 8. Tests and performance
 - **Existing bands, unchanged and re-run with ships bought**: the squadron bands (`tests/curvesquad-*`) with bought
@@ -221,11 +212,11 @@ A minor version bump each (new behaviour, old saves read). A changelog fragment 
 
 ## For the owner
 
-1. **Free to call home, paid to hurry?** *Recommended: yes*, since ships already retreat by themselves for free.
+1. **Free to call home, paid to hurry?** *Recommended: yes*; ships already retreat for free.
 2. **The prices and limits of §3**: fighters 250, elite 350, a pilot 200 to 500, bombers 700; each once and three a
-   sector. *Recommended: yes*; three cost about what a sector earns.
+   sector. *Recommended: yes.*
 3. **In a squadron sector the enemy answers what you send**, so it buys company more than ease. *Recommended: yes.*
-   Without it a Colonel breaks the difficulty floor. The other way is to sell ships in battles only.
+   Without it a Colonel breaks the difficulty floor. Else sell ships in battles only.
 4. **May a pilot you hire die for good?** *Recommended: yes*, as your squadmates do, with the shuttle as the way out.
 5. **Your capital in more squadron sectors** (85% of defences, 60% of attacks, from 60 and 30). *Recommended: yes*;
    today three runs in ten to sector 10 never see a bay.
