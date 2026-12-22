@@ -30,7 +30,7 @@ The side in the sun is no better today: 91% near black on the truck.
 
 ## 2. Moving targets: the fix
 
-- **A light floor on every face** *(Proposal)*: a term in the rim's shader (`rimPatch`) adds the part's own colour as
+- **A light floor on every face**, the riding gun's too *(Proposal)*: a term in the rim's shader (`rimPatch`) adds the part's own colour as
   light, a little more where it faces you or the sky, so shape still reads. It is set by **luminance**, the same for
   every paint (body 0.075, trim 0.12, dark parts 0.035, linear), because a flat share leaves navy and plum black.
 - **Painted, not metal** *(Ruling)*: metalness 0.08 and roughness 0.7, set on the ground target's own materials: the
@@ -46,12 +46,10 @@ The side in the sun is no better today: 91% near black on the truck.
   hit area, so the trims stay out of that measure (`reach`).
 - **The brood** *(Proposal)*: a palette of its own, brighter flesh (violet `#6e38a8`, green `#1f7a5c`, red `#a03248`),
   pale legs, a pale rim. Today it draws from every creature's palettes; those stay as they are.
-- **The riding gun** *(Ruling)* wears the same floor and its column's paint, as now.
 - **A beacon that clears the body** *(Proposal)*: 1.15 times the radius across and 0.62 over the top, so its lower edge stands
   clear of the target. Colour and pulse as now; the radar's amber one moves too.
 - **The fixed targets and guards** *(Proposal)*: give them the floor, the paint finish and the beacon, and keep their
-  colours. They fail the same way: in a spot check of one of each on five grounds, 55–82% of their shaded pixels were
-  near black on all but one target. Lit vehicles beside black generators would look wrong.
+  colours. In a spot check of one of each on five grounds, 55–82% of their shaded pixels were near black on all but one.
 
 **Targets the build must meet** *(Proposal)*, from the shaded side at 250, lamps and beacon hidden, for every paint on
 rock, snow, sand, lava and city, and the brood on alien ground:
@@ -67,16 +65,15 @@ rock, snow, sand, lava and city, and the brood on alien ground:
 ![A brood](../../mockups/surface-look/brood.jpg)
 ![Every paint on rock, snow, sand, lava and city, shaded side](../../mockups/surface-look/paints-by-ground.jpg)
 
-In the first two, today's column is rust and the proposed one teal, by the ruling. In the last (rows: rock, snow, sand,
-lava, city), the riding gun keeps its seed's paint, a shortcut of the trial.
+The proposed trucks are teal because the rust of today's would not be used on sand. In the last picture (rows: rock, snow,
+sand, lava, city) the riding gun keeps its seed's paint, a shortcut of the trial.
 
 ## 3. Sandstorms: what is wrong
 
-- **Drawn:** one open cylinder, radius 180–260 and 630 high, its foot 30 under the ground **at its centre**. With the
-  centre on a mesa (about 150 over the plain) all of it floats at the mesa's top. When the centre crosses a cliff, the
-  whole storm jumps up or down.
+- **Drawn:** one open cylinder, radius 180–260 and 630 high, its foot 30 under the ground **at its centre**. Centred on a
+  mesa (about 150 over the plain) all of it floats at the mesa's top; as the centre crosses a cliff, it jumps.
 - **Ruled:** `inStorm` hides whoever is within the radius and under 600 over the ground at the centre, with no lower
-  limit. So it hides ships on the plain where no dust is drawn.
+  limit: also ships on the plain, where no dust is drawn.
 - **Inside:** the fog closes, but in the sky's pale colour, so grey-blue ground meets tan walls.
 
 ## 4. Sandstorms: two directions
@@ -87,15 +84,15 @@ lava, city), the riding gun keeps its seed's paint, a shortcut of the trial.
 | Rule | Today's: no one sees into or out of it | A new one: it cannot hide you, so it would throw and hurt you |
 | Costs | One rule function changes | The desert loses its hiding place; the ocean's waterspout already does this |
 
-**Recommended: A** *(Proposal)*. It keeps what makes the desert different, and it reads as weather.
+**Recommended: A** *(Proposal)*: it keeps what makes the desert different, and it reads as weather.
 
 ![On open sand](../../mockups/surface-look/storm-open.jpg)
 ![Across a mesa's edge](../../mockups/surface-look/storm-mesa.jpg)
 ![From inside; B at the same spot hides nothing](../../mockups/surface-look/storm-inside.jpg)
 ![A, just before you enter](../../mockups/surface-look/storm-entering.jpg)
 
-**What a still cannot show:** the billows rolling and the dust streaming, whether they move at a believable speed, the
-moment of entry at full boost, and how a lit convoy reads at speed. Those need the owner's eye in the game.
+**What a still cannot show:** the billows rolling and the dust streaming at a believable speed, the moment of entry at full
+boost, and how a lit convoy reads at speed. Those need the owner's eye in the game.
 
 ## 5. Storm A in detail
 
