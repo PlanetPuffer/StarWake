@@ -1,6 +1,6 @@
 // A battle fleet's ships and what each is for (see docs/superpowers/specs/2026-12-21-fleet-war-design.md §3 to §5, and
 // its "Built": build 2). A capital carries sixty, in groups that each have a job; its bays send them out one group at a
-// time in a fixed order, the last twelve once a hull bar has passed half. A ship with a goal holds it until something
+// time in its side's fixed order, the last twelve once a hull bar has passed half. A ship with a goal holds it until something
 // near shoots it, turns on that for a while, then takes its goal up again. What each group is and when it may leave, what
 // each ship goes for (stepTasks) and where it waits; the world launches them, flies them and does the damage (see
 // world.js stepLaunches and hurt). Pure: it reads the ships it is handed and writes only their tasks, quarries and posts.
@@ -27,11 +27,22 @@ export const JOBS = Object.freeze({
 /** The kinds that go for a capital's parts, and break them (see world.js hurt): they carry its missiles and heavy guns. */
 export const HEAVY = Object.freeze(new Set(['bomb', 'break', 'raid']));
 
-/** The order a capital's groups leave in, the same for both sides, until a commander chooses (the design, §6)… */
-export const FLEET_ORDER = Object.freeze([
-  'bombing', 'swarm', 'interceptors', 'breakers', 'swarm', 'bombing', 'navy', 'guards', 'interceptors', 'swarm', 'raiders',
-  'interceptors', 'breakers', 'swarm', 'guards', 'navy',
-]);
+/**
+ * The order each side's groups leave in, until a commander chooses (the design, §6): the Compact answers, its swarms and
+ * interceptors first; the Hegemony hits first, its breakers and bombing runs. The same groups for both, and evenly
+ * matched so (see tests/battlemodel.test.js): in one order for both the Compact won by about a seventh of a bar either
+ * way round, since a Meridian's rings shield its guns while a Bastion's terraces stand open.
+ */
+export const FLEET_ORDER = Object.freeze({
+  compact: Object.freeze([
+    'swarm', 'interceptors', 'bombing', 'guards', 'interceptors', 'navy', 'swarm', 'interceptors', 'breakers', 'swarm', 'raiders',
+    'bombing', 'breakers', 'swarm', 'guards', 'navy',
+  ]),
+  hegemony: Object.freeze([
+    'breakers', 'bombing', 'swarm', 'bombing', 'navy', 'breakers', 'interceptors', 'swarm', 'interceptors', 'guards', 'raiders',
+    'swarm', 'navy', 'interceptors', 'swarm', 'guards',
+  ]),
+});
 /** …and the last twelve, an elite leading each group, held until a hull bar has passed half: then they leave next. */
 export const FLEET_LAST = Object.freeze(['bombing', 'breakers', 'raiders', 'interceptors']);
 /** The turning point: the first hull bar down to this share. */
@@ -66,8 +77,8 @@ export function fleetGroups(side, extra = 0) {
     const flown = JOBS[job].map((s, i) => ({ ...s, role: s.role === 'navy' ? NAVY[side] ?? NAVY.compact : s.role, lead: i === 0, elite: last && i === 0 }));
     return { job, ships: flown, count: flown.length, last };
   };
-  const first = FLEET_ORDER.indexOf('swarm') + 1;
-  const order = [...FLEET_ORDER.slice(0, first), ...Array(extra).fill('swarm'), ...FLEET_ORDER.slice(first)];
+  const own = FLEET_ORDER[side] ?? FLEET_ORDER.compact, first = own.indexOf('swarm') + 1;
+  const order = [...own.slice(0, first), ...Array(extra).fill('swarm'), ...own.slice(first)];
   return [...order.map((job) => group(job)), ...FLEET_LAST.map((job) => group(job, true))];
 }
 

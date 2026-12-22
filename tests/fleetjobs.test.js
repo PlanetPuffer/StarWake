@@ -19,7 +19,7 @@ test('a capital carries sixty, by job: 12 interceptors, 16 in swarms, 12 on bomb
     assert.deepEqual(groups.filter((g) => g.job === 'navy').flatMap((g) => g.ships.map((s) => s.role)), Array(2).fill(side === 'compact' ? 'aegis' : 'tether'));
     for (const g of groups) assert.equal(g.count, g.ships.length);
   }
-  assert.deepEqual(fleetGroups('compact').map((g) => g.job), fleetGroups('hegemony').map((g) => g.job), 'one order, whichever side');
+  for (const side of ['compact', 'hegemony']) assert.deepEqual(fleetGroups(side).filter((g) => !g.last).map((g) => g.job), [...FLEET_ORDER[side]]);
   assert.equal(of(fleetGroups('compact', 1), 'swarm'), 20, "a General's extra swarm");
 });
 
@@ -35,7 +35,7 @@ test('the last twelve hold a bombing run, breakers and raiders, each group led b
 test('the groups leave in order, the last twelve only from the turning point, and then first', () => {
   const groups = fleetGroups('compact');
   assert.equal(nextGroup(groups, false), 0);
-  assert.equal(nextGroup(groups, true), FLEET_ORDER.length);
+  assert.equal(nextGroup(groups, true), FLEET_ORDER.compact.length);
   assert.equal(nextGroup(groups.filter((g) => g.last), false), -1, 'held');
   assert.equal(nextGroup([], true), -1);
   assert.equal(groupGap(4, 4), GROUP_EVERY);
