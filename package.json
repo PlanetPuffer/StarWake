@@ -10,7 +10,8 @@
     "serve": "node serve.mjs",
     "bench": "node bench/step.mjs",
     "shot": "node scripts/shot.mjs",
-    "gpuframe": "node tests/tools/gpuframe.mjs"
+    "gpuframe": "node tests/tools/gpuframe.mjs",
+    "heat": "node tests/tools/heat.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",

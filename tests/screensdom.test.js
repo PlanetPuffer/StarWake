@@ -37,11 +37,11 @@ function screenMarkup() {
 }
 
 function chooser() {
-  const chosen = [], continued = [];
+  const chosen = [], continued = [], rates = [];
   const root = screenMarkup();
   const noop = () => {};
-  const screens = createScreens(root, { onStart: noop, onResume: noop, onQuality: noop, onLoadout: noop, onEndRun: noop, onContinue: () => continued.push(true), onChooseSide: (id) => chosen.push(id) });
-  return { root, screens, chosen, continued };
+  const screens = createScreens(root, { onStart: noop, onResume: noop, onQuality: noop, onFrameRate: () => rates.push('asked'), onLoadout: noop, onEndRun: noop, onContinue: () => continued.push(true), onChooseSide: (id) => chosen.push(id) });
+  return { root, screens, chosen, continued, rates };
 }
 
 test('the side choice shows a card per side, its lines and look, and hides the rest of the screen', () => {
@@ -205,4 +205,18 @@ test('a press on open space keeps the focus on Continue; on a button, or over th
   assert.equal(s.q('#btn-details').dispatch('mousedown'), true);
   s.q('#btn-details').click();
   assert.equal(s.q('.ro-sheet').dispatch('mousedown'), true);
+});
+
+test('the pause screen has the frame rate beside the quality, named as it is set; a click asks for the other', () => {
+  const { root, screens, rates } = chooser();
+  screens.showPause();
+  const button = root.querySelector('#btn-framerate');
+  assert.equal(button.parentElement, root.querySelector('#btn-quality').parentElement);
+  assert.equal(button.textContent, 'Frame rate: 60');
+  button.click();
+  assert.deepEqual(rates, ['asked']);
+  screens.setFrameRate('display');
+  assert.equal(button.textContent, 'Frame rate: Display');
+  screens.setFrameRate('60');
+  assert.equal(button.textContent, 'Frame rate: 60');
 });

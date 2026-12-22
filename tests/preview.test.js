@@ -153,3 +153,33 @@ test('a pane collapsed to nothing is not shown: its show waits, then goes on whe
   assert.ok(stepped.at(-1) > 0, 'the show did not go on once shown again');
   preview.stop();
 });
+
+test('a ship turns at the idle rate and a show runs at the full one, however fast the display', () => {
+  let ask = null;
+  globalThis.requestAnimationFrame = (fn) => { ask = fn; return 1; };
+  globalThis.cancelAnimationFrame = () => { ask = null; };
+  globalThis.window ??= { devicePixelRatio: 1 };
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, render() { renderer.drawn++; }, compile() {}, drawn: 0 };
+  let rate = (idle) => (idle ? 30 : 60);
+  const preview = createPreview({ makeRenderer: () => renderer, rate: (i) => rate(i) });
+  preview.resize(400, 300);
+  const { plan, palette } = look('wayfarer');
+  let now = performance.now();
+  /** Frames drawn in the second of a 120 Hz display once the preview has had one to settle. */
+  const second = () => {
+    preview.start();
+    let before = 0;
+    for (let i = 0; i < 240; i++) {
+      if (i === 120) before = renderer.drawn;
+      ask(now += 1000 / 120);
+    }
+    preview.stop();
+    return renderer.drawn - before;
+  };
+  preview.show(plan, palette);
+  assert.equal(second(), 30);
+  preview.play(() => ({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame() {}, dispose() {} }));
+  assert.equal(second(), 60);
+  rate = () => Infinity;
+  assert.equal(second(), 120);
+});

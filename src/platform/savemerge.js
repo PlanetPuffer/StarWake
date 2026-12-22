@@ -4,10 +4,11 @@ import { mergeProgress, mergeLoadouts } from '../sim/progress.js';
 import { mergeTuning } from '../sim/tuning.js';
 import { mergeBindings } from '../input/bindings.js';
 import { mergeSummary } from '../sim/run.js';
+import { frameRateOf } from './loop.js';
 
 /**
  * A checked save (see savefmt.js) with its values repaired: `{ keys }` holding progress, loadouts, tuning, bindings,
- * quality, muted and lastRun, each as the game would have saved it. Unknown keys are dropped. `shipSeed` is used only
+ * quality, frameRate, muted and lastRun, each as the game would have saved it. Unknown keys are dropped. `shipSeed` is used only
  * when the file carries no valid ship seed (see mergeProgress).
  */
 export function sanitizeSave(save, shipSeed) {
@@ -20,6 +21,7 @@ export function sanitizeSave(save, shipSeed) {
       tuning: mergeTuning(src.tuning),
       bindings: mergeBindings(src.bindings),
       quality: src.quality === 'low' ? 'low' : 'high',
+      frameRate: frameRateOf(src.frameRate),
       muted: src.muted !== false, // as startsMuted: muted unless saved on
       lastRun: mergeSummary(src.lastRun),
     },
