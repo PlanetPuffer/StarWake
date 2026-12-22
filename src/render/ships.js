@@ -39,15 +39,21 @@ const FLICKER_RATE = 7;            // a flickering rim drops out this many times
 const FLICKER_LOW = 0.2;           // …to this share of its own
 // A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
 // slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).
+// The radar (the guard that calls reinforcements) wears one in the HUD's ground-marker amber (--hull): worth taking,
+// but not one of the targets you must.
 export const BEACON_COLOR = 0xff5547;
+export const CALLER_BEACON = 0xffb24a;
 const BEACON_EVERY = 1.8;          // one slow pulse this often (s)…
 const BEACON_LOW = 0.35;           // …from this share of its brightness to all of it
 const BEACON_SIZE = 2.2;           // its glow across, as a share of the target's radius…
 const BEACON_LIFT = 0.15;          // …standing this share of it over the target's top
 const BEACON_GLOW = 1.3;           // its colour's HDR lift: enough to catch the bloom, not so much its core burns white
 
-/** Whether `ship` wears a beacon: a surface's required ground target as its plan stands it (see sim/world.js spawnGround). */
-export const wearsBeacon = (ship) => ship.required === true;
+/**
+ * The colour of `ship`'s beacon, or null for none: a surface's required ground target's, and its radar's, as its plan
+ * stands them (see sim/world.js spawnGround).
+ */
+export const beaconColor = (ship) => (ship.required === true ? BEACON_COLOR : ship.caller === true ? CALLER_BEACON : null);
 
 /** A beacon's brightness at `time` (s): a slow, smooth pulse from BEACON_LOW to 1 every BEACON_EVERY. */
 export function beaconPulse(time) {
@@ -328,10 +334,10 @@ export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0
 
 /**
  * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
- * `userData.setElite`, and a `beacon` (a surface's required ground target) its beacon over its top, driven by
+ * `userData.setElite`, and a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`.
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = false } = {}) {
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null } = {}) {
   const group = new THREE.Group();
   const materials = materialsFor(palette);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
@@ -414,9 +420,9 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     return sprite;
   }) : [];
   let beacon = null;
-  if (lit) {
+  if (lit !== null) {
     beacon = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(BEACON_COLOR).multiplyScalar(BEACON_GLOW),
+      map: glowTexture(), color: new THREE.Color(lit).multiplyScalar(BEACON_GLOW),
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // seen through the haze, far off
     }));
     beacon.name = 'beacon';
@@ -491,7 +497,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
       for (const m of rims) m.userData.rim.value.copy(m.userData.rimBase).multiplyScalar(k);
     },
-    /** A required ground target's beacon at `time` (s): its slow pulse (see beaconPulse), brightness and size. */
+    /** Its beacon at `time` (s), if it wears one: its slow pulse (see beaconPulse), brightness and size. */
     setBeacon(time) {
       if (!beacon) return;
       const k = beaconPulse(time);

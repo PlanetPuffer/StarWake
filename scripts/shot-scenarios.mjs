@@ -224,6 +224,14 @@ const LOOK_AT_SITE = (pick, { far = 1, up = 0.75 } = {}) => `(() => {
   return v.site.kind + (v.site.nest ? ' (nest)' : '') + ': ' + said;
 })()`;
 
+/** The first standing radar (a guard that calls), looked at from 130 out and 80 up, with what stands round it. */
+const RADAR_CLOSE = `(() => {
+  const sim = starwake.sim, e = sim.enemies.find((x) => x.alive && x.caller);
+  if (!e) return 'FAIL: no radar';
+  const p = e.flight.position, at = { x: p.x, y: p.y, z: p.z }, eye = { x: p.x + 92, y: p.y + 80, z: p.z + 92 };
+  return 'a radar ' + e.plan.radius.toFixed(1) + ' round: ' + ${LOOK('eye', 'at')};
+})()`;
+
 /** A player bolt dropped straight onto the next standing relay of the first dome with relays: it falls. */
 const KILL_A_RELAY = `(() => {
   const sim = starwake.sim, dome = sim.domes.find((d) => d.sources.length > 1);
@@ -441,6 +449,19 @@ export const SCENARIOS = {
       { shot: 'whole' },
       { call: KILL_A_RELAY }, { call: LOOK_AT_SITE(`sites.find((s) => s.kind === 'network')`, { far: 0.9, up: 0.6 }) }, { shot: 'one-down' },
       { call: KILL_A_RELAY }, { call: LOOK_AT_SITE(`sites.find((s) => s.kind === 'network')`, { far: 0.9, up: 0.6 }) }, { shot: 'two-down' },
+    ],
+  },
+  radar: {
+    describe: "a site's radar on open ground and a district's in a city: grown, its amber beacon, and its RADAR marker on the HUD (sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible,
+      ...[['open', `starwake.sim.terrain?.plan.biome !== 'city'`], ['city', `starwake.sim.terrain?.plan.biome === 'city'`]].flatMap(([where, test]) => [
+        { key: 'KeyL', until: `${test} && starwake.sim.enemies.some((e) => e.alive && e.caller)`, max: 21 },
+        { settle: 1 },
+        { call: RADAR_CLOSE }, { shot: `${where}-close` },
+        { call: `(() => { document.getElementById('hud').style.visibility = ''; return 'HUD shown'; })()` },
+        { call: FLY_BY('sim.enemies.find((e) => e.alive && e.caller)', 260, 'behind') }, { shot: `${where}-hud` },
+      ]),
     ],
   },
   citynetwork: {

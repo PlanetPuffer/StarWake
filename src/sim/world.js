@@ -21,7 +21,7 @@ import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from '
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, structureSpheres } from '../gen/sites.js';
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { spheresOf } from '../gen/formations.js';
@@ -783,6 +783,7 @@ export function createSim({
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
       required: false, // a surface's required target as its plan stands it: grown, hit past its look, a beacon on it (see spawnGround)
+      caller: false, // a surface's guard that calls reinforcements (the radar) as its plan stands it: hit past its look, a beacon and a HUD marker on it (see spawnGround)
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
       well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
       zone: null, // a danger zone it carries (see zones.js), likewise
@@ -1231,25 +1232,30 @@ export function createSim({
      * A ground target of `role` standing on the surface at (x, z), its up along the ground's normal and its heading
      * from its look, held there; with `objective` (the default) the surface's objective counts it. `required`, as a
      * surface's plan stands its required targets, it stands TARGET_GROW its role's size (a city's share in a city) and
-     * is hit out to TARGET_HIT of what is drawn (its radius, which every hit test reads, past its plan's). On a `floor`
-     * (a district's stand's top) it stands upright at that height. `paint`, its palette in place of its look's (a
-     * convoy's, see placeConvoy). Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     * is hit out to TARGET_HIT of what is drawn (its radius, which every hit test reads, past its plan's). `guard`, as
+     * a surface's plan stands its guards, it stands GUARD_GROW its size, a little under; one that calls reinforcements
+     * (the radar) is a `caller`, hit out to TARGET_HIT as a target is (and marked: a beacon and a HUD marker of its
+     * own). On a `floor` (a district's stand's top) it stands upright at that height. `paint`, its palette in place of
+     * its look's (a convoy's, see placeConvoy). Ground targets do not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, floor = null, paint = null } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null } = {}) {
       if (!terrain) return null;
       const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
         .multiply(new Quaternion().setFromUnitVectors(UP, up));
-      const grow = required ? TARGET_GROW[terrain.plan.biome === 'city' ? 'city' : 'ground'] : 1;
+      const where = terrain.plan.biome === 'city' ? 'city' : 'ground';
+      const grow = required ? TARGET_GROW[where] : guard ? GUARD_GROW[where] : 1;
+      const caller = guard && ROLE_STATS[role].calls === true;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
       const e = addEnemy(role, at, heading, look, { fenced: true, grow, paint }); // a ground site fights only you
-      if (required) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
+      if (required || caller) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
       e.flight.throttle = 0;
       e.grounded = true;
       e.objective = objective;
       e.required = required;
+      e.caller = caller;
       e.up = up;
       return e;
     },
@@ -1681,7 +1687,7 @@ export function createSim({
       targets.push(...own);
       if (site.dome) placeNetwork(site, own, r);
     }
-    for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+    for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false, guard: true });
     targets.push(...placeDistricts(r));
     placeStructures();
     if (convoyPlan) targets.push(...placeConvoy(convoyPlan));
@@ -1740,11 +1746,11 @@ export function createSim({
       const stand = standUp(d.stand);
       const target = sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff), { required: true, floor: stand.y + stand.top });
       required.push(target);
-      for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+      for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false, guard: true });
       const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff), { required: true });
       required.push(generator);
       const g = d.generator.guard;
-      if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+      if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false, guard: true });
       // A network's relays on their roofs, each line running over its roof from the relay to its edge, then down.
       const relays = d.relays.map((p) => {
         const roof = standUp(p.stand), top = roof.y + roof.top;

@@ -617,11 +617,11 @@ export const pickupText = (ev) => (ev.kind === 'consumable' ? supplyText(ev.item
 
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
- * target), or null for none of its own: a boss's part riding it rides a boss already marked, and a surface's objective
- * and a shield network's relay have their own markers.
+ * target), or null for none of its own: a boss's part riding it rides a boss already marked, and a surface's objective,
+ * a shield network's relay and a radar have their own markers.
  */
 export function scanMark(e) {
-  if (!e.alive || riding(e) || e.objective || e.relay) return null;
+  if (!e.alive || riding(e) || e.objective || e.relay || e.caller) return null;
   return e.hidden ? 'hidden' : 'shown';
 }
 
@@ -1248,6 +1248,8 @@ export const gateText = (distance, hole = false) => `${hole ? 'WARP HOLE' : 'GAT
 
 /** A ground target marker's label: its distance in whole units. */
 export const targetText = (distance) => `${Math.round(distance)}`;
+/** A radar's marker's label: what it is and its distance in whole units. */
+export const radarText = (distance) => `RADAR ${Math.round(distance)}`;
 
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
@@ -1282,8 +1284,25 @@ export function relayGuarding(sim, e) {
   }
   return false;
 }
-/** Ground target markers: a city's required targets (a district's target and generator each) or a surface's, and relays. */
-export const TARGET_MARKERS = Math.max(MAX_TARGETS, 2 * MAX_DISTRICTS) + MAX_RELAYS;
+/**
+ * Whether enemy `e` has a ground marker of `kind` (one of MARK_ORDER): 'target' a surface's objective, 'relay' one
+ * powering a dome over a target still standing (see relayGuarding, asked only for a relay), 'radar' a guard that calls
+ * reinforcements (see sim/world.js spawnGround).
+ */
+export function groundMark(sim, e, kind) {
+  const of = !e.alive ? null : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
+  return of === kind && (kind !== 'relay' || relayGuarding(sim, e));
+}
+/** The ground markers in the order they take the pool: the targets first, then the relays, then the radars. */
+export const MARK_ORDER = Object.freeze(['target', 'relay', 'radar']);
+/**
+ * Room in the pool for this many radars past the most targets and relays a surface stands: the most radars any surface
+ * stood over sectors 4–30, every biome, seeds 1–12 (a city). A radar takes any slot free, so more are marked as the
+ * targets fall; past the pool, the rest wait for one.
+ */
+export const RADAR_MARKS = 6;
+/** Ground markers: a city's required targets (a district's target and generator each) or a surface's, relays and radars. */
+export const TARGET_MARKERS = Math.max(MAX_TARGETS, 2 * MAX_DISTRICTS) + MAX_RELAYS + RADAR_MARKS;
 /** Seconds a dome's generator's marker blinks after SHIELDED_TEXT. */
 export const GENERATOR_BLINK = 4;
 /** A dome broken by heavy fire, and back up when its generator still stands. */
@@ -1900,12 +1919,11 @@ export function createHud(root) {
         planetLabel.textContent = mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal);
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
-      // Each standing objective target, then each relay powering a dome over one: a marker with its distance while it
-      // is in view, an edge arrow while it is not.
+      // Each standing objective target, then each relay powering a dome over one, then each radar (see groundMark): a
+      // marker with its distance (a radar's named) while it is in view, an edge arrow while it is not.
       let marked = 0;
-      for (let pass = 0; pass < 2; pass++) for (const e of sim.enemies) {
-        if (!e.alive || !p.alive || marked >= targetMarks.length) continue;
-        if (pass === 0 ? !e.objective : !(e.relay && relayGuarding(sim, e))) continue;
+      for (const kind of MARK_ORDER) for (const e of sim.enemies) {
+        if (!p.alive || marked >= targetMarks.length || !groundMark(sim, e, kind)) continue;
         const { mark, label, arrow } = targetMarks[marked++];
         const blink = blinkIds.includes(e.id) && sim.time < blinkUntil;
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }
@@ -1916,7 +1934,7 @@ export function createHud(root) {
         arrow.style.display = seen ? 'none' : '';
         if (seen) {
           mark.setAttribute('transform', `translate(${s.x},${s.y})`);
-          label.textContent = targetText(at.distanceTo(me.position));
+          label.textContent = kind === 'radar' ? radarText(at.distanceTo(me.position)) : targetText(at.distanceTo(me.position));
         } else edgeArrow(arrow, s, cx, cy);
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';

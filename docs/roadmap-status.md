@@ -256,7 +256,8 @@ focus (the owner may reorder them):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,
     behind a shut door, jammed). Fix: only what the weapon can reach, immune parts skipped, the bracket saying why.
-  - *The ground radar readable*: #221 grew and marked only required targets; the radar (an optional guard that
+  - *The ground radar readable* (**built in PR #246**, open for review; guards 1.15× on open ground and 1.45× in a city so
+    every guard stays under every target): #221 grew and marked only required targets; the radar (an optional guard that
     speeds reinforcements and tightens ground fire) is half a generator's size with no beacon or mark. Give it the
     same growth, hit area, beacon and a HUD mark. The owner (2026-12-08): scale the other ground guards with it (flak, battery,
     mortar, beam tower, point defence), a little under the required targets so those stay the largest.
