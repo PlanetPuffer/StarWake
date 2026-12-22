@@ -584,6 +584,7 @@ const _flingAim = new Vector3();
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const _slotAt = new Vector3();
 const _slotOpen = new Vector3();
+const _clearEnd = new Vector3();
 const _bayAt = new Vector3(), _coverAt = new Vector3(), _coverUp = new Vector3(), _coverRel = new Vector3(), _coverAim = new Vector3(); // your capital's (see stepCover)
 const HOME_GUNS = Object.freeze({ reach: COVER_REACH, every: COVER_EVERY, damage: COVER_DAMAGE }); // your capital's turrets (see stepCover)
 const STATION_GUNS = Object.freeze({ reach: TURRET_REACH, every: TURRET_EVERY, damage: TURRET_DAMAGE }); // a defend's station's
@@ -3371,9 +3372,10 @@ export function createSim({
    * section of one broken up, or null: `t` (0–1) along it and the capital or section, `cap`, in a holder reused by
    * every call (read it before the next).
    */
-  function capitalEntry(p0, p1, pad) {
+  function capitalEntry(p0, p1, pad, clearOf = null) {
     let first = null;
     for (const cap of sim.solidHulls) {
+      if (cap === clearOf) continue;
       const t = shipHit(cap, p0, p1, pad, 1);
       if (t === null || (first !== null && t >= first.t)) continue;
       _entry.t = t;
@@ -6088,6 +6090,17 @@ export function createSim({
    * gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
    * (unspread, it never missed); its glint is the warning. A mount that fires is stamped with the time (its kick).
    */
+  /**
+   * A capital's gun's own hull, if a bolt fired from `from` at `vel` never meets it in its `life` (so it need not be
+   * tested against it every step: a capital's guns throw many shots through the space close round it), or null.
+   */
+  function flownClear(ship, from, vel, life) {
+    const cap = ship.mount?.host;
+    if (!cap?.capital) return null;
+    _clearEnd.copy(vel).sub(cap.flight.velocity).multiplyScalar(life).add(from); // as the hull sees it fly
+    return shipHit(cap, from, _clearEnd, BOLT_RADIUS, 1) === null ? cap : null;
+  }
+
   function fireEnemy(ship, shot = null) {
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
     muzzle(ship, g, _v);
@@ -6100,7 +6113,7 @@ export function createSim({
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       fired = sim.projectiles.spawn({
         pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
-        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0,
+        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, ENEMY_BOLT_LIFE),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
@@ -8030,7 +8043,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hull = capitalEntry(b.prev, b.pos, b.radius), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
+      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {

@@ -235,6 +235,16 @@ floor broke, and under 1.05 the Bastion's step into a raid did), batteries every
 0.9 s, which holds `COVER_LANDED` on its own measurement (1.27 and 0.77 bolts a second against 1.26 and 0.78); on ten
 seeds the Meridian reads 1.50 against 1.35 before and the Bastion 0.78 against 0.87.
 
+Two numbers and one saving the plan did not foresee:
+
+- `DEFENCE_GAIN` went from 1.2 to 0.9 (the fleet war design weighs 0.8). With thirteen targets a battle's defences go
+  down in bigger lumps (a node silences six guns), and one unaided battle ended with the winner's bar at 17% against
+  the battle model's limit of 15%. At 0.9 the worst is 14%.
+- A capital gun's shell whose whole flight misses its own hull is no longer tested against it (`projectiles.js`
+  `clearOf`): the faster guns had taken a fleet battle's hull tests from 312 spheres a step to 460 against a limit of
+  400; it is 391.
+- The sections, `open` and the steps reach the fleet battle as §6 says.
+
 Rulings made while building:
 
 - The line reads `SECTION · WHAT TO DO · n OF m · WHERE`, the where standing in for the marks of PR 2.

@@ -56,7 +56,7 @@ export const SIDE_CAP = 6;
  * defences (every part that is neither a bay nor an engine: its turrets and its side's special, by their hull) that
  * are down…
  */
-export const DEFENCE_GAIN = 1.2;
+export const DEFENCE_GAIN = 0.9;
 /** …and `1 − ENGINE_LOSS × e` times, where `e` is the share of its own engines down; never below GUN_FLOOR. */
 export const ENGINE_LOSS = 0.5;
 

@@ -11,3 +11,5 @@
   control silences its guns.
 - **Bays burn in pairs**, so four bays fall where you broke eight.
 - **Your own capital's turrets fire more often**, to make up for having half as many.
+- **In a fleet battle** bombers go for a capital's shield emitters, batteries and fire control first, a silenced gun
+  counts as a defence down, and each defence down adds a little less to what the other capital's guns do.
