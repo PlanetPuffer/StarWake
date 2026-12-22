@@ -47,8 +47,8 @@ test("every line's voice is one there is, and every fact it asks for is known", 
   assert.deepEqual(Object.keys(FACTS).filter((f) => !used.has(f)), [], 'no fact nobody speaks of');
 });
 
-test('every call has something to say from every kind of pilot, whatever the facts', () => {
-  for (const what of Object.keys(CALLS)) {
+test('every call has something to say from every kind of pilot, whatever the facts; but a save, which says only what it did for you', () => {
+  for (const what of Object.keys(CALLS).filter((w) => w !== 'save')) {
     for (const habit of HABIT_IDS) for (const nerve of [0.1, 0.5]) for (const aggression of [0.5, 0.9]) for (const background of Object.values(BACKGROUNDS).flat()) {
       const by = { habit, background, traits: { nerve, aggression } };
       assert.ok(BANK[what].some((l) => speaks(by, l) && l.needs.length === 0), `${what}: ${habit} ${background}`);
@@ -185,8 +185,9 @@ test('facts of a wave: what is in it, and whether it is the last', () => {
   const f = flown(), g = (role, count = 1, more = {}) => ({ role, count, side: 'hegemony', ...more });
   const wave = (groups, index = 1) => (fact) => holds(f, fact, { groups, index });
   const plain = wave([g('strafer', 3)]);
-  for (const fact of ['snipers', 'minelayers', 'gunboats', 'mostlyDarts', 'rogues', 'eliteLeads', 'many']) assert.ok(!plain(fact), fact);
-  assert.ok(wave([g('sniper')])('snipers') && wave([g('minelayer')])('minelayers') && wave([g('gunboat')])('gunboats'));
+  for (const fact of ['sniperIn', 'minelayerIn', 'gunboats', 'mostlyDarts', 'rogues', 'eliteLeads', 'leadsIn', 'many']) assert.ok(!plain(fact), fact);
+  assert.ok(wave([g('sniper')])('sniperIn') && wave([g('minelayer')])('minelayerIn') && wave([g('dart'), g('gunboat')])('gunboats'));
+  for (const [fact, group] of [['sniperIn', g('sniper')], ['minelayerIn', g('minelayer')], ['leadsIn', g('strafer', 1, { lead: true })]]) assert.ok(!wave([g('dart'), group])(fact), `${fact}: still to come`);
   assert.ok(wave([g('dart', 3), g('strafer', 2)])('mostlyDarts') && !wave([g('dart', 3), g('strafer', 3)])('mostlyDarts'));
   assert.ok(wave([g('strafer', 2, { elite: true })])('eliteLeads') && wave([g('strafer', 1, { lead: true })])('eliteLeads'));
   assert.ok(wave([g('strafer'), g('strafer', 2, { side: 'rogue' })])('rogues'));
@@ -211,6 +212,12 @@ test('facts of a kill: what it was, where, and who was fighting it', () => {
   const another = foe(sim, from(p, [0.5, 0, 1], 200));
   assert.ok(!holds(f, 'sixClear', { enemy: astern }), 'another takes its place');
   another.alive = false;
+  const facing = foe(sim, from(p, [0, 0, -1], 400));
+  facing.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), p.flight.position.clone().sub(facing.flight.position).normalize());
+  assert.ok(!holds(f, 'youClear', { enemy: astern }), 'another comes straight at you');
+  facing.flight.quaternion.copy(p.flight.quaternion);
+  ahead.flight.quaternion.copy(p.flight.quaternion);
+  assert.ok(holds(f, 'youClear', { enemy: astern }), 'the others fly away');
   assert.ok(holds(f, 'behindThem', { enemy: foe(sim, from(w, [0, 0, 1], 50)) }) && !holds(f, 'behindThem', { enemy: foe(sim, from(w, [0, 0, -1], 50)) }));
   w.mind.foe = ahead;
   assert.ok(holds(f, 'theirFoe', { enemy: ahead }) && !holds(f, 'theirFoe', { enemy: astern }));

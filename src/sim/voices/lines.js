@@ -71,9 +71,9 @@ export const LINES = Object.freeze({
     ledger: ["Next lot. I'm going to need another page."],
     facts: {
       last: ['Last wave. Finish tidy.', 'Last lot. Unless somebody big is sulking.'],
-      eliteLeads: ['Big one leading that group. Mind the big one.', 'Somebody important just showed up.'],
-      snipers: ["Glint, a long way off. Don't sit still."],
-      minelayers: ["They're sowing mines. Admire the view later."],
+      eliteLeads: ['Big one leading that group. Mind the big one.', needs('leadsIn', 'Somebody important just showed up.')],
+      sniperIn: ["Glint, a long way off. Don't sit still."],
+      minelayerIn: ["They're sowing mines. Admire the view later."],
       gunboats: ["Gunboat in that lot. It turns slowly. We don't."],
       mostlyDarts: ["Fast ones. Don't chase. Let them come to you."],
       rogues: ['Rogues in the mix. Nobody invited them.'],
@@ -105,12 +105,12 @@ export const LINES = Object.freeze({
   count: { any: ['That makes {n}. I used to remember their paint.'] },
   spree: { any: ['Leave some for the rest of us, lead.', 'Three in a breath. Remind me to stay on your side.'] },
   save: {
-    any: [needs('behindYou', 'Got the one on your tail.'), "You're clear, lead.", needs('sixClear', "Your six is clear. You're welcome.")],
+    any: [needs('behindYou', 'Got the one on your tail.'), needs('youClear', "You're clear, lead."), needs('sixClear', "Your six is clear. You're welcome.")],
     guardian: ['Nobody shoots my lead.', 'That one was looking at you funny.'],
     hunter: ['It was watching you. I was watching it.'],
     jinker: ['It thought you were alone. Everyone does.'],
     bold: [needs('behindYou', 'Off your tail and gone.'), 'You had it. I got bored.'],
-    shaky: ["It's off you! It's off you!", "You're clear, lead. I think. You're clear."],
+    shaky: ["It's off you! It's off you!", needs('youClear', "You're clear, lead. I think. You're clear.")],
   },
   saved: {
     any: ["Thanks, lead. I'd said my goodbyes.", needs('behindThem', 'Off my tail. I owe you one.'), 'That was close enough to read its serial number.'],

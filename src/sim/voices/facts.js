@@ -17,6 +17,8 @@ const FAR = 0.6;
 const SOUND = 0.8;
 /** …and low under this. */
 const LOW = 0.25;
+/** …and one within that and heading this near straight at you (the cosine) is after you. */
+const AT_YOU = 0.9;
 /** A wave of this many ships or more is a lot of them. */
 const MANY = 11;
 
@@ -30,6 +32,12 @@ const near = (a, b, within) => a.flight.position.distanceTo(b.flight.position) <
 const behind = (s, e) => forwardOf(s.flight.quaternion, _nose).dot(_to.copy(e.flight.position).sub(s.flight.position)) < 0;
 const hullShare = (s) => s.dmg.hull / s.dmg.hullMax;
 const inWave = (test) => ({ groups }) => groups.some(test);
+/** Of a wave's first group, which is here as it is called; the rest come after it. */
+const firstIn = (test) => ({ groups }) => groups.length > 0 && test(groups[0]);
+const leads = (g) => Boolean(g.elite || g.lead || g.ace);
+/** An enemy that could still be on you: free, whole, and near. */
+const nearYou = (sim) => sim.enemies.filter((e) => e.alive && !e.friendly && !e.mount && e.side !== sim.player.side && near(sim.player, e, SIX));
+const headsFor = (e, s) => forwardOf(e.flight.quaternion, _nose).dot(_to.copy(s.flight.position).sub(e.flight.position).normalize()) >= AT_YOU;
 const ships = (groups) => groups.reduce((n, g) => n + g.count, 0);
 /** Your mates shot down in this sector (this leg of it). */
 const down = (sim, air) => air.squadron.filter((id) => sim.pilotLog[id]?.downed).length;
@@ -80,9 +88,10 @@ export const FACTS = Object.freeze({
   /** The last of them: no planet's fight after it, and nothing calling more. */
   last: ({ sim, index }) => index === sim.waveTotal - 1 && sim.stage === null && !sim.calls,
   many: ({ groups }) => ships(groups) >= MANY,
-  eliteLeads: inWave((g) => g.elite || g.lead || g.ace),
-  snipers: inWave((g) => g.role === 'sniper'),
-  minelayers: inWave((g) => g.role === 'minelayer'),
+  eliteLeads: inWave(leads),
+  leadsIn: firstIn(leads),
+  sniperIn: firstIn((g) => g.role === 'sniper'),
+  minelayerIn: firstIn((g) => g.role === 'minelayer'),
   gunboats: inWave((g) => g.role === 'gunboat'),
   mostlyDarts: ({ groups }) => ships(groups.filter((g) => g.role === 'dart')) > ships(groups) / 2,
   rogues: ({ groups }) => groups.some((g) => g.side === 'rogue' && !g.ace) && groups.some((g) => g.side !== 'rogue'),
@@ -90,8 +99,8 @@ export const FACTS = Object.freeze({
   creature: ({ enemy }) => enemy.class === 'creature',
   carrier: ({ enemy }) => enemy.role === 'carrier',
   behindYou: ({ sim, enemy }) => behind(sim.player, enemy),
-  sixClear: ({ sim, enemy }) => behind(sim.player, enemy)
-    && !sim.enemies.some((e) => e.alive && !e.friendly && !e.mount && e.side !== sim.player.side && near(sim.player, e, SIX) && behind(sim.player, e)),
+  sixClear: ({ sim, enemy }) => behind(sim.player, enemy) && !nearYou(sim).some((e) => behind(sim.player, e)),
+  youClear: ({ sim }) => !nearYou(sim).some((e) => headsFor(e, sim.player)),
   behindThem: ({ w, enemy }) => behind(w, enemy),
   theirFoe: ({ w, enemy }) => w.mind.foe === enemy,
   // The mate shot down (`lost`), and whether a shot did it (`shot`)
