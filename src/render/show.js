@@ -1,11 +1,11 @@
 // The encounters show on screen (see sim/show.js and docs/superpowers/specs/2026-11-24-encounters-show-design.md):
 // a staged show drawn by the game's own renderers into a scene of its own, for the dock's preview to play. The sim's
 // actors draw as in flight (see actors.js), with the rocks of a bare field and, under a ground entry, a patch of its
-// real ground fading out at its edge. A camera per section: fliers a pair camera that keeps the encounter's lead (and
-// the stand-in when it is near) in view; bosses the game's chase camera behind the stand-in, aimed at the boss; ground
-// a fixed three-quarter view from above. Each opens close on the encounter, turning slowly round it, then eases out to
-// its framing. The show steps at a fixed 1/60 s, at most twice a frame, and comes round again from its seed when it
-// ends. Its events are its actors' alone: nothing reaches the game.
+// real ground fading out at its edge. A camera per section: a capital ship its whole hull, filling the view; fliers a
+// pair camera that keeps the encounter's lead (and the stand-in when it is near) in view; bosses the game's chase
+// camera behind the stand-in, aimed at the boss; ground a fixed three-quarter view from above. Each opens close on the
+// encounter, turning slowly round it, then eases out to its framing. The show steps at a fixed 1/60 s, at most twice a
+// frame, and comes round again from its seed when it ends. Its events are its actors' alone: nothing reaches the game.
 import * as THREE from 'three';
 import { OPENING, stageShow } from '../sim/show.js';
 import { arriving } from '../sim/hyperspace.js';
@@ -18,7 +18,7 @@ import { createSatellites } from './satellites.js';
 import { createChaseRig, updateChaseCamera } from './camera.js';
 import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
-import { FOV, TURN_FROM, TURN_SPEED, fitDistance, previewLights } from './preview.js';
+import { FOV, TURN_FROM, TURN_SPEED, fitDistance, fitPoints, previewLights } from './preview.js';
 
 export const EASE = 1.5;          // seconds after the opening over which a boss's or ground target's camera eases out
 const FIXED_DT = 1 / 60;          // the show steps at the game's rate…
@@ -63,9 +63,38 @@ const STAND_IN = -1; // the stand-in's key among what is framed
 /** Entry `n` of `out`, made the first time it is needed and kept: `{ key, at, r }`. */
 const memberAt = (out, n) => (out[n] ??= { key: 0, at: new THREE.Vector3(), r: 0 });
 
+const RIM = 16; // points round each end of a hull's round solid, for its outline
+
+/** The outline of `hull` (see sim/solids.js), in its frame: its boxes' corners and its cylinders' and rings' rims. */
+function outlineOf(hull) {
+  const points = [];
+  for (const s of hull.solids) {
+    const own = [];
+    if (s.type === 'box') {
+      for (let i = 0; i < 8; i++) own.push(new THREE.Vector3(i & 1 ? s.half.x : -s.half.x, i & 2 ? s.half.y : -s.half.y, i & 4 ? s.half.z : -s.half.z));
+    } else {
+      for (let i = 0; i < RIM; i++) {
+        const a = (i / RIM) * Math.PI * 2, x = Math.cos(a) * s.outer, y = Math.sin(a) * s.outer;
+        own.push(new THREE.Vector3(x, y, -s.half), new THREE.Vector3(x, y, s.half));
+      }
+    }
+    for (const p of own) {
+      if (s.turn) p.applyQuaternion(s.turn);
+      points.push(p.add(s.center));
+    }
+  }
+  return points;
+}
+
+/** The capital ship staged, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
+function capitalOf({ sim }) {
+  for (const c of sim.capitals) if (c.alive) return c;
+  return null;
+}
+
 /**
- * What the camera keeps in view, into `out`'s first entries (see memberAt; their count is returned): a capital ship
- * whole, or a boss whole (its hull and parts),
+ * What the camera keeps in view of a show with no capital ship, into `out`'s first entries (see memberAt; their count
+ * is returned): a boss whole (its hull and parts),
  * as drawn (or, while it is still jumping in, where it is arriving: the camera waits for it there,
  * not chasing its slide); else the lead of the group staged (the first of it still flying: a pack breaking away
  * spreads far too wide to frame whole, and its others pass through the lead's frame), or its structures, or a
@@ -73,14 +102,6 @@ const memberAt = (out, n) => (out[n] ??= { key: 0, at: new THREE.Vector3(), r: 0
  */
 function membersOf({ sim, staged }, poseOf, out) {
   let n = 0;
-  for (const c of sim.capitals) { // a capital ship whole: its parts and escort are on its hull or beside it, so they are no frame of their own
-    if (!c.alive) continue;
-    const m = memberAt(out, n++);
-    m.key = c.id * 3;
-    m.at.copy(c.flight.position);
-    m.r = c.radius;
-  }
-  if (n > 0) return n;
   for (const e of staged.ships) {
     if (!e.alive) continue;
     const m = memberAt(out, n++);
@@ -180,7 +201,8 @@ export function createShowView({ compile = () => {}, ...options }) {
       ground = { object, meshes, material };
     }
     const n = membersOf(show, actors.poseOf, members);
-    stage = { show, root, actors, capitals, rocks, centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    const capital = capitalOf(show);
+    stage = { show, root, actors, capitals, rocks, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -200,13 +222,17 @@ export function createShowView({ compile = () => {}, ...options }) {
   }
 
   /**
-   * The pair camera into `orbit`: looking at the encounter's middle, leaning toward the stand-in while `withStandIn`
-   * and it is near, far enough back to hold them all, from a direction turning slowly round.
+   * The pair camera into `orbit`, from a direction turning slowly round: on a capital ship, on the middle of its hull
+   * and near enough that it fills the view; else looking at the encounter's middle, leaning toward the stand-in while
+   * `withStandIn` and it is near, far enough back to hold them all.
    */
   function placePair(aspect, dt, withStandIn) {
     const { show, actors } = stage;
-    const n = membersOf(show, actors.poseOf, members);
-    if (n === 0 && !pair.framed) return; // nothing ever framed: stay put
+    const capital = capitalOf(show);
+    const n = capital ? 0 : membersOf(show, actors.poseOf, members);
+    if (!capital && n === 0 && !pair.framed) return; // nothing ever framed: stay put
+    from.copy(TURN_FROM).applyAxisAngle(UP, TURN_SPEED * show.sim.time);
+    let dist = 0;
     let changed = false; // whether what is framed changed
     if (n) {
       middleOf(members, n, mid);
@@ -228,7 +254,11 @@ export function createShowView({ compile = () => {}, ...options }) {
       pair.radius = radius;
       pair.framed = true;
     }
-    const dist = fitDistance(pair.radius, aspect);
+    if (capital) {
+      pair.held.copy(capital.flight.position);
+      dist = fitPoints(stage.outline, capital.flight.quaternion, from, aspect, pair.held);
+      pair.framed = true; // it is all a capital show frames, and it never dies, so nothing is eased from
+    } else dist = fitDistance(pair.radius, aspect);
     const settle = 1 - Math.exp(-FOLLOW * dt);
     if (!ready) {
       pair.err.set(0, 0, 0);
@@ -239,7 +269,6 @@ export function createShowView({ compile = () => {}, ...options }) {
       pair.dist += (dist - pair.dist) * settle;
     }
     pair.look.copy(pair.held).add(pair.err);
-    from.copy(TURN_FROM).applyAxisAngle(UP, TURN_SPEED * show.sim.time);
     orbit.position.copy(pair.look).addScaledVector(from, pair.dist);
     orbit.up.copy(UP);
     orbit.lookAt(pair.look);

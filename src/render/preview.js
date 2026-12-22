@@ -21,6 +21,33 @@ export function fitDistance(radius, aspect) {
   return radius / Math.sin(narrow) / MARGIN;
 }
 
+const _point = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3();
+
+/**
+ * How a camera looking back along the unit `from` (never straight down) holds every one of `points` (in a ship's frame,
+ * the ship turned `turn` at `centre`) whole on a canvas of `aspect` at FOV, as near as it can: moves `centre` across
+ * the view to the point to look at, and returns how far off along `from` to sit. Unlike a sphere round it (see
+ * fitDistance), a long ship fills the view from any side.
+ */
+export function fitPoints(points, turn, from, aspect, centre) {
+  const tall = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * MARGIN, wide = tall * aspect;
+  _right.set(from.z, 0, -from.x).normalize();
+  _up.crossVectors(from, _right);
+  // Each side of the view, with the camera `d` off, is a plane: a point is inside it while its place across, plus the
+  // slope times how far it stands toward the camera, is under the slope times `d`.
+  let east = -Infinity, west = -Infinity, north = -Infinity, south = -Infinity;
+  for (const p of points) {
+    _point.copy(p).applyQuaternion(turn);
+    const x = _point.dot(_right), y = _point.dot(_up), z = _point.dot(from);
+    east = Math.max(east, x + wide * z);
+    west = Math.max(west, wide * z - x);
+    north = Math.max(north, y + tall * z);
+    south = Math.max(south, tall * z - y);
+  }
+  centre.addScaledVector(_right, (east - west) / 2).addScaledVector(_up, (north - south) / 2);
+  return Math.max((east + west) / (2 * wide), (north + south) / (2 * tall));
+}
+
 /**
  * Where the preview's camera sits for a ship of `radius` on a canvas of `aspect` (width / height): `turn` from
  * behind and above, `blueprint` straight down with the nose up the screen. The whole ship fits either way.
