@@ -755,3 +755,4 @@ Seen by the builder only as stills with injected events (`npm run shot -- messag
 - [ ] A rival arrives: the card reads as a story beat, not an interruption.
 - [ ] On an 800×600 window the log's strips reach the reticle: is that in the way?
 - [ ] With a screen reader, cards and dangers are read, not every news line at once.
+- [ ] Refuse the mouse lock (Esc, then click at once): the notice, now at the foot of the window, reads clear of the gauges.
