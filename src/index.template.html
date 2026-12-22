@@ -969,7 +969,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .ro-ends { display: flex; justify-content: space-between; gap: 8px; font: 500 11px var(--font-mono); letter-spacing: 0.06em; color: var(--soft); text-transform: uppercase; }
 /* Your squadron as people, and the other pilots' news under them. */
 .ro-crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: min(960px, 100%); text-align: left; }
-.ro-mate { flex: 1 1 180px; max-width: 232px; min-width: 0; display: grid; gap: 3px; align-content: start; padding: 9px 12px; border-left: 3px solid var(--ally); background: rgba(4, 10, 20, 0.66); }
+.ro-mate { box-sizing: border-box; flex: 1 1 180px; max-width: 232px; min-width: 0; display: grid; gap: 3px; align-content: start; padding: 9px 12px; border-left: 3px solid var(--ally); background: rgba(4, 10, 20, 0.66); }
 .ro-mate b { font-size: 18px; letter-spacing: 0.06em; line-height: 1; }
 .ro-mate small { font-size: 13px; color: var(--soft); }
 .ro-mate span { font-size: 14px; }
