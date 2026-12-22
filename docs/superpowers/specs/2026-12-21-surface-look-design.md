@@ -236,3 +236,30 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
   round the tornado's foot, not its column; Low lit the oval as if it were round. Added tests for the sway, Low's fog
   colour and what a sector's end frees. Not changed: `stormGap`'s distance off a lobe's steep side (above), which only
   makes the fog close over a shorter way there.
+
+## Built: ground targets lit (build 1, branch `lit-targets`)
+
+What was built: a floor of light on every painted part of a ground target (`render/ships.js` `lightGround`, chosen by
+`buildShipMesh`'s `ground`, which the view sets from `ship.grounded`), painted not metal; muted convoy paints by ground
+and a brood's own (`gen/palettes.js`); trims, windows and lamps on trucks and rail cars; a smaller, higher beacon; the
+fill shader shared with the capital's hull (`render/fill.js`); the measuring tool `tests/tools/groundlit.mjs` and its
+`ground-lit` shot scenario. No balance change: sizes, hit areas and decks are pinned by a test.
+
+Rulings:
+
+- **Floors** are body 0.095, trim 0.14, dark parts 0.05 (§2 said 0.075, 0.12, 0.035): the muted paints are darker than
+  the trial's, and on rock they came out at L\* 21.
+- **Paints** (saturation 0.26–0.38): slate blue `#476190`, brick `#994850`, clay `#8d5e3f`, olive `#677740`, dull teal
+  `#407277`, dusty mauve `#874f73`; trims worn off-white or sand. The brick leans to crimson and a little lighter: a
+  truer brick fell to ΔE 7 against rock. Clay stands for §2's rust and is not picked on rock or sand.
+- **A brood**: each sac wears one of three palettes of its own (violet, green, wine), pale legs, a pale rim; its riding
+  spitter keeps its creature palette. A flesh skin keeps its wet finish; its own glow counts toward the floor.
+- **Rim**: vehicles and the brood carry a thin one (the palette's existing `rim`); fixed targets a black one, so every
+  ground part is one patched program, held by the view's swatches.
+- **Lamps** burn at half (the palette's `lamps`). **Trims** size nothing: the vehicle's `reach` is its bare parts'.
+- The hangar's and the Encounters tab's previews are unchanged.
+
+Measured (`node tests/tools/groundlit.mjs`, seed 7, sector 9, 250 off the shaded side, lamps and beacon hidden): every
+convoy paint on rock, snow, sand, lava and city and each brood palette meets the three targets of §2 (near black 2% at
+most, median L\* 25 or more, ΔE 16 or more). The fixed target and guard measured on each ground (from 105 off) are
+12% near black at most.
