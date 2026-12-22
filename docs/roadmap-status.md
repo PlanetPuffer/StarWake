@@ -249,7 +249,7 @@ focus (the owner may reorder them):
   desert) and muted paints (see the spec's end). A light floor, mid-tone paints,
   trims and a beacon clear of the body for the convoys, the fixed targets and guards; the
   storm a low, wide wall of dust that stands on the plain and the cliff at once. Two small builds, side by side: the lit
-  targets, and the storms. **The storms built in PR #NNN** (two walls of dust, two tornadoes sharing the waterspout's
+  targets, and the storms. **The storms built in PR #262** (two walls of dust, two tornadoes sharing the waterspout's
   code, each drawn in one draw by the shape the sim rules by; see the spec's Built section).
 - **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,

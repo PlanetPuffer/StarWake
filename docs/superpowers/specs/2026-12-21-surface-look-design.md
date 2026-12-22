@@ -182,7 +182,7 @@ Each adds a changelog fragment, checklist lines and a Built section here. Each i
 The hard edges in the trial's outline (`storm-entering.jpg`, `storm-mesa.jpg`) are a flaw to fix in the build: the shell is
 never seen as polygons against the sky. §7's builds stay two; the tornado belongs to the second.
 
-## Built: the wall of dust and the tornado (PR #NNN, branch `dust-storms`)
+## Built: the wall of dust and the tornado (PR #262, branch `dust-storms`)
 
 Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the new `render/storm.js`.
 
@@ -229,7 +229,7 @@ Two walls and two tornadoes a desert. Rules in `sim/hazards.js`, drawing in the 
   `npm run bench`, which flies no surface, was not run.
 - **No HUD text.** The waterspout has none (nothing in `ui/` reads its event), so the tornado is named in
   `docs/how-to-play.md` only.
-- **Shots.** `npm run shot -- storms --gpu`: twelve views, on High and then Low.
+- **Shots.** `npm run shot -- storms --gpu`: fourteen views, on High and then Low.
 - **Review** (a fresh Opus reviewer on the whole diff). Fixed, each with a test that failed first where there was
   something to test: the tornado hit ships near its top, where its dust had all but gone; deep in one wall the other
   storms were still marched and thrown away; the wall's hull could cut the dust spilling at its foot; a touch spun you
