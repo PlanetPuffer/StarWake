@@ -315,7 +315,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] The capital raid (Tab+Z): turrets firing, ring emitters shielding their section, fighters launching in view
       and returning to repair, the fighter count on the HUD, the crippled look; frame rate with everything out.
 - [ ] A fleet battle (Tab+X, flying for a side; again for a plain sector): your capital jumping in beside you and
-      the rival's far off, the battle-open message, both hull bars at the top (yours azure on the left, theirs red on
+      the rival's far off, the THE FLEETS CLOSE card, both hull bars at the top (yours azure on the left, theirs red on
       the right) through the battle, broadsides, both fleets launching and docking, the BOMBER marks (azure yours,
       red theirs) on their runs at the parts, your fleet's ships never bracketed as targets, the exposed core's glow,
       finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
@@ -335,7 +335,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] The sector after a fleet battle (fly one from the route, then warp on): it should feel one sector harder than
       the one before the battle, not two; its SECTOR number on the HUD still counts the battle.
 - [ ] Losing (Tab+J in a battle drops your capital's bar): BATTLE LOST · YOUR CAPITAL IS DOWN · NO CLEAR BONUS, then
-      WARP HOLE OPEN · FLY THROUGH TO LEAVE · OR STAY AND FIGHT; the warp hole (violet, no struts, its disc throbbing)
+      the news WARP HOLE OPEN · OR STAY AND FIGHT; the warp hole (violet, no struts, its disc throbbing)
       and its WARP HOLE marker or edge arrow; the phase line BATTLE LOST · LEAVE BY THE WARP HOLE · OR CRIPPLE THEIR
       CAPITAL; the fight going on round you (your fleet's ships fighting on, none docking, the rival's still
       launching); your capital breaking up about 20 s later. Fly through the hole:
@@ -374,6 +374,13 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       off a planet ahead and slides past it; crippled (J in a raid) beside a planet, its drift stops short of it. Does a
       capital turned well off your heading still read as arriving ahead of you?
 
+- [ ] Read the fight (Tab+X flying for a side, then again from the other side for the other design): does a first look say
+      what to shoot and why? The one amber `NEXT` mark (with what breaking it gives) holding still as you circle the
+      capital; the goal line and steps matching it; pointing at a gun behind a shield or a bay's shut door, the dashed
+      bracket with what to break, and the spark on hitting it; `BROADSIDE ×n` under each hull bar, counting and flashing
+      when a part falls, and the loser's bar blinking; the news at the bottom left (`FORE SECTION OPEN`, `THEIR BAY IS
+      GONE`, `WE LOST AN ENGINE`); the centre saying only `THE FLEETS CLOSE`, `THEIR` / `OUR HULL AT HALF`, `CORE EXPOSED` and how it
+      ended. Is `NEXT` easy to find against the hull, and the mark's two lines too much on a small window? Frame rate.
 - [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the
       Hegemony's shape clear on its shaded side; at battle stations, is the dim red at the bays and bridge enough warning; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
@@ -919,6 +926,14 @@ Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns 
 - **Street lamps** by night and at dusk: the posts, and the pools on the road, from street level and from high up.
 - **Searchlights** (Neon noir, Sandstone): quiet enough? **Steam** over the works: smoke, not beads or blobs?
 - **Heat and frame rate** on the MacBook: ten minutes in a Neon noir city, on High.
+
+## The dreadnought's course (dreadnought-course)
+
+- [ ] Tab+0 brings a dreadnought. Fly beside it: does it move like a heavy warship, and unlike the carrier?
+- [ ] The steadying: its plume shortens and it holds its line before the lance. Is that a tell you can read in time?
+- [ ] Stay on its flank without dodging: the batteries now speak nearly all the fight. Deadly, or too much?
+- [ ] In its last phase it turns bow-on and bears in while it lances: fair, and can you get out of its way?
+- [ ] As its hull seals it swings its broadside to you.
 
 ## The capital raid's finishers (raid-finishers)
 

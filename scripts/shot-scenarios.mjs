@@ -1105,7 +1105,90 @@ const STRIP = (...roles) => ({ call: `(async () => {
   return 'stripped';
 })()` });
 
+/**
+ * Page code: your ship held `off` out from the part of the rival's capital that `pick` (an expression over its `parts`)
+ * finds, `tilt` aside, looking at it (or `away` from it), the field's fighters left flying.
+ */
+const BEFORE_PART = (pick, off, { tilt = '0, 0, 0', away = false, until = null } = {}) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals.find((c) => c.side !== sim.ship.side), parts = cap.parts.filter((p) => p.alive);
+  // Of the parts named, the first seen as wanted (see until), else the first.
+  const all = [${pick}].flat().filter(Boolean);
+  if (!all.length) return 'FAIL: no such part';
+  let part = all[0];
+  for (const candidate of ${until ? 'all' : '[part]'}) {
+    part = candidate;
+    for (let k = 0; k < 40; k++) {
+      // Out the way it faces; a bay, out of its mouth, where its shut door is seen.
+      const way = part.role === 'bay' ? new V(...cap.plan.bays[part.mount.bay].open) : part.mount.up.clone();
+      const eye = way.applyQuaternion(cap.flight.quaternion).multiplyScalar(${off}).add(part.flight.position).add(new V(${tilt}));
+      f.position.copy(eye);
+      f.velocity.set(0, 0, 0);
+      f.quaternion.setFromRotationMatrix(new M().lookAt(eye, part.flight.position, new V(0, 1, 0.001).normalize()));
+      if (${away}) f.quaternion.multiply(new f.quaternion.constructor().setFromAxisAngle(new V(0, 1, 0), 2.4));
+      sw.aim.reset(f.quaternion);
+      sw.advance(1 / 30);
+    }
+    if (${until ?? 'true'}) break;
+  }
+  document.getElementById('screen')?.style.setProperty('display', 'none');
+  return part.role + ', target ' + sim.player.target?.role + ', closed ' + sim.player.closed?.role + ', ' + document.querySelector('.status-phase').textContent
+    + ' | ' + [...document.querySelectorAll('.battle-broadside')].map((e) => e.textContent).join(' / ') + ' | ' + document.querySelector('.target-line').textContent;
+})()`;
+/** Your bolts overwhelming every rival part of `role` in the section at its bow (or stern) end. */
+const BREAK_IN = (role, section) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, cap = sim.capitals.find((c) => c.side !== sim.ship.side);
+  const at = () => cap.parts.filter((p) => p.alive && p.role === '${role}' && p.mount.${role === 'emitter' ? 'shields' : 'section'} === ${section});
+  for (let k = 0; k < 40 && at().length; k++) {
+    for (const p of at()) {
+      const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, 0.5), vel: up.clone().multiplyScalar(-10), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    }
+    sw.advance(1 / 30);
+  }
+  return at().length + ' ${role} left';
+})()` });
+/** The rival's (or your) bar set to `share` of full, and the fight a moment on. */
+const BAR_AT = (who, share, seconds = 0.8) => ({ call: `(() => {
+  const sim = starwake.sim, cap = sim.capitals.find((c) => (c.side === sim.ship.side) === ${who === 'ours'});
+  cap.hullBar.hp = Math.max(1e-6, cap.hullBar.max * ${share});
+  for (let i = 0; i < ${seconds} * 30; i++) starwake.advance(1 / 30);
+  return 'ok';
+})()` });
+
+/** Reading a fleet battle, stage by stage: the opening, NEXT from far and near, a shut part, parts falling, the calls. */
+const READ_FIGHT = ({ side, sector }) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+  const open = `['emitter', 'terracegun']`;
+  const shut = `parts.filter((p) => p.role === '${rival === 'compact' ? 'pdturret' : 'bay'}')`;
+  const next = `parts.find((p) => ${open}.includes(p.role) && (p.mount.shields ?? p.mount.section) === 0)`;
+  return [
+    ...launchRun(side, sector), ...invincible,
+    { call: JUMP(sector, changes, `true`) },
+    { call: FLY_UNTIL('sim.time > 0.4') }, { wait: 500 }, { shot: '1-open' },
+    { call: FLY_UNTIL('!sim.opening') }, QUIET(4),
+    { wait: 300 }, { shot: '2-launched' },
+    { call: BEFORE_PART(next, 450) }, { shot: '3-far' },
+    { call: BEFORE_PART(next, 200) }, { shot: '4-near' },
+    { call: BEFORE_PART(shut, 90, { until: `sim.player.closed === part && ['shield', 'door'].includes(sim.player.why)` }) }, { shot: '5-shut' },
+    BREAK_IN(rival === 'compact' ? 'emitter' : 'terracegun', 0),
+    { call: BEFORE_PART(`parts.find((p) => p.role === 'firenode' && p.mount.section === 0)`, 220) }, { shot: '6-opened' },
+    BREAK_IN('firenode', 0),
+    { call: BEFORE_PART(`parts.find((p) => p.role === 'bay' && p.mount.section === 0)`, 200, { away: true }) }, { shot: '7-away' },
+    BREAK_IN('bay', 0),
+    { call: BEFORE_PART(`parts.find((p) => p.role === 'engine')`, 260) }, { shot: '8-engine' },
+    { call: BEFORE_PART(`parts.find((p) => p.role === 'bay' || p.role === 'firenode')`, 200) },
+    QUIET(3), BAR_AT('theirs', 0.49), { wait: 300 }, { shot: '9-half' },
+    QUIET(6), BAR_AT('theirs', 0, 0.5), { wait: 300 }, { shot: '10-core' },
+  ];
+};
+
 export const SCENARIOS = {
+  readfight: {
+    describe: "a fleet battle read stage by stage: the opening, NEXT from far and near, a shut part, a section opened and silenced, a bay, an engine, the turning point and the core (--side compact: against the Bastion, hegemony: the Meridian; --sector 8)",
+    steps: READ_FIGHT,
+  },
   flames: {
     describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
@@ -1334,6 +1417,19 @@ export const SCENARIOS = {
       { call: PARADE({ more: 0.55, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-burst' },
       { call: PARADE({ until: `(() => { let n = 0; sim.flares.forEachAlive((x) => { if (x.from === boss) n++; }); return n > 0; })()`, more: 0.6, off: 200 }) }, { shot: 'side-flares' },
       { call: PARADE({ first: `for (const p of boss.parts) if (p.role === 'hangar') p.alive = false`, until: 'ai.stood', more: 1.3, off: 300, fighters: true }) }, { shot: 'last-stand' },
+    ],
+  },
+  dreadnought: {
+    describe: 'the dreadnought on its course: on a leg, the same leg 4 s on from where you were looking, steadying as its lance charges, sweeping, and in its last phase bearing in on you',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector),
+      { call: JUMP(sector, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
+      { call: BOSS_IN }, ...invincible, { settle: 3 }, // after the jump: its sector's sim starts you mortal
+      { call: PARADE({ until: `ai.course.run && boss.flight.velocity.length() > 36 && ${SIDE_ON}` }) }, { shot: 'leg' },
+      { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
+      { call: PARADE({ until: `ai.beam.mode === 'charge'`, more: 1.4 }) }, { shot: 'steadied' },
+      { call: PARADE({ until: `ai.beam.mode === 'sweep'`, more: 1.2 }) }, { shot: 'sweep' },
+      { call: PARADE({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3', until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
     ],
   },
   braced: {

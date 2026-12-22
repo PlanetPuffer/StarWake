@@ -5969,7 +5969,7 @@ export function createSim({
       }
       return {
         design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? c.core.left : null,
-        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers,
+        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
         aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + fleet.stowed.length + launching(fleet),
       };
     };
@@ -7443,7 +7443,7 @@ export function createSim({
    */
   function pull(ship, dt) {
     const f = ship.flight;
-    f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
+    if (!ROLE_STATS[ship.role]?.holds) f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
     if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, false, sim.wellOf.get(ship.id) ?? ship), dt);
   }
 

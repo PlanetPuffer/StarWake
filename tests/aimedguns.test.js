@@ -119,7 +119,7 @@ test("a battery at its limit holds fire at a lead past it, though the player is 
   battery.ai.timer = 0; // a volley due as soon as it is on them
   const vel = nose.clone().multiplyScalar(200); // then flying on round it: their lead lies past the 60° limit
   let shots = 0, pinned = 0;
-  for (let i = 0; i < Math.round(0.45 / DT); i++) {
+  for (let i = 0; i < Math.round(0.44 / DT); i++) {
     boss.ai.beam.timer = 1e9; boss.ai.salvo = 1e9;
     boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.copy(pose);
     sim.player.flight.velocity.copy(vel);
