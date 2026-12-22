@@ -221,6 +221,38 @@ PR 1 needs only #258 (merged), PR 2 the messages build. PRs 1 to 4 are in `world
   **The fleet war's build should start after PR 1**, which gives it the parts and `open`; honest targeting too. Living
   capitals PRs 1 to 3 can go beside PRs 2 to 4 (not 1 or 5, in the same drawing files), its PR 4 after PR 4.
 
+## Built
+
+### PR 1: parts, sections, steps
+
+The rules are pure, in `src/sim/capitalraid.js`: `stepsOf`, `jobOf`, `crippled`, `settle`, `shielded`, `silenced`,
+`dark`, `open`, `raidJob` and `paidParts`. `open(part)` is what `ai.js targetable` asks, so aim assist, locks, the wing
+and bombers follow it. Seconds to cripple and the bands are in the PR. `tests/tools/raid.mjs`, `raidband.mjs` and
+`coverlanded.mjs` measure them again.
+
+Numbers: small guns fire every 1.4 s on the Meridian and 1.1 s on the Bastion (the model: at 1.5 the unaligned gunned
+floor broke, and under 1.05 the Bastion's step into a raid did), batteries every 0.55 s. `COVER_EVERY` went from 1.5 to
+0.9 s, which holds `COVER_LANDED` on its own measurement (1.27 and 0.77 bolts a second against 1.26 and 0.78); on ten
+seeds the Meridian reads 1.50 against 1.35 before and the Bastion 0.78 against 0.87.
+
+Two numbers and one saving the plan did not foresee:
+
+- `DEFENCE_GAIN` went from 1.2 to 0.9 (the fleet war design weighs 0.8). With thirteen targets a battle's defences go
+  down in bigger lumps (a node silences six guns), and one unaided battle ended with the winner's bar at 17% against
+  the battle model's limit of 15%. At 0.9 the worst is 14%.
+- A capital gun's shell whose whole flight misses its own hull is no longer tested against it (`projectiles.js`
+  `clearOf`): the faster guns had taken a fleet battle's hull tests from 312 spheres a step to 460 against a limit of
+  400; it is 391.
+- The sections, `open` and the steps reach the fleet battle as §6 says.
+
+Rulings made while building:
+
+- The line reads `SECTION · WHAT TO DO · n OF m · WHERE`, the where standing in for the marks of PR 2.
+- A silenced gun only stops firing and stops being a target; its drooped, dark look is PR 5's.
+- Each section fallen takes a third of the ship's full speed, so the last would stop it (it is crippled by then anyway).
+- A shot-up small gun pays its flat points, no share of the capital's pay.
+- A burst shell is a bolt that strikes a ship within the burst's reach; rocks and hulls still stop it at its own size.
+
 ## For the owner *(answered 2026-12-21: the recommendation in each)*
 
 1. **Half as many small guns, each half again as big and firing faster?** Recommended: yes. It is what you asked of "so

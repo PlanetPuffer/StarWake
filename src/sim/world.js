@@ -85,7 +85,8 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
-  APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, BAYS, TURRETS, behindDoor, crippled, driveOf, escortOf, shielded,
+  APPROACH, BAY, ESCORT_OUT, ESCORT_SPREAD, LAUNCH_EVERY, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, escortOf, open as openPart, paidParts, raidJob, sectionOf, settle,
+  shielded,
 } from './capitalraid.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
@@ -185,7 +186,7 @@ export const POINTS = Object.freeze({
   maelstrom: 3200, clamp: 250,
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
-  pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, // a capital ship's parts, paid as a boss's are (see capitalPay)
+  pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
   rival: 165, // a named rival (see addRival), kitted, so at ELITE_POINTS: what a named pilot paid as a lone elite, on average over the roles they flew
 });
@@ -583,6 +584,7 @@ const _flingAim = new Vector3();
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const _slotAt = new Vector3();
 const _slotOpen = new Vector3();
+const _clearEnd = new Vector3();
 const _bayAt = new Vector3(), _coverAt = new Vector3(), _coverUp = new Vector3(), _coverRel = new Vector3(), _coverAim = new Vector3(); // your capital's (see stepCover)
 const HOME_GUNS = Object.freeze({ reach: COVER_REACH, every: COVER_EVERY, damage: COVER_DAMAGE }); // your capital's turrets (see stepCover)
 const STATION_GUNS = Object.freeze({ reach: TURRET_REACH, every: TURRET_EVERY, damage: TURRET_DAMAGE }); // a defend's station's
@@ -1152,8 +1154,8 @@ export function createSim({
     },
     /**
      * The raid's capital for the HUD: its `design`, `side` and whether it is `crippled`; its fighters `aboard` (ready to
-     * launch), in `repair`, `out` (flying) and `lost` (with a bay that went down); its `bays` and `guns` standing of how
-     * many (`[up, of]`). Null with no raid open.
+     * launch), in `repair`, `out` (flying) and `lost` (with a bay that went down); and the `job` it asks now (see
+     * capitalraid.js raidJob), null once crippled. Null with no raid open.
      */
     raidStatus() {
       return raid ? fleetStatus(raid) : null;
@@ -3371,9 +3373,10 @@ export function createSim({
    * section of one broken up, or null: `t` (0–1) along it and the capital or section, `cap`, in a holder reused by
    * every call (read it before the next).
    */
-  function capitalEntry(p0, p1, pad) {
+  function capitalEntry(p0, p1, pad, clearOf = null) {
     let first = null;
     for (const cap of sim.solidHulls) {
+      if (cap === clearOf) continue;
       const t = shipHit(cap, p0, p1, pad, 1);
       if (t === null || (first !== null && t >= first.t)) continue;
       _entry.t = t;
@@ -3662,8 +3665,9 @@ export function createSim({
 
   /**
    * Capital ship `cap`'s parts (its plan's partMounts: turrets, bays, engines and its rings' emitters) pinned on as it
-   * jumps in, on its clock, in their own paint (its plan's partColors), of its side, and sharing by their POINTS its pay less the clear's (see
-   * bosspay.js capitalPay). Its hull keeps no health: only its parts break (see capitalraid.js). A raid's are fenced
+   * jumps in, on its clock, in their own paint (its plan's partColors), of its side; all but its small guns, which pay
+   * their points alone, sharing by their POINTS its pay less the clear's (see capitalraid.js paidParts and bosspay.js
+   * capitalPay). Its hull keeps no health: only its parts break (see capitalraid.js). A raid's are fenced
    * as a boss's are (they fight only you). A fleet battle's (`battle`) are not: its turrets fire on the other side's
    * ships, and the other side's bombers can break them (see hurt); no ship takes one as its quarry but a bomber.
    */
@@ -3679,8 +3683,9 @@ export function createSim({
       if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
     }
     const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1); // a battle's capital its share of the battle's pay
-    cap.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / cap.parts.reduce((n, p) => n + POINTS[p.role], 0);
+    cap.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / paidParts(cap).reduce((n, p) => n + POINTS[p.role], 0);
     cap.partsPaid = 0; // what its parts have paid, to you or your side's fleet (see payPlace)
+    settle(cap);
   }
 
   /** `e` with its hoard (see stepIntakes) forgotten, as it is despawned rather than killed: none of it comes back. */
@@ -4160,15 +4165,26 @@ export function createSim({
 
   /**
    * Part `part` of capital ship `cap`'s is down, by `by`: its engines' share drives it, a bay takes the fighters aboard
-   * it down with it (see bayLost), a terrace battery jams the door it guards open (see capitaldoors.js), and the part
-   * that cripples it (see capitalraid.js crippled) says so, and counts it defeated if it was yours (as a boss's kill does).
+   * it down with it (see bayLost) and its twin burns with it, unscored, a terrace battery jams the doors it guards open
+   * (see capitaldoors.js), a section whose steps are all done falls (in a raid it rolls the ship), and the part that
+   * cripples it (see capitalraid.js crippled) says so, and counts it defeated if it was yours (as a boss's kill does).
    */
   function capitalPartDown(cap, part, by) {
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
-    if (part.mount.door !== null) jamDoor(cap, part.mount.door);
+    for (const door of part.mount.doors ?? []) jamDoor(cap, door);
     const fleet = fleetOf(cap);
     if (part.role === BAY && fleet) bayLost(fleet, part);
+    if (part.burnt) return; // a twin's: the part it burnt with does the rest
+    if (part.mount.twin !== null) {
+      for (const p of cap.parts) {
+        if (!p.alive || p.mount.twin !== part.mount.twin) continue;
+        p.burnt = true;
+        destroy(p, null);
+      }
+    }
+    const fell = settle(cap);
+    if (!cap.battle) cap.roll += fell * SECTION_ROLL;
     if (cap.crippled || !crippled(cap)) return;
     cap.crippled = true;
     if (by === 'player' && !cap.battle) defeat(cap.design); // a battle's capital counts once destroyed (fleet battles PR 4), never crippled
@@ -4519,6 +4535,7 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
+    if (by === 'player' && ship.mount?.host.capital && ship.role !== ENGINE) ship.mount.host.engaged = sectionOf(ship); // the section you are at
     const typed = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), flesh: multiplier(kind, 'creature'), hull: multiplier(kind, ship.class) };
     const edge = by === 'player' ? sim.ship.shieldEdge : 1; // the Bloom's acid edge on a shield (see sides.js BLOOM_EDGE)
     const mult = edge === 1 ? typed : { ...typed, shield: typed.shield * edge };
@@ -4710,11 +4727,11 @@ export function createSim({
   const payPlace = (ship, points) => {
     if (ship.place) ship.place.paid = true;
     const host = ship.mount?.host;
-    if (host?.partsPaid !== undefined) host.partsPaid += points;
+    if (host?.partsPaid !== undefined && ship.role !== TURRET) host.partsPaid += points; // a small gun's are no share of its pay
   };
 
   /** The pay scale of the boss `ship` is or rides (see spawnBoss), or undefined for any other ship. */
-  const payScaleOf = (ship) => (ship.mount?.host ?? ship).payScale;
+  const payScaleOf = (ship) => (ship.role === TURRET && ship.mount?.host.capital ? 1 : (ship.mount?.host ?? ship).payScale);
 
   /**
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
@@ -4934,7 +4951,7 @@ export function createSim({
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
   /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
-  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1);
+  const fireInterval = (e) => (e.mount?.host.capital ? e.mount.host.plan.fireEvery[e.role] : ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));
 
   /**
    * How hard kitted `e`'s kit hits, over its items' own: the enemies' difficulty, or for a wingman the wing's growth.
@@ -5660,21 +5677,20 @@ export function createSim({
     }
   }
 
-  /** Debug: capital `cap` crippled, unscored: its turrets and bays down. */
+  /** Debug: capital `cap` crippled, unscored: every part but its engines down. */
   function crippleNow(cap) {
-    for (const p of cap.parts) if (p.alive && (TURRETS.has(p.role) || p.role === BAY)) destroy(p, null);
+    for (const p of cap.parts) if (p.alive && p.role !== ENGINE) destroy(p, null);
     compactEnemies();
   }
 
   /**
    * Bomber `e`'s run: its quarry held on a part of its foe's it can hurt while one stands (see battle.js bombTarget):
-   * not one its ring's emitters shield, nor a bay behind its shut door (a Bastion's, see capitalraid.js behindDoor).
+   * an open one (see capitalraid.js open).
    */
   function bomb(e) {
     const foe = e.bomber, ai = e.ai, q = ai.quarry;
-    const open = (p) => !shielded(p) && !behindDoor(p);
-    if (q?.alive && q.mount?.host === foe && open(q)) return; // on its run
-    const mark = foe.alive && foe.hullBar.hp > 0 ? bombTarget(foe, e.flight.position, open) : null;
+    if (q?.alive && q.mount?.host === foe && openPart(q)) return; // on its run
+    const mark = foe.alive && foe.hullBar.hp > 0 ? bombTarget(foe, e.flight.position, openPart) : null;
     if (mark) {
       ai.quarry = mark;
       ai.quarryT = Infinity; // held, as a distress call's raid on its freighter (see ai.js stepQuarry)
@@ -5876,14 +5892,13 @@ export function createSim({
   /** `fleet`'s state for the HUD (see the sim's raidStatus). */
   function fleetStatus(fleet) {
     const { cap } = fleet;
-    const count = (roles) => [cap.parts.filter((p) => roles.has(p.role) && p.alive).length, cap.parts.filter((p) => roles.has(p.role)).length];
     let out = 0;
     for (const e of sim.enemies) if (e.alive && e.carrier === cap.id) out++;
     const ready = fleet.stowed.filter((s) => s.repair === 0).length;
     return {
       design: cap.design, side: cap.side, crippled: cap.crippled, out, lost: fleet.lost,
       aboard: fleet.hangar.reduce((n, g) => n + g.count, 0) + ready + launching(fleet), repair: fleet.stowed.length - ready,
-      bays: count(BAYS), guns: count(TURRETS),
+      job: raidJob(cap, player.flight.position),
     };
   }
 
@@ -6076,6 +6091,17 @@ export function createSim({
    * gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
    * (unspread, it never missed); its glint is the warning. A mount that fires is stamped with the time (its kick).
    */
+  /**
+   * A capital's gun's own hull, if a bolt fired from `from` at `vel` never meets it in its `life` (so it need not be
+   * tested against it every step: a capital's guns throw many shots through the space close round it), or null.
+   */
+  function flownClear(ship, from, vel, life) {
+    const cap = ship.mount?.host;
+    if (!cap?.capital) return null;
+    _clearEnd.copy(vel).sub(cap.flight.velocity).multiplyScalar(life).add(from); // as the hull sees it fly
+    return shipHit(cap, from, _clearEnd, BOLT_RADIUS, 1) === null ? cap : null;
+  }
+
   function fireEnemy(ship, shot = null) {
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
     muzzle(ship, g, _v);
@@ -6088,7 +6114,7 @@ export function createSim({
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       fired = sim.projectiles.spawn({
         pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
-        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
+        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, ENEMY_BOLT_LIFE),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
@@ -8018,7 +8044,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hull = capitalEntry(b.prev, b.pos, b.radius), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
+      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -8040,7 +8066,7 @@ export function createSim({
       _bolt = b;
       _boltStop = stopT;
       _hitN = 0;
-      eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.radius, HIT_SCALE, metBolt);
+      eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.burst || b.radius, HIT_SCALE, metBolt); // a shell bursts short of a ship
       const n = _hitN;
       for (let i = 0; i < n; i++) {
         const ship = _hitShips[i];
@@ -8068,6 +8094,7 @@ export function createSim({
           return;
         }
         b.hits.push(oneBody(ship).id);
+        if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
         const was = yours ? layersOf(ship) : 0;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);

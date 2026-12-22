@@ -23,6 +23,7 @@ import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, j
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
+import { open, silenced } from './capitalraid.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
@@ -224,14 +225,17 @@ export const ROLE_STATS = {
   gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   // A capital ship's parts (see capitalraid.js): a point-defence turret, the aimed gun on each of its small mounts; a
-  // hangar bay, which launches and takes back its fighters; an engine, its drive; and a shield emitter on a ring, which
-  // keeps the turrets and bays of its ring's section from harm while it stands. None is a guard: its host has no hull to
-  // armour outside a fleet battle. A turret picks its shots, one every 4.7 s: there are 36 (the bands put the interval
-  // there, with the complement, see tests/curve.test.js).
-  pdturret: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: 4.7, flight: FLIGHT_DEFAULTS },
-  // The Bastion's terrace battery, over each of its bays (see gen/capitalplan.js): a heavy turret, firing the
-  // Hegemony's explosive shells (see sides.js fireKind); destroyed, it jams its bay's door open (see capitaldoors.js).
-  terracegun: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: 1, flight: FLIGHT_DEFAULTS },
+  // hangar bay, which launches and takes back its fighters; an engine, its drive; a shield emitter on a ring, which
+  // keeps the turrets, bays and node of its ring's section from harm while it stands; a section's fire-control node,
+  // whose loss silences its turrets; and a Bastion's coolant line. None is a guard: its host has no hull to armour
+  // outside a fleet battle. How often a capital's guns fire is its plan's `fireEvery`, not set here. A turret's shell
+  // bursts within `burst` of you (see the world's collideBolts).
+  pdturret: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: Infinity, burst: 10, flight: FLIGHT_DEFAULTS },
+  // The Bastion's terrace battery, over each pair of its bays (see gen/capitalplan.js): a heavy turret, firing the
+  // Hegemony's explosive shells (see sides.js fireKind); destroyed, it jams their doors open (see capitaldoors.js).
+  terracegun: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  firenode: { class: 'structure', big: true, hull: 300, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   emitter: { class: 'structure', big: true, hull: 100, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -1723,6 +1727,12 @@ function lance(ship, sim, dt, pattern) {
   return false;
 }
 
+/** A capital's gun: silent once it is crippled, its core lies exposed, or its section's node or its section is down. */
+function capitalGun(ship, sim, dt) {
+  const cap = ship.mount.host;
+  return cap.crippled || cap.core || silenced(ship) ? HOLD : turret(ship, sim, dt);
+}
+
 /**
  * A turret turns its mount after the player while they are on its side of the hull (above its mount), or on a
  * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track). A fleet battle's
@@ -2663,7 +2673,8 @@ function endRake(ai) {
 }
 
 /** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss split into shards (its shards are its bodies). */
-export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted;
+export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted
+  && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -2846,7 +2857,7 @@ function roleState(role, rng) {
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside,
-  pdturret: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent, as are a battle capital's once its core lies exposed
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

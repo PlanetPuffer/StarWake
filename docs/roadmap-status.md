@@ -228,7 +228,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    PR 1 and 2 replace it, so skip it if they come first).
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
-4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
+4. Capital raid PR 1 (the parts and sections) is built, in review (#290); then its PRs 2 and 3.
 5. Rival flights PR 2 as amended (the wing, #279, is in), then the duel.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
@@ -391,7 +391,8 @@ focus (the owner may reorder them):
   2026-12-21: the raid is tedious, too many small objectives and guns, no ships fly out to defend, and the Compact's
   ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and
   a finisher for each ship: the ring run (**the owner approved the idea**) and the Bastion's forge. **Approved by the
-  owner on 2026-12-21** with its recommendations. Five PRs; the first should come before the fleet war's build.
+  owner on 2026-12-21** with its recommendations. Five PRs; the first should come before the fleet war's build. PR 1
+  (parts, sections, steps) is built and in review (see the spec, "Built: PR 1").
 - **Fleet battles that feel like war** (`2026-12-21-fleet-war-design.md`; the owner, 2026-12-21: how do I help beat the
   enemy fleet, the battle does not feel epic, we almost always win, spend credits on repairs). Decided by the owner: a
   reserve of 60 a side, ships with goals sent in groups by a capital that decides well, no show dogfights, and win rates of

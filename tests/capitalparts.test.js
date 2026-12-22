@@ -13,7 +13,7 @@ const of = (kind) => MERIDIAN.partMounts.filter((p) => p.kind === kind);
 test('every point-defence mount carries a turret, at its spot and facing out of the hull, each in a ring section', () => {
   const pds = MERIDIAN.mounts.filter((m) => m.kind === 'pd'), turrets = of('pdturret');
   assert.equal(turrets.length, pds.length);
-  assert.equal(turrets.length, 36);
+  assert.equal(turrets.length, 18);
   for (const m of pds) {
     const t = turrets.find((p) => p.mount === m.name);
     assert.ok(t, m.name);
@@ -21,7 +21,7 @@ test('every point-defence mount carries a turret, at its spot and facing out of 
     assert.deepEqual(t.normal, m.up);
     assert.ok([0, 1, 2].includes(t.section), `${m.name}: section ${t.section}`);
   }
-  for (const section of [0, 1, 2]) assert.equal(turrets.filter((t) => t.section === section).length, 12, `section ${section}`);
+  for (const section of [0, 1, 2]) assert.equal(turrets.filter((t) => t.section === section).length, 6, `section ${section}`);
   assert.equal(MERIDIAN.mounts.filter((m) => m.kind === 'main').every((m) => !MERIDIAN.partMounts.some((p) => p.mount === m.name)), true, 'the main batteries stay the fleet battle\'s');
 });
 
@@ -65,13 +65,13 @@ test('its parts are planned as a boss\'s are, from its part mounts (its gun moun
   assert.equal(hostsParts(MERIDIAN), true);
   const parts = bossParts(MERIDIAN, 7);
   assert.deepEqual(parts.map((p) => p.role), MERIDIAN.partMounts.map((m) => m.kind));
-  for (const role of ['pdturret', 'bay', 'engine', 'emitter']) {
+  for (const role of ['pdturret', 'bay', 'engine', 'emitter', 'firenode']) {
     assert.ok(ROLE_STATS[role], role);
     assert.ok(POINTS[role] > 0, role);
   }
   const turrets = parts.filter((p) => p.role === 'pdturret');
   assert.ok(turrets.every((p) => p.plan === turrets[0].plan || p.plan.design === turrets[0].plan.design), 'its turrets share one design');
-  assert.ok(turrets[0].plan.radius <= 5, `a turret ${turrets[0].plan.radius} round: point defence, under 10 across`);
+  assert.ok(turrets[0].plan.radius >= 6.4 && turrets[0].plan.radius <= 7.2, `a turret ${turrets[0].plan.radius} round: half again as big as it was`);
   assert.ok(turrets[0].plan.pivots?.length > 0, 'an aimed gun');
   assert.deepEqual(bossParts(MERIDIAN, 7).map((p) => p.plan.radius), parts.map((p) => p.plan.radius), 'from its look alone');
 });
