@@ -13,7 +13,7 @@ let chrome = null;
 try { chrome = findChrome(); } catch { /* none here: the test says so */ }
 
 /** The longest the raid says: its goal line and steps, over each card. */
-const GOAL = 'MIDSHIP · KNOCK OUT ITS FIRE CONTROL';
+const GOAL = 'FORE WORKS · SILENCE THE BATTERIES · 0 OF 2';
 const STEPS = ['✓ BATTERIES', '✓ FIRE CONTROL', 'HANGARS'];
 const CARDS = [
   { over: 'SECTOR 12 · ASTEROID BELT', head: 'CAPITAL RAID', under: 'MERIDIAN CARRIER', style: 'chapter' },
@@ -53,7 +53,7 @@ test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 
           assert.ok(!meets(boxes.card, boxes[line]), `the card is clear of the ${line}: ${at} ${JSON.stringify(boxes)}`);
           assert.ok(within(boxes[line], keep[0]), `the marks keep clear of the ${line}: ${at} ${JSON.stringify(boxes[line])}`);
         }
-        assert.ok(within(boxes.card, keep.at(-1)), `the marks keep clear of the card: ${at} ${JSON.stringify(boxes.card)} in ${JSON.stringify(keep.at(-1))}`);
+        assert.ok(within(boxes.card, keep.find((r) => r.card)), `the marks keep clear of the card: ${at} ${JSON.stringify(boxes.card)}`);
       }
     }
   } finally {

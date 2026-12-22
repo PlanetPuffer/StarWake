@@ -208,9 +208,7 @@ to #254, #256, #259, #261, #263.
 
 | Branch | What | Note |
 |---|---|---|
-| `raid-sections` | Capital raid PR 1: parts, sections, steps, fewer and bigger guns | in `world.js` |
-| `rival-flights-2` (#286, draft) | Rival flights PR 2: flights of two to five | finished but for one limit: a flight of five over a squadron wave steps at 0.90 to 1.06 of the prism's fight, limit 0.8, not to be raised. Waits on `step-cost`, then merges main, reruns `tests/flightperf.test.js` and the full suite |
-| `step-cost` | Squadron fights cheaper to step, behaviour identical | in `world.js`; #286 waits on it |
+| `rival-flights-2` (#286) | Rival flights PR 2: flights of two to five | built, ready for review: with #291 in, a flight of five over a squadron wave steps at 0.56 to 0.71 of the prism's fight (limit 0.8) |
 | `city-life` | City look PR 2: air traffic and lights | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
@@ -230,7 +228,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
 4. Capital raid PR 1 (the parts and sections) is merged (#290) and PR 2 (marks and the scramble) is built, in review
    (`raid-scramble`); then its PR 3.
-5. Rival flights PR 2 as amended (the wing, #279, is in), then the duel.
+5. *(Rival flights PR 2 as amended is built.)* Then the duel.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
@@ -247,6 +245,10 @@ Most of these edit `world.js`: at most two of them at a time, the rest render or
 alone on a quiet machine and look at it. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
 bands hold with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
 change to a squadron sector measures them again.
+
+**Rival flights (#286), 2026-12-22.** The owner: "Keep them deadly": big flights keep their strength and size when you
+have no wingmen. The ceiling *K* is 7 from sector 4 (the coordinating session's choice following from that; the owner
+may still change it). The 0.8 step-cost limit stays, and holds with the `step-cost` build (#291) in.
 
 **Open with the owner** (the coordinating session's pick first):
 
@@ -275,12 +277,12 @@ change to a squadron sector measures them again.
   5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
   6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
      built (`carrier-course`).
-  7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
+  7. Rival flights PR 3 (PR 2 is built); the weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
   Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
 - **Watch:**
-  - *The war's pace.* With a rival shot down worth 6 (`MOVES.rivalDowned`), weak play loses 19 wars of 30 where the
-    test needs more than 15; it was 28. Rival flights PRs 2 and 3 must re-measure it.
+  - *The war's pace.* With flights of 2 to 5, weak play loses 17 first wars of 30 where the test needs more than 15
+    (31 of 60; 32 before them). Rival flights PR 3 must re-measure it.
   - *`tests/capitalperf.test.js`*, the squadron sector with your capital: failed once, twice, under several suites
     running at once on the rival flights branch; it passes alone and passed on main. Treat a repeat on main as real.
   - *Past sector 6 ordinary enemies hit no harder* (`difficulty().damage` holds at 1.3 while hull grows to 2.5 at
@@ -306,7 +308,8 @@ focus (the owner may reorder them):
   **PR 1 built in PR #239** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
-  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** is built with the
+  **PR 2 built** (flights of 2 to 5 flying as a squad, in PR #286; the ceiling *K*
+  7 from sector 4), then PR 3. **Dodging for your squadron's mates** is built with the
   squadron duel's PR 1 (#279), in squadron sectors only; the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
@@ -406,7 +409,7 @@ focus (the owner may reorder them):
   overpowered but are liked, and a squadron v squadron sector is wanted that does not empty either roster). A wing that
   hunts in pairs and waits for your lead, and a **squadron duel** that ends when a side breaks. **Approved by the
   owner on 2026-12-21**. Three PRs: the wing (**built in PR #279**; see the spec's Built section); rival flights PR 2,
-  amended; the duel.
+  amended (**built**); the duel.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface

@@ -272,7 +272,14 @@ Where it leaves the sections above:
 - **A target behind its own hull** is bracketed in dashes and says where it is (`AT THE BOW`, `ON TOP`,
   `UNDERNEATH`, `AT THE STERN`, `FAR SIDE`): the Bastion's fore node stands on its bow face, where from a flank a
   bracket alone pointed at blank hull.
-- A raided capital's alarm rings on your or your wing's first damage to a section, an engine counting for none.
+- A raided capital's alarm rings on your or your wing's first damage to a section, an engine counting for none; with
+  no bay standing it rings nothing. So on a Bastion, felling the fore and aft works (every hangar) before touching the
+  canyon keeps the hunters and their Tether aboard, though the model counts them.
+- The bay is asked again before each launch, not once a group: one you have turned from is left for one you look at,
+  and a bay flares again whenever the group moves to it or has been held back by a full field longer than a flare.
+  Measured with `tests/tools/raid.mjs --fighters` (five seeds): 4 to 96% of the Meridian's launches in view and 0 to
+  77% of the Bastion's, by loadout; the scripted pilot never turns to a flare, so a player should see more.
+- The guard's minelayer runs across the mouth of the bay standing nearest it, 50 out, not ahead of you.
 
 ## For the owner *(answered 2026-12-21: the recommendation in each)*
 

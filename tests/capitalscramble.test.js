@@ -170,20 +170,6 @@ test('a section says its shield is down and that it is dark, and one follows you
   assert.ok(f.flight.position.distanceTo(sim.player.flight.position) < 400, 'by you');
 });
 
-test("the guard's minelayer works round a bay standing", () => {
-  const { sim, cap } = arrived();
-  for (const s of [0, 1]) graze(sim, opener(cap, s));
-  let layer = null;
-  watch(sim, 60, () => {
-    for (const e of fightersOf(sim, cap)) if (e.role === 'minelayer') layer = e; else e.alive = false; // room for the guard
-    return layer !== null;
-  });
-  assert.ok(layer, 'it came');
-  watch(sim, 0.1);
-  const bays = partsOf(cap, 'bay').filter((p) => p.alive);
-  assert.ok(bays.some((p) => layer.haunt === p.flight), 'haunting a bay');
-});
-
 test('the same seed, the same raid', () => {
   const fly = () => {
     const { sim, cap } = arrived(11);
@@ -191,4 +177,57 @@ test('the same seed, the same raid', () => {
     return launches(sim, cap, 15).out.map((o) => [o.role, o.pos.x.toFixed(3), o.pos.z.toFixed(3)]);
   };
   assert.deepEqual(fly(), fly());
+});
+
+test('turned from the bay mid-group, the next leaves the bay you now look at, flared first', () => {
+  const { sim, cap } = arrived();
+  const bays = partsOf(cap, 'bay'), one = bays[0], other = bays.find((b) => openOf(cap, b).dot(openOf(cap, one)) < -0.9);
+  graze(sim, opener(cap, 0));
+  let at = holdAt(sim, cap, one), first = null, moved = null;
+  const known = new Set(sim.enemies.map((e) => e.id)), seen = [];
+  for (let t = 0; t < 20; t += DT) {
+    sim.player.flight.position.copy(at.pos);
+    sim.player.flight.velocity.set(0, 0, 0);
+    look(sim, at.dir);
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) if (ev.type === 'bayFlare') seen.push({ id: ev.id, at: sim.time });
+    const fresh = fightersOf(sim, cap).filter((e) => !known.has(e.id));
+    for (const e of fresh) { known.add(e.id); if (first === null) { first = sim.time; at = holdAt(sim, cap, other); moved = sim.time; } else moved = moved ?? sim.time; e.alive = false; }
+    if (seen.length === 2) break;
+  }
+  assert.ok(first !== null, 'one left the first bay');
+  assert.equal(seen.length, 2, 'a second flare, at another bay');
+  const next = cap.parts.find((p) => p.id === seen[1].id);
+  assert.ok(openOf(cap, next).dot(openOf(cap, other)) > 0.9, 'on the side you look at');
+});
+
+test('held back by the cap of eight, they are flared again before they leave', () => {
+  const { sim, cap } = arrived();
+  graze(sim, opener(cap, 0)); // three out and six called: the sixth waits
+  watch(sim, 30);
+  assert.equal(fightersOf(sim, cap).length, 8);
+  fightersOf(sim, cap)[0].alive = false;
+  const { out, events } = launches(sim, cap, 12, { keep: true });
+  const flare = events.find((e) => e.type === 'bayFlare');
+  assert.ok(flare && out.length === 1, `${out.length}`);
+  assert.ok(out[0].at - flare.at >= FLARE_TIME - 2 * DT, `${out[0].at - flare.at}`);
+});
+
+test('a section attacked with no bay standing calls no card and no one', () => {
+  const { sim, cap } = arrived();
+  for (const p of partsOf(cap, 'bay')) p.alive = false;
+  assert.equal(typed(graze(sim, opener(cap, 0)), 'alarm').length, 0);
+});
+
+test("the guard's minelayer lays across the mouth of a bay", () => {
+  const { sim, cap } = arrived();
+  for (const s of [0, 1]) graze(sim, opener(cap, s));
+  const mouths = partsOf(cap, 'bay'), near = [];
+  watch(sim, 90, () => {
+    for (const e of fightersOf(sim, cap)) if (e.role !== 'minelayer') e.alive = false;
+    for (const ev of sim.drainEvents()) void ev;
+    const layer = fightersOf(sim, cap)[0];
+    if (layer?.ai.mode === 'lay') near.push(Math.min(...mouths.map((p) => mouthOf(cap, p).distanceTo(layer.flight.position))));
+  });
+  assert.ok(near.length > 0 && near.filter((d) => d < 140).length > near.length / 4, `${near.length} laying, nearest ${Math.min(...near).toFixed(0)}`);
 });

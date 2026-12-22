@@ -23,6 +23,7 @@ import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } fr
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
+import { MAX_FLIGHT } from '../sim/sectormix.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_RELAYS } from '../gen/sites.js';
 import { MAX_DISTRICTS } from '../gen/districts.js';
@@ -717,16 +718,21 @@ export function wardLine(ship, sim) {
   return warder ? `WARDED · ${encounterName(warder.role).toUpperCase()}` : '';
 }
 
-/** The most named pilots marked at once: as many as the old seating's most a sector; a rival flight is one in PR 1 (seating.js; flights of five come in PR 2). */
-export const PILOT_MARKS = 2;
+/** The most named pilots marked at once: a whole rival flight (seating.js). */
+export const PILOT_MARKS = MAX_FLIGHT;
 
-/** The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred), at most PILOT_MARKS. */
+/**
+ * The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred;
+ * `ON KITE` for one of a flight picking on your wingman KITE, the one to hit to save them), at most PILOT_MARKS.
+ */
 export function pilotMarks(sim) {
-  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({ ship: e, label: e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign }));
+  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({
+    ship: e, label: [e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign, e.order?.on && `ON ${e.order.on}`].filter(Boolean).join(' · '),
+  }));
 }
 
-/** The most enemy ships the right roster shows at once. */
-export const FOE_ROSTER_MAX = 4;
+/** The most enemy ships the right roster shows at once: a whole rival flight. */
+export const FOE_ROSTER_MAX = MAX_FLIGHT;
 
 /**
  * The most enemy cards a window `height` pixels tall has room for between the score and the bay: FOE_ROSTER_MAX, three
@@ -740,7 +746,8 @@ const foeRank = (e) => (e.ace || e.pilot?.tier === 'veteran' ? 3 : e.pilot?.tier
 /**
  * The right roster: the enemy's ships that carry a kit or a name (an elite, an ace, a named pilot), live, not on your
  * side and not hidden, the most dangerous first (see foeRank), then in the order they came; at most `max` (see
- * foeCap), your target taking the last place if it would be left out. Each its id, `name` (an ace's name, a pilot's callsign
+ * foeCap), named pilots getting the places first (a flight's all show), your target taking the last place not a
+ * pilot's (else the last) if it would be left out. Each its id, `name` (an ace's name, a pilot's callsign
  * with a rival starred, an elite's role), `tag` (ACE, a pilot's tier, ELITE), hull and shield (shares of their
  * maximums), its kit as chips and in words (kitChips, kitLine), its side `mark` (sidemarks.js; null: its own look) and
  * whether it is your target. None while your ship is destroyed.
@@ -749,8 +756,12 @@ export function foeRows(sim, max = FOE_ROSTER_MAX) {
   if (!sim.player.alive) return [];
   const foes = sim.enemies.filter((e) => e.alive && !e.friendly && !e.hidden && (e.kit || e.ace || e.pilot));
   foes.sort((a, b) => foeRank(b) - foeRank(a) || a.id - b.id);
-  const target = sim.player.target, shown = foes.slice(0, max);
-  if (target && foes.includes(target) && !shown.includes(target)) shown[shown.length - 1] = target;
+  const placed = [...foes].sort((a, b) => Boolean(b.pilot) - Boolean(a.pilot)).slice(0, max);
+  const target = sim.player.target, shown = foes.filter((e) => placed.includes(e));
+  if (target && foes.includes(target) && !shown.includes(target)) {
+    const other = shown.findLastIndex((e) => !e.pilot);
+    shown[other < 0 ? shown.length - 1 : other] = target;
+  }
   return shown.map((e) => ({
     id: e.id,
     name: e.ace ? e.ace : e.pilot ? `${e.pilot.callsign}${e.pilot.rival ? ' ★' : ''}` : encounterName(e.role).toUpperCase(),
@@ -886,6 +897,10 @@ export function markLabel(part, distance, engaged, hidden = false) {
 
 /** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */
 const RAID_LINE = 16, RAID_STEP = 18, RAID_TRIES = 24;
+/** A card of the enemy's roster, in height with the gap under it. */
+const FOE_CARD_HIGH = 58;
+/** A raid's arrows stand this far apart along the edge. */
+const ARROW_APART = 24;
 /** A raid's arrow stands this far in from the window's edge. */
 const EDGE_INSET = 40;
 
@@ -893,13 +908,16 @@ const EDGE_INSET = 40;
  * Where the HUD's own words and gauges stand in a `width` × `height` window, which the marks' labels and arrows stay
  * clear of: the goal line and its steps, the radar and gauges, the kit, and, while one is up (`card`), the centre card.
  */
-export function markKeepOuts(width, height, card) {
+export function markKeepOuts(width, height, card, foes = 0) {
   const out = [
     { x: 0, y: 0, w: Math.min(width, 700), h: 100 },
+    { x: width - 200, y: 0, w: 200, h: 90 }, // the score and combo
+    { x: width / 2 - 60, y: height / 2 - 40, w: 120, h: 90 }, // the reticle and your heading
     { x: 0, y: height - 290, w: 420, h: 290 },
     { x: width - 290, y: height - 130, w: 290, h: 130 },
   ];
-  if (card) out.push({ x: width / 2 - 280, y: height * 0.15 - 4, w: 560, h: 110 });
+  if (foes) out.push({ x: width - 270, y: 150, w: 270, h: foes * FOE_CARD_HIGH }); // the enemy's roster
+  if (card) out.push({ card: true, x: width / 2 - 280, y: height * 0.15 - 4, w: 560, h: 110 });
   return out;
 }
 
@@ -922,6 +940,17 @@ export function layoutMarks(marks, n, width, height, keep) {
       m.ax = cx + cos * k;
       m.ay = cy + sin * k;
       for (const r of keep) if (meets(m.ax - 10, m.ay - 10, 20, 20, r)) m.ay = r.y + r.h / 2 < cy ? r.y + r.h + 12 : r.y - 12;
+      const upright = Math.abs(m.ax - cx) > cx - EDGE_INSET - 1; // on a side edge: it steps up or down it, else along the top or foot
+      const free = (ax, ay) => keep.every((r) => !meets(ax - 10, ay - 10, 20, 20, r))
+        && marks.every((o, j) => j >= i || o.seen || Math.hypot(ax - o.ax, ay - o.ay) >= ARROW_APART);
+      for (let k = 1; !free(m.ax, m.ay) && k <= RAID_TRIES; k++) {
+        const step = k * ARROW_APART;
+        const ax = m.ax, ay = m.ay;
+        for (const way of [1, -1]) {
+          const tx = upright ? ax : ax + way * step, ty = upright ? ay + way * step : ay;
+          if (tx >= 10 && tx <= width - 10 && ty >= 10 && ty <= height - 10 && free(tx, ty)) [m.ax, m.ay] = [tx, ty];
+        }
+      }
       m.turn = (angle * 180) / Math.PI + 90;
       x = m.ax - cos * (20 + (w / 2) * Math.abs(cos));
       y = m.ay - sin * 24 + 4;
@@ -1180,7 +1209,7 @@ export function createHud(root) {
   /** The raid's marks and the brackets on its fighters just launched, this frame. */
   function drawRaid(sim, raid, view, camera, width, height) {
     const p = sim.player;
-    const targets = raid && !raid.crippled && p.alive ? raidMarks(raid.cap, p.flight.position, marked) : (marked.length = 0, marked);
+    const targets = raid && !raid.crippled && p.alive && !(raid.cap.arrival > 0) ? raidMarks(raid.cap, p.flight.position, marked) : (marked.length = 0, marked);
     const n = Math.min(targets.length, RAID_MARKS), engaged = n > 0 && raid.cap.engaged !== null && !raid.cap.fallen.has(raid.cap.engaged);
     const focal = (camera.projectionMatrix.elements[5] * height) / 2; // pixels a unit spans at a unit's distance
     const me = n > 0 ? view.poseOf(p).position : null;
@@ -1194,7 +1223,7 @@ export function createHud(root) {
       m.hidden = shipHit(raid.cap, camera.position, clearTo, 0, 1) !== null;
       m.text = markLabel(part, at.distanceTo(me), engaged, m.hidden);
     }
-    const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null) : null, card = keep && messages.centre !== null ? keep[keep.length - 1] : null;
+    const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null, foeState.ui.length) : null, card = keep && messages.centre !== null ? keep.find((r) => r.card) : null;
     if (keep) layoutMarks(laid, n, width, height, keep);
     raidEls.forEach(({ corners: box, label, arrow }, i) => {
       const m = laid[i], on = i < n;

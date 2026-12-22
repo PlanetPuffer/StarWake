@@ -388,3 +388,10 @@ test('a rival one of the wing remembers is spoken of as they arrive and as they 
   assert.deepEqual([first.what, first.id, first.text], ['hail', a.id, `That's ${foe}. That's the one who got Lark.`]);
   assert.ok(rest.every((l) => l.what === 'hail'), rest.map((l) => l.text).join());
 });
+
+test("a wave's ships count its rival flight: no 'only a few' while five pilots arrive with it", () => {
+  const plain = [{ role: 'dart', count: 3 }], flown = [{ role: 'dart', count: 3, flight: [{}, {}, {}, {}, {}] }];
+  assert.ok(FACTS.few({ groups: plain }) && !FACTS.few({ groups: flown }));
+  assert.ok(!FACTS.many({ groups: [{ role: 'dart', count: 8 }] }) && FACTS.many({ groups: [{ ...flown[0], count: 8 }] }));
+  assert.ok(FACTS.mostlyDarts({ groups: plain }) && !FACTS.mostlyDarts({ groups: flown }));
+});

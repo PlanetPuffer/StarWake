@@ -5,16 +5,17 @@
 //
 // The model: a pilot flying for the Compact launches each run with the line and the rival cast as they stand, picks a
 // card at random at each warp, clears every sector to the last it reaches and dies in that one. In each sector the
-// rival of its flight (seating.js, drawn on the sector's own planned waves) is met: each is shot down by you with the
-// play's odds (broken up a third of the time, else burned), and in the sector you die in, one you did not down may be
+// rival of its flight (seating.js, drawn on the sector's own planned waves) is met: each in turn is shot down by you
+// with the play's odds (broken up a third of the time, else burned) while their flight's nerve holds (squad.js; those
+// left when it breaks get away), and in the sector you die in, one you did not down may be
 // the one who killed you. Ordinary play reaches sector 4 to 10 (evenly) and downs ORDINARY.downs of the names it
 // meets; weak play sector 1 to 4, downing WEAK.downs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { environmentOf } from '../src/gen/scene.js';
-import { advanceRun, createRun, endRun, planWaves, routeCards, sectorOptions } from '../src/sim/run.js';
-import { drawFlight } from '../src/sim/seating.js';
+import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
+import { createSide, lose, stepSide } from '../src/sim/squad.js';
+import { flightIn } from './flightkit.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { LINE_END, LOSS_PAY, WIN_PAY, castFor, lineFor } from '../src/sim/campaign.js';
 import { TIER_XP, UPGRADE_MAX } from '../src/sim/pilots.js';
@@ -32,24 +33,20 @@ const sim = (cleared, pilotLog, battleOver = null, flight = null) => ({ flight,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
 });
 
-/** The run's sector's rival flight as it stands, as the world draws it (see world.js createSim), or null. */
-function flightIn(run) {
-  const { seed, sector: s } = sectorOptions(run);
-  if (!s.pilots || s.battle || s.capital || ['escort', 'defend', 'intercept'].includes(s.mix?.kind)) return null; // no waves of their own there
-  const waves = planWaves(createRng(seed).fork('waves'), s.number, environmentOf(seed), {
-    spaceWaves: s.spaceWaves, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
-    territory: s.territory, mix: s.mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
-    finale: !s.boss && s.planet !== true,
-  });
-  return drawFlight(createRng(seed).fork('flight'), s.number, waves, s.pilots)?.flight ?? null;
-}
-
 /** What a sector logs of the pilots met in it (world.js `pilotLog`), flown by `play` from `rng`; `died` there or not. */
 function logOf(met, play, rng, died) {
   const log = {};
   let killer = died;
-  for (const p of met) {
-    const downed = rng.chance(play.downs) ? { how: rng.chance(1 / 3) ? 'brokeUp' : 'burned', by: 'you' } : null;
+  const side = met.length > 1 ? createSide(met.map((_, i) => i)) : null; // a flight's nerve (squad.js)
+  for (const [i, p] of met.entries()) {
+    let downed = null;
+    if (!side?.broken && rng.chance(play.downs)) {
+      downed = { how: rng.chance(1 / 3) ? 'brokeUp' : 'burned', by: 'you' };
+      if (side) {
+        lose(side, i);
+        stepSide(side, { members: [], yours: [], you: { id: -1 } }, 0); // breaks at half
+      }
+    }
     const killedYou = !downed && killer && rng.chance(play.killedBy);
     if (killedYou) killer = false;
     log[p.id] = { downed, killedYou, kills: 0 };

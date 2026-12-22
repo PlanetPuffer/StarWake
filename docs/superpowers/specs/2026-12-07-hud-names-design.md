@@ -49,7 +49,8 @@ today. Pure presentation: no sim or balance change.
 - **The right roster:** the enemy's ships that carry a kit, an ace's name or a pilot, live, hostile (`friendly` ones,
   an NPC on your side, are left out) and not hidden (a disguised or veiled ship is not revealed by it). Order: an ace
   and a veteran pilot first, then a regular, then elites and rookies; ties in the order they came (their id), so the
-  cards do not reshuffle as ships move. At most four, three under 561 px tall and two under 481 (`foeCap`, from the window's
+  cards do not reshuffle as ships move. At most five, a whole rival flight, named pilots getting the places first (rival
+  flights PR 2; it was four), three under 561 px tall and two under 481 (`foeCap`, from the window's
   height, so a short window's cards stay clear of the bay); your target, if kitted or named, takes the last place
   rather than be left out, and its card is outlined. Mirrored: the stripe and the name at the right,
   the hull bar draining toward the left. In the enemy's side mark; red where a ship has none.

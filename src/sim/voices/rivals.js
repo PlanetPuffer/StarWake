@@ -139,12 +139,12 @@ export const RIVAL_LINES = Object.freeze({
   breakOff: { any: ['Another time.', wry("This isn't running. It's scheduling."), wry('I know when to leave a party.'),
       'I am pulling back.',
       'Enough for today.',
-      'Too much damage. I am leaving.',
+      needs('hurt', 'Too much damage. I am leaving.'),
     ] },
   mateLost: {
     any: ["{who}! ...You'll answer for {who}.", 'That was my friend you just shot.',
       '{who} is gone. You will pay for that.',
-      'I have lost {who}. I am not leaving now.',
+      needs('staying', 'I have lost {who}. I am not leaving now.'),
       '{who}! Answer me.',
     ],
     bold: [wry('{who} owed me money. Now you do.')],
@@ -232,6 +232,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
+  'hurt', 'staying',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */

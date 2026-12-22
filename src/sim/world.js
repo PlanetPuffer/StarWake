@@ -79,13 +79,15 @@ import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planWa
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { drawFlight } from './seating.js';
+import { offsetOf } from './squad.js';
+import { createRivalSquad, squadLost, squadScored, stepRivalSquad } from './rivalsquad.js';
 import { ACE_DODGE, ACE_FLYING, aceDodgeAt, fullName, pilotFlying, rivalFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, mateShip, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
-  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, LAUNCH_EVERY, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
+  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, LAUNCH_EVERY, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
   shielded,
 } from './capitalraid.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
@@ -127,7 +129,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
-  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown',
+  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -253,8 +255,16 @@ export const BREAKUP_SHARE = 0.35;
  * homing cut) on the `rival` role's own fire rate (ai.js ROLE_STATS), times this: measured in tests/rivals.test.js.
  */
 export const RIVAL_FIRE = 1;
-/** A rival flight arrives this far ahead of the group it joins (see spawnPlanned), at its head. */
+/** A rival flight of one arrives this far ahead of the group it joins (see spawnPlanned), at its head… */
 export const FLIGHT_AHEAD = 40;
+/** …two or more, as a squad in formation, its leader this far beside that group. */
+export const FLIGHT_BESIDE = 160;
+/** …and one brought with no place named (the console, see spawnFlight) this far ahead of you. */
+const FLIGHT_AHEAD_OF_YOU = 500;
+/** A formation's place with nowhere clear is taken this far above the leader's, a place each, so no two ships share one. */
+const FLIGHT_STACK = 14;
+/** A rival's fire on your side's wing does this share of its damage: their sector's growth is not your mates' (the squadron duel design, §3). */
+export const RIVAL_ON_MATE = 0.5;
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
 export const WING_SHARE = 0.25; // a kill by the wing pays this share of its points, with no combo (all of them in a squadron sector)…
@@ -585,6 +595,7 @@ const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from
 const _slotAt = new Vector3();
 const _slotOpen = new Vector3();
 const _clearEnd = new Vector3();
+const _aim = { seen: false, aim: 0, facing: 0 };
 const _bayAt = new Vector3(), _coverAt = new Vector3(), _coverUp = new Vector3(), _coverRel = new Vector3(), _coverAim = new Vector3(); // your capital's (see stepCover)
 const HOME_GUNS = Object.freeze({ reach: COVER_REACH, every: COVER_EVERY, damage: COVER_DAMAGE }); // your capital's turrets (see stepCover)
 const STATION_GUNS = Object.freeze({ reach: TURRET_REACH, every: TURRET_EVERY, damage: TURRET_DAMAGE }); // a defend's station's
@@ -651,7 +662,7 @@ export function spreadDirection(dir, degrees, rng, out) {
  *
  * `sector.number` is the run's sector number, the route's: shown, and what the sector pays by. `sector.curve` is its
  * place on the difficulty curve (see run.js curveOf; its number when left out), what it is built and scaled by: its
- * waves and objective plans, enemy scaling, wing, a raid's complement, distress calls, a surface's targets and fliers.
+ * waves and objective plans, enemy scaling, wing, distress calls, a surface's targets and fliers.
  *
  * `sector.territory` (see territory.js) is who holds the sector: each wave group flies for the side its plan gives it
  * (see run.js planWaves). `sector.mix` (see sectormix.js) is the sector's kind: a squadron's wing flies with you from
@@ -846,6 +857,7 @@ export function createSim({
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
   const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see addRival), kept after they fall
   const mateShips = new Map(); // a squadron mate's ship's id: their wingman (see seatMate), kept after they fall
+  const squads = []; // the rival flights of two or more, each with its one mind (see rivalsquad.js)
   const mateFlying = new Map(); // a squadron mate's id: their state this sector (`w.pilot` and `w.flying`, see seatMate)
   // A fleet battle's sector (see battle.js): the rival side whose capital and fleet fight yours, or null. It replaces
   // the sector's waves, boss, twist and distress call. You must fly for a side to have a capital in it.
@@ -1115,6 +1127,11 @@ export function createSim({
       const aim = player.alive ? player.flight.position : startPoint;
       return addRival(pilot, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
     },
+    /** A rival flight of `pilots`, the leader first, arrives as a sector brings one (see spawnFlight), at `position` (else ahead of you) as spawnRival's. */
+    spawnFlight(pilots, position = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(FLIGHT_AHEAD_OF_YOU).add(player.flight.position), quaternion) {
+      const aim = player.alive ? player.flight.position : startPoint;
+      return spawnFlight(pilots, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
+    },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or about BOSS_AHEAD from the player, off the nose but in view, inside the
      * arena and clear of the big bodies) with its parts pinned on, in its livery, jumping in from hyperspace (see
@@ -1147,7 +1164,7 @@ export function createSim({
     },
     /**
      * A capital raid opens now (see openRaid): capital ship `design` flown by `side` (its plan's unless given) jumps in
-     * ahead with its escort, its bays launching the rest of its complement. Null with a raid already open or no room.
+     * ahead with its patrol, its scramble aboard. Null with a raid already open or no room.
      */
     openCapitalRaid(design = 'meridian', side = CAPITAL_PLANS[design].side) {
       return openRaid(design, side);
@@ -3286,10 +3303,11 @@ export function createSim({
    * is (see pilotShip) in their side's paint, tougher than a player in that ship at their tier's level by their tier
    * (squadron.js rivalToughness: never the enemy hull curve), dodging your aim (wing.js dodgeControls), flying that ship's stock numbers (wing.js wingShip) on the hunting mind
    * of a turned wingman (wing.js rivalThink) by their traits on the rival's map (pilots.js rivalFlying) and habit, their
-   * kit armed. Logged as met (`sim.pilotLog`, its `flight` the others it flew in with), and it warps in, by name. `broke`: they have broken off hurt, `breakT`
+   * kit armed. Logged as met (`sim.pilotLog`, its `flight` the others of `flight`, the pilots it flew in with, leader
+   * first), and it warps in, by name. `broke`: they have broken off hurt, `breakT`
    * how long they still fly away.
    */
-  function addRival(pilot, at, quaternion, wave) {
+  function addRival(pilot, at, quaternion, wave, flight = [pilot]) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
     const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
     const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning);
@@ -3300,15 +3318,48 @@ export function createSim({
       shipId, look, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
       pilot: { ...pilot, broke: false, breakT: 0 }, flying: createFlying(pilot, rivalFlying, 1),
     });
-    const flight = sim.flight?.pilots.some((p) => p.id === pilot.id) ? sim.flight.pilots.filter((p) => p.id !== pilot.id).map((p) => p.id) : [];
-    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0, ...(flight.length > 0 ? { flight } : {}) };
+    const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
+    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0, ...(others.length > 0 ? { flight: others } : {}) };
     pilotShips.set(e.id, e.pilot);
     sim.enemies.push(e);
     emit({ type: 'spawn', ship: e });
     armKit(e, pilot.kit);
     warpIn(e);
-    emit({ type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side });
+    emit({
+      type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side,
+      flight: flight.length, lead: flight[0] === pilot, // of a flight, who names it (see messages.js, voices/onair.js)
+    });
     return e;
+  }
+
+  /**
+   * A rival flight of `pilots`, the leader first, of wave `wave`: the leader at `at` facing as `quaternion`, the rest in
+   * formation off them (squad.js offsetOf; a place not clear is taken further back in it, else just above the leader's).
+   * Two or more fly by one mind.
+   */
+  function spawnFlight(pilots, at, quaternion, wave) {
+    const place = (i) => new Vector3(...offsetOf(i)).applyQuaternion(quaternion).add(at);
+    const ships = pilots.map((p, i) => {
+      const spot = [i, i + pilots.length, i + 2 * pilots.length].map(place).find((v) => isClearSpawn(v))
+        ?? at.clone().addScaledVector(upOf(quaternion, new Vector3()), i * FLIGHT_STACK);
+      return addRival(p, spot, quaternion.clone(), wave, pilots);
+    });
+    if (ships.length > 1) squads.push(createRivalSquad(ships));
+    return ships;
+  }
+
+  /** Each rival flight's mind a step on: who pulls out, whether it breaks, and who jumps away, unscored. */
+  function stepSquads(dt) {
+    for (const squad of squads) {
+      const { pulled, broke, gone } = stepRivalSquad(squad, sim, dt);
+      if (broke) emit({ type: 'flightBreaks', side: squad.ships[0].pilot.side });
+      else for (const e of pulled) emit({ type: 'pilotPulls', id: e.id, callsign: e.pilot.callsign });
+      for (const e of gone) {
+        e.alive = false;
+        emit({ type: 'pilotOut', id: e.id, pos: e.flight.position.clone() });
+        emit({ type: 'despawn', id: e.id });
+      }
+    }
   }
 
   /**
@@ -4513,6 +4564,7 @@ export function createSim({
       sim.hurtYou.at = sim.time;
     }
     if (ship === player && unhit()) return;
+    if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
@@ -4593,6 +4645,7 @@ export function createSim({
           log.killedYou = true;
           log.felled = blowAt(sim.sector, kind);
         } else log.kills++;
+        if (ship !== player) squadScored(squads, source);
       }
       const mate = ship !== player && !ship.wing ? mateShips.get(source)?.pilot : null; // a squadron mate's kill, while they fly for you
       const hunter = sim.lead && by === 'wing' ? sim.wing.find((w) => w.id === source) : null;
@@ -4617,6 +4670,7 @@ export function createSim({
     // A mate is your own pilot: one you shot down was a rider's (turned), never your rival's, so the Bloom's doing.
     const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' && !e.mate ? 'you' : 'other', ...last };
     sim.pilotLog[p.id].downed = downed;
+    squadLost(squads, e);
     if (!e.mate) emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: downed.how, by: downed.by }); // a mate's wingDown says it (see destroy)
   }
 
@@ -5437,56 +5491,80 @@ export function createSim({
     raid.struck.add(s);
     const groups = raid.alarms.shift();
     if (!groups) return;
+    if (!raid.bays.some((b) => b.part.alive)) return; // no bay standing, no one comes, and no card says they will
     const ships = shipsOfGroups(groups);
-    raid.calls.push({ ships, bay: null, from: null, waited: 0, flare: 0 });
+    raid.calls.push({ ships, bay: null, from: null, waited: 0, flare: 0, held: 0 });
     emit({ type: 'alarm', capital: raid.cap.id, count: ships.length });
   }
 
   /**
-   * The bay of `fleet`'s for a call to leave from, or null: of those standing, the one most nearly where you point whose
-   * mouth faces you with a clear line to it; with none, and `any`, the one facing you best.
+   * How bay `b` of `fleet`'s stands to you: how squarely its mouth faces you (`facing`, over 0 from outside it), and
+   * whether you are `seen` to be looking at it: within BAY_VIEW of where you point, facing you, with a clear line to it.
    */
-  function launchBay(fleet, any) {
-    const cap = fleet.cap, f = player.flight;
-    forwardOf(f.quaternion, _fwd);
+  function bayAim(fleet, b) {
+    const cap = fleet.cap, f = player.flight, slot = cap.plan.bays[b.part.mount.bay];
+    mouthPoint(cap, slot, LAUNCH_OUT, _bayAt);
+    _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion);
+    _v.copy(f.position).sub(_bayAt).normalize();
+    const facing = _slotOpen.dot(_v), aim = -forwardOf(f.quaternion, _fwd).dot(_v);
+    _aim.facing = facing;
+    _aim.aim = aim;
+    _aim.seen = aim >= Math.cos(BAY_VIEW) && facing > 0 && !capitalEntry(f.position, _bayAt, 0);
+    return _aim;
+  }
+
+  /**
+   * The bay of `fleet`'s for a call to leave from, or null: of those standing, the one most nearly where you point that
+   * you are seen looking at; with none, and `any`, `from` while it still faces you, else the one facing you best.
+   */
+  function launchBay(fleet, any, from) {
     let best = null, most = -Infinity;
     for (const b of fleet.bays) {
       if (!b.part.alive) continue;
-      const slot = cap.plan.bays[b.part.mount.bay];
-      mouthPoint(cap, slot, LAUNCH_OUT, _bayAt);
-      _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion);
-      _v.copy(f.position).sub(_bayAt).normalize();
-      const facing = _slotOpen.dot(_v), aim = -_fwd.dot(_v);
-      const seen = aim >= Math.cos(BAY_VIEW) && facing > 0 && !capitalEntry(f.position, _bayAt, 0);
-      const score = seen ? 10 + aim : any ? facing : -Infinity;
+      const { seen, aim, facing } = bayAim(fleet, b);
+      const score = seen ? 10 + aim : !any ? -Infinity : b === from && facing > 0 ? 2 : facing;
       if (score > most) [best, most] = [b, score];
     }
     return best;
   }
 
-  /** Where the follower jumps in: FOLLOW_BEHIND behind you, else (a hull between) above, beside or below you. */
+  /** The guard's minelayer `e` works across the mouth of the bay standing nearest it: its `haunt` (see ai.js). */
+  function haunt(fleet, e) {
+    const b = nearestBay(fleet, e.flight.position);
+    if (!b) {
+      e.haunt = null;
+      return;
+    }
+    const cap = fleet.cap;
+    e.haunt ??= { at: new Vector3(), along: new Vector3() };
+    mouthPoint(cap, cap.plan.bays[b.part.mount.bay], HAUNT_OUT, e.haunt.at);
+    forwardOf(cap.flight.quaternion, e.haunt.along);
+  }
+
+  /** Where the follower jumps in: FOLLOW_BEHIND behind you, else (something in the way) above, beside or below you. */
   function followAt() {
     const f = player.flight;
     const spot = (x, y, z) => new Vector3(x, y, z).applyQuaternion(f.quaternion).multiplyScalar(FOLLOW_BEHIND).add(f.position);
     const sides = [[0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0]];
     for (const [x, y, z] of sides) {
       const at = spot(x, y, z);
-      if (!capitalEntry(f.position, at, FOLLOW_CLEAR)) return at;
+      if (!capitalEntry(f.position, at, FOLLOW_CLEAR) && isClearSpawn(at)) return at;
     }
     return spot(0, 0, 1);
   }
 
   /**
-   * A raid's bays send its calls out (the design, §3): the first call's ships one at a time, LAUNCH_GAP apart, all from
-   * one bay (a repaired fighter's from its own), which flares FLARE_TIME ahead of the first, while the field has room.
-   * No bay standing, no one comes. Once it is crippled, the follower jumps in behind you.
+   * A raid's bays send its calls out (the design, §3): the first call's ships one at a time, LAUNCH_GAP apart, while the
+   * field has room, each from a bay you are looking at; with none for BAY_WAIT, from the one facing you best (a repaired
+   * fighter's from its own). A bay flares FLARE_TIME before it launches: the first, any it moves to, and one that has
+   * been held back by a full field. No bay standing, no one comes. Once it is crippled, the follower jumps in behind you.
    */
   function stepScramble(fleet, dt) {
     for (let i = fleet.stowed.length - 1; i >= 0; i--) { // the repaired come back on top, each by its own bay
       const s = fleet.stowed[i];
       if (s.repair > 0) continue;
       fleet.stowed.splice(i, 1);
-      fleet.calls.push({ ships: [s], bay: s.bay, from: null, waited: 0, flare: 0 });
+      fleet.calls.push({ ships: [s], bay: s.bay, from: null, waited: 0, flare: 0, held: 0 });
     }
     fleet.gap = Math.max(0, fleet.gap - dt);
     const room = fleet.out < fleet.most && freeEnemies() < fieldMax;
@@ -5495,16 +5573,30 @@ export function createSim({
       return;
     }
     const call = fleet.calls[0];
-    if (!call || !room) return;
-    if (!call.from) {
-      call.from = call.bay ?? launchBay(fleet, call.waited >= BAY_WAIT);
-      if (!call.from) {
-        call.waited += dt;
-        return;
+    if (!call) return;
+    if (!room) {
+      call.held += dt;
+      return;
+    }
+    if (call.held > FLARE_TIME) call.from = null; // its flare is long out: warn again
+    call.held = 0;
+    if (!call.from || (call.flare <= 0 && fleet.gap <= 1e-9)) { // one is due: from where?
+      let bay = call.bay;
+      if (!bay) {
+        const looked = call.from !== null && bayAim(fleet, call.from).seen;
+        bay = looked ? call.from : launchBay(fleet, false) ?? (call.waited >= BAY_WAIT ? launchBay(fleet, true, call.from) : null);
+        if (!bay) {
+          call.waited += dt;
+          return;
+        }
+        if (bayAim(fleet, bay).seen) call.waited = 0;
       }
-      call.flare = FLARE_TIME;
-      const slot = fleet.cap.plan.bays[call.from.part.mount.bay];
-      emit({ type: 'bayFlare', capital: fleet.cap.id, id: call.from.part.id, bay: call.from.part.mount.bay, pos: mouthPoint(fleet.cap, slot, 0, new Vector3()) });
+      if (bay !== call.from) {
+        call.from = bay;
+        call.flare = FLARE_TIME;
+        const slot = fleet.cap.plan.bays[bay.part.mount.bay];
+        emit({ type: 'bayFlare', capital: fleet.cap.id, id: bay.part.id, bay: bay.part.mount.bay, pos: mouthPoint(fleet.cap, slot, 0, new Vector3()) });
+      }
     }
     const part = call.from.part;
     openDoor(fleet.cap, part.mount.bay);
@@ -5874,7 +5966,7 @@ export function createSim({
         if (!e.alive || e.carrier !== cap.id) continue;
         dockFighter(fleet, e);
         if (e.alive) fleet.out++;
-        if (fleet === raid && e.role === 'minelayer') e.haunt = nearestBay(fleet, e.flight.position)?.part.flight ?? null; // it works round a bay (see ai.js)
+        if (fleet === raid && e.role === 'minelayer') haunt(fleet, e);
       }
       if (fleet === raid) stepScramble(fleet, dt);
       else for (const b of fleet.bays) if (b.part.alive) stepBay(fleet, b, dt);
@@ -8486,13 +8578,12 @@ export function createSim({
     if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
     for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
-    if (next.flight && group.length > 0) { // its rival flight arrives at its head (the rival flights design, §3)
-      const head = group[0].flight, ahead = forwardOf(head.quaternion, new Vector3());
-      for (const p of next.flight) {
-        const at = head.position.clone().addScaledVector(ahead, FLIGHT_AHEAD);
-        const beside = head.position.clone().addScaledVector(rightOf(head.quaternion, new Vector3()), FLIGHT_AHEAD);
-        addRival(p, isClearSpawn(at) ? at : isClearSpawn(beside) ? beside : head.position.clone(), head.quaternion.clone(), wave); // ahead, else beside, else where it spawned
-      }
+    if (next.flight && group.length > 0) { // its rival flight arrives with it (the rival flights design, §3)
+      const head = group[0].flight, ahead = forwardOf(head.quaternion, new Vector3()), right = rightOf(head.quaternion, new Vector3());
+      const off = (v, d) => head.position.clone().addScaledVector(v, d);
+      const spots = next.flight.length === 1 ? [off(ahead, FLIGHT_AHEAD), off(right, FLIGHT_AHEAD)] // one alone at its head, else beside
+        : [off(right, FLIGHT_BESIDE), off(right, -FLIGHT_BESIDE), off(ahead, FLIGHT_BESIDE)]; // a squad beside it
+      spawnFlight(next.flight, spots.find((p) => isClearSpawn(p)) ?? head.position.clone(), head.quaternion, wave); // else where the group spawned
       next.flight = null;
     }
     if (lead) next.lead = false; // the rest of the group, if it waits for room, flies plain
@@ -9663,6 +9754,7 @@ export function createSim({
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
+    stepSquads(dt);
     const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {

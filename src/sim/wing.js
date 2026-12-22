@@ -414,26 +414,37 @@ export function rivalThink(e, sim, dt) {
     m.doing = 'break';
     return;
   }
-  m.think -= dt;
-  if (m.think <= 0 || (ai.quarry && ai.quarry !== p && !ai.quarry.alive)) {
-    m.think = QUARRY_EVERY * e.flying.fly.repick;
-    ai.quarry = pickQuarry(e, sim);
+  const order = e.order, spare = order?.spare === true ? p : null;
+  if (order?.quarry) { // their flight's (see squad.js)
+    ai.quarry = order.quarry;
+    m.think = 0;
+  } else {
+    m.think -= dt;
+    if (m.think <= 0 || (ai.quarry && ai.quarry !== p && !ai.quarry.alive) || (spare && ai.quarry === p)) {
+      m.think = QUARRY_EVERY * e.flying.fly.repick;
+      ai.quarry = pickQuarry(e, sim, spare);
+    }
   }
-  const foe = sideQuarry(e, sim) ?? (ai.quarry === p && p.alive && !p.unseen ? p : null);
+  const foe = sideQuarry(e, sim) ?? (ai.quarry === p && !spare && p.alive && !p.unseen ? p : null);
   if (foe !== m.foe) m.pass = 0;
   m.foe = foe;
-  m.doing = foe ? 'hunt' : 'seek';
+  m.doing = foe ? 'hunt' : spare && p.alive ? 'hold' : 'seek';
 }
 
 /** A rival breaking off flies for a point this far out from what they fly from (see rivalPoint). */
 const BREAK_OFF = 400;
+/** One held off you with no one else to go for circles this far off you, this far round it (radians) ahead of where they are. */
+const HOLD_RANGE = 420, HOLD_AHEAD = 0.6;
+const UP = new Vector3(0, 1, 0);
 
 /**
- * Where rival `w` with no foe flies, into `out`: breaking off, BREAK_OFF straight out from its quarry (ai.js quarry);
- * else to it (where you were last seen, or the start with you down), as any enemy does.
+ * Where rival `w` with no foe flies, into `out`: held off you (see squad.js), round you at HOLD_RANGE; breaking off,
+ * BREAK_OFF straight out from its quarry (ai.js quarry); else to it (where you were last seen, or the start with you
+ * down), as any enemy does.
  */
 function rivalPoint(w, sim, out) {
   const t = quarry(w, sim).position;
+  if (w.mind.doing === 'hold') return out.copy(w.flight.position).sub(t).setLength(HOLD_RANGE).applyAxisAngle(UP, HOLD_AHEAD).add(t);
   if (w.mind.doing !== 'break') return out.copy(t);
   out.copy(w.flight.position).sub(t);
   if (out.lengthSq() < 1e-6) forwardOf(w.flight.quaternion, out);

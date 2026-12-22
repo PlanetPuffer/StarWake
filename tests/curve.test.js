@@ -12,7 +12,7 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -25,6 +25,7 @@ import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
 import { LINE_END } from '../src/sim/campaign.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
+import { flightSize } from '../src/sim/seating.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { WAKE_CAP } from '../src/sim/wake.js';
 
@@ -1091,6 +1092,24 @@ for (const [finale, shape] of SHAPE_NAMES) test(`the war's line at either end, $
       const refit = sectorOdds(side, line).reduce((n, [held, odds]) => n + odds * refitGain(side, primary, held, finale), 0);
       t.diagnostic(`line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%; refit on ${primary} ×${refit.toFixed(3)}`);
       assert.ok(mix >= 0.025, `line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%`);
+    }
+  }
+});
+
+// The flight's own band (the rival flights design, §8): the ceiling. The size table's largest at a sector is its last draw.
+test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time and attrition of the same sector without one, from sector ${FLIGHT_CEILING_FROM} at the sizes drawn there`, (t) => {
+  const rosters = { fresh: ['veteran', 'regular', 'regular', 'regular', 'regular'], seasoned: Array(5).fill('veteran') };
+  for (const s of [1, 4, 8, 12, 15]) {
+    const c = cost(s, MAXED);
+    for (const [name, tiers] of Object.entries(rosters)) {
+      const row = [1, 2, 3, 4, 5].map((n) => {
+        const f = flightCost(s, MAXED, tiers.slice(0, n));
+        const kill = (c.killTime + f.seconds) / c.killTime, attrition = (c.attrition + f.exposure) / c.attrition;
+        const held = s >= FLIGHT_CEILING_FROM && n <= flightSize(s, 0.999999);
+        if (held) assert.ok(kill <= FLIGHT_CEILING && attrition <= FLIGHT_CEILING, `${name} flight of ${n} at sector ${s}: ${kill.toFixed(2)}, ${attrition.toFixed(2)}`);
+        return `${n}: ${kill.toFixed(2)}/${attrition.toFixed(2)}${held ? '' : ' (not held)'}`;
+      });
+      t.diagnostic(`sector ${s} ${name} (${c.killTime.toFixed(0)} s without): ${row.join('  ')}`);
     }
   }
 });

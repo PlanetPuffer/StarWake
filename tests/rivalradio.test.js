@@ -110,6 +110,14 @@ test('either navy has something to say of each moment in the fight', () => {
   }
 });
 
+test("a flight's one hail is its leader's", () => {
+  const sim = sector();
+  const ships = sim.spawnFlight(CAST.slice(0, 3).map((p) => ({ ...p, tier: 'regular', rival: false })), sim.player.flight.position.clone().add(new Vector3(0, 0, -900)));
+  for (const e of ships) e.stun = 1e3;
+  const hails = theirs(hold(sim, 4)).filter((c) => c.what === 'hail');
+  assert.deepEqual(hails.map((c) => c.name.toUpperCase()), [ships[0].pilot.callsign.toUpperCase()]);
+});
+
 test('a rival with nothing between you hails in the log; one with a history takes the centre, once a sector', () => {
   const sim = sector();
   bring(sim, { ...CAST[0], tier: 'regular', rival: false });
@@ -566,4 +574,21 @@ test('the echo in the running sim: what the taken mate really said comes back, a
   const last = [spoke, ...callouts(events)].filter((c) => c.id === w.mate.id && c.what !== 'echo').at(-1);
   assert.deepEqual(callouts(events).filter((c) => c.what === 'echo').map((c) => [c.id, c.text]), [[w.mate.id, broken(last.text)]]);
   assert.equal(callouts(events).find((c) => c.what === 'echoed')?.id, other.mate.id);
+});
+
+test('a flight mate pulling out never claims they are staying, nor an unhurt one that they are too damaged', () => {
+  const heard = { mateLost: new Set(), breakOff: new Set() };
+  for (let seed = 1; seed <= 40; seed++) {
+    const sim = sector({ seed });
+    for (const w of sim.wing) w.stun = 1e3;
+    const a = bring(sim, CAST[0]), b = bring(sim, CAST[1], -1100);
+    sim.pilotLog[CAST[1].id] = { ...sim.pilotLog[CAST[1].id], flight: [CAST[0].id, CAST[1].id] };
+    hold(sim, 4);
+    Object.assign(b.pilot, { broke: true, breakT: 100 }); // as a flight that breaks leaves the rest (rivalsquad.js)
+    if (seed % 2) shoot(sim, a, 1e6, 'player', sim.player.id); // every other one alone, so the air is free for their going
+    for (const c of theirs(hold(sim, 10))) heard[c.what]?.add(c.text);
+    assert.equal(b.dmg.hull, b.dmg.hullMax);
+  }
+  assert.ok(heard.mateLost.size > 2 && heard.breakOff.size > 2, 'the set-up: they have things to say as they go');
+  for (const text of [...heard.mateLost, ...heard.breakOff]) assert.doesNotMatch(text, /not leaving|Too much damage/);
 });

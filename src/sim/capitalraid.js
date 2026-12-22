@@ -2,7 +2,7 @@
 // §1, §2 and "Built: PR 2", and 2026-12-21-capital-raid-design.md §2): the numbers, its three sections and their steps,
 // which parts are open, the crippled rule, the fighters it carries and how they come and go, and when
 // a route card holds a capital. The world pins the parts on, flies the fighters and directs the sector (see world.js);
-// the run draws the cards and plans the complement (see run.js). Pure: every draw is from the stream it is handed.
+// the run draws the cards (see run.js). Pure: every draw is from the stream it is handed.
 import { Vector3 } from 'three';
 import { doorShut } from './capitaldoors.js';
 import { hullPoint } from './boss.js';
@@ -92,6 +92,8 @@ export const TRAIL_TIME = 3;
 export const FOLLOW_BEHIND = 220;
 /** …and no hull within this of the way there from you. */
 export const FOLLOW_CLEAR = 10;
+/** The guard's minelayer runs across a bay this far out of its mouth. */
+export const HAUNT_OUT = 50;
 /** A battle's bays each launch their next group this often while the field has room for it… */
 export const LAUNCH_EVERY = 5;
 /** …each ship of a group this long after the one before, out of the same mouth (as a carrier boss's bays fling them). */

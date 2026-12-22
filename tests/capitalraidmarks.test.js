@@ -63,8 +63,8 @@ for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
   test(`${width}x${height}: labels and arrows stay on screen, off the HUD's words and off each other, wherever the parts are`, () => {
     const spots = [];
     for (const fx of [-0.6, 0.02, 0.2, 0.5, 0.98, 1.6]) for (const fy of [-0.5, 0.03, 0.1, 0.2, 0.5, 0.9, 1.5]) spots.push([fx * width, fy * height]);
-    for (const card of [false, true]) {
-      const keep = markKeepOuts(width, height, card);
+    for (const [card, foes] of [[false, 0], [true, 0], [false, 5], [true, 3]]) {
+      const keep = markKeepOuts(width, height, card, foes);
       for (const [x, y] of spots) {
         const seen = x >= 0 && x <= width && y >= 0 && y <= height;
         const list = ['AFT · FIRE CONTROL 1234', 'MIDSHIP · EMITTER 997', 'FORE · EMITTER 412', 'CANYON · BATTERY 80'].map((text, i) => ({ x: x + i * 7, y: y + i * 3, seen, half: 30, text }));
@@ -74,6 +74,7 @@ for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
           assert.ok(box.x >= 0 && box.x + box.w <= width && box.y >= 0 && box.y + box.h <= height, `on screen: ${at}`);
           for (const k of keep) assert.ok(!overlap(box, k), `clear of the HUD: ${at}`);
           for (const o of list.slice(0, i)) assert.ok(!overlap(box, boxOf(o)), `clear of ${o.text}: ${at}`);
+          if (!m.seen) for (const o of list.slice(0, i)) assert.ok(Math.hypot(m.ax - o.ax, m.ay - o.ay) >= 20, `arrows apart: ${at}`);
           if (!m.seen) for (const k of keep) assert.ok(!overlap({ x: m.ax - 9, y: m.ay - 9, w: 18, h: 18 }, k), `arrow clear: ${at}`);
         });
       }

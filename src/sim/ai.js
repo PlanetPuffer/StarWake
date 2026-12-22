@@ -754,14 +754,17 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
 /** The push off obstacle `o` (`{ pos, radius }`) on `ship`'s path, added to `out` (see avoidance). */
 function push(ship, o, out) {
   if (o.alive === false) return;
-  const pos = ship.flight.position, vel = ship.flight.velocity;
-  _b.copy(o.pos).sub(pos);
-  const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
-  _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
-  _b.copy(_a).sub(o.pos);
+  // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
+  // them clear of its path.
+  const pos = ship.flight.position, vel = ship.flight.velocity, at = o.pos;
+  const vx = vel.x, vy = vel.y, vz = vel.z;
+  const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD)));
+  const ahead = t * LOOKAHEAD;
+  const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
   const clearance = o.radius + ship.radius + AVOID_MARGIN;
-  const d = _b.length();
+  const d = Math.sqrt(x * x + y * y + z * z);
   if (d >= clearance) return;
+  _b.set(x, y, z);
   if (d < 1e-6) upOf(ship.flight.quaternion, _b);
   else _b.divideScalar(d);
   out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
@@ -901,14 +904,15 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
+ * `spare`: a ship it is kept off (a flight's two on you: see squad.js).
  */
-export function pickQuarry(ship, sim) {
+export function pickQuarry(ship, sim, spare = null) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
-  const habit = ship.flying?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
-    if (g && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
+    if (g && g !== spare && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
   }
   if (habit === 'hunter' && seen) return p;
   const rider = ship.role === 'rider';
@@ -1301,12 +1305,16 @@ function loseTractor(ai) {
  * the same across the mouth of the bay it haunts (see world.js stepFleets) instead.
  */
 function minelayer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = ship.haunt ?? target(sim); // a raided capital's guard works round its bay
+  const ai = ship.ai, f = ship.flight, haunt = ship.haunt; // a raided capital's guard works across a bay's mouth
   const params = ROLE_STATS.minelayer.flight;
-  playerFrame(t, ai.axis);
   ai.timer -= dt;
   const side = ai.mode === 'lay' ? -ai.side : ai.side; // laying, it heads for the far side
-  _way.copy(t.position).addScaledVector(_fwd, LAY_AHEAD).addScaledVector(_right, LAY_SIDE * side);
+  if (haunt) _way.copy(haunt.at).addScaledVector(haunt.along, LAY_SIDE * side);
+  else {
+    const t = target(sim);
+    playerFrame(t, ai.axis);
+    _way.copy(t.position).addScaledVector(_fwd, LAY_AHEAD).addScaledVector(_right, LAY_SIDE * side);
+  }
   const c = flyTo(ship, sim, _way, params);
   if (ai.mode === 'run') {
     if (ai.timer <= 0 || f.position.distanceTo(_way) < 40) { ai.mode = 'lay'; ai.timer = LAY_TIME; ai.gap = 0; }
@@ -1368,17 +1376,22 @@ const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.side === s
  */
 export function shelterOf(ship, sim) {
   const f = ship.flight, { ward } = ROLE_STATS[ship.role];
-  let best = null, most = -1, nearest = Infinity;
-  for (const e of sim.enemies) {
-    if (!shelters(e, ship)) continue;
-    const d = e.flight.position.distanceTo(f.position);
-    if (d > ALLY_RANGE) continue;
-    let n = 0;
-    for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= ward.radius) n++;
-    if (n > most || (n === most && d < nearest)) { best = e; most = n; nearest = d; }
+  // Who it may shelter, gathered once, and each pair of them measured once: every warder asks this every step.
+  let n = 0;
+  for (const e of sim.enemies) if (shelters(e, ship)) { _allies[n] = e; _around[n++] = 0; }
+  for (let i = 0; i < n; i++) {
+    const at = _allies[i].flight.position;
+    for (let j = i + 1; j < n; j++) if (_allies[j].flight.position.distanceTo(at) <= ward.radius) { _around[i]++; _around[j]++; }
   }
+  let best = null, most = -1, nearest = Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = _allies[i].flight.position.distanceTo(f.position);
+    if (d <= ALLY_RANGE && (_around[i] > most || (_around[i] === most && d < nearest))) { best = _allies[i]; most = _around[i]; nearest = d; }
+  }
+  _allies.length = 0; // held no longer than the call
   return best;
 }
+const _allies = [], _around = [];
 
 /**
  * A warder (a shield drone, an Aegis) shelters its ally (see shelterOf), sitting `gap` beyond it on the far side from

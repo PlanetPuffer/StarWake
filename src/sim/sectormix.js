@@ -159,11 +159,13 @@ const mateRoom = (wing, mates) => Math.ceil(Math.min(mates, wing) / MATE_ROOM);
 /** The room a squadron's wing of `wing` places adds, `mates` of them your squadron's, with your `capital` (a design, or none). */
 const squadronRoom = (wing, mates, capital) => SQUADRON_FIELD * wing + (capital ? CAPITAL_FIELD[capital] : 0)
   + Math.max(WING_ROOM[capital ?? 'none'][wing], !capital || MATE_CAPITAL_ROOM[capital] ? mateRoom(wing, mates) : 0);
+/** The most ships a rival flight brings (see seating.js): each takes a place of its own on the field. */
+export const MAX_FLIGHT = 5;
 /**
  * The most room a sector adds to the field: an objective's, a squadron's with its biggest wing all mates (with your
- * capital, either design, or without it), a border's or Bloom space's.
+ * capital, either design, or without it), a border's or Bloom space's; and a whole rival flight's beside it.
  */
-export const MAX_FIELD_ROOM = Math.max(
+export const MAX_FIELD_ROOM = MAX_FLIGHT + Math.max(
   ...[null, ...Object.keys(CAPITAL_FIELD)].map((capital) => squadronRoom(SQUADRON_WING[1], SQUADRON_WING[1], capital)), BORDER_FIELD, BLOOM_FIELD,
   ...Object.entries(OBJECTIVES).flatMap(([kind, o]) => Object.values(o.sizing).map((z) => z.field + o.wingField + (MATE_OBJECTIVE_ROOM[kind] ? mateRoom(o.wing ?? 0, o.wing ?? 0) : 0))),
 );

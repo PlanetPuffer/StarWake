@@ -312,13 +312,18 @@ export function shieldedText({ generator, relays }) {
   return `SHIELDED · FIND ITS ${generator ? `GENERATOR AND ${them}` : them}`;
 }
 
-/** A named pilot arriving: a rival of yours hails from the centre (news if it never gets it), anyone else is news. */
+/**
+ * A named pilot arriving: a rival of yours hails from the centre (news if it never gets it), anyone else is news. A
+ * flight of two or more says it once, by its leader, with its count.
+ */
 function pilotArrival(ev, sim) {
-  const arrives = news('bad', `${ev.callsign} ARRIVES · ${ev.tier.toUpperCase()}`, { key: `arrives ${ev.callsign}` });
+  if (ev.lead === false) return null; // a flight's leader names it
+  const count = ev.flight > 1 ? `FLIGHT OF ${ev.flight}` : null;
+  const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
   if (!ev.rival) return { news: arrives };
   return {
     centre: {
-      head: `${ev.callsign} ★`, over: `RIVAL · ${ev.tier.toUpperCase()}`, under: SHIPS[ev.ship].name.toUpperCase(), style: 'hail',
+      head: `${ev.callsign} ★`, over: `RIVAL · ${ev.tier.toUpperCase()}`, under: count ?? SHIPS[ev.ship].name.toUpperCase(), style: 'hail',
       weight: HAIL, seconds: HAIL_TIME, mark: SIDE_MARKS[markKey(ev.side, sim.player.side)], who: ev.callsign, lost: arrives,
     },
   };
@@ -371,6 +376,8 @@ export function messageFor(ev, sim) {
     case 'aceArrive': return { news: news('bad', `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
+    case 'pilotPulls': return { news: news('good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
+    case 'flightBreaks': return { centre: turning('THEY BREAK OFF') };
     case 'pilotDown': return { news: news('good', `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`) };
     case 'bayClear': return { news: news('plain', 'THE BAY CLEARED YOU OUT · LAUNCHED') };
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
