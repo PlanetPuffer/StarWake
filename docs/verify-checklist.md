@@ -689,3 +689,19 @@ are there from the start.
 - [ ] The rest of its wave leaves the ace alone and it stays on you (cloak, and it may turn on them).
 - [ ] From sector 10 its roster card shows both secondaries (seen in the shot), and you are locked or shelled by both.
 - [ ] The Encounters tab's Elite badge on the gunboat (after you have downed a kitted one) reads well with the ace's levels.
+
+## Bosses that last (boss-staying)
+
+Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened, sealing, sealed, cooled).
+
+- [ ] Fight a carrier with your own ship (Shift+9 brings one): does it feel like a boss now, and is it over in half a
+      minute to a minute? Does the hull hardening read as the boss bracing (its seams glowing hot, dull sparks, HARDENED), and never
+      as your gun being broken?
+- [ ] Take it to 60%: the bar stops at the mark and turns blue, SEALED counts 5 down, the hull flares white. Is it plain
+      that you should turn on its parts or get into place, and does 5 s feel right?
+- [ ] With the sound on: the knock of a hit on a hardened hull against a plain hit's crunch, and the slam and low note as
+      it seals.
+- [ ] A creature (leviathan or ovarch): its hide paling reads as the same thing. The ringfort, the maelstrom and the
+      prism in motion: their seams glow without shimmering as they turn.
+- [ ] Break a vent or a bay while it is SEALED: panels tear off and the bar drops as the seal ends.
+- [ ] Encounters, Bosses, any boss: the Hull line reads well under Weaknesses.

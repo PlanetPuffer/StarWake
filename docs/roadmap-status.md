@@ -317,7 +317,8 @@ focus (the owner may reorder them):
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.
-  Its PR 1 (staying power, all eight) comes first, then the carrier's course and boss offence PR 1 as one build.
+  Its PR 1 (staying power, all eight) is **built in PR #NNN**, open; it merges together with the carrier's course and
+  boss offence PR 1, one build, which comes next.
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,
