@@ -46,7 +46,7 @@ import {
 } from './defend.js';
 import { INTERCEPT_TIME, REAR_BEHIND, ROUTE_LENGTH as COURIER_ROUTE, START_OFF, WARP_HOLD, planIntercept } from './intercept.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
-import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkDrift, hulkRadius, wreckClass } from './wreck.js';
+import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
 import { cancelBeam } from './beam.js';
@@ -105,7 +105,7 @@ import { createDome, liveSources, powerLost, stepDome, strainDome } from './dome
 import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullBounds, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
+  createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
   toLocal,
 } from './boss.js';
 import {
@@ -8455,10 +8455,11 @@ export function createSim({
 
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
-   * clear of rocks, hulks and a standing moored enemy (a hostile satellite) by GATE_CLEAR, and away from the bodies'
-   * heat. It fits where this is 0 or more. What drifts is measured with as far as it may yet go, so nothing drifts
-   * into the gate after it opens: a wreck's hulks (see hulkDrift), and every capital (its hull's reach, a capital
-   * downed spreading as it breaks up or drifting crippled, see capitalDrift) and the sections of one broken up.
+   * clear of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
+   * hostile satellite), every capital's hull and the sections of one broken up by GATE_CLEAR, and away from the
+   * bodies' heat. A capital or a section is measured with as far as it may yet drift, so none drifts into the gate
+   * after it opens: a capital downed spreads as it breaks up or drifts crippled (see capital.js capitalDrift), and a
+   * section, tumbling, is the sphere of its reach (see capitalbreak.js sectionDrift). It fits where this is 0 or more.
    */
   function gateRoom(p) {
     const reach = GATE_RADIUS + GATE_CLEAR;
@@ -8469,8 +8470,7 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
-    for (const h of wreckHulks) room = Math.min(room, h.pos.distanceTo(p) - h.radius - hulkDrift(h) - reach);
-    for (const cap of sim.capitals) room = Math.min(room, cap.flight.position.distanceTo(p) - cap.radius - capitalDrift(cap) - reach);
+    for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
     for (const e of sim.enemies) {
       if (e.alive && ROLE_STATS[e.role].moored === true) room = Math.min(room, e.flight.position.distanceTo(p) - e.radius - reach);

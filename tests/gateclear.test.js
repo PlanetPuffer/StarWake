@@ -1,8 +1,9 @@
 // The warp gate opens clear of a downed capital and of a dead boss's wreck (the owner's play, 2026-12-10: "check for
 // nearby things in the way, then spawn"). Shooting a capital's core, or killing a boss, you face the wreck, so the spot
 // ahead where the gate looks first is in it. The gate's one test of room (world.js gateRoom) counts every capital's
-// hull, its breaking sections and a wreck's hulks, each with as far as it may yet drift, so the gate is clear as it
-// opens and nothing of the wreck drifts into it after.
+// hull and its breaking sections, with as far as they may yet drift, so the gate is clear as it opens and nothing of
+// the wreck drifts into it after. A boss's wreck hulks were already counted (rocks of the obstacle grid); its test
+// keeps them so.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -17,6 +18,7 @@ import { DT, controls } from './simkit.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 import { raidSector } from './capitalkit.js';
 
+const GATE_FAR = 550; // the farthest of world.js GATE_DISTANCES: a gate no farther came from a turn of the nose
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
 
 /** Put the player at `at`, still, its nose on `to`. */
@@ -70,6 +72,8 @@ test("a rival capital downed as you face its core: the gate opens clear of its h
     const label = `seed ${seed}`;
     assert.ok(hullGap(theirs, sim.gate.pos) >= GATE_RADIUS + GATE_CLEAR, `${label}: the gate opens ${hullGap(theirs, sim.gate.pos).toFixed(0)} from the wreck's hull`);
     assert.ok(hullGap(ours, sim.gate.pos) >= GATE_RADIUS + GATE_CLEAR, `${label}: and clear of your capital`);
+    const to = sim.gate.pos.clone().sub(sim.player.flight.position), nose = forwardOf(sim.player.flight.quaternion, new Vector3());
+    assert.ok(to.length() <= GATE_FAR && to.angleTo(nose) <= Math.PI / 2 + 1e-9, `${label}: the nearest turn of the nose with room, beside you, not behind (${to.length().toFixed(0)} away, ${(to.angleTo(nose) * 180 / Math.PI).toFixed(0)} degrees off)`);
     const gap = nearestHull(sim, BREAKUP_TIME + HULK_LIFE.capital + 1);
     assert.ok(sim.capitalWrecks.length === 0, `${label}: the sections are gone`);
     assert.ok(gap >= 0, `${label}: a section came ${(-gap).toFixed(0)} inside the gate's ring`);
