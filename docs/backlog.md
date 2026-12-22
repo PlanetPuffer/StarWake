@@ -1773,7 +1773,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **The obstacle grid's faster query is built and left out.** `createSpatialGrid` marking what a query has taken by
   number, in place of a set a query, took (alone) 31% off the prism's step, 10% off a squadron wave's and 5% off a wave
-  with a rival flight, behaviour unchanged; with `push` and `shelterOf`, 28%, 17% and 18%. It is in commit 28eee92
+  with a rival flight, behaviour unchanged; in another sitting, with `push` and
+  `shelterOf`, 28%, 17% and 18%. It is in commit 28eee92
   (`git fetch origin pull/291/head`, then `git show 87db46e -- src/sim/collision.js`). Left out because the prism's
   fight is the yardstick: it gains most, so every limit set against it tightens (`capitalperf`'s "your capital's
   squadron, its boss's fight within 40%" failed). **It needs first a baseline that doesn't move when the sim gets
