@@ -625,7 +625,7 @@ and distance (`objectiveLabel`), out of view an edge arrow of its own class with
 - Not changed, by scope: how visible ships are in a nebula in the scene itself, and the radar's diamond.
 - A running scan no longer rings the courier as it does other enemies: its own mark is always on it.
 
-## Built: squadron sectors down to 30% (PR squadron-share)
+## Built: squadron sectors down to 30% (PR #247)
 
 The owner: "We need to tune it down a bit. Like 30%."
 
