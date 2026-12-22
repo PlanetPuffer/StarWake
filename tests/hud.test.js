@@ -454,3 +454,26 @@ test("the lance's readout: the charge ring to its charge time, then the overchar
   kit.chargeT = 1.2;
   assert.deepEqual(chargeState(kit), { charge: 1, over: 0, charged: true, full: false }, 'no band to fill without an overcharge');
 });
+
+test('the shield gauge reads ACID while a boss\'s acid is on you', async () => {
+  const { installDom } = await import('./domkit.js');
+  const { arena } = await import('./simkit.js');
+  const { PerspectiveCamera } = await import('three');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  globalThis.window.innerWidth = 1280;
+  globalThis.window.innerHeight = 720;
+  const { createHud } = await import('../src/ui/hud.js');
+  const root = document.createElement('div'), hud = createHud(root), sim = arena();
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const draw = () => hud.update(sim, view, new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6), 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
+  const marked = () => root.querySelectorAll('.gauge').filter((e) => e.classList.contains('acid')).map((e) => e.classList.contains('g-shield'));
+  draw();
+  assert.deepEqual(marked(), []);
+  sim.player.acid = 1;
+  draw();
+  assert.deepEqual(marked(), [true], 'the shield alone');
+  sim.player.acid = 0;
+  draw();
+  assert.deepEqual(marked(), []);
+});

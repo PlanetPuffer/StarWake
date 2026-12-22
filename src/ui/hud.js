@@ -564,17 +564,20 @@ function textNode(cls, line) {
 /** A gauge's number: a part left rounds up, so a sliver of hull still shows, but floating-point noise over a whole one does not. */
 export const gaugeText = (v) => String(Math.ceil(v - 1e-9));
 
+/** A gauge; returns what sets it to `v` of `max`. While `acid` clings to you its tag stands over its name (the shield's: it is not refilling). */
 function gauge(parent, label, cls) {
   const row = el('div', `gauge ${cls}`, parent);
   el('span', 'gauge-label', row, label);
   const track = el('div', 'gauge-track', row);
   const fill = el('div', 'gauge-fill', track);
   const value = el('span', 'gauge-value', row, '100');
-  return (v, max) => {
+  el('span', 'gauge-acid', row, 'ACID');
+  return (v, max, acid = false) => {
     const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
     fill.style.transform = `scaleX(${t})`;
     setText(value, gaugeText(v));
     row.classList.toggle('low', t < 0.25);
+    row.classList.toggle('acid', acid);
   };
 }
 
@@ -1505,8 +1508,6 @@ export function createHud(root) {
 
   const gauges = el('div', 'gauges', root);
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
-  const shieldRow = gauges.lastElementChild;
-  el('span', 'gauge-acid', shieldRow, 'ACID'); // over its name while a boss's acid burns on you, holding its refill
   const hull = gauge(gauges, 'HULL', 'g-hull');
   const boost = gauge(gauges, 'BOOST', 'g-boost');
   const radar = createRadar(gauges); // above the gauges, rising with them
@@ -1884,8 +1885,7 @@ export function createHud(root) {
       const width = window.innerWidth, height = window.innerHeight;
       setAttr(overlay, 'viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
-      shield(p.dmg.shield, p.dmg.shieldMax);
-      shieldRow.classList.toggle('acid', p.acid > 0);
+      shield(p.dmg.shield, p.dmg.shieldMax, p.acid > 0);
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
       setText(sector, runLabel(sim));
