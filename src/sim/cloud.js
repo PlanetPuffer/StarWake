@@ -10,7 +10,7 @@ export const WAKE_PUFF = 13.5; // …this big when laid (27 across)…
 export const GLOB_PUFF = 18;   // (a leviathan's glob bursts into one puff this big,
 export const LOB_PUFF = 9;     // an ovarch's lob into several this big)
 export const CLOUD_LIFE = 5;   // …each shrinking to nothing over this long
-export const MAX_PUFFS = 48;   // a 5 s wake at a charge's 120 is 20 puffs, a lob's burst 7: room to spare
+export const MAX_PUFFS = 64;   // a 5 s wake with two lunges in it is about 40 puffs, two spits 8, a lob's burst 7: room to spare
 
 /** Out of a boss's acid (this cloud, an ovarch's stream) it clings to you for `time`, burning on at this `share` of the cloud's rate (see the world's stepCloud). */
 export const CLING = Object.freeze({ time: 3, share: 1 / 3 });

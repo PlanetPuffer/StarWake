@@ -856,7 +856,13 @@ const SERPENT = ({ until = 'true', more = 0, off = 220, how = 'still', first = '
   sim.invincible = ${!mortal};
   ${first};
   const out = () => f.position.clone().sub(boss.flight.position).setY(0).normalize();
-  if (${off} > 0) f.position.copy(boss.flight.position).addScaledVector(out(), ${off}).add(new V(0, ${off} * 0.12, 0));
+  if (${off} > 0) { // both to the middle of the field, clear of every planet and star
+    const way = out(), d = boss.flight.position.clone().negate();
+    for (const at of [boss.flight.position, ...boss.trail.points]) at.add(d);
+    sim.cloud.clear();
+    boss.flight.velocity.clampLength(0, 55);
+    f.position.copy(way.multiplyScalar(${off})).add(new V(0, ${off} * 0.12, 0));
+  }
   look(boss.flight.position);
   let left = null;
   for (let t = 0; t < ${most}; ) {
@@ -1470,14 +1476,14 @@ export const SCENARIOS = {
       { call: JUMP(Math.max(4, sector), JSON.stringify({ boss: 'leviathan', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'leviathan'`) },
       { call: BOSS_IN }, { settle: 2 },
       { call: SERPENT({ first: "ai.mode = 'weave'; ai.timer = 99; ai.spit = 99", more: 4 }) }, { shot: 'weave' },
-      { call: SERPENT({ first: 'ai.spit = 0; ai.timer = 99', until: GLOBS_OUT, more: 0.8 }) }, { shot: 'spit' },
+      { call: SERPENT({ first: "ai.mode = 'weave'; ai.spit = 0; ai.timer = 99", until: GLOBS_OUT, more: 0.8 }) }, { shot: 'spit' },
       { call: SERPENT({ first: 'ai.spit = 99; ai.timer = 99', off: 0, until: `${GLOBS_OUT} === 0`, more: 0.4 }) }, { shot: 'burst' },
-      { call: SERPENT({ first: 'ai.spit = 99; ai.timer = 0', until: `ai.mode === 'poise'`, more: 0.3 }) }, { shot: 'tell-early' },
+      { call: SERPENT({ first: "ai.mode = 'weave'; ai.spit = 99; ai.timer = 0", until: `ai.mode === 'poise'`, more: 0.3 }) }, { shot: 'tell-early' },
       { call: SERPENT({ off: 0, more: 0.55 }) }, { shot: 'tell-late' },
-      { call: SERPENT({ off: 0, until: `ai.mode === 'lunge'`, more: 0.12 }) }, { shot: 'lunge' },
-      { call: SERPENT({ first: 'ai.spit = 99; ai.timer = 99; sim.cloud.lay(f.position, 13.5)', off: 0, more: 0.5, mortal: true }) }, { shot: 'in-acid' },
+      { call: SERPENT({ off: 0, until: `ai.mode === 'lunge'`, more: 0.15 }) }, { shot: 'lunge' },
+      { call: SERPENT({ first: "ai.mode = 'weave'; ai.spit = 99; ai.timer = 99", until: 'sim.cloud.lay(f.position, 13.5) || true', more: 0.5, mortal: true }) }, { shot: 'in-acid' },
       { call: SERPENT({ first: 'sim.cloud.clear(); p.dmg.shield = 60', off: 0, more: 1.2, mortal: true }) }, { shot: 'clinging' },
-      { call: SERPENT({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.timer = 99', off: 100, how: 'round', more: 4 }) }, { shot: 'coil' },
+      { call: SERPENT({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.timer = 99', off: 150, how: 'round', more: 4 }) }, { shot: 'coil' },
     ],
   },
   braced: {

@@ -20,6 +20,7 @@ import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, ac
 import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
+import { CLING } from './cloud.js';
 import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITALS, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
@@ -232,8 +233,8 @@ const ENTRIES = {
     tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, turn square across its line and hold, or boost: it turns after you slower than you fly. Flare its missiles, and stay off its flanks, or break its batteries.',
   },
   leviathan: {
-    name: 'Leviathan', description: 'A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, spits fans of slow acid globs, and leaves a trail of acid cloud behind its head; its body hurts to fly into. Nearly broken, it coils round you between charges, its head, body and fresh cloud sweeping round you.',
-    tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. Fight it from the side: turn across its charge and boost, shoot its globs down, and stay out of its wake. When it starts to coil, break away early.`,
+    name: 'Leviathan', description: `A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, and close by it stops, draws itself up with its jaws alight, then lunges down one straight line. It spits four big globs of acid that burst across your path, and trails acid behind its head. The acid clings: it burns on for ${CLING.time} seconds once you are out, and your shield does not refill while it does. Its body hurts to fly into. With its nodes gone it is in a frenzy and lunges twice in a row. Nearly broken, it coils round you between charges.`,
+    tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
   },
   ringfort: {
     name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows mines.',

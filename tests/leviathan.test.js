@@ -10,7 +10,7 @@ import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, SPACING, along, createTrail, foll
 import { COIL_TURN, ROLE_STATS, WEAVE_WIDTH, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { CLING, CLOUD_STEP, GLOB_PUFF, WAKE_PUFF } from '../src/sim/cloud.js';
-import { GATHER, LUNGE, clearRun } from '../src/sim/lunge.js';
+import { GATHER, LUNGE, clearRun, lungeTell } from '../src/sim/lunge.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 import { pilot } from './bosskit.js';
@@ -837,6 +837,13 @@ test('a stun breaks its lunge off', () => {
   sim.drainEvents();
   assert.equal(boss.ai.mode, 'weave');
   assert.ok(boss.ai.timer > 5);
+});
+
+test('its tell runs from 0 to 1 over its second, and stays there through the strike: what its jaws are lit by', () => {
+  assert.equal(lungeTell({ mode: 'charge', timer: 3 }), 0);
+  assert.equal(lungeTell({ mode: 'poise', timer: LUNGE.tell }), 0);
+  assert.equal(lungeTell({ mode: 'poise', timer: LUNGE.tell / 2 }), 0.5);
+  assert.equal(lungeTell({ mode: 'lunge', timer: 0.4 }), 1);
 });
 
 // ---------- acid that clings ----------

@@ -26,6 +26,7 @@ import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.
 import { createDamageLook } from './damagelook.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
+import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createZoneView, zoneGlow } from './zones.js';
 import { createDebrisView } from './debris.js';
@@ -58,6 +59,8 @@ const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
+const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
+const CLING_DROPS = 6;    // …this many droplets
 const FUME_DROPS = 20; // …a few droplets a puff, so a gout through a pack is not thousands
 export const RECOIL_IN = 0.04;  // a mount's barrels slide back over this long (s) as a shot leaves…
 export const RECOIL_OUT = 0.25; // …and run out again over this long
@@ -104,6 +107,12 @@ export function sawGlow(ship, t) {
   return sawRevs(ship.mount.host) ? 0.85 + 0.15 * Math.sin(t * 30) : 0.55 + 0.15 * Math.sin(t * 9);
 }
 
+/** A leviathan's body or node glowing at `level`, going dark as the jaws light to lunge: only they burn then. */
+function dimmed(mesh, ship, level) {
+  const lit = Math.max(0, 1 - 1.6 * lungeTell(ship.mount.host.ai));
+  mesh.userData.setGlow(level * lit, 0.6 * lit);
+}
+
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
@@ -133,17 +142,19 @@ const LOOKS = {
     mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));
   },
   leviathan(ship, mesh, t) {
-    mesh.userData.setGlow(ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.3 + 0.1 * Math.sin(t * 2));
+    const tell = lungeTell(ship.ai);
+    if (tell > 0) mesh.userData.setGlow(0.4 + 2.6 * tell); // its jaws light through its tell, and burn through the strike
+    else mesh.userData.setGlow(ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.3 + 0.1 * Math.sin(t * 2));
   },
   coil(ship, mesh, t) {
-    mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
+    dimmed(mesh, ship, 0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
   },
   broadside(ship, mesh, t) { // its eye flares over the last VOLLEY_TELL before each volley, and through it
     const { volley, timer, sees } = ship.ai;
     mesh.userData.setGlow(volley > 0 ? 1 : sees && timer < VOLLEY_TELL ? 0.6 + 0.3 * Math.sin(t * 24) : 0.2);
   },
   node(ship, mesh, t) {
-    mesh.userData.setGlow(0.6 + 0.4 * Math.sin(t * 3));
+    dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
   ringfort(ship, mesh, t) { // its belt hums, flaring over the last FORT_TELL before each pulse and (in the phase that sows) each shell
     const { timer, pulse, cap } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
@@ -278,6 +289,7 @@ export function createActors(sim, root) {
   const damage = createDamageLook(effects);
   const wreckage = createWreckage(group, effects);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
+  let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
   const spores = createCloudView(group, sim.spores.max, SPORE_PUFF, 'sporeCloud'); // your spore pods' clouds
   const zones = createZoneView(group);
@@ -604,6 +616,11 @@ export function createActors(sim, root) {
         if (charged) p.mesh.userData.setGlow(0.35 + 0.2 * Math.sin(time * 10), 1);
         else if (p.charged) p.mesh.userData.setGlow(0, 1);
         p.charged = charged;
+        fumes = player.acid > 0 ? fumes - dt : 0;
+        if (player.acid > 0 && fumes <= 0) {
+          fumes = CLING_EVERY;
+          effects.acid(p.mesh.position, FUME_UP, player.radius * 2.5, Math.PI, CLING_DROPS);
+        }
       }
       drone.update(sim.drone, sim.player, alpha, time, dt, stepDt);
       flares.sync(sim.flares, dt, time);

@@ -52,6 +52,7 @@ import { nextPart } from '../sim/battlenext.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
+import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
 
 /**
@@ -63,7 +64,7 @@ export function dangerous(e) {
   const { mode } = e.ai;
   return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
-    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
+    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai))) || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
 }
 
@@ -1051,14 +1052,14 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, whether heavy fire has hardened
- * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), the hull shares where its phases
+ * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
  */
 export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
-    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, marks: [], fuse: null };
+    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, marks: [], fuse: null };
   }
   if (!b?.alive) return null;
   const d = b.dmg;
@@ -1069,15 +1070,16 @@ export function bossBar(sim) {
     armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
     hardened: d.staying.hard && !b.split, // its shards, which never do, are all there is to hit
     sealed: d.staying.seal,
+    frenzied: b.role === 'leviathan' && b.ai.frenzied,
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }
 
-/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
+/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, FRENZIED (a leviathan with no nodes left), and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
 export function bossTags(bar) {
   const braced = bar.sealed > 0 ? `SEALED ${Math.ceil(bar.sealed)}` : bar.hardened ? 'HARDENED' : '';
-  return [bar.armored ? 'ARMORED' : '', braced].filter(Boolean).join(' · ');
+  return [bar.armored ? 'ARMORED' : '', bar.frenzied ? 'FRENZIED' : '', braced].filter(Boolean).join(' · ');
 }
 
 /**
@@ -1465,6 +1467,8 @@ export function createHud(root) {
 
   const gauges = el('div', 'gauges', root);
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
+  const shieldRow = gauges.lastElementChild;
+  el('span', 'gauge-acid', shieldRow, 'ACID'); // over its name while a boss's acid is on you: it cannot refill
   const hull = gauge(gauges, 'HULL', 'g-hull');
   const boost = gauge(gauges, 'BOOST', 'g-boost');
   const radar = createRadar(gauges); // above the gauges, rising with them
@@ -1841,6 +1845,7 @@ export function createHud(root) {
       setAttr(overlay, 'viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
       shield(p.dmg.shield, p.dmg.shieldMax);
+      shieldRow.classList.toggle('acid', p.acid > 0);
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
       setText(sector, runLabel(sim));
