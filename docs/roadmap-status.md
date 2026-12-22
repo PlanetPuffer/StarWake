@@ -214,6 +214,7 @@ to #254, #256, #259, #261, #263.
 | `dreadnought-course` | Boss presence PR 3, the dreadnought's course | in `boss.js` |
 | `raid-finishers` | Capital raid PR 3, the ring run and the forge | in `world.js` |
 | `honest-targeting` | The auto-target picks only what you can hit | before fleet war build 1 |
+| `read-the-fight` | Fleet war build 1: the `NEXT` mark, goal line, broadside figure, news and cards | built in PR #297; the half-hull card becomes `RESERVES OUT` in build 3 |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital

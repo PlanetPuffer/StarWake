@@ -74,7 +74,7 @@ const HOMES = [
   [{ type: 'objectiveDone', bonus: 900000, deduction: 900000 }, ['centre']],
   [{ type: 'descent' }, ['centre']],
   [{ type: 'gateOpen', hole: false }, ['centre']],
-  [{ type: 'gateOpen', hole: true }, ['centre']],
+  [{ type: 'gateOpen', hole: true }, ['news']],
   [{ type: 'pickup', kind: 'credits', credits: 30 }, ['kit']],
   [{ type: 'pickup', kind: 'hull' }, ['kit']],
   [{ type: 'pickup', kind: 'consumable', item: 'repairkit', stowed: true }, ['kit']],
@@ -156,7 +156,7 @@ test('an arrival says the sector in the centre, who attacks and the twist as new
 
 test('the words on the centre, the gate and the lost battle', () => {
   const at = (ev) => messageFor(ev, simOf()).centre;
-  assert.deepEqual([at({ type: 'gateOpen', hole: true }).head, at({ type: 'gateOpen', hole: true }).under], ['WARP HOLE OPEN', 'or stay and fight']);
+  assert.equal(messageFor({ type: 'gateOpen', hole: true }, simOf()).news.text, 'WARP HOLE OPEN · OR STAY AND FIGHT'); // the lost card is up
   const lost = at({ type: 'sectorClear', battle: 'lost', role: 'bastion', bonus: 1000, boss: 2000 });
   assert.deepEqual([lost.head, lost.under], ['CAPITAL CRIPPLED', 'Half clear bonus · +3,000']);
   const clear = at({ type: 'sectorClear', role: 'dreadnought', bonus: 10000, boss: 2250, flawless: true });
