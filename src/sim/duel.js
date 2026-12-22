@@ -9,7 +9,7 @@ import { leaderOf } from './squad.js';
 import { SIDE_IDS } from './sides.js';
 
 export const DUEL = Object.freeze({
-  tough: 2,       // a rival's hull and shield in a duel, times what they are anywhere else: what holds §4.1's win rates
+  tough: 2.2,     // a rival's hull and shield in a duel, times what they are anywhere else: what holds §4.1's win rates
   chance: 1 / 2,  // a squadron card is a duel's…
   from: 4,        // …from this sector…
   apart: 2,       // …unless one of this many sectors flown last was one

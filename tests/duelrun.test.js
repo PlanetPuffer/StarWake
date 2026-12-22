@@ -141,3 +141,18 @@ test('the bars say who is left on each side and how near each is to breaking', a
   assert.equal(duelBars({ ...s, duel: { ...s.duel, ours: null, theirs: null } }), null, 'none until they arrive');
   assert.equal(duelBars({ duel: null }), null);
 });
+
+test('the way out is marked BREAK OFF, the winner never reads as broken, and no reinforcements are promised', async () => {
+  const { callsText, duelBars, gateText, phaseLabel } = await import('../src/ui/hud.js');
+  assert.equal(gateText(1499.6, true, true), 'BREAK OFF 1500');
+  assert.equal(phaseLabel({ phase: 'gate', gate: { hole: true, breakOff: true } }), 'LEAVE BY THE BREAK OFF HOLE');
+  const side = (broken) => ({ size: 2, nerve: broken ? 0 : 2, broken, leaving: new Map(), out: new Set() });
+  const s = { wing: [], duel: { over: 'lost', mates: [], foes: [], ours: side(true), theirs: side(true), squad: { ships: [] } } };
+  assert.equal(duelBars(s).ours.state, 'BROKEN');
+  assert.equal(duelBars(s).theirs.state, 'HELD');
+  s.duel.over = 'won';
+  s.duel.ours = side(false);
+  assert.equal(duelBars(s).ours.state, '0 LEFT');
+  assert.equal(duelBars(s).theirs.state, 'BROKEN');
+  assert.equal(callsText({ calls: 'relay', phase: 'wave', duel: s.duel }), '');
+});

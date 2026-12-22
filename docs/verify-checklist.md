@@ -919,3 +919,14 @@ Reach a city: in flight, L until the biome is a city (sector 5 up); Tab+L turns 
 - **Street lamps** by night and at dusk: the posts, and the pools on the road, from street level and from high up.
 - **Searchlights** (Neon noir, Sandstone): quiet enough? **Steam** over the works: smoke, not beads or blobs?
 - **Heat and frame rate** on the MacBook: ten minutes in a Neon noir city, on High.
+
+## The squadron duel (squadron-duel)
+
+Fly squadron sectors from sector 4 until a route card reads `SQUADRON DUEL` (about one squadron card in two).
+
+- Does it feel like squadron against squadron, or like you against a few ships?
+- Can you always tell who is left on each side and how near each is to breaking? The bar, the tick, the names.
+- Their pilots are 2.2 times as tough as anywhere else. Too spongy? A duel you win by pulling your weight, or a slog?
+- Some duels end within seconds (their leader shot down at once). Welcome, or a let-down?
+- `BREAK OFF`: do you find the hole astern when you want it, and never fly through it by mistake?
+- The nine new lines your squad says as it breaks off.

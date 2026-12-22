@@ -1660,7 +1660,7 @@ export function createSim({
       },
       routed: () => callout('rout', voices()), // your side breaking, said once
       pulls(w) { // one of yours turns away hurt
-        emit({ type: 'pilotPulls', id: w.id, callsign: w.callsign });
+        emit({ type: 'pilotPulls', id: w.id, callsign: w.callsign, mine: true });
         callout('break', [w]);
       },
       pay() {

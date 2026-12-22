@@ -388,7 +388,7 @@ export function messageFor(ev, sim) {
     case 'aceArrive': return { news: news('bad', `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
-    case 'pilotPulls': return { news: news('good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
+    case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
     case 'duelOver': return duelOver(ev.result);

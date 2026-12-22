@@ -586,7 +586,7 @@ const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
  * opens, when nothing more is called (only a relay stands in space, where the gate opens).
  */
 const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
-export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' && sim.phase !== 'duel' ? CALLS_LINES[sim.calls] : '');
+export const callsText = (sim) => (sim.calls && !sim.duel && sim.phase !== 'gate' ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The HUD's bay line heading for a mouth of your side's capital (see landing.js approachOf): the bay, whether your
@@ -829,7 +829,7 @@ export function phaseLabel(sim, status, raid) {
       if (m.done) return `${m.won ? 'COURIER DOWN' : 'COURIER ESCAPED'} · CLEAR THE ESCORT`;
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
     }
-    case 'gate': return sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
+    case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
@@ -1039,18 +1039,19 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
 export function duelBars(sim) {
   const d = sim.duel;
   if (!d?.theirs) return null;
-  const bar = (name, side, pilots) => {
+  const bar = (name, side, pilots, held) => {
     const left = pilots.filter((p) => p.state === 'in').length;
     const near = side.nerve - SQUAD.loss <= side.size / 2 && side.nerve < side.size;
-    return { name, hull: Math.max(0, side.nerve / side.size), pilots, state: side.broken ? 'BROKEN' : `${left} LEFT${near ? ` · ${side.nerve <= side.size / 2 ? 'BREAKING' : 'NEAR BREAKING'}` : ''}` };
+    // A side that won jumps too (see duelfight.js), and held: its flag is no break.
+    return { name, hull: Math.max(0, side.nerve / side.size), pilots, state: held ? 'HELD' : side.broken ? 'BROKEN' : `${left} LEFT${near ? ` · ${side.nerve <= side.size / 2 ? 'BREAKING' : 'NEAR BREAKING'}` : ''}` };
   };
   const stateOf = (ship, leaving) => (!ship?.alive ? 'gone' : leaving ? 'leaving' : 'in');
   return {
     ours: bar('YOUR SQUADRON', d.ours, d.mates.map((m) => {
       const w = sim.wing.find((s) => s.mate?.id === m.id);
       return { name: m.callsign, state: stateOf(w, w?.leaving) };
-    })),
-    theirs: bar('THEIRS', d.theirs, d.foes.map((p, i) => ({ name: p.callsign, state: stateOf(d.squad.ships[i], d.theirs.leaving.has(d.squad.ships[i].id)) }))),
+    }), false),
+    theirs: bar('THEIRS', d.theirs, d.foes.map((p, i) => ({ name: p.callsign, state: stateOf(d.squad.ships[i], d.theirs.leaving.has(d.squad.ships[i].id)) })), d.over === 'lost'),
   };
 }
 
@@ -1094,7 +1095,7 @@ export function dockingFighters(sim) {
 export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');
 
 /** The gate marker's label: what it is (a gate, or a fleet battle's warp hole) and its distance in whole units. */
-export const gateText = (distance, hole = false) => `${hole ? 'WARP HOLE' : 'GATE'} ${Math.round(distance)}`;
+export const gateText = (distance, hole = false, breakOff = false) => `${breakOff ? 'BREAK OFF' : hole ? 'WARP HOLE' : 'GATE'} ${Math.round(distance)}`; // a duel's way out
 
 /** A ground target marker's label: its distance in whole units. */
 export const targetText = (distance) => `${Math.round(distance)}`;
@@ -1872,7 +1873,7 @@ export function createHud(root) {
       gateArrow.style.display = gateOn && !gateSeen ? '' : 'none';
       if (gateSeen) {
         setAttr(gateMark, 'transform', `translate(${gs.x},${gs.y})`);
-        setText(gateLabel, gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole));
+        setText(gateLabel, gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole, sim.gate.breakOff));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
       const heading = approachOf(sim), bs = heading ? projectToScreen(heading.mouth, camera, width, height) : null;
