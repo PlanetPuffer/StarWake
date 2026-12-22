@@ -186,9 +186,9 @@ export function createView(sim, gfx) {
         shakeCamera(camera, shake, time);
       }
 
-      world.update(time, camera, gfx.quality);
+      hazards?.update(dt, time, camera, gfx.quality);
+      world.update(time, camera, gfx.quality, hazards?.dust);
       gate.update(time);
-      hazards?.update(dt, time, camera);
       weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
       pickups.sync(sim.pickups, time);
       decoy.sync(sim.decoy, time);
@@ -203,7 +203,8 @@ export function createView(sim, gfx) {
      */
     redraw() {
       if (!warping) {
-        world.update(time, camera, gfx.quality);
+        hazards?.update(0, time, camera, gfx.quality);
+        world.update(time, camera, gfx.quality, hazards?.dust);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }
       gfx.render();

@@ -46,6 +46,11 @@ const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
   sw.sim.invincible = true; sw.advance(2); ${then}`;
+/** Page code: by the first of a desert's `kind` ('storms', its walls of dust; 'spouts', its tornadoes), `s` in the expressions `at` and `to`. */
+const STORM = (kind, at, to) => SURFACE('desert', 0, `{
+  const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
+  ${FACE(at, to)}
+}`);
 const XYZ = ([x, y, z]) => ({ x, y, z });
 const AT = (arr) => `(${XYZ})(${arr})`;
 /** Page code: your ship \`far\` off the middle of the first capital ship that \`pick\` holds for, looking at its side. */
@@ -75,7 +80,9 @@ const SCENES = {
   rocky: SURFACE('rocky', 220),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
-  sandstorm: SURFACE('desert', 0, `{ const s = sw.sim.hazards.storms[0]; if (!s) throw new Error('no storm'); ${FACE('{ x: s.x, y: sw.sim.terrain.surfaceAt(s.x, s.z) + 60, z: s.z }', '{ x: s.x + 100, y: sw.sim.terrain.surfaceAt(s.x, s.z) + 50, z: s.z }')} }`),
+  sandstorm: STORM('storms', '{ x: s.x, y: mean + 60, z: s.z }', '{ x: s.x + 100, y: mean + 50, z: s.z }'), // deep in a wall of dust
+  stormwall: STORM('storms', '{ x: s.x + c * out, y: mean + 90, z: s.z + n * out }', '{ x: s.x, y: mean + 100, z: s.z }'), // it filling the view
+  tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
   city: SURFACE('city', 60),

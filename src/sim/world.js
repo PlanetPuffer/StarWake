@@ -73,7 +73,7 @@ import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from '
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
-import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
@@ -774,7 +774,7 @@ export function createSim({
       touched: -Infinity, // when its contact last hurt the player (see stepContact)
       jam: 0, // seconds a gear has left jammed (see jamGear)
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
-      spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
+      spoutAgain: 0, // the sim time before which a waterspout or a tornado can't throw the ship again
       climbOut: { until: -Infinity, dir: new Vector3() }, // its way out of the ground, held till then (see ai.js pullUp)
       wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
@@ -9192,13 +9192,13 @@ export function createSim({
     });
   }
 
-  /** Whether `p` is inside a sandstorm. */
+  /** Whether `p` is inside a wall of dust. */
   const stormy = (p) => inStorm(sim.hazards, terrain, p.x, p.y, p.z);
 
   /**
-   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout throws up and
-   * hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first ship it meets,
-   * and breaks; a gust shoves the player. All untyped.
+   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout (or a tornado)
+   * throws up and hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first
+   * ship it meets, and breaks; a gust shoves the player. All untyped.
    */
   function weather(dt) {
     const h = sim.hazards;
@@ -9219,7 +9219,8 @@ export function createSim({
     const spout = inSpout(h, p.x, p.y, p.z, pad);
     if (spout && sim.time >= ship.spoutAgain) {
       ship.spoutAgain = sim.time + SPOUT_AGAIN;
-      const v = ship.flight.velocity, ax = p.x - spout.x, az = p.z - spout.z, d = Math.hypot(ax, az) || 1;
+      const v = ship.flight.velocity, [lx, lz] = funnelLean(spout, Math.min(1, Math.max(0, (p.y - spout.y) / spout.funnel.height)));
+      const ax = p.x - spout.x - lx, az = p.z - spout.z - lz, d = Math.hypot(ax, az) || 1;
       v.y = Math.max(v.y, 0) + SPOUT_LIFT;
       v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
       v.z += (ax / d) * SPOUT_LIFT / 2;

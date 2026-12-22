@@ -657,3 +657,19 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       steps in the dark clouds, the stars as sharp as before; the same in a nebula sector (Shift+N until one).
 - [ ] A planet sector's opening, flying down to the planet: its ground stays as sharp as before right up to the clouds.
 - [ ] Switching High and Low back and forth in the pause screen, and resizing the window, on both: no black or stretched frame.
+
+## Walls of dust and tornadoes (dust-storms)
+
+Start a run, `I`, `N` to sector 5, `L` to a surface and `L` again until a desert. Its two walls of dust and two tornadoes
+are there from the start.
+
+- [ ] From across the arena: each wall reads as a wall of dust, no corner or straight edge in its outline, its billows
+      rolling slowly. Two tornadoes stand out as columns, leaning and swaying.
+- [ ] A wall crossing a mesa: dust stands on the sand and rolls over the top at once; rock sticks out of it, and the wall
+      does not jump up or down as it crosses.
+- [ ] Boost straight into a wall: the view closes smoothly over the edge, with no flash of clear air and no hard line,
+      and opens as smoothly on the way out. Inside, enemies lose you.
+- [ ] Follow a tornado for a minute: it keeps to the sand, turning back from mesas, sites and walls. Touch it: a little
+      hurt, thrown up and spun, not again at once. It should not hide you.
+- [ ] High and Low both: the same shapes and colours (Low has no wisps and softer light), the frame rate steady with a
+      wall filling the screen.

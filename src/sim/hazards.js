@@ -1,18 +1,25 @@
-// A surface's hazard: one per planet type, none in the city. A desert's sandstorms drift across the map and hide
-// whoever is inside one; lava's vents tell with a glow, then throw up a column of fire; ice's wind tells with a
-// rising wind, then gusts, shoving the ship sideways; the ocean's waterspouts wander the sea in plain sight, throwing
-// what touches them; a rocky world's cliffs near the player tell with a dust puff, then drop boulders. Planned from
-// the seed and stepped here; what they do to ships is the sim's (world.js), and every one is told before it acts.
+// A surface's hazard: one per planet type, none in the city. A desert's storms are two walls of dust, which drift across
+// the map and hide whoever is inside one, and two tornadoes, which are the ocean's waterspouts on sand; lava's vents tell
+// with a glow, then throw up a column of fire; ice's wind tells with a rising wind, then gusts, shoving the ship
+// sideways; the ocean's waterspouts wander the sea in plain sight, throwing what touches them; a rocky world's cliffs
+// near the player tell with a dust puff, then drop boulders. Planned from the seed and stepped here; what they do to
+// ships is the sim's (world.js), and every one is told before it acts.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 
 export const HAZARD_OF = Object.freeze({ desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall' });
 
 const ARENA = 1700;            // storms keep their centres this far in each way…
-const STORMS = 3;
+const STORMS = 2;
 const STORM_RADIUS = [180, 260];
 const STORM_SPEED = [10, 18];  // …drifting this fast
-export const STORM_TOP = 600;  // a storm stands this high over the ground
+export const STORM_TOP = 370;  // a wall's top is level, this high over the surface's mean height
+/**
+ * A wall of dust's shape: an oval `long` of its radius to each side of its heading and `short` fore and aft, its edge
+ * pushed in and out by `lobes` ([waves round it, their reach, their share of its phase]), its sides upright to `dome` of
+ * its height and rounding in over that to its top. The rule (stormGap) and the drawing (render/storm.js) both read it.
+ */
+export const STORM_SHAPE = Object.freeze({ long: 1.6, short: 0.625, dome: 0.45, lobes: Object.freeze([[3, 0.07, 1], [5, 0.05, 2.3], [9, 0.03, 4.1]]) });
 
 const VENTS = 6;
 const VENT_FIELD = 1500;       // vents stand inside this each way…
@@ -30,13 +37,24 @@ export const GUST_TIME = 1.2;  // …before it blows this long…
 export const GUST_PUSH = 90;   // …pushing the ship this hard (u/s²)
 
 const SPOUTS = 4;
+const TORNADOES = 2;
 const SPOUT_START = 400;       // spouts start this far from the start…
 const SPOUT_SPEED = 20;        // …wandering this fast…
 const SPOUT_TURN = [4, 8];     // …on a new heading this often (seconds)
-export const SPOUT = Object.freeze({ radius: 24, height: 320 }); // a funnel this wide (its scale), this high over the sea
-// The funnel's profile, a share of SPOUT.radius at each share of its height: `waist` all the way up, `foot` more at
-// the sea (fading out by `footTo`), and `flare` more toward the top (from `flareFrom`). The view draws this shape.
-export const SPOUT_PROFILE = Object.freeze({ waist: 0.7, foot: 0.5, footTo: 0.15, flare: 1.1, flareFrom: 0.35 });
+const SPOUT_SWAY = 0.5;        // …a leaning column turning this fast (radians a second)
+/**
+ * A twisting column, of water at sea (SPOUT) or of dust on sand (TORNADO): its `radius` (a scale), its `height` over its
+ * foot, and its profile, shares of the radius at each share of the height: `waist` all the way up, `foot` more at the
+ * ground (fading out by `footTo`) and `flare` more toward the top (from `flareFrom`). `lean` is how far its top sways out
+ * from over its foot. Over `thins` of its height its dust thins, to nothing at the top, and it touches only as far up as
+ * half of that is left. The rule (inSpout) and the drawing both read it.
+ */
+export const SPOUT = Object.freeze({ radius: 24, height: 320, waist: 0.7, foot: 0.5, footTo: 0.15, flare: 1.1, flareFrom: 0.35, lean: 0, thins: 1 });
+export const TORNADO = Object.freeze({ radius: 24, height: 470, waist: 0.6, foot: 0.9, footTo: 0.2, flare: 3.2, flareFrom: 0.12, lean: 40, thins: 0.72 });
+const SAND_RISE = 20;          // a tornado keeps to sand under this much over the mean height (the dunes; a mesa is over it)…
+const SAND_REACH = 60;         // …all round it this far out, and at this many points…
+const SAND_LOOKS = 12;
+const WALL_CLEAR = 110;        // …and this far from the edge of a wall of dust, as a wall keeps from it
 export const SPOUT_HURT = 10;  // a touch hurts this much…
 export const SPOUT_LIFT = 150; // …and throws the ship up this fast (u/s), spun aside half as fast…
 export const SPOUT_AGAIN = 1.5; // …and not again for this long
@@ -63,8 +81,10 @@ const TRIES = 400;
 /**
  * The hazard of a surface `terrain` of `biome` for `seed`, its vents kept VENT_START from `start` ({ x, z }) and their
  * columns (and the spouts) out of each circle of `clear` ([{ x, z, r }]: the sites, the landmark), or null for a world
- * without one: `{ kind, storms: [{ x, z, radius, vx, vz }], vents: [{ x, z, y, timer, phase }], gust, spouts, rock,
- * boulders, keepOut }`: the gust `{ timer, phase, dir: [x, z] }` or null; the spouts `[{ x, y, z, vx, vz, timer }]` (y its sea's level) and the circles they keep out of; the
+ * without one: `{ kind, storms, vents: [{ x, z, y, timer, phase }], gust, spouts, rock, boulders, keepOut }`: the storms
+ * (walls of dust) `[{ x, z, radius, heading, vx, vz, phase }]` (`heading` the way it faces, kept when it turns back;
+ * `phase` its lobes'); the gust `{ timer, phase, dir: [x, z] }` or null; the spouts (a desert's are its tornadoes)
+ * `[{ x, y, z, vx, vz, timer, funnel, sway }]` (y its sea's level or its sand's) and the circles they keep out of; the
  * rockfall `{ phase, timer, pos, dir }` or null, and its falling boulders `[{ pos, vel, life }]`.
  */
 export function planHazards(terrain, seed, biome, { start, clear = [] }) {
@@ -74,9 +94,11 @@ export function planHazards(terrain, seed, biome, { start, clear = [] }) {
   const h = { kind, storms: [], vents: [], gust: null, spouts: [], rock: null, boulders: [], keepOut: [] };
   if (kind === 'storm') {
     for (let k = 0; k < STORMS; k++) {
-      const radius = r.range(...STORM_RADIUS), reach = ARENA - radius, a = r.range(0, Math.PI * 2), speed = r.range(...STORM_SPEED);
-      h.storms.push({ x: r.range(-reach, reach), z: r.range(-reach, reach), radius, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed });
+      const radius = r.range(...STORM_RADIUS), reach = ARENA - radius, heading = r.range(0, Math.PI * 2), speed = r.range(...STORM_SPEED);
+      h.storms.push({ x: r.range(-reach, reach), z: r.range(-reach, reach), radius, heading, vx: Math.cos(heading) * speed, vz: Math.sin(heading) * speed, phase: 0 });
     }
+    for (const s of h.storms) s.phase = r.range(0, Math.PI * 2);
+    placeSpouts(h, terrain, r, { funnel: TORNADO, count: TORNADOES, start, clear });
   } else if (kind === 'geyser') {
     for (let t = 0; h.vents.length < VENTS && t < TRIES; t++) {
       const x = r.range(-VENT_FIELD, VENT_FIELD), z = r.range(-VENT_FIELD, VENT_FIELD);
@@ -85,14 +107,7 @@ export function planHazards(terrain, seed, biome, { start, clear = [] }) {
       h.vents.push({ x, z, y: terrain.surfaceAt(x, z), timer: r.range(...VENT_IDLE), phase: 'idle' });
     }
   } else if (kind === 'spout') {
-    h.keepOut = clear.map(({ x, z, r: radius }) => ({ x, z, r: radius + SPOUT.radius })); // what a spout never enters
-    for (let t = 0; h.spouts.length < SPOUTS && t < TRIES; t++) {
-      const x = r.range(-VENT_FIELD, VENT_FIELD), z = r.range(-VENT_FIELD, VENT_FIELD);
-      if (Math.hypot(x - start.x, z - start.z) < SPOUT_START || terrain.liquidAt(x, z) === null) continue;
-      if (h.keepOut.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue;
-      const a = r.range(0, Math.PI * 2);
-      h.spouts.push({ x, y: terrain.liquidAt(x, z).level, z, vx: Math.cos(a) * SPOUT_SPEED, vz: Math.sin(a) * SPOUT_SPEED, timer: r.range(...SPOUT_TURN) });
-    }
+    placeSpouts(h, terrain, r, { funnel: SPOUT, count: SPOUTS, start, clear });
   } else if (kind === 'rockfall') h.rock = { phase: 'idle', timer: r.range(...ROCK_IDLE), pos: null, dir: [1, 0] };
   else h.gust = { timer: r.range(...GUST_IDLE), phase: 'idle', dir: [1, 0] };
   return h;
@@ -104,9 +119,56 @@ export const gustStrength = (h) => {
   return !g ? 0 : g.phase === 'blow' ? 1 : g.phase === 'tell' ? 1 - g.timer / GUST_TELL : 0;
 };
 
-/** Whether (x, z) at height `y` is inside a storm of `h` (null: no hazard): its top is level, STORM_TOP over the ground at its centre. */
-export const inStorm = (h, terrain, x, y, z) =>
-  h !== null && h.storms.some((s) => Math.hypot(x - s.x, z - s.z) < s.radius && y < terrain.surfaceAt(s.x, s.z) + STORM_TOP);
+/** Plan `count` spouts of `funnel` into `h`, SPOUT_START from `start`, each on ground it may cross (see spoutMayStand). */
+function placeSpouts(h, terrain, r, { funnel, count, start, clear }) {
+  h.keepOut = clear.map(({ x, z, r: radius }) => ({ x, z, r: radius + funnel.radius })); // what a spout never enters
+  for (let t = 0; h.spouts.length < count && t < TRIES; t++) {
+    const x = r.range(-VENT_FIELD, VENT_FIELD), z = r.range(-VENT_FIELD, VENT_FIELD);
+    if (Math.hypot(x - start.x, z - start.z) < SPOUT_START || !spoutMayStand(h, terrain, funnel, x, z)) continue;
+    const a = r.range(0, Math.PI * 2);
+    h.spouts.push({ x, y: terrain.surfaceAt(x, z), z, vx: Math.cos(a) * SPOUT_SPEED, vz: Math.sin(a) * SPOUT_SPEED, timer: r.range(...SPOUT_TURN), funnel, sway: a });
+  }
+}
+
+/**
+ * Whether a spout of `funnel` may stand at (x, z) of `terrain`: in the arena, out of the clearings, and a waterspout at
+ * sea, a tornado on open sand (no mesa, and no water, within SAND_REACH) clear of the walls of dust.
+ */
+function spoutMayStand(h, terrain, funnel, x, z) {
+  if (Math.max(Math.abs(x), Math.abs(z)) > ARENA || h.keepOut.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) return false;
+  if (funnel === SPOUT) return terrain.liquidAt(x, z) !== null;
+  if (h.storms.some((s) => nearWall(s, terrain, x, z))) return false;
+  const sand = (px, pz) => terrain.heightAt(px, pz) < terrain.mean + SAND_RISE && terrain.liquidAt(px, pz) === null;
+  for (let k = 0; k < SAND_LOOKS; k++) {
+    const a = (k / SAND_LOOKS) * Math.PI * 2;
+    if (!sand(x + Math.cos(a) * SAND_REACH, z + Math.sin(a) * SAND_REACH)) return false;
+  }
+  return sand(x, z);
+}
+
+/** Whether the edge of the wall of dust `s` is within WALL_CLEAR of (x, z), at the ground. */
+const nearWall = (s, terrain, x, z) => stormGap(s, terrain.mean, x, terrain.mean, z) < WALL_CLEAR;
+
+/** How far out a wall of dust's edge is at angle `a` round it (0 the way it faces), a share of its oval's, for its lobes' `phase`. */
+export const stormLobe = (a, phase) => STORM_SHAPE.lobes.reduce((sum, [waves, reach, share]) => sum + reach * Math.sin(waves * a + share * phase), 1);
+
+/**
+ * How far (x, y, z) is outside the wall of dust `s` over ground of mean height `mean`, about in units (under 0 inside it):
+ * near the edge, the distance to it as if the oval had no lobes, so up to twice too much on a lobe's steep side, and 0
+ * exactly on the edge itself. It has no lower limit: the plain under a mesa it covers is inside it too.
+ */
+export function stormGap(s, mean, x, y, z) {
+  const { long, short, dome } = STORM_SHAPE;
+  const c = Math.cos(s.heading), n = Math.sin(s.heading), dx = x - s.x, dz = z - s.z;
+  const along = (c * dx + n * dz) / (s.radius * short), across = (c * dz - n * dx) / (s.radius * long);
+  const lobe = stormLobe(Math.atan2(across, along), s.phase), round = STORM_TOP * (1 - dome);
+  const u = along / lobe, v = across / lobe, w = Math.max(0, y - mean - STORM_TOP * dome) / round;
+  const q = Math.max(Math.hypot(u, v, w), 1e-3); // 1 on the edge
+  return ((q - 1) * q) / Math.max(Math.hypot(u / (s.radius * short), v / (s.radius * long), w / round), 1e-3 / (s.radius * short));
+}
+
+/** Whether (x, y, z) is inside a wall of dust of `h` (null: no hazard). */
+export const inStorm = (h, terrain, x, y, z) => h !== null && h.storms.some((s) => stormGap(s, terrain.mean, x, y, z) < 0);
 
 /** Whether a burning vent's column of `h` holds (x, y, z), to `pad` past its radius. */
 export const inFire = (h, x, y, z, pad = 0) =>
@@ -117,17 +179,20 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-/** A spout funnel's radius at share `k` (0 at the sea, 1 at the top) of its height. */
-export const spoutRadius = (k) => {
-  const { waist, foot, footTo, flare, flareFrom } = SPOUT_PROFILE;
-  return SPOUT.radius * (waist + foot * (1 - smoothstep(0, footTo, k)) + flare * smoothstep(flareFrom, 1, k));
-};
+/** The radius of `funnel` (SPOUT or TORNADO) at share `k` (0 at its foot, 1 at the top) of its height. */
+export const funnelRadius = ({ radius, waist, foot, footTo, flare, flareFrom }, k) =>
+  radius * (waist + foot * (1 - smoothstep(0, footTo, k)) + flare * smoothstep(flareFrom, 1, k));
+
+/** How far the middle of spout `p`'s column is from over its foot at share `k` of its height, [x, z]. */
+export const funnelLean = ({ funnel, sway }, k) => [funnel.lean * k * Math.sin(4.2 * k + sway), funnel.lean * k * Math.cos(3.3 * k + sway)];
 
 /** The spout of `h` whose funnel holds (x, y, z), to `pad` past its surface, or null. */
 export const inSpout = (h, x, y, z, pad = 0) =>
   h?.spouts.find((p) => {
-    const k = (y - p.y) / SPOUT.height;
-    return k > -pad / SPOUT.height && k < 1 + pad / SPOUT.height && Math.hypot(x - p.x, z - p.z) < spoutRadius(Math.min(1, Math.max(0, k))) + pad;
+    const at = (y - p.y) / p.funnel.height, past = pad / p.funnel.height;
+    if (at <= -past || at >= (1 + p.funnel.thins) / 2 + past) return false;
+    const k = Math.min(1, Math.max(0, at)), [lx, lz] = funnelLean(p, k);
+    return Math.hypot(x - p.x - lx, z - p.z - lz) < funnelRadius(p.funnel, k) + pad;
   }) ?? null;
 
 /** The ground's rise over run at (x, z) of `terrain`, [x, z]. */
@@ -165,18 +230,19 @@ function seekCliff(terrain, rng, focus) {
 
 /**
  * Step the hazard `h` by `dt`, `rng` drawing the next rests, winds and headings, `focus` the player's position (or
- * null): storms drift (turning back at the arena's edge), spouts wander the sea (turning back at a shore or the edge),
+ * null): walls of dust drift (going back the way they came at the arena's edge or short of a tornado), spouts wander the
+ * sea or the open sand (turning back where they may not stand, see spoutMayStand),
  * vents, the wind and the rockfall run through rest, tell and act, and boulders fall. The events the step made:
  * `geyserTell` and `geyser` ({ pos }), `gustTell` and `gust` ({ dir }), `rockTell`, `rockfall` and `rockLand` ({ pos }).
  */
 export function stepHazards(h, terrain, rng, dt, focus = null) {
   const events = [];
   for (const s of h.storms) {
+    const from = { x: s.x, z: s.z }, reach = ARENA - s.radius;
     s.x += s.vx * dt;
     s.z += s.vz * dt;
-    const reach = ARENA - s.radius;
-    if (Math.abs(s.x) > reach) { s.x = Math.sign(s.x) * reach; s.vx = -s.vx; }
-    if (Math.abs(s.z) > reach) { s.z = Math.sign(s.z) * reach; s.vz = -s.vz; }
+    if (Math.max(Math.abs(s.x), Math.abs(s.z)) <= reach && !h.spouts.some((p) => nearWall(s, terrain, p.x, p.z))) continue;
+    Object.assign(s, from, { vx: -s.vx, vz: -s.vz });
   }
   for (const v of h.vents) {
     v.timer -= dt;
@@ -189,6 +255,7 @@ export function stepHazards(h, terrain, rng, dt, focus = null) {
   }
   for (const p of h.spouts) {
     p.timer -= dt;
+    p.sway += SPOUT_SWAY * dt;
     if (p.timer <= 0) {
       const a = rng.range(0, Math.PI * 2);
       p.vx = Math.cos(a) * SPOUT_SPEED;
@@ -196,9 +263,8 @@ export function stepHazards(h, terrain, rng, dt, focus = null) {
       p.timer += rng.range(...SPOUT_TURN);
     }
     const x = p.x + p.vx * dt, z = p.z + p.vz * dt;
-    const blocked = Math.max(Math.abs(x), Math.abs(z)) > ARENA || terrain.liquidAt(x, z) === null || h.keepOut.some((c) => Math.hypot(x - c.x, z - c.z) < c.r);
-    if (blocked) { p.vx = -p.vx; p.vz = -p.vz; } // back from a shore, the arena's edge or a clearing
-    else { p.x = x; p.z = z; }
+    if (!spoutMayStand(h, terrain, p.funnel, x, z)) { p.vx = -p.vx; p.vz = -p.vz; } // back the way it came
+    else { p.x = x; p.z = z; p.y = terrain.surfaceAt(x, z); }
   }
   const rock = h.rock;
   if (rock) {

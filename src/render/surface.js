@@ -1,6 +1,7 @@
 // A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope
 // and detailed per pixel (see grounddetail.js), the props standing on it (see props.js) drawn with each chunk, any
-// ruins, the liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
+// ruins, the liquid over its lows, a sky dome with the sun in it (and a desert's dust, once you are in it), fog in the
+// horizon's colour, and drifting clouds.
 import * as THREE from 'three';
 import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
@@ -10,6 +11,7 @@ import { OVERGROWN, propsGeometry } from './props.js';
 import { BUILDING_SHAPES, buildingsGeometry, withWindows } from './buildings.js';
 import { createWater } from './water.js';
 import { radialFog } from './fog.js';
+import { NOISE_GLSL } from './glsl.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
@@ -31,6 +33,13 @@ export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], SURFACE
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
 const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30], alien: [-34, 66] };
 const LAVA = 0xff5a1a;
+
+/** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
+export const DUST = new THREE.Color(0.3, 0.175, 0.085);
+const DUST_OVERHEAD = new THREE.Color(0.32, 0.19, 0.095);
+
+/** The way to the sun of a surface planned as `plan`. */
+export const sunDirection = (plan) => new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - plan.sunElevation, plan.sunAzimuth);
 
 /** A chunk's key: chunk (i, j) covers [i, i + 1) × [j, j + 1) chunk sides. */
 export const chunkKey = (i, j) => `${i},${j}`;
@@ -124,20 +133,29 @@ const SKY_VERTEX = /* glsl */ `
   }`;
 const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uZenith, uHorizon, uSun, uSunDir;
+  uniform float uDust, uTime;
+  uniform vec2 uWind;
   varying vec3 vDir;
+  ${NOISE_GLSL}
   void main() {
     vec3 d = normalize(vDir);
     vec3 c = mix(uHorizon, uZenith, pow(max(d.y, 0.0), 0.55));
     float s = max(dot(d, uSunDir), 0.0);
-    c += uSun * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.12);
+    c += uSun * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.12) * (1.0 - 0.75 * uDust);
+    if (uDust > 0.0) { // bands of dust streaming overhead
+      vec3 w = vec3(dot(d.xz, uWind), d.y * 3.2, dot(d.xz, vec2(-uWind.y, uWind.x)));
+      float n = snoise(w * 1.6 - vec3(uTime * 0.8, 0.0, 0.0)) * 0.6 + snoise(w * 4.1 - vec3(uTime * 1.7, uTime * 0.1, 0.0)) * 0.4;
+      c *= 1.0 + uDust * 0.3 * n * smoothstep(0.22, 0.6, d.y);
+    }
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
 
 /**
- * The surface world of `sim` (whose `terrain` is set) under `root`: `update(time, camera, quality)` each frame sets
- * the ground's detail for the quality, streams the chunks and moves the sky, liquid and clouds with the camera;
+ * The surface world of `sim` (whose `terrain` is set) under `root`: `update(time, camera, quality, dust)` each frame sets
+ * the ground's detail for the quality, streams the chunks, moves the sky, liquid and clouds with the camera and turns
+ * the sky to dust by `dust`, how deep in a wall of it the camera is (0 to 1, see storm.js);
  * `dispose()` frees what it built.
  */
 export function createSurfaceWorld(sim, root, scene) {
@@ -146,7 +164,7 @@ export function createSurfaceWorld(sim, root, scene) {
   const colors = groundColors(plan);
   const horizon = new THREE.Color(plan.sky.horizon).multiplyScalar(SKY_LIGHT), zenith = new THREE.Color(plan.sky.zenith).multiplyScalar(SKY_LIGHT);
   const sunColor = new THREE.Color(sim.plan.star.color).lerp(new THREE.Color(0xffffff), 0.5); // the air pales the star's colour
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - plan.sunElevation, plan.sunAzimuth);
+  const sunDir = sunDirection(plan);
 
   scene.fog = new THREE.Fog(horizon, ...surfaceFog(plan.biome));
 
@@ -154,7 +172,10 @@ export function createSurfaceWorld(sim, root, scene) {
     new THREE.SphereGeometry(SKY_RADIUS, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uZenith: { value: zenith }, uHorizon: { value: horizon }, uSun: { value: sunColor }, uSunDir: { value: sunDir } },
+      uniforms: {
+        uZenith: { value: zenith.clone() }, uHorizon: { value: horizon.clone() }, uSun: { value: sunColor }, uSunDir: { value: sunDir },
+        uDust: { value: 0 }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) },
+      },
       vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT,
     }),
   );
@@ -254,7 +275,7 @@ export function createSurfaceWorld(sim, root, scene) {
   build(Infinity); // the ground in view is there from the first frame
 
   return {
-    update(time, camera, quality) {
+    update(time, camera, quality, dust = 0) {
       detail.setQuality(quality);
       detail.setTime(time);
       water?.setQuality(quality);
@@ -263,6 +284,11 @@ export function createSurfaceWorld(sim, root, scene) {
       want(p.x, p.z);
       build(BUILDS);
       sky.position.copy(p);
+      const air = sky.material.uniforms;
+      air.uZenith.value.copy(zenith).lerp(DUST_OVERHEAD, dust);
+      air.uHorizon.value.copy(horizon).lerp(DUST, dust);
+      air.uDust.value = dust;
+      air.uTime.value = time;
       if (liquid) {
         liquid.position.x = Math.round(p.x / CHUNK) * CHUNK;
         liquid.position.z = Math.round(p.z / CHUNK) * CHUNK;

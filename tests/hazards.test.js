@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { BOULDER, GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, ROCK_TELL, SPOUT, inSpout, planHazards, spoutRadius, stepHazards } from '../src/sim/hazards.js';
+import { BOULDER, GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, ROCK_TELL, SPOUT, SPOUT_LIFT, STORM_SHAPE, STORM_TOP, TORNADO, funnelLean, funnelRadius, inSpout, inStorm, planHazards, stepHazards, stormGap, stormLobe } from '../src/sim/hazards.js';
 
 const START = { x: 0, z: 0 };
 const ground = (biome, seed = 1) => createTerrain(planSurface(seed, biome));
@@ -31,7 +31,7 @@ test('every wild world has its hazard, and the city none', () => {
     assert.equal(h.storms.length > 0, biome === 'desert', `${biome}: storms`);
     assert.equal(h.vents.length > 0, biome === 'lava', `${biome}: vents`);
     assert.equal(h.gust !== null, biome === 'ice', `${biome}: gust`);
-    assert.equal(h.spouts.length > 0, biome === 'ocean', `${biome}: spouts`);
+    assert.equal(h.spouts.length > 0, biome === 'ocean' || biome === 'desert', `${biome}: spouts`);
     assert.equal(h.rock !== null, biome === 'rocky', `${biome}: rockfall`);
   }
 });
@@ -43,20 +43,125 @@ test('the same seed plans the same hazards; another seed differs', () => {
   }
 });
 
-test('three sandstorms 180 to 260 across drift inside the arena', () => {
+test('two walls of dust, 180 to 260 in radius, drift inside the arena', () => {
   const terrain = ground('desert'), h = planHazards(terrain, 1, 'desert', { start: START });
-  assert.equal(h.storms.length, 3);
+  assert.equal(h.storms.length, 2);
   const at = h.storms.map((s) => ({ x: s.x, z: s.z }));
   for (const s of h.storms) {
     assert.ok(s.radius >= 180 && s.radius <= 260, `radius ${s.radius}`);
     const speed = Math.hypot(s.vx, s.vz);
     assert.ok(speed >= 10 - 1e-9 && speed <= 18 + 1e-9, `speed ${speed}`);
   }
+  const rng = createRng(1).fork('hazard steps');
   for (let i = 0; i < Math.round(300 / DT); i++) {
-    stepHazards(h, terrain, null, DT);
+    stepHazards(h, terrain, rng, DT);
     for (const s of h.storms) assert.ok(Math.max(Math.abs(s.x), Math.abs(s.z)) <= 1700, 'a storm left the arena');
   }
   assert.ok(h.storms.every((s, i) => Math.hypot(s.x - at[i].x, s.z - at[i].z) > 1), 'the storms stood still');
+});
+
+test('a wall of dust starts and drifts as a storm always has, whatever else its desert draws', () => {
+  const was = { // where the build before the walls of dust started them: x, z, radius, vx, vz
+    1: [[1302.561986, -299.397147, 189.651366, 11.211369, 4.398832], [1252.43402, -609.626947, 241.975393, 7.248773, 9.668304]],
+    2: [[-40.64748, 841.320322, 243.053328, -5.815906, 12.28036], [578.498358, 996.872371, 207.808058, 5.848837, -15.58014]],
+  };
+  for (const [seed, storms] of Object.entries(was)) {
+    const h = plan('desert', Number(seed));
+    assert.deepEqual(h.storms.map((s) => [s.x, s.z, s.radius, s.vx, s.vz].map((v) => Number(v.toFixed(6)))), storms, `seed ${seed}`);
+  }
+});
+
+test('a wall of dust hides the plain and the top of the mesa it crosses, under one level top', () => {
+  let crossed = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const terrain = ground('desert', seed), s = plan('desert', seed).storms[0], h = { storms: [s] };
+    s.radius = 220;
+    for (let x = -1300; x <= 1300 && crossed < seed * 5; x += 40) {
+      for (let z = -1300; z <= 1300 && crossed < seed * 5; z += 40) {
+        const c = Math.cos(s.heading), n = Math.sin(s.heading), at = (d) => [x - n * d, z + c * d]; // to its side, along its long way
+        const [px, pz] = at(150), [mx, mz] = at(-150), plain = terrain.surfaceAt(px, pz), mesa = terrain.surfaceAt(mx, mz);
+        if (plain > terrain.mean + 10 || mesa < terrain.mean + 140) continue;
+        crossed++;
+        Object.assign(s, { x, z });
+        assert.ok(inStorm(h, terrain, px, plain + 5, pz), 'a ship on the plain is seen');
+        assert.ok(inStorm(h, terrain, mx, mesa + 5, mz), 'a ship on the mesa is seen');
+        assert.ok(!inStorm(h, terrain, x, terrain.mean + STORM_TOP + 1, z) && inStorm(h, terrain, x, terrain.mean + STORM_TOP - 1, z), 'the top is not level');
+      }
+    }
+  }
+  assert.ok(crossed >= 10, `only ${crossed} cliffs crossed: the test proves little`);
+});
+
+test('a wall of dust is an oval across its heading, lobed at its edge, its sides upright and then rounding in to its top', () => {
+  const terrain = ground('desert'), s = { x: 100, z: -50, radius: 200, heading: 0.7, phase: 1.3 }, h = { storms: [s] };
+  const c = Math.cos(s.heading), n = Math.sin(s.heading);
+  let narrow = 2, wide = 0;
+  for (let a = 0; a < Math.PI * 2; a += 0.1) {
+    const lobe = stormLobe(a, s.phase);
+    narrow = Math.min(narrow, lobe);
+    wide = Math.max(wide, lobe);
+    for (const k of [0.1, 0.4, 0.6, 0.8, 0.95]) {
+      const round = k <= STORM_SHAPE.dome ? 1 : Math.sqrt(1 - ((k - STORM_SHAPE.dome) / (1 - STORM_SHAPE.dome)) ** 2);
+      const at = (share) => {
+        const u = Math.cos(a) * lobe * round * share * 0.625 * 200, v = Math.sin(a) * lobe * round * share * 1.6 * 200;
+        return [s.x + c * u - n * v, terrain.mean + k * STORM_TOP, s.z + n * u + c * v];
+      };
+      assert.ok(inStorm(h, terrain, ...at(0.99)), `seen just inside at ${a.toFixed(1)}, ${k}`);
+      assert.ok(!inStorm(h, terrain, ...at(1.01)), `hidden just outside at ${a.toFixed(1)}, ${k}`);
+      assert.ok(Math.abs(stormGap(s, terrain.mean, ...at(1))) < 0.01, 'the edge is not at no distance');
+    }
+  }
+  assert.ok(narrow > 0.85 && narrow < 0.95 && wide < 1.15 && wide > 1.05, `lobes ${narrow.toFixed(2)} to ${wide.toFixed(2)}`);
+  // The gap is a distance: 20 outside each end of it reads about 20.
+  for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const r = (u ? 0.625 : 1.6) * 200 * stormLobe(Math.atan2(v, u), s.phase) + 20;
+    const gap = stormGap(s, terrain.mean, s.x + (c * u - n * v) * r, terrain.mean, s.z + (n * u + c * v) * r);
+    assert.ok(Math.abs(gap - 20) < 3, `20 out reads ${gap.toFixed(1)}`);
+  }
+  assert.ok(stormGap(s, terrain.mean, s.x, terrain.mean, s.z) < -100, 'its middle is not deep inside');
+});
+
+test("at the arena's edge a wall of dust goes back the way it came, its heading as it was", () => {
+  const terrain = ground('desert'), h = plan('desert'), s = h.storms[0];
+  h.spouts.length = 0;
+  h.storms.length = 1;
+  Object.assign(s, { x: 1700 - s.radius - 1, z: 200, heading: 0.4, vx: Math.cos(0.4) * 15, vz: Math.sin(0.4) * 15 });
+  const line = (p) => Math.sin(0.4) * (p.x - s0.x) - Math.cos(0.4) * (p.z - s0.z), s0 = { x: s.x, z: s.z };
+  for (let i = 0; i < 60 / DT; i++) stepHazards(h, terrain, null, DT);
+  assert.equal(s.heading, 0.4, 'it spun');
+  assert.ok(s.x < s0.x - 400, 'it never went back');
+  assert.ok(Math.abs(line(s)) < 1e-6, 'it left its line');
+});
+
+/** The highest the ground of `terrain` stands within `reach` of (x, z). */
+function highest(terrain, x, z, reach) {
+  let top = -Infinity;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) for (const k of [0, 0.5, 1]) top = Math.max(top, terrain.surfaceAt(x + Math.cos(a) * reach * k, z + Math.sin(a) * reach * k));
+  return top;
+}
+
+test('two tornadoes wander the open sand: their feet on the ground, never over a mesa, a clearing or into a wall of dust', () => {
+  const clear = [{ x: 0, z: 0, r: 150 }, { x: 600, z: -300, r: 200 }, { x: -700, z: 500, r: 180 }];
+  for (const seed of [1, 2, 3, 4]) {
+    const terrain = ground('desert', seed), h = planHazards(terrain, seed, 'desert', { start: START, clear });
+    assert.equal(h.spouts.length, 2, `seed ${seed}`);
+    const rng = createRng(seed).fork('hazard steps'), at = h.spouts.map((p) => [p.x, p.z]);
+    let moved = 0;
+    for (let i = 0; i < 180 / DT; i++) {
+      stepHazards(h, terrain, rng, DT);
+      if (i % 20) continue;
+      for (const [k, p] of h.spouts.entries()) {
+        const where = `seed ${seed}, ${(i * DT).toFixed(0)} s`;
+        assert.equal(p.funnel, TORNADO);
+        assert.ok(Math.abs(p.y - terrain.surfaceAt(p.x, p.z)) < 1e-9, `${where}: its foot is off the ground`);
+        assert.ok(highest(terrain, p.x, p.z, 40) < terrain.mean + 30, `${where}: a tornado on a cliff`);
+        for (const c of clear) assert.ok(Math.hypot(p.x - c.x, p.z - c.z) >= c.r + TORNADO.radius, `${where}: a tornado on a site`);
+        for (const s of h.storms) assert.ok(stormGap(s, terrain.mean, p.x, p.y, p.z) > 100, `${where}: a tornado in a wall`);
+        moved = Math.max(moved, Math.hypot(p.x - at[k][0], p.z - at[k][1]));
+      }
+    }
+    assert.ok(moved > 50, `seed ${seed}: the tornadoes stood still`);
+  }
 });
 
 test('six vents on dry ground away from the start, each told for 2 s before it burns for 1.5 s', () => {
@@ -111,7 +216,7 @@ const { Vector3 } = await import('three');
 const { createSim } = await import('../src/sim/world.js');
 const { target } = await import('../src/sim/ai.js');
 const { controls } = await import('./simkit.js');
-const { GEYSER, STORM_TOP } = await import('../src/sim/hazards.js');
+const { GEYSER } = await import('../src/sim/hazards.js');
 const hp = (ship) => ship.dmg.shield + ship.dmg.hull;
 
 /** Steps `sim` for `seconds`, the player held at `at` (if given) looking along -z; the events. */
@@ -128,11 +233,12 @@ function hold(sim, seconds, at = null, extra = {}) {
   }
   return events;
 }
-/** A storm of `sim`'s, standing still over (x, z). */
+/** A wall of dust of `sim`'s, standing still over (x, z), facing down x, so its long way is along z. */
 function stormAt(sim, x, z) {
   const s = sim.hazards.storms[0];
-  Object.assign(s, { x, z, vx: 0, vz: 0, radius: 200 });
+  Object.assign(s, { x, z, vx: 0, vz: 0, radius: 200, heading: 0 });
   for (const o of sim.hazards.storms.slice(1)) Object.assign(o, { x: 1500, z: 1500, vx: 0, vz: 0 });
+  for (const p of sim.hazards.spouts) Object.assign(p, { x: -1500, z: 1500, vx: 0, vz: 0, timer: 1e9 });
   return s;
 }
 
@@ -158,7 +264,7 @@ test('in a sandstorm the player is unseen: the enemies hold fire and make for wh
   hold(sim, DT, at);
   assert.equal(sim.player.unseen, false, 'still unseen out of the storm');
   const over = at.clone();
-  over.y = sim.terrain.surfaceAt(over.x, over.z) + STORM_TOP + 50;
+  over.y = sim.terrain.mean + STORM_TOP + 10;
   stormAt(sim, at.x, at.z);
   hold(sim, DT, over);
   assert.equal(sim.player.unseen, false, 'unseen over the top of a storm');
@@ -227,18 +333,6 @@ test('a gust shoves the player along the wind and does no harm', () => {
   assert.equal(gust.hurt, 0);
 });
 
-test("inside a storm the fog closes in over half a second, and clears as fast", async () => {
-  const { STORM_FOG, closeFog } = await import('../src/render/hazards.js');
-  assert.deepEqual(STORM_FOG, [20, 160]);
-  let k = 0;
-  for (let i = 0; i < 15; i++) k = closeFog(k, true, DT);
-  assert.ok(k > 0.4 && k < 0.6, `closed ${k.toFixed(2)} in a quarter second`);
-  for (let i = 0; i < 30; i++) k = closeFog(k, true, DT);
-  assert.equal(k, 1);
-  for (let i = 0; i < 31; i++) k = closeFog(k, false, DT);
-  assert.equal(k, 0);
-});
-
 test('an enemy in a sandstorm cannot see out of it: a gun under a storm holds fire at a player in clear air', () => {
   const fired = (storm) => {
     const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
@@ -294,9 +388,9 @@ test('four waterspouts wander the sea, never onto land or out of the arena', () 
 
 test('a spout touches what is inside its funnel as drawn: wide at the sea, pinched at the waist, flared at the top', () => {
   const terrain = ground('ocean'), h = planHazards(terrain, 1, 'ocean', { start: START }), p = h.spouts[0];
-  assert.ok(spoutRadius(0.25) < spoutRadius(0) && spoutRadius(0.25) < spoutRadius(0.95), 'no waist');
+  assert.ok(funnelRadius(SPOUT, 0.25) < funnelRadius(SPOUT, 0) && funnelRadius(SPOUT, 0.25) < funnelRadius(SPOUT, 0.95), 'no waist');
   for (const k of [0.02, 0.25, 0.6, 0.95]) {
-    const y = p.y + k * SPOUT.height, r = spoutRadius(k);
+    const y = p.y + k * SPOUT.height, r = funnelRadius(SPOUT, k);
     assert.equal(inSpout(h, p.x + r - 1, y, p.z), p, `not touched inside at ${k}`);
     assert.equal(inSpout(h, p.x + r + 1, y, p.z), null, `touched outside at ${k}`);
     assert.equal(inSpout(h, p.x + r + 1, y, p.z, 2), p, `the pad at ${k}`);
@@ -391,6 +485,57 @@ test('a waterspout throws an enemy too', () => {
   assert.ok(hp(dart) < full, 'the spout spared an enemy');
 });
 
+/** A desert sim with its first tornado standing still, the other and the walls sent far off. */
+function tornadoSim() {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  const [p, ...rest] = sim.hazards.spouts;
+  Object.assign(p, { vx: 0, vz: 0, timer: 1e9 });
+  for (const o of [...rest, ...sim.hazards.storms]) Object.assign(o, { x: 3000, z: 3000, vx: 0, vz: 0, timer: 1e9 });
+  return { sim, p };
+}
+
+test('a tornado throws and hurts a ship as a waterspout does, once a touch, and an enemy too', () => {
+  const { sim, p } = tornadoSim();
+  const at = new Vector3(p.x, p.y + 60, p.z), full = hp(sim.player);
+  const events = hold(sim, DT, at);
+  assert.ok(sim.player.flight.velocity.y > 100, `thrown up at ${sim.player.flight.velocity.y.toFixed(0)}`);
+  assert.ok(Math.abs(full - hp(sim.player) - SPOUT_HURT) < 1e-6, `took ${full - hp(sim.player)}`);
+  assert.equal(events.filter((e) => e.type === 'spout').length, 1);
+  const once = hp(sim.player);
+  hold(sim, SPOUT_AGAIN - 0.2, at);
+  assert.equal(hp(sim.player), once, 'hurt again within a touch');
+  hold(sim, 0.4, at);
+  assert.ok(hp(sim.player) < once, 'never hurt again');
+  const dart = sim.spawnEnemy('dart', at.clone()), whole = hp(dart);
+  dart.flight.velocity.set(0, 0, 0);
+  hold(sim, DT, at.clone().add(new Vector3(800, 200, 0)));
+  assert.ok(hp(dart) < whole, 'the tornado spared an enemy');
+});
+
+test('a tornado is touched where it is drawn: its column leans and sways, flaring to its top', () => {
+  const { sim, p } = tornadoSim(), h = sim.hazards;
+  for (const sway of [0, 2, 4.5]) {
+    p.sway = sway;
+    for (const k of [0.02, 0.3, 0.6, 0.84]) {
+      const [lx, lz] = funnelLean(p, k), y = p.y + k * TORNADO.height, r = funnelRadius(TORNADO, k);
+      assert.equal(inSpout(h, p.x + lx + r - 1, y, p.z + lz), p, `not touched inside at ${k}`);
+      assert.equal(inSpout(h, p.x + lx + r + 1, y, p.z + lz), null, `touched outside at ${k}`);
+    }
+  }
+  assert.ok(Math.hypot(...funnelLean(p, 1)) > 20, 'it stands straight');
+  const was = p.sway;
+  stepHazards(h, sim.terrain, createRng(1), 2);
+  assert.ok(Math.abs(p.sway - was - 1) < 1e-9, 'it does not sway');
+  assert.ok(funnelRadius(TORNADO, 0.25) < funnelRadius(TORNADO, 0) && funnelRadius(TORNADO, 1) > 80, 'no funnel');
+});
+
+test('a tornado hides no one', () => {
+  const { sim, p } = tornadoSim();
+  hold(sim, DT, new Vector3(p.x, p.y + 60, p.z));
+  assert.equal(sim.player.unseen, false);
+  assert.equal(sim.player.stormed, false);
+});
+
 test('a falling boulder hurts and knocks a ship it meets, and breaks on it', () => {
   const sim = createSim({ seed: 1, surface: { biome: 'rocky' } });
   sim.hazards.rock.timer = 1e9;
@@ -467,7 +612,6 @@ test('waterspouts keep out of the sites and the landmark as they wander', () => 
 
 // The reviews' leftovers.
 const { forwardOf } = await import('../src/sim/flight.js');
-const { inStorm } = await import('../src/sim/hazards.js');
 const ahead = (sim, dist) => forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(dist).add(sim.player.flight.position);
 
 /** A desert sim (flying `loadout`, if given) with the player held high over open ground, its storms sent far off; the player's spot. */
@@ -540,20 +684,6 @@ test('a leech cannot find a player in a sandstorm to latch on', () => {
   assert.equal(latch(true), 0, 'the leech latched onto a player in a storm');
 });
 
-test("a storm's top is level across it, where it is drawn: its centre's ground plus STORM_TOP", () => {
-  const terrain = ground('desert'), h = planHazards(terrain, 1, 'desert', { start: START });
-  const st = h.storms[0];
-  let spot = null;
-  for (let a = 0; a < Math.PI * 2 && !spot; a += 0.1) for (let r = 20; r < st.radius - 5 && !spot; r += 10) {
-    const x = st.x + Math.cos(a) * r, z = st.z + Math.sin(a) * r;
-    if (Math.abs(terrain.surfaceAt(x, z) - terrain.surfaceAt(st.x, st.z)) > 4) spot = { x, z };
-  }
-  assert.ok(spot, 'no ground under the storm off its centre level');
-  const top = terrain.surfaceAt(st.x, st.z) + STORM_TOP;
-  assert.ok(inStorm(h, terrain, spot.x, top - 1, spot.z), 'not in the storm under its top');
-  assert.ok(!inStorm(h, terrain, spot.x, top + 1, spot.z), 'in the storm over its top');
-});
-
 test('a geyser kill scores nothing: no points for the fire', () => {
   const sim = createSim({ seed: 1, surface: { biome: 'lava' } });
   const v = sim.hazards.vents[0];
@@ -600,4 +730,13 @@ test('a boulder shrinks away over its last moments, in the sim as drawn, and one
   assert.equal(h.boulders.length, 1, 'gone whole the moment it came to rest');
   for (let i = 0; i < 60; i++) stepHazards(h, terrain, rng, DT, null);
   assert.equal(h.boulders.length, 0, 'it never faded away');
+});
+
+test("a tornado spins a ship round its leaning column, not round its foot", () => {
+  const { sim, p } = tornadoSim();
+  p.sway = 0;
+  const k = 0.7, [lx, lz] = funnelLean(p, k), r = funnelRadius(TORNADO, k) * 0.6;
+  hold(sim, DT, new Vector3(p.x + lx + r, p.y + k * TORNADO.height, p.z + lz));
+  const v = sim.player.flight.velocity;
+  assert.ok(Math.abs(v.x) < 4 && v.z > SPOUT_LIFT / 2 - 4, `thrown (${v.x.toFixed(0)}, ${v.z.toFixed(0)}) aside`);
 });
