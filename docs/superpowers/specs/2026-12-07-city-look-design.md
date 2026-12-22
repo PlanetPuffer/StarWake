@@ -332,7 +332,8 @@ either order), clearing in 69 s and 100 s (main 57 and 101).
 
 - The rail is planned before the landmark, and the landmark keeps out of it, so the convoy can ride it. It is planned
   round the district clearings and the start. Its clearing is not added to `sim.clearings`.
-- A city's train has at least 1,700 of line to run: at 600 a perfect pilot let one in six escape at sector 9.
+- A city's train has at least 1,700 of line to run, and no rail line is shorter than 1,920: with shorter runs a
+  perfect pilot who went for another target first lost a train now and then.
 - The station is a slab block up to the deck with a vault on top; the train levels no shelter pad.
 - The spaceport is the 8 or 9 blocks nearest its centre only; other blocks near it take the next centre's kind.
 - Mostly one rail line (`MAX_RAIL`); pipe runs in some tank farms; mid-rise 2 or 3 slabs, deeper and shorter; the
@@ -343,5 +344,6 @@ either order), clearing in 69 s and 100 s (main 57 and 101).
   sky, fog and clouds change with the palette; the sun and hemisphere lights stay the plan's, so targets are lit as
   before. A district's stand is drawn darker than the city round it.
 - A building gives off a little of its own colour, so a palette still reads on the side the sun misses.
-- Step time: `tests/cityperf.test.js` holds a city surface within 3.5 times the busiest boss fight (main measured
-  about 2.3 times).
+- Step time: `tests/cityperf.test.js` holds a city surface within 2.5 times the busiest boss fight (main measured
+  1.5 to 2 times, up to 2.7 on a loaded machine; the branch the same).
+- Building a city surface (seeds 1 to 40, sector 9): 50 ms on average, 80 at most (main 58 and 176), on the descent.

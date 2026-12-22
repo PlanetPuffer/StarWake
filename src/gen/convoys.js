@@ -44,7 +44,7 @@ const DOME_GAP = 40;                 // every point of a road keeps this far out
 const DRY = 3;                       // and this over any liquid
 export const ROAD_STEP = 5;          // a road's points stand this far apart along it
 const ROUTE = [600, 2000];           // a road's length
-const CITY_RUN = 1700;               // a city's train has this far to run (or its whole line, if shorter)
+const CITY_RUN = 1700;               // a city's train has at least this far to run (every line is longer)
 const BRIDGE_STEPS = 3;              // a bridge spans up to this many of the grid's steps…
 const BRIDGE_DIP = 15;               // …where the surface falls this far under its deck or more…
 const BRIDGE_COST = 8;               // …costing this times its length (the road keeps to the ground where it can)
@@ -474,9 +474,8 @@ function cityTrain(rails, districts) {
     const [door, inside] = line.path.slice(-2);
     const points = measured(intoShelter(line.path.slice(0, -2), door, inside)).map((p) => ({ ...p, y: topAt(deck, p.s) }));
     const end = points[points.length - 1].s;
-    const least = Math.max(ROUTE[0], Math.min(CITY_RUN, end - ROAD_STEP));
     for (const [i, p] of points.entries()) {
-      if (end - p.s < least || end - p.s > ROUTE[1]) continue;
+      if (end - p.s < CITY_RUN || end - p.s > ROUTE[1]) continue;
       districts.forEach((d, from) => {
         const off = flat(p, d);
         if (!best || off < best.off) best = { off, from, line, road: points.slice(i) };

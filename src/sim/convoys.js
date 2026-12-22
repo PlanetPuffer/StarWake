@@ -18,7 +18,7 @@ const ACCEL = 3;             // …and picking up speed at this
  * road (`points`, each with its bridge's deck's height `y` where it has one) over `ground` (`surfaceAt`, `normalAt`, as
  * the terrain's), its vehicles `radii` long each way, lead first: lined up from the road's start, the last at it, all
  * standing still. At each point: `h` the road's height (a deck's, or the surface's) and the up a vehicle stands on
- * there (`nx`, `ny`, `nz`: the ground's normal, or straight up on a deck).
+ * there (`nx`, `ny`, `nz`: the ground's normal, or the deck's).
  * `{ x, z, h, nx, ny, nz, s, limit, length, space, coupled, vehicles: [{ s, v, radius, out, escaped }] }`.
  */
 export function createConvoy({ points }, { top, space, coupled = false }, ground, radii) {
@@ -27,7 +27,7 @@ export function createConvoy({ points }, { top, space, coupled = false }, ground
   for (let i = 0; i < n; i++) {
     const p = points[i], onDeck = p.y !== undefined;
     x[i] = p.x; z[i] = p.z; h[i] = onDeck ? p.y : ground.surfaceAt(p.x, p.z);
-    if (onDeck) up.set(0, 1, 0); else ground.normalAt(p.x, p.z, up);
+    if (onDeck) deckUp(points, i, up); else ground.normalAt(p.x, p.z, up);
     nx[i] = up.x; ny[i] = up.y; nz[i] = up.z;
     s[i] = i ? s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]) : 0;
   }
@@ -51,6 +51,15 @@ export function createConvoy({ points }, { top, space, coupled = false }, ground
     if (k > 0) at += radii[k] + radii[k - 1] + space;
   }
   return { x, z, h, nx, ny, nz, s, limit, length: s[n - 1], space, coupled, vehicles };
+}
+
+/** The up a vehicle stands on at deck point `i`: square to the deck as it climbs through the deck points beside it. */
+function deckUp(points, i, out) {
+  const a = points[i - 1]?.y === undefined ? points[i] : points[i - 1], b = points[i + 1]?.y === undefined ? points[i] : points[i + 1];
+  const dx = b.x - a.x, dz = b.z - a.z, run = Math.hypot(dx, dz);
+  if (!run) return out.set(0, 1, 0);
+  const slope = (b.y - a.y) / run;
+  return out.set((-slope * dx) / run, 1, (-slope * dz) / run).normalize();
 }
 
 /** The segment of `c`'s road that `s` along it falls in. */

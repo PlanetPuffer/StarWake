@@ -1,12 +1,12 @@
 // The city surface's step-time budget (see docs/superpowers/specs/2026-12-07-city-look-design.md): a city's
 // buildings are the sim's largest set of solid spheres, so a step over one is held against the busiest boss fight.
-// Main before the city look's PR 1 measured about 2.3 times that fight (its guards and fliers, not its spheres); the
-// budget is half as much again.
+// Main before the city look's PR 1 measured 1.5 to 2 times that fight (up to 2.7 on a loaded machine; its guards and
+// fliers, not its spheres).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSIEST_BOSS, benchInTurn, bossFight, citySurface } from './benchkit.js';
 
-const CITY_TIMES = 3.5;
+const CITY_TIMES = 2.5;
 
 test(`a city surface steps within ${CITY_TIMES} times the ${BUSIEST_BOSS}'s fight`, () => {
   const [base, ...cities] = benchInTurn([bossFight(BUSIEST_BOSS), citySurface({ seed: 8 }), citySurface({ seed: 3 })]);

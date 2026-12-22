@@ -354,6 +354,7 @@ const RAIL_EDGE = 1760;    // a rail runs along its avenues inside this each way
 const RAIL_GAP = 30;       // …its middle this far out of every clearing
 const TERMINAL_OUT = 1500; // a terminal stands at least this far out (on the larger axis)
 const RUNS = [3, 6];       // a line's straight runs
+const MIN_RAIL = 1920;     // no line is shorter: a train on it needs the run (see convoys.js CITY_RUN)
 const MAX_RAIL = 6400;     // a city's lines run this far between their crossings in all (their spheres are dear)
 const TURN_COST = 200;     // a turn costs as much as this much more avenue
 const FILLET = 16;         // a rail turns its corners on an arc this far back along each avenue
@@ -476,15 +477,22 @@ export function planRails(terrain, seed, clearings) {
   const free = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= RAIL_EDGE + STATION.door + 2 * STATION.half
     && out.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + RAIL_GAP);
   const nodeOpen = (i, j) => Math.abs(i) <= N && Math.abs(j) <= N && free(i * CITY_BLOCK, j * CITY_BLOCK);
-  const edges = new Map(), used = new Set();
-  const edgeOpen = (i, j, di, dj) => {
-    const k = `${i},${j},${di},${dj}`;
-    if (!edges.has(k)) {
-      edges.set(k, nodeOpen(i, j) && nodeOpen(i + di, j + dj)
-        && Array.from({ length: 15 }, (_, n) => n + 1).every((n) => free((i + (di * n) / 16) * CITY_BLOCK, (j + (dj * n) / 16) * CITY_BLOCK)));
-    }
-    return edges.get(k) && !used.has(`${i + di},${j + dj}`);
+  // Crossings and the avenue blocks between them by number: the search asks of them many thousands of times.
+  const W = 2 * N + 1, cell = (i, j) => (i + N) * W + (j + N);
+  const edges = new Int8Array(W * W * 4), used = new Set(); // an edge: 0 not yet asked, 1 open, -1 shut
+  const clearBlock = (i, j, di, dj) => {
+    if (!nodeOpen(i, j) || !nodeOpen(i + di, j + dj)) return false;
+    for (let n = 1; n < 16; n++) if (!free((i + (di * n) / 16) * CITY_BLOCK, (j + (dj * n) / 16) * CITY_BLOCK)) return false;
+    return true;
   };
+  const edgeOpen = (i, j, di, dj) => {
+    if (Math.abs(i) > N || Math.abs(j) > N) return false;
+    const k = cell(i, j) * 4 + (di ? 1 - di : 2 - dj); // its four ways: 0, 2, 1, 3
+    if (!edges[k]) edges[k] = clearBlock(i, j, di, dj) ? 1 : -1;
+    return edges[k] > 0 && !used.has(cell(i + di, j + dj));
+  };
+  /** The least rail a line from `a` through `b` to `c` can lay. */
+  const least = (a, b, c) => (Math.abs(a.i - b.i) + Math.abs(a.j - b.j) + Math.abs(b.i - c.i) + Math.abs(b.j - c.j)) * CITY_BLOCK;
   /** A terminal on the arena's side `side` (0–3), and the way its line comes into it. */
   const edgeTerminal = (side) => {
     const far = r.int(OUT, N) * (side < 2 ? 1 : -1), along = r.int(-N + 1, N - 1);
@@ -502,19 +510,21 @@ export function planRails(terrain, seed, clearings) {
     const side = r.int(0, 3), from = edgeTerminal(side);
     const to = !lines.length && r.chance(0.5) ? portTerminal() : edgeTerminal((side + r.int(1, 3)) % 4);
     const via = { i: r.int(-N + 2, N - 2), j: r.int(-N + 2, N - 2) };
-    if ([from, via, to].some((n) => !nodeOpen(n.i, n.j) || used.has(`${n.i},${n.j}`))) continue;
+    if ([from, via, to].some((n) => !nodeOpen(n.i, n.j) || used.has(cell(n.i, n.j)))) continue;
+    if (laid + least(from, via, to) > MAX_RAIL) continue; // no search for a line that could not be laid
     const head = avenuePath(from, via, edgeOpen, N);
     if (!head) continue;
-    const back = new Set(head.map((n) => `${n.i},${n.j}`));
-    const tail = avenuePath(via, to, (i, j, di, dj) => !back.has(`${i + di},${j + dj}`) && edgeOpen(i, j, di, dj), N);
+    const back = new Set(head.map((n) => cell(n.i, n.j)));
+    const tail = avenuePath(via, to, (i, j, di, dj) => edgeOpen(i, j, di, dj) && !back.has(cell(i + di, j + dj)), N);
     if (!tail) continue;
     const nodes = [...head, ...tail.slice(1)];
     const turns = nodes.slice(2).filter((n, k) => n.i - nodes[k + 1].i !== nodes[k + 1].i - nodes[k].i || n.j - nodes[k + 1].j !== nodes[k + 1].j - nodes[k].j).length;
     if (turns + 1 < RUNS[0] || turns + 1 > RUNS[1]) continue;
     if (!stationFits(nodes[0], nodes[1]) || !stationFits(nodes[nodes.length - 1], nodes[nodes.length - 2])) continue;
-    if (laid + (nodes.length - 1) * CITY_BLOCK > MAX_RAIL) continue;
-    laid += (nodes.length - 1) * CITY_BLOCK;
-    for (const n of nodes) used.add(`${n.i},${n.j}`);
+    const long = (nodes.length - 1) * CITY_BLOCK;
+    if (long < MIN_RAIL || laid + long > MAX_RAIL) continue;
+    laid += long;
+    for (const n of nodes) used.add(cell(n.i, n.j));
     lines.push(buildLine(terrain, r, nodes));
   }
   const pieces = lines.flatMap((l) => l.pieces).map((p) => {

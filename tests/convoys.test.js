@@ -28,6 +28,19 @@ const ROLLED = ROADS.flatMap((biome) => Array.from({ length: SEEDS }, (_, i) => 
 }));
 const PLANNED = ROLLED.filter(([, , , plan]) => plan.convoy);
 
+test("a city's train has a long run to its station: no pilot who goes for another target first loses it outright", () => {
+  for (let seed = 601; seed <= 650; seed++) {
+    const plan = planConvoyDistricts(raw('city', seed), seed, { sector: SECTOR, start: START });
+    if (plan.convoy) assert.ok(roadLength(plan.convoy.points) >= 1700, `seed ${seed}: ${roadLength(plan.convoy.points).toFixed(0)}`);
+  }
+});
+
+test('a train tilts with its deck as it climbs', () => {
+  const points = [0, 20, 40, 60].map((x) => ({ x, z: 0, y: 40 + x / 4 }));
+  const c = createConvoy({ points }, { top: 10, space: 2 }, null, [3]);
+  assert.ok(Math.abs(c.nx[1] + 0.25 * c.ny[1]) < 1e-9 && c.ny[1] > 0.9, `${c.nx[1]} ${c.ny[1]}`);
+});
+
 test('convoys come from sector 5, about one surface in three, never on an ocean, in their biome\'s kinds', () => {
   for (let seed = 1; seed <= 300; seed++) assert.equal(convoyKind(seed, CONVOY_FROM - 1, 'rocky'), null);
   const rolled = Array.from({ length: 1200 }, (_, i) => convoyKind(i + 1, CONVOY_FROM, 'rocky')).filter(Boolean).length / 1200;
