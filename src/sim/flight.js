@@ -15,6 +15,12 @@ const THROTTLE_RATE = 0.8; // throttle units per second while W/S is held
 const BOOST_ACCEL_FACTOR = 3;
 
 /**
+ * The brake (a control only the player's ship is given: `brake`): speed is lost at `rate` times the ship's ordinary
+ * rate, down to its least speed; in an atmosphere to `stall` times its stall speed, so a level ship never drops.
+ */
+export const BRAKE = Object.freeze({ rate: 2, stall: 1.1 });
+
+/**
  * A knock lasts `base + perSeverity × severity` s. The pilot's controls and the velocity's turn onto the nose start
  * at `grip` of normal and ease back over it; the tumble starts at up to `spin` rad/s and decays at `spinDecay`/s.
  */
@@ -52,6 +58,9 @@ export function scaledParams(params, ship, out = {}) {
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+/** How far `speed` is from the least speed (0) to the top speed without boost (1), and flat past either. */
+export const speedShare = (speed, p) => (p.maxSpeed > p.minSpeed ? clamp01((speed - p.minSpeed) / (p.maxSpeed - p.minSpeed)) : Number(speed > p.maxSpeed));
+
 export function createFlightState({ position, quaternion, params = FLIGHT_DEFAULTS } = {}) {
   const state = {
     position: position ? position.clone() : new Vector3(),
@@ -70,9 +79,11 @@ export function createFlightState({ position, quaternion, params = FLIGHT_DEFAUL
   return state;
 }
 
-function stepBoost(s, pressed, p, dt) {
+/** `braking` ends a boost, and spends a press held through it: it boosts only once let go and pressed again. */
+function stepBoost(s, pressed, braking, p, dt) {
   if (!pressed) s.boostLatch = false;
-  if (s.boosting && !pressed) {
+  else if (braking) s.boostLatch = true;
+  if (s.boosting && (!pressed || braking)) {
     s.boosting = false;
     s.refillTimer = p.boostRefillDelay;
   } else if (!s.boosting && pressed && !s.boostLatch) {
@@ -145,7 +156,7 @@ export function knockFlight(s, normal, severity) {
 
 export function stepFlight(s, c, p, dt) {
   if (!(dt > 0)) return;
-  fly(s, c, p, dt, 1, 1, 1);
+  fly(s, c, p, dt, 1, 1, 1, p.minSpeed);
 }
 
 /**
@@ -156,7 +167,7 @@ export function stepFlight(s, c, p, dt) {
 export function stepAtmosphere(s, c, p, dt) {
   if (!(dt > 0)) return;
   const lift = liftOf(s.velocity.length(), p);
-  fly(s, c, p, dt, ATMOSPHERE.yaw, ATMOSPHERE.authority + (1 - ATMOSPHERE.authority) * lift, lift);
+  fly(s, c, p, dt, ATMOSPHERE.yaw, ATMOSPHERE.authority + (1 - ATMOSPHERE.authority) * lift, lift, Math.max(p.minSpeed, p.maxSpeed * ATMOSPHERE.stall * BRAKE.stall));
   upOf(s.quaternion, _dir);
   s.velocity.y -= ATMOSPHERE.gravity * (1 - lift * Math.max(0, _dir.y)) * dt;
   const speed = s.velocity.length();
@@ -173,9 +184,10 @@ export function stepAtmosphere(s, c, p, dt) {
 
 /**
  * The flight step: yaw scaled by `yawScale`, the pilot's controls by `authority`, and the velocity's turn onto the
- * nose by `align` (all 1 in space).
+ * nose by `align` (all 1 in space). The brake, held, slows the ship to `brakeTo`, or to the throttle's speed if that
+ * is less, and leaves the throttle where it is set.
  */
-function fly(s, c, p, dt, yawScale, authority, align) {
+function fly(s, c, p, dt, yawScale, authority, align, brakeTo) {
 
   // The tumble from a knock, in world space, decaying; the pilot's turns below work against it with what grip is left.
   const w = s.spin.length();
@@ -198,9 +210,11 @@ function fly(s, c, p, dt, yawScale, authority, align) {
   s.quaternion.normalize();
 
   s.throttle = clamp01(s.throttle + c.throttle * THROTTLE_RATE * dt);
-  stepBoost(s, c.boost, p, dt);
+  const braking = c.brake === true;
+  stepBoost(s, c.boost, braking, p, dt);
 
-  const target = s.boosting ? p.boostSpeed : lerp(p.minSpeed, p.maxSpeed, s.throttle);
+  const cruise = lerp(p.minSpeed, p.maxSpeed, s.throttle);
+  const target = s.boosting ? p.boostSpeed : braking ? Math.min(cruise, brakeTo) : cruise;
   const accel = s.boosting ? p.accel * BOOST_ACCEL_FACTOR : p.accel;
   let speed = s.velocity.length();
 
@@ -219,7 +233,7 @@ function fly(s, c, p, dt, yawScale, authority, align) {
   // The engines push along the nose, so speed is gained only as far as the velocity points that way; a ship
   // knocked backwards does not speed up tail-first.
   const ahead = Math.max(0, _dir.dot(_fwd));
-  speed = speed < target ? Math.min(target, speed + accel * ahead * dt) : Math.max(target, speed - accel * dt);
+  speed = speed < target ? Math.min(target, speed + accel * ahead * dt) : Math.max(target, speed - accel * (braking ? BRAKE.rate : 1) * dt);
 
   s.velocity.copy(_dir).multiplyScalar(speed);
   s.position.addScaledVector(s.velocity, dt);

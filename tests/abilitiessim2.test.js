@@ -313,6 +313,35 @@ test('braking does not end a siege lock', () => {
   assert.ok(sim.player.ability.active > 0, 'still locked');
 });
 
+test('the brake neither ends a siege lock nor counts as a move, nor does a Space held with it', () => {
+  const sim = fitted('siegelock', 'hegemony');
+  const f = sim.player.flight;
+  run(sim, 3 * DT, press(sim));
+  const at = f.position.clone(), throttle = f.throttle;
+  run(sim, 0.2, () => controls(sim, { brake: true }));
+  run(sim, 0.2, () => controls(sim, { brake: true, boost: true }));
+  run(sim, 0.2, () => controls(sim, { boost: true })); // let go of the brake, Space still down
+  assert.ok(sim.player.ability.active > 0, 'still locked');
+  assert.ok(f.position.distanceTo(at) < 1e-6);
+  assert.equal(f.throttle, throttle);
+  sim.player.ability.active = DT / 2; // the lock runs out
+  run(sim, 0.2, () => controls(sim, { boost: true }));
+  assert.equal(sim.player.ability.active, 0);
+  assert.equal(f.boosting, false, 'the Space held with the brake is spent');
+  run(sim, 0.1, () => controls(sim));
+  run(sim, 0.1, () => controls(sim, { boost: true }));
+  assert.equal(f.boosting, true);
+});
+
+test('the brake reaches the ship through the world', () => {
+  const sim = fitted('siegelock', 'hegemony');
+  const f = sim.player.flight;
+  run(sim, 2, () => controls(sim, { throttle: 1 }));
+  run(sim, 2, () => controls(sim, { brake: true }));
+  assert.ok(Math.abs(f.velocity.length() - sim.playerParams.minSpeed) < 0.5, `${f.velocity.length()}`);
+  assert.equal(f.throttle, 1);
+});
+
 test('a boost held through a siege lock neither burns the gauge nor counts as boosting', () => {
   const sim = fitted('siegelock', 'hegemony');
   const f = sim.player.flight;
