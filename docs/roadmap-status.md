@@ -272,6 +272,10 @@ focus (the owner may reorder them):
   of the sectors from sector 3 on the mean over the war line, 27% at the middle and 33% at either end (it was 42% and
   52%); what they gave up is solo's. No band moved. See the objective sectors design, "Built: squadron sectors down to
   30%".
+- **The brake, and flames that show your speed** (`2026-12-21-brake-and-flames-design.md`; the owner, 2026-12-21: hold
+  Shift to slow down, the debug keys moved off Shift, flames tied to speed and ship size). **Spec approved** by
+  the owner on 2026-12-21 with its recommendations. Next: PR 1, the brake and the debug keys (it edits every debug key's
+  line, so not beside a build open on the verify checklist); then PR 2, the flames, after the capital parts build.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
