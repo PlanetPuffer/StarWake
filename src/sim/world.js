@@ -9196,9 +9196,9 @@ export function createSim({
   const stormy = (p) => inStorm(sim.hazards, terrain, p.x, p.y, p.z);
 
   /**
-   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout (or a tornado) throws up and
-   * hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first ship it meets,
-   * and breaks; a gust shoves the player. All untyped.
+   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout (or a tornado)
+   * throws up and hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first
+   * ship it meets, and breaks; a gust shoves the player. All untyped.
    */
   function weather(dt) {
     const h = sim.hazards;

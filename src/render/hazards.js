@@ -1,8 +1,7 @@
 // A surface's hazard on screen, read from the sim's state each frame: a desert's walls of dust and tornadoes (see
-// storm.js), lava's vents as cracks that glow through their tell and then a
-// column of fire, ice's wind as snow streaks blowing past the camera while it rises and gusts, the ocean's
-// waterspouts as twisting funnels over a ring of spray, and a rocky world's rockfall as a dust puff and pebbles at
-// a cliff's top, then tumbling boulders.
+// storm.js), lava's vents as cracks that glow through their tell and then a column of fire, ice's wind as snow streaks
+// blowing past the camera while it rises and gusts, the ocean's waterspouts as twisting funnels over a ring of spray,
+// and a rocky world's rockfall as a dust puff and pebbles at a cliff's top, then tumbling boulders.
 import * as THREE from 'three';
 import { GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, boulderRadius, gustStrength } from '../sim/hazards.js';
 import { radialFog } from './fog.js';
