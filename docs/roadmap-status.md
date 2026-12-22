@@ -296,7 +296,7 @@ focus (the owner may reorder them):
   messages (before the chat's builds, which speak through it).
 - **Voices on the radio** (`2026-12-21-radio-voices-design.md`, its finished lines in `2026-12-21-radio-voices-lines.md`;
   the owner, 2026-12-21: the pilots' chat repeats itself, the enemy's pilots should talk and remember you, and mechanics
-  behind the chat are welcome). **Drafted, awaiting the owner** (six questions at its end). Seven PRs, after the message
+  behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
   PR 2); help, trust and a warning; the duel and quarter; more lines.

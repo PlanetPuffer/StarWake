@@ -1,7 +1,7 @@
 # Voices on the radio
 
 Squadmates with something to say, rivals who remember you, and what it changes in the fight. Drafted 2026-12-21 from the
-owner's requests of that day; **awaiting the owner**. Builds on `2026-12-07-squad-voices-design.md`,
+owner's requests of that day; **approved by the owner on 2026-12-21** with the recommended answers. Builds on `2026-12-07-squad-voices-design.md`,
 `2026-11-26-war-campaign-design.md` (§2, §3), `2026-12-08-rival-flights-design.md` (its PRs 2 and 3 still to build) and
 the screens spec (`2026-12-21-run-over-and-messages-design.md`, branch `spec-screens`, itself a draft). The finished
 lines, ten exchanges and the builders' notes are in `2026-12-21-radio-voices-lines.md`: **read that first to judge the
@@ -255,7 +255,7 @@ ace's build, which works on the same pilot code. Rival flights PR 3 keeps its su
 callouts and radio move here**, to PR 3. A changelog fragment, checklist lines and a Built section each; a **minor**
 version bump: new behaviour, and old saves read unchanged.
 
-## For the owner
+## For the owner *(answered 2026-12-21: the recommendation in each)*
 1. **All the mechanics of §4, or a shorter list?** *Recommended: all, in the order above.* Stopping after PR 3 gives the
    whole chat overhaul with no change to the fight. If one goes, cut the duel.
 2. **May a nemesis survive until you have beaten them three times?** *Recommended: yes*, or a dice roll ends the story.
