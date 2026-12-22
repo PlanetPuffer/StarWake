@@ -320,8 +320,8 @@ focus (the owner may reorder them):
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.
-  Its PR 1 (staying power, all eight) is **built in PR #269**, open; it merges together with the carrier's course and
-  boss offence PR 1, one build, **built in `carrier-course`**. For the owner, two readings of the flak: it
+  Its PR 1 (staying power, all eight; #269), the carrier's course and boss offence PR 1 are **built**, and land as one
+  merge, PR #275. For the owner, two readings of the flak: it
   is aimed where you are heading, so it hits a pilot who flies straight on and misses one who turns off the ring, where the
   spec said one who keeps moving takes none (unled, it never hit a moving pilot at all); and a shell does 10, where the spec
   guessed 30 (at 30 a stock pilot who never dodges dies in about 17 s).
