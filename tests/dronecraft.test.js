@@ -10,7 +10,7 @@ import { part } from '../src/gen/parts.js';
 // Enough of a canvas for the glow and hull textures: a node test has no DOM.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-const { createDroneView, droneHeading, droneThrust } = await import('../src/render/drone.js');
+const { createDroneView, droneHeading } = await import('../src/render/drone.js');
 const { partGeometries } = await import('../src/render/ships.js');
 
 /**
@@ -92,17 +92,6 @@ test('the drone heads along its motion, and onto the ship it can fire on (the si
   assert.ok(aimed.distanceTo(new Vector3(0, 0, -1)) < 1e-9, 'onto the target');
   assert.ok(heading(scene({ ...moving, target: new Vector3(10, 0, 0) })).x > 0.99, 'a target where it is gives no heading of its own');
   assert.equal(heading(scene()), null, 'still, with nothing to aim at: it holds its heading');
-});
-
-test('its engine follows its thrust: idle when still, full at top speed, boosting past it', () => {
-  const out = { throttle: NaN, boost: NaN };
-  assert.equal(droneThrust(60, out), out, 'into the record it is given, so a frame builds none');
-  assert.deepEqual(out, { throttle: 1, boost: 0 });
-  assert.deepEqual(droneThrust(0), { throttle: 0, boost: 0 });
-  assert.deepEqual(droneThrust(60), { throttle: 1, boost: 0 });
-  assert.deepEqual(droneThrust(150), { throttle: 1, boost: 1 });
-  assert.ok(droneThrust(30).throttle > 0 && droneThrust(30).throttle < 1);
-  assert.ok(droneThrust(100).boost > 0 && droneThrust(100).boost < 1);
 });
 
 /** The craft's -Z, in the world. */
@@ -239,4 +228,24 @@ test('a ship carrying the drone has the docked craft on its module slot', () => 
   const craft = plan.parts.filter((p) => p.material === 'droneHull' || p.material === 'droneGlow');
   assert.equal(craft.length, dockedDrone().length);
   assert.ok(craft.every((p) => p.item === 'drone' && p.slot === 'module-1'));
+});
+
+test('its flame follows its speed and how it changes', () => {
+  const root = new Group();
+  const view = createDroneView(root);
+  const [craft] = root.children;
+  const flame = craft.getObjectByName('flame');
+  const player = { flight: { quaternion: new Quaternion() } };
+  const drone = { active: true, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(0, 0, -60), target: null };
+  view.update(drone, player, 1, 0, 0);
+  const cruise = flame.scale.z;
+  view.beforeStep(drone);
+  drone.vel.set(0, 0, -150);
+  for (let k = 0; k < 60; k++) view.update(drone, player, 1, k / 60, 1 / 60);
+  assert.ok(flame.scale.z > cruise * 2, 'boosting');
+  drone.vel.set(0, 0, 0);
+  view.beforeStep(drone);
+  for (let k = 0; k < 60; k++) view.update(drone, player, 1, 2 + k / 60, 1 / 60);
+  assert.ok(flame.scale.z < cruise, 'still');
+  view.dispose();
 });

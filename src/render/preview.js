@@ -4,6 +4,7 @@
 // Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
 import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
+import { PREVIEW_FLAME } from './flames.js';
 import { splitHardware } from '../gen/hardware.js';
 
 export const FOV = 30;       // degrees, vertical
@@ -273,7 +274,7 @@ export function createPreview({ onChange = () => {}, makeRenderer = (canvas) => 
         radius = plan.radius;
         if (v === 'blueprint') return blueprintGroup(plan, palette);
         const ship = buildShipMesh(plan, palette);
-        ship.userData.setEngines(0.3, 0);
+        ship.userData.setEngines(PREVIEW_FLAME);
         return ship;
       };
       rebuild();

@@ -376,3 +376,32 @@ test("a shoal's skimmers are drawn as they come and gone when it ends; its call 
   assert.ok(meshes.every((m) => !under(root, m)), 'each gone');
   actors.dispose();
 });
+
+test('every engined ship’s flame is read against its own flight: it grows with its speed, draws in as it brakes', async () => {
+  const { flameLength } = await import('../src/render/flames.js');
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
+  frame(actors, DT);
+  const flameOf = (ship) => actors.meshOf(ship).getObjectByName('flame').scale.z;
+  const sizeOf = (ship) => {
+    const f = ship.flight, mesh = actors.meshOf(ship), flame = mesh.getObjectByName('flame');
+    return flame.scale.z / (flame.scale.x / 0.65) / (ship.radius / 2.7) ** 0.2;
+  };
+  for (const ship of [sim.player, dart]) {
+    assert.ok(ship.params.maxSpeed > 0, `${ship.role} knows its flight numbers`);
+    ship.flight.velocity.set(0, 0, -ship.params.maxSpeed);
+    actors.beforeStep();
+    for (let i = 0; i < 120; i++) actors.sync(DT, 1, DT);
+    assert.ok(Math.abs(sizeOf(ship) - flameLength(ship.params.maxSpeed, 0, ship.params)) < 1e-3, ship.role);
+  }
+  const cruise = flameOf(sim.player);
+  actors.beforeStep(); // braking over a step
+  sim.player.flight.velocity.multiplyScalar(0.9);
+  sim.step(DT, controls(sim));
+  sim.player.flight.velocity.set(0, 0, -sim.playerParams.maxSpeed + sim.playerParams.accel * DT * 2);
+  for (let i = 0; i < 60; i++) actors.sync(DT, 1, DT);
+  assert.ok(flameOf(sim.player) < cruise * 0.4, 'drawn in');
+  actors.dispose();
+});

@@ -781,6 +781,7 @@ export function createSim({
     return {
       id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
+      params: flightParams, // its flight numbers (the player's, kept current; its view reads its flames against them)
       dmg,
       ai: ROLE_STATS[role] ? createAiState(role, draws) : null, // its AI's draws: the sim's stream, unless given its own
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,

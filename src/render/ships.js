@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
+import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowHeat } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
@@ -193,7 +194,7 @@ export const veilOpacity = (ship, time) => (ship.hidden ? cloakOpacity(time) : 1
  * to black along its length, which additive blending draws as nothing, so the
  * exhaust tapers off instead of reading as a solid shape.
  */
-function flameGeometry() {
+export function flameGeometry() {
   const g = new THREE.ConeGeometry(0.5, 1, 12, 4, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
   const p = g.attributes.position;
   const colors = new Float32Array(p.count * 3);
@@ -338,6 +339,13 @@ export function shipGeometries(plan) {
 
 /** The colour a palette's engines burn: a side's own (see sidepaints.js), else its glow. */
 const engineColor = (palette) => palette.engine ?? palette.glow;
+const IDLE_FLAME = 1.2; // a ship's flame as it is built, before it is read (half way to its top speed's)
+
+/** The material of a flame burning `color`: added light, its vertex colours fading it to its tip. */
+export const flameMaterial = (color) => new THREE.MeshBasicMaterial({
+  color: color.clone().multiplyScalar(1.3), vertexColors: true,
+  blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false,
+});
 
 /**
  * A palette's materials. A flesh palette's skin is smooth (no hull panels); a palette with a `rock` kind (a mimic)
@@ -440,13 +448,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     }));
     sprite.position.fromArray(e);
     group.add(sprite);
-    const flame = new THREE.Mesh(flameGeometry(), new THREE.MeshBasicMaterial({
-      color: burn.clone().multiplyScalar(1.3), vertexColors: true,
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false,
-    }));
+    const flame = new THREE.Mesh(flameGeometry(), flameMaterial(burn));
+    sprite.name = 'glow';
+    flame.name = 'flame';
     flame.position.fromArray(e);
     group.add(flame);
-    return { sprite, flame };
+    return { sprite, flame, size: flameBase(plan.radius, e[3]) };
   });
 
   const strobes = elite ? [-1, 1].map((side) => {
@@ -474,14 +481,17 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   }
   const rims = Object.values(materials).filter((m) => m.userData.rimBase);
 
-  const engineSize = plan.radius * 0.38;
+  const glowSize = plan.radius * FLAME.radius, stretch = flameStretch(plan.radius);
   group.userData = {
-    /** throttle 0..1, boost 0..1 */
-    setEngines(throttle, boost) {
-      const heat = 0.35 + throttle * 0.65 + boost * 0.8;
-      for (const { sprite, flame } of engines) {
-        sprite.scale.setScalar(engineSize * (1.0 + heat * 0.9));
-        flame.scale.set(engineSize * 0.65, engineSize * 0.65, engineSize * (0.5 + throttle * 1.6 + boost * 3.5));
+    /**
+     * Its engines at flame `length` (see flames.js), on a ship whose speed alone would give `steady`: the glow round
+     * each follows the length but never passes the speed's own, so a surge does not hide what is ahead.
+     */
+    setEngines(length, steady = length) {
+      const heat = glowHeat(Math.min(length, steady));
+      for (const { sprite, flame, size } of engines) {
+        sprite.scale.setScalar(glowSize * (1.0 + heat * 0.9));
+        flame.scale.set(size * FLAME_WIDTH, size * FLAME_WIDTH, size * length * stretch);
       }
     },
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
@@ -572,6 +582,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
       beacon?.material.dispose();
     },
   };
-  group.userData.setEngines(0.5, 0);
+  group.userData.setEngines(IDLE_FLAME);
   return group;
 }

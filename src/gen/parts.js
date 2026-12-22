@@ -26,7 +26,8 @@ export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, 
   return p;
 };
 
-export const pair = (x, y, z) => [[x, y, z], [-x, y, z]];
+/** A point and its mirror image across the ship, each with whatever `rest` it carries (an engine's nozzle width). */
+export const pair = (x, y, z, ...rest) => [[x, y, z, ...rest], [-x, y, z, ...rest]];
 
 export const SINK = 0.03; // how far a bolted-on part sits into the surface it is bolted to
 

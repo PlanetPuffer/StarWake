@@ -19,7 +19,7 @@ const triangles = (group) => {
 };
 const meshesOf = (group) => {
   const out = [];
-  group.traverse((o) => { if (o.isMesh) out.push(o); });
+  group.traverse((o) => { if (o.isMesh && o.name !== 'flames') out.push(o); }); // its flames are light, not structure
   return out;
 };
 /** Every vertex of `mesh`, each instance's posed by its matrix. */
@@ -46,7 +46,7 @@ const ship = { hull: hullOf(BASTION), flight: { position: new THREE.Vector3(), q
 test('the Bastion is drawn in four meshes, its hull, its lights, its marker lamps and its doors, the size of its hull', () => {
   assert.deepEqual(meshesOf(HIGH).map((m) => m.name), ['hull', 'lights', 'lamps', 'doors']);
   assert.equal(HIGH.getObjectByName('doors').count, BASTION.doors.length * 2, 'each door two halves');
-  const box = new THREE.Box3().setFromObject(HIGH), hull = hullOf(BASTION);
+  const box = meshesOf(HIGH).reduce((b, m) => b.expandByObject(m), new THREE.Box3()), hull = hullOf(BASTION);
   assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);
   for (const k of ['x', 'y', 'z']) assert.ok(box.min[k] >= hull.min[k] - 6 && box.max[k] <= hull.max[k] + 6, `nothing drawn far out past what it collides as along ${k}`);
 });

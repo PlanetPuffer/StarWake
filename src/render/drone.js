@@ -1,25 +1,16 @@
 // The wingman drone: a small dark craft of the ship kit (gen/droneplan.js) in a soft halo, drawn where the sim's drone
 // is (interpolated between steps) while its module runs. The sim's drone has no heading: the view gives it one, along
-// its motion and onto the ship the sim says it can fire on, and its engine burns with its own speed.
+// its motion and onto the ship the sim says it can fire on, and its engine burns with its own speed and its change (see flames.js).
 import * as THREE from 'three';
 import { glowTexture } from './textures.js';
 import { buildShipMesh } from './ships.js';
+import { easeFlame, flameLength } from './flames.js';
 import { DRONE_GLOW, DRONE_PALETTE, planDrone } from '../gen/droneplan.js';
 import { FLIGHT_DEFAULTS, forwardOf, upOf } from '../sim/flight.js';
 
 const HALO = 2;      // the halo's size, as a multiple of the craft's radius (the octahedron's was 7 times its own)
 const TURN_RATE = 6; // the craft turns onto its heading at this rate (1/s)
 const STILL = 1;     // slower than this (units/s), it has no motion to face
-
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-
-/** The drone's engine at `speed`, into `out`: its throttle to a ship's top speed, and its boost from there to a boost's. */
-export function droneThrust(speed, out = { throttle: 0, boost: 0 }) {
-  const { maxSpeed, boostSpeed } = FLIGHT_DEFAULTS;
-  out.throttle = clamp01(speed / maxSpeed);
-  out.boost = clamp01((speed - maxSpeed) / (boostSpeed - maxSpeed));
-  return out;
-}
 
 /**
  * Which way the drone (`sim.drone`) faces, into `out`: onto the ship it can fire on (its `target`, which stepDrone
@@ -40,7 +31,6 @@ const _now = new THREE.Vector3();
 const _cross = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _roll = new THREE.Quaternion();
-const _thrust = { throttle: 0, boost: 0 };
 
 /**
  * Orientation `q` turned onto heading `dir` the shortest way, then rolled about it toward `up` (yours), into `out`. The
@@ -67,10 +57,15 @@ export function createDroneView(scene) {
   craft.visible = false;
   scene.add(craft);
   let flying = false; // whether it flew last frame: a launch faces at once, then it turns
+  let flame = 0, was = 0; // its flame's length, eased, and its speed as the last step began
 
   return {
+    /** Before each sim step, for the change in its speed over it. */
+    beforeStep(drone) {
+      was = drone.vel.length();
+    },
     /** `drone` is `sim.drone` and `player` `sim.player`; `alpha` the interpolation between the drone's last two steps. */
-    update(drone, player, alpha, time, dt) {
+    update(drone, player, alpha, time, dt, stepDt = 0) {
       craft.visible = drone.active;
       if (!drone.active) {
         flying = false;
@@ -82,9 +77,12 @@ export function createDroneView(scene) {
         const t = flying ? 1 - Math.exp(-TURN_RATE * dt) : 1; // …then turns onto it at TURN_RATE
         craft.quaternion.slerp(turned(craft.quaternion, _dir, upOf(player.flight.quaternion, _up), _q), t);
       }
+      // Its flame reads its own speed against a ship's numbers (it has no flight of its own).
+      const speed = drone.vel.length(), steady = flameLength(speed, 0, FLIGHT_DEFAULTS);
+      const target = flameLength(speed, stepDt > 0 && flying ? (speed - was) / stepDt : 0, FLIGHT_DEFAULTS);
+      flame = flying ? easeFlame(flame, target, dt) : target;
       flying = true;
-      const { throttle, boost } = droneThrust(drone.vel.length(), _thrust);
-      craft.userData.setEngines(throttle, boost);
+      craft.userData.setEngines(flame, steady);
       halo.material.opacity = 0.75 + 0.25 * Math.sin(time * 9);
     },
     dispose() {
