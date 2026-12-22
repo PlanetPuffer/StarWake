@@ -310,6 +310,11 @@ focus (the owner may reorder them):
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
   by the owner on 2026-12-21** with its recommendations. Four PRs, after the capital parts and graphics builds; it costs about 0.2 to
   0.4 ms a frame on High, measured on a busy machine.
+- **The capital raid in stages** (`2026-12-21-capital-raid-design.md`, mockups in `docs/mockups/capital-raid/`; the owner,
+  2026-12-21: the raid is tedious, too many small objectives and guns, no ships fly out to defend, and the Compact's
+  ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and
+  a finisher for each ship: the ring run (**the owner approved the idea**) and the Bastion's forge. **Drafted, awaiting
+  the owner** on four questions. Five PRs; the first should come before the fleet war's build.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
