@@ -201,7 +201,8 @@ changes the queue.
   3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
   4. The main batteries firing the broadsides (below; full).
   5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
-  6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5.
+  6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5. Waits for the boss presence spec (below), which
+     sets the order.
   7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bug of 2026-12-10, the Reaver's size, is small and fits between the larger builds (the Bloom
   pilot's empty Encounters pilots, the capital previews and the carrier and dreadnought called capital ships are
@@ -257,7 +258,13 @@ focus (the owner may reorder them):
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
   growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
-  the carrier does not ram.)
+  the carrier does not ram.) **Its PR 1, the carrier, waits for the boss presence
+  spec below**, which amends it.
+- **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **drafted,
+  awaiting the owner** (its six questions). From the owner's play of 2026-12-21. A fully fitted ship downs six of the eight
+  bosses in 3 to 10 s at sector 1; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under heavy
+  fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a course.
+  Its PR 1 (staying power, all eight) comes first, then the carrier's course and boss offence PR 1 as one build.
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,
