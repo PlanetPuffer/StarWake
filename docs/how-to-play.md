@@ -85,9 +85,15 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   its time to impact for as long as its missile homes on you) and a module:
   flares that fly out to meet your missiles, repair or overdrive (+35%); an
   **ambush** skips the quiet arrival and brings the first wave in from both
-  sides at once (+25%); a **bounty** sends a named ace with four times the hull,
-  a stronger kit and a bulwark or nova shield, a rogue marked in red, that pays 100
-  credits plus 100 per sector when you shoot it down. From sector 4 any
+  sides at once (+25%); a **bounty** sends a named ace, a rogue marked in
+  red and called by name as it arrives, with four times the hull (about three
+  times for a gunboat from sector 8), a stronger kit and a bulwark or nova
+  shield. It shoots straighter than any elite and comes for you above anyone
+  else; the rest of its wave leaves it to you. From sector 4 it **dodges** once
+  you line it up or hit it, rolling away on its boost: seldom at first, and as
+  often as a rival from sector 8. Its kit is at level 3, 4 from sector 7 and 5
+  from sector 10, where it carries a second secondary. It pays 50 credits plus
+  150 per sector when you shoot it down (half if your wing does). From sector 4 any
   wave may also bring one lone elite (more often each sector, up to 60% of
   waves from sector 7), named as it arrives; from sector 7 a wave with one
   may bring a second (up to 60% of them from sector 10). Elites and aces wear
@@ -153,8 +159,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - From sector 2, a space sector sometimes brings a **distress call** at the
   start of a wave: an allied freighter drops out of warp off your side with a
   raid of two to four on its tail. Keep it alive for 40 s and it jumps clear
-  ("FREIGHTER SAFE"), paying half a bounty in credits (kept even if you die
-  later), a hull patch, and a consumable straight into your carry. Warping
+  ("FREIGHTER SAFE"), paying 50 credits plus 50 per sector (kept even if
+  you die later), a hull patch, and a consumable straight into your carry. Warping
   out first counts as safe; if it is lost, you lose only the pay. It has an
   azure box and hull bar on the HUD, an edge arrow at any range, a roster
   line with its seconds to the jump, and a square on the radar.

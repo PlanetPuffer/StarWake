@@ -124,7 +124,7 @@ export const fullName = (p) => `${p.given} ${p.family}`;
  * at each tier, so it rises with them.
  */
 export function rivalKit(seed, tier) {
-  const kit = planKit(createRng(seed).fork(`rival kit ${tier}`), 'rival', false, gunsAtTier(tier));
+  const kit = planKit(createRng(seed).fork(`rival kit ${tier}`), 'rival', null, gunsAtTier(tier));
   return { ...kit, level: TIER_LEVEL[tier], module: tier === 'rookie' ? null : kit.module };
 }
 /** A rival's kit now: their tier's (see rivalKit). */
@@ -256,6 +256,24 @@ export function rivalFlying({ accuracy, aggression, nerve, reflexes }) {
     breakAt: m.breakAt * Math.max(0, 0.5 - nerve),
     react: 1 - m.react * r, repick: 1 - m.repick * r, lock: 1 - m.lock * r,
   };
+}
+
+/**
+ * A bounty's ace flies at this in every trait on the rival's map, a veteran's mean where a plain elite flies at 0.5, and
+ * comes for you above anyone else (the bounty ace design, §2): the same in every sector (its kit is what rises).
+ */
+export const ACE_TRAIT = 0.8;
+/** How an ace flies (see wing.js createFlying): ACE_TRAIT in all four traits, a hunter. */
+export const ACE_FLYING = Object.freeze({ traits: Object.freeze(Object.fromEntries(TRAIT_IDS.map((t) => [t, ACE_TRAIT]))), habit: 'hunter' });
+/**
+ * An ace's dodge by its sector's place on the difficulty curve, as its kit's is: none before `from`, where few pilots
+ * have much upgraded, then its rest between two dodges `rest` times a rival's, easing evenly to a rival's own at `full`.
+ */
+export const ACE_DODGE = Object.freeze({ from: 4, full: 8, rest: 9 });
+/** How many times a rival's an ace in sector `s` rests between dodges (wing.js createDodge's `pace`), or null for one that never dodges. */
+export function aceDodgeAt(s) {
+  const { from, full, rest } = ACE_DODGE;
+  return s < from ? null : 1 + ((rest - 1) * Math.max(0, full - s)) / (full - from);
 }
 
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

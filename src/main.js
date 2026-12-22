@@ -36,7 +36,7 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, BAY_CLEARED_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escapedText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, DOCK_TEXT, RAID_TEXT, battleOpenText, battleOverText, gateOpenText, THROWN_OUT_TEXT, BAY_CLEARED_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, aceArriveText, arrivalText, bountyText, consumableText, destroyedText, defendText, interceptText, distressText, eliteText, escapedText, escortText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, shieldedText, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText, riderText, wakeText } from './ui/hud.js';
 import { LINE_DRAIN } from './sim/domes.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -314,6 +314,7 @@ function route(ev) {
     case 'rogueRaid': hud.message(RAID_TEXT, 2.5); break;
     case 'reaverArrive': hud.message(reaverText(ev), 3); break;
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break; // a wreck torn apart
+    case 'aceArrive': hud.message(aceArriveText(ev), 3); break;
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
     case 'pilotArrive': hud.message(pilotArriveText(ev), 3); break;
     case 'pilotDown': hud.message(pilotDownText(ev), 2.5); break;

@@ -676,3 +676,16 @@ are there from the start.
       hurt, thrown up and spun, not again at once. It should not hide you.
 - [ ] High and Low both: the same shapes and colours (Low has no wisps and softer light), the frame rate steady with a
       wall filling the screen.
+
+## The bounty ace buffed (bounty-ace)
+
+- [ ] A bounty sector (`T` cycles this sector's twist; `N` for a later sector): the opening note reads "BOUNTY · AN ACE IS
+      HUNTING YOU", and in the middle wave the ace's arrival is called, "ACE VEX · GUNBOAT". Seen in `npm run shot -- ace`.
+- [ ] Hold the ace in your sights (sector 8 on; seldom from sector 4, never in 2 and 3): it rolls off your line on its
+      boost, its domes still firing, and the dodge reads as a rival's does. Not seen in motion.
+- [ ] The feel of the fight at your own upgrades: about 19 s at full upgrades in sector 4 and 34 in sector 12 in the
+      harness, 36 s with nothing upgraded in sector 4, and far longer in a light ship from sector 7 (see the backlog).
+      Hard but fair, or a slog?
+- [ ] The rest of its wave leaves the ace alone and it stays on you (cloak, and it may turn on them).
+- [ ] From sector 10 its roster card shows both secondaries (seen in the shot), and you are locked or shelled by both.
+- [ ] The Encounters tab's Elite badge on the gunboat (after you have downed a kitted one) reads well with the ace's levels.

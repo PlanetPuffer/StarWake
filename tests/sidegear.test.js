@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, SIDE_GEAR, gearOf } from '../src/sim/arsenal.js';
-import { ALLY_KIT, planKit } from '../src/sim/kits.js';
+import { ALLY_KIT, aceKitAt, planKit } from '../src/sim/kits.js';
 import { createRng } from '../src/core/rng.js';
 import { PRICES, armedLoadout, buy, chooseSide, mergeProgress, ownedIds, priceOf, startingProgress } from '../src/sim/progress.js';
 import { PLAYABLE_SIDES, STANDING_RANKS } from '../src/sim/sides.js';
@@ -122,7 +122,7 @@ test('no kit, an enemy\'s or a wingman\'s, ever carries side gear', () => {
   for (const list of Object.values(ALLY_KIT)) for (const id of list) assert.equal(ITEMS[id].side, undefined, id);
   for (const role of ['dart', 'strafer', 'gunboat', 'frigate', 'minelayer', 'sniper', 'wingman']) {
     for (let seed = 0; seed < 40; seed++) {
-      for (const ace of [false, true]) {
+      for (const ace of [null, aceKitAt(12)]) {
         const kit = planKit(createRng(seed), role, ace);
         if (!kit) continue;
         for (const id of [kit.primary, ...kit.secondaries, kit.module, kit.shield]) if (id) assert.equal(ITEMS[id].side, undefined, `${role}: ${id}`);

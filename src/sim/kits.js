@@ -45,8 +45,14 @@ export const gunsAtSector = (s) => RANKED_GUNS.filter((id) => s >= KIT_GUN_FROM[
 /** The new guns open to a named pilot of `tier`: a rookie none, a regular the Needle gun and the Arc caster, a veteran all. */
 export const gunsAtTier = (tier) => gunsAtRank(TIER_RANK[tier] ?? 0);
 
-const ELITE_LEVEL = 1; // an elite's items are at this level…
-const ACE_LEVEL = 3;   // …and an ace's at this
+const ELITE_LEVEL = 1; // an elite's items are at this level
+/**
+ * A bounty ace's kit by the sector's place on the difficulty curve (the bounty ace design, §4), each row from its sector
+ * `from`: the `level` of every item and how many `secondaries` it carries.
+ */
+export const ACE_KIT = Object.freeze([{ from: 1, level: 3, secondaries: 1 }, { from: 7, level: 4, secondaries: 1 }, { from: 10, level: 5, secondaries: 2 }].map(Object.freeze));
+/** ACE_KIT's row for sector `s`. */
+export const aceKitAt = (s) => ACE_KIT.findLast((k) => s >= k.from) ?? ACE_KIT[0];
 
 export const KIT_DPS = 1.25; // a kit primary deals this many times its role's own guns' damage per second
 /** A kit fires these guns at this share of their rate (its damage a second the same: see kitShot): few darts in flight. */
@@ -105,16 +111,17 @@ export const RIVAL_KIT = Object.freeze({ ...ALLY_KIT, secondaries: Object.freeze
 /**
  * The kit `role` carries, drawn from `rng` in this order: `{ primary, secondaries: [id], module, shield, level }`,
  * or null for a role with no row (a creature, a boss, a part or a ground target). One of each at most: a primary (a
- * gun role's), a secondary and a module (KIT_MODULES). An elite's are at ELITE_LEVEL, with no shield; an `ace`'s at
- * ACE_LEVEL, its secondary from its row widened with the strafer's and the gunboat's, and it carries one of
- * ACE_SHIELDS. A `wingman`'s is all four from ALLY_KIT, at one level drawn evenly from 1 to 5; a `rival`'s the same from
+ * gun role's), a secondary and a module (KIT_MODULES). An elite's are at ELITE_LEVEL, with no shield; an ace's (`ace`,
+ * its row of ACE_KIT; null for any other) at that row's level, its secondary from its row widened with the strafer's
+ * and the gunboat's, and it carries one of ACE_SHIELDS and, after every other draw, a second, different secondary
+ * where its row has two. A `wingman`'s is all four from ALLY_KIT, at one level drawn evenly from 1 to 5; a `rival`'s the same from
  * RIVAL_KIT (its level its tier's: see pilots.js rivalKit). `open`: the new guns
  * open to it (the caller's: by sector, tier or your rank), of which those its row may draw (KIT_NEW_GUNS) are `k`: then,
  * after every draw above, two more, a chance of k / (n + k) (n its row's roster guns) that its primary is swapped for
  * one picked of them, so every gun of the row and its open new guns is about equally likely. With none open, nothing
  * more is drawn: the kit is the one drawn before the new guns.
  */
-export function planKit(rng, role, ace = false, open = []) {
+export function planKit(rng, role, ace = null, open = []) {
   if (role === 'wingman' || role === 'rival') {
     const pool = role === 'rival' ? RIVAL_KIT : ALLY_KIT;
     const kit = {
@@ -129,7 +136,9 @@ export function planKit(rng, role, ace = false, open = []) {
   const secondary = rng.pick(ace ? aceSecondaries(role) : row.secondaries);
   const module = rng.pick(primary ? KIT_MODULES : KIT_MODULES.filter((id) => id !== 'overdrive'));
   const shield = ace ? rng.pick(ACE_SHIELDS) : null;
-  return swapGun(rng, { primary, secondaries: [secondary], module, shield, level: ace ? ACE_LEVEL : ELITE_LEVEL }, row.primary.length, role, open);
+  const kit = swapGun(rng, { primary, secondaries: [secondary], module, shield, level: ace ? ace.level : ELITE_LEVEL }, row.primary.length, role, open);
+  if (ace?.secondaries > 1) kit.secondaries.push(rng.pick(aceSecondaries(role).filter((id) => id !== secondary)));
+  return kit;
 }
 
 /** `kit` with its roster primary (one of `n`) swapped, by planKit's last two draws, for a new gun open to `role`, if any. */

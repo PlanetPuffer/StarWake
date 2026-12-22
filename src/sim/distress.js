@@ -6,7 +6,6 @@ import { CONSUMABLE_IDS } from './arsenal.js';
 import { QUARRY_ROLES, avoidance, steerToward } from './ai.js';
 import { FLIGHT_DEFAULTS } from './flight.js';
 import { planWave, roleMix, waveCount } from './run.js';
-import { bountyFor } from './twists.js';
 
 export const DISTRESS_FROM = 2;       // a space sector may have a distress call from this sector…
 export const DISTRESS_ODDS = 1 / 4;   // …with these odds
@@ -25,11 +24,10 @@ export const FREIGHTER_FLIGHT = Object.freeze({
   ...FLIGHT_DEFAULTS, maxSpeed: FREIGHTER_SPEED, minSpeed: 5, accel: 8, boostSpeed: FREIGHTER_SPEED,
   pitchRate: 0.35, yawRate: 0.35, rollRate: 0.6, alignRate: 1,
 });
-const RESCUE_SHARE = 0.5; // a saved freighter pays this share of a bounty
 const AVOID_WEIGHT = 1.5;
 
-/** The credits a freighter saved in sector `n` pays: half a bounty, 50 + 50 × the sector. */
-export const rescueFor = (n) => bountyFor(n) * RESCUE_SHARE;
+/** The credits a freighter saved in sector `n` pays. */
+export const rescueFor = (n) => 50 + 50 * n;
 
 /**
  * `mix` (a sector's role odds, see run.js roleMix) over the roles that take a quarry alone, their odds renormalised,

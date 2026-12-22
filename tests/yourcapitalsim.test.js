@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRun, sectorOptions } from '../src/sim/run.js';
-import { MAX_WING, eliteCount } from '../src/sim/wing.js';
+import { MAX_WING, createFlying, eliteCount } from '../src/sim/wing.js';
 import { createSim } from '../src/sim/world.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
@@ -199,7 +199,8 @@ test("a turret's hit leaves a named pilot's grudge as it was, and a guardian's c
   sim.drainEvents();
   const d = sim.spawnEnemy('dart', mouthOf(cap, 0, 120));
   d.dmg.hull = d.dmg.hullMax = 1e6; // it lives through the hits
-  d.pilot = { fly: pilotFlying({ accuracy: 0.5, aggression: 0.5, nerve: 1, reflexes: 0.5 }), broke: false, breakT: 0, hurtBy: sim.player.id }; // a named pilot's state, as the world's addRival keeps it
+  d.pilot = { broke: false, breakT: 0 }; // a named pilot's state, as the world's addRival keeps it
+  d.flying = { ...createFlying({ traits: { accuracy: 0.5, aggression: 0.5, nerve: 1, reflexes: 0.5 }, habit: 'grudge' }, pilotFlying, null), hurtBy: sim.player.id };
   const was = { by: sim.player.id, of: d.id, at: 0 };
   sim.hurtSide[d.side] = { ...was };
   let hit = false;
@@ -211,7 +212,7 @@ test("a turret's hit leaves a named pilot's grudge as it was, and a guardian's c
     hit = d.dmg.hull < d.dmg.hullMax;
   }
   assert.ok(hit, 'the cover hit it');
-  assert.equal(d.pilot.hurtBy, sim.player.id);
+  assert.equal(d.flying.hurtBy, sim.player.id);
   assert.deepEqual(sim.hurtSide[d.side], was, "a guardian rival's charge (see ai.js guardOf) as it was");
 });
 

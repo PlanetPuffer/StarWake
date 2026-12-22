@@ -263,6 +263,8 @@ test("a kit role's entry names what its elites carry and from which sector; any 
   assert.doesNotMatch(frigate.carries, /EMP/);
   assert.match(frigate.aces, /bulwark shield or nova shield/);
   assert.match(frigate.aces, /EMP burst/, "a frigate ace's wider pick is not named");
+  assert.match(encounterFacts('gunboat').elite.aces, /level 3, 4 from sector 7 and 5 from 10, with a second secondary from 10/);
+  assert.match(encounterFacts('gunboat').elite.aces, /dodges/);
   assert.match(frigate.tip, /Its EMP/, 'a frigate ace may carry an EMP, and the tip says nothing');
   assert.equal(encounterFacts('dart').elite.aces, null, 'a dart is never an ace');
   assert.equal(eliteBadge(encounterFacts('dart'), { dart: 1 }).carries, `Its elites carry ${encounterFacts('dart').elite.carries}.`);
@@ -310,7 +312,7 @@ test("a lone elite's damage per second stays within the budget of about 1.5 time
   assert.ok(mean((s) => dealtBy('gunboat', rail, s)) <= 1.5 * plainBoat, 'a rail gunboat out of budget');
   for (const role of ['dart', 'strafer', 'gunboat', 'sniper', 'frigate']) {
     const plain = mean((s) => dealtBy(role, null, s));
-    const kitted = mean((s) => dealtBy(role, planKit(createRng(s * 13 + 1), role, false, gunsAtSector(12)), s)); // sector 12's: the new guns open
+    const kitted = mean((s) => dealtBy(role, planKit(createRng(s * 13 + 1), role, null, gunsAtSector(12)), s)); // sector 12's: the new guns open
     assert.ok(kitted <= 1.75 * plain, `${role}: ${kitted.toFixed(2)} against ${plain.toFixed(2)}`);
   }
 });

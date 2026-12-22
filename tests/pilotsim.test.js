@@ -55,7 +55,7 @@ test('a rival warps in at the head of their group, in their player ship, kit and
   assert.deepEqual(e.kit.plan, pilot.kit);
   const t = rivalToughness(e.shipId, pilot.kit, pilot.tier, TUNING_DEFAULTS);
   assert.ok(Math.abs(e.dmg.hullMax - t.hull) < 1e-9 && Math.abs(e.dmg.shieldMax - t.shield) < 1e-9, 'never the enemy hull curve');
-  assert.deepEqual(e.pilot.fly, rivalFlying(pilot.traits));
+  assert.deepEqual(e.flying.fly, rivalFlying(pilot.traits));
   const arrive = events.filter((ev) => ev.type === 'pilotArrive');
   assert.equal(arrive.length, 1);
   assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, ship: e.shipId, tier: pilot.tier, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, rival: true });
@@ -137,11 +137,11 @@ test("a rival's kill of you is logged and named in your downing", () => {
 
 test('a rival remembers who hurt them last, and when; the sim who last hurt a ship of their side', () => {
   const { sim, e } = landed();
-  assert.equal(e.pilot.hurtBy, -1);
+  assert.equal(e.flying.hurtBy, -1);
   shoot(sim, e, 1, 'player', sim.player.id);
-  settle(sim, [], () => e.pilot.hurtBy >= 0);
-  assert.equal(e.pilot.hurtBy, sim.player.id);
-  assert.ok(sim.time - e.pilot.hitAt < 0.1);
+  settle(sim, [], () => e.flying.hurtBy >= 0);
+  assert.equal(e.flying.hurtBy, sim.player.id);
+  assert.ok(sim.time - e.flying.hitAt < 0.1);
   assert.deepEqual({ ...sim.hurtSide[e.side], at: 0 }, { by: sim.player.id, of: e.id, at: 0 });
 });
 

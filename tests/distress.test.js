@@ -1,6 +1,6 @@
 // Allies, part 4: the distress call. In a space sector from sector 2, one time in 4, a wave after the first brings
-// an allied freighter under raid; kept alive until it jumps it pays half a bounty, banked as a bounty is, and a
-// consumable straight into your carry. Planned from the sector seed's own stream, so a sector with none is today's.
+// an allied freighter under raid; kept alive until it jumps it pays its own reward (rescueFor), banked as a bounty is,
+// and a consumable straight into your carry. Planned from the sector seed's own stream, so a sector with none is today's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -12,7 +12,6 @@ import { rightOf } from '../src/sim/flight.js';
 import { QUARRY_ROLES } from '../src/sim/ai.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 import { startingProgress } from '../src/sim/progress.js';
-import { bountyFor } from '../src/sim/twists.js';
 import { wingGrowth } from '../src/sim/wing.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ALLY_COLOR } from '../src/gen/palettes.js';
@@ -435,7 +434,7 @@ test('a wingman flies round the freighter, as round the boss, never through it',
 /** Fly on until the freighter's time is up; the events. */
 const untilGone = (sim) => run(sim, JUMP_TIME + 1, () => controls(sim));
 
-test('kept alive 40 s, it jumps: half a bounty in credits, a hull patch, and its consumable into your carry', () => {
+test('kept alive 40 s, it jumps: its reward in credits, a hull patch, and its consumable into your carry', () => {
   const n = 3;
   const { sim, plan } = distressed(n);
   const f = deep(freighterOf(sim));
@@ -444,7 +443,6 @@ test('kept alive 40 s, it jumps: half a bounty in credits, a hull patch, and its
   assert.equal(typed(before, 'freighterSafe').length, 0, 'not before its time');
   const ev = run(sim, 2, () => controls(sim));
   const kills = [...before, ...ev].filter((e) => e.type === 'kill').reduce((t, k) => t + k.points, 0);
-  assert.equal(rescueFor(n), bountyFor(n) / 2);
   assert.equal(rescueFor(n), 50 + 50 * n);
   assert.deepEqual(typed(ev, 'freighterSafe').map((e) => e.credits), [rescueFor(n)]);
   assert.equal(sim.rescue, rescueFor(n));

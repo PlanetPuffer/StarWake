@@ -69,7 +69,7 @@ export const ROOKIE_MODULE_AT = MATE_LEVEL.regular;
  * lands no more fire: the waves are sized by tier alone, see waveWorth.)
  */
 export function mateKit(seed, tier, bought = MIN_LEVEL, rank = 0) {
-  const kit = planKit(createRng(seed).fork(`wing kit ${tier}`), 'wingman', false, gunsAtRank(rank));
+  const kit = planKit(createRng(seed).fork(`wing kit ${tier}`), 'wingman', null, gunsAtRank(rank));
   const level = Math.min(MAX_LEVEL, Math.max(MATE_LEVEL[tier], bought));
   return { ...kit, level, arms: MATE_LEVEL[tier], module: tier === 'rookie' && level < ROOKIE_MODULE_AT ? null : kit.module };
 }

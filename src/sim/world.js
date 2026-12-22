@@ -54,7 +54,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, GUARD_TIME, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, STUNNED } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, GUARD_TIME, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -78,7 +78,7 @@ import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planCo
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { drawFlight } from './seating.js';
-import { fullName, pilotFlying, rivalFlying } from './pilots.js';
+import { ACE_DODGE, ACE_FLYING, aceDodgeAt, fullName, pilotFlying, rivalFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, mateShip, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
@@ -97,7 +97,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createDodge, createMind, dockControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { HURT_SHARE, createRadio } from './radio.js';
@@ -121,7 +121,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
-  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'pilotArrive', 'pilotDown',
+  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -224,7 +224,22 @@ const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive t
 /** In Bloom space a group planned as a clump (see run.js planWaves) comes this soon after the one before it. */
 export const CLUMP_GAP = 0.25;
 export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull, shield and flesh
-export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
+/**
+ * A bounty's ace has this many times the hull and shield of its role, by role: a gunboat's lower than the rest's, its
+ * dodging doing more for it than the hull did (the bounty ace design, §4; measured in tests/aces.test.js).
+ */
+export const ACE_HULL = Object.freeze({ gunboat: 2.8, frigate: 4, sniper: 4, strafer: 4 });
+/** An ace's kit primary deals this many times what the enemy kit rule gives its role: what dodging costs its aim, won back. */
+export const ACE_FIRE = 1.5;
+/**
+ * A gunboat ace's hull and fire in the sectors where its dodge is still coming in (before pilots.js ACE_DODGE `full`): it
+ * keeps the hull its dodge does not yet replace, and its gun is held down, as an ace that dodges less lands more.
+ */
+export const ACE_EASED = Object.freeze({ hull: 4, fire: 0.8 });
+const eased = (role, s) => role === 'gunboat' && s < ACE_DODGE.full;
+/** What an ace of `role` in sector `s`, its place on the difficulty curve, multiplies its role's hull and shield by, and its kit's fire. */
+export const aceHull = (role, s) => (eased(role, s) ? ACE_EASED.hull : ACE_HULL[role]);
+export const aceFire = (role, s) => (eased(role, s) ? ACE_EASED.fire : ACE_FIRE);
 /** A named pilot's ship downed by a hit of at least this share of its hull broke up at once; any other burned. */
 export const BREAKUP_SHARE = 0.35;
 /**
@@ -802,6 +817,7 @@ export function createSim({
       // While a rider holds it (see take): `{ rider, from, turned }`, the rider, the side it was on, and whether it now
       // fights for the Bloom; null when no rider holds it.
       taken: null,
+      flying: null, // how whoever flies it flies: a rival's, a mate's or a bounty ace's (see wing.js createFlying)
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
     };
   }
@@ -818,7 +834,7 @@ export function createSim({
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
   const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see addRival), kept after they fall
   const mateShips = new Map(); // a squadron mate's ship's id: their wingman (see seatMate), kept after they fall
-  const mateFlying = new Map(); // a squadron mate's id: their pilot's state this sector (`w.pilot`, see seatMate)
+  const mateFlying = new Map(); // a squadron mate's id: their state this sector (`w.pilot` and `w.flying`, see seatMate)
   // A fleet battle's sector (see battle.js): the rival side whose capital and fleet fight yours, or null. It replaces
   // the sector's waves, boss, twist and distress call. You must fly for a side to have a capital in it.
   const battleRival = sector && !terrain && stage === null ? sector.battle?.rival ?? null : null;
@@ -1052,6 +1068,10 @@ export function createSim({
     /** Make enemy `e` an elite as the director makes one (its kit is armed apart, by armKit). */
     makeElite(e) {
       makeElite(e);
+    },
+    /** Make enemy `e` a bounty's ace as the director makes one (its kit is armed apart, by armKit). */
+    makeAce(e) {
+      makeAce(e);
     },
     /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
     armKit(e, kit) {
@@ -1451,11 +1471,11 @@ export function createSim({
    * `side`) the wing's but a fenced ship (a boss, its parts and adds), a bounty's ace (yours to take) and one of a side
    * not hostile to `side`. An enemy's, fired for `side` (see firesFor), the player and a distress call's freighter
    * and a defend's station while your side is hostile to it, each wingman whose side is (yours, or the Bloom's once turned), and every enemy of
-   * a side hostile to it that is not fenced (see makeShip); a fenced shooter's (`side` null) only your side. A ship
-   * still jumping in is none of them: what is fired passes through it. The wing's, the cover's and the enemies' are a
-   * list of their own each call, so one held while ships are hurt never changes under its holder; the player's is the
-   * enemies' own list, or a list of its own while one of them is still jumping in or is your side's, or a wingman is
-   * turned.
+   * a side hostile to it that is not fenced (see makeShip) nor, unless it fires for your side, a bounty's ace (see
+   * ai.js leftToYou); a fenced shooter's (`side` null) only your side. A ship still jumping in is none of them: what
+   * is fired passes through it. The wing's, the cover's and the enemies' are a list of their own each call, so one
+   * held while ships are hurt never changes under its holder; the player's is the enemies' own list, or a list of its
+   * own while one of them is still jumping in or is your side's, or a wingman is turned.
    */
   function foesOf(owner, side = null) {
     if (owner === 'player' && !sim.enemies.some(passedBy) && !sim.wing.some(turnedWing)) return sim.enemies;
@@ -1468,7 +1488,7 @@ export function createSim({
   const enemyFoe = (owner, side, e) => (owner === 'player' ? !passedBy(e)
     : owner === 'wing' ? !e.grounded && !passedBy(e)
       : owner === 'cover' ? !e.fenced && !e.ace && !e.grounded && !passedBy(e) && hostile(side, e.side) // see stepCover
-        : side !== null && e.alive && !e.fenced && !arriving(e) && hostile(side, e.side));
+        : side !== null && e.alive && !e.fenced && !arriving(e) && hostile(side, e.side) && !(leftToYou(e) && hostile(side, player.side)));
 
   /** `owner` fires for your side: you, the wing or your capital's turrets. */
   const ourFire = (owner) => owner === 'player' || owner === 'wing' || owner === 'cover';
@@ -3190,7 +3210,7 @@ export function createSim({
    * (squadron.js rivalToughness: never the enemy hull curve), dodging your aim (wing.js dodgeControls), flying that ship's stock numbers (wing.js wingShip) on the hunting mind
    * of a turned wingman (wing.js rivalThink) by their traits on the rival's map (pilots.js rivalFlying) and habit, their
    * kit armed. Logged as met (`sim.pilotLog`), and it warps in, by name. `broke`: they have broken off hurt, `breakT`
-   * how long they still fly away; `hurtBy`: the id of the ship that hurt them last.
+   * how long they still fly away.
    */
   function addRival(pilot, at, quaternion, wave) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
@@ -3201,7 +3221,7 @@ export function createSim({
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
       shipId, look, params, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
-      pilot: { ...pilot, fly: rivalFlying(pilot.traits), broke: false, breakT: 0, hurtBy: -1, hitAt: -Infinity, dodge: createDodge() }, // dodging: rivals alone, for now (see wing.js)
+      pilot: { ...pilot, broke: false, breakT: 0 }, flying: createFlying(pilot, rivalFlying, 1),
     });
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };
     pilotShips.set(e.id, e.pilot);
@@ -3312,7 +3332,7 @@ export function createSim({
    */
   function fireWing(w, aim, shot) {
     nextMuzzle(w, _v);
-    if (w.pilot) aim = spreadDirection(aim, tuning.enemySpread * (w.pilot.fly.spread - 1), mateAimRng, _mateAim);
+    if (w.flying) aim = spreadDirection(aim, tuning.enemySpread * (w.flying.fly.spread - 1), mateAimRng, _mateAim);
     if (shot) {
       fireKit(w, _v, aim, shot);
       return;
@@ -4416,8 +4436,8 @@ export function createSim({
       ship.attacker = source;
       ship.attackedAt = sim.time;
     }
-    if (ship.pilot && source >= 0 && source !== sim.home?.cap.id) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
-    if (ship.pilot && (by !== null || source >= 0)) ship.pilot.hitAt = sim.time; // a rival dodges a shot's hit, yours or a ship's, not a rock's or the heat's (see wing.js dodgeControls)
+    if (ship.flying && source >= 0 && source !== sim.home?.cap.id) ship.flying.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
+    if (ship.flying && (by !== null || source >= 0)) ship.flying.hitAt = sim.time; // a rival or an ace dodges a shot's hit, yours or a ship's, not a rock's or the heat's (see wing.js dodgeControls)
     if (ship !== player && source >= 0 && source !== ship.id && source !== sim.home?.cap.id) { // a guardian rival's charge (see ai.js guardOf): never your capital's turrets either
       const h = (sim.hurtSide[ship.side] ??= { by: -1, of: -1, at: -Infinity });
       h.by = source;
@@ -4811,8 +4831,8 @@ export function createSim({
    */
   function kitGun(e) {
     if (!e.kit?.primary) return null;
-    const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e) * (e.role === 'rival' ? RIVAL_FIRE : 1)) / ROLE_STATS[e.role].fireInterval;
-    const stray = e.wing ? (e.pilot ? e.pilot.fly.spread - 1 : 0) : null;
+    const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e) * (e.role === 'rival' ? RIVAL_FIRE : e.ace ? aceFire(e.role, sim.curve ?? 1) : 1)) / ROLE_STATS[e.role].fireInterval;
+    const stray = e.wing ? (e.flying ? e.flying.fly.spread - 1 : 0) : null;
     return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray);
   }
 
@@ -4831,7 +4851,7 @@ export function createSim({
     e.kit = {
       plan: kit,
       primary: kit.primary ? createPrimary(kit.primary, arms) : null,
-      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, arms, slot, slowLock(kitSecondaryStats(id, arms, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, arms, slot, slowLock(kitSecondaryStats(id, arms, ace, kitDamage(e)), e.flying?.fly.lock ?? 1))),
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0, prey: undefined, // prey: a rival's kit's last (see stepEnemyKits)
     };
@@ -4909,7 +4929,7 @@ export function createSim({
     mod.cooldown = Math.max(0, mod.cooldown - dt);
     const threat = mod.throws > 0 && mod.cooldown <= 0 && !(e.stun > 0) && missileOn(e, (o) => FLARE_WARN * o.speed);
     mod.react = threat ? mod.react + dt : 0;
-    if (mod.react < FLARE_REACT * (e.pilot?.fly.react ?? 1)) return; // a named pilot by their reflexes
+    if (mod.react < FLARE_REACT * (e.flying?.fly.react ?? 1)) return; // a named pilot or an ace by their reflexes
     mod.react = 0;
     if (throwFlares(e, mod.stats, FLARE_COUNT) === 0) return;
     mod.throws--;
@@ -4967,7 +4987,7 @@ export function createSim({
   /**
    * What kitted enemy `e`'s kit is turned on this step: a rival's (the owner's of 2026-12-08), what they fight (wing.js
    * rivalThink: you, a ship of your side, or what else their quarry is, a decoy or another side's ship, while it shows
-   * and has arrived; null with none); any other's, you, while you are alive and seen. An elite's and an ace's stay on you (the bounty ace's own build decides its).
+   * and has arrived; null with none); any other's, you, while you are alive and seen. An elite's and an ace's stay on you.
    */
   function kitPreyOf(e) {
     if (e.role !== 'rival') return player.alive && !player.unseen ? player : null;
@@ -5085,13 +5105,15 @@ export function createSim({
   /**
    * Wingman `w` is squadron mate `mate` (squadron.js squadronFor's), flying by their traits (pilots.js pilotFlying) and
    * habit on the wing (see wing.js), logged as met (`sim.pilotLog`) for the bank to settle: `w.mate` is who they are
-   * (carried to a planet's next leg), `w.pilot` how they fly now, as a rival's (see addRival), until they are lost.
+   * (carried to a planet's next leg), `w.pilot` their nerve now and `w.flying` how they fly, as a rival's (see addRival),
+   * until they are lost.
    */
   function seatMate(w, mate) {
     w.mate = mate;
     const was = mateFlying.get(mate.id); // relaunched from your capital's bay: the same sector, so the same pilot's state
-    w.pilot = was ?? { ...mate, fly: pilotFlying(mate.traits), broke: false, breakT: 0, hurtBy: -1 };
-    mateFlying.set(mate.id, w.pilot);
+    w.pilot = was?.pilot ?? { ...mate, broke: false, breakT: 0 };
+    w.flying = was?.flying ?? createFlying(mate, pilotFlying, null); // a mate's dodging is a build of its own (see wing.js DODGE)
+    mateFlying.set(mate.id, { pilot: w.pilot, flying: w.flying });
     sim.pilotLog[mate.id] ??= { downed: null, killedYou: false, kills: 0 };
     mateShips.set(w.id, w);
     callout(was ? 'relaunch' : 'arrive', w);
@@ -5123,7 +5145,7 @@ export function createSim({
   function mateHit(w, hullWas, source) {
     const d = w.dmg, under = HURT_SHARE * d.hullMax, breaks = nerveGone(w) && homeOf(sim) === player;
     if (hullWas >= under && d.hull < under && !breaks) callout('hurt', w);
-    if (w.pilot.habit === 'grudge' && source >= 0 && source !== w.attacker && sim.enemies.some((e) => e.id === source)) callout('grudge', w);
+    if (w.flying.habit === 'grudge' && source >= 0 && source !== w.attacker && sim.enemies.some((e) => e.id === source)) callout('grudge', w);
   }
 
   /** Squadron mate `w` killed `e`: a kill of the one shooting at you is a save, of a named rival pilot their name. */
@@ -5147,6 +5169,14 @@ export function createSim({
   function makeElite(e) {
     e.elite = true;
     toughen(e, ELITE_HULL);
+  }
+
+  /** Enemy `e` is a bounty's ace: aceHull times its hull and shield, a name drawn from the aces' own stream, and an
+   * ace's skill (pilots.js ACE_FLYING) and its sector's dodge (aceDodgeAt). No roster pilot: it has no `pilot`. */
+  function makeAce(e) {
+    toughen(e, aceHull(e.role, sim.curve ?? 1));
+    e.ace = aceRng.pick(ACE_NAMES);
+    e.flying = createFlying(ACE_FLYING, rivalFlying, aceDodgeAt(sim.curve ?? 1));
   }
 
   /** `e` with `k` times its hull, shield and flesh (an elite, or an ace). */
@@ -5876,7 +5906,7 @@ export function createSim({
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
-    const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.pilot?.fly.spread ?? 1);
+    const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
     let fired;
     if (shot) fired = fireKit(ship, _v, _n, shot);
@@ -6712,6 +6742,7 @@ export function createSim({
     if (host.pilot && host.mate) {
       sim.pilotLog[host.mate.id].downed = { how: 'burned', by: 'other' };
       host.pilot = null;
+      host.flying = null;
     }
     host.fusion = host.taken.from;
     host.taken = null;
@@ -8105,10 +8136,7 @@ export function createSim({
       if (e === lead && next.finale) e.finaleLead = true; // a boss-less sector's final wave's lead (see pointsOf)
       if (next.elite === true || e === lead) makeElite(e);
       else e.elite = false;
-      if (next.ace) {
-        toughen(e, ACE_HULL);
-        e.ace = aceRng.pick(ACE_NAMES);
-      }
+      if (next.ace) makeAce(e);
       if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
       if (next.raid) e.raid = true;
       if (e.kit || e.raid) warpIn(e); // a kitted elite, an ace or a rogue raid jumps in; a creature or a plain mate appears
@@ -8119,6 +8147,7 @@ export function createSim({
     }
     if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
+    for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
     if (next.flight && group.length > 0) { // its rival flight arrives at its head (the rival flights design, §3)
       const head = group[0].flight, ahead = forwardOf(head.quaternion, new Vector3());
       for (const p of next.flight) {
@@ -9280,7 +9309,7 @@ export function createSim({
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
-    const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt))));
+    const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
       if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)

@@ -297,14 +297,14 @@ focus (the owner may reorder them):
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
   PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** follows in a build of its
-  own (it moves the squadron bands), and **for the bounty ace** in the ace's buff below (the owner wants it for every
-  named pilot).
+  own (it moves the squadron bands); the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
-  that rises with the sector (fixed at level 3 today) and a bounty to match. **Spec approved**
+  that rises with the sector (it was fixed at level 3) and a bounty to match. **Spec approved**
   by the owner on 2026-12-21 with its recommendations (`2026-12-21-bounty-ace-design.md`): 22 s to kill at sector 4
-  rising to 34 at 12, the gunboat hull kept, the wave leaving it to you, `50 + 150 × the sector`. Next: one small build
-  on Opus (it touches balance), not beside rival flights PR 2.
+  rising to 34 at 12, the gunboat hull kept, the wave leaving it to you, `50 + 150 × the sector`. **Built in PR #255.**
+  Its dodge comes in from sector 4 to full at sector 8, so the early sectors stay gentle for a light ship; watch how a
+  light ship fares from sector 7 (see the backlog).
 - **The moving targets readable, and the sandstorms redrawn** (`2026-12-21-surface-look-design.md`; from the owner's
   play on 2026-12-21). **Approved by the owner on 2026-12-21**, with both storms (two walls of dust and two tornadoes a
   desert) and muted paints (see the spec's end). A light floor, mid-tone paints,

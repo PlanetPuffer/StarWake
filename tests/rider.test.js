@@ -432,7 +432,7 @@ test('a named pilot is taken and freed as any ship, their record and their flyin
   assert.equal(ofType(ev, 'riderFree')[0]?.host, e.id);
   assert.equal(e.side, 'hegemony');
   assert.equal(e.pilot, p);
-  assert.ok(e.pilot.fly && e.pilot.callsign);
+  assert.ok(e.flying.fly && e.pilot.callsign);
   run(sim, 1, hold);
   assert.equal(e.alive, true);
 });
