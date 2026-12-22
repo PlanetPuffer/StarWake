@@ -377,3 +377,8 @@ the street pools are in `grounddetail.js`, the signs and windows in `buildings.j
   as a chain of beads. It is drawn under the glows.
 - At a corner one lamp stands, not two. On low quality the road's pools follow the lamps, every 80.
 
+**Measured** (ratio 2, High, before and after): 6.0 to 6.4 ms a frame on the GPU in the city scenes (`gpuframe`),
+within 0.2 ms of `main`. `heat`: the high view over the city costs about 12 to 27% more GPU time a second in three
+runs; the other city screens are within the noise. Planning the life takes about 25 to 45 ms on arriving at a city.
+`heat` and `gpuframe` stand in for the debug-P frame probe, which was not run.
+
