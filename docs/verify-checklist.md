@@ -858,3 +858,10 @@ Fly a squadron sector from 15 on, then bring a flight of five from the browser c
 - One shot down to under a quarter of its hull says `PULLS OUT`, turns away and jumps; no kill counts.
 - Downing the leader and one more brings `THEY BREAK OFF`; the rest jump about 4 s later and the sector can clear.
 - Does it read as a team that has come for you? Is five too much alone, and too little with four wingmates?
+
+## More lines (squad-lines)
+
+- [ ] Read the new lines (`docs/superpowers/specs/2026-12-21-radio-voices-lines.md`, "More lines (PR 7)") and strike any
+  that do not sound like the pilot who says them.
+- [ ] Two or three runs with two or more mates picked: whether the squad now talks too much (more moments find a line, a
+  third kill in a moment above all).

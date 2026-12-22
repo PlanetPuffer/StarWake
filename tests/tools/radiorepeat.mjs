@@ -5,7 +5,7 @@
 //   node tests/tools/radiorepeat.mjs [careers]     (200 by default)
 //
 // Each block: the lines said in ten runs, how many a minute with a wing, those said before in their own run, and those said
-// before in the ten; then the lines by call. The spec's targets in ten ordinary runs: none in a run, at most 60 over the
+// before in the ten; then the lines by call. The targets in ten ordinary runs: none in a run, at most 30 over the
 // ten (before the overhaul of 2026-12-21: 223 lines, 100 and 187; deep play 483, 282 and 442). For what a run really
 // sounds like, fly some: tests/tools/radiorun.mjs.
 import { REACH, career, repeats } from '../radiokit.js';
