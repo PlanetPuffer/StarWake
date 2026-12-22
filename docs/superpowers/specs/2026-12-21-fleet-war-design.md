@@ -1,0 +1,259 @@
+# Fleet battles that feel like war
+
+Designed 2026-12-21 from the owner's requests of that day. Builds on the specs `2026-11-26-fleet-battles` (the tug of
+war), `2026-12-21-capital-raid` (awaiting the owner; the capitals' sections, parts and finishers, shared),
+`2026-12-21-hangar-command` (amended in §9) and `2026-12-08-rival-flights`. **Draft, awaiting the owner.** *(Owner)*:
+decided by the owner; *(Proposal)*: awaits approval with this spec; *(Ruling)*: a detail settled here. "Measured": a
+throwaway prototype in the real sim, on the parts of main at `2adec9b`; the builder measures again.
+
+## Intent
+*(Owner)* "How do I help defeat the enemy fleet? ... its defenses, hangar bay, all seems protected." "Just a few
+scattered bombers here and there." "Almost always we win." "Can we have a spend to repair ships? Repair very little for
+a lot." Settled since: no dogfights for show; a reserve of 60 a side; ships with goals they leave only when attacked,
+sent in groups by a capital that decides well; losing is real.
+
+## 1. What it is today (measured, sector 8)
+- **You win every time.** Three modelled pilots with two squadmates (§8) won 11 of 11. With nobody flying it is even.
+- **Ships do not die.** 5 to 12 fall in a battle; 16 to 25 of each side's 30 never leave the bay. Six are out at once,
+  and raising that to 14 changed nothing: fleet fire is too weak to kill.
+- **Most of the enemy is closed to you and nothing says so**: a Meridian's emitters guard a section's guns and bays; a
+  Bastion's bay hides behind a door until its battery breaks. And **your squadmates cannot hurt a capital**, only you
+  and bombers.
+
+## 2. Reading the fight *(Proposal)*
+The capitals fall in the raid's three sections and steps: **open it** (a pair of emitters, batteries or coolant lines),
+**silence it** (its fire-control node takes its small guns), **gut it** (its bays, if any). A battle forces no order; it
+advises.
+- **One marker, `NEXT`**, on one enemy part, saying what it gives: `EMITTER · OPENS THIS SECTION` (a battery or a
+  coolant line the same), `NODE · SILENCES ITS GUNS`, `BAY · FEWER SHIPS`, `ENGINE · WEAKER GUNS`. It is the next step
+  of the section nearest you, or an engine when one is nearer than any section's step. It stays until that part dies or
+  another section is 600 nearer.
+- **What is shut looks shut**: the raid's shield ripple, dashed brackets, and under the reticle `SHIELDED · BREAK ITS
+  EMITTERS` or `DOOR SHUT · BREAK ITS BATTERY`. All of it asks the raid's one question, `open(part)`.
+- **The bars say what your kill did.** Beside each is its guns' strength, `GUNS ×1.3`; a part falls, on either ship, and
+  it flashes and counts to its new value.
+- **News, joined, about six a minute**: `AFT SECTION OPEN`, `THEIR BAY IS GONE · 6 LOST`, `WE LOST AN ENGINE`.
+  **Centre**, three in a battle: `THE FLEETS CLOSE`, `RESERVES OUT`, `CORE EXPOSED`. **Goal line**: the section's step
+  and count, as in a raid.
+
+## 3. Four acts *(the directions: Owner; the numbers a Proposal)*
+| At | Act | Out a side | What you see |
+|---|---|---|---|
+| 0:00 | **Approach** | 2, then 7 to 9 by 0:20 | both fleets leave their bays in groups and close; the first broadsides |
+| 2:00 | **Clash**, from 1:00 | 11 to 14 | the lines have met; two or three jobs in play; their squadron is in; the first wrecks |
+| 4:00 | **Turning point**, about 3:30 | up to 18 (not yet flown) | a bar has passed half: both sides may spend their last 12; the most ships you will see |
+| 6:00 | **The kill** | falling | one capital burns, its finisher is open, its fleet scatters or makes a last stand |
+
+- **Ships must die** *(Ruling)*: a fleet ship's fire on another fleet ship is 3 times today's; on you, your mates and
+  named pilots it is unchanged. The capitals' own guns stay as they are (at 3 times too, the Meridian swept the Hegemony
+  away). Measured: 18 to 42 fall in a battle, against 5 to 12, and 23 to 60 launch from each side.
+- **Broadsides you must not fly through**: for 2 s before each, its lanes glow from muzzle to target, and in one you
+  read `BROADSIDE` under the reticle. A shell passing within 10 of you does 60 and throws you; it never hits fleet
+  ships. **Wrecks stay**: the last 12 gunboats, frigates and larger burn where they fell.
+- **The flak zone** is the raid's, no stronger; a silenced section is a hole in it, for you and your bombers.
+- **The kill** is the raid spec's, once its PR 4 brings it (until then, today's core window): 30 s to take the
+  Meridian's ring run or the Bastion's forge, for today's bonus; miss it and your capital's guns finish it, without the
+  bonus. Your own capital falls the same way.
+
+**Dropped**: *show dogfights* (Owner); *turning a fresh flank* (no number would change); *a bite off the bar when a
+section falls* (early luck snowballs).
+
+## 4. The fleet *(60 a side: Owner; the rest a Proposal)*
+**A model tells you the danger**, so no job needs a look of its own: frigates and gunboats go for the capitals, strafers
+hunt ships, darts swarm. Today's escort (a gunboat and a frigate) still jumps in first, beyond the 60; a General's extra
+squad is one more swarm.
+
+| Job | A group | Of 60 | Its goal | What makes the commander send it (§6): more with; less with each of its own out |
+|---|---|---|---|---|
+| **Interceptors** | 3 strafers | 12 | the nearest enemy bomber, breaker or raider | enemy bombers, breakers and raiders out, 0.5 each; 0.3 |
+| **Swarm** | 4 darts | 16 | none: they hold the middle and fight what is near | 1.5; 0.3 |
+| **Bombing run** | 2 frigates, 2 darts | 12 | the frigates: open guns and nodes, then bays; the darts: whoever is within 350 of a frigate | 1.6 + 1.2 × the share of enemy defences open; 0.22, and 0.1 an enemy interceptor |
+| **Breakers** | 2 gunboats | 6 | what opens a section: emitters, batteries, coolant lines | 2 × the share still shut; 0.6 |
+| **Raiders** | 1 gunboat, 2 darts | 6 | bays; the one you are in, if you are docked | 0.8 with over five enemy bays, else 0.4, and 0.6 if you landed in the last minute; 0.6 |
+| **Guards** | 3 strafers | 6 | the nearest enemy within 700 of their own capital | enemies near its capital, 0.25 each; 0.4 |
+| **The side's own** | 1 Aegis, or 1 Tether | 2 | the Aegis shelters a bombing run's lead frigate; the Tether drags the nearest foe off its line, as now | with its first bombing run after 1:00 |
+
+- **The Aegis is new work**: today it stands between its friends and *you* and aims at you, whichever side it is on. Its
+  ring lets a tenth of the damage in, so the answer is to kill it first. It is the first thing to drop.
+- **Marks**: today's bomber triangle carries the job's word, `BOMBER`, `BREAKER`, `RAIDER`, `AEGIS` or `TETHER`, six at
+  most. Only a breaker or raider on *your* capital gets an edge arrow.
+- **Left out**: *engine hunters* (engines are your best early target); *minelayers* and *snipers* (built round your
+  ship); *rammers* (they cannot hurt a part); *hunters* as a pool (§6 sends interceptors after you).
+- **Elites** lead each group of the last 12, on both sides. **Rank perks** stay; a Grand Marshal's tougher bombers now
+  include breakers and raiders, so what rank is worth (a sixth of a bar at most) is measured again.
+
+## 5. Goals: kept, dropped, taken up again *(Owner; the numbers a Ruling)*
+1. **Held**, as a bomber's quarry is today (`ai.quarryT` at Infinity).
+2. **Hit by a ship within 350, it turns on it for 8 s.** A capital's guns do not turn it. New: a fleet ship remembers
+   who hit it, as named pilots do (`hurtBy`).
+3. **Back to the goal** when the 8 s end, or the attacker dies, docks or is past 350. For 10 s after, hits do not turn
+   it, so two darts cannot hold a bomber for ever.
+4. **Given up** when nothing of it is left: a breaker with nothing to open bombs; an escort whose frigate fell joins the
+   nearest. At 40% hull it goes home, as today.
+
+Measured: on their goal 82 to 91% of the time, 50 to 87 turnings a battle. **So shooting at a bombing run breaks it up
+for 8 s**, whether you do it or your interceptors.
+
+## 6. The fleet commander *(Owner: "a smarter decision"; the design a Proposal)*
+One brain for each capital, the same rules (`sim/commander.js`, pure: what it sees in, a job out).
+- **One group at a time**, 14 s apart at the quickest, from a standing bay, when there is room for all of it: 14 out, 18
+  at the turning point. The gap grows as bays fall, × √(bays at the start ÷ bays standing); with none, nothing launches.
+  Repaired ships rejoin the reserve under their job.
+- **It scores each job on what it saw 10 s ago**, and sends the best that fits (§4's table, last column).
+- **Bombers never go to zero** *(Owner)*: with fewer than two ships of the attacking jobs out (bombing run, breakers,
+  raiders), the next group is breakers while more of the enemy is shut than open, else a bombing run, whatever the
+  scores. The last 12 always hold one of each; without that rule, a side could run out late.
+- **No job is more than half** of what is out once its group has left, or four ships if that is more. **Shut and open**
+  count standing defences by `open(part)`; a bay behind a shut door counts as two shut.
+- **It answers you**: three parts of its capital broken in 30 s, and its next interceptor group hunts you.
+- **Two tempers**: the Compact answers (interceptors and guards +0.2); the Hegemony hits first (bombing runs +0.4).
+  **You can fool both**: they see 10 s late and never recall a group.
+- **It tells you**, as news: `ENEMY BOMBERS AWAY`, `BREAKERS INBOUND`, `RAIDERS AT OUR BAYS`, `THEIR RESERVE IS OUT`.
+  Your own commander sees what you order from the bay and plans round it.
+- **Bays matter now**: a bay and its twin fall together, with what they are repairing and half their share of the
+  reserve (about 8 of a full 60).
+
+**One battle's launches** (measured; seconds; `c` Compact, `h` Hegemony): 2c bombing run, 2h breakers, 16c swarm, 16h
+bombing run, 30c interceptors, 30h swarm, 44c guards, 44h bombing run, 58h interceptors, 71c interceptors, 85h guards,
+109h bombing run, 123h guards, 135c bombing run, 137h breakers, 319h raiders.
+
+**Does it beat a fixed order?** Six battles each, the Compact's margin: both fixed +0.12; only the Compact thinking
+**+0.22**; only the Hegemony +0.15, so its temper does not pay yet; both **+0.01**. Seeds swing by 0.1: "worth having",
+not a size. (That test, and §8's middle row, flew darts as interceptors. The Aegis, Tether, elites, hunting you and
+raiders after your bay were not flown at all.)
+
+## 7. The enemy's squadron *(Owner; the numbers a Proposal)*
+- **As many named pilots as you bring, two at least and four at most**, from the rival cast (`castFor`), at your mates'
+  average tier; from sector 10 their leader is one tier up. A sworn rival leads, else the nemesis, else the best. An
+  elite fills a place the cast cannot.
+- **They arrive together at 1:00** with one hail, by callsign on HUD and radio. **Half are strikers**, going for your
+  capital's open parts (new: a rival cannot take a part as its quarry today).
+- **A named pilot's fire breaks parts, on either side** *(Ruling)*; a wingman's or a fighter's still does not. `Attack`
+  in the bay sends your mates at your `NEXT`.
+- **Hurt, they go home** and are back in 20 s; a sworn rival never does. New: rivals cannot dock today, so they share
+  the code hangar command PR 1 writes for your mates. **No duel and no quarter in a battle** *(Ruling, amends the radio
+  voices spec)*. Shot down, they are out of this battle.
+- **The war counts the battle once** *(Ruling)*: a rival downed here moves no line, misses no run and makes no later
+  flight due. It stays in your history. Measured on the war's model: counted as in a flight, a war can end in 3 runs
+  where 4 are promised, and names met a run pass their limit of one.
+
+## 8. How often you should win
+***(Owner)* a strong pilot about 70%, an average one 50 to 55%, a weak one 30%.** Losing costs the clear bonus and the
+war's line; a warp hole takes you on, as today.
+
+Three scripted pilots in the real sim, two regular mates each: **strong** (level 4 gun, firing 90% of the time, openers
+and engines first), **average** (level 3, half its time on fighters, the nearest open part), **weak** (level 2, 40%, the
+nearest thing, shut or not). Mean margin, and battles won:
+
+| | Strong | Average | Weak |
+|---|---|---|---|
+| Today | 0.95, 3 of 3 | 0.25, 4 of 4 | 0.10, 4 of 4 |
+| New fleet, three enemy pilots, your fire on parts ÷2 | 0.67, 10 of 10 | 0.12, 7 of 10 | 0.02, 5 of 10 |
+| Fire ÷3, strikers' fire on parts ×2, engines worth half | **0.23, 11 of 12** | **-0.05, 2 of 12** | **-0.05, 4 of 12** |
+
+**The last row can be lost, and is near the targets, not on them**: the average pilot loses it by a hair, the strong one
+still wins too often, and it barely tells average from weak. Build 4 tunes these dials, in this order, and if no mix
+lands inside the bands it stops and asks:
+1. **Your share of the wrecking**: a battle's parts take a third of your damage. Bombers' stays, and a raid's takes all.
+2. **Engines** (`ENGINE_LOSS` 0.5 to 0.25): four engines down today halve its guns within two minutes.
+3. **Defences** (`DEFENCE_GAIN` 1.2 to 0.8): closer margins and a longer fight, for everyone.
+4. **The enemy squadron**: its strikers' fire and its tier.
+
+**The bands, by name**:
+- **Unaided, even** (under 0.15 each, mean under 0.1, 6 to 9 min): **stays**. The new fleet, dial 3 set, 12 battles, no
+  squadrons: 6.0 to 6.6 min, mean 0.10 and three past 0.15 (0.17 at most), almost always *your* side ahead: enemy swarms
+  chase you as you sit there. Build 2 tunes that pull until the band holds.
+- **"Best play wins by over 0.4"** (`battlemodel.test.js`) **must go**: it demands the easy win you want ended. In its
+  place, the three pilots, 24 battles each: strong 60 to 80%, average 42 to 62%, weak 20 to 40%, none in under 3 min.
+- **The war's pace holds, no band moved**: at 53% and 30% (its model has 65% and 35%) a war takes 9.7 runs, not 9.6, and
+  weak play still loses 17 of 30, since it seldom reaches a battle.
+
+## 9. From the bay: repairs, and what changes in hangar command
+### 9.1 Repairs *(Owner: "very little for a lot"; the menu a Proposal)*
+In a battle, once something is broken, a fourth block under `Call home`: **your capital**, one suggested job, an arrow
+for the others, one key, **`8`**; one line on a window 680 high or less. The minute in the bay is for choosing; the work
+goes on after you launch.
+
+| Repair | Base | Sector 8 | What you get | Crews |
+|---|---|---|---|---|
+| **What opens a section**: its pair of emitters, batteries or coolant lines | 700 | 1,090 | the section shuts again, its bay doors too | 30 s |
+| **Fire control**: a section's node | 600 | 940 | its guns still standing fire again | 30 s |
+| **A bay** and its twin | 600 | 940 | they launch again; their losses stay lost | 40 s |
+| **An engine** | 500 | 780 | your guns get its share back | 25 s |
+| **Patch the hull** | 700 | 1,090 | 3% of the bar | at once |
+
+- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the three orders. **The rival never repairs**.
+- **A part comes back at half its hull. The enemy can stop it**: while crews work the part stands at a quarter of its
+  hull, doing nothing. Broken again before they finish, the job is lost and half the price comes back.
+- **What it buys, measured with nobody flying**: at 3 minutes, a pair of emitters and a patch moved the margin by 0.08
+  (0.03 of it the patch). One repair is worth about half a bomber flight and costs more: a turn in the fight, not a win.
+  The node, a bay and an engine were not measured.
+
+### 9.2 Amendments to hangar command *(Ruling)*
+- **Bombers over "the fleet's cap of six"**: now over the commander's 14 or 18, and beyond the 60. **Its band**
+  (everything bought, nobody flying: mean margin at most 0.25, 5.5 min or more) now covers repairs too.
+- **What a hire moved the margin by**, sent at 90 s, nobody flying; in brackets, with a named pilot's fire breaking
+  parts (§7). Three battles today, four in the new fleet; seeds swing by 0.03 to 0.1:
+
+| | Two fighters | Elite | Rookie | Regular | Veteran | Bomber flight |
+|---|---|---|---|---|---|---|
+| Today | 0.04 | 0.01 | 0.02 (0.06) | 0.04 | 0.04 (0.08) | **0.11** |
+| New fleet | 0.03 | 0 | not run | not run | (0.03) | **0.08** |
+| Alive at the end, today | 4 of 6 | 1 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 5 of 6 |
+
+- **"Aren't those pilots more overpowered?"** In a battle, no: a bomber flight at 450 does two to three times what a
+  veteran does at 800. A pilot brings survival (all nine lived; two of three elites died within 30 s) and thins the
+  enemy: each hire but the bombers cost it about 17 more ships. *(Proposal)* The approved prices stand, with the card
+  saying so: `BREAKS THEIR CAPITAL` on the bombers, `HOLDS THE SKY` on the rest.
+
+## 10. Performance
+- **The step** (ratios, from a busy M2 Pro): 1.2 times the busiest boss fight's with six a side, **1.6 with 14**; the
+  limit is 2.0. **The capitals' 97 parts are over half of it** (0.9 of the 1.6): the 29 that never fire 0.3, the 68 guns
+  0.6. A ship is about 0.025, so 18 a side and two squadrons come to about 2.0 with nothing cut, which leaves nothing
+  spare. The raid's parts (half the guns) and the first cut below should give back about 0.4.
+- **The graphics card does not notice more ships**: 6, 14 and 20 a side took the same time on High and on Low. The
+  processor does: about 6 draws and 0.07 ms a ship. High's cost is the graphics build's work, which build 2 waits for.
+- **Budget** *(Ruling)*, 18 a side and both squadrons, High / Low: the step at most 2.0 times the boss fight's;
+  processor 3.5 / 3.0 ms a frame, sim and scene; this spec's GPU work (lanes, fires, marks) 0.6 / 0.3 ms; 60 frames a
+  second on the owner's Mac when quiet.
+- **Where the room comes from**, in order: bays, engines, emitters and nodes leave the per-ship loops (they never think
+  or fire); guns look for targets in turn; ships past 900 from you steer every other step. `fieldMax` (twelve today)
+  becomes both caps, the escorts and both squadrons. If the room is not there, the cap falls to 12, not the frame rate.
+
+## 11. Tests
+- **The commander**, from a table of views. **Goals**: held, turned, back at 8 s, deaf for 10, given up. **Repairs**:
+  each state, a site broken under its crews, refunds, §9.2's band. **Reading**: `NEXT` on both designs at every stage;
+  every line within the message limits; the HUD changes no step.
+- **Balance**: §8's bands and the unaided one, both sides; the 72 battles a tool in `tests/tools/`, a sample in the
+  suite.
+- **Tests that say today's fleet and change with it**: `battle.test.js`, `battlesim.test.js` (the cap, who may break a
+  part, the perks), `battlehud.test.js`, and `fleetperf.test.js`, which must wait for a full field. Its step limit is
+  unchanged; its two sphere counts are set for 12 ships, so build 2 measures them for 36 and tells the owner.
+
+## 12. What it costs, and where you can stop *(Ruling)*
+**Six builds; 2 and 3 are most of the work.** Each leaves a better game if it is the last.
+
+| | Build | Size | Stop here and you have |
+|---|---|---|---|
+| 1 | **Read the fight** (§2) | small; no balance | an answer to "what do I shoot": the cheapest big win |
+| 2 | **The fleet**: 60 a side, groups, jobs, goals, ships that die, dial 3, in a fixed order (§3 to §5, §10) | large; the balance risk | a real war to look at, still too easy |
+| 3 | **The commander**: what goes when, the last 12, tempers, hunting you, Aegis and Tether (§6) | medium; balance | a capital that thinks |
+| 4 | **An enemy that competes**: their squadron, the other dials, the win rates (§7, §8) | large; balance | battles you can lose |
+| 5 | **Repairs** (§9) | medium | something to spend on when losing |
+| 6 | **The spectacle**: broadside lanes, burning wrecks (§3) | small | danger and scenery between the capitals |
+
+**Order**: 1 after honest targeting and the raid spec's PR 2, whose `open`, ripple, marks and goal line it uses. 2 after
+the raid's PR 1 and the graphics build. 4 after hangar command PR 1 and rival flights PR 2. 5 after hangar command PR 2.
+6 after the main batteries' build. Builds 2 to 6 edit `world.js`: one at a time. Opus for 2 to 5, Sonnet for 1 and 6.
+Each a **minor** bump, with a changelog fragment.
+
+## For the owner
+1. **The win rates** (about 70, 50 to 55 and 30%) need two things: the old rule "best play wins by over 0.4 of a bar"
+   goes, and your guns count a third as much against a battle's parts. *Recommended: yes to both.* At half, the strong
+   pilot still won ten of ten.
+2. **A named rival shot down in a battle does not move the war's line or miss a run.** *Recommended: yes.* The battle's
+   result already counts, and counting both can end a war in three runs.
+3. **Named pilots may break a capital's parts: your mates theirs, their strikers yours.** *Recommended: yes.*
+4. **Repairs: three a battle, 500 to 700 each before the sector's factor, dearer than a bomber flight.** *Recommended:
+   yes.*
+5. **Build all six, or stop and look?** *Recommended: 1 to 4, play a few battles, then decide on 5 and 6.*
