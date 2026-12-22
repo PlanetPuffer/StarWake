@@ -1,8 +1,10 @@
 // The consumables on the HUD: the panel, the messages a use and a refusal show, and what a scan marks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSUMABLE_ICONS, consumableLayout, consumableRows, consumableText, pickupText, scanMark, supplyText } from '../src/ui/hud.js';
+import { CONSUMABLE_ICONS, consumableLayout, consumableRows, scanMark } from '../src/ui/hud.js';
+import { consumableText, supplyText } from '../src/ui/messages.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
+import { pickupNote } from '../src/ui/messages.js';
 
 test('the panel: one row per kind carried with its count, out at 0, the selected one keyed F; R shows only with a choice', () => {
   const player = { consumables: [{ id: 'repairkit', count: 0 }, { id: 'scanner', count: 1 }], pick: 1 };
@@ -60,8 +62,8 @@ test('a consumable dropped or delivered says which, and when the carry had no ro
 });
 
 test('a pickup says what it was: a chip what it paid, a patch, or a consumable', () => {
-  assert.equal(pickupText({ kind: 'credits', credits: 40 }), '+40 CREDITS');
-  assert.equal(pickupText({ kind: 'credits', credits: 15 }), '+15 CREDITS');
-  assert.equal(pickupText({ kind: 'hull' }), 'HULL PATCHED');
-  assert.equal(pickupText({ kind: 'consumable', item: 'scanner', stowed: true }), supplyText('scanner', true));
+  assert.equal(pickupNote({ kind: 'credits', credits: 40 }).text, '+40 CREDITS');
+  assert.equal(pickupNote({ kind: 'credits', credits: 15 }).text, '+15 CREDITS');
+  assert.equal(pickupNote({ kind: 'hull' }).text, 'HULL PATCHED');
+  assert.equal(pickupNote({ kind: 'consumable', item: 'scanner', stowed: true }).text, supplyText('scanner', true));
 });

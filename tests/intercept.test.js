@@ -21,9 +21,10 @@ import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
-import { arrivalText, bossBar, clearText, interceptNote, interceptText, phaseLabel, waveText } from '../src/ui/hud.js';
+import { bossBar, phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { intensityFor } from '../src/audio/music.js';
+import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const WING = OBJECTIVES.intercept.wing;
@@ -443,21 +444,27 @@ test('the HUD line: the clock and the courier\'s health, charging once it is at 
 });
 
 test('the messages: an intercept arrives saying so (and its wing), its attacks say whose they are, the courier charging, down or away', () => {
-  assert.match(arrivalText(interceptSim()), /\nINTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS · 1:15$/);
-  assert.match(arrivalText(interceptSim({ wing: WING })), /\nINTERCEPT · DESTROY THE COURIER BEFORE IT JUMPS · 1:15 · (AN ELITE WINGMAN FLIES|2 WINGMEN FLY) WITH YOU$/);
-  assert.equal(interceptNote({ mission: null, wing: [] }), '', 'none outside an intercept');
-  assert.equal(waveText({ index: 0, total: 4, from: 'escort' }), 'ATTACK 1/4 · ITS ESCORT');
-  assert.equal(waveText({ index: 2, total: 4, from: 'rearguard' }), 'ATTACK 3/4 · ITS REARGUARD');
-  assert.equal(interceptText({ type: 'courierCharge' }), 'COURIER CHARGING ITS JUMP');
-  assert.equal(interceptText({ type: 'courierDown' }), 'COURIER DOWN · CLEAR THE ESCORT');
-  assert.equal(interceptText({ type: 'courierJump' }), 'COURIER ESCAPED · NO BONUS · KILL PAY HALVED');
+  for (const sim of [interceptSim(), interceptSim({ wing: WING })]) { // who flies with you is the roster's
+    const said = arrivalSaid(sim);
+    assert.match(said.card, /^SECTOR \d+ · .+ \/ INTERCEPT$/);
+    assert.deepEqual([said.goal, said.news], ['STOP THE COURIER · 1:15', []]);
+  }
+  assert.equal(cardSaid({ type: 'waveStart', index: 0, total: 4, from: 'escort' }), 'ATTACK 1/4 / Its escort');
+  assert.equal(cardSaid({ type: 'waveStart', index: 2, total: 4, from: 'rearguard' }), 'ATTACK 3/4 / Its rearguard');
+  assert.equal(cardSaid({ type: 'courierCharge' }), 'COURIER CHARGING / Its jump');
+  assert.equal(newsSaid({ type: 'courierDown' }), 'COURIER DOWN');
+  assert.equal(newsSaid({ type: 'courierJump' }), 'COURIER ESCAPED · NO BONUS · KILL PAY HALVED');
 });
 
 test('the clear says how the intercept went: won, with what it paid; lost, with what it cost', () => {
   const objective = (won, deduction) => ({ kind: 'intercept', saved: won ? 1 : 0, total: 1, won, deduction });
-  assert.equal(clearText({ role: 'intercept', bonus: 100, boss: 400, flawless: false, objective: objective(true, 0) }), 'COURIER DOWN · SECTOR CLEAR · +500');
-  assert.equal(clearText({ role: 'intercept', bonus: 100, boss: 400, flawless: true, objective: objective(true, 0) }), 'COURIER DOWN · SECTOR CLEAR · +500 · FLAWLESS');
-  assert.equal(clearText({ role: 'intercept', bonus: 100, boss: 0, flawless: false, objective: objective(false, 350) }), 'COURIER ESCAPED · SECTOR CLEAR · +100 · −350');
+  const clear = (boss, flawless, o) => {
+    const ev = { type: 'sectorClear', role: 'intercept', bonus: 100, boss, flawless, objective: o };
+    return [cardSaid(ev), newsSaid(ev)];
+  };
+  assert.deepEqual(clear(400, false, objective(true, 0)), ['SECTOR CLEAR / +500', 'COURIER DOWN']);
+  assert.deepEqual(clear(400, true, objective(true, 0)), ['SECTOR CLEAR / +500 · FLAWLESS', 'COURIER DOWN']);
+  assert.deepEqual(clear(0, false, objective(false, 350)), ['SECTOR CLEAR / +100', 'COURIER ESCAPED · −350']);
 });
 
 test('the courier is marked: its bar in the boss bar\'s place, and a diamond on the radar held in at the rim when far', () => {

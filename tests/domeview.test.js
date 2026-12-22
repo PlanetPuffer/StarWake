@@ -5,7 +5,10 @@ import { Group, Vector3 } from 'three';
 import { BACK_SPEED, COLLAPSE, DOME_COLOR, FLOW_SPACING, FLOW_SPEED, MAX_RIPPLES, SHATTER, addRipple, backAt, chargeShows, collapse, createDomes, darkTo, flowPulse, planLines, shatter } from '../src/render/domes.js';
 import { LINE_DRAIN, createDome, powerLost, stepDome, strainDome } from '../src/sim/domes.js';
 import { inRun } from './simkit.js';
-import { DOME_BACK_TEXT, DOME_BREAK_TEXT, DOME_DOWN_TEXT, GENERATOR_BLINK, SHIELDED_TEXT, shieldedText } from '../src/ui/hud.js';
+import { GENERATOR_BLINK } from '../src/ui/hud.js';
+import { shieldedText } from '../src/ui/messages.js';
+import { newsSaid } from './messagekit.js';
+import { messageFor } from '../src/ui/messages.js';
 
 test('a dome keeps up to 8 ripples, a new one taking the oldest one\'s place', () => {
   assert.equal(MAX_RIPPLES, 8);
@@ -28,7 +31,7 @@ test('a falling dome flares, then shrinks away over 1.5 s', () => {
   assert.ok(mid.glow < start.glow && mid.scale < 1 && mid.scale > end.scale);
   assert.ok(end.scale < 0.05);
   assert.equal(collapse(1.5), null);
-  assert.equal(DOME_DOWN_TEXT, 'SHIELD DOME DOWN · ITS TARGET IS OPEN');
+  assert.equal(newsSaid({ type: 'domeDown', guarding: true }), 'SHIELD DOME DOWN · ITS TARGET IS OPEN');
 });
 
 // ---- Shields you can trace: the lines, the hit feedback, the break and the return ----
@@ -171,10 +174,11 @@ test('a dome dims a step for each source lost, and stands while any does', () =>
 });
 
 test('the HUD teaches both ways through a dome, and says when one breaks and comes back', () => {
-  assert.equal(SHIELDED_TEXT, 'SHIELDED · DESTROY ITS GENERATOR\nOR BREAK IT WITH HEAVY FIRE');
-  assert.equal(shieldedText({ generator: true, relays: 0 }), SHIELDED_TEXT);
-  assert.equal(shieldedText({ generator: false, relays: 3 }), 'SHIELDED · DESTROY ITS 3 RELAYS\nOR BREAK IT WITH HEAVY FIRE', 'a network names its relays'); // more in domesources.test.js
+  assert.equal(shieldedText({ generator: true, relays: 0 }), 'SHIELDED · FIND ITS GENERATOR');
+  assert.equal(shieldedText({ generator: false, relays: 3 }), 'SHIELDED · FIND ITS 3 RELAYS', 'a network names its relays'); // more in domesources.test.js
+  const first = messageFor({ type: 'domeHit', owner: 'player', generator: true, relays: 0 }, {});
+  assert.deepEqual([first.reticle.text, first.reticle.seconds, first.news.text], ['SHIELDED · FIND ITS GENERATOR', 4, 'HEAVY FIRE BREAKS THE DOME TOO']);
   assert.ok(GENERATOR_BLINK >= 3 && GENERATOR_BLINK <= 5, 'a few seconds of blinking');
-  assert.equal(DOME_BREAK_TEXT, 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS');
-  assert.equal(DOME_BACK_TEXT, 'SHIELD DOME BACK UP');
+  assert.equal(newsSaid({ type: 'domeBreak' }), 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS');
+  assert.equal(newsSaid({ type: 'domeBack', guarding: true }), 'SHIELD DOME BACK UP');
 });

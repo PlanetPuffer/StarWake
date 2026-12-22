@@ -24,8 +24,10 @@ import { markPaint } from '../src/gen/palettes.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { riderText, rosterRows, squadronNote, wingLabel, wingText } from '../src/ui/hud.js';
+import { rosterRows, wingLabel } from '../src/ui/hud.js';
+import { riderText } from '../src/ui/messages.js';
 import { DT, controls, landed, run } from './simkit.js';
+import { newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const HEGEMONY_SPACE = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
@@ -392,7 +394,7 @@ test('a jinker mate weaves with an enemy on their tail; a mate of slow reflexes 
   assert.equal(w.mind.think, w.temper.repick * 2);
 });
 
-test("the HUD names your mates: the roster and their marker, the squadron's note, and the line when one goes down", () => {
+test("the HUD names your mates: the roster and their marker, and the line when one goes down", () => {
   const mates = matesOf(2);
   const { sim } = sector(attack(3), mates);
   const name = (m) => `${m.given} ${m.family}`.toUpperCase();
@@ -403,8 +405,7 @@ test("the HUD names your mates: the roster and their marker, the squadron's note
   assert.equal(wingLabel(w, 100).callsign, w.callsign, 'their marker says their callsign alone');
   assert.equal(rows[0].tag, w.pilot.tier.toUpperCase(), 'their card tags their tier');
   assert.equal(rows[0].kit.split(' · ')[0], w.pilot.tier.toUpperCase(), "their kit in words, for the card's title, leads with their tier");
-  assert.match(squadronNote(sim), new RegExp(`${mates[0].callsign}, ${mates[1].callsign} AND (AN ELITE|A) WINGMAN FLY WITH YOU$`));
-  assert.equal(wingText({ type: 'wingDown', callsign: 'KITE', name: 'Anwen Soll', how: 'burned' }), 'KITE DOWN · ANWEN SOLL · BURNING');
-  assert.equal(wingText({ type: 'wingDown', callsign: 'WREN' }), 'WREN IS DOWN');
+  assert.equal(newsSaid({ type: 'wingDown', callsign: 'KITE', name: 'Anwen Soll', how: 'burned' }), 'KITE DOWN · ANWEN SOLL · BURNING');
+  assert.equal(newsSaid({ type: 'wingDown', callsign: 'WREN' }), 'WREN IS DOWN');
   assert.equal(riderText({ type: 'riderFuse', callsign: 'KITE', name: 'Anwen Soll' }), 'KITE · ANWEN SOLL LOST TO THE BLOOM');
 });
