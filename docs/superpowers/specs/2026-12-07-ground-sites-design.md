@@ -573,4 +573,4 @@ treatment, §1, given to the radar). What was built, and every ruling:
   six-radar limit the docs described did not exist (the wording now says what the pool does); the HUD tests checked
   only constants and helpers (now a test draws the HUD: the order, the RADAR label, the slot a radar leaves, the edge
   arrow; each seen failing on a mutation); `relayGuarding` asked three times a relay a frame (now only on the relay
-  pass); `caller` had no default on a ship (now declared beside `required`). The roadmap line waits for the PR number.
+  pass); `caller` had no default on a ship (now declared beside `required`). 
