@@ -66,7 +66,7 @@ const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
-  ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
+  ringfort: { 2: 'RINGS ACCELERATING', 3: 'SOWING MINES' },
   maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },

@@ -141,6 +141,20 @@ test("a prism's last seal is its shattering: it breaks at once, and its shards a
   for (const s of boss.split.shards) assert.equal(s.dmg.staying, null);
 });
 
+test("a plain enemy of a boss's role, no boss, loses its guards' tears and changes phase unsealed", () => {
+  const sim = arena();
+  const ship = landed(sim.spawnEnemy('carrier', new Vector3(0, 0, -300)));
+  assert.equal(ship.dmg.staying, null);
+  const bay = ship.parts.find((p) => ROLE_STATS[p.role].guard);
+  ship.dmg.hull = 0.61 * ship.dmg.hullMax;
+  bay.dmg.shield = 0;
+  bay.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: bay.flight.position.clone().addScaledVector(bay.mount.up, 30), vel: bay.mount.up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  run(sim, 0.3, () => controls(sim));
+  assert.equal(bay.alive, false);
+  assert.ok(Math.abs(ship.dmg.hull / ship.dmg.hullMax - (0.61 - GUARD_TEARS / 2)) < 1e-6);
+});
+
 test('a boss staged into a phase (a show, a test) is not sealed there', () => {
   const { sim, boss } = stage('ringfort');
   boss.dmg.hull = 0.5 * boss.dmg.hullMax;

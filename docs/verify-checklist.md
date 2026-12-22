@@ -705,3 +705,5 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
       prism in motion: their seams glow without shimmering as they turn.
 - [ ] Break a vent or a bay while it is SEALED: panels tear off and the bar drops as the seal ends.
 - [ ] Encounters, Bosses, any boss: the Hull line reads well under Weaknesses.
+- [ ] With a fully upgraded ship a boss's hull is HARDENED for most of the fight, and its hits then all look dull, a
+      strong weapon's too. Is that right, or should a strong or weak hit still show through it?

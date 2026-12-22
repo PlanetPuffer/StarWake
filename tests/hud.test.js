@@ -165,6 +165,8 @@ test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED
   assert.equal(bossBar({ boss }).armored, false, 'turrets alone do not armour it');
   boss.dmg.staying.hard = true;
   assert.equal(bossBar({ boss }).hardened, true);
+  const split = { ...boss, role: 'prism', split: { timer: 1 } };
+  assert.equal(bossBar({ boss: split }).hardened, false, 'its shards never harden');
   seal(boss.dmg.staying);
   assert.equal(bossBar({ boss }).sealed, SEAL_TIME);
   boss.alive = false;

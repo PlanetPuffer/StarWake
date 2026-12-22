@@ -4337,15 +4337,17 @@ export function createSim({
 
   /**
    * The boss's phase follows its hull; each new one is announced, sheds (unscored) its parts of the role it `shed`s, and
-   * seals its hull (see staying.js), unless it `shatters`, which is its seal, or it is only `staged` there (a show's).
+   * seals a boss's hull (see staying.js; a plain enemy of its role has nothing to seal), unless it `shatters`, which it
+   * does in its seal's place, or it is only `staged` there (a show's).
    */
   function updatePhase(boss, staged = false) {
     const phase = bossPhase(boss.role, boss.dmg.hull / boss.dmg.hullMax);
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
-    if (!staged && !phaseOf(boss).shatters) {
-      seal(boss.dmg.staying);
+    const { staying } = boss.dmg;
+    if (staying && !staged && !phaseOf(boss).shatters) {
+      seal(staying);
       emit({ type: 'bossSeal', id: boss.id, role: boss.role, pos: boss.flight.position.clone(), radius: boss.radius });
     }
     const shed = phaseOf(boss).shed;

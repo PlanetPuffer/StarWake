@@ -1169,7 +1169,7 @@ export function bossBar(sim) {
     hull: d.hull / d.hullMax,
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
     armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
-    hardened: d.staying.hard,
+    hardened: d.staying.hard && !b.split, // its shards, which never do, are all there is to hit
     sealed: d.staying.seal,
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
@@ -1821,8 +1821,9 @@ export function createHud(root) {
       if (bar) {
         if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
         bossName.textContent = bar.name;
-        bossTag.textContent = bossTags(bar);
-        bossTag.hidden = bossTag.textContent === '';
+        const tags = bossTags(bar);
+        if (tags !== bossTag.textContent) bossTag.textContent = tags;
+        bossTag.hidden = tags === '';
         bossEl.classList.toggle('sealed', bar.sealed > 0);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;

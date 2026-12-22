@@ -294,16 +294,19 @@ All 128 fully upgraded fights but the leviathan's extremes are inside 30 to 60 s
 - **The numbers**: knees 1.4% of the hull a second for the carrier and the dreadnought, 2.32% leviathan, 4.5% ringfort,
   2% ovarch, 2.8% maelstrom, 2.75% prism, 2.6% Ironmaw: set in this harness, and lower than the prototype's. The free
   part is kept for up to a second between shots, so a slow gun is not cheated of it.
-- **The carrier's hull is 1,380**, the owner's 15%, untrimmed: its longest fully upgraded fight is 54 s.
+- **The carrier's hull is 1,380**, the owner's 15%, untrimmed: its longest fully upgraded fight is 53 s.
 - **The prism has no free part** (`free: 0`): it is what keeps its loadouts 1.2 apart, which no knee did.
-- **The two named exceptions are not needed.** The rail on the ringfort takes 36 to 38 s and the scatter gun on the
+- **The two named exceptions are not needed**, by this pilot as much as by the tuning (below). The rail on the ringfort takes 36 to 38 s and the scatter gun on the
   Ironmaw 40, so neither has a limit of its own; `tests/bosstime.test.js` holds both to
   60. This pilot flies round to a new side when its shots stop counting, which the survey's may not have done.
 - **The leviathan has the limits §3 allows it**, 28 and 62: its free share did not close the spread. Rail and Lance takes 29 s, acid 62.
   A stock ship takes 188 s at sector 4 (limit 210, its own) and about 287 at 12, where today it takes over 240.
-- **The stock limits hold**: 65 s and 70 s on the sector 1 carrier and dreadnought, at most 144 s on the rest where they are first met.
+- **The stock limits hold** where each boss is first met: 65 s on the sector 1 carrier and dreadnought, at most 133 s on
+  the rest but the leviathan. (The suite flies one seed of most: 70 s on the dreadnought, 144 on the maelstrom.)
 - **The pilot is the survey's by description, not its code** (which was thrown away). It closes to 380 or its gun's reach,
-  breaks away when near, and flies round to a guard that is turned away. Its "today" figures are close to §1's.
+  breaks away when near, and flies round to a guard that is turned away. Its "today" figures are
+  close to §1's for most cells, not all: it breaks a ringfort's pylons and a maelstrom's clamps far quicker (a rail on
+  the ringfort 12 s, against 28), and its stock ship is slower on the carrier (35 s, against 19).
 - **The ringfort and the leviathan are held on the median of three seeds** in the suite, the rest on one: their fights turn on when a gap or a
   pass comes round. The half-upgraded rail needs 108 s on a sector 12 ringfort.
 - **A phase's move during its seal** (the carrier's turn and scramble, the dreadnought's swing) belongs to the builds
@@ -316,3 +319,7 @@ All 128 fully upgraded fights but the leviathan's extremes are inside 30 to 60 s
 - **The model's `bossTime`** hardens and seals, averaged over a sector's bosses: 55 to 61 s for a maxed pulse, 71 to 92 for
   a stock one. A capital raid's parts are plain work, as before. **No band moved.** `BOSSLESS_OVER`: a boss-less sector's clear is at most 0.27
   of its boss version's (its limit is 1.1).
+- **The ringfort's phase 3 is announced as SOWING MINES**: CORE BREACHED would now come as its core seals.
+- **`HARDENED` shows for much of a well-armed fight**: about 70% of a fully upgraded pulse's on the sector 1 carrier,
+  sealed for a further 23%. A hit's strong or weak look and sound give way to the dull one all that while, so the
+  matchup is told mostly on the parts and in Encounters. The owner's to judge in play.

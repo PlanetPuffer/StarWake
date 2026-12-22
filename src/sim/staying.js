@@ -5,8 +5,9 @@
 // Hardening: damage up to its `free` share of the full hull a second lands in full (what goes unused is kept, up to a
 // second's worth). Past that each further point counts for less, the more the harder it was hit of late: with `heat`
 // its recent damage past the free part (fading over FADE), a further `a` passes as K·ln((K + heat + a) / (K + heat)), K
-// being FADE × the boss's knee (its role's `knee`, a share of its full hull a second) × its full hull. However hard it is hit, it
-// loses no more than about its knee and its free share a second.
+// being FADE × the boss's knee (its role's `knee`, a share of its full hull a second) × its
+// full hull. However hard it is hit, no more than about its knee and its free share a second passes, before the weapon's
+// matchup against the hull.
 //
 // Sealing: nothing takes the hull past the next of its `marks` (the shares its phases change at) below where it stands.
 // It stops there, the world begins its next phase, and for SEAL_TIME the hull takes nothing (its shield and its parts
@@ -23,7 +24,10 @@ const HARD_AT = 0.5;
 /** …down to this one, so the reading does not flicker between shots. */
 const SOFT_AT = 0.35;
 
-/** What keeps a boss of full hull `hullMax` up, its `knee` a share of that a second, its hull stopping at each of `marks` (shares, highest first). */
+/**
+ * What keeps a boss of full hull `hullMax` up: its `knee` and `free` shares of that a second, and the `marks` its hull
+ * stops at (shares, highest first).
+ */
 export function createStaying(hullMax, knee, marks, free = FREE) {
   return { full: hullMax, knee, marks, free, spare: free * hullMax, heat: 0, hard: false, seal: 0, torn: 0 };
 }
@@ -33,7 +37,10 @@ const kneeOf = (s) => FADE * s.knee * s.full;
 /** How much of a further point of damage the hull refuses now, 0 (none) to 1. */
 export const hardness = (s) => s.heat / (kneeOf(s) + s.heat);
 
-/** `amount` of raw damage on the hull: what of it passes. None of it while sealed; an infinite hit (a crash) is no hit, and passes whole. */
+/**
+ * `amount` of raw damage on the hull: what of it passes. None of it while sealed; an infinite hit (a crash) is no hit,
+ * and passes whole.
+ */
 export function harden(s, amount) {
   if (s.seal > 0) return 0;
   if (amount === Infinity) return amount;

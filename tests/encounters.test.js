@@ -340,6 +340,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
     assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.ok(staying.includes(`${SEAL_TIME} s`), id);
+    assert.doesNotMatch(staying, /parts never harden/, `${id}: a part that never breaks passes its hits to the hull`);
   }
 });
 
