@@ -48,6 +48,7 @@ test('the PR\'s "Not checked" is its section, or else its lines that say so', ()
   assert.deepEqual(notChecked('## Checks\n- ok\n\n## Not checked\n\n- the look\n- the feel\n\n## Semver\nminor'), ['- the look', '- the feel']);
   assert.deepEqual(notChecked('- Full suite passed.\n- Not seen: the dodge in motion.\n'), ['- Not seen: the dodge in motion.']);
   assert.deepEqual(notChecked('Not checked:\n\n- the look\n- the feel\n\nVersion: minor'), ['- the look', '- the feel']);
+  assert.deepEqual(notChecked('**Checked**: x. Not tried: Safari.'), ['**Checked**: x. Not tried: Safari.']);
   assert.deepEqual(notChecked('all fine'), []);
 });
 

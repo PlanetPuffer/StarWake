@@ -99,7 +99,7 @@ export function relatedTests(sources, changed, changedTests, cap) {
 /** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */
 export function notChecked(body) {
   const lines = body.split(/\r?\n/);
-  const label = /^\s*(#+\s*|\*\*)?(what (was|is) )?not (checked|verified|seen|done)\b/i;
+  const label = /^\s*(#+\s*|\*\*)?(what (was|is) )?not (checked|verified|seen|tried|done)\b/i;
   const start = lines.findIndex((l) => label.test(l) && (/^\s*(#|\*\*)/.test(l) || /:\s*$/.test(l)));
   if (start >= 0) {
     const headed = /^\s*(#|\*\*)/.test(lines[start]);
@@ -109,7 +109,7 @@ export function notChecked(body) {
     return [lines[start].split(':').slice(1).join(':').replace(/\*\*/g, ''), ...rest.slice(0, end < 0 ? rest.length : end)]
       .map((l) => l.trim()).filter(Boolean);
   }
-  return lines.filter((l) => /\bnot (checked|verified|seen)\b/i.test(l)).map((l) => l.trim());
+  return lines.filter((l) => /\bnot (checked|verified|seen|tried)\b/i.test(l)).map((l) => l.trim());
 }
 
 /**
