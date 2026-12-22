@@ -369,10 +369,10 @@ The Bloom does not speak. A pilot it has fused goes on transmitting their own la
 
 # More lines (PR 7): every one here is new
 
-By call, then by who may say it, as above; a fact in brackets must be true. 282 squad lines and 12 rivals' last words, for the owner to read and approve before the PR merges.
+By call, then by who may say it, as above; a fact in brackets must be true. 276 squad lines and 12 rivals' last words, for the owner to read and approve before the PR merges.
 
 ## arrive
-- **new** any: Radio check. No need to answer, lead. You won't. · Still not talking, lead? Suits me. I'll do both.
+- **new** any: Radio check. No need to answer, lead. You won't.
 - **new** shaky: I wrote a will. It's mostly about socks.
 - **new** choir: I've got a tune stuck in my head. Sorry in advance.
 - **new** garden: I left seedlings with a stranger. Let's be quick.
@@ -401,7 +401,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** hunter: Fresh ones. Good. The others were tired.
 - **new** grudge: Friends of the last lot. Even better.
 - **new** wingmate: New lot, same plan. You fly, I follow.
-- **new** stubborn: They can queue.
+- **new** stubborn: They'll get the same as the others.
 - **new** charts: These weren't in the forecast.
 - **new** yard: Overtime, then.
 - **new** [snipers]: Long gun out there. Keep wriggling.
@@ -418,12 +418,12 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** grudge: No idea what it did. It did something. · That's for the paintwork.
 - **new** wingmate: Saw it, got it, kept my place. [right beside you]
 - **new** jinker: I zigged. It should've zagged. · It aimed at where I'm never going to be.
-- **new** stubborn: It gave up before I did. · Same answer as the first five tries.
+- **new** stubborn: It gave up before I did. · I was always going to finish that.
 - **new** bold: Form a queue. · I make that look easy. It was. · Was that it? I had more. · Didn't even need the good shot.
 - **new** shaky: I shut my eyes at the end. Still counts. · I hit it. On purpose, mostly.
 - **new** choir: Cut off mid-verse. Shame.
 - **new** charts: Right where I'd drawn it. · Small cross on the map.
-- **new** cards: Never had the hand for it. · Called the bluff.
+- **new** cards: It never had the cards. · Called the bluff.
 - **new** garden: Pruned. · That one won't grow back.
 - **new** stage: Small part. Badly played.
 - **new** yard: Good scrap in that. Somebody'll want it. [not a creature]
@@ -433,7 +433,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** letters: Dear Tilde: hit something today. Don't ask.
 
 ## streak
-- **new** any: Three. Don't ask me how. · That was three. I'd like it noted. Once. · Three in a hurry. I'm not usually like this. · One, two, three. Easy sum. · Three. I'll be unbearable all week. · Three. I'm as surprised as you are. · That's three. Nobody move, I'm on a run.
+- **new** any: Three. Don't ask me how. · That was three. I'd like it noted. Once. · Three. Somebody else can have the next one. · That's three. My thumb hurts. · Three. I'll be unbearable all week. · Three. I'm as surprised as you are. · That's three. Nobody move, I'm on a run.
 - **new** guardian: Three that won't be reaching you.
 - **new** hunter: Three trails, all cold.
 - **new** grudge: Three off the list before lunch.
@@ -455,11 +455,11 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** stage: You're stealing the whole show, lead.
 
 ## save
-- **new** any: You didn't even see it, did you? · That was getting far too familiar with you. · I've removed your problem. · It was being rude to you. · It was shooting at you. Was. · You can stop worrying about that one. · I didn't like the way it was aiming. · Carry on, lead. You looked busy. · That's one admirer you won't miss. · Dealt with. Don't look round. [it was behind you]
+- **new** any: You didn't even see it, did you? [it was behind you] · That was getting far too familiar with you. · I've removed your problem. · It was being rude to you. · It was shooting at you. Was. · You can stop worrying about that one. · I didn't like the way it was aiming. · Carry on, lead. You looked busy. · That's one admirer you won't miss. · Dealt with. Don't look round. [it was behind you]
 - **new** guardian: I told it you weren't available.
 - **new** hunter: Thanks for keeping it busy.
 - **new** jinker: I'd teach you to dodge, but this was quicker.
-- **new** shaky: I got it off you! I actually did!
+- **new** shaky: Did I just help? I think I just helped.
 - **new** grudge: Shoot at my lead? Written down. Crossed out.
 - **new** wingmate: It shot at one of us. I take that as both.
 - **new** stubborn: It wouldn't leave you alone. Neither would I.
@@ -467,7 +467,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** cards: It was holding your number. Not now.
 - **new** garden: Something was nibbling you. Weeded.
 - **new** galley: Took it off the heat for you.
-- **new** mine: Your roof was going. Propped it.
+- **new** mine: That one was digging at you. Filled it in.
 - **new** ledger: It was running up a tab on you. Closed.
 - **new** letters: Dear Tilde: saved the lead. Tell everyone.
 
@@ -478,7 +478,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** shaky: My whole life flashed. It was short. Thanks.
 - **new** cards: I'll let you win one. Just the one.
 - **new** hunter: I was luring it. Obviously. Thank you.
-- **new** wingmate: You looked back. I knew you would.
+- **new** wingmate: I didn't even have to shout.
 - **new** jinker: I'd run out of wriggle. Thank you.
 - **new** choir: Lovely timing. Right on the beat.
 - **new** charts: That wasn't on my chart. Thank you.
@@ -500,12 +500,12 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** shaky: Was that really {foe}? We did that?
 
 ## guard
-- **new** any: Keep flying. I'll handle the rude one. · Shooting at my lead? Let's discuss it. · Leave that one to me. You've got enough on. · Wrong lead to pick on. · Hang on. That one's my business now. · Not while I'm looking. · Excuse me. That's mine to stop. · Hold on, lead. I'll have a word. · Something's bothering you. I'll see to it.
+- **new** any: Keep flying. I'll handle the rude one. · Leave that one to me. You've got enough on. · Wrong lead to pick on. · Not while I'm looking. · Carry on. I've got the one with opinions. · Hold on, lead. I'll have a word. · Something's bothering you. I'll see to it.
 - **new** bold: Oi. Over here. Try me.
-- **new** shaky: Oh no you don't. Oh, I'm really going.
+- **new** shaky: Oh no you don't. Oh. Now I have to.
 
 ## grudge
-- **new** any: I was having a nice day. · That was my good side. · I'll know you again. · There goes my forgiving nature. · Right. You. Yes, you. · I had nothing against that one. Had. · Now I've got something to do.
+- **new** any: I was having a nice day. · That was my good side. · I'll know you again. · There goes my forgiving nature. · Right. You. Yes, you. · Until just now, I'd no quarrel with that one. · Now I've got something to do.
 - **new** bold: Oh, you shouldn't have.
 - **new** shaky: That one scares me, so that one goes.
 - **new** ledger: Opening a new account.
@@ -532,7 +532,6 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** grudge: I'm leaving. I'm not forgetting.
 - **new** wingmate: Sorry, lead. I can't stay with you like this.
 - **new** jinker: Dodging. All the way out.
-- **new** stubborn: I'm not leaving. I'm... standing further off.
 - **new** choir: Taking a breath. Carry the tune.
 - **new** mine: First crack, you get out. Getting out.
 - **new** letters: Dear Tilde: running away, tactically.
@@ -544,7 +543,6 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** guardian: Sorry I left your back open.
 - **new** grudge: I remembered who did it.
 - **new** wingmate: Lost you for a bit. Didn't care for it.
-- **new** stubborn: Told you I wasn't leaving.
 
 ## down
 - **new** any: {who}'s gone quiet.
@@ -558,10 +556,10 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** galley: I was saving {who} a plate.
 - **new** mine: {who}'s under. We mark it. We go back.
 - **new** [burning, so there may be a pod]: {who}'s on fire. Get out of it, {who}.
-- **new** [broke up]: {who}'s ship is all pieces. Keep flying.
+- **new** [broke up]: {who}'s ship is gone. All of it. Keep flying.
 
 ## clear
-- **new** any: Nobody left to argue with. · I'm going to unclench now. · Well. That happened.
+- **new** any: Nobody left to argue with. · I'm going to unclench now.
 - **new** guardian: You can stop looking behind you. I won't.
 - **new** bold: I'd only just warmed up.
 - **new** shaky: I'm not moving till you say so.
@@ -573,10 +571,10 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** [flawless]: Did they miss you on purpose?
 - **new** [your hull under a quarter]: Don't sneeze, lead. Something'll drop off.
 - **new** [a mate down]: All done. I keep looking for one more.
-- **new** [everyone home]: Nobody missing. I counted twice.
+- **new** [everyone home]: Nobody missing. I had a speech ready, too.
 
 ## lastHull
-- **new** any: Lead, pieces of you keep going past. · Please don't make me fly home alone. · Easy now. Nobody needs a hero today.
+- **new** any: Lead, pieces of you keep going past. · Please don't. I've only just got used to you. · Easy now. Nobody needs a hero today.
 - **new** guardian: Behind me, lead. No arguing.
 - **new** bold: Very brave, the leaking. Stop it.
 - **new** shaky: That noise is your ship. Please be careful.
@@ -593,7 +591,7 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** hunter: Now that's worth the trip.
 - **new** grudge: Something that size owes somebody.
 - **new** stubborn: It's big. I've got all day.
-- **new** bold: At last. Something I can't miss.
+- **new** bold: At last. One worth the ammunition.
 - **new** shaky: No. No, thank you.
 - **new** choir: That wants a whole chorus.
 - **new** stage: Somebody wants top billing.
@@ -604,17 +602,17 @@ By call, then by who may say it, as above; a fact in brackets must be true. 282 
 - **new** [a creature]: Don't let it touch you. Just a feeling.
 
 ## bossDown
-- **new** any: Big things leave a lot of scrap. · I'd like to sit down now. · Look at it go. Not too closely. · Nobody's going to believe the size of that.
+- **new** any: All that size, and it still stopped. · I'd like to sit down now. · Look at it go. Not too closely. · Nobody's going to believe the size of that.
 - **new** bold: Is there a bigger one?
 - **new** shaky: Is it done? Poke it. Don't poke it.
-- **new** yard: Somebody'll be sweeping that for weeks.
+- **new** yard: Good. I wasn't going to repair that.
 
 ## echoed
 - **new** any: Tell me you heard that too. · Nobody answer it.
 
 ## lastWords (rivals)
-- **new** compact: I had rather more planned. · You might have let me finish. · Mention me, if anyone asks. · Neatly done. I hate that. [a shot did it] · How very thorough of you. [a shot did it]
-- **new** hegemony: Huh. So that's what this feels like. · The yard is going to shout at me. · Shift's over, then. · Fine. Yours. [a shot did it] · I'd have done it the same way. [a shot did it]
+- **new** compact: I had rather more planned. · You might have let me finish. [a shot did it] · Mention me, if anyone asks. · Neatly done. I hate that. [a shot did it] · How very thorough of you. [a shot did it]
+- **new** hegemony: Huh. I had that wrong. · The yard is going to shout at me. · Shift's over, then. · Fine. Yours. [a shot did it] · I'd have done it the same way. [a shot did it]
 - **new** [burning, so there may be a pod]: It's getting warm in here. Excuse me. · Where's the lever? There's always a lever.
 
 # Nemesis titles

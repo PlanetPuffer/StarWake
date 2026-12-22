@@ -16,7 +16,6 @@ export const LINES = Object.freeze({
       needs('!firstRun', 'On your wing. Same as ever.'), 'Formed up. Tell me where it hurts.', "With you, lead. Engine's warm, hands are steady.",
       needs('quiet', 'In position. Nice and dull so far.'), needs('yourHullSound', 'Good to see that hull in one piece.'), 'Settled in. You pick the first one.',
       "Radio check. No need to answer, lead. You won't.",
-      "Still not talking, lead? Suits me. I'll do both.",
     ],
     guardian: ["I've got your back. The rest of you is your problem.", "Nobody touches you today. I've decided.", "Fly how you like. I'll be the wall.", "Watching your tail. It's a full-time job."],
     hunter: ["Show me one. I'll bring you the rest.", 'Point me at them and look away.', "Your target's my target. Unless I'm quicker.", 'Somewhere out there is a very unlucky pilot.'],
@@ -132,7 +131,7 @@ export const LINES = Object.freeze({
       'New lot, same plan. You fly, I follow.',
     ],
     stubborn: [
-      'They can queue.',
+      "They'll get the same as the others.",
     ],
     charts: [
       "These weren't in the forecast.",
@@ -200,7 +199,7 @@ export const LINES = Object.freeze({
     ],
     stubborn: ['Took a while. I had a while.',
       'It gave up before I did.',
-      'Same answer as the first five tries.',
+      'I was always going to finish that.',
     ],
     bold: ['Too easy. Send a better one.', "Who's next?", 'Another for the board.',
       'Form a queue.',
@@ -220,7 +219,7 @@ export const LINES = Object.freeze({
       'Small cross on the map.',
     ],
     cards: ['House wins.',
-      'Never had the hand for it.',
+      'It never had the cards.',
       'Called the bluff.',
     ],
     garden: ['One weed.',
@@ -251,8 +250,8 @@ export const LINES = Object.freeze({
     any: ['Three for three. Somebody write that down.', "I got three. I got three and I'm still here.",
       "Three. Don't ask me how.",
       "That was three. I'd like it noted. Once.",
-      "Three in a hurry. I'm not usually like this.",
-      'One, two, three. Easy sum.',
+      'Three. Somebody else can have the next one.',
+      "That's three. My thumb hurts.",
       "Three. I'll be unbearable all week.",
       "Three. I'm as surprised as you are.",
       "That's three. Nobody move, I'm on a run.",
@@ -312,7 +311,7 @@ export const LINES = Object.freeze({
   },
   save: {
     any: [needs('behindYou', 'Got the one on your tail.'), needs('youClear', "You're clear, lead."), needs('sixClear', "Your six is clear. You're welcome."),
-      "You didn't even see it, did you?",
+      needs('behindYou', "You didn't even see it, did you?"),
       'That was getting far too familiar with you.',
       "I've removed your problem.",
       'It was being rude to you.',
@@ -334,7 +333,7 @@ export const LINES = Object.freeze({
     ],
     bold: [needs('behindYou', 'Off your tail and gone.'), 'You had it. I got bored.'],
     shaky: ["It's off you! It's off you!", needs('youClear', "You're clear, lead. I think. You're clear."),
-      'I got it off you! I actually did!',
+      'Did I just help? I think I just helped.',
     ],
     grudge: [
       'Shoot at my lead? Written down. Crossed out.',
@@ -358,7 +357,7 @@ export const LINES = Object.freeze({
       'Took it off the heat for you.',
     ],
     mine: [
-      'Your roof was going. Propped it.',
+      'That one was digging at you. Filled it in.',
     ],
     ledger: [
       'It was running up a tab on you. Closed.',
@@ -393,7 +392,7 @@ export const LINES = Object.freeze({
       'I was luring it. Obviously. Thank you.',
     ],
     wingmate: [
-      'You looked back. I knew you would.',
+      "I didn't even have to shout.",
     ],
     jinker: [
       "I'd run out of wriggle. Thank you.",
@@ -459,12 +458,10 @@ export const LINES = Object.freeze({
   guard: {
     any: ['On the one shooting at you.', 'I see them, lead. Moving.', 'Breaking to cover you.', 'Coming for the one on you.',
       "Keep flying. I'll handle the rude one.",
-      "Shooting at my lead? Let's discuss it.",
       "Leave that one to me. You've got enough on.",
       'Wrong lead to pick on.',
-      "Hang on. That one's my business now.",
       "Not while I'm looking.",
-      "Excuse me. That's mine to stop.",
+      "Carry on. I've got the one with opinions.",
       "Hold on, lead. I'll have a word.",
       "Something's bothering you. I'll see to it.",
     ],
@@ -472,7 +469,7 @@ export const LINES = Object.freeze({
       'Oi. Over here. Try me.',
     ],
     shaky: [
-      "Oh no you don't. Oh, I'm really going.",
+      "Oh no you don't. Oh. Now I have to.",
     ],
   },
   grudge: {
@@ -482,7 +479,7 @@ export const LINES = Object.freeze({
       "I'll know you again.",
       'There goes my forgiving nature.',
       'Right. You. Yes, you.',
-      'I had nothing against that one. Had.',
+      "Until just now, I'd no quarrel with that one.",
       "Now I've got something to do.",
     ],
     bold: [
@@ -563,9 +560,6 @@ export const LINES = Object.freeze({
     jinker: [
       'Dodging. All the way out.',
     ],
-    stubborn: [
-      "I'm not leaving. I'm... standing further off.",
-    ],
     choir: [
       'Taking a breath. Carry the tune.',
     ],
@@ -598,9 +592,6 @@ export const LINES = Object.freeze({
     ],
     wingmate: [
       "Lost you for a bit. Didn't care for it.",
-    ],
-    stubborn: [
-      "Told you I wasn't leaving.",
     ],
   },
   down: {
@@ -643,7 +634,7 @@ export const LINES = Object.freeze({
         "{who}'s on fire. Get out of it, {who}.",
       ],
       brokeUp: ["{who} just came apart. I didn't see a pod.",
-        "{who}'s ship is all pieces. Keep flying.",
+        "{who}'s ship is gone. All of it. Keep flying.",
       ],
     },
   },
@@ -651,7 +642,6 @@ export const LINES = Object.freeze({
     any: ["That's the last of them.", "Quiet. I'd forgotten quiet.", 'All done. Count your fingers.', "Sky's clear.",
       'Nobody left to argue with.',
       "I'm going to unclench now.",
-      'Well. That happened.',
     ],
     hunter: ['Nothing left to hunt.'],
     guardian: ["Clear. You're still here. That's the job.",
@@ -696,14 +686,14 @@ export const LINES = Object.freeze({
         'All done. I keep looking for one more.',
       ],
       everyoneHome: ["Everyone's home. Write that down somewhere.",
-        'Nobody missing. I counted twice.',
+        'Nobody missing. I had a speech ready, too.',
       ],
     },
   },
   lastHull: {
     any: ["Lead, you're mostly holes. Get behind me.", "You're venting, lead. Fly dull for a minute.",
       'Lead, pieces of you keep going past.',
-      "Please don't make me fly home alone.",
+      "Please don't. I've only just got used to you.",
       'Easy now. Nobody needs a hero today.',
     ],
     guardian: ['Not you. Not today.',
@@ -752,7 +742,7 @@ export const LINES = Object.freeze({
       "It's big. I've got all day.",
     ],
     bold: [
-      "At last. Something I can't miss.",
+      'At last. One worth the ammunition.',
     ],
     shaky: [
       'No. No, thank you.',
@@ -783,7 +773,7 @@ export const LINES = Object.freeze({
   },
   bossDown: {
     any: ["It's coming apart. Give it room.", 'We did that. Us.',
-      'Big things leave a lot of scrap.',
+      'All that size, and it still stopped.',
       "I'd like to sit down now.",
       'Look at it go. Not too closely.',
       "Nobody's going to believe the size of that.",
@@ -795,7 +785,7 @@ export const LINES = Object.freeze({
       "Is it done? Poke it. Don't poke it.",
     ],
     yard: [
-      "Somebody'll be sweeping that for weeks.",
+      "Good. I wasn't going to repair that.",
     ],
   },
   echoed: {
