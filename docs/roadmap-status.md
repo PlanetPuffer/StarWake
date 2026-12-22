@@ -230,7 +230,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
-4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is building; then PR 4 (the fleet battle's
+4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built on `raid-look`, in review; then PR 4 (the fleet battle's
    finishers, after fleet war build 2, which is in the same files).
 5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).

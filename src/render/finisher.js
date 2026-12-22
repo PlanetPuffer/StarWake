@@ -1,22 +1,34 @@
 // A raid's finisher, seen (the capital raid design, §4; its rules: sim/finisher.js): the lane of light through the
 // Meridian's three rings, the arcs that crawl round them and the flash across a ring's plane; the columns of flame
-// round the Bastion's forge; and a glow on each coupling or the forge, so what to hit is plain. Five meshes, a draw
-// each, built with the view (so compiled with it) and hidden while there is nothing to show; nothing is made after.
+// round the Bastion's forge, with fires burning round its head; and a shell of light on each coupling or the forge, so
+// what to hit is plain. The lane and the arcs fade as you near them, so the light ahead never hides what you shoot.
+// Five meshes, a draw each, built with the view (so compiled with it) and hidden while there is nothing to show; nothing
+// is made after.
 import * as THREE from 'three';
-import { COLUMN, COLUMNS, FLASH_GLOW, LANE_END, columnState, lanePoint } from '../sim/finisher.js';
+import { COLUMN, COLUMNS, COUPLING_ANGLES, FLASH_GLOW, LANE_END, columnState, lanePoint } from '../sim/finisher.js';
 import { MERIDIAN } from '../gen/capitalplan.js';
 
 const RINGS = MERIDIAN.rings;
 /** The lane: its steps, width, colour and the pulses that run along it. */
-const LANE_STEPS = 168, LANE_SIDES = 6, LANE_WIDTH = 1.5, LANE_COLOR = [2.0, 1.3, 0.5], PULSE_APART = 90, PULSE_SPEED = 120;
+const LANE_STEPS = 168, LANE_SIDES = 6, LANE_WIDTH = 1.3, LANE_COLOR = [1.35, 0.85, 0.32], PULSE_APART = 90, PULSE_SPEED = 120;
 /** A ring's arcs: segments round each, how wide, how far they stray, and how often they jump. */
-const ARC_SEGMENTS = 72, ARC_WIDTH = 2.2, ARC_STRAY = 9, ARC_EVERY = 0.07;
-const ARC_COLOR = [0.45, 0.8, 1.4];
+const ARC_SEGMENTS = 120, ARC_WIDTH = 1.3, ARC_STRAY = 8, ARC_EVERY = 0.07;
+const ARC_COLOR = [0.32, 0.55, 1.0];
+/** Bolts crawling round each ring, each this share of it long, this fast (rings a second). */
+const BOLTS = 4, BOLT_SHARE = 0.12, BOLT_SPEED = 0.11;
+/** Within this of its coupling (radians) a ring carries no bolt; two feed the coupling from either side, out to here. */
+const CLEAR_ANGLE = 0.11, FEED_ANGLE = 0.5;
+/** The lane and arcs are this faint right by you and full from this far off. */
+const NEAR = 25, FAR = 260, NEAR_SHARE = 0.16;
+export const nearShade = (distance) => NEAR_SHARE + (1 - NEAR_SHARE) * Math.min(1, Math.max(0, (distance - NEAR) / (FAR - NEAR)));
 /** A flash across a ring's plane lasts this long. */
 const FLASH_TIME = 0.4;
-const FLAME_COLOR = new THREE.Color(0.85, 0.24, 0.03), WARN_COLOR = new THREE.Color(0.7, 0.12, 0.02);
-/** The glow round a coupling or the forge, as a share of its radius. */
-const HALO = 1.25;
+const FLAME_COLOR = new THREE.Color(0.95, 0.28, 0.04), WARN_COLOR = new THREE.Color(0.75, 0.12, 0.02);
+/** The fires round the forge's head: how many, how far out, how tall and wide, and where their feet are. */
+export const FORGE_FIRES = 9;
+const FIRE_OUT = 20, FIRE_TALL = 24, FIRE_WIDE = 6.5, FIRE_FOOT = 42;
+/** The shell of light round a coupling or the forge, as a share of its radius. */
+const HALO = 1.3;
 
 const additive = (more) => new THREE.MeshBasicMaterial({
   transparent: true, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...more,
@@ -51,28 +63,99 @@ function arcMesh() {
   return mesh;
 }
 
+/**
+ * A column of flame: tongues of it rising, ragged at its edges and breaking up toward its top, hot at its foot. Its
+ * instance's colour paints it, its instance's scale sets its width and height.
+ */
+const flameVertex = `
+#include <common>
+#include <color_pars_vertex>
+uniform float uTime;
+varying vec2 vUv;
+varying vec3 vNormalV, vView;
+varying float vSeed;
+void main() {
+  #include <color_vertex>
+  vUv = uv;
+  vSeed = float( gl_InstanceID ) * 1.7;
+  vec3 p = position;
+  p.xz *= 1.0 + 0.16 * sin( uTime * 9.0 + uv.y * 21.0 + uv.x * 12.566 + vSeed );
+  vNormalV = normalize( normalMatrix * mat3( instanceMatrix ) * normal );
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4( p, 1.0 );
+  vView = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const flameFragment = `
+#include <common>
+#include <color_pars_fragment>
+uniform float uTime;
+varying vec2 vUv;
+varying vec3 vNormalV, vView;
+varying float vSeed;
+void main() {
+  float a = vUv.x * 6.28318, up = vUv.y;
+  // Three waves rising at their own speeds, round the column so no seam shows.
+  float n = sin( a * 3.0 + up * 23.0 - uTime * 11.0 + vSeed ) + sin( a * 5.0 - up * 37.0 + uTime * 17.0 + vSeed * 2.0 ) * 0.7 + sin( a * 2.0 + up * 11.0 - uTime * 6.0 ) * 0.8;
+  float tongue = smoothstep( -1.4 + 2.6 * up, 0.6 + 2.2 * up, n );
+  float soft = smoothstep( 0.02, 0.75, abs( dot( normalize( vNormalV ), normalize( vView ) ) ) );
+  float body = ( 0.2 + 0.8 * tongue ) * soft * ( 1.0 - smoothstep( 0.6, 1.0, up ) );
+  vec3 hot = mix( vColor, vec3( 1.2, 0.85, 0.35 ), tongue * ( 1.0 - smoothstep( 0.0, 0.35, up ) ) );
+  gl_FragColor = vec4( hot * body * 0.62, 1.0 );
+  #include <colorspace_fragment>
+}`;
+
 function columnMesh() {
   const height = COLUMN.top - COLUMN.foot;
-  const geometry = new THREE.CylinderGeometry(0.8, 1, height, 14, 6, true).translate(0, height / 2, 0);
-  const at = geometry.attributes.position, colors = new Float32Array(at.count * 3);
-  for (let i = 0; i < at.count; i++) colors.fill(1 - 0.75 * (at.getY(i) / height), 3 * i, 3 * i + 3); // bright at its foot
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mesh = new THREE.InstancedMesh(geometry, additive({ vertexColors: true, opacity: 0.45, side: THREE.FrontSide }), COLUMNS.length);
+  const geometry = new THREE.CylinderGeometry(0.8, 1, height, 16, 12, true).translate(0, height / 2, 0);
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } }, vertexShader: flameVertex, fragmentShader: flameFragment,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, COLUMNS.length + FORGE_FIRES);
   mesh.name = 'finishercolumns';
   mesh.setColorAt(0, FLAME_COLOR); // its colours' buffer made before the compile
   mesh.frustumCulled = false;
   return mesh;
 }
 
-/** The view of `sim`'s finisher under `root`: `handle(ev)` each event, `sync(dt)` each frame. */
+/** A shell of light seen only toward its edge, so what it marks shows through the middle, however near. */
+function haloMesh() {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: `
+#include <common>
+#include <color_pars_vertex>
+varying vec3 vNormalV, vView;
+void main() {
+  #include <color_vertex>
+  vNormalV = normalize( normalMatrix * mat3( instanceMatrix ) * normal );
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4( position, 1.0 );
+  vView = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`,
+    fragmentShader: `
+#include <common>
+#include <color_pars_fragment>
+varying vec3 vNormalV, vView;
+void main() {
+  float edge = 1.0 - clamp( abs( dot( normalize( vNormalV ), normalize( vView ) ) ), 0.0, 1.0 );
+  gl_FragColor = vec4( vColor * ( 0.55 * edge * edge * edge ), 1.0 );
+  #include <colorspace_fragment>
+}`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 16), material, RINGS.length);
+  mesh.name = 'finisherhalos';
+  mesh.setColorAt(0, FLAME_COLOR);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** The view of `sim`'s finisher under `root`: `handle(ev)` each event, `sync(dt, eye)` each frame (`eye` the camera's place). */
 export function createFinisherView(sim, root) {
   const lane = laneMesh(), arcs = arcMesh(), columns = columnMesh();
   const flash = new THREE.Mesh(new THREE.CircleGeometry(1, 64), additive({ color: 0x6fb8ff, opacity: 0 }));
   flash.name = 'finisherflash';
-  const halos = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 10), additive({ opacity: 0.12 }), RINGS.length);
-  halos.name = 'finisherhalos';
-  halos.setColorAt(0, FLAME_COLOR);
-  halos.frustumCulled = false;
+  const halos = haloMesh();
   const ship = new THREE.Group(); // in the capital's frame
   ship.name = 'finisher';
   ship.add(lane, arcs, flash, columns);
@@ -84,27 +167,47 @@ export function createFinisherView(sim, root) {
   const stray = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; }; // show only: its own, so no draw of the sim's moves
   const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), scale = new THREE.Vector3(), turn = new THREE.Quaternion(), color = new THREE.Color();
 
+  const local = new THREE.Vector3(), spot = new THREE.Vector3(), back = new THREE.Quaternion(); // `local`: the eye in the ship's frame
+  const lanePoints = Array.from({ length: LANE_STEPS + 1 }, (_, i) => lanePoint(((i / LANE_STEPS) * 2 - 1) * LANE_END, new THREE.Vector3()));
+
   function lightLane() {
     const colors = lane.geometry.attributes.color.array, per = LANE_SIDES + 1;
     for (let i = 0; i <= LANE_STEPS; i++) {
       const z = ((i / LANE_STEPS) * 2 - 1) * LANE_END;
       const wave = (((Math.abs(z) + time * PULSE_SPEED) % PULSE_APART) / PULSE_APART); // pulses run in from both ends
-      const light = 0.3 + 0.7 * wave ** 3;
+      const light = (0.3 + 0.7 * wave ** 3) * nearShade(local.distanceTo(lanePoints[i]));
       for (let k = 0; k < per * 3; k++) colors[i * per * 3 + k] = LANE_COLOR[k % 3] * light;
     }
     lane.geometry.attributes.color.needsUpdate = true;
+  }
+
+  /**
+   * How lit a ring is at `angle`, `around` its coupling (radians off it, either way), and how far in its arc runs:
+   * a few short bolts crawling round, none across the coupling, and two that feed it from either side.
+   */
+  function bolt(ring, angle, around) {
+    if (around < CLEAR_ANGLE) return 0;
+    if (around < FEED_ANGLE) return 0.55 + 0.45 * stray();
+    const t = (((angle / (Math.PI * 2)) - time * BOLT_SPEED * (ring % 2 ? -1 : 1)) * BOLTS + ring * 0.37) % 1;
+    const into = (t + 1) % 1, long = BOLT_SHARE * BOLTS;
+    return into < long ? Math.sin((into / long) * Math.PI) * (0.7 + 0.3 * stray()) : 0;
   }
 
   function crackle(f) {
     const positions = arcs.geometry.attributes.position.array, colors = arcs.geometry.attributes.color.array;
     RINGS.forEach((ring, r) => {
       const glowing = r === f.ring && f.flash < FLASH_GLOW;
-      const side = ring.half + 1.5;
+      const side = ring.half + 1.5, home = COUPLING_ANGLES[r];
       for (let i = 0; i <= ARC_SEGMENTS; i++) {
         const a = (i / ARC_SEGMENTS) * Math.PI * 2;
-        const radius = ring.inner - 3 + stray() * ARC_STRAY * (glowing ? 1.8 : 1), along = ring.z + stray() * side;
-        const light = f.broken[r] ? 0 : glowing ? 1.5 : Math.max(0, 0.45 + stray() * 0.6);
-        const v = (r * (ARC_SEGMENTS + 1) + i) * 6, width = ARC_WIDTH * (glowing ? 2 : 1);
+        const around = Math.abs(Math.atan2(Math.sin(a - home), Math.cos(a - home)));
+        const fed = around < FEED_ANGLE ? around / FEED_ANGLE : 1; // a feeding bolt closes in on the coupling
+        const radius = Math.min(ring.inner - 2 + stray() * ARC_STRAY * fed * (glowing ? 1.6 : 1), ring.inner - 1.5);
+        const along = ring.z + stray() * side * fed;
+        const lit = f.broken[r] ? 0 : glowing ? 1.2 : bolt(r, a, around);
+        spot.set(Math.cos(a) * radius, Math.sin(a) * radius, along);
+        const light = lit * (glowing ? Math.max(0.55, nearShade(local.distanceTo(spot))) : nearShade(local.distanceTo(spot)));
+        const v = (r * (ARC_SEGMENTS + 1) + i) * 6, width = ARC_WIDTH * (glowing ? 2.2 : lit > 0 ? 1 : 0);
         for (let e = 0; e < 2; e++) {
           const reach = radius - e * width;
           positions[v + 3 * e] = Math.cos(a) * reach;
@@ -124,7 +227,7 @@ export function createFinisherView(sim, root) {
       flashLeft = FLASH_TIME;
       flashRing = ev.ring;
     },
-    sync(dt) {
+    sync(dt, eye) {
       const f = sim.finisher;
       const on = Boolean(f) && !f.over;
       ship.visible = on;
@@ -134,6 +237,8 @@ export function createFinisherView(sim, root) {
       const { cap } = f, rings = f.kind === 'rings';
       ship.position.copy(cap.flight.position);
       ship.quaternion.copy(cap.flight.quaternion);
+      back.copy(ship.quaternion).invert();
+      local.copy(eye ?? ship.position).sub(ship.position).applyQuaternion(back);
       lane.visible = arcs.visible = rings;
       columns.visible = !rings;
       flashLeft = Math.max(0, flashLeft - dt);
@@ -151,12 +256,20 @@ export function createFinisherView(sim, root) {
           flash.material.opacity = 0.22 * (flashLeft / FLASH_TIME);
         }
       } else {
+        columns.material.uniforms.uTime.value = time;
         COLUMNS.forEach(([x, z], i) => {
           const state = columnState(i, f.time), wide = state === 'fire' ? COLUMN.radius : state === 'glow' ? COLUMN.radius * 0.3 : 0;
-          const lick = state === 'fire' ? 1 + 0.12 * Math.sin(time * 23 + i * 2.1) : 1;
-          columns.setMatrixAt(i, matrix.compose(position.set(x, COLUMN.foot, z), turn.identity(), scale.set(wide * lick, 1, wide * lick)));
+          columns.setMatrixAt(i, matrix.compose(position.set(x, COLUMN.foot, z), turn.identity(), scale.set(wide, 1, wide)));
           columns.setColorAt(i, state === 'fire' ? FLAME_COLOR : WARN_COLOR);
         });
+        // The forge's own fires, low round its head: no harm in them, and clear of the columns.
+        const tall = FIRE_TALL / (COLUMN.top - COLUMN.foot);
+        for (let k = 0; k < FORGE_FIRES; k++) {
+          const a = (k / FORGE_FIRES) * Math.PI * 2, out = k === 0 ? 0 : FIRE_OUT, i = COLUMNS.length + k;
+          const lick = 0.75 + 0.25 * Math.sin(time * 5.3 + k * 2.4);
+          columns.setMatrixAt(i, matrix.compose(position.set(Math.cos(a) * out, FIRE_FOOT, Math.sin(a) * out), turn.identity(), scale.set(FIRE_WIDE, tall * lick * (k === 0 ? 1.5 : 1), FIRE_WIDE)));
+          columns.setColorAt(i, FLAME_COLOR);
+        }
         columns.instanceMatrix.needsUpdate = true;
         columns.instanceColor.needsUpdate = true;
       }
@@ -175,4 +288,4 @@ export function createFinisherView(sim, root) {
   };
 }
 
-const LANE_HALO = new THREE.Color(...LANE_COLOR);
+const LANE_HALO = new THREE.Color(1.7, 1.15, 0.45);

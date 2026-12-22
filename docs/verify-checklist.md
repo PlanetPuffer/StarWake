@@ -976,3 +976,13 @@ Tab+- brings a leviathan.
 - [ ] The globs: is it worth shooting them far off, and are the clouds they leave fair?
 - [ ] In its frenzy (all four nodes gone) it lunges twice: exciting, or too much?
 - [ ] Do not dodge for a while: a stock ship lasts about 15 to 25 seconds. Right for this boss?
+
+## The capital raid's look (raid-look)
+
+In a raid (Tab+Z), and J to open its finisher.
+
+- [ ] From about 500 off the Meridian: can you tell the shielded, open and dead sections apart at a glance?
+- [ ] The Bastion (fly for the Compact): does a dead section read as dead, and still as a ship? It has no sleeve.
+- [ ] Shoot a shielded turret: does the ripple say "turned away" without glaring?
+- [ ] Close to a ring on the ring run: are the light line and the coupling easy to pick out?
+- [ ] The forge's fires and the wreck after the break-up: alive, and not too orange?

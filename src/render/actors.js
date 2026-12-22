@@ -5,6 +5,7 @@
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
+import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
@@ -471,10 +472,11 @@ export function createActors(sim, root) {
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
-        else if (ev.shield && entry) {
+        else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
-        } else effects.hullHit(ev.pos, ev.effect);
+        } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
+        else effects.hullHit(ev.pos, ev.effect);
         domes?.struck(ev); // one on a dome's generator flickers its line
         break;
       }
@@ -603,7 +605,7 @@ export function createActors(sim, root) {
       }
       thrusters.end();
       fins.update(ships.values());
-      turrets.update(ships.values());
+      turrets.update(ships.values(), dt);
 
       const player = sim.player;
       const p = ships.get(player.id);

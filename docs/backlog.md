@@ -1816,3 +1816,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Wingmen inside a leviathan glob's burst now take its blast, where a glob used to strike one ship. By reading, not
   measured: `wingshare.mjs` flies squadron sectors, which have no boss.
 - The aegis bubble soaks clinging acid, so a shield refills under it while the gauge says ACID (as under any drain).
+
+## Capital raid look (PR 5, deferred)
+
+- From far off, a Bastion's dead section is told by less light and colour alone; it has no mark as strong as the
+  Meridian's sleeve.
