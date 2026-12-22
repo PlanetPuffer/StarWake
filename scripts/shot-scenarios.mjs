@@ -280,6 +280,58 @@ const LOOK_SHOTS = [
   { shot: '8-end-on' },
 ];
 
+/**
+ * Page code: your ship held `off` out from where the raided capital's `nth` last broken part of `role` (any, when empty)
+ * was, a little aside of it, looking at it, for half a second.
+ */
+const AT_BREACH = (role, off, nth = 1) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals[0], part = cap.parts.filter((p) => !p.alive && (!'${role}' || p.role === '${role}')).at(-${nth});
+  if (!part) return 'FAIL: no broken ${role || 'part'}';
+  const world = (v) => v.applyQuaternion(cap.flight.quaternion);
+  for (let k = 0; k < 30; k++) {
+    ${NO_FIGHTERS}
+    const n = part.mount.normal, aside = new V(n.z + 0.35 * n.y, 0.45 * Math.abs(n.x) + 0.3 * Math.abs(n.z), n.x + 0.6 * n.y);
+    const at = world(part.mount.offset.clone().addScaledVector(n, part.role === 'bay' ? 26 : 4)).add(cap.flight.position);
+    const eye = at.clone().add(world(n.clone().multiplyScalar(0.8).addScaledVector(aside, 0.6).normalize().multiplyScalar(${off})));
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0.001).normalize()));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return part.role + ', ${off} off';
+})()`;
+
+/**
+ * A capital burning (the living capitals design, PR 3): its fore section fallen in a raid, from far off in light and in
+ * shade and close at its breaches; then falling, its pods out.
+ */
+const BURNING_SHOTS = [
+  { call: BREAK_SECTION(0, ['emitter', 'terracegun', 'coolant', 'firenode', 'bay']) },
+  { call: SETTLE_STATE(THEIRS, 14, NO_FIGHTERS) },
+  ...[['1-500-lit', 500, 'lit'], ['2-500-shaded', 500, 'shaded'], ['3-800-lit', 800, 'lit'], ['4-800-shaded', 800, 'shaded'], ['5-1300-lit', 1300, 'lit'], ['6-1300-shaded', 1300, 'shaded']].flatMap(([name, off, flank]) => [
+    { call: CAPITAL_LOOK_AT(THEIRS, off, flank, 0, NO_FIGHTERS) }, { shot: name },
+  ]),
+  { call: AT_BREACH('firenode', 130) }, { shot: '7-node-130' },
+  { call: AT_BREACH('firenode', 50) }, { shot: '8-node-50' },
+  { call: AT_BREACH('firenode', 24) }, { shot: '8-node-crew' },
+  { call: AT_BREACH('bay', 110) }, { shot: '9-bay-110' },
+  { call: SETTLE_STATE(THEIRS, 10, `${NO_FIGHTERS} cap.core ??= { hp: 400, left: 30, foe: -1 };`) },
+  ...[['10-falling-600', 600, 'lit'], ['11-falling-shaded', 500, 'shaded'], ['12-falling-220', 220, 'lit']].flatMap(([name, off, flank]) => [
+    { call: CAPITAL_LOOK_AT(THEIRS, off, flank, 0, NO_FIGHTERS) }, { shot: name },
+  ]),
+];
+
+/** The same at Low, the ship built so. */
+const BURNING_LOW = [
+  { call: BREAK_SECTION(0, ['emitter', 'terracegun', 'coolant', 'firenode', 'bay']) },
+  { call: SETTLE_STATE(THEIRS, 14, NO_FIGHTERS) },
+  { call: CAPITAL_LOOK_AT(THEIRS, 500, 'shaded', 0, NO_FIGHTERS) }, { shot: '13-low-500-shaded' },
+  { call: AT_BREACH('bay', 110) }, { shot: '14-low-bay-110' },
+];
+
 /** Its fore section at each step of a raid, near and at fighting range, the HUD on. */
 const RAID_STEPS = [
   ['1-shield', null], ['2-control', ['emitter', 'terracegun']], ['3-bay', ['firenode']], ['4-fallen', ['bay']],
@@ -1300,7 +1352,30 @@ const READ_FIGHT = ({ side, sector }) => {
   ];
 };
 
+/** A fleet battle's capitals hurt, yours with a fifth of its parts down, then the rival's beaten: burning, its core exposed and its pods streaming, breaking up, split, and its pods flying on. */
+const CAPITAL_FALL = ({ side, sector }) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+  const beside = STAND('theirs.clone().add(theirs.clone().sub(ours).normalize().multiplyScalar(-420)).add(new V(0, 170, 120))', 'theirs');
+  return [
+    ...launchRun(side, sector), ...invincible,
+    { call: JUMP(sector, changes, `true`) },
+    PASS(20, '!sim.opening'), PASS(12),
+    { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side === starwake.sim.ship.side); for (const [i, p] of cap.parts.entries()) if (i % 5 === 0) p.alive = false; return 'ours hit'; })()` },
+    PASS(10), STAND('ours.clone().add(ours.clone().sub(theirs).normalize().multiplyScalar(-430)).add(new V(0, 200, -140))', 'ours'), { shot: '0-ours-burning' },
+    BREAK_IN(rival === 'compact' ? 'emitter' : 'terracegun', 0), BREAK_IN('firenode', 0), PASS(9), beside, { shot: '1-burning' },
+    BAR_AT('theirs', 0), { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side !== starwake.sim.ship.side); cap.core ??= { hp: 400, left: 20, foe: -1 }; return 'core exposed'; })()` },
+    PASS(4), beside, { shot: '2-falling' }, PASS(8), beside, { shot: '3-dark' },
+    { call: `(() => { starwake.sim.capitals.find((c) => c.core).core.left = 0; return 'finished'; })()` },
+    PASS(3.5), { shot: '4-breaking' }, PASS(3), { shot: '5-split' }, PASS(2.5), { shot: '6-pods-on' },
+  ];
+};
+
 export const SCENARIOS = {
+  'capital-fall': {
+    describe: "a fleet battle's capitals burning, yours first, then the rival's falling: its core exposed and its escape pods streaming, going dark, breaking up, split, the pods flying on (--side compact: the Bastion, hegemony: the Meridian; --sector 8)",
+    steps: CAPITAL_FALL,
+  },
   readfight: {
     describe: "a fleet battle read stage by stage: the opening, NEXT from far and near, a shut part, a section opened and silenced, a bay, an engine, the turning point and the core (--side compact: against the Bastion, hegemony: the Meridian; --sector 8)",
     steps: READ_FIGHT,
@@ -1632,6 +1707,10 @@ export const SCENARIOS = {
   'raid-scramble': {
     describe: "a capital raid's first alarm seen from off its bay (flare, launch, fighters out), then its fire-control node 55, 130 and 420 off (--side compact: the Bastion, hegemony: the Meridian)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...SCRAMBLE_SHOTS],
+  },
+  'capital-burning': {
+    describe: "a raided capital with its fore section fallen, 500, 800 and 1,300 off in light and in shade and close at its breaches, then falling with its escape pods out, and burning at Low (--side compact: the Bastion, hegemony: the Meridian)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...BURNING_SHOTS, QUALITY('low'), ...RAID(side), ...BURNING_LOW],
   },
   'raid-look': {
     describe: "a raided capital with a fallen, an opened and a shut section, 500 off both flanks and nearer, then shots turned away (--side compact: the Bastion, hegemony: the Meridian)",

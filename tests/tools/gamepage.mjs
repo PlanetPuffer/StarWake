@@ -47,6 +47,18 @@ const BY_CAPITAL = (pick, far) => FACE(
 const RAIDED = (capital, holder) => `if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: '${capital}', mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['${holder}'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(6);`;
 
+/** Page code: the raided capital's fore section broken, every step of it. */
+const FELL_FORE = `{ const s = sw.sim, cap = s.capitals[0];
+      const due = () => cap.parts.filter((p) => p.alive && (p.mount.section ?? p.mount.shields) === 0 && ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role));
+      for (let k = 0; k < 40 && due().length; k++) {
+        for (const p of due()) {
+          const up = p.mount.up.clone().applyQuaternion(cap.flight.quaternion);
+          s.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+        }
+        sw.advance(0.2);
+      }
+      if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall'); }`;
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -102,6 +114,15 @@ export const SCENES = {
       if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall');
       sw.advance(4); }
     ${BY_CAPITAL('(c) => !c.battle', 500)}`,
+  burning: `${RAIDED('bastion', 'hegemony')} ${FELL_FORE} sw.advance(12); // a raided Bastion's dead section burning, from 130 off its two bays' breaches, crews and smoke and all
+    ${FACE(`(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(320, 30, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`, `(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(190, -20, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`)}`,
+  falling: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a battle at its fullest, both capitals burning, the rival's core exposed and its pods streaming
+    for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
+    sw.advance(50);
+    for (const c of sw.sim.capitals) for (const [i, p] of c.parts.entries()) if (i % 5 === 0) p.alive = false;
+    sw.sim.capitals[1].core = { hp: 400, left: 20, foe: sw.sim.capitals[0].id };
+    for (let i = 0; i < 100; i++) sw.advance(0.1);
+    ${BY_CAPITAL('(c) => c.core', 420)}`,
   ringrun: `${RAIDED('meridian', 'compact')} sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(-19, 111, -440)', 'at(20, 130, -270)')} }`,

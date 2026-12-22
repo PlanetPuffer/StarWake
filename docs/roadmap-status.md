@@ -233,7 +233,8 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built on `raid-look`, in review; then PR 4 (the fleet battle's
    finishers, after fleet war build 2, which is in the same files).
 5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
-6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
+6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283;
+   PR 3, damage and death, is built on `capital-damage`, in review, ahead of PR 2).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 is built, #297; 2 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.

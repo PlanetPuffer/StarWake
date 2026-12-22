@@ -390,6 +390,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the
       Hegemony's shape clear on its shaded side; at battle stations, is the dim red at the bays and bridge enough warning; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
 - [ ] A raid's frame rate and the Mac's heat alongside a capital on High, against before.
+- [ ] Capital damage in motion (a raid, Tab+Z, each design; then a battle, Tab+X): break parts and fly off to 500 and
+      more, on the lit and the shaded side. Do the fires and smoke move like fire; is a finished section plain; is
+      anything too orange? Close by: the torn edge, the crew that comes out after a few seconds, its welding.
+- [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
+      pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
+      through them: they slide aside. The same at Low.
 
 ## Sector environments
 
