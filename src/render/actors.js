@@ -14,7 +14,6 @@ import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
 import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, flightOf, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
-import { easeFlame, flameLength } from './flames.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { HULK_FILL } from '../sim/wreck.js';
@@ -35,6 +34,7 @@ import { abilityLines, createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
+import { easeFlame, flameLength } from './flames.js';
 
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
