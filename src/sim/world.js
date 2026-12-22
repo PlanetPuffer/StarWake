@@ -7488,7 +7488,7 @@ export function createSim({
    */
   function pull(ship, dt) {
     const f = ship.flight;
-    f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
+    if (!ROLE_STATS[ship.role]?.holds) f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
     if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, false, sim.wellOf.get(ship.id) ?? ship), dt);
   }
 

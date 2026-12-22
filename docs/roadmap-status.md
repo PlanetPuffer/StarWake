@@ -211,7 +211,6 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `squadron-duel` | The squadron duel (squadron against squadron, PR 3) | in `world.js`; report win rates against its spec §4.1; new radio lines go to the owner to read |
-| `dreadnought-course` | Boss presence PR 3, the dreadnought's course | in `boss.js` |
 | `raid-finishers` | Capital raid PR 3, the ring run and the forge | in `world.js` |
 | `honest-targeting` | The auto-target picks only what you can hit | before fleet war build 1 |
 | `read-the-fight` | Fleet war build 1: the `NEXT` mark, goal line, broadside figure, news and cards | built in PR #297; the half-hull card becomes `RESERVES OUT` in build 3 |
@@ -229,7 +228,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
      --sheet` and reports of at most 25 lines (CLAUDE.md, Commands).
 1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
-3. Boss presence PR 3, the dreadnought's course (building).
+3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
 4. The capital raid's PR 3, the finishers (built, in review); then its PR 4 (the fleet battle's) and PR 5 (the look).
 5. *(Rival flights PR 2 is built, #286.)* The duel (building); then rival flights PR 3.
 6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
@@ -244,9 +243,11 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
 
-**Watch**: `tests/capitalperf.test.js` fails about one run in three on main under load and sits close to its limit: run it
-alone on a quiet machine and look at it. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
-bands hold with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
+**Watch**: the step-time tests failed by chance on a loaded machine (`tests/capitalperf.test.js` about two runs in five):
+load slows some of a round's chunks, which moves one fight's median more than another's. Each chunk now takes its least
+over the warm-up and a round, and more rounds while a limit is exceeded (`tests/benchkit.js` `benchHeld`), so a failure
+is much less likely to be load. The war's pace for weak play is thin (17 of 30 against over 15). The squadron bands hold
+with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
 change to a squadron sector measures them again.
 
 **Rival flights (#286), 2026-12-22.** The owner: "Keep them deadly": big flights keep their strength and size when you
@@ -290,8 +291,6 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - **Watch:**
   - *The war's pace.* With flights of 2 to 5, weak play loses 17 first wars of 30 where the test needs more than 15
     (31 of 60; 32 before them). Rival flights PR 3 must re-measure it.
-  - *`tests/capitalperf.test.js`*, the squadron sector with your capital: failed once, twice, under several suites
-    running at once on the rival flights branch; it passes alone and passed on main. Treat a repeat on main as real.
   - *Past sector 6 ordinary enemies hit no harder* (`difficulty().damage` holds at 1.3 while hull grows to 2.5 at
     sector 21). Boss offence fixes it for bosses only; the owner has been told and has not asked for more.
 - **Not seen in a browser by any session** (the owner plays on port 5173): rival flights and the dodging, the bay

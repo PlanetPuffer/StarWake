@@ -938,6 +938,14 @@ Fly squadron sectors from sector 4 until a route card reads `SQUADRON DUEL` (abo
 - `BREAK OFF`: do you find the hole astern when you want it, and never fly through it by mistake?
 - The nine new lines your squad says as it breaks off.
 
+## The dreadnought's course (dreadnought-course)
+
+- [ ] Tab+0 brings a dreadnought. Fly beside it: does it move like a heavy warship, and unlike the carrier?
+- [ ] The steadying: its plume shortens and it holds its line before the lance. Is that a tell you can read in time?
+- [ ] Stay on its flank without dodging: the batteries now speak nearly all the fight. Deadly, or too much?
+- [ ] In its last phase it turns bow-on and bears in while it lances: fair, and can you get out of its way?
+- [ ] As its hull seals it swings its broadside to you.
+
 ## The capital raid's finishers (raid-finishers)
 
 Reach a raid (a route card with a capital), then J cripples the ship and its finisher opens.

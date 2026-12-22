@@ -3,7 +3,7 @@
 // fight costs, and it grew dearer unseen once (a wing that does less leaves more of the wave flying).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchInTurn, bossFight } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, bossFight } from './benchkit.js';
 import { squadronSim } from './handskit.js';
 import { pilot } from './bosskit.js';
 import { DT } from './simkit.js';
@@ -22,8 +22,9 @@ function squadronWave() {
 }
 
 test(`a squadron sector's wave with four wingmen steps within ${WAVE_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight`, (t) => {
-  const { ms: [base, wave], sims } = benchInTurn([() => bossFight(BUSIEST_BOSS), squadronWave]);
+  const { ms: [base, wave] } = benchHeld([() => bossFight(BUSIEST_BOSS), squadronWave], ({ ms: [base, wave], sims }) => {
+    assert.equal(sims[1].wing.length, 4, 'the wing flew through the timing');
+    assert.ok(wave <= base * WAVE_SHARE, `${wave.toFixed(3)} ms a step against ${base.toFixed(3)}`);
+  });
   t.diagnostic(`${wave.toFixed(3)} ms a step against ${base.toFixed(3)}`);
-  assert.equal(sims[1].wing.length, 4, 'the wing flew through the timing');
-  assert.ok(wave <= base * WAVE_SHARE, `${wave.toFixed(3)} ms a step against ${base.toFixed(3)}`);
 });
