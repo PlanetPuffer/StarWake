@@ -647,11 +647,18 @@ The owner: "We need to tune it down a bit. Like 30%."
   The special kinds are the same before and after: escort 4.5%, defend 4.7%, intercept 4.7%, a battle 3%.
 - **Escorts' and intercepts' wing odds follow** *(ruling)*: 0.3 / 0.7 → 0.19 / 0.7, 43% to 27%. Their rule is a wing as
   often as a plain sector brings one (`objectives.js`, held by `tests/objectives.test.js`). Their shares do not move.
-- **The bands** are measured per kind of sector, so none of them reads the mix; none was changed.
+- **The bands** are measured per kind of sector, so the mix moves none of them, and none was changed. The one floor
+  weighted by the mix (sector 12's mix shift adds at least 2.5%, `tests/curve.test.js`) holds with room: with the line
+  in the middle 7.2% for the Compact and 5.9% for the Hegemony, 6.0% and 4.8% boss-less.
 - **The war's pace** (`tests/warpace.test.js`) holds with `MOVES` untouched. Ordinary play: a mean of 9.77 runs → 9.55,
   median 9, all won. With everything bought: 6.43 → 6.44. **Weak play loses fewer wars: 19 of 30 → 17 of 30**, against a
   floor of over 15; over 300 campaigns, 65% → 54%. A lost defence is what moves the line back, and there are fewer.
-- **Standing:** a cleared squadron sector's extra point comes about 0.8 fewer times in an ordinary run with the line in
-  the middle and one fewer at an end, before the sector you die in.
-- **What else comes less often with it:** your squadron's mates and your side's capital, which fly in squadron sectors,
-  and a Brigadier's extra route card, which follows a sector in your own space.
+- **Standing:** squadron sectors cleared in an ordinary run, each a point more, go from about 1.7 to 1.1 with the line
+  in the middle and from about 2.1 to 1.3 at an end (the sector you die in is not cleared).
+- **Capital raids come more often**, since they are drawn from solo cards in a rival's space (`capitalraid.js raidCard`)
+  and are not a special kind with a share of their own: 0.87% → 1.68% of cards from sector 8 to 15 with the line in the
+  middle, 0.29% → 1.33% at either end (2,000 seeds a sector). Still rare, their cap a run unchanged, and left as it is
+  *(ruling)*: they were 1.71% before fleet battles took their ground.
+- **What comes less often with it:** your squadron's mates and your side's capital, which fly in squadron sectors, and a
+  Brigadier's extra route card, which follows a sector in your own space (cards from sector 3 there: 25% → 17% with the
+  line in the middle, 51% → 34% pushed back, 10% → 7% pushed forward).

@@ -50,8 +50,9 @@ test(`a raid card is a rival's solo space held by a side with a capital, from se
       if (k < CAPITAL_RAID_FROM) assert.equal(raids.length, 0, `${side} sector ${k}`);
       else {
         // A raid is a solo card, so the special kinds' share comes out of its odds: with intercept (the objective
-        // sectors' PR 3) and fleet battles (their PR 4) on the route a side pilot meets one on 0.96% of the cards from
-        // sector 8 to 15 (1.71% before the battles), and a sector's 300 seeds read as few as 0.43%. Each sector holds
+        // sectors' PR 3) and fleet battles (their PR 4) on the route a side pilot met one on 0.96% of the cards from
+        // sector 8 to 15 (1.71% before the battles; 1.68% now squadron sectors are down to 30%), and a sector's 300
+        // seeds read as few as 0.43%. Each sector holds
         // some, and the sectors pooled hold 0.5%, until raids claim their own share (backlog).
         const share = raids.length / cards.length;
         assert.ok(share > 0 && share < 0.12, `${side} sector ${k}: ${share.toFixed(3)} of cards`);
