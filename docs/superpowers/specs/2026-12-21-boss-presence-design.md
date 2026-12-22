@@ -145,7 +145,8 @@ minutes. What must be limited is the burst. So, on all eight and **with no hull 
    four. Opening the armour (40% of the damage while one stands, unchanged) is still the quicker way: by a median of 6
    to 15 s, 35 on the ringfort; on the leviathan it is even.
 
-**What the player sees** *(Ruling)*: hits on a hardened hull spark dull and its seams glow (a creature's hide blanches);
+**What the player sees** *(Ruling)*: a hardened hull's seams glow (a creature's hide blanches), and strong and weak hits on it look and sound as on any
+other ship *(Owner, 2026-12-22)*; on a sealed one they spark dull;
 the boss bar's `ARMORED` tag gains `HARDENED` and `SEALED`, with its seconds; the seal has a flash and a tone;
 Encounters says it in a line. It must never read as a bug.
 
@@ -243,6 +244,12 @@ The recommendation in each question below, and one change:
 - On the length for a new ship: "Yes I like the time for brand new ship". Bosses fly better, pay no more, and a bad
   matchup means a longer fight.
 
+On the carrier's build (#275), 2026-12-22:
+
+- **Strong and weak hits show on a hardened boss as on any other ship**, and go dull only while it is sealed.
+- **The carrier's flak leads you**, **a shell does 10**, and **every launch of its last stand brings another elite**: kept
+  as built (the offence spec's Built section has why).
+
 ## The questions, as asked
 
 *Decided: 30 to 60 s for a fully upgraded ship, by loadout.*
@@ -260,3 +267,94 @@ The recommendation in each question below, and one change:
    pays more than a boss-less one.
 6. **Are the two exceptions fine** (the rail on a ringfort, the scatter gun on an Ironmaw)? *Recommended: yes*: bringing
    the wrong gun should cost you.
+
+## Built: PR 1, staying power (`boss-staying`)
+
+§3 as written, on all eight: `src/sim/staying.js` holds the hardening and the seal, one record on a boss's damage state
+(`dmg.staying`), read in `damage.js` where damage reaches the hull. §2, how bosses move, is not in it: the carrier's
+course is merged together with it.
+
+Seconds from the first shot to the kill, today / **built**, three seeds, the median, the quicker of straight at the hull
+and guards first (`node tests/tools/bossfights.mjs`; `240+`: not down in four minutes):
+
+| Boss (sector) | Pulse | Rail | Needle | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half upgraded | Stock | Spread |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Carrier (1) | 6 / **41** | 5 / **32** | 6 / **37** | 6 / **38** | 5 / **36** | 6 / **46** | 5 / **36** | 5 / **38** | 12 / **45** | 35 / **65** | 1.41 / **1.44** |
+| Carrier (12) | 12 / **49** | 10 / **39** | 11 / **43** | 13 / **46** | 8 / **43** | 12 / **53** | 8 / **39** | 9 / **42** | 26 / **54** | 57 / **90** | 1.58 / **1.39** |
+| Dreadnought (1) | 7 / **40** | 6 / **33** | 7 / **36** | 8 / **36** | 5 / **37** | 7 / **44** | 5 / **35** | 6 / **36** | 13 / **42** | 34 / **65** | 1.55 / **1.35** |
+| Dreadnought (12) | 8 / **44** | 7 / **37** | 13 / **45** | 15 / **43** | 6 / **42** | 8 / **50** | 7 / **38** | 7 / **43** | 21 / **51** | 67 / **98** | 2.40 / **1.36** |
+| Leviathan (4) | 14 / **53** | 10 / **36** | 13 / **40** | 6 / **37** | 7 / **39** | 14 / **51** | 6 / **29** | 6 / **39** | 13 / **39** | 184 / **188** | 2.59 / **1.84** |
+| Leviathan (12) | 27 / **61** | 12 / **38** | 17 / **48** | 12 / **49** | 14 / **45** | 23 / **62** | 7 / **30** | 12 / **46** | 26 / **56** | 240+ / **240+** | 3.58 / **2.08** |
+| Ringfort (4) | 13 / **36** | 12 / **36** | 13 / **36** | 26 / **47** | 12 / **33** | 12 / **32** | 12 / **36** | 13 / **36** | 18 / **41** | 52 / **90** | 2.21 / **1.46** |
+| Ringfort (12) | 14 / **38** | 14 / **38** | 17 / **40** | 27 / **50** | 12 / **36** | 13 / **36** | 13 / **38** | 20 / **47** | 38 / **108** | 78 / **117** | 2.17 / **1.40** |
+| Maelstrom (8) | 15 / **49** | 13 / **40** | 9 / **40** | 15 / **43** | 8 / **41** | 15 / **45** | 8 / **35** | 7 / **40** | 31 / **57** | 94 / **133** | 2.08 / **1.38** |
+| Maelstrom (12) | 16 / **45** | 14 / **40** | 14 / **42** | 19 / **45** | 9 / **42** | 16 / **50** | 11 / **35** | 12 / **41** | 41 / **67** | 78 / **125** | 2.10 / **1.43** |
+| Ovarch (8) | 13 / **53** | 9 / **36** | 9 / **34** | 9 / **37** | 9 / **45** | 14 / **54** | 8 / **35** | 7 / **34** | 28 / **52** | 103 / **122** | 2.14 / **1.58** |
+| Ovarch (12) | 15 / **54** | 12 / **41** | 11 / **35** | 11 / **37** | 11 / **47** | 15 / **57** | 9 / **36** | 8 / **35** | 30 / **54** | 121 / **125** | 1.99 / **1.65** |
+| Prism (8) | 13 / **40** | 10 / **39** | 13 / **39** | 12 / **39** | 8 / **35** | 12 / **38** | 8 / **37** | 8 / **30** | 19 / **46** | 48 / **83** | 1.68 / **1.32** |
+| Prism (12) | 14 / **40** | 11 / **39** | 14 / **39** | 13 / **41** | 9 / **36** | 13 / **40** | 9 / **34** | 8 / **38** | 21 / **52** | 54 / **89** | 1.72 / **1.21** |
+| Ironmaw (8) | 8 / **38** | 7 / **32** | 8 / **41** | 13 / **40** | 6 / **36** | 9 / **45** | 6 / **35** | 7 / **36** | 27 / **45** | 91 / **114** | 2.23 / **1.37** |
+| Ironmaw (12) | 10 / **42** | 8 / **35** | 13 / **40** | 13 / **40** | 7 / **36** | 10 / **45** | 6 / **36** | 7 / **36** | 29 / **53** | 100 / **126** | 2.21 / **1.30** |
+
+All 128 fully upgraded fights but the leviathan's extremes are inside 30 to 60 s.
+
+- **The numbers**: knees 1.4% of the hull a second for the carrier and the dreadnought, 2.32% leviathan, 4.5% ringfort,
+  2% ovarch, 2.8% maelstrom, 2.75% prism, 2.6% Ironmaw: set in this harness, and lower than the prototype's. The free
+  part is kept for up to a second between shots, so a slow gun is not cheated of it.
+- **The carrier's hull is 1,380**, the owner's 15%, untrimmed: its longest fully upgraded fight is 53 s.
+- **The prism has no free part** (`free: 0`): it is what keeps its loadouts 1.2 apart, which no knee did.
+- **The two named exceptions are not needed**, by this pilot as much as by the tuning (below). The rail on the ringfort takes 36 to 38 s and the scatter gun on the
+  Ironmaw 40, so neither has a limit of its own; `tests/bosstime.test.js` holds both to
+  60. This pilot flies round to a new side when its shots stop counting, which the survey's may not have done.
+- **The leviathan has the limits §3 allows it**, 28 and 62: its free share did not close the spread. Rail and Lance takes 29 s, acid 62.
+  A stock ship takes 188 s at sector 4 (limit 210, its own) and about 287 at 12, where today it takes over 240.
+- **The stock limits hold** where each boss is first met: 65 s on the sector 1 carrier and dreadnought, at most 133 s on
+  the rest but the leviathan. (The suite flies one seed of most: 70 s on the dreadnought, 144 on the maelstrom.)
+- **The pilot is the survey's by description, not its code** (which was thrown away). It closes to 380 or its gun's reach,
+  breaks away when near, and flies round to a guard that is turned away. Its "today" figures are
+  close to §1's for most cells, not all: it breaks a ringfort's pylons and a maelstrom's clamps far quicker (a rail on
+  the ringfort 12 s, against 28), and its stock ship is slower on the carrier (35 s, against 19).
+- **The ringfort and the leviathan are held on the median of three seeds** in the suite, the rest on one: their fights turn on when a gap or a
+  pass comes round. The half-upgraded rail needs 108 s on a sector 12 ringfort.
+- **A phase's move during its seal** (the carrier's turn and scramble, the dreadnought's swing) belongs to the builds
+  that give the bosses their courses. Nothing here moves a boss.
+- **A tear in a seal is kept and lands as it ends**, and never past the next mark.
+- **A boss staged into a phase** (the title show, the Encounters preview) is not sealed there.
+- **What you see**: the hull material's own seams, lit through one uniform every rimmed hull shares (no new program;
+  the GPU's frame is unchanged). At first they could not be seen at a fight's range, so the seams are read two mip levels
+  sharper and a faint flush lies over the panels. The bar turns blue while sealed. A hit's effect is `sealed` while it is, in place of its matchup's.
+- **The model's `bossTime`** hardens and seals, averaged over a sector's bosses: 55 to 61 s for a maxed pulse, 71 to 92 for
+  a stock one. A capital raid's parts are plain work, as before. **No band moved.** `BOSSLESS_OVER`: a boss-less sector's clear is at most 0.27
+  of its boss version's (its limit is 1.1).
+- **The ringfort's phase 3 is announced as SOWING MINES**: CORE BREACHED would now come as its core seals.
+- **`HARDENED` shows for much of a well-armed fight**: about 70% of a fully upgraded pulse's on the sector 1 carrier,
+  sealed for a further 23%. So a hit keeps its strong or weak look and sound on a hardened hull, and is dull only on a
+  sealed one *(Owner, 2026-12-22; at first it was dull on both)*.
+
+## Built: PR 2, the carrier's course (`carrier-course`)
+
+With the carrier's own weapons (the offence spec's PR 1, its Built section there). §2 as proposed, for the carrier alone;
+the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of its own numbers and its steadying.
+
+- **The course** (`course.js`, `ROLE_STATS.carrier.course`): legs ending 470 from you and 80° further round, 40 along
+  them and 20 in the turn, top speed 44, turn rate 0.2, `alignRate` 0.4. A leg is left for a new one when you have moved
+  450, come into its way, or its phase changes.
+- **It looks before it takes a leg**: it flies each one out in its head, turn and lag and all, and 250 past its end for
+  the turn off it, and takes the first with room of bodies, the arena's edge and you; with none, the one with most, your
+  room counting five times. Without the 250 a leg could end nose on to a planet with no clear one after it: about a
+  pilot parked by a body, 22 fights of 60 touched its harm, and now none. About one who cruises near a body a few still
+  do, as before this build (`docs/backlog.md`).
+- **It flies level**, climbing or diving at most 15° to your height. The first build laid each leg round the great circle
+  it was on, so one that arrived from above dived past you nose down for the whole fight, which looked nothing like a great ship.
+- **It goes round you the way that passes you.** A pilot who circled the same way as it was going kept it nose or stern
+  on, side-on as little as 34% of the time; now 69% at the least.
+- **Measured**, 90 s in open space from three arrivals: a still pilot is gone round 224 to 237° a minute, side-on 95 to
+  97%, average speed 32, every leg 20 to 40. A pilot circling at cruise sees its side 69 to 97% of the time. The
+  prototype averaged 36 and 331° a minute: this one eases longer for each turn.
+- **It never rams**: parked 200 ahead of its bow, it came no nearer than 32; 300 ahead, 119. It goes nowhere at you, but it
+  does not stop for you: a pilot who holds a blind course at cruise can still fly into its side (one arrival in eight, circling at one radius).
+- **During a seal** (§3, item 2) it makes its phase's move: it turns onto a new leg and launches along it.
+- **Kill times** (`bossfights.mjs`): sector 1, 35 to 45 s over the eight fully upgraded loadouts, half-upgraded 42,
+  stock 63 (limit 90). Sector 12: 40 to 49, half 49, stock 97. **The hull is untrimmed at 1,380.**
+- The leviathan's top speed is 55, not the 70 of §1's table.
+- At arm's length it is small on the screen: about 100 of 1,280 pixels long at 390 off, crossing its own length in 4 s.

@@ -33,14 +33,17 @@ when the way of working changes (edit it in a PR like any other file).
   against the reference pilot (`--level 1`: one with nothing upgraded) by sector, its time to kill and what it lands,
   in seconds, for tuning its numbers; `--sector` sets it beside its sector's waves (see that file);
   `tests/aces.test.js` stays the authority.
+- `node tests/tools/bossfights.mjs [<boss> …] [--sector N[,N]] [--seeds N] [--loadout a,b] [--src <folder>] [--set '<json>']`:
+  seconds each boss lasts against a scripted pilot with eight fully upgraded loadouts, a half-upgraded one and the stock
+  ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it. The limits: `tests/bosstime.test.js`.
 - `node tests/tools/radiorepeat.mjs [careers]`: how often the squad's radio says a line you have heard, in a run and over
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side s] [--reach 4-10] [--return] [--switch N] [--quiet]`: flies
   whole runs in the sim and prints everything your squadron said, to read as a player would hear it, what the pilots came
   to remember, and what was said again; `--return` and `--switch` bring out the lines about the past (see that file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, boss, route, planet, planet-down, planet-waves,
-  surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
+  screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down,
+  planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
   ace, ground-lit, messages, radio, memory, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-states) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is

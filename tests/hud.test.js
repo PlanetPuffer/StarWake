@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
 import { slotHint, twistNote } from '../src/ui/messages.js';
 import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
 /** A wave's card, as it starts. */
 const wave = (ev) => cardSaid({ type: 'waveStart', ...ev });
 import { createSim } from '../src/sim/world.js';
+import { SEAL_TIME, createStaying, seal } from '../src/sim/staying.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -163,12 +164,28 @@ test('an empty slot key says whether the slot is still to buy, just has nothing 
 test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while a bay stands, and the phase marks', () => {
   assert.equal(bossBar({ boss: null }), null);
   const bay = { alive: true, role: 'hangar' }, turret = { alive: true, role: 'turret' };
-  const boss = { alive: true, role: 'carrier', dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150 }, parts: [turret, bay] };
-  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, marks: [0.6, 0.3], fuse: null });
+  const boss = { alive: true, role: 'carrier', dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150, staying: createStaying(1200, 0.02, [0.6, 0.3]) }, parts: [turret, bay] };
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, marks: [0.6, 0.3], fuse: null });
   bay.alive = false;
   assert.equal(bossBar({ boss }).armored, false, 'turrets alone do not armour it');
+  boss.dmg.staying.hard = true;
+  assert.equal(bossBar({ boss }).hardened, true);
+  const split = { ...boss, role: 'prism', split: { timer: 1 } };
+  assert.equal(bossBar({ boss: split }).hardened, false, 'its shards never harden');
+  seal(boss.dmg.staying);
+  assert.equal(bossBar({ boss }).sealed, SEAL_TIME);
   boss.alive = false;
   assert.equal(bossBar({ boss }), null);
+});
+
+test("a boss's tags: ARMORED, HARDENED, and SEALED in its place with the whole seconds left", () => {
+  const tags = (armored, hardened, sealed) => bossTags({ armored, hardened, sealed });
+  assert.equal(tags(false, false, 0), '');
+  assert.equal(tags(true, false, 0), 'ARMORED');
+  assert.equal(tags(false, true, 0), 'HARDENED');
+  assert.equal(tags(true, true, 0), 'ARMORED · HARDENED');
+  assert.equal(tags(true, true, 5), 'ARMORED · SEALED 5');
+  assert.equal(tags(false, false, 0.2), 'SEALED 1');
 });
 
 test('on a surface the phase line is the height over the ground below', () => {

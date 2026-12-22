@@ -19,13 +19,14 @@ import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf, shipGap } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
+import { createCourse, stepCourse } from './course.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -82,7 +83,9 @@ const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5,
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
-// than the tuning's enemy bolt.
+// than the tuning's enemy bolt. `knee`: a boss's, the share of its full hull a second past which heavy fire hardens it
+// (see staying.js), and `free`, if it has its own, the share a second that always lands in full; both measured, with
+// tests/tools/bossfights.mjs, to keep it up 30 to 60 s (tests/bosstime.test.js).
 export const ROLE_STATS = {
   // A named rival (the rival flights design, §4): one of the six player ships, built by the world (see its addRival).
   // Its hull, shield and flight are its ship's, never these (none here); a light ship under its shield as a fighter
@@ -143,11 +146,12 @@ export const ROLE_STATS = {
   },
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
-    class: 'armoured', big: true, hull: 1200, shield: 150, fireInterval: Infinity,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
+    class: 'armoured', big: true, hull: 1380, shield: 150, fireInterval: Infinity, knee: 0.014,
+    course: Object.freeze({ reach: 470, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }), // see course.js
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 44, minSpeed: 4, accel: 8, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.4 },
   },
   dreadnought: {
-    class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity, knee: 0.014,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
@@ -155,7 +159,7 @@ export const ROLE_STATS = {
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
-    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
     well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
     spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 10, life: 1.2 }),
     jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 }),
@@ -238,7 +242,7 @@ export const ROLE_STATS = {
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
-    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
+    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, knee: 0.0232, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, contact: Object.freeze({ damage: 12, shove: 30, rest: 1 }), flight: FLIGHT_DEFAULTS },
@@ -247,7 +251,7 @@ export const ROLE_STATS = {
   // ring stops there, for it never breaks and passes nothing on, `relay` 0, and it is never a target), turrets riding
   // them, and shield pylons (its guards) that keep its core's shield refilling (`shieldFrom`, at `regenRate`).
   ringfort: {
-    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon', wave: JELLY_WAVE,
+    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, knee: 0.045, regenRate: 10, shieldFrom: 'pylon', wave: JELLY_WAVE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   ring: { class: 'structure', hull: 1, shield: 0, fireInterval: Infinity, relay: 0, untargeted: true, flight: FLIGHT_DEFAULTS },
@@ -255,7 +259,7 @@ export const ROLE_STATS = {
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
-    class: 'creature', big: true, hull: 1500, shield: 0, fireInterval: Infinity, creature: true,
+    class: 'creature', big: true, hull: 1500, shield: 0, fireInterval: Infinity, knee: 0.02, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 20, minSpeed: 0, accel: 10, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.5, alignRate: 0.8 },
   },
   plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -264,7 +268,7 @@ export const ROLE_STATS = {
   // (see wells.js; its phases set the surges' period), an event horizon round it burns (see zones.js), and it holds
   // rocks and wreckage in orbit round it, flinging them at the player (see debris.js; its phases set how often).
   maelstrom: {
-    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.028,
     debris: Object.freeze({
       count: 10, size: Object.freeze([4, 9]), orbit: Object.freeze([1.7, 2.4]), share: true, tilt: (20 * Math.PI) / 180, turn: 0.25, hp: 40,
       every: 6, tell: 0.8, speed: 140, reach: 700, damage: 22, life: 5, refill: 4,
@@ -279,7 +283,7 @@ export const ROLE_STATS = {
   // lance it splits into a fan of beams.
   // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
   prism: {
-    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.0275, free: 0,
     shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 1.4, spread: 0.45, kick: 30 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },
@@ -463,6 +467,23 @@ export const FORT_PULSE = 3;     // with the player inside its radius, its core 
  * `fuse` first.
  */
 export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
+const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it arrives
+/**
+ * A carrier's hull flak: a shell from one of the four guns on its hull (every its phase's `flak`) at a player at most
+ * `reach` off its hull, for where they will be `tell` later if they fly on. It bursts there then, its warning ring drawn there
+ * till it does: all in its `blast` take up to `damage` (times the damage scale). It has no fuse, so one who turns off
+ * the ring is clear of it, and one who flies on, or sits still, is not. It reaches past where its last stand holds.
+ */
+export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 650, blast: 22, damage: 10 });
+/**
+ * A carrier's side flares: `count` from the flank a threat is on (every its phase's `flares`; ready, it
+ * looks for one every `look` seconds), each burning `life`
+ * seconds, at up to `speed` (between a ship's cruise and its boost), for a missile homing on the carrier or its parts
+ * or an enemy of its within `leash` of its hull, which it strikes for `damage` (times the damage scale). They can be shot down.
+ */
+export const SIDE_FLARES = Object.freeze({ count: 4, look: 0.2, life: 3, leash: 250, speed: 120, damage: 15 });
+/** A carrier's last stand: its reserve topped up every `every` seconds, and the course it flies, farther off its foe. */
+export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ reach: 600, round: (50 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }) });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
@@ -1502,6 +1523,68 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
+/** A great ship flies a course (see course.js): its role's, or `spec`'s. */
+function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
+  const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
+  stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
+  return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
+}
+
+/** Whether a carrier makes its last stand: both its hangar bays are down. */
+export function lastStand(ship) {
+  let bays = 0;
+  for (const p of ship.parts) {
+    if (p.role !== 'hangar') continue;
+    if (p.alive) return false;
+    bays++;
+  }
+  return bays > 0; // one that came without its parts (see addEnemy) has no stand to make
+}
+
+/**
+ * The carrier parades its broadside past the player (see flyCourse) while its parts fight, and its hull fights too: its
+ * flak (hullFlak) and its side flares (due every its phase's `flares`; the world throws them once something is near,
+ * see throwSideFlares). In its last stand it stands farther off (LAST_STAND.course), both at its last phase's pace, and
+ * its reserve scrambles: at once, then every LAST_STAND.every, on the straight, while fewer than CARRIER_FIGHTERS fly.
+ */
+function carrier(ship, sim, dt) {
+  const ai = ship.ai, stands = lastStand(ship), pace = stands ? BOSS_PHASES.carrier.at(-1) : phaseOf(ship);
+  const c = flyCourse(ship, sim, dt, stands ? LAST_STAND.course : undefined);
+  ai.flares = Math.max(0, ai.flares - dt);
+  if (stands) {
+    ai.reserve = Math.max(0, ai.reserve - dt);
+    if (ai.reserve === 0 && sim.player.alive && (!ai.stood || (ai.course.run && ship.fighters < CARRIER_FIGHTERS))) {
+      ai.stood = true;
+      ai.reserve = LAST_STAND.every;
+      return { ...c, act: 'reserve' };
+    }
+  }
+  if (hullFlak(ship, sim, pace.flak, dt)) return { ...c, act: 'hullFlak' };
+  return ai.flares === 0 ? { ...c, act: 'sideFlares' } : c;
+}
+
+/**
+ * A carrier's hull flak run a step: whether a shell is due, every `every` seconds. While it sees the player within
+ * HULL_FLAK.reach its guns all turn on where they will be HULL_FLAK.tell from now if they fly on; the shell leaves the
+ * next in turn that is on that spot (`ai.gun`), for it (`ai.mark`). Its clock runs on while it has nothing to fire at.
+ */
+function hullFlak(ship, sim, every, dt) {
+  const ai = ship.ai, t = target(sim), n = ship.pivots.length;
+  ai.flak = Math.max(0, ai.flak - dt);
+  if (!visible(sim, ship) || shipGap(ship, t.position, 1) > HULL_FLAK.reach) return false;
+  const at = _b.copy(t.position).addScaledVector(t.velocity, HULL_FLAK.tell);
+  let on = -1;
+  for (let i = 1; i <= n; i++) {
+    const k = (ai.gun + i) % n;
+    if (turnPivot(ship, k, _aim.copy(at).sub(pivotPoint(ship, k, _c)).normalize(), dt) < ON_AIM && on < 0) on = k;
+  }
+  if (ai.flak > 0 || on < 0) return false;
+  ai.flak = every;
+  ai.gun = on;
+  ai.mark.copy(at);
+  return true;
+}
+
 /**
  * A leviathan weaves round the player: it circles at its phase's range, swung WEAVE_WIDTH to either side of the
  * circle every WEAVE_PERIOD, so its body snakes. In a phase that coils it doesn't weave: it coils (`mode: 'coil'`;
@@ -2302,11 +2385,15 @@ function track(ship, sim, dt, t = target(sim)) {
   return k >= 0 ? _left[k] : Infinity;
 }
 
-/** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */
+/**
+ * A hangar bay launches fighters every launch gap of its carrier's phase, and as each new phase begins, while fewer than
+ * CARRIER_FIGHTERS of them fly: always on the straight, never in its carrier's turn (see course.js).
+ */
 function hangar(ship, sim, dt) {
   const ai = ship.ai, host = ship.mount.host;
-  ai.timer -= dt;
-  if (ai.timer > 0 || !sim.player.alive) return HOLD;
+  ai.timer = ai.phase === host.phase ? ai.timer - dt : 0;
+  ai.phase = host.phase;
+  if (ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;
   if (host.fighters >= CARRIER_FIGHTERS) {
     ai.timer = SCRAMBLE_RETRY;
     return HOLD;
@@ -2703,7 +2790,7 @@ function roleState(role, rng) {
   if (role === 'courier') return { gap: 0 }; // until its next mine may drop
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'shielder') return { warding: false };
-  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
+  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), flak: FLAK_FIRST, gun: 0, mark: new Vector3(), flares: 0, reserve: 0, stood: false };
   if (role === 'dreadnought') {
     return {
       axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
@@ -2746,7 +2833,7 @@ function roleState(role, rng) {
   if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1), want: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
-  if (role === 'hangar') return { timer: rng.range(2, 4) };
+  if (role === 'hangar') return { timer: rng.range(2, 4), phase: 1 };
   if (role === 'leech') return { cooldown: 0, shake: 0 }; // latched or not: its `latch` (see latch.js)
   if (role === 'rider') return { cooldown: 0, shake: 0, riding: 0 }; // `riding`: how long it has held its host (see the world's ride)
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
@@ -2758,7 +2845,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside,
   pdturret: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent, as are a battle capital's once its core lies exposed
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,

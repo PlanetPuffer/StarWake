@@ -67,11 +67,11 @@ test('a saw never breaks and is never a target; a hit on it passes its relay to 
   boss.dmg.shield = 0;
   for (const p of boss.parts) if (ROLE_STATS[p.role].guard) p.alive = false; // no armour
   const before = boss.dmg.hull;
-  sim.projectiles.spawn({ pos: saw.flight.position.clone().addScaledVector(saw.mount.up, 15), vel: saw.mount.up.clone().multiplyScalar(-800), damage: 100, owner: 'player', life: 1, radius: 0.6 });
+  sim.projectiles.spawn({ pos: saw.flight.position.clone().addScaledVector(saw.mount.up, 15), vel: saw.mount.up.clone().multiplyScalar(-800), damage: 30, owner: 'player', life: 1, radius: 0.6 }); // light enough to land in full (see staying.js)
   steps(sim, 0.1);
   assert.equal(saw.alive, true);
   assert.equal(targetable(saw), false);
-  assert.ok(Math.abs(before - boss.dmg.hull - 100 * SAW.relay) < 1, `the host took ${before - boss.dmg.hull}`);
+  assert.ok(Math.abs(before - boss.dmg.hull - 30 * SAW.relay) < 1, `the host took ${before - boss.dmg.hull}`);
 });
 
 test('a saw is a disc across its mount: its hit shape is flat along its axis and wide across it', () => {

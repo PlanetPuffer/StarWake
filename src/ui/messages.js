@@ -27,7 +27,7 @@ export const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
-  ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
+  ringfort: { 2: 'RINGS ACCELERATING', 3: 'SOWING MINES' },
   maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
@@ -375,7 +375,8 @@ export function messageFor(ev, sim) {
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'bossWarning': return { centre: turning(BOSS_NAMES[ev.role], { style: 'danger', under: 'Inbound' }) };
-    case 'bossPhase': return { boss: { text: BOSS_PHASE_NOTES[ev.role][ev.phase], seconds: 3 } };
+    case 'bossPhase': return { boss: { text: BOSS_PHASE_NOTES[ev.role][ev.stands ? 3 : ev.phase], seconds: 3 } }; // a carrier in its last stand has no bays to surge
+    case 'lastStand': return { centre: turning('LAST STAND', { style: 'danger', over: BOSS_NAMES[ev.role], under: 'Reserve scrambling' }) };
     case 'beamCharge': return { centre: danger(ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
     case 'railCharge': return { centre: danger('RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
     case 'leviathanCharge': return { centre: danger('LEVIATHAN CHARGING') };

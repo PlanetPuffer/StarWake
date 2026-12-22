@@ -29,6 +29,8 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
+const HARD_GLOW = new THREE.Color(1.5, 0.62, 0.16); // a boss's seams as its hull hardens: hot metal…
+const SEAL_GLOW = new THREE.Color(1.3, 1.7, 2.1);   // …and white-hot while it is sealed
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
 // An elite's or ace's tell: white wingtip strobes (an elite wingman's in the ally colour), and its rim pulsing brighter
 // (or flickering, a nova about to burst).
@@ -64,14 +66,29 @@ export function beaconPulse(time) {
 
 /**
  * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
- * the view, so the silhouette shows against space. One function for every rim, so they share one program; each
- * material carries its own colour (`userData.rim`).
+ * the view, so the silhouette shows against space. And a boss's bracing (see setBrace): `uBrace`, black on every hull
+ * not braced, lit in the seams between the panels (the dark lines of the hull's map, read sharper than the hull is so
+ * they hold up at a fight's range) and faintly over them; a skin, which has none, blanches with it instead. One
+ * function for every rimmed hull, so they share one program; each material carries its own rim (`userData.rim`), and a
+ * ship's all share its bracing (`userData.brace`).
  */
 function rimPatch(shader) {
   shader.uniforms.uRim = this.userData.rim;
+  shader.uniforms.uBrace = this.userData.brace;
   shader.fragmentShader = shader.fragmentShader
-    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform vec3 uRim;')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );');
+    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform vec3 uRim;\nuniform vec3 uBrace;')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	totalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+	#ifdef USE_MAP
+		if ( uBrace.g > 0.0 ) totalEmissiveRadiance += uBrace * ( BRACE_FLUSH + 1.0 - smoothstep( 0.1, 0.6, texture2D( map, vMapUv, - 2.0 ).g ) );
+	#else
+		float blanch = saturate( uBrace.g );
+		diffuseColor.rgb = mix( diffuseColor.rgb, BLANCHED, blanch );
+		totalEmissiveRadiance = mix( totalEmissiveRadiance, BLANCHED * min( uBrace.g, 2.5 ) * 0.2, blanch );
+	#endif`)
+    .replace('void main() {', `#define BRACE_FLUSH 0.06
+#define BLANCHED vec3( 0.75, 0.72, 0.66 )
+void main() {`);
 }
 
 // A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
@@ -81,7 +98,7 @@ export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.0
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
-/** The rim and the fill in one program, for every ground target's parts (a part with no rim carries a black one). */
+/** The rim and the fill in one program, for every ground target's parts (a part with no rim carries a black one, and black bracing). */
 function groundPatch(shader) {
   rimPatch.call(this, shader);
   addFill(shader, this.userData.fill, GROUND_SHAPE);
@@ -97,6 +114,7 @@ function lightGround(materials, finish) {
     const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
     m.userData.fill = { value: Math.max(0, floor / lum - (m.emissive.getHex() ? m.emissiveIntensity : 0)) };
     m.userData.rim ??= { value: new THREE.Color(0) };
+    m.userData.brace ??= { value: new THREE.Color(0) };
     m.onBeforeCompile = groundPatch;
     const skin = key === 'flesh' || (finish === 'flesh' && key !== 'dark');
     if (!skin) Object.assign(m, GROUND_SURFACE);
@@ -136,6 +154,7 @@ function paintedMaterial(finish, color, rim) {
   if (rim !== undefined) {
     material.userData.rimBase = new THREE.Color(rim).multiplyScalar(RIM_STRENGTH);
     material.userData.rim = { value: material.userData.rimBase.clone() };
+    material.userData.brace = { value: new THREE.Color(0, 0, 0) };
     material.onBeforeCompile = rimPatch;
   }
   return material;
@@ -510,6 +529,8 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     group.add(beacon);
   }
   const rims = Object.values(materials).filter((m) => m.userData.rimBase);
+  const brace = new THREE.Color(0, 0, 0); // one for the whole hull
+  for (const m of rims) m.userData.brace.value = brace;
 
   const glowBase = plan.radius * FLAME.radius, stretch = flameStretch(plan.radius);
   group.userData = {
@@ -581,6 +602,13 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         ? (Math.sin(time * FLICKER_RATE * 2 * Math.PI) > 0 ? 1 + RIM_PULSE : FLICKER_LOW)
         : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
       for (const m of rims) m.userData.rim.value.copy(m.userData.rimBase).multiplyScalar(k);
+    },
+    /**
+     * A boss's hull bracing (see sim/staying.js): its seams glow at `level`, 0 (soft, as built) to 1 (nothing passes),
+     * in HARD_GLOW, or `sealed` in SEAL_GLOW, `flash` times as bright as it seals; a skin blanches instead.
+     */
+    setBrace(level, sealed = false, flash = 1) {
+      brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
     /** Its beacon at `time` (s), if it wears one: its slow pulse (see beaconPulse), brightness and size. */
     setBeacon(time) {

@@ -197,14 +197,16 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 6 to 10 ms a frame), #262 (the desert's storms), #267 (the Reaver bigger), #255 (the bounty ace), #270 (the tools), #265
 (the Shift brake, debug keys on Tab), #271 (ground targets lit), #268 (the run-over screen), #273 (a save too big for the
 server is refused cleanly), #274 (engine flames), #276 (messages in flight), #277 (the 60 frames a second limit), #278 (the
-squad's voices, radio PR 1), and the specs #245, #249 to #254, #256, #259, #261, #263.
+squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capital windows and bays, living capitals PR 1), #283 (fewer of them, a calmer red),
+#279 (the wing, squadron duel PR 1: no band loosened, and accepted as built by the owner on 2026-12-22, the settings beyond
+§8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), and the specs #245, #249
+to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269), which is closed when it lands; waits for the owner's answers below, then merges main again (#277 clashes in `hud.js` and `gpuframe.mjs`) |
-| `squad-wing` (#279) | The wing (squadron duel PR 1) | built and checked, no band loosened; **accepted as built by the owner on 2026-12-22** (the settings beyond §8, the longer sectors, and 56 to 62% of the kills beside a strong four), to be judged by playing. Lands before the carrier (#275), which then resolves the clash in `hud.js`, `main.js` and two test files, and runs the bands again |
+| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it, which is closed when it lands; main with the wing (#279) is merged in |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -216,14 +218,14 @@ squad's voices, radio PR 1), and the specs #245, #249 to #254, #256, #259, #261,
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
-3. Boss presence PR 2: the carrier's course with boss offence PR 1; merge with PR 1.
+3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
-5. Rival flights PR 2 as amended, once the wing (#279) is in, then the duel.
-6. Living capitals PR 2 and on (PR 1, windows and bays, merged as #282; on the owner's say fewer windows and a calmer red are in PR #283, open for review).
+5. Rival flights PR 2 as amended (the wing, #279, is in), then the duel.
+6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
+8. Hangar command PRs 1 to 3; the radio's PRs 3 to 7; the rest of the boss presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look; new primaries; Bloom work;
    side ships.
@@ -237,10 +239,6 @@ change to a squadron sector measures them again.
 
 **Open with the owner** (the coordinating session's pick first):
 
-- *The carrier (#275), which waits on these four*: its flak leads you (keep); a burst does 10, where the spec guessed 30
-  (keep 10); each launch of its last stand brings another elite (keep); strong and weak hits show on a hardened boss as on
-  any, dull only while it is sealed (change to that: as built, a fully upgraded ship sees dull hits for about 93% of a
-  sector 1 carrier fight).
 - *The radio (#278)*: a guardian's "on the one shooting at you" said half as often, or every time as now; the extra lines
   (PR 7) sooner, or in the planned order. Lines heard in an earlier run are at 59 over ten runs, against a target of 60.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
@@ -264,8 +262,8 @@ change to a squadron sector measures them again.
   3. Capital ships' parts recoloured, then capital and boss parts scaled (below; full).
   4. The main batteries firing the broadsides (below; full).
   5. Honest targeting on big enemies (below; full). Run it apart from 3: both change how fire lands on big parts.
-  6. Boss offence PR 1, the carrier (its spec; full), then its PRs 2 to 5. Waits for the boss presence spec (below), which
-     sets the order.
+  6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
+     built (`carrier-course`).
   7. Rival flights PR 2, then PR 3; the weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
   Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
@@ -321,14 +319,17 @@ focus (the owner may reorder them):
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
   growing past sector 6; the ovarch's body redrawn and larger. Five full PRs, one at a time. (The owner, 2026-12-08:
-  the carrier does not ram.) **Its PR 1, the carrier, waits for the boss presence spec
-  below**, which amends it.
+  the carrier does not ram.) **Its PR 1, the carrier, is built** (`carrier-course`, with the
+  boss presence spec's course, below).
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
   heavy fire and seals at each phase mark, with no hull added and no curve band moved; the carrier and dreadnought fly a
   course.
-  Its PR 1 (staying power, all eight) comes first, then the carrier's course and boss offence PR 1 as one build.
+  Its PR 1 (staying power, all eight; #269), the carrier's course and boss offence PR 1 are **built**, and land as one
+  merge, PR #275. The owner's answers (2026-12-22): the flak keeps leading you, a shell keeps doing 10, every launch of
+  the last stand keeps bringing an elite, and strong and weak hits show on a hardened boss as on any other ship, dull only
+  while it is sealed.
 - **From the owner's play on 2026-12-08, approved, small builds unless said** (one at a time, to spare usage):
   - *Honest targeting on big enemies* (full; paused at the owner's request before any code was written; its worktree was empty and is removed, so it starts again from a brief): the auto-target picks a boss's or capital's part by angle alone, so it brackets
     parts behind the hull (74% of the Meridian's turrets from a typical view) and parts immune by rule (shielded,

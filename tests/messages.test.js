@@ -55,6 +55,7 @@ const HOMES = [
   ...['dreadnought', 'prism', 'shard'].map((role) => [{ type: 'beamCharge', role }, ['centre']]),
   [{ type: 'railCharge' }, ['centre']],
   [{ type: 'leviathanCharge' }, ['centre']],
+  [{ type: 'lastStand', role: 'carrier' }, ['centre']],
   [{ type: 'bossShatter', role: 'prism' }, ['centre']],
   [{ type: 'shardsFusing' }, ['centre']],
   [{ type: 'bossFuse', role: 'prism' }, ['news']],
@@ -348,6 +349,14 @@ test('what rides you and the bay you wait in are warned of while true', () => {
   assert.equal(latchWarning(simOf({ player })), '');
   assert.equal(launchWarning(simOf({ opening: { phase: 'bay' } })), 'FIRE TO LAUNCH');
   assert.equal(launchWarning(simOf({ opening: { phase: 'warp' } })), '');
+});
+
+test('a carrier with no bays left says its last stand, and no phase of it says its bays are surging', () => {
+  const { head, over, under, style } = messageFor({ type: 'lastStand', role: 'carrier' }, {}).centre;
+  assert.deepEqual([over, head, under, style], ['CARRIER', 'LAST STAND', 'Reserve scrambling', 'danger']);
+  const note = (stands) => messageFor({ type: 'bossPhase', role: 'carrier', phase: 2, stands }, {}).boss.text;
+  assert.equal(note(false), 'LAUNCH BAYS SURGING');
+  assert.equal(note(true), 'ALL GUNS');
 });
 
 test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {
