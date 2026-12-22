@@ -46,7 +46,7 @@ function play(show, seconds, each = () => {}) {
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
-  'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
+  'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it

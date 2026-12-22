@@ -844,6 +844,37 @@ const PARADE = ({ until = 'true', more = 0, off = 330, how = 'still', first = ''
 const SIDE_ON = 'Math.abs(new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).dot(f.position.clone().sub(boss.flight.position).normalize())) < 0.35';
 const MID_LEG = `ai.course.run && boss.flight.velocity.length() > 38 && ${SIDE_ON}`;
 
+/**
+ * The sector's leviathan watched by a pilot who looks at its head from `off` away, standing still ('still') or circling
+ * it at cruise ('round'), unhurt unless `mortal`, until page expression `until` (over `sim`, `boss`, `ai` and the step's
+ * events so far, `seen`) holds, then for `more` seconds. `first` runs before, once.
+ */
+const SERPENT = ({ until = 'true', more = 0, off = 220, how = 'still', first = '', mortal = false, most = 40 }) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, ai = boss.ai, p = sim.player, f = p.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0), seen = {};
+  const look = (at) => { f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, up)); sw.aim.reset(f.quaternion); };
+  sim.invincible = ${!mortal};
+  ${first};
+  const out = () => f.position.clone().sub(boss.flight.position).setY(0).normalize();
+  if (${off} > 0) f.position.copy(boss.flight.position).addScaledVector(out(), ${off}).add(new V(0, ${off} * 0.12, 0));
+  look(boss.flight.position);
+  let left = null;
+  for (let t = 0; t < ${most}; ) {
+    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    if ('${how}' === 'round') f.velocity.copy(out().applyAxisAngle(up, 1.4)).multiplyScalar(60);
+    else f.velocity.set(0, 0, 0);
+    look(boss.flight.position);
+    if (left === null && (${until})) left = ${more};
+    if (left !== null && left < 0.004) return ai.mode + ' at ' + boss.flight.velocity.length().toFixed(0) + ', ' + boss.flight.position.distanceTo(f.position).toFixed(0) + ' off, phase ' + boss.phase;
+    const dt = left === null ? 1 / 30 : Math.min(left, 1 / 60);
+    sw.advance(dt);
+    t += dt;
+    if (left !== null) left -= dt;
+  }
+  return 'FAIL: not in ${most} s: ${until.replace(/'/g, '"')}';
+})()`;
+const GLOBS_OUT = `(() => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'glob') n++; }); return n; })()`;
+
 /** A boss as built, hardened under heavy fire, sealing at its phase mark (as it flares, and a second on), then let go. */
 const BRACED = (n, boss) => [
   { call: JUMP(n, JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === '${boss}'`) },
@@ -1430,6 +1461,23 @@ export const SCENARIOS = {
       { call: PARADE({ until: `ai.beam.mode === 'charge'`, more: 1.4 }) }, { shot: 'steadied' },
       { call: PARADE({ until: `ai.beam.mode === 'sweep'`, more: 1.2 }) }, { shot: 'sweep' },
       { call: PARADE({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3', until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
+    ],
+  },
+  leviathan: {
+    describe: 'the leviathan: weaving with its acid wake behind it, its spit on the way, its globs burst into cloud, its lunge told (as it starts and late), the lunge, acid clinging to you, and its coil in the last phase',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector),
+      { call: JUMP(Math.max(4, sector), JSON.stringify({ boss: 'leviathan', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'leviathan'`) },
+      { call: BOSS_IN }, { settle: 2 },
+      { call: SERPENT({ first: "ai.mode = 'weave'; ai.timer = 99; ai.spit = 99", more: 4 }) }, { shot: 'weave' },
+      { call: SERPENT({ first: 'ai.spit = 0; ai.timer = 99', until: GLOBS_OUT, more: 0.8 }) }, { shot: 'spit' },
+      { call: SERPENT({ first: 'ai.spit = 99; ai.timer = 99', off: 0, until: `${GLOBS_OUT} === 0`, more: 0.4 }) }, { shot: 'burst' },
+      { call: SERPENT({ first: 'ai.spit = 99; ai.timer = 0', until: `ai.mode === 'poise'`, more: 0.3 }) }, { shot: 'tell-early' },
+      { call: SERPENT({ off: 0, more: 0.55 }) }, { shot: 'tell-late' },
+      { call: SERPENT({ off: 0, until: `ai.mode === 'lunge'`, more: 0.12 }) }, { shot: 'lunge' },
+      { call: SERPENT({ first: 'ai.spit = 99; ai.timer = 99; sim.cloud.lay(f.position, 13.5)', off: 0, more: 0.5, mortal: true }) }, { shot: 'in-acid' },
+      { call: SERPENT({ first: 'sim.cloud.clear(); p.dmg.shield = 60', off: 0, more: 1.2, mortal: true }) }, { shot: 'clinging' },
+      { call: SERPENT({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.timer = 99', off: 100, how: 'round', more: 4 }) }, { shot: 'coil' },
     ],
   },
   braced: {
