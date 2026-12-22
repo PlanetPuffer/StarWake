@@ -119,7 +119,9 @@ test('a save from before the memory loads unchanged, and remembers nothing', () 
   const pilots = Object.values(loaded.war.campaign.rosters).flat();
   assert.ok(pilots.every((p) => p.deeds === undefined));
   assert.ok(!('flown' in loaded.war) && !('lastSide' in loaded.war));
-  assert.deepEqual(pastFor(loaded.war, 'compact', 4), { fallen: null, knew: [], changedSides: false });
+  const { rivals, ...mine } = pastFor(loaded.war, 'compact', 4);
+  assert.deepEqual(mine, { fallen: null, knew: [], changedSides: false });
+  assert.ok(Object.values(rivals.foes).every((f) => f.deeds.length === 0), 'of the other side, the counts alone');
   assert.equal(flownOf(loaded.war), loaded.war.campaign.runs + loaded.war.history.reduce((n, h) => n + h.runs, 0));
 });
 

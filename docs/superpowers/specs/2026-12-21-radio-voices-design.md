@@ -341,3 +341,35 @@ loads unchanged (`tests/fixtures/save-before-memory.json`, written on `main`).
 **How often it is heard: seldom.** The bot's careers (`tests/tools/radiorun.mjs`, 120 runs) met about two dozen rivals
 and none came back to a mate who remembered them, so none of the new lines was said. With met rivals brought back
 (`--return`) they read as intended. Rival flights PR 2 (more rivals, more often) is what would let this be heard.
+
+## Built: rivals on the air (branch `radio-rivals`)
+
+§3.1 and §3.2 but what belongs to later PRs, the hail's tone and the run-over line of §6. `src/sim/voices/rivals.js`
+holds the lines, exchanges and odds, `onair.js` who speaks when; `radio.js` chooses among them under the same gaps, limits
+and no-repeat rule as the squad's. The fight is unchanged, and tests keep it so.
+
+**The owner, 2026-12-22**: a guardian's "on the one shooting at you" is said half as often (odds 1/2, in this PR); the
+extra lines (PR 7) are the next radio build.
+
+**Rulings while building**
+- A rival's line is never said twice in a run; with nothing unheard left for them the moment passes in silence.
+- Your death is as urgent as a mate's, so their word on it is said. A rival already gone when their bolt lands says
+  nothing.
+- A squadmate whose line with a rival opens an exchange says it there, in place of "as a remembered rival arrives"; with
+  the sector's exchange had, the hail comes first and the mate's word after it, as PR 2 ruled.
+- A line that a long callsign would carry past 72 characters is not offered to that speaker.
+- The answer to a hail waits for the card to go (3.6 s); one that is said sooner sends the card's line to the log first.
+- The ward: a rival you have a history with who is recovering, once a run, 6 s into a sector of their side's space.
+- The run-over line: the rival who shot you down, else the last thing said of what was done (the sector cleared, a boss or
+  rival down, a count) by a squadmate who came home, else nothing.
+- Left out, with the PRs they belong to: a sworn score, a debt, the duel, quarter and the nemesis (exchanges 4, 5 and 10).
+  The lines of a flight's leader are not written in; "a flight mate lost" is built and cannot happen until rival flights
+  PR 2 flies more than one.
+- "We met at {there}" and "I put you down {since}" were renamed from the appendix's one place and time, so your downing of
+  them and theirs of you each name their own.
+- §6's pilot news saying who did it was not part of this PR.
+
+**Adding lines**: a line goes in its call's list in `rivals.js` or `lines.js` (an exchange in `EXCHANGES`); the tests hold
+each to its facts, its length and no "he" or "she".
+
+**How often a rival is heard**: REPEATS_AND_HEARD

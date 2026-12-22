@@ -781,3 +781,14 @@ Seen by the builder as stills (`npm run shot -- memory`) and as transcripts; not
 - [ ] When a rival who shot a mate down comes back, does the mate's line land? Did you ever hear one?
 - [ ] Switch sides and fly: does anyone remark on your paint?
 - [ ] An older save: it loads as it was, with nothing remembered.
+
+## Rivals on the air (radio-rivals)
+
+Seen by the builder as stills (`npm run shot -- rivals`) and as transcripts; not heard in play.
+
+- [ ] A rival with a history arrives: is the card at the centre rare and short enough, and its two notes soft enough under
+      the lock and missile tones? Compact and Hegemony should sound apart.
+- [ ] An exchange in the log: can you follow who is answering whom while fighting?
+- [ ] After being shot down by a rival, and after a run that went well: does the quoted line on the run-over screen fit?
+- [ ] Lose a mate to the Bloom for good: does the echo read as theirs, and as wrong?
+- [ ] A dozen runs: how often did a rival say anything at all, and did any line wear thin?

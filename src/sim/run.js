@@ -1146,9 +1146,21 @@ export function endRun(run, sim, progress) {
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
-      word: null, // a named pilot's line, from the radio's build (docs/superpowers/specs/2026-12-21-radio-voices-design.md)
+      word: wordOf(run, sim),
     },
   };
+}
+
+/**
+ * The run-over screen's one quoted line (the radio voices design, §6): the rival who shot you down, else the last thing
+ * a mate who came home had to say of what was done, else nothing.
+ */
+function wordOf(run, sim) {
+  const kept = sim.radio?.carried ?? run.radio;
+  if (kept?.word) return kept.word;
+  const met = metWith(run, sim);
+  const q = kept?.quotes?.findLast((x) => !met[x.id]?.downed);
+  return q ? { callsign: q.callsign, side: run.side, text: q.text } : null;
 }
 
 /**

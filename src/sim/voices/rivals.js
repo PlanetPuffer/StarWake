@@ -1,0 +1,162 @@
+// What the other side says on the radio (docs/superpowers/specs/2026-12-21-radio-voices-design.md §3): rivals, the
+// bounty's ace and the Reaver, as the owner approved the lines in its appendix, by call (RIVAL_CALLS) and by whose line it
+// is, as lines.js does for your squad: `any`, a side's (`compact`, `hegemony`), a `rookie`'s, a temper's or a
+// background's; `facts` holds the lines about one fact whoever says them. The ten exchanges are EXCHANGES, each written
+// whole. A line that states something `needs` it (the facts onair.js works out). More lines go straight into these lists.
+//
+// `{me}` is the speaker, `{who}` your pilot it concerns, `{n}` a count in words (`count` names which), `{ago}` how long
+// since, `{place}` a front or a sector (of your downing them; `{there}` and `{since}` of their downing you).
+
+const needs = (facts, text) => ({ text, needs: facts.split(' ') });
+/** A line whose `{n}` is the count `count` (see onair.js). */
+const counting = (count, facts, text) => ({ ...needs(facts, text), count });
+/** Lines of a hail by a rival with nothing between you. */
+const own = (...lines) => lines.map((text) => needs('own', text));
+
+/**
+ * What each call is: its `priority` (radio.js), the `chance` it is said at all when its moment comes, and how long after
+ * it the radio is asked again while the air is taken (`wait`, seconds).
+ */
+const call = (priority, chance, wait, more = {}) => Object.freeze({ priority, odds: 1, chance, wait, small: false, answers: null, ...more });
+export const RIVAL_CALLS = Object.freeze({
+  hail: call(2, 1, 3),
+  ward: call(2, 1, 20),
+  silence: call(1, 1 / 3, 5, { answers: 'hail' }),
+  taunt: call(1, 1 / 3, 10),
+  hitHard: call(2, 1 / 2, 3),
+  breakOff: call(2, 1 / 2, 5),
+  mateLost: call(2, 1, 8),
+  gloat: call(2, 1, 8),
+  downsYou: call(3, 1, 0), // your death: heard as a mate's is
+  lastWords: call(2, 1, 8),
+  aceArrive: call(2, 1, 4),
+  aceHit: call(2, 1, 3),
+  aceFalls: call(2, 1, 8),
+  acePaid: call(3, 1, 0),
+  reaverArrive: call(1, 1, 5),
+  reaverTurn: call(2, 1, 4),
+});
+
+export const RIVAL_LINES = Object.freeze({
+  hail: {
+    compact: [
+      ...own("This is {me}. I'd like your surrender or, failing that, your attention.", "{me}, of the Compact. I'll try to be quick about this.", "I've read your file. It was short. Let's keep it short.", "Do hold still. I've somewhere to be."),
+      needs('score youShot youShotAgo', 'You left me drifting, {ago}. I had time to compose this.'),
+      needs('score youShot youShotAt', 'Do you know how long a pod takes to go cold? {place}. I do.'),
+      counting('downed', 'score youShotMany', "{n} times, now. I'm told it builds character."),
+      needs('score youShotOnce', "You shot me down once. I'd call it rude, but it was very neat."),
+      needs('score theyShot', "You again. I was sure I'd finished that sentence."),
+      needs('score theyShotAt', "We met at {there}. You'll remember it as the end."),
+      needs('turned', 'You flew with us, once. I had your left.'),
+      counting('wing', 'turned turnedMany', "{n} runs I held your wing. I know what you do when you're frightened."),
+    ],
+    hegemony: [
+      ...own('{me}. Hold still. It hurts less.', "You're a long way from home. That's all right. So am I.", "{me} here. I build things and I break things. It's not a building day.", 'The yards send their regards. All at once.'),
+      needs('score youShot youShotAt', "{place}. They sent me the bill for that ship. It's yours."),
+      counting('downed', 'score youShotMany', "You've had {n} ships off me. The yard sends its thanks."),
+      needs('score youShotOnce', "You put me down once. I got up. That's the whole story."),
+      needs('score youShot', 'They pulled me out with a crane. I told them to keep the engine warm.'),
+      needs('score theyShot theyShotAgo', 'I put you down {since}. Stay put this time.'),
+      needs('score theyShot', "I know that hull. I've seen the inside of it."),
+      needs('score theyShot', 'They fixed you. Good. I was proud of that work.'),
+      needs('turned', "That's our training under the wrong paint."),
+      counting('wing', 'turned turnedMany', 'I held your wing {n} runs. Turn round and go home.'),
+    ],
+    rookie: own('This is {me}. Prepare yourself. Please.'),
+    choir: own("You're rushing the beat. Listen."),
+    charts: own("I've plotted where you fall. It isn't far."),
+    cards: own("I'll raise you one hull."),
+    garden: own('Everything out here goes to seed in the end.'),
+    stage: own("What an entrance. Let's work on your exit."),
+    yard: own("Somebody built that ship with care. I'm sorry for them."),
+    galley: own("Low heat, long time. That's how it's done."),
+    mine: own("You're scared of the dark. I can tell by the lights."),
+    ledger: own("Let's see. Debts, debts, debts... ah. You."),
+    letters: own('Dear Tilde: I found them.'),
+    facts: {
+      bySlugs: [needs('score', 'Slugs, last time. I still find the pieces.')],
+      byBeam: [needs('score', 'You left a very clean hole last time. I have the scar to match.')],
+      byBlast: [needs('score', "You got me with a blast and a lucky angle. I've looked up the angle.")],
+      oneEach: [needs('score', 'One each. Shall we?'), needs('score', 'One each. Somebody ought to win.')],
+      mateGotThem: ['Which of you is {who}? ...Ah. There you are.', '{who}. Come out from behind your lead.'],
+      mateGotThemAway: ["{who} not flying today? Pity. You'll pass it on."],
+      gotMate: ["{who}! They put you back together. I'd wondered."],
+      killedMate: ["Is that {who}'s place behind you? It looks empty."],
+    },
+  },
+  ward: {
+    compact: [
+      counting('out', 'outMany', "{n} more runs, they say. Don't let anyone else shoot you down."),
+      'The ward is very white. I think of you often.', "They've let me have a window. I can see the fighting. I can't see you.",
+    ],
+    hegemony: ["Bed four. It's dull. Stay alive till I'm out.", "They say rest. I'm resting. I'm resting at you."],
+    letters: ["Dear Tilde: the food is terrible and I'm winning at nothing."],
+  },
+  silence: {
+    any: ["Nothing? They said you don't talk.", 'Say something. Anything. No? All right.', 'You could just say hello.'],
+    facts: { youShotMany: [counting('downed', 'score', "{n} ships I've lost to you, and I've never heard your voice.")] },
+  },
+  taunt: {
+    compact: ["You fly as if you're being graded.", "I've had tea go cold faster than this.", "Is that the gun they gave you? I'm so sorry."],
+    hegemony: ["Nice ship. I'll send the pieces back.", "You dance. I weld. Let's see who tires."],
+  },
+  hitHard: {
+    compact: ["Ow. All right. That one's yours.", "Good hit. Kindly don't do it again."],
+    hegemony: ["Dent. It's a dent.", "You'll pay for the paint."],
+  },
+  breakOff: { any: ['Another time.', "This isn't running. It's scheduling.", 'I know when to leave a party.'] },
+  mateLost: {
+    any: ["{who}! ...You'll answer for {who}.", needs('shot', 'That was my friend you just shot.')],
+    bold: ['{who} owed me money. Now you do.'],
+  },
+  gloat: {
+    compact: ["{who} flew well. I'd want someone to say so.", "That's {who}. Is it getting cold out there?"],
+    hegemony: ["One wing gone. Let's see you fly on the other.", "{who}'s down. Nothing personal."],
+  },
+  downsYou: {
+    compact: ['And there it is. Good fight. Go home.', "You'll be back. I'll leave a light on.", "I'd hoped for more, honestly."],
+    hegemony: ['Down. Stay down.', "Somebody fetch them out. I'm not finished with that one."],
+    facts: {
+      youShotAt: ["That's for {place}."],
+      friendOwed: ["That's for {who}."],
+    },
+  },
+  lastWords: {
+    compact: [needs('shot', 'Oh. Well flown.'), 'Tell them I was... no. Never mind.'],
+    hegemony: [needs('shot', 'Good shot. That was a good shot.'), 'Should have checked that weld.'],
+    facts: {
+      burned: ["Pod. Pod. Where's the—", "If there's a pod in this heap, I'll see you again."],
+      thirdFall: [counting('falls', 'thirdFall', "That's {n} ships. They'll start charging me.")],
+    },
+  },
+  aceArrive: { any: ['{me}. No flag, no friends, no refunds.', "Nothing personal. It's barely even professional.", 'Both your navies want me dead. Only you turned up.', "Someone's paying for you. Not much. Don't be hurt."] },
+  aceHit: { any: ["Careful. That's the resale value."] },
+  aceFalls: { any: ["How much was I worth? ...That's insulting.", 'Keep the change.'] },
+  acePaid: { any: ['Paid. Next.'] },
+  reaverArrive: { any: ["Don't mind us. Just here for the metal.", 'Are you using that hull?'] },
+  reaverTurn: { any: ['Leave it, leave it. Fine. Them first, then the scrap.'] },
+});
+
+/** Every fact a rival's line may need (onair.js works them out). */
+export const RIVAL_FACTS = Object.freeze([
+  'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
+  'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate',
+  'killedMate', 'killedFriend', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
+]);
+
+/** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */
+const them = (text, after = 1.8) => ({ by: 'them', text, after });
+const mate = (text, after = 1.8) => ({ by: 'mate', text, after });
+/**
+ * The exchanges a moment may bring in place of its one line (§3.1): the `call` it stands in for, what it `needs`, the
+ * count its `{n}` is, and its turns. The appendix's numbers 4, 5 and 10 come with quarter, the duel and the nemesis.
+ */
+export const EXCHANGES = Object.freeze([
+  { call: 'hail', needs: ['mateGotThem', 'mateGotThemAt'], turns: [them('Which of you is {who}?'), mate('Depends who\'s asking.'), them("You cut my tail off at {place}. I'd like yours.")] },
+  { call: 'hail', needs: ['killedFriend'], turns: [mate("That's {foe}. That's the one who got {who}."), them('{who}. Was that the name?'), mate("You'll remember mine.")] },
+  { call: 'hail', needs: ['score', 'youShotMany'], count: 'downed', turns: [them("{n} ships I've lost to you, and I've never heard your voice."), them('Not even now?', 3), mate("Don't take it to heart. Lead doesn't talk to us either.")] },
+  { call: 'hail', needs: ['turned', 'turnedMany'], count: 'wing', turns: [them("{n} runs I held your wing. I know what you do when you're frightened."), mate('What do they do?'), them("Get better. It's very annoying.")] },
+  { call: 'aceArrive', needs: [], turns: [them("Nothing personal. It's barely even professional."), mate('What are they paying?'), them("For you? Nothing. You're extra.")] },
+  { call: 'hail', needs: ['own', 'isRookie'], turns: [them('This is {me}. Prepare yourself. Please.'), mate('First day?'), them('...Second.')] },
+  { call: 'hail', needs: ['gotMate'], turns: [them('{who}! They put you back together.'), mate('Most of me. You kept a bit.'), them("It's on a shelf.")] },
+]);

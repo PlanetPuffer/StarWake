@@ -222,7 +222,8 @@ squad's voices, radio PR 1), and the specs #245, #249 to #254, #256, #259, #261,
 6. Living capitals PR 1 and on. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
+8. Hangar command PRs 1 to 3; the radio's PR 7 (the extra lines, the next radio build), then PRs 4 to 6; the rest of the boss
+   presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look; new primaries; Bloom work;
    side ships.
@@ -242,8 +243,6 @@ bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that bui
 - *The wing (#279), which waits on this*: it holds the approved 30 to 55% of an average pilot's kills over rosters in
   general, but a strong four still does 56 to 62%, and 21 of 144 average flights had not cleared in 300 s (2 before).
   Accept and judge by playing, or rein in strong rosters.
-- *The radio (#278)*: a guardian's "on the one shooting at you" said half as often, or every time as now; the extra lines
-  (PR 7) sooner, or in the planned order. Lines heard in an earlier run are at 59 over ten runs, against a target of 60.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
   so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
 - *Flames (#274)*: should they differ more between the player's own six ships (yes).
@@ -364,7 +363,7 @@ focus (the owner may reorder them):
   behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
-  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**; PR 2, memory, built (branch `radio-memory`).
+  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**; PR 2, memory, built (branch `radio-memory`); PR 3, rivals on the air, built (branch `radio-rivals`). **The owner, 2026-12-22**: the extra lines (PR 7) are the next radio build, and a guardian's "on the one shooting at you" is said half as often (in `radio-rivals`).
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the

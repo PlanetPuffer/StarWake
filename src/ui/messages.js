@@ -6,7 +6,8 @@
 //
 // The one way in is `hud.show(message)`: a message is `{ centre?, news?, kit?, reticle?, boss?, voice? }`. A pilot's
 // line on the radio is a `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally
-// `side`, `foe`, `rival`, `talk: { id, last }` and `hail` (the centre first, then the voices).
+// `side`, `foe`, `rival`, `talk: { id, last }`, `hail` (the centre first, then the voices) and `echo` (the Bloom's, under
+// the lost pilot's name).
 import { ITEMS } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
@@ -14,6 +15,7 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { CALLS, nameOf } from '../sim/radio.js';
+import { RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
@@ -320,11 +322,11 @@ function pilotArrival(ev, sim) {
 /** A pilot's line on the radio: in the voices, a `hail` from the centre first. */
 function callout(ev) {
   const foe = ev.foe === true;
-  const mark = SIDE_MARKS[foe ? ev.side ?? 'rogue' : 'ally'];
+  const mark = SIDE_MARKS[ev.echo ? 'bloom' : foe ? ev.side ?? 'rogue' : 'ally'];
   const callsign = ev.name.toUpperCase();
   const voice = {
     name: callsign, text: ev.text, foe, rival: ev.rival === true, css: mark.css, shape: mark.shape,
-    talk: ev.talk?.id ?? null, weight: CALLS[ev.what]?.priority ?? 1,
+    talk: ev.talk?.id ?? null, weight: (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
   };
   if (!ev.hail) return { voice };
   return {
@@ -585,7 +587,11 @@ export function createBoard() {
       if (message.centre) offer({ ...message.centre });
       for (const item of [message.news ?? []].flat()) addNews(item);
       if (message.kit) addLine(board.kit, message.kit, KIT_MAX, KIT_TIME, false);
-      if (message.voice) addVoice(message.voice);
+      if (message.voice) {
+        // An answer while the hail's card is still up (it waited its turn): the hail goes to the log first, as said.
+        for (const card of [board.centre, waiting]) if (card?.voice && message.voice.talk !== undefined && message.voice.talk !== null && card.voice.talk === message.voice.talk) leave(card);
+        addVoice(message.voice);
+      }
       if (message.reticle) {
         const { key, text, seconds, calm = false } = message.reticle;
         const at = board.reticle.findIndex((r) => r.key === key);

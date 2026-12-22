@@ -197,6 +197,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .voice-mark, .voice-name, .voice-star { color: var(--mark); }
 .voice.friend .voice-mark, .voice.friend .voice-name { color: #7cb2ff; } /* the ally azure, lifted to read on the strip */
 .voice-name { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.voice.friend.echo { border-left: 3px dotted var(--mark); font-style: italic; letter-spacing: 0.08em; }
+.voice.friend.echo .voice-mark, .voice.friend.echo .voice-name { color: var(--mark); }
 @media (max-width: 860px) { .log { width: 42vw; } } /* clear of the reticle */
 @media (max-width: 580px) { .log { width: 50vw; } .voice { font-size: 14px; } }
 
@@ -759,15 +761,15 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .dock-pin[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
 .pin-title { font: 500 10px var(--font-mono); letter-spacing: 0.08em; opacity: 0.75; }
 .pin-name { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.card { display: grid; gap: 6px; align-content: start; text-align: left; padding: 10px 12px; letter-spacing: normal; text-transform: none; }
-.card[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
+button.card { display: grid; gap: 6px; align-content: start; text-align: left; padding: 10px 12px; letter-spacing: normal; text-transform: none; }
+button.card[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
 .card-name { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .card-level { font: 500 11px var(--font-mono); color: var(--accent); }
 .card-blurb { font: 400 11px/1.45 var(--font-mono); color: var(--ink); opacity: 0.7; }
 .card-matchup { font: 500 10px/1.4 var(--font-mono); color: var(--hull); letter-spacing: 0.02em; }
 .card-effect { font: 500 10px/1.4 var(--font-mono); color: var(--accent); letter-spacing: 0.02em; } /* what a track's next level does */
 .card[aria-pressed="true"] .card-blurb, .card[aria-pressed="true"] .card-level, .card[aria-pressed="true"] .card-matchup { color: var(--void); opacity: 0.8; }
-.card:disabled { opacity: 0.35; cursor: not-allowed; }
+button.card:disabled { opacity: 0.35; cursor: not-allowed; }
 .card-empty { align-content: center; }
 .dock-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }
 

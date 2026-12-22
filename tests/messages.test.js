@@ -302,6 +302,27 @@ test('a hail callout speaks on the card, and its line goes to the voices as the 
   assert.deepEqual(voices(b), ['DIREWOLF']);
 });
 
+test("an answer to a hail still on the card puts the hail's line in the log first", () => {
+  const b = createBoard();
+  const talk = { id: '5:p1', last: false };
+  say(b, arrive('DIREWOLF'));
+  b.show(line('Direwolf', { foe: true, side: 'compact', rival: true, hail: true, talk }));
+  b.show(line('Kite', { talk }));
+  assert.deepEqual(voices(b), ['DIREWOLF', 'KITE']);
+  run(b, 4);
+  assert.equal(b.voices.filter((v) => v.name === 'DIREWOLF').length <= 1, true, 'and only once');
+});
+
+test("the Bloom's echo is a voice of its own: the lost pilot's name under the Bloom's mark", () => {
+  const b = createBoard();
+  b.show(line('Kite', { what: 'echo', echo: true }));
+  b.show(line('Argent'));
+  const [echo, mate] = b.voices.map((v) => v.lines[0]);
+  assert.equal(echo.echo, true);
+  assert.notEqual(echo.css, mate.css);
+  assert.equal(mate.echo, undefined);
+});
+
 test('a hail that never gets the centre still says the pilot came', () => {
   const b = createBoard();
   b.show(centre('BEAM', 3, { seconds: 10 }));

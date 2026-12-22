@@ -5,6 +5,7 @@
 // banked, `kind` the damage kind of the last blow, `n` how often (two or more). What does not apply is left out. The war
 // keeps its clock (`flown`, the runs banked at war) and the side last flown for (`lastSide`). All of it is absent from a
 // save from before it, and reads as nothing. Pure.
+import { hasHistory, tierOf, traitsOf } from './pilots.js';
 import { nameOf } from './radio.js';
 
 /** A pilot remembers this many deeds… */
@@ -90,16 +91,41 @@ const flies = (roster, callsign) => roster.some((p) => p.callsign === callsign);
 export const deedsToSay = (p, roster) => (p.deeds ?? []).filter((d) => d.what !== 'lost' || !flies(roster, d.name));
 
 /**
+ * What a run for `side` takes of the war's memory of the other side for its radio (voices/onair.js): `foes`, by id, each
+ * pilot with something between you (`downed` and `kills` with you, runs on your `wing`, `falls` in all, their `deeds`);
+ * `mine`, your side's pilots' ids; `dead`, your dead's callsigns that nobody else now flies under; `ward`, the rivals you
+ * know who are recovering, who may call but never fly; `fronts`, the names the war still knows and `at`, its clock.
+ * Null with nothing between you and them.
+ */
+export function rivalPast(war, side) {
+  const c = war.campaign;
+  if (!c.sides.includes(side)) return null;
+  const theirs = c.rosters[c.sides.find((s) => s !== side)], mine = c.rosters[side];
+  const known = theirs.filter((p) => hasHistory(p) || p.deeds);
+  if (known.length === 0) return null;
+  return {
+    foes: Object.fromEntries(known.map((p) => [p.id, { ...p.record.you, falls: p.record.downed, deeds: p.deeds ?? [] }])),
+    mine: mine.map((p) => p.id),
+    dead: c.dead.filter((d) => d.side === side && !flies(mine, d.callsign)).map((d) => d.callsign),
+    ward: known.filter((p) => p.out > 0 && hasHistory(p))
+      .map((p) => ({ id: p.id, seed: p.seed, side: p.side, callsign: p.callsign, habit: p.habit, tier: tierOf(p.xp), traits: traitsOf(p), out: p.out })),
+    fronts: [c.front.name, ...war.history.map((h) => h.name)],
+    at: flownOf(war),
+  };
+}
+
+/**
  * What a run for `side`, with `slots` places in its squadron, takes of the war's memory for the radio (voices/facts.js):
  * `fallen`, the callsign of the last squadmate killed flying with you in the last FALLEN_RUNS runs of this campaign (null:
  * none, every place picked again, or another pilot flies under it now), `knew`, the ids of those who flew with them
- * then, and `changedSides`, whether you last flew for the other side.
+ * then, `changedSides`, whether you last flew for the other side, and `rivals`, see rivalPast (left out when null).
  */
 export function pastFor(war, side, slots) {
   const c = war.campaign, at = flownOf(war), roster = c.rosters[side] ?? [];
   const room = (c.squadron[side]?.length ?? 0) < slots;
   const fallen = room ? c.dead.findLast((d) => d.side === side && at - d.lost < FALLEN_RUNS && !flies(roster, d.callsign)) : undefined;
-  return { fallen: fallen?.callsign ?? null, knew: fallen?.with ?? [], changedSides: war.lastSide !== undefined && war.lastSide !== side };
+  const rivals = rivalPast(war, side);
+  return { fallen: fallen?.callsign ?? null, knew: fallen?.with ?? [], changedSides: war.lastSide !== undefined && war.lastSide !== side, ...(rivals ? { rivals } : {}) };
 }
 
 const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -119,7 +145,7 @@ export function mergeDeeds(saved) {
 
 /** How long ago a deed `back` runs before the last was, in words. */
 const AGO = ['last time out', 'two runs back', 'three runs back', 'four runs back', 'five runs back'];
-const ago = (back) => AGO[back] ?? 'a long while back';
+export const ago = (back) => AGO[back] ?? 'a long while back';
 const TIMES = ['', '', ' twice', ' three times', ' four times', ' five times'];
 
 /**
