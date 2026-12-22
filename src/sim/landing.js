@@ -34,7 +34,7 @@ const EASE_MOST = 12;  // …and at the most
 export const FLING_SPEED = 110; // a launch flings you out of the bay at this against the capital…
 export const LAUNCH_GUARD = 2;   // …and nothing can hurt you for this long
 /** How long a landing lasts aboard, in sim time (so never while paused) from the moment you are on the deck: then the bay launches you. */
-export const BAY_TIME = 30;
+export const BAY_TIME = 60;
 
 /** The seconds left on `sim`'s bay clock: all of BAY_TIME unless aboard (a fleet battle's opening has its own clock, see the world's stepOpening). */
 export const bayLeft = (sim) => {
