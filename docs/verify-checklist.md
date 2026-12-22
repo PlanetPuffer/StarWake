@@ -182,12 +182,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] A rider on a mate: freed, they fly on; fused, "KITE · ANWEN SOLL LOST TO THE BLOOM", and the summary says
         what the survival roll made of it.
 - **Squad voices (your mates' callouts, the guardian habit).** Nothing of it was looked at in a browser.
-  - [ ] A squadron sector (Y to cycle to one, or a squadron card) with two or more mates picked: a mate's "Kite: on
-        your wing" in the comms feed atop the left column, over the roster, the name in the ally blue. Fly the sector:
-        kills ("splash one"), a save when a mate kills what was shooting you ("got the one on your six"), a mate hit
-        hard, one breaking off and back about four seconds later, a mate down said by another ("Lark: Moth is
-        down!"), and "that's the last of them" as the sector clears. Is the feed readable without stealing the eye,
-        does it ever feel like spam, and does any line read wrongly for its moment?
+  - [ ] Three or four whole runs with two or more mates picked, for the talk itself (the voices of `radio-voices`): one
+        arrival for the wing and not every time, new waves, kills now and then, a save, your thanks when you shoot one
+        off a mate, hits, one breaking off and back, a boss, your hull nearly gone, a mate down, and the sector clear.
+        Does it read like people? Did you hear any line twice in a run (you should not)? Does any line say something
+        that was not so, or come at the wrong moment? Is it ever too much, or too quiet?
+  - [ ] Can you tell your pilots apart by what they say, after a few runs with the same ones?
   - [ ] The feed never hides a gameplay message (the centre message slot) and fades out line by line; at about
         800×600 and 800×450 the left column (feed, roster, radar, gauges) stays clear of the status at the top left
         (on a short window the feed shows two lines).
@@ -373,6 +373,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       body, its nose flipped or turned away when the plain broadside would not be, and still in view; crawling, it turns
       off a planet ahead and slides past it; crippled (J in a raid) beside a planet, its drift stops short of it. Does a
       capital turned well off your heading still read as arriving ahead of you?
+
+- [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
+      and from 200, do both ships look alive; at battle stations, do the shutters, slits and red lines read as alarm and
+      not as a dead ship; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
+- [ ] A raid's frame rate and the Mac's heat alongside a capital on High, against before.
 
 ## Sector environments
 
@@ -788,3 +793,42 @@ Seen by the builder only as stills with injected events (`npm run shot -- messag
 - [ ] On an 800×600 window: is the narrower log still easy to read?
 - [ ] With a screen reader, cards and dangers are read, not every news line at once.
 - [ ] Refuse the mouse lock (Esc, then click at once): the notice, now at the foot of the window, reads clear of the gauges.
+
+## The frame-rate limit (run-cooler)
+
+- [ ] `Frame rate: 60` on the MacBook's own screen (120 Hz) and on the monitor, full screen: evenly smooth in a turning
+      fight, no stutter every few frames. The FPS in the corner reads about 60 (50 on a 100 Hz monitor, 72 on 144, 55 on 165).
+- [ ] The same after dragging the window from one screen to the other without a reload, and on battery with Low Power
+      Mode on (it holds the built-in screen at 60 Hz).
+- [ ] `Frame rate: Display` (pause screen, beside Quality) draws as before; the choice is still there after a reload.
+- [ ] Aiming with 60: does the ship feel any later to the mouse than with Display? If so, by how much is it worth the heat?
+- [ ] A quarter of an hour of play on each setting: is the computer cooler and its fan quieter?
+- [ ] The route tunnel and the dock's turning ship at 30: smooth enough, or should they run at 60?
+- [ ] Click into another app from the route screen and from the dock: the tunnel and the ship stand still, and go on when
+      you come back; nothing jumps.
+- [ ] Low quality: ship edges and thin struts as smooth as before.
+- [ ] An ion storm: the static still crawls over the screen while it lasts. A missile homing on you: its warning still blinks.
+
+## Radio memory (radio-memory)
+
+Seen by the builder as stills (`npm run shot -- memory`) and as transcripts; not heard in play.
+
+- [ ] After a few runs at war, open a pilot's dossier (War tab): do the "Remembers" lines read as that pilot's history, and
+      are they true of what you saw happen?
+- [ ] When a rival who shot a mate down comes back, does the mate's line land? Did you ever hear one?
+- [ ] Switch sides and fly: does anyone remark on your paint?
+- [ ] An older save: it loads as it was, with nothing remembered.
+
+## Your wing waits for you (squad-wing)
+
+In a squadron sector (the route's SQUADRON card), with three or four mates:
+
+- [ ] Let go of the trigger for ten seconds: they close up on your shoulders and the fight waits. Does it read as
+      waiting for you, or as their being broken?
+- [ ] Fight as you like to: do they feel like help, neither idle nor doing it for you? Is the sector now too long?
+- [ ] `GOING IN` on a mate's card as their turn comes: noticed, and gone soon enough (2.5 s)? Does the shorter hull bar
+      beside it look right?
+- [ ] An enemy on your tail: the mate covering you turns on it.
+- [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
+- [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
+- [ ] An escort with a wing, and a beacon wing: just as before.

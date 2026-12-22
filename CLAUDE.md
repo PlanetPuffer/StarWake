@@ -36,14 +36,22 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/bossfights.mjs [<boss> …] [--sector N[,N]] [--seeds N] [--loadout a,b] [--src <folder>] [--set '<json>']`:
   seconds each boss lasts against a scripted pilot with eight fully upgraded loadouts, a half-upgraded one and the stock
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it. The limits: `tests/bosstime.test.js`.
+- `node tests/tools/radiorepeat.mjs [careers]`: how often the squad's radio says a line you have heard, in a run and over
+  ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
+- `node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side s] [--reach 4-10] [--return] [--switch N] [--quiet]`: flies
+  whole runs in the sim and prints everything your squadron said, to read as a player would hear it, what the pilots came
+  to remember, and what was said again; `--return` and `--switch` bring out the lines about the past (see that file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, ground-lit, messages, run-over, flames) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, ground-lit, messages, radio, memory, run-over, flames, capital-rest, capital-stations, capital-damaged) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
+  game costs a second, screen by screen: frames drawn, GPU time and watts, CPU time (see `tests/tools/heat.mjs`). For a
+  change to how often something runs or is drawn, the HUD included.
 - `npm run gpuframe` (`-- --scenes a,b --quality high,low --html before=x.html,after=y.html --shots dir`): the GPU's
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
@@ -54,6 +62,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare.
+- `node tests/tools/wingshare.mjs [<hands>] [--seeds n] [--sectors ...] [--sides ...] [--tier ...]`: how much of a
+  squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
+  nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   band and perf limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its

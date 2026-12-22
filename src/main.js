@@ -30,7 +30,7 @@ import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
-import { createLoop } from './platform/loop.js';
+import { FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
@@ -47,6 +47,7 @@ import { BATTLE_MIX } from './sim/battleroute.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
+import { pastFor } from './sim/memory.js';
 import { buyMate, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
@@ -86,6 +87,9 @@ let loadouts = mergeLoadouts(storage.get('loadouts', null), storage.get('loadout
 storage.set('loadouts', loadouts);
 started = true;
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
+let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display'
+/** The frames a second to draw at: every refresh of the display when asked for, else 60, a screen that waits for you (`idle`) at half that. */
+const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { muted: startsMuted(storage) });
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
 const input = createInput(canvas, { tuning, aim });
@@ -393,10 +397,10 @@ function route(ev) {
   }
 }
 
-/** `interval` is the uncapped seconds since the last animation frame; frames drawn outside the loop have none. */
+/** `interval` is the uncapped seconds since the last frame drawn; frames drawn outside the loop have none. */
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
-  if (dt > 0) fps += (1 / dt - fps) * 0.08;
+  if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   const wash = passage === null ? 0 : entryLevel(passage);
   const events = view.frame(dt, alpha, aim.quaternion, wash);
   if (mode === 'route') routeScreen.update(dt);
@@ -466,7 +470,7 @@ function step(dt) {
   if (probe) probe.simMs += performance.now() - t0;
 }
 
-const loop = createLoop({ step, frame });
+const loop = createLoop({ step, frame, rate: () => rate(mode === 'route') });
 
 /** Let go of the controls: a lock or charge doesn't carry across a pause or the warp, so letting go of the button there fires nothing. */
 function releaseControls() {
@@ -622,7 +626,7 @@ function takeSide(id) {
 function launch() {
   dock.close();
   const { campaign } = progress.war;
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks));
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side, shipStats(progress).perks.squadSlots));
   sightings = {};
   domeTaught = false;
   buildSector();
@@ -693,6 +697,12 @@ function openTuning() {
   screens.hide();
   panel.open();
   if (document.pointerLockElement) document.exitPointerLock();
+}
+
+/** The window has the focus (`on`) or not: what moves on a screen that waits for you stands still while you are elsewhere. */
+function setWatched(on) {
+  if (mode === 'route') loop.setPaused(!on);
+  dock.setWatched(on);
 }
 
 /** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
@@ -1010,6 +1020,11 @@ const screens = createScreens(document.getElementById('screen'), {
     screens.setQuality(gfx.quality);
     redrawIfStill();
   },
+  onFrameRate() {
+    frameRate = frameRate === 'display' ? '60' : 'display';
+    storage.set('frameRate', frameRate);
+    screens.setFrameRate(frameRate);
+  },
   onLoadout: openLoadout,
   onEndRun: finishRun,
   onContinue() {
@@ -1035,6 +1050,7 @@ const screens = createScreens(document.getElementById('screen'), {
 const dock = createDock(document.getElementById('dock'), {
   tuning,
   saves,
+  rate,
   onBuy(purchase) {
     const r = buy(progress, purchase);
     if (!r.ok) return;
@@ -1110,6 +1126,7 @@ function openLoadout() {
   screens.hide(); // after the dock opens, so a failed open leaves the pause screen up
 }
 screens.setQuality(gfx.quality);
+screens.setFrameRate(frameRate);
 const soundToggle = createSoundToggle([...document.querySelectorAll('.sound-toggle')], () => setMuted(!audio.muted));
 soundToggle.set(audio.muted);
 
@@ -1169,7 +1186,11 @@ document.addEventListener('pointerlockchange', () => {
   if (hadLock && !locked && mode === 'playing') pause(); // aboard, the mouse is let go on purpose
   hadLock = locked;
 });
-window.addEventListener('blur', pause);
+window.addEventListener('blur', () => {
+  pause();
+  setWatched(false);
+});
+window.addEventListener('focus', () => setWatched(true));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });

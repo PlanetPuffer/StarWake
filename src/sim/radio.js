@@ -1,9 +1,14 @@
-// Squad voices (docs/superpowers/specs/2026-12-07-squad-voices-design.md): your named squadron mates call out what
-// happens on the wing, in short radio lines the HUD shows in its comms feed. Pure: the lines, in small pools by what
-// happened and by the speaker's habit or temper, and the radio that picks one and keeps the air clear, on its own
-// stream (the world's `'radio'` fork), drawn only as a line is about to be spoken. The world tells it what happened
-// (see the world's callout); nothing in the sim reads it, so it changes nothing of the fight. Anonymous wingmen say
-// nothing: the named pilots stand out.
+// Squad voices (docs/superpowers/specs/2026-12-07-squad-voices-design.md, and the overhaul of 2026-12-21,
+// 2026-12-21-radio-voices-design.md §2): your named squadron mates call out what happens on the wing, in short lines the
+// HUD shows in its log. The lines are in voices/lines.js; here is the radio that picks who speaks and what they say, and
+// keeps the air clear, on its own stream (the world's `'radio'` fork). Pure. The world tells it what happened (see the
+// world's callout); nothing in the sim reads it, so it changes nothing of the fight. Anonymous wingmen say nothing: a
+// voice means a name.
+//
+// It never says a line twice in a run, and it remembers what you have heard over many (voices/heard.js), so what you
+// have not heard goes first. If nothing fits, nobody speaks.
+import { LINES } from './voices/lines.js';
+import { heardRuns, keysIn, lineKey } from './voices/heard.js';
 
 /** No line within this many seconds of the last one (any pilot's)… */
 export const RADIO_GAP = 3.5;
@@ -11,155 +16,173 @@ export const RADIO_GAP = 3.5;
 export const PILOT_GAP = 10;
 /** …but a line weightier (its priority, see CALLS) than the last, or than the pilot's last, waives that gap once this many have passed… */
 export const CUT_GAP = 1;
+/** …never more than so many lines in so many seconds, `[lines, seconds]`… */
+export const CROWDED = Object.freeze([Object.freeze([3, 10]), Object.freeze([8, 60])]);
 /** …and one of this priority (a mate down) is always heard. */
 export const URGENT = 3;
 /** A mate is hit hard (`hurt`) as a hit takes their hull under this share of it. */
 export const HURT_SHARE = 0.5;
+/** Your hull is nearly gone (`lastHull`) as a hit takes it under this share of it. */
+export const LAST_HULL = 1 / 3;
+/** Three kills within this many seconds are said as one feat (see `third`). */
+export const STREAK_TIME = 15;
+/** Small talk stays unsaid rather than repeat what was heard in this many runs before this one. */
+export const QUIET_RUNS = 3;
 
+const call = (priority, odds, more = {}) => Object.freeze({ priority, odds, small: false, answers: null, ...more });
+const SMALL = Object.freeze({ small: true });
 /**
- * What a mate calls, by what happened: its priority (see the gaps), the odds it is called at all (a plain kill is
- * often left unsaid), and what of the speaker's own it `answers` (heard whatever that pilot's gap: back from breaking off). `arrive` a mate warping in or launching, `relaunch` out of your capital's bay again, `kill` a plain
- * kill, `save` a kill of the enemy that was shooting at you, `rival` a kill of a named rival pilot, `guard` a guardian
- * turning on the one shooting at you, `grudge` a grudge-holder taking a new grudge, `hurt` hit hard, `break` breaking
- * off on their nerve, `back` back from it, `down` a mate shot down (said by another), `clear` the sector's last enemy
- * down.
+ * What a mate calls, by what happened: its `priority` (see the gaps), the `odds` it is said at all, whether it is
+ * `small` talk (see QUIET_RUNS), and what of the speaker's own it `answers` (heard whatever that pilot's gap).
+ *
+ * Said for the wing, by whoever has spoken least: `arrive`, the wing warping in or launching, once a sector; `wave`, a
+ * later wave coming; `spree`, your third kill in STREAK_TIME; `rivalIn`, a rival one of the wing remembers arriving;
+ * `rival`, a named rival pilot down (by the mate whose kill
+ * it was, else the wing); `down`, a mate shot down; `clear`, the sector's last enemy down; `lastHull`, your hull under
+ * LAST_HULL; `boss` and `bossDown`, a boss arriving and breaking up. Said by one mate of themselves: `relaunch` out of
+ * your capital's bay again; `kill` a plain kill; `streak` their third in STREAK_TIME; `count` one of KILL_COUNTS;
+ * `save` a kill of the enemy that was shooting at you; `saved` your kill of the one shooting at them; `guard` a guardian
+ * turning on the one shooting at you; `grudge` a grudge-holder taking a new one; `hurt` hit hard; `break` breaking off
+ * on their nerve; `back` back from it.
  */
 export const CALLS = Object.freeze({
-  arrive: Object.freeze({ priority: 1, odds: 1 }),
-  relaunch: Object.freeze({ priority: 1, odds: 1 }),
-  kill: Object.freeze({ priority: 1, odds: 0.4 }),
-  save: Object.freeze({ priority: 2, odds: 1 }),
-  rival: Object.freeze({ priority: 2, odds: 1 }),
-  guard: Object.freeze({ priority: 1, odds: 1 }),
-  grudge: Object.freeze({ priority: 1, odds: 1 }),
-  hurt: Object.freeze({ priority: 1, odds: 1 }),
-  break: Object.freeze({ priority: 2, odds: 1 }),
-  back: Object.freeze({ priority: 1, odds: 1, answers: 'break' }),
-  down: Object.freeze({ priority: URGENT, odds: 1 }),
-  clear: Object.freeze({ priority: 2, odds: 1 }),
+  arrive: call(1, 0.7, SMALL),
+  relaunch: call(1, 1, SMALL),
+  wave: call(1, 0.5, SMALL),
+  kill: call(1, 1 / 8, SMALL),
+  streak: call(1, 0.5, SMALL),
+  spree: call(1, 0.35, SMALL),
+  count: call(2, 1, SMALL),
+  save: call(2, 0.8),
+  saved: call(2, 0.8),
+  rivalIn: call(2, 1, SMALL),
+  rival: call(2, 1),
+  guard: call(1, 1, SMALL),
+  grudge: call(1, 1, SMALL),
+  hurt: call(1, 0.7, SMALL),
+  break: call(2, 0.9),
+  back: call(1, 0.6, { small: true, answers: 'break' }),
+  down: call(URGENT, 1),
+  clear: call(2, 0.7),
+  lastHull: call(2, 1),
+  boss: call(2, 0.8),
+  bossDown: call(1, 0.4), // else the all-clear, which comes with it
 });
 
-/**
- * The lines, by what happened (CALLS) and pool: a habit's own (pilots.js HABITS), a temper's (`bold`, an aggressive
- * pilot's; `shaky`, one of little nerve: see temperOf) and `base`, anyone's. `{who}` is the mate down, `{foe}` the rival
- * who fell.
- */
-export const LINES = Object.freeze({
-  arrive: Object.freeze({
-    base: ['on your wing', 'with you, lead', 'formed up', 'in position'],
-    guardian: ["I've got your back, lead", "watching your six", 'nobody touches you today'],
-    hunter: ["show me what you're shooting", 'point me at them', "your target's my target"],
-    grudge: ["let's settle some scores", 'I remember every one of them'],
-    wingmate: ['tucking in close', 'sticking to you like paint'],
-    jinker: ['slippery today, lead', 'try and keep up'],
-    stubborn: ["not leaving till it's done", 'in it to the end'],
-    bold: ["let's light them up", 'finally, a fight'],
-    shaky: ['here we go... here we go', 'with you. I think'],
-  }),
-  relaunch: Object.freeze({
-    base: ['patched up, back out', 'back in the fight', 'launching again'],
-    bold: ['fixed up and angry', 'back out. where were we?'],
-    shaky: ['back out... stay close', 'launching. steady now'],
-  }),
-  kill: Object.freeze({
-    base: ['splash one', 'got one', 'one down', 'scratch that one'],
-    hunter: ['another one hunted down', 'nothing outruns me'],
-    bold: ['too easy', "who's next?", 'another for the board'],
-    shaky: ['got it! I got it!', 'one down... phew'],
-  }),
-  save: Object.freeze({
-    base: ['got the one on your six', 'your six is clear', 'scratch the one on you'],
-    guardian: ['nobody shoots my lead', "you're clear, lead", 'got him off you'],
-    bold: ['off your tail and gone', 'your shadow is scrap'],
-    shaky: ["he's off you! he's off you!", 'clear! you clear, lead?'],
-  }),
-  rival: Object.freeze({
-    base: ['{foe} is down!', 'splashed {foe}', "that's {foe} done"],
-    grudge: ['that was for us, {foe}', 'paid back, {foe}'],
-    bold: ["{foe} won't be back", 'so much for {foe}'],
-  }),
-  guard: Object.freeze({
-    base: ['on the one shooting at you', 'I see him, lead. moving', 'breaking to cover you', 'coming for the one on you'],
-  }),
-  grudge: Object.freeze({
-    base: ["you'll regret that", "now it's personal", "marked. you're mine", "I won't forget that"],
-  }),
-  hurt: Object.freeze({
-    base: ['taking hits', "I'm hit", "hull's hurting"],
-    stubborn: ["hull's half gone, still here", 'hit hard, staying in'],
-    jinker: ["can't shake them!", "they're all over me"],
-    bold: ['just a scratch', "is that all they've got?"],
-    shaky: ["I'm hit! I'm hit!", 'too close, too close!'],
-  }),
-  break: Object.freeze({
-    base: ["breaking off, hull's gone", 'pulling out, too hot', 'breaking off, cover me'],
-    bold: ["breaking off, I'll be back", 'pulling out. for now'],
-    shaky: ["I can't, I'm pulling out", 'too much, breaking off'],
-  }),
-  back: Object.freeze({
-    base: ['back with you', 'coming back in', 'rejoining'],
-    bold: ['back, and annoyed', 'round two'],
-    shaky: ["okay... I'm back", 'back in. steadier now'],
-  }),
-  down: Object.freeze({
-    base: ['{who} is down!', 'lost {who}!', "{who}'s gone down"],
-    guardian: ["{who}'s down! stay close, lead", "lost {who}. I've got you, lead"],
-    wingmate: ['I lost {who}! I lost them!', "{who}'s down. still on your wing"],
-    bold: ["{who}'s down, make them pay", 'for {who}!'],
-    shaky: ['{who}! no, no!', 'they got {who}!'],
-  }),
-  clear: Object.freeze({
-    base: ["that's the last of them", "sky's clear", 'all clear, lead'],
-    hunter: ['nothing left to hunt', 'hunt is over'],
-    wingmate: ['clear. good flying, lead', 'all quiet. on your wing'],
-    bold: ['that all they had?', "clear. who's next?"],
-    shaky: ['is that... all of them?', 'clear. finally'],
-  }),
-});
+/** The kills on a pilot's record worth a word, each in words. */
+export const KILL_COUNTS = Object.freeze({ 25: 'twenty-five', 50: 'fifty', 100: 'a hundred' });
+
+/** A line about a fact is this many times as likely as anyone's, and one of the pilot's own (their habit's, temper's or background's) this many. */
+const FACT_WEIGHT = 3, OWN_WEIGHT = 2;
+
+/** Each call's lines: `{ text, key, voice (null for a fact's), needs, weight }` (see voices/lines.js). */
+export const BANK = Object.freeze(Object.fromEntries(Object.entries(LINES).map(([what, { facts = {}, ...voices }]) => {
+  const entry = (line, voice, fact, weight) => {
+    const { text, needs = [] } = typeof line === 'string' ? { text: line } : line;
+    return Object.freeze({ text, key: lineKey(text), voice, needs: Object.freeze(fact ? [fact, ...needs] : needs), weight });
+  };
+  return [what, Object.freeze([
+    ...Object.entries(voices).flatMap(([voice, lines]) => lines.map((l) => entry(l, voice, null, voice === 'any' ? 1 : OWN_WEIGHT))),
+    ...Object.entries(facts).flatMap(([fact, lines]) => lines.map((l) => entry(l, null, fact, FACT_WEIGHT))),
+  ])];
+})));
 
 /** A pilot of this aggression or more speaks bold… */
 const BOLD = 0.65;
 /** …and one of this nerve or less shaky (the nerve showing first). */
 const SHAKY = 0.35;
 /** A mate's temper by their traits (their traits now): `shaky`, `bold` or null. */
-const temperOf = (t) => (t.nerve <= SHAKY ? 'shaky' : t.aggression >= BOLD ? 'bold' : null);
+export const temperOf = (t) => (t.nerve <= SHAKY ? 'shaky' : t.aggression >= BOLD ? 'bold' : null);
 
-/** The pool a mate `by` (`{ habit, traits }`) speaks from on `what`: their habit's where it has one, else their temper's, else the base. */
-export function poolFor(what, by) {
-  const lines = LINES[what], temper = temperOf(by.traits);
-  return lines[by.habit] ?? (temper && lines[temper]) ?? lines.base;
-}
+/** Whether pilot `by` (`{ habit, traits, background }`) may say `line` (BANK's): anyone's, a fact's, or their own habit's, temper's or background's. */
+export const speaks = (by, { voice }) => voice === null || voice === 'any' || voice === by.habit || voice === by.background || voice === temperOf(by.traits);
 
 /** A callsign as a name said on the radio: KITE as Kite. */
 export const nameOf = (callsign) => callsign.charAt(0) + callsign.slice(1).toLowerCase();
 
 /**
- * A radio drawing from `rng` (its own stream). `say({ what, by, who, foe }, time)`: mate `by` (`{ id, callsign, habit,
- * traits }`, a flying mate's `pilot`) calls `what` (CALLS) at sim time `time`, `who` the callsign of a mate down and
- * `foe` a fallen rival's: `{ what, id, name, text }`, `name` the speaker's (see nameOf), or null when the air is not
- * clear for it (see the gaps: heard when RADIO_GAP has passed since the last line, and PILOT_GAP since the speaker's
- * own (not counted for a line that answers theirs); each gap waived separately, after CUT_GAP, for a line weightier
- * than the one it follows; URGENT always) or it goes unsaid (its odds). A pilot never says the
- * same line twice running. `pick(mates)`: the mate who speaks for the wing, drawn from `mates`, or null with none.
+ * A radio drawing from `rng` (its own stream), with what the run heard before this sector (run.js airOf): `heard`, the
+ * runs before (voices/heard.js), `said`, this run's, and `turns`, how many lines each pilot has spoken in it.
  */
-export function createRadio(rng) {
+export function createRadio(rng, { heard = '', said = '', turns = {} } = {}) {
+  const runs = heardRuns(heard);
+  const recent = new Set(runs.slice(-QUIET_RUNS).flat()); // too fresh for small talk
+  const before = new Map(runs.flat().map((key, i) => [key, i])); // each line heard in the runs before, by how long ago
+  let now = keysIn(said); // this run's, oldest first
+  const spoken = { ...turns };
   const last = { at: -Infinity, priority: 0 };
-  const heard = new Map(); // a pilot's id: `{ what, at, priority, template }` of their last line
+  const own = new Map(); // a pilot's id: `{ what, at, priority }` of their last line in this sector
+  const times = [];      // when each line of the last minute was said
+  const streaks = new Map();
   const clear = (since, priority, gap, time) => time - since.at >= gap || (priority > since.priority && time - since.at >= CUT_GAP);
+  const crowded = (time) => CROWDED.some(([most, seconds]) => times.filter((t) => time - t < seconds).length >= most);
+
+  /** The one of `lines` heard longest ago, in this run or before it. */
+  const oldest = (lines) => {
+    const at = (key) => (now.includes(key) ? before.size + now.indexOf(key) : before.get(key));
+    return lines.reduce((a, b) => (at(b.key) < at(a.key) ? b : a));
+  };
+  const draw = (lines) => {
+    let x = rng.next() * lines.reduce((n, l) => n + l.weight, 0);
+    return lines.find((l) => (x -= l.weight) < 0) ?? lines.at(-1);
+  };
+  /** What `w` says on `what`, or null for nothing left to say: a line not heard before, else the one heard longest ago. */
+  function choose(what, w, is) {
+    const { small } = CALLS[what];
+    const fits = BANK[what].filter((l) => !now.includes(l.key) && !(small && recent.has(l.key)) && speaks(w.pilot, l) && l.needs.every((f) => is(f, w)));
+    if (fits.length === 0) return null;
+    const fresh = fits.filter((l) => !before.has(l.key));
+    return fresh.length > 0 ? draw(fresh) : oldest(fits);
+  }
+
   return {
-    say({ what, by, who = null, foe = null }, time) {
-      const { priority, odds, answers } = CALLS[what], mine = heard.get(by.id);
-      const own = mine && mine.what !== answers && !clear(mine, priority, PILOT_GAP, time);
-      if (priority < URGENT && (!clear(last, priority, RADIO_GAP, time) || own)) return null;
-      if (odds < 1 && !rng.chance(odds)) return null;
-      const pool = poolFor(what, by), fresh = pool.length > 1 && mine ? pool.filter((l) => l !== mine.template) : pool;
-      const template = rng.pick(fresh);
-      const text = template.replace('{who}', who ? nameOf(who) : '').replace('{foe}', foe ? nameOf(foe) : '');
-      last.at = time;
-      last.priority = priority;
-      heard.set(by.id, { what, at: time, priority, template });
-      return { what, id: by.id, name: nameOf(by.callsign), text };
+    /**
+     * One of the wingmen `from` (`{ pilot: { id, callsign, habit, traits, background } }`) calls `what` (CALLS) at sim
+     * time `time`: whoever of them has spoken least in the run and has something to say. `who` is the callsign of a mate
+     * down (or what the speaker makes it), `foe` a rival's and `n` a count in words, for the line to name, and `is(fact, w)` whether a fact holds of
+     * the speaker (voices/facts.js asking). `{ what, id, name, text }`, `name` the speaker's (see nameOf), or null when
+     * the air is not clear for it (see the gaps and CROWDED: heard when RADIO_GAP has passed since the last line, and
+     * PILOT_GAP since the speaker's own, not counted for a line that answers theirs; each gap waived separately, after
+     * CUT_GAP, for a line weightier than the one it follows; URGENT always), when it goes unsaid (its odds), or when
+     * nobody has a line for it that is true and unheard. Only an urgent call falls back on a line said in this run.
+     */
+    say({ what, from, who = null, foe = null, n = null, is = () => false }, time) {
+      const { priority, odds, answers } = CALLS[what], urgent = priority >= URGENT;
+      while (times.length > 0 && time - times[0] >= 60) times.shift();
+      if (!urgent && (!clear(last, priority, RADIO_GAP, time) || crowded(time))) return null;
+      const able = from.filter((w) => {
+        const mine = own.get(w.pilot.id);
+        return urgent || !mine || mine.what === answers || clear(mine, priority, PILOT_GAP, time);
+      });
+      if (able.length === 0 || (odds < 1 && !rng.chance(odds))) return null;
+      const turn = able.map((w) => ({ w, spoke: spoken[w.pilot.id] ?? 0, tie: able.length > 1 ? rng.next() : 0 }));
+      const order = turn.sort((a, b) => a.spoke - b.spoke || a.tie - b.tie).map((t) => t.w);
+      let by = null, line = null;
+      for (const w of order) if ((line = choose(what, w, is))) { by = w; break; }
+      if (!line && urgent) {
+        by = order[0];
+        line = oldest(BANK[what].filter((l) => speaks(by.pilot, l) && l.needs.every((f) => is(f, by))));
+      }
+      if (!line) return null;
+      const { id, callsign } = by.pilot;
+      now = [...now.filter((k) => k !== line.key), line.key];
+      spoken[id] = (spoken[id] ?? 0) + 1;
+      times.push(time);
+      Object.assign(last, { at: time, priority });
+      own.set(id, { what, at: time, priority });
+      const whom = typeof who === 'function' ? who(by) : who; // what the speaker remembers names them
+      const named = { who: whom && nameOf(whom), foe: foe && nameOf(foe), n };
+      return { what, id, name: nameOf(callsign), text: line.text.replace(/\{(\w+)\}/g, (_, k) => named[k]) };
     },
-    pick: (mates) => (mates.length > 0 ? rng.pick(mates) : null),
+    /** Counts a kill by `id` (a pilot's, or 'you') at `time`: whether it is their third within STREAK_TIME, which starts the count again. */
+    third(id, time) {
+      const kills = [...(streaks.get(id) ?? []).filter((t) => time - t <= STREAK_TIME), time];
+      streaks.set(id, kills.length === 3 ? [] : kills);
+      return kills.length === 3;
+    },
+    /** What the run carries on from this sector (see createRadio): the clocks stay behind, as the sim's time starts again. */
+    get carried() {
+      return { said: now.join(''), turns: { ...spoken } };
+    },
   };
 }

@@ -1,0 +1,146 @@
+// Scripted hands (the squadron duel design, §1 and §8; not a test file itself): pilots as a person might fly, for what
+// the difficulty curve cannot see, its pilot landing every shot: how much of a squadron sector's killing the wing does,
+// and how long it takes. Two shoot: an **average** pilot in level 3 gear and a **good** one in level 5, whose aim lags
+// and wanders about the lead point, as a hand on a mouse does. Two do not fight: one **idle**, and one who fires at
+// **nothing** (turned to the emptiest sky, the trigger let go while anything is near the nose). They are guesses at
+// human hands: read the comparisons, not the seconds. Their hull is refilled, so every flight runs its length.
+import { Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { newWar } from '../src/sim/campaign.js';
+import { leadTarget, targetable } from '../src/sim/ai.js';
+import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { TIER_XP } from '../src/sim/pilots.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { rankPerks } from '../src/sim/ranks.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { squadronFor } from '../src/sim/squadron.js';
+import { fillTerritory } from '../src/sim/territory.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { createSim } from '../src/sim/world.js';
+import { SIDE_IDS } from '../src/sim/sides.js';
+import { DT, controls } from './simkit.js';
+
+const DEG = Math.PI / 180;
+/**
+ * The hands that shoot: `level` their gear's, `wander` how far their aim strays off the lead point (degrees, a slow
+ * wave), `lag` how long it trails it (seconds; set so that before this wing waited for anyone they did the §1 table's
+ * share of the killing beside campaign 8's first four, about 28 and 41%), and the trigger, held with the nose within `cone` degrees of the lead
+ * (they shoot while they are off it, as people do) and inside `reach`.
+ */
+export const HANDS = Object.freeze({
+  average: Object.freeze({ level: 3, wander: 1.2, lag: 0.1, cone: 14, reach: 600 }),
+  good: Object.freeze({ level: 5, wander: 0.5, lag: 0.06, cone: 12, reach: 600 }),
+});
+const PASS_NEAR = 70, PASS_TIME = 1.4; // they fly on past a foe this close, for this long
+const KEEP = 0.4;                      // and keep the foe they are on unless another is this much nearer
+
+/** The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander. */
+function shooter({ wander, lag, cone, reach }, seed) {
+  const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
+  const aim = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
+  let foe = null, pass = 0, started = false;
+  return (sim) => {
+    const p = sim.player, f = p.flight, dist = (e) => e.flight.position.distanceTo(f.position), t = sim.time;
+    if (foe && (!targetable(foe) || foe.friendly)) foe = null;
+    let near = null, nearD = Infinity;
+    if (foe?.latch?.host === p) foe = null; // they cannot shoot what rides their own hull: they boost to shake it off
+    const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
+    for (const e of sim.enemies) if (targetable(e) && !e.friendly && e.latch?.host !== p && dist(e) < nearD) [near, nearD] = [e, dist(e)];
+    if (near && (!foe || nearD < KEEP * dist(foe))) foe = near;
+    if (!foe) return controls(sim, { throttle: 0.5, boost: ridden });
+    const d = dist(foe);
+    if (p.hasLead && p.target === foe) want.copy(p.lead);
+    else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
+    want.sub(f.position).normalize();
+    rightOf(f.quaternion, right);
+    upOf(f.quaternion, up);
+    const lead = nose.copy(want), off = forwardOf(f.quaternion, new Vector3()).angleTo(lead);
+    const wave = (a, b, i) => (Math.sin(a * t + phase[i]) + Math.sin(b * t + phase[i + 1])) / 2;
+    want.addScaledVector(right, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(up, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
+    if (!started) aim.copy(forwardOf(f.quaternion, rel));
+    started = true;
+    aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
+    if (pass > 0) pass -= DT;
+    else if (d < PASS_NEAR) pass = PASS_TIME;
+    const s = p.secondaries[p.selected];
+    return controls(sim, {
+      aimDir: pass > 0 ? forwardOf(f.quaternion, new Vector3()) : aim.clone(), throttle: d > 300 ? 1 : 0.6, boost: ridden || d > 700,
+      fire: pass <= 0 && d < reach && off < cone * DEG, secondary: d < reach && s?.phase !== 'locked', // a lock let go as it is made
+    });
+  };
+}
+
+const NOTHING_CONE = 15; // the one who fires at nothing lets go with a foe this near the nose (degrees)
+
+/** One who fires at nothing: turned away from the enemies' middle, the trigger held while no foe is near the nose. */
+function wasteful() {
+  const away = new Vector3(), to = new Vector3(), nose = new Vector3();
+  return (sim) => {
+    const f = sim.player.flight;
+    away.set(0, 0, 0);
+    forwardOf(f.quaternion, nose);
+    let clear = true;
+    for (const e of sim.enemies) {
+      if (!e.alive) continue;
+      to.copy(e.flight.position).sub(f.position);
+      const d = Math.max(1, to.length());
+      if (nose.angleTo(to) < NOTHING_CONE * DEG + Math.asin(Math.min(1, e.radius / d))) clear = false;
+      away.addScaledVector(to, -1 / (d * d));
+    }
+    return controls(sim, { aimDir: away.lengthSq() > 1e-12 ? away.clone().normalize() : nose.clone(), fire: clear });
+  };
+}
+
+/** The pilots by name, each `(seed) => (sim) => controls`. */
+export const PILOTS = Object.freeze({
+  idle: () => (sim) => controls(sim),
+  nothing: wasteful,
+  trigger: () => (sim) => controls(sim, { fire: true }), // still, the trigger held down whatever is there
+  average: (seed) => shooter(HANDS.average, seed),
+  good: (seed) => shooter(HANDS.good, seed),
+});
+const levelOf = (hands) => HANDS[hands]?.level ?? 3;
+
+/** `n` mates of `side` flying at `tier`: the first of a fresh roster's (campaign `seed`), at the tier's experience. */
+export function matesAt(side, tier, n, seed = 8) {
+  const { campaign } = newWar(seed), roster = campaign.rosters[side].slice(0, n).map((p) => ({ ...p, xp: TIER_XP[tier] ?? 0, out: 0 }));
+  const perks = { ...rankPerks(9), mates: tier, squadSlots: 4 };
+  return squadronFor({ ...campaign, rosters: { ...campaign.rosters, [side]: roster }, squadron: { ...campaign.squadron, [side]: roster.map((p) => p.id) } }, side, perks);
+}
+
+/**
+ * A squadron attack of `wing` places in sector `number`, boss-less, `mates` of tier `tier` flying it for `side` (none
+ * at 0 `mates`; solo at 0 `wing`), the first pilots of campaign `roster`'s, flown by `hands` (PILOTS) for at most
+ * `seconds`: `{ clear (seconds, or null), wave (the last begun, from 0), you, wing (kills), onTarget (the share of the
+ * time the pilot had a foe lined up while one was out), lost (mates shot down) }`.
+ */
+export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', hands = 'average', seed = 1, roster = seed, seconds = 300 } = {}) {
+  const rival = SIDE_IDS.find((s) => s !== side), level = levelOf(hands), item = (id) => ({ id, level });
+  const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
+  const start = startingProgress(seed);
+  const ship = shipStats({ ...start, side, fleet: { ...start.fleet, wayfarer: { ...start.fleet.wayfarer, tracks } } });
+  const mix = wing > 0 ? Object.freeze({ kind: 'squadron', role: 'attack', wing }) : Object.freeze({ kind: 'solo' });
+  const run = {
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster) : []),
+    sector: number, boss: null, planet: false, twist: null, territory: fillTerritory('rival1', side, rival), mix,
+  };
+  const sim = createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
+  const fly = PILOTS[hands](seed), p = sim.player;
+  const out = { clear: null, wave: 0, you: 0, wing: 0, onTarget: 0, lost: 0 };
+  let on = 0, busy = 0;
+  for (let i = 0; i < Math.round(seconds / DT) && !sim.cleared; i++) {
+    sim.step(DT, fly(sim));
+    p.dmg.hull = p.dmg.hullMax;
+    if (sim.enemies.some((e) => targetable(e))) busy++;
+    if (p.onTarget) on++;
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'kill') out[ev.by === 'wing' ? 'wing' : 'you']++;
+      else if (ev.type === 'wingDown') out.lost++;
+    }
+  }
+  out.wave = sim.waveIndex;
+  out.onTarget = busy ? on / busy : 0;
+  out.clear = sim.cleared ? sim.time : null;
+  return out;
+}

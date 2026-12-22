@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { SQUADRON_BASE, SQUADRON_STEP, VETERAN_WAVE } from '../src/sim/sectormix.js';
+import { PAIR_BASE, SQUADRON_BASE, SQUADRON_STEP, VETERAN_WAVE } from '../src/sim/sectormix.js';
 import {
   ACE_ROLES, BLOOM_BODIES, FUSION_HOSTS, BORDER_SHARE, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, SKIMMER_SHOAL, WAVE_WEIGHT, bloomMix, planWaves, roleMix, waveCount, waveSize,
 } from '../src/sim/run.js';
@@ -47,19 +47,19 @@ test("each veteran of your squadron flying makes a squadron's waves VETERAN_WAVE
   for (let seed = 0; seed < 30; seed++) {
     const mix = { kind: 'squadron', role: 'attack', wing: 2 };
     for (const veterans of [1, 2, 3]) {
-      plain(plan(seed, 10, 'belt', T.rival, { mix, veterans })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + SQUADRON_BASE + SQUADRON_STEP * 2 + VETERAN_WAVE * Math.min(veterans, 2)) * waveSize(10, i)), `seed ${seed} wave ${i}`));
+      plain(plan(seed, 10, 'belt', T.rival, { mix, veterans })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + PAIR_BASE + SQUADRON_STEP * 2 + VETERAN_WAVE * Math.min(veterans, 2)) * waveSize(10, i)), `seed ${seed} wave ${i}`));
     }
     assert.deepEqual(plan(seed, 10, 'belt', T.rival, { mix: { kind: 'solo' }, veterans: 2 }), plan(seed, 10, 'belt', T.rival, { mix: { kind: 'solo' } }));
   }
 });
 
-test("a squadron's waves, defence or attack, are 1 + SQUADRON_BASE + SQUADRON_STEP a wingman times a solo sector's", () => {
+test("a squadron's waves, defence or attack, are 1 + SQUADRON_BASE (PAIR_BASE for a wing of two) + SQUADRON_STEP a wingman times a solo sector's", () => {
   assert.ok(SQUADRON_BASE > 0 && SQUADRON_STEP > 0);
   for (let seed = 0; seed < 30; seed++) {
     for (const wing of [2, 3, 4]) {
       for (const [territory, role] of [[T.yours, 'defence'], [T.rival, 'attack']]) {
         const mix = { kind: 'squadron', role, wing };
-        plain(plan(seed, 4, 'belt', territory, { mix })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + SQUADRON_BASE + SQUADRON_STEP * wing) * waveSize(4, i)), `seed ${seed} wave ${i}`));
+        plain(plan(seed, 4, 'belt', territory, { mix })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + (wing === 2 ? PAIR_BASE : SQUADRON_BASE) + SQUADRON_STEP * wing) * waveSize(4, i)), `seed ${seed} wave ${i}`));
       }
     }
     plain(plan(seed, 4, 'belt', T.rival)).forEach((w, i) => assert.equal(weight(w), waveSize(4, i)));

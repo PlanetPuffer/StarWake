@@ -3,11 +3,13 @@
 // ship in view and an edge arrow out of it, drawn by one routine. These are the HUD's pure parts of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { controls, run } from './simkit.js';
+import { seal } from '../src/sim/staying.js';
+import { arena, controls, landed, run } from './simkit.js';
 import { arrowRange, objectiveLabel, objectiveName, objectiveShips, rosterRows } from '../src/ui/hud.js';
 
 const rivalOf = (side) => (side === 'compact' ? 'hegemony' : 'compact');
@@ -24,6 +26,12 @@ function sectorSim(mix, slot) {
 const interceptSim = () => sectorSim({ kind: 'intercept', wing: 0 }, 'rival1');
 const escortSim = () => sectorSim({ kind: 'escort', wing: 0 }, 'rival1');
 const defendSim = () => sectorSim({ kind: 'defend', wing: 0 }, 'yours');
+/** A carrier 300 ahead. */
+const bossSim = () => {
+  const sim = arena();
+  landed(sim.spawnBoss(new Vector3(0, 0, -300), 'carrier'));
+  return sim;
+};
 
 /** The ships the marks are for, as `[name, ship]` pairs. */
 const marked = (sim) => {
@@ -175,4 +183,51 @@ test('three bunched freighters have their labels stacked, in lane order, none ov
     }
     assert.ok(b[0].y <= b[1].y && b[1].y <= b[2].y); // later lanes step down, never up
   }
+});
+
+test('a frame in which nothing moved writes nothing to the page: the browser would lay all of it out again', async () => {
+  const { root, draw } = await hudFor();
+  const { FakeElement } = await import('./domkit.js');
+  for (const sim of [escortSim(), interceptSim(), defendSim(), bossSim()]) {
+    run(sim, 6, () => controls(sim));
+    if (sim.boss) seal(sim.boss.dmg.staying);
+    draw(sim);
+    draw(sim);
+    const writes = [];
+    const { setAttribute } = FakeElement.prototype, text = Object.getOwnPropertyDescriptor(FakeElement.prototype, 'textContent');
+    FakeElement.prototype.setAttribute = function (k, v) { writes.push(`${this.className || this.tagName} ${k}`); setAttribute.call(this, k, v); };
+    Object.defineProperty(FakeElement.prototype, 'textContent', { ...text, set(v) { writes.push(`${this.className || this.tagName} text ${v}`); text.set.call(this, v); } });
+    const all = [];
+    (function each(e) { all.push(e); e.children.forEach(each); })(root);
+    for (const e of all) {
+      let hidden = e.hidden;
+      Object.defineProperty(e, 'hidden', { configurable: true, get: () => hidden, set(v) { writes.push(`${e.className} hidden`); hidden = v; } });
+      e.dataset = new Proxy(e.dataset, { set(t, k, v) { writes.push(`${e.className} data ${k}`); t[k] = v; return true; } });
+    }
+    try {
+      draw(sim);
+    } finally {
+      FakeElement.prototype.setAttribute = setAttribute;
+      Object.defineProperty(FakeElement.prototype, 'textContent', text);
+      for (const e of all) Object.defineProperty(e, 'hidden', { configurable: true, writable: true, value: e.hidden });
+    }
+    assert.deepEqual(writes, []);
+  }
+});
+
+test("a boss's tag follows its hull from frame to frame: soft, hardened, sealed and counting down, soft again", async () => {
+  const { root, draw } = await hudFor();
+  const sim = bossSim(), { staying } = sim.boss.dmg, [bar] = root.querySelectorAll('.boss'), [tag] = root.querySelectorAll('.boss-tag');
+  for (const p of sim.boss.parts) p.alive = false; // no armour to say
+  const said = () => { draw(sim); return [tag.hidden, tag.textContent, bar.classList.contains('sealed')]; };
+  assert.deepEqual(said(), [true, '', false]);
+  staying.hard = true;
+  assert.deepEqual(said(), [false, 'HARDENED', false]);
+  staying.seal = 5;
+  assert.deepEqual(said(), [false, 'SEALED 5', true]);
+  staying.seal = 3.2;
+  assert.deepEqual(said(), [false, 'SEALED 4', true]);
+  staying.seal = 0;
+  staying.hard = false;
+  assert.deepEqual(said(), [true, '', false]);
 });

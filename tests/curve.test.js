@@ -523,7 +523,7 @@ for (const side of SIDE_IDS) {
         t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
         holdsBands(of, g, ref);
         let worst = 0;
-        for (const before of [2, 4].map((wing) => ({ ...held, mix: squad('defence', wing) }))) {
+        for (const before of [2, 3, 4].flatMap((wing) => [false, true].map((yours) => heldBy(side, 'yours', squad('defence', wing, yours))))) {
           for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
             const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: before, lift }), boss: 0 }).attrition;
             worst = Math.max(worst, step);
@@ -592,7 +592,8 @@ function firstOf({ territory }) {
 test('no wall into the first border: from any kind of sector before it, at most 8% up (a boss sector into a boss-less border, the kinds band)', (t) => {
   let most = 0, across = 0;
   for (const side of PILOTS) {
-    const kinds = territoriesOf(side), border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
+    const kinds = [...territoriesOf(side), ...(SIDE_IDS.includes(side) ? [heldBy(side, 'yours', squad('defence', 3))] : [])];
+    const border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
     const attrition = (s, held) => cost(s, maxed, { waves: sectorWaves(s, { held, you: side }), boss: held.finale ? 0 : at(s).boss }).attrition;
     const into = attrition(BORDER_FROM, border), intoFinale = attrition(BORDER_FROM, finaleOf(border));
     for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {
@@ -660,7 +661,7 @@ test('over a fleet battle, the sector after it is at most a step above the one b
       for (const held of escortsOf(side)) between({ ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
       for (const held of defendsOf(side)) {
         const into = attrition(s, held, defendWaves(s, { held, side, lift: 0 }), 0);
-        for (const wing of [2, 4]) between({ ...held, mix: squad('defence', wing) }, held, into);
+        for (const wing of [2, 3, 4]) between({ ...held, mix: squad('defence', wing) }, held, into);
       }
     }
   }

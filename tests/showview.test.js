@@ -223,7 +223,7 @@ test('a capital ship show draws the whole ship and frames all of it, not one of 
     const cap = view.show.sim.capitals[0];
     assert.ok(cap, `${id}: no capital staged`);
     const hulls = [];
-    view.scene.traverse((o) => { if (o.name === 'section' || o.userData.lamps) hulls.push(o); });
+    view.scene.traverse((o) => { if (o.name === 'section' || o.userData.uniforms) hulls.push(o); });
     assert.ok(hulls.length > 0, `${id}: its hull is not in the scene`);
     const half = cap.plan.length / 2, along = new THREE.Vector3(0, 0, 1).applyQuaternion(cap.flight.quaternion);
     for (const end of [half, -half]) {
@@ -240,7 +240,7 @@ const STAGES = [[518, 237], [660, 303], [360, 220]];
 /** The box on screen (normalised device coordinates) of every vertex `view` draws of its capital ship. */
 function capitalOnScreen(view) {
   let ship = null;
-  view.scene.traverse((o) => { if (o.userData.lamps) ship = o; });
+  view.scene.traverse((o) => { if (o.userData.uniforms) ship = o; });
   view.scene.updateMatrixWorld(true);
   view.camera.updateMatrixWorld();
   const box = new THREE.Box2(), p = new THREE.Vector3(), q = new THREE.Vector2();

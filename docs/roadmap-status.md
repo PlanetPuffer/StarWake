@@ -195,17 +195,18 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
 6 to 10 ms a frame), #262 (the desert's storms), #267 (the Reaver bigger), #255 (the bounty ace), #270 (the tools), #265
-(the Shift brake, debug keys on Tab), #271 (ground targets lit), and the specs #245, #249 to #254, #256, #259, #261, #263.
+(the Shift brake, debug keys on Tab), #271 (ground targets lit), #268 (the run-over screen), #273 (a save too big for the
+server is refused cleanly), #274 (engine flames), #276 (messages in flight), #277 (the 60 frames a second limit), #278 (the
+squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capital windows and bays, living capitals PR 1),
+#279 (the wing, squadron duel PR 1: no band loosened, and accepted as built by the owner on 2026-12-22, the settings beyond
+§8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), and the specs #245, #249
+to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `run-over-screen` (#268) | The run-over screen, layout A | final checks; compare with `docs/mockups/run-over/` |
-| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it; merges after the wing (#279) |
-| `run-cooler` | A 60 frames a second limit, less idle drawing | the owner's Mac runs hot; its readings must be taken before and after in one run |
-| `engine-flames` (#274) | Flames tied to speed and ship size (brake spec, build 2) | built, awaiting the owner's merge; the carrier's course can sit on its rule |
-| `squad-wing` | The wing (squadron duel PR 1) | stops and asks if the squadron bands cannot hold |
+| `carrier-course` (#275) | Bosses harden and seal, and the carrier whole: its course, its own weapons, its last stand (boss presence PRs 1 and 2, offence PR 1) | carries `boss-staying` (#269) with it, which is closed when it lands; main with the wing (#279) is merged in |
 
 **The order after these** (all specs approved; see each bullet below and its spec's PR plan):
 
@@ -216,14 +217,15 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
      --sheet` and reports of at most 25 lines (CLAUDE.md, Commands).
 1. *Small and wanted now*: tell the player in flight why a capital's part takes no damage and mark its emitters (the raid's
    PR 1 and 2 replace it, so skip it if they come first).
-2. Messages in flight (run-over spec, build 2), then the radio's PR 1 (it speaks through it).
+2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
-5. The wing (squadron duel PR 1), then rival flights PR 2 as amended, then the duel.
-6. Engine flames (brake spec, build 2); living capitals PR 1 and on.
+5. Rival flights PR 2 as amended (the wing, #279, is in), then the duel.
+6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282).
+   *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PRs 1 to 3; the radio's PRs 2 to 7; the rest of the boss presence order.
+8. Hangar command PRs 1 to 3; the radio's PRs 3 to 7; the rest of the boss presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (before fleet war build 1); the city look; new primaries; Bloom work;
    side ships.
@@ -232,11 +234,18 @@ Most of these edit `world.js`: at most two of them at a time, the rest render or
 
 **Watch**: `tests/capitalperf.test.js` fails about one run in three on main under load and sits close to its limit: run it
 alone on a quiet machine and look at it. The war's pace for weak play is thin (17 of 30 against over 15). The squadron
-bands are thin once the wing changes (0.893 to about 0.90 against 0.9): that build stops and asks if they cannot hold.
+bands hold with the wing (#279) but are thin (the geared pilot 0.9015 against 0.9, kill time 1.9955 against 2.0): the next
+change to a squadron sector measures them again.
 
-**Open with the owner**: should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under
-the smallest required target); are fewer wings on escorts and intercepts fine (27%, was 43%);
-is the mauve convoy paint too colourful.
+**Open with the owner** (the coordinating session's pick first):
+
+- *The radio (#278)*: a guardian's "on the one shooting at you" said half as often, or every time as now; the extra lines
+  (PR 7) sooner, or in the planned order. Lines heard in an earlier run are at 59 over ten runs, against a target of 60.
+- *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
+  so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
+- *Flames (#274)*: should they differ more between the player's own six ships (yes).
+- Should a Bloom pilot meet rival flights at all; is the ground radar big enough (guards stay under the smallest required
+  target); are fewer wings on escorts and intercepts fine (27%, was 43%); is the mauve convoy paint too colourful.
 
 ### Handover, 2026-12-11
 
@@ -286,8 +295,8 @@ focus (the owner may reorder them):
   **PR 1 built in PR #239** (a flight of one, the `rival` role, dodging by traits and habit, toughness ×1.3/1.35/1.6 by tier,
   the floor on time to kill; the owner's rulings of 2026-12-08: time to kill is the measure, dodging, toughness by
   tier, and a rival shot down counts for more in the war, `MOVES.rivalDowned`; see the spec's Built section). Next:
-  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** follows in a build of its
-  own (it moves the squadron bands); the bounty ace has it (below). The owner wants it for every named pilot.
+  PR 2 (flights of 2 to 5, the ceiling *K*), then PR 3. **Dodging for your squadron's mates** is built with the
+  squadron duel's PR 1 (#279), in squadron sectors only; the bounty ace has it (below). The owner wants it for every named pilot.
 - **The bounty ace buffed** (the owner, 2026-12-08, on the coordinating session's proposal): it stays a rogue in a
   raider hull, so a player ship stays the mark of a roster pilot, and gets a skill of its own above any elite's, a kit
   that rises with the sector (it was fixed at level 3) and a bounty to match. **Spec approved**
@@ -348,15 +357,14 @@ focus (the owner may reorder them):
   PR 2, the flames, **built in PR #274**.
 - **The run-over screen, and quieter messages in flight** (`2026-12-21-run-over-and-messages-design.md`; the owner,
   2026-12-21: the run-over screen should look epic and read easily; the centre's messages are too many and too long).
-  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268** (branch
-  `run-over-screen`); then the messages (before the chat's builds, which speak through it), **built on
-  `flight-messages`** (PR open, not merged).
+  **Spec approved by the owner on 2026-12-21** (layout A), with mock-ups in `docs/mockups/run-over/`. Two builds: the screen, **built in PR #268**;
+  then the messages, which the chat's builds speak through, **built in PR #276**.
 - **Voices on the radio** (`2026-12-21-radio-voices-design.md`, its finished lines in `2026-12-21-radio-voices-lines.md`;
   the owner, 2026-12-21: the pilots' chat repeats itself, the enemy's pilots should talk and remember you, and mechanics
   behind the chat are welcome). **Approved by the owner on 2026-12-21** with its recommendations. Seven PRs, after the message
   build of the run-over and messages spec: the squad's voices and a rule against repeats; memory; rivals on the air
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
-  PR 2); help, trust and a warning; the duel and quarter; more lines.
+  PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices, **built in PR #278**; PR 2, memory, built (branch `radio-memory`).
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
@@ -366,6 +374,7 @@ focus (the owner may reorder them):
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
   by the owner on 2026-12-21** with its recommendations. Four PRs, after the capital parts and graphics builds; it costs about 0.2 to
   0.4 ms a frame on High, measured on a busy machine.
+  PR 1 (windows, bays and the states) is built in PR #282, open for review.
 - **The capital raid in stages** (`2026-12-21-capital-raid-design.md`, mockups in `docs/mockups/capital-raid/`; the owner,
   2026-12-21: the raid is tedious, too many small objectives and guns, no ships fly out to defend, and the Compact's
   ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and
@@ -382,7 +391,8 @@ focus (the owner may reorder them):
 - **Squadron against squadron** (`2026-12-21-squadron-duel-design.md`; the owner, 2026-12-21: squadron sectors feel
   overpowered but are liked, and a squadron v squadron sector is wanted that does not empty either roster). A wing that
   hunts in pairs and waits for your lead, and a **squadron duel** that ends when a side breaks. **Approved by the
-  owner on 2026-12-21**. Three PRs: the wing; rival flights PR 2, amended; the duel.
+  owner on 2026-12-21**. Three PRs: the wing (**built in PR #279**; see the spec's Built section); rival flights PR 2,
+  amended; the duel.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface

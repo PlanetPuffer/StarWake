@@ -1008,6 +1008,10 @@ it), and add new deferred findings here in the PR that defers them.
   waves, a wing of four's), and the waves round coarsely near the curve's top. The next change to squadron sectors
   (named pilots, the squadron's veterans, the waiting rank perks) must re-measure; a finer lever would be sizing the
   field and waves by the wing's strength rather than its count.
+  (Re-measured by the squadron duel's PR 1, its spec's Built section: kill time 1.9955×, gunned 0.9015×, attrition 1.4978×,
+  the step 1.0795 of 1.08. They hold with the wing's fire 2% under what was measured, and not 5% under.)
+- **A wing your capital launches under the wing's new rules**: `HOME_WING` (`tests/curvekit.js`) was measured with a wing
+  that hunts freely, and is multiplied by `PAIRS_FIRE` unmeasured. Fly it with `tests/handskit.js`'s pilots.
 - **When a special kind lands** (objective sectors, capital raids, fleet battles): add its `[id, share]` to
   `SPECIAL_KINDS`, give its card words in `routemodel.js holderLines`, and re-run `tests/warpace.test.js`: solo's share
   falls, so the campaign's pace and the mix-weighted diagnostics move.
@@ -1497,8 +1501,7 @@ it), and add new deferred findings here in the PR that defers them.
   owner wants the model to know habits, measure each habit's landed fire and size a squadron by its picks.
 - **No radio blip.** A callout is silent: every short tone the game has means something in a fight. A soft new sound
   (a squelch) would make the radio easier to notice; the owner's call.
-- **Rival aces say nothing.** A named rival's taunt as they warp in, or a line when you down one, would be the same
-  radio on the other side.
+- ~~**Rival aces say nothing.**~~ Rivals on the air are PR 3 of the radio (`2026-12-21-radio-voices-design.md`).
 - **A guardian rival's charge is the side's last hurt ship**, one record a side: two guardians of a side answer the
   same attacker, and a hit on a guardian themselves leaves them to their plain pick (it is the grudge's habit).
 
@@ -1748,3 +1751,20 @@ it), and add new deferred findings here in the PR that defers them.
   sweep, against 14 before the course, the deepest 85 (belt, seed 7). A leg is looked at only as it begins, with the
   pilot where they were. Trace that seed first; looking again part way along a leg may be all it needs.
 - A pilot parked within 20 of the arena's edge can draw it past the edge by a few units (one fight in 38).
+
+## Voices for the squad (radio-voices)
+
+- **A guardian talks more than the rest.** They turn on whoever is shooting at you about six times a sector, and get most of
+  the saves too, so a run with one can be a third their voice. That call is said whenever the air is clear, as before the
+  overhaul, and the spec gives it no odds; a half (`CALLS` in `src/sim/radio.js`) would space it out, though it hardly
+  moves the repeats (57 to 56 in ten ordinary runs). The owner's call.
+- **The count, streak and spree calls have two lines or one each**, so over ten runs they are what you hear again first.
+  The spec's PR 7 (the squad's lines doubled) should start with them.
+- **A promotion from kills is not in the news.** `pilots.js settlePilots` reports a pilot as promoted only when the run's
+  own experience takes them over the line, not when a kill's did. As before; seen while adding `last.up`, which counts both.
+
+## Radio memory
+
+- **The lines about the past are seldom heard** until rivals are met more often (rival flights PR 2). If still seldom
+  then, the forced flight could count a rival who has a deed with a squadmate as one with a score to settle
+  (`campaign.js castFor`'s `rival`). That changes what flies against you, so it was not done here.

@@ -89,8 +89,7 @@ function createOutput(light) {
 
 /** The High frame: `target` is the buffer the scene is drawn into, `setSize(width, height)` is in device pixels. */
 export function createHighFrame() {
-  // The canvas's own antialiasing does not reach an offscreen buffer, so this one multisamples itself. Nothing reads its
-  // depth, so that is dropped, not resolved.
+  // It smooths its own edges, as the canvas does none. Nothing reads its depth, so that is dropped, not resolved.
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
   const bloom = createBloom();
   const output = createOutput(bloom.light);

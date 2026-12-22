@@ -161,9 +161,9 @@ function drawMastery(parent, panel, ship, where) {
  * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
  * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
- * back to the bay). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
+ * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout, saves = null }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
@@ -248,6 +248,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   savesDialog.setAttribute('aria-label', 'Saves');
   savesDialog.hidden = true;
   const sizes = new ResizeObserver(() => fit());
+  let watched = true; // the window has the focus (see setWatched)
 
   /** What this tab's preview can't show and why, or null when it can. */
   const unavailable = () => (Object.hasOwn(UNAVAILABLE, preview.status) ? `${TABS[tab].subject} unavailable: ${UNAVAILABLE[preview.status]}` : null);
@@ -743,12 +744,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'dock-note squad-stakes', box, MATE_STAKES);
   }
 
-  /** A dossier's lines (see pilotsmodel.js dossier) into `parent`. */
+  /** A dossier's lines (see pilotsmodel.js dossier) into `parent`, a list's values one under another. */
   function drawDossierLines(parent, file) {
     const list = el('dl', 'dossier', parent);
     for (const [label, value] of file.lines) {
       el('dt', null, list, label);
-      el('dd', null, list, value);
+      const dd = el('dd', null, list, Array.isArray(value) ? null : value);
+      if (Array.isArray(value)) for (const line of value) el('div', null, dd, line);
     }
   }
 
@@ -1080,6 +1082,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     war: { draw: drawWar, pane: false, view: null, update: () => {}, subject: 'Front map' }, // its map is SVG: no preview
   };
 
+  /** The preview running while its tab turns it and the window has the focus; else its picture stands still. */
+  function turnPreview() {
+    if (TABS[tab].view === 'turn' && watched) preview.start();
+    else preview.stop();
+  }
+
   /**
    * Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint; a tab with
    * no preview (the War tab) takes it out and stops it.
@@ -1097,8 +1105,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     sizes.disconnect();
     sizes.observe(host);
     fit();
-    if (t.view === 'turn') preview.start();
-    else preview.stop();
+    turnPreview();
   }
 
   /** The record the Encounters tab counts: the banked one, with the run so far mid-run. */
@@ -1394,7 +1401,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       savesBusy = false;
       warSlid = false;
       selected = { group: 'primary', index: 0 };
-      preview ??= createPreview({ onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
+      preview ??= createPreview({ rate, onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size
       render();
       foot.querySelector('.dock-launch').focus();
@@ -1418,6 +1425,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       clock.hidden = seconds === null;
       const text = seconds === null ? '' : clockText(seconds);
       if (clock.textContent !== text) clock.textContent = text;
+    },
+    /** The window has the focus (`on`) or not: the preview stands still while nobody is at it. */
+    setWatched(on) {
+      watched = on;
+      if (!root.hidden) turnPreview();
     },
     close() {
       root.hidden = true;

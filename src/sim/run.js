@@ -19,6 +19,7 @@ import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
+import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 
 /** Darts fly in packs of this many. */
@@ -693,9 +694,10 @@ export function planComplement(rng, s) {
  * `cast` is the rival pilots it may meet (campaign.js castFor; none when not at war), and what it meets of them is
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
- * What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
+ * it banks. `past` is what the radio takes of the war's memory (memory.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -736,7 +738,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js)
+    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (memory.js pastFor)
+    radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
 }
 
@@ -814,6 +817,7 @@ export function advanceRun(run, sim, card) {
     objectivesWon: objectivesWon(run, sim),
     battlesWon: battlesWon(run, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
+    radio: { ...run.radio, ...sim.radio?.carried },
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
@@ -858,6 +862,7 @@ export function foldLeg(run, sim, leg) {
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips…
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
     war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
+    radio: { ...run.radio, ...sim.radio?.carried },
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -889,7 +894,7 @@ export function foldLeg(run, sim, leg) {
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
  * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
- * run (see squadron.js; the world flies them in a squadron sector).
+ * run (see squadron.js; the world flies them in a squadron sector). Its `radio`: see airOf.
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
@@ -908,9 +913,19 @@ export function sectorOptions(run, { biome = null } = {}) {
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed),
+      radio: airOf(run),
     },
     surface,
   };
+}
+
+/**
+ * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
+ * heard before the run and in it, how often each mate has spoken, the front line at launch, what the run has met of the
+ * pilots before this sector, and its squadron's ids with how many of them it has lost.
+ */
+function airOf({ radio, war: { line, met = {}, squadron = NONE, past } }) {
+  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: squadron.filter((m) => met[m.id]?.downed).length };
 }
 
 /**
@@ -1096,14 +1111,15 @@ function masteryLine(mastery, ship, gained) {
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery); and the side it was launched for gains as much standing as all its ships (masteryGained: the
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
- * war's front line moves (see campaign.js bankWar, and warReport), and a campaign it ends pays its credits
+ * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have
+ * heard before (voices/heard.js); and a campaign it ends pays its credits
  * (`fromWar`) and standing. Null when the run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
   const score = sim.score;
   const e = earnings(run, sim);
-  const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side));
+  const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
   const credits = net(e) + war.pay.credits;
   const newBest = score > progress.best;
   const best = newBest ? score : progress.best;
@@ -1120,6 +1136,7 @@ export function endRun(run, sim, progress) {
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
+      heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
       mastery,
       standing,
     },
