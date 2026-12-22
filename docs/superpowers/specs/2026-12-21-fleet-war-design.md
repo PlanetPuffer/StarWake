@@ -308,3 +308,54 @@ Rulings, and where it leaves §2:
 - **The bar says `BROADSIDE`, not `GUNS`** (the coordinating session): `NODE · SILENCES ITS GUNS` and `GUNS SILENCED`
   mean the section's own point guns, and the figure is a capital's broadside weight, which silencing theirs does not
   lower (it raises yours); its own engines do, so the engine's line is `ENGINE · WEAKER BROADSIDES`.
+
+### Build 2: the fleet (branch `war-fleet`)
+
+§3 to §5, §8's unaided band and dial 3, §10. `src/sim/fleetjobs.js` (pure) holds the groups, their order, the goals and
+the last twelve; the world launches them (`stepLaunches`) and marks the hits (`wasHit`); `ai.js` flies a ship on duty at its
+task's quarry or its post. `ui/hud.js` `jobMarks` words the triangles. Checks: `tests/fleetjobs.test.js`, `battlesim.test.js`,
+`battlemodel.test.js`, `node tests/tools/fleetwar.mjs` (nobody, or §8's three pilots, whole battles),
+`npm run shot -- fleetwar`.
+
+**The acts in the numbers** (unaided, 24 battles; ships out at 0:30, 1:00, 3:00, 4:00 and 4:30, your side of two): about 7, 12, 13, 13
+to 16, 17; 18 at most. Wrecks: about 13 a side over a battle unaided, 25 to 48 in all with a pilot.
+
+**Unaided** (seeds 1 to 48, both sides, 96 battles): for the Compact +0.04 mean, for the Hegemony -0.01, 6.3 to 7.4 min. **One
+of the 96 is past 0.15** (seed 10 for the Compact, +0.23: the Bastion's fire control fell at 3:30 and silenced over half its
+guns); in the 96 the next is 0.13. On `main` before it, 48 battles spread less: 0.10 at most. The test flies six seeds a side and holds.
+
+**The three pilots** (12 battles a side; nothing tuned for them): strong 24 of 24, +0.89 for the Compact and +0.98 for the
+Hegemony; average 24 of 24, +0.36 and +0.44; weak 22 of 24, +0.23 and +0.30. **It is still far too easy**: §8's prototype had an
+enemy squadron in it, and that and the win rates are build 4's.
+
+**"Best play wins by over 0.4" is out until build 4**, as the owner decided. In its place `battlemodel.test.js` asks only
+that best play wins, by more than average play, in over three minutes.
+
+Rulings, and where it leaves the design:
+
+- **Each side has its own fixed order.** With one order for both, the Compact won whichever side you flew for (+0.16 and
+  -0.15): the Meridian's rings shield its guns, so runs do less to it. The Hegemony's breakers and bombers go first.
+- **`DEFENCE_GAIN` is 0.7**, from the 0.9 the raid's PR 1 left (§8's range stops at 0.8, which put a battle at 0.20). Down to
+  0.5 it moves the mean little and seed 10 not at all.
+- **The escort counts within the 18** and fights as any ship; repaired ships leave with their bay's next group.
+- **The last twelve go at the first hull bar to half, both sides' at once**, `RESERVES OUT` as the first of them leave. Build 3's
+  commander decides when; until then it is the clock's.
+- **The Aegis is built**: it keeps 60 off the nearest bombing run's frigate, away from whoever comes for it.
+- **An arrow** only for a breaker or raider on its run at your capital; the six marks are the nearest six, so one far off
+  behind six nearer ships has none.
+
+**The step** (§10): the first cut (29 idle parts a capital pair out of the loops that think, fly and fire) and three savings
+that change nothing (a grid query without a set, the hull tests without garbage): every other fight is the same to the last
+bit (`simtrace.mjs`). The second cut was already there: a battle's guns look only every `QUARRY_EVERY`. The third was tried and
+left out: it saved about 0.01. With 18 a side the step is **1.5 times the prism's** by the least of a few rounds and **1.5 to
+1.8 by CPU time**, against 1.0 before; the limit stays 2.0. The GPU on High: 5.7 ms against 5.6.
+
+**The sphere counts**, measured again for 36 ships as §11 asks (`fleetperf.test.js`), for the owner to see:
+
+| | 12 ships: counted, bound | 36 ships: counted, bound |
+|---|---|---|
+| Spheres a step for the shots | 624, 700 | 1,508, **1,700** |
+| Spheres a step in the hulls | 298, 400 | 1,561, **2,000** |
+
+**Pay**: your fleet's kills pay you in full, as they did, and there are more of them: a battle scores 10,000 to 14,000 with a
+pilot (7,000 to 12,000 before), 3,000 to 4,700 with nobody at the stick (1,600 to 2,200).

@@ -1156,6 +1156,65 @@ const BAR_AT = (who, share, seconds = 0.8) => ({ call: `(() => {
   return 'ok';
 })()` });
 
+/**
+ * Page code: your ship held at `eye` looking at `at` (each an expression over `ours` and `theirs`, the capitals'
+ * positions, `V` and `sim`), the fight going on a moment round it.
+ */
+const STAND = (eye, at) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = (own) => sim.capitals.find((c) => (c.side === sim.ship.side) === own).flight.position;
+  for (let k = 0; k < 30; k++) {
+    const ours = cap(true), theirs = cap(false), eye = ${eye}, at = ${at};
+    if (!eye || !at) {
+      if (k > 0) break; // they were there, and are gone: as last seen
+      return 'FAIL: nobody there';
+    }
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0.001).normalize()));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 30);
+  }
+  document.getElementById('screen')?.style.setProperty('display', 'none');
+  const out = (own) => sim.enemies.filter((e) => e.alive && e.carrier === sim.capitals.find((c) => (c.side === sim.ship.side) === own).id).length;
+  return 'out ' + out(true) + ' and ' + out(false) + ', at ' + sim.time.toFixed(0) + ' s, marked ' + [...document.querySelectorAll('.job-mark')].filter((m) => m.style.display !== 'none').map((m) => m.textContent).join(' ')
+    + ', arrows ' + [...document.querySelectorAll('.arrow-job')].filter((m) => m.style.display !== 'none').length;
+})()` });
+/** The fight passed, your ship held where it is, until page expression `until` holds or `seconds` are up (a failure when `must`). */
+const PASS = (seconds, until = 'false', must = until !== 'false') => ({ call: `(() => {
+  const sim = starwake.sim, f = sim.player.flight, at = f.position.clone();
+  for (let t = 0; t < ${seconds}; t += 0.5) {
+    if (${until}) return 'ok';
+    starwake.advance(0.5);
+    if (!sim.opening) f.position.copy(at);
+    f.velocity.set(0, 0, 0);
+  }
+  return ${must} ? 'FAIL: not in ${seconds} s' : 'ok';
+})()` });
+/** A fleet battle's acts (the fleet war design §3), from the middle and from beside the ships at work. */
+const FLEET_WAR = ({ side, sector }) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+  const between = (share, up) => `ours.clone().lerp(theirs, ${share}).add(new V(0, ${up}, 0))`;
+  const runner = (own, kinds) => `sim.enemies.filter((e) => e.alive && e.task && ${JSON.stringify(kinds)}.includes(e.task.kind) && Boolean(e.friendly) === ${own} && e.ai.quarry?.mount)
+    .sort((a, b) => a.flight.position.distanceTo(a.ai.quarry.flight.position) - b.flight.position.distanceTo(b.ai.quarry.flight.position))[0]`;
+  /** Behind and above a ship at work, looking past it at its part. */
+  const behind = (who, off) => STAND(`(() => { const e = ${who}; return e && e.flight.position.clone().add(e.flight.position.clone().sub(e.ai.quarry.flight.position).normalize().multiplyScalar(${off})).add(new V(0, ${off} * 0.35, 0)); })()`, `(${who})?.ai.quarry.flight.position`);
+  return [
+    ...launchRun(side, sector), ...invincible,
+    { call: JUMP(sector, changes, `true`) },
+    PASS(20, '!sim.opening'), PASS(4), { wait: 300 }, { shot: '1-launched' },
+    PASS(20), STAND(between(0.2, 90), 'theirs'), { shot: '2-meeting' },
+    PASS(45), STAND(between(0.3, 120), 'theirs'), { shot: '3-middle' },
+    PASS(60, `(${runner(true, ['bomb', 'break'])})`), behind(runner(true, ['bomb', 'break']), 90), { shot: '4-run' },
+    PASS(90, `(${runner(false, ['bomb', 'break'])})`), behind(runner(false, ['bomb', 'break']), 90), { shot: '5-ours-under' },
+    STAND(between(0.45, 60), 'theirs'), { shot: '6-away' },
+    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.card')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
+    PASS(40), STAND(between(0.25, 140), 'theirs'), { shot: '8-fullest' },
+    STAND('ours.clone().add(new V(500, 250, 500))', 'ours'), { shot: '9-ours' },
+  ];
+};
+
 /** Reading a fleet battle, stage by stage: the opening, NEXT from far and near, a shut part, parts falling, the calls. */
 const READ_FIGHT = ({ side, sector }) => {
   const rival = side === 'compact' ? 'hegemony' : 'compact';
@@ -1188,6 +1247,10 @@ export const SCENARIOS = {
   readfight: {
     describe: "a fleet battle read stage by stage: the opening, NEXT from far and near, a shut part, a section opened and silenced, a bay, an engine, the turning point and the core (--side compact: against the Bastion, hegemony: the Meridian; --sector 8)",
     steps: READ_FIGHT,
+  },
+  fleetwar: {
+    describe: 'a fleet battle as a war, act by act, held between the capitals: launched, the first groups meeting, the middle filled, a bombing run at the rival from behind, your own capital under its breakers, the reserves out and the field at its fullest (--side compact|hegemony; --sector 8)',
+    steps: FLEET_WAR,
   },
   flames: {
     describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',

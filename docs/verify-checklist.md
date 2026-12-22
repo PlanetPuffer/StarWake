@@ -316,12 +316,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       and returning to repair, the fighter count on the HUD, the crippled look; frame rate with everything out.
 - [ ] A fleet battle (Tab+X, flying for a side; again for a plain sector): your capital jumping in beside you and
       the rival's far off, the THE FLEETS CLOSE card, both hull bars at the top (yours azure on the left, theirs red on
-      the right) through the battle, broadsides, both fleets launching and docking, the BOMBER marks (azure yours,
-      red theirs) on their runs at the parts, your fleet's ships never bracketed as targets, the exposed core's glow,
+      the right) through the battle, broadsides, both fleets launching and docking, the job marks (`BOMBER`, `BREAKER`,
+      `RAIDER`, `AEGIS`, `TETHER`; azure yours, red theirs), your fleet's ships never bracketed as targets, the exposed core's glow,
       finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
-      landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step, after
-      the performance pass: about the prism's fight run alone, +35 to +48% in `npm run bench`, down from
-      1.2 times and +71 to +81% before it; see the spec's Built: the performance pass).
+      landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step: about
+      1.5 times the prism's fight with 18 a side out).
 - [ ] A fleet battle on the route (flying for a side, from sector 7; Tab+X for one at once): the card's FLEET BATTLE ·
       AGAINST line and two-hull icon, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
       on the front map, the destination on the line in the middle, tagged FLEET BATTLE, in the boost colour with its
@@ -344,7 +343,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       staying: J (or breaking every turret and bay yourself) cripples the rival: BASTION (or MERIDIAN CARRIER)
       CRIPPLED · HALF CLEAR BONUS · +N, the phase line WARP HOLE OPEN, the hole where it was. Does staying feel worth
       it, and is half a raid's clear right?
-- [ ] Does a battle feel like the game's biggest fight with six of a side out at once (`SIDE_CAP`), and does breaking
+- [ ] Does a battle feel like the game's biggest fight with 14 of a side out, and 18 from the turning point (`FLEET_OUT`, `FLEET_OUT_MOST`), and does breaking
       the rival's parts visibly move the bars?
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.
 - [ ] The Bastion (Tab+H as a Hegemony pilot): the terraced fortress's look and detail at high and low quality, the
@@ -379,8 +378,14 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       capital; the goal line and steps matching it; pointing at a gun behind a shield or a bay's shut door, the dashed
       bracket with what to break, and the spark on hitting it; `BROADSIDE ×n` under each hull bar, counting and flashing
       when a part falls, and the loser's bar blinking; the news at the bottom left (`FORE SECTION OPEN`, `THEIR BAY IS
-      GONE`, `WE LOST AN ENGINE`); the centre saying only `THE FLEETS CLOSE`, `THEIR` / `OUR HULL AT HALF`, `CORE EXPOSED` and how it
+      GONE`, `WE LOST AN ENGINE`); the centre saying only `THE FLEETS CLOSE`, `RESERVES OUT`, `CORE EXPOSED` and how it
       ended. Is `NEXT` easy to find against the hull, and the mark's two lines too much on a small window? Frame rate.
+- [ ] The fleet as a war (Tab+X flying for a side, from both sides; play one to its end): groups leaving the bays about
+      every 14 s; do you see two fleets meet in the middle, ships die, and bombing runs go in? A bomber you shoot from near
+      turns on you, then goes back to its run. At half a hull bar `RESERVES OUT`, and more ships than before. The six job
+      marks: useful, or clutter? An outlined red arrow at the edge for a breaker or raider at your own capital. An Aegis
+      beside its bombing run (Tab+X from sector 8): is it clear that it must die first? Does breaking parts with half your
+      damage still feel worth it? Frame rate and heat at the fullest, on High.
 - [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the
       Hegemony's shape clear on its shaded side; at battle stations, is the dim red at the bays and bridge enough warning; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
