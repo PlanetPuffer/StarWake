@@ -116,16 +116,16 @@ export const MATE_PRESENCE = 1;
  * In a squadron sector the wing waits for you and hunts by turns (src/sim/pairs.js), and so lands this share of what the
  * same wing lands fighting on its own (WING_FIRE and the rest above, which the objective sectors keep), by how many of
  * them fly (from 0 to 4): the anonymous `wing`'s, and each mate's by their tier. Measured in the sim beside the build
- * before it, the same seeds (both playable sides, sectors 4, 8 and 12, 12 to 16 seeds each and each its own roster, 90 s
+ * before it, the same seeds (both playable sides, sectors 4, 8 and 12, 16 seeds each and each its own roster, 90 s
  * of the wave phase, flown by tests/handskit.js's good pilot: beside one who holds still, they wait). Three hunt one at a
  * time where four hunt two, so a wing of three lands the least; a veteran loses the most, their secondaries waiting on
  * the gap they all share.
  */
 export const PAIRS_FIRE = Object.freeze({
-  wing: Object.freeze([0, 0.82, 0.87, 0.51, 0.58]),
-  rookie: Object.freeze([0, 0.78, 0.78, 0.47, 0.52]),
-  regular: Object.freeze([0, 0.87, 0.87, 0.41, 0.49]),
-  veteran: Object.freeze([0, 0.79, 0.79, 0.38, 0.44]),
+  wing: Object.freeze([0, 0.82, 0.87, 0.52, 0.6]),
+  rookie: Object.freeze([0, 0.83, 0.83, 0.51, 0.55]),
+  regular: Object.freeze([0, 0.86, 0.86, 0.48, 0.52]),
+  veteran: Object.freeze([0, 0.82, 0.82, 0.44, 0.5]),
 });
 
 /**

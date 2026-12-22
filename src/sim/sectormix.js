@@ -75,15 +75,16 @@ export const PAIR = 2;
  * keep them busy. (The sides design's front line. Most of the size was in the base, little in the step, so a wing of
  * two still fights a battle big enough for the gunned floor and a wing of four's stays inside the kill-time ceiling,
  * with no room on the field beyond the wing's own: see the objective sectors design, "Built: the sector mix".)
- * An objective sector's with a wing are 1 + OBJECTIVE_BASE: its wing fights on its own, where a squadron's waits for you
- * (see pairs.js) and leaves more of the work to you, so its waves are smaller. A wing of two hunts whole and keeps most
- * of its fire, so its waves shrink less (PAIR_BASE); a wing of three or four hunts by halves. These are where every band
- * holds (tests/curve.test.js, tests/squadbands.js): with 0.03 for a pair too, a geared Compact pilot's sector 12 falls
- * under its floor (0.89); with more than 0.03 for the others, two veterans in four places pass a Compact pilot's kill
- * time (2.004).
+ * An objective sector's with a wing are 1 + OBJECTIVE_BASE: its wing fights on its own, where a squadron's waits for
+ * you (see pairs.js) and leaves more of the work to you, so its waves are smaller. A wing of two hunts whole and
+ * keeps most of its fire, so its waves shrink less (PAIR_BASE); a wing of three or four hunts by halves. These are
+ * where every band holds (tests/curve.test.js, tests/squadbands.js): with 0.05 for a pair, a geared Compact pilot's
+ * sector 12 falls under its floor (0.89), and between 0.06 and 0.065 whole ships round a pair of veterans' larger
+ * waves away; for the others 0.0365 to 0.0385 holds: at 0.035 a regular and a veteran in three places leave that
+ * pilot a hair under it (0.8999), and at 0.04 a rookie and a veteran in four pass a Compact pilot's kill time.
  */
-export const SQUADRON_BASE = 0.03;
-export const PAIR_BASE = 0.06;
+export const SQUADRON_BASE = 0.0375;
+export const PAIR_BASE = 0.07;
 export const OBJECTIVE_BASE = 0.08;
 export const SQUADRON_STEP = 0.02;
 export const SQUADRON_FIELD = 1;

@@ -57,9 +57,9 @@ test("mates flying bring one more enemy onto the field for every MATE_ROOM of th
   assert.equal(sector(attack(2), matesOf(3)).sim.fieldMax, bare.fieldMax + Math.ceil(2 / MATE_ROOM), 'two places: two mates fly');
   const solo = { territory: HEGEMONY_SPACE, mix: SOLO };
   assert.equal(sector(solo, matesOf(2)).sim.fieldMax, sector(solo, []).sim.fieldMax, 'none fly solo');
-  const wavesAt = (mates, number) => sector(attack(4), mates, { number }).sim.waves;
-  const veterans = matesOf(4, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular' }));
-  const differ = [8, 9, 10, 11, 12].filter((number) => JSON.stringify(wavesAt(veterans, number)) !== JSON.stringify(wavesAt(regulars, number))); // whole ships: not in every sector
+  const ten = (mates, seed) => sector(attack(2), mates, { number: 10, seed }).sim.waves;
+  const veterans = matesOf(2, rankPerks(10)), regulars = veterans.map((m) => ({ ...m, tier: 'regular' }));
+  const differ = Array.from({ length: 12 }, (_, seed) => seed).filter((seed) => JSON.stringify(ten(veterans, seed)) !== JSON.stringify(ten(regulars, seed)));
   assert.ok(differ.length > 0, 'veterans flying size the waves (see planWaves veterans)');
 });
 
