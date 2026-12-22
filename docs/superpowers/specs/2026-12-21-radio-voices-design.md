@@ -401,9 +401,10 @@ radio's: who speaks, how often and the no-repeat memory are as built.
 
 | Ten runs of | | Lines said | Repeats inside a run | Repeats over the ten |
 |---|---|---|---|---|
-| Ordinary play, replayed | before | 159 to 170 | 0 | 57.8 |
+| Ordinary play, replayed | before | 161 | 0 | 57.8 |
 | | **built** | 203 | **0** | **23.5** |
-| Deep play, replayed | **built** | 420 | **0** | 147.5 |
+| Deep play, replayed | before | 301 | 0 | 165.4 |
+| | **built** | 420 | **0** | 147.5 |
 | Flown by a bot, Compact, seed 1 | before | 119 | 0 | 46 |
 | | **built** | 143 | **0** | **23** |
 | Flown by a bot, Hegemony, seed 2 | before | 114 | 0 | 41 |
