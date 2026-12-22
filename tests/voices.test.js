@@ -89,7 +89,7 @@ function flown({ mates = matesOf(2), run = {}, war = {}, wing = 3 } = {}) {
   const base = createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates);
   const it = { ...base, sector: 5, planet: false, twist: null, territory: HEGEMONY_SPACE, mix: { kind: 'squadron', role: 'attack', wing }, ...run, war: { ...base.war, ...war } };
   const options = sectorOptions(it), sim = createSim({ ...options, ship: shipStats({ ...startingProgress(7), side: 'compact' }) });
-  return { sim, air: options.sector.radio, w: sim.wing.find((s) => s.mate), run: it };
+  return { sim, air: { ...NO_AIR, ...options.sector.radio }, w: sim.wing.find((s) => s.mate), run: it }; // the air as the world has it
 }
 /** Whether `fact` holds in `f` (flown's), of `about`. */
 const holds = (f, fact, about = {}) => asking({ sim: f.sim, air: f.air, ...about })(fact, f.w);

@@ -100,7 +100,7 @@ import {
   ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
-import { HURT_SHARE, KILL_COUNTS, LAST_HULL, createRadio } from './radio.js';
+import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { blowAt, remembers } from './memory.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
@@ -701,7 +701,7 @@ export function createSim({
   let events = [];
   let nextId = 0;
   const emit = (ev) => events.push(ev);
-  const air = sector?.radio ?? NO_AIR; // what the run brings the radio (run.js airOf)
+  const air = { ...NO_AIR, ...sector?.radio }; // what the run brings the radio (run.js airOf)
 
   // A defend sector (see defend.js): its station stands at the arena's middle, in a clearing of STATION_ROOM.
   const defending = Boolean(sector) && !terrain && stage === null && sector.mix?.kind === 'defend';
@@ -3255,6 +3255,8 @@ export function createSim({
     emit({ type: 'warpIn', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
   }
 
+  let newRival = null; // here and remembered by one of the wing, not yet said: `{ ship, until }`
+
   /** Every arrival runs down; a ship (not a part) that has arrived says so. */
   function stepArrivals(dt) {
     const tick = (ship) => {
@@ -3264,12 +3266,13 @@ export function createSim({
       ship.arrival = 0; // on the step its time is up, not one later for the float's error
       if (!ship.alive || ship.mount) return;
       emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
-      // Said as a rival is here, not as they jump, so it does not fall on the wave's own call. Unknown to all, nothing.
-      if (ship.role === 'rival' && voices().some((w) => remembers(w.mate, ship.pilot.id))) callout('rivalIn', voices(), aboutRival(ship.pilot));
+      if (ship.role === 'rival' && voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
     };
     sim.enemies.forEach(tick);
     sim.wing.forEach(tick);
     sim.freighters.forEach(tick);
+    // Asked until the air is clear: the arrival or the wave has often just been called.
+    if (newRival && (!newRival.ship.alive || sim.time > newRival.until || callout('rivalIn', voices(), aboutRival(newRival.ship.pilot)))) newRival = null;
   }
 
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
@@ -5152,6 +5155,7 @@ export function createSim({
     const heard = from.filter((w) => w.alive && w.mate && w.pilot && w.side === player.side);
     const line = heard.length > 0 ? sim.radio.say({ what, from: heard, ...about, is: asking({ sim, air, ...about }) }, sim.time) : null;
     if (line) emit({ type: 'callout', ...line });
+    return line;
   }
 
   /** An enemy still flying against you, free (no part of a ship, none on your side): a sector so left is not clear on the radio. */

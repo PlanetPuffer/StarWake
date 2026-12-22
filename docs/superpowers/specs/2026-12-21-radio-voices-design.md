@@ -324,8 +324,8 @@ loads unchanged (`tests/fixtures/save-before-memory.json`, written on `main`).
 **Rulings while building**
 - A squadmate's word as a rival arrives is built here, not left to PR 3 as PR 1 ruled: it is a line about the past. Only
   a mate with a deed between them and that rival says anything, "I know that paint" and "Everyone act natural" included,
-  so an unknown rival still arrives in silence. It is said as they finish jumping in, clear of the wave's call. PR 3's
-  hail comes before it.
+  so an unknown rival still arrives in silence. It is asked from when they finish jumping in until the air is clear of
+  the arrival's or the wave's call, for at most `RADIO_GAP`. PR 3's hail comes before it.
 - The appendix's "shot them down before" is the rival having shot the speaker down ("put me in the ward"), and "they
   shot it down before" the speaker having shot the rival down.
 - "A friend avenged" is said by a mate whose own deed says that rival killed their friend.
