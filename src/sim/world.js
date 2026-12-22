@@ -4448,7 +4448,7 @@ export function createSim({
       ship.attackedAt = sim.time;
     }
     if (ship.flying && source >= 0 && source !== sim.home?.cap.id) ship.flying.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf): never your capital's turrets
-    if (ship.flying && (by !== null || source >= 0)) ship.flying.hitAt = sim.time; // a rival or an ace dodges a shot's hit, yours or a ship's, not a rock's or the heat's (see wing.js dodgeControls)
+    if (ship.flying && (by !== null || source >= 0)) ship.flying.hitAt = sim.time; // a named pilot or an ace dodges a shot's hit, yours or a ship's, not a rock's or the heat's (see wing.js dodgeControls)
     if (ship !== player && source >= 0 && source !== ship.id && source !== sim.home?.cap.id) { // a guardian rival's charge (see ai.js guardOf): never your capital's turrets either
       const h = (sim.hurtSide[ship.side] ??= { by: -1, of: -1, at: -Infinity });
       h.by = source;
@@ -4852,7 +4852,8 @@ export function createSim({
   /**
    * Arm `e` (an enemy, or an elite wingman) with `kit` (planKit's, kept as its `plan`): its roster primary, if any, and
    * its secondaries with a kit's numbers (see kitSecondaryStats). `glint` counts down a rail slug's tell. The enemy
-   * elites take turns with their secondaries (`shared`, see kitFree); an ace and the wing wait only on their own.
+   * elites take turns with their secondaries (`shared`, see kitFree), and so does a squadron sector's wing (pairs.js WING_GAP); an ace and any other wing wait only
+   * on their own.
    */
   function armKit(e, kit) {
     const ace = Boolean(e.ace) || e.pilot?.tier === 'veteran'; // a veteran flies their kit as an ace does
@@ -5081,7 +5082,8 @@ export function createSim({
    * first); the lance charges the same way and lets go once charged with the enemy inside the aim assist; flak fires at
    * it within FLAK_RANGE inside FLAK_CONE, a mine drops for it within MINE_BEHIND behind, and an EMP pulses once it has
    * been within EMP_IN of the pulse's radius for EMP_DWELL, or at once with an enemy missile on the wingman inside it.
-   * With no enemy to fight it fires nothing but that answer to a missile. A wingman waits only on its own KIT_GAP, with
+   * With no enemy to fight it fires nothing but that answer to a missile. A wingman waits only on its own KIT_GAP
+   * (and in a squadron sector on the gap its wing shares, see pairs.js WING_GAP), with
    * no wind-up and no warning: nothing of it is aimed at you.
    */
   function stepWingKits(dt) {

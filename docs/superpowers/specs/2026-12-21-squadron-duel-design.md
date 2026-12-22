@@ -283,8 +283,7 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 | Good, Hegemony veterans | 54 → 37% | 132 → 171 |
 
 - **Alone it never clears**: four veterans, sectors 5, 8 and 12, both sides, idle or firing at nothing.
-  `tests/winghelps.test.js` holds that and the shares. (A pilot who sits still with the trigger held is not a term: such
-  a one has cleared now and then, as an enemy crosses the guns every few seconds.)
+  `tests/winghelps.test.js` holds that and the shares, for regulars, over the twelve rosters together.
 - **Who your mates are matters**: §1 flew campaign 8's first four, a strong four. Beside those the wing still does 54, 60
   and 62% of an average Compact pilot's killing (sectors 5, 8, 12), and Hegemony veterans 58, 56 and 63%: over the 55 the
   average holds to. Slowing the wing for them would take a Hegemony pilot's regulars under the good pilot's 25%.
@@ -301,11 +300,21 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 | Stock pilot at sector 8, Compact | 3.017 | 3.145 | at least 3 |
 | The step from sector to sector | 1.075 | 1.0795 | 1.08 |
 
-- **The base is 0.03**, not 0.035: there, two veterans in four places take a Compact pilot's kill time to 2.004. The mates'
-  room did not have to move. The objective sectors keep 0.08 as `OBJECTIVE_BASE`.
+- **No one base holds them.** At 0.035 two veterans in four places take a Compact pilot's kill time to 2.004, and 0.03 is
+  the most a wing of three or four with mates can have. At 0.03 an unnamed wing broke four others: the geared Compact
+  pilot (0.89), the steps from a squadron's defence into a defend (1.265 of 1.23) and into a border (1.10 of 1.08), and
+  the step over a battle. The mates' room cannot mend the first, as no room moves kill time.
+- **What holds** *(Ruling; two settings beyond §8's)*: 0.03 for a wing of three or four, **0.06 for a pair** (`PAIR_BASE`: a
+  pair hunts whole and keeps most of its fire), and **an unnamed wing of three or four brings one more enemy at once**
+  (`UNNAMED_ROOM`), as one mate already does. The objective sectors keep 0.08 as `OBJECTIVE_BASE`.
 - **The term** is `PAIRS_FIRE` (`tests/curvekit.js`): what a wing that waits lands of what it landed, by how many fly and
   each mate's tier, 0.38 to 0.87.
-- #SENS
+- **The bands hold by less than the term is known to.** `PAIRS_FIRE` is measured to a few hundredths. If the wing in truth
+  lands 5% less, a Compact pilot's kill time is 2.003; 2% less, a Hegemony pilot's attrition is 1.5004. The margins
+  before this were as thin, on terms measured the same way.
+- An unnamed wing of three is held by no test, before or after (`tests/curve.test.js` holds two and four). A geared
+  Compact pilot with the Aegis bubble read 0.886 there before this.
+- `HOME_WING` (a wing your capital launches) is multiplied by the new term and was not measured again.
 - With `boss-staying` (#269) merged in, every figure is the same: it changes how long a boss lasts, and these bands read the
   waves.
 
@@ -313,7 +322,8 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 - They wait for your **first** shot, from the sector's start. A shot is anything you fire: guns, a secondary, an ability
   that attacks, a ram. The 10° are to an enemy's body, not its middle.
 - A hunter's turn stays theirs after a kill until they have been back beside you 4 s; then the one who has waited longest
-  goes. So for those seconds one fewer hunts, which is most of what brings the share down. Three hunt one at a time.
+  goes, so for those seconds one fewer hunts. A hunter with no one in reach for 3 s gives their turn to another who can
+  go. Three hunt one at a time.
 - One **covering** takes, within 300 of you, whoever shoots at you or is on your tail, then whoever shoots at them; one
   **holding**, whoever shoots at you or any of them. An enemy latched on counts as shooting. A mate with the guardian habit
   covers you by it.
@@ -321,4 +331,5 @@ own roster; the time counts a sector not cleared in 300 s as 300):
 - Unnamed wingmen follow the same rules; beacon and called wingmen do not. So "plays as today, seed for seed" is any sector
   but a squadron's (checked beside main: solo, escort, defend and intercept, both sides, two sectors each).
 - An EMP that answers a missile waits on the shared gap; only flares are free.
-- A mate dodges the enemy hunting them with its nose on them, or a hit, and only in squadron sectors.
+- A mate dodges the enemy hunting them with its nose on them, or a hit, and only in squadron sectors. One a Bloom rider
+  has turned against you dodges you there.

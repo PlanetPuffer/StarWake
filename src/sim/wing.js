@@ -2,7 +2,8 @@
 // the owner's rule: the enemy that last shot it first; else hunting the nearest fair enemy within its roam of you,
 // your target counted nearer (a nudge, not an order); and only with nothing to fight, a loose spot on your wing.
 // Each has a temperament (how far it roams, how soon it reconsiders, how long it holds a spot, its favourite spot),
-// so no two act alike and none is glued to a station. This module is pure: it plans an arrival from the wing's own
+// so no two act alike and none is glued to a station. In a squadron sector they wait for you and hunt by turns (see
+// pairs.js and dutyOf). This module is pure: it plans an arrival from the wing's own
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
@@ -318,7 +319,8 @@ function pickSpot(w, rng) {
 /**
  * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian mate
  * whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. In an escort or a defend it guards the
- * convoy or the station instead (see guardThink). Draws from `rng` (the wing's stream) only for spots.
+ * convoy or the station instead (see guardThink). In a squadron sector, only a hunter in their turn does all that; one
+ * covering you or holding keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
   if (w.side !== sim.player.side) { // a rider's, before any job of yours
@@ -352,7 +354,7 @@ export function think(w, sim, rng, dt) {
     const foe = (duty === 'cover' && w.flying?.habit === 'guardian' ? guardOf(w, sim) : null) ?? coverFoe(w, sim, duty);
     if (foe !== m.foe) m.pass = 0;
     m.foe = foe;
-    m.doing = !foe ? 'escort' : onYou(foe, sim) ? 'guard' : 'attacker';
+    m.doing = !foe ? 'escort' : w.flying?.habit === 'guardian' && onYou(foe, sim) ? 'guard' : 'attacker';
     if (foe) return;
     if (m.spot === null || m.linger <= 0) pickSpot(w, rng);
     m.spot = shoulder(w, sim);

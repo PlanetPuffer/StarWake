@@ -67,18 +67,23 @@ export const ATTACK_SWING = 0.4;
 
 /** A squadron's wing: two to four wingmen of your side (see world.js wingArrival). */
 export const SQUADRON_WING = Object.freeze([2, 4]);
+/** A squadron's wing this small hunts whole; a larger one at most half at once (see pairs.js). */
+export const PAIR = 2;
 /**
  * A squadron sector is a bigger battle: its waves are 1 + SQUADRON_BASE + SQUADRON_STEP a wingman times a solo
  * sector's, and its field holds SQUADRON_FIELD more enemies at once (over world.js MAX_ENEMIES) for each wingman, who
  * keep them busy. (The sides design's front line. Most of the size was in the base, little in the step, so a wing of
  * two still fights a battle big enough for the gunned floor and a wing of four's stays inside the kill-time ceiling,
- * with no room on the field beyond the wing's own: see the objective sectors design, "Built: the sector mix".) An
- * objective sector's with a wing are 1 + OBJECTIVE_BASE: its wing fights on its own, where a squadron's waits for you
- * (see pairs.js) and leaves more of the work to you. Every band holds with SQUADRON_BASE from 0.02 to 0.03 (0.035, and
- * two veterans in four places pass a Compact pilot's kill time, 2.004; 0.015, and one veteran in four makes sector 7 a
- * wall): the most of it is the room there is over the gunned floor.
+ * with no room on the field beyond the wing's own: see the objective sectors design, "Built: the sector mix".)
+ * An objective sector's with a wing are 1 + OBJECTIVE_BASE: its wing fights on its own, where a squadron's waits for you
+ * (see pairs.js) and leaves more of the work to you, so its waves are smaller. A wing of two hunts whole and keeps most
+ * of its fire, so its waves shrink less (PAIR_BASE); a wing of three or four hunts by halves. These are where every band
+ * holds (tests/curve.test.js, tests/squadbands.js): with 0.03 for a pair too, a geared Compact pilot's sector 12 falls
+ * under its floor (0.89); with more than 0.03 for the others, two veterans in four places pass a Compact pilot's kill
+ * time (2.004).
  */
 export const SQUADRON_BASE = 0.03;
+export const PAIR_BASE = 0.06;
 export const OBJECTIVE_BASE = 0.08;
 export const SQUADRON_STEP = 0.02;
 export const SQUADRON_FIELD = 1;
@@ -111,6 +116,12 @@ export const CAPITAL_FIELD = Object.freeze({ meridian: 2, bastion: 1 });
  */
 export const MATE_ROOM = 2;
 export const VETERAN_WAVE = 0.005;
+/**
+ * A squadron's wing of three or four with no mates in it brings this much room all the same (with your capital, by its
+ * design as the mates' is): hunting by halves, it leaves its sector lighter than the ones around it (without it, the
+ * step from a squadron's defence into a defend is 1.26, over its band, and into a border 1.10).
+ */
+export const UNNAMED_ROOM = 1;
 export const MATE_CAPITAL_ROOM = Object.freeze({ meridian: true, bastion: false });
 export const MATE_OBJECTIVE_ROOM = Object.freeze({ escort: true, defend: Object.freeze({ hegemony: true, compact: false }), intercept: true });
 /** Whether your squadron's mates bring room in an objective of `kind` its `holder` attacks (see MATE_OBJECTIVE_ROOM). */
@@ -129,19 +140,22 @@ export const isSquadron = (mix) => mix?.kind === 'squadron';
 export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
- * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (OBJECTIVE_BASE in an objective's) + SQUADRON_STEP a
- * wingman where a wing flies, with VETERAN_WAVE more for each of `veterans` of your squadron flying there (see MATE_ROOM); else 1.
+ * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (PAIR_BASE for a wing of two, OBJECTIVE_BASE in an
+ * objective's) + SQUADRON_STEP a wingman where a wing flies, with VETERAN_WAVE more for each of `veterans` of your
+ * squadron flying there (see MATE_ROOM); else 1.
  */
 export const waveScale = (mix, veterans = 0) => {
-  const wing = wingOf(mix);
-  return wing > 0 ? 1 + (isSquadron(mix) ? SQUADRON_BASE : OBJECTIVE_BASE) + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
+  const wing = wingOf(mix), base = !isSquadron(mix) ? OBJECTIVE_BASE : wing <= PAIR ? PAIR_BASE : SQUADRON_BASE;
+  return wing > 0 ? 1 + base + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
 };
 
 /** The room your squadron's `mates` flying in a wing of `wing` places add (see MATE_ROOM). */
 const mateRoom = (wing, mates) => Math.ceil(Math.min(mates, wing) / MATE_ROOM);
+/** …in a squadron sector, where a wing of more than PAIR brings what one mate does even with none (see UNNAMED_ROOM). */
+const pairedRoom = (wing, mates) => Math.max(wing > PAIR ? UNNAMED_ROOM : 0, mateRoom(wing, mates));
 /** The room a squadron's wing of `wing` places adds, `mates` of them your squadron's, with your `capital` (a design, or none). */
 const squadronRoom = (wing, mates, capital) => SQUADRON_FIELD * wing
-  + (capital ? CAPITAL_FIELD[capital] + (MATE_CAPITAL_ROOM[capital] ? mateRoom(wing, mates) : 0) : mateRoom(wing, mates));
+  + (capital ? CAPITAL_FIELD[capital] + (MATE_CAPITAL_ROOM[capital] ? pairedRoom(wing, mates) : 0) : pairedRoom(wing, mates));
 /**
  * The most room a sector adds to the field: an objective's, a squadron's with its biggest wing all mates (with your
  * capital, either design, or without it), a border's or Bloom space's.

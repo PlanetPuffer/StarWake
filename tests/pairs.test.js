@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { BACK_NEAR, LEAD_CONE, LEAD_RANGE, LEAD_TIME, REST_TIME, TURN_SHOWN, WING_GAP, createLead, goingIn, noteKill, noteShot, stepTurns } from '../src/sim/pairs.js';
+import { BACK_NEAR, EMPTY_TIME, LEAD_CONE, LEAD_RANGE, LEAD_TIME, REST_TIME, TURN_SHOWN, WING_GAP, createLead, goingIn, noteKill, noteShot, stepTurns } from '../src/sim/pairs.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { dodgeControls, dutyOf, think } from '../src/sim/wing.js';
@@ -101,7 +101,8 @@ test('at most half of three or four hunt at once; a wing of two hunts whole', ()
 });
 
 test('after a kill the hunter is back on your wing REST_TIME before the one who has waited longest goes', () => {
-  const sim = squad(4);
+  const sim = squad(4), them = foe(sim, 200);
+  for (const w of sim.wing) w.mind.foe = them; // each has someone to hunt
   stepTurns(sim, DT);
   const [a, b] = hunters(sim), [c] = sim.wing.filter((w) => !w.turn.hunting);
   a.flight.position.copy(sim.player.flight.position).x += BACK_NEAR + 100;
@@ -125,6 +126,26 @@ test('after a kill the hunter is back on your wing REST_TIME before the one who 
   stepTurns(pair, DT);
   noteKill(pair.wing[0], pair);
   assert.equal(hunters(pair).length, 2, 'a wing of two does not rest');
+});
+
+test('a hunter with no one to hunt for EMPTY_TIME gives the turn to another, and keeps it if there is no other', () => {
+  const sim = squad(3);
+  stepTurns(sim, DT);
+  const [a] = hunters(sim);
+  a.mind.foe = null;
+  for (let t = 0; t < EMPTY_TIME - 0.1; t += DT) stepTurns(sim, DT);
+  assert.deepEqual(hunters(sim), [a]);
+  for (let t = 0; t < 0.2; t += DT) stepTurns(sim, DT);
+  const [b] = hunters(sim);
+  assert.notEqual(b, a);
+  assert.equal(hunters(sim).length, 1);
+  b.mind.foe = foe(sim, 200);
+  for (let t = 0; t < 2 * EMPTY_TIME; t += DT) stepTurns(sim, DT);
+  assert.deepEqual(hunters(sim), [b], 'one with an enemy hunts on');
+  b.mind.foe = null;
+  for (const w of sim.wing) if (w !== b) w.stun = 100;
+  for (let t = 0; t < 2 * EMPTY_TIME; t += DT) stepTurns(sim, DT);
+  assert.deepEqual(hunters(sim), [b], 'no one else can go');
 });
 
 test("a wingman shot down, breaking off or docking gives up their turn", () => {
@@ -156,6 +177,9 @@ test('one covering takes who is on your tail, or shooting at you; one holding on
   tail.alive = false;
   Object.assign(sim.hurtYou, { by: near.id, at: sim.time });
   assert.equal(now(sim, w), near);
+  assert.equal(w.mind.doing, 'attacker', "'guard', and the call that goes with it, is a guardian's alone");
+  Object.assign(w.flying, { habit: 'guardian' });
+  now(sim, w);
   assert.equal(w.mind.doing, 'guard');
 
   sim.lead.shotAt = -Infinity;

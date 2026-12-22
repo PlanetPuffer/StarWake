@@ -9,6 +9,8 @@
 // Prints the case count, the failures (first 12) and the worst value seen for each band. A squadron sector is checked
 // on both its shapes, with its boss and boss-less, the boss-less one against the boss sector it replaces (the boss odds
 // design, §2 and its amendment; see curvekit.js holdsShapes): `overAtt` and `overKt` the most it comes out over it.
+// `step` is the most one sector is over the one before it, from sector 7. It holds no step between kinds of sector but
+// into an objective: tests/curve.test.js does (into a border, over a battle, out of a squadron's defence).
 import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, BOSSLESS_FROM, finaleOf, holdsBands, holdsShapes, interceptWaves, overBoss, pilot, rankFor, sectorWaves, wavesOf } from '../curvekit.js';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { RANK_TITLES, SIDE_IDS } from '../../src/sim/sides.js';
@@ -41,7 +43,7 @@ const worst = { gunned: [9], att: [0], kt: [0], s8: [9], step: [0], overAtt: [0]
 const note = (k, v, w, hi) => { if (hi ? v > worst[k][0] : v < worst[k][0]) worst[k] = [v, w]; };
 const tryHold = (what, fn) => { n++; try { fn(); } catch (e) { fails.push(`${what}: ${e.message.split('\n')[0]}`); } };
 for (const wing of Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i)) {
-  for (let size = 1; size <= wing; size++) for (const mates of multisets(size)) {
+  for (let size = 0; size <= wing; size++) for (const mates of multisets(size)) { // from an unnamed wing, no mates in it
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home) };
     for (const { primary, fit, rank, regulars } of flights) {
       const lift = rankPerks(rank).allyElites, what = `${wing}p [${mates}] ${primary}${JSON.stringify(fit)} r${rank}`;

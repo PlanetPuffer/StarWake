@@ -19,7 +19,7 @@ import { wingRefit } from '../src/sim/sides.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { NO_PERKS, rankPerks } from '../src/sim/ranks.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { MATE_ROOM, SOLO } from '../src/sim/sectormix.js';
+import { MATE_ROOM, SOLO, UNNAMED_ROOM } from '../src/sim/sectormix.js';
 import { markPaint } from '../src/gen/palettes.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
@@ -52,7 +52,8 @@ function sector(held, mates, { number = 5, planet = false, seed = 7 } = {}) {
 test("mates flying bring one more enemy onto the field for every MATE_ROOM of them, as many mates as the places hold, and veterans size the waves", () => {
   const bare = sector(attack(2), []).sim;
   assert.equal(sector(attack(2), matesOf(1)).sim.fieldMax, bare.fieldMax + 1);
-  assert.equal(sector(attack(4), matesOf(3)).sim.fieldMax, sector(attack(4), []).sim.fieldMax + Math.ceil(3 / MATE_ROOM));
+  assert.equal(sector(attack(4), matesOf(3)).sim.fieldMax, sector(attack(4), []).sim.fieldMax + Math.ceil(3 / MATE_ROOM) - UNNAMED_ROOM, 'an unnamed wing of four brings UNNAMED_ROOM of its own');
+  assert.equal(sector(attack(4), matesOf(1)).sim.fieldMax, sector(attack(4), []).sim.fieldMax, 'as much as one mate does');
   assert.equal(sector(attack(2), matesOf(3)).sim.fieldMax, bare.fieldMax + Math.ceil(2 / MATE_ROOM), 'two places: two mates fly');
   const solo = { territory: HEGEMONY_SPACE, mix: SOLO };
   assert.equal(sector(solo, matesOf(2)).sim.fieldMax, sector(solo, []).sim.fieldMax, 'none fly solo');

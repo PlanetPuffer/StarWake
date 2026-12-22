@@ -7,7 +7,7 @@ import { createRng, hashSeed } from '../src/core/rng.js';
 import {
   DEDUCTION, OBJECTIVES, OBJECTIVE_FROM, isObjective, objectiveBonus, objectiveCard, objectiveSizing, settleObjective,
 } from '../src/sim/objectives.js';
-import { MAX_FIELD_ROOM, MIX_FROM, OBJECTIVE_BASE, ORDINARY_REACH, SECTOR_MIX, SOLO, SQUADRON_BASE, SQUADRON_STEP, SPECIAL_KINDS, drawMix, fieldRoom, mixOdds, waveScale, wingOf } from '../src/sim/sectormix.js';
+import { MAX_FIELD_ROOM, MIX_FROM, OBJECTIVE_BASE, ORDINARY_REACH, PAIR_BASE, SECTOR_MIX, SOLO, SQUADRON_BASE, SQUADRON_STEP, SPECIAL_KINDS, drawMix, fieldRoom, mixOdds, waveScale, wingOf } from '../src/sim/sectormix.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { NO_TALLY, tallySector } from '../src/sim/campaign.js';
 import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
@@ -49,7 +49,7 @@ test("a sector's wing is its squadron's or its escort's: the waves' size reads i
   assert.equal(wingOf({ kind: 'escort', wing: 4 }), 4);
   const scale = (kind) => waveScale({ kind, role: 'attack', wing: 3 });
   assert.ok(Math.abs(scale('escort') - scale('squadron') - (OBJECTIVE_BASE - SQUADRON_BASE)) < 1e-9, "by their own bases: a squadron's wing waits for you, so its waves are smaller");
-  assert.equal(OBJECTIVE_BASE, 0.08);
+  assert.ok(Math.abs(waveScale({ kind: 'squadron', role: 'attack', wing: 2 }) - (1 + PAIR_BASE + SQUADRON_STEP * 2)) < 1e-9, 'a pair hunts whole, so its waves shrink less');
   assert.equal(waveScale(ESCORT), 1);
   const { rival, open } = OBJECTIVES.escort.sizing;
   assert.equal(fieldRoom(RIVAL, ESCORT), rival.field, "an escort's field has its space's room");
