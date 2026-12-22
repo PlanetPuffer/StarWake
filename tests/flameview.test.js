@@ -1,5 +1,6 @@
 // The flames as drawn: the engines' nozzle widths on the plans, a ship's flame and glow from setEngines, the capital
 // ships' flames, and the actors reading each ship's own flight (the brake and flames design, §4).
+import { hullOf } from '../src/sim/boss.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Matrix4, Vector3, Quaternion } from 'three';
@@ -102,12 +103,12 @@ const scaleAt = (flames, i) => {
   return s;
 };
 const capitalOf = (planned, over = {}) => ({
-  id: 1, plan: planned, radius: 500, alive: true, arrival: 0, crippled: false, doors: [], parts: null,
+  id: 1, plan: planned, hull: hullOf(planned), radius: 500, alive: true, arrival: 0, crippled: false, doors: [], parts: null,
   flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3(0, 0, -CAPITAL_SPEED) },
   ...over,
 });
 const view = (cap) => {
-  const root = new Group(), capitals = createCapitals({ capitals: [cap] }, root, { arrivalStreak: () => 0, arrivalFlash() {} });
+  const root = new Group(), capitals = createCapitals({ capitals: [cap], enemies: [], wing: [], player: { alive: false }, time: 0 }, root, { arrivalStreak: () => 0, arrivalFlash() {} });
   capitals.sync(1, 'low', 0);
   return { capitals, flames: flamesOfCapital(root), root };
 };

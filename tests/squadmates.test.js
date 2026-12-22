@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { EVENT_TYPES, FUSE_TIME, LIMP_TIME, createSim } from '../src/sim/world.js';
-import { ATTACKER_TIME, ELITE_WING_SHIELD, GUARD_REACH, MATE_ROAM, NUDGE, WING_HULL, think, wingControls, wingGrowth } from '../src/sim/wing.js';
+import { ATTACKER_TIME, ELITE_WING_SHIELD, GUARD_REACH, MATE_ROAM, NUDGE, WING_HULL, createDodge, think, wingControls, wingGrowth } from '../src/sim/wing.js';
 import { GUARD_TIME } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -19,7 +19,7 @@ import { wingRefit } from '../src/sim/sides.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { NO_PERKS, rankPerks } from '../src/sim/ranks.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
-import { MATE_ROOM, SOLO } from '../src/sim/sectormix.js';
+import { MATE_ROOM, SOLO, WING_ROOM } from '../src/sim/sectormix.js';
 import { markPaint } from '../src/gen/palettes.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
@@ -54,7 +54,8 @@ function sector(held, mates, { number = 5, planet = false, seed = 7 } = {}) {
 test("mates flying bring one more enemy onto the field for every MATE_ROOM of them, as many mates as the places hold, and veterans size the waves", () => {
   const bare = sector(attack(2), []).sim;
   assert.equal(sector(attack(2), matesOf(1)).sim.fieldMax, bare.fieldMax + 1);
-  assert.equal(sector(attack(4), matesOf(3)).sim.fieldMax, sector(attack(4), []).sim.fieldMax + Math.ceil(3 / MATE_ROOM));
+  assert.equal(sector(attack(4), matesOf(3)).sim.fieldMax, sector(attack(4), []).sim.fieldMax + Math.ceil(3 / MATE_ROOM) - WING_ROOM.none[4], 'an unnamed wing of four brings WING_ROOM of its own');
+  assert.equal(sector(attack(4), matesOf(1)).sim.fieldMax, sector(attack(4), []).sim.fieldMax, 'as much as one mate does');
   assert.equal(sector(attack(2), matesOf(3)).sim.fieldMax, bare.fieldMax + Math.ceil(2 / MATE_ROOM), 'two places: two mates fly');
   const solo = { territory: HEGEMONY_SPACE, mix: SOLO };
   assert.equal(sector(solo, matesOf(2)).sim.fieldMax, sector(solo, []).sim.fieldMax, 'none fly solo');
@@ -139,7 +140,7 @@ test("a mate flies their own ship in your side's paint with their marking, at th
     assert.ok(w.plan.parts.some((p) => p.material === 'mark'), 'their personal marking');
     assert.equal(w.palette.mark, markPaint('compact'));
     assert.deepEqual(w.flying.fly, pilotFlying(m.traits));
-    assert.equal(w.flying.dodge, null, 'a mate does not dodge: theirs is a build of its own (the owner, 2026-12-08)');
+    assert.deepEqual(w.flying.dodge, createDodge(), 'they dodge in a squadron sector (the squadron duel design, §2)');
   }
 });
 
@@ -307,6 +308,7 @@ function habitual(habit, traits = {}) {
   const { sim } = sector(attack(1), [{ ...m, habit, traits: { ...m.traits, ...traits } }]);
   const w = onShot(sim);
   for (const e of sim.enemies) e.alive = false;
+  sim.lead.shotAt = sim.time; // you are fighting, so a wing of one hunts (see pairs.js)
   run(sim, DT, () => controls(sim));
   return { sim, w };
 }

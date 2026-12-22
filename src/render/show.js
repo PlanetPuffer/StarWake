@@ -181,7 +181,7 @@ export function createShowView({ compile = () => {}, ...options }) {
     const root = new THREE.Group();
     scene.add(root);
     const actors = createActors(show.sim, root);
-    const capitals = createCapitals(show.sim, root, actors.effects); // a capital ship is drawn by its own view, not the actors'
+    const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
     let rocks = null;
     if (show.sim.asteroids.length) {
       rocks = [createAsteroids(show.sim), createSatellites(show.sim)];

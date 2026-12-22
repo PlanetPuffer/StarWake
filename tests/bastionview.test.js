@@ -43,8 +43,8 @@ const HIGH = buildCapitalMesh(BASTION, 'high');
 const LOW = buildCapitalMesh(BASTION, 'low');
 const ship = { hull: hullOf(BASTION), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
 
-test('the Bastion is drawn in four meshes, its hull, its lights, its marker lamps and its doors, the size of its hull', () => {
-  assert.deepEqual(meshesOf(HIGH).map((m) => m.name), ['hull', 'lights', 'lamps', 'doors']);
+test('the Bastion is drawn in its hull, its lights, its windows, its bays and its doors, the size of its hull', () => {
+  assert.deepEqual(meshesOf(HIGH).map((m) => m.name), ['hull', 'lights', 'windows', 'bays', 'doors']);
   assert.equal(HIGH.getObjectByName('doors').count, BASTION.doors.length * 2, 'each door two halves');
   const box = meshesOf(HIGH).reduce((b, m) => b.expandByObject(m), new THREE.Box3()), hull = hullOf(BASTION);
   assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);
@@ -83,14 +83,14 @@ test('a door shut fills its bay\'s mouth; open, its halves are in the decks over
   setDoors(HIGH, BASTION.doors.map(() => 0));
 });
 
-test('at high quality it has the Meridian\'s detail, windows, plating and panel lines; at low none of them and fewer sides', () => {
+test('at high quality it has the Meridian\'s detail, plating and panel lines and its decks of windows; at low the same windows, no plating, fewer sides', () => {
   const meridian = buildCapitalMesh(MERIDIAN, 'high');
   assert.ok(HIGH.userData.windows >= meridian.userData.windows * 0.6, `${HIGH.userData.windows} windows (the Meridian's ${meridian.userData.windows})`);
   assert.ok(HIGH.userData.plates >= meridian.userData.plates, `${HIGH.userData.plates} plates (the Meridian's ${meridian.userData.plates})`);
-  assert.equal(LOW.userData.windows, 0);
+  assert.equal(LOW.userData.windows, HIGH.userData.windows);
   assert.equal(LOW.userData.plates, 0);
-  const high = triangles(HIGH), low = triangles(LOW);
-  assert.ok(low < high * 0.6, `${low} triangles at low, ${high} at high`);
+  const high = triangles(HIGH), low = triangles(LOW), hull = (g) => g.getObjectByName('hull').geometry.index.count;
+  assert.ok(low < high * 0.7 && hull(LOW) < hull(HIGH) * 0.6, `${low} triangles at low, ${high} at high`);
   assert.ok(high < 120000, `${high} triangles at high`);
 });
 

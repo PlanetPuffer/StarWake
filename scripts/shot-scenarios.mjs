@@ -111,6 +111,81 @@ const FOCUS_CARD = (kind) => `(() => {
   return 'FAIL: no ${kind} card';
 })()`;
 
+/**
+ * For the capital's life shots (see docs/superpowers/specs/2026-12-21-living-capitals-design.md §4): your ship held
+ * `off` from a point on the flank of the capital `pick` (a page expression over `sim`) picks, looking at it, `frames`
+ * steps of `dt`, `hold` (page code, run each step) keeping what the state needs where it is. `flank` is 1 starboard,
+ * -1 port, 'lit' the one the star lights or 'shaded' the other; `along` is the point's place along the ship (its z).
+ * A near one (under 100 off) looks along the flank instead, to read its windows and bays.
+ */
+const CAPITAL_LOOK_AT = (pick, off, flank, along, hold = '') => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = ${pick};
+  if (!cap) return 'FAIL: no capital';
+  const sunward = new V(...sim.plan.star.pos).sub(cap.flight.position).dot(new V(1, 0, 0).applyQuaternion(cap.flight.quaternion)) > 0 ? 1 : -1;
+  const flank = { lit: sunward, shaded: -sunward }['${flank}'] ?? ${Number(flank) || 0};
+  const edge = cap.plan.design === 'meridian' ? 80 : 194, near = ${off} < 100;
+  for (let k = 0; k < 30; k++) {
+    ${hold}
+    const local = (x, y, z) => new V(x, y, z).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    const at = local(edge * flank, cap.plan.design === 'meridian' ? 0 : -18, ${along});
+    const eye = local((edge + ${off} * (near ? 0.8 : 0.88)) * flank, ${off} * (near ? 0.15 : 0.32), ${along} - ${off} * (near ? 0.6 : 0.36));
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); // the ship, not the pause screen
+  return cap.plan.name + ', ${off} off its ${flank} flank';
+})()`;
+
+/** Your own capital's sector: a squadron defence with your side's capital in it, every enemy cleared until none is left. */
+const OWN_CAPITAL = (side) => [
+  { call: JUMP(9, JSON.stringify({
+    territory: fillTerritory('yours', side, side === 'compact' ? 'hegemony' : 'compact'), mix: { kind: 'squadron', role: 'defence', wing: 4, capital: side === 'compact' ? 'meridian' : 'bastion' },
+    planet: false, twist: null, battle: null, sectorSeed: seedFor('belt', 4242),
+  }), `Boolean(starwake.sim.home)`) },
+  { call: `(() => { starwake.sim.invincible = true; for (let i = 0; i < 90; i++) { starwake.sim.killAllEnemies(); starwake.advance(1); } starwake.sim.killAllEnemies(); starwake.advance(5); starwake.__intruder = null; return starwake.sim.enemies.filter((e) => e.alive).length + ' enemies left, phase ' + starwake.sim.phase; })()` },
+];
+const MINE = 'sim.home.cap';
+/** A dart held `off` from your capital's starboard flank (its hull), far enough aft to stay out of the pictures. */
+const INTRUDER = (off) => `if (!sw.__intruder?.alive) sw.__intruder = sim.spawnEnemy('dart', cap.flight.position.clone(), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
+    if (sw.__intruder) { sw.__intruder.arrival = 0; sw.__intruder.flight.velocity.set(0, 0, 0); sw.__intruder.flight.position.set((cap.plan.design === 'meridian' ? 80 : 194) + ${off}, 60, 330).applyQuaternion(cap.flight.quaternion).add(cap.flight.position); }`;
+
+/** The other side's capital with its parts, arrived, alone in the middle of a fresh field. */
+const ENEMY_CAPITAL = (side) => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('belt', 4242) }), `!starwake.sim.home`) },
+  { call: `(() => {
+    starwake.sim.invincible = true;
+    const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+    sim.killAllEnemies();
+    const design = '${side}' === 'compact' ? 'bastion' : 'meridian';
+    return sim.warpCapital(new V(0, 0, 0), new Q(), design, { side: design === 'meridian' ? 'compact' : 'hegemony', parts: true, arrived: true }) ? design : 'FAIL: no capital';
+  })()` },
+];
+const THEIRS = 'sim.capitals[0]';
+const CLEAR_FIELD = 'for (const e of sim.enemies) if (!e.mount) e.alive = false;';
+
+/** The pictures of one state: far and near off the lit flank, the shaded flank at fighting range, and close along it at the bays. */
+const STATE_SHOTS = (name, pick, hold = '') => [
+  [600, 'lit', 0], [220, 'lit', 0], [450, 'shaded', 0], [55, 'lit', -100],
+].flatMap(([off, flank, along]) => [
+  { call: CAPITAL_LOOK_AT(pick, off, flank, along === 0 ? 0 : `(cap.plan.design === 'meridian' ? -120 : -170)`, hold) },
+  { shot: `${name}-${flank}-${off}` },
+]);
+
+/** Page code: `seconds` of game time with `hold` kept each tenth, so a state has settled. */
+const SETTLE_STATE = (pick, seconds, hold) => `(() => {
+  const sw = starwake, sim = sw.sim, cap = ${pick};
+  for (let k = 0; k < ${seconds} * 10; k++) { ${hold} sw.advance(0.1); }
+  return 'settled ${seconds} s';
+})()`;
+
+const DAMAGE = `for (let i = 0; i < cap.parts.length; i += 3) cap.parts[i].alive = false;`;
+const CRIPPLE = `for (const p of cap.parts) if (p.role === 'bay' || p.role === 'pdturret' || p.role === 'terracegun') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
+const EXPOSE = `cap.core ??= { hp: 400, left: 20, foe: -1 }; ${CLEAR_FIELD}`;
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -916,6 +991,30 @@ export const SCENARIOS = {
     describe: "an enemy Bastion with its parts, seen from attack range (300, 450 and 600 off its starboard flank, 300 off its port and its stern)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...capitalShots('bastion')],
   },
+  'capital-rest': {
+    describe: "your own capital (--side compact: the Meridian, hegemony: the Bastion) at rest, no enemy near: 600, 220 and 55 off its lit flank and 450 off its shaded one",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side), ...STATE_SHOTS('rest', MINE, 'sim.killAllEnemies();')],
+  },
+  'capital-stations': {
+    describe: "battle stations: your own capital with an enemy 80 off its hull (and on watch, with one 500 off), then the other side's in a raid",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side),
+      { call: SETTLE_STATE(MINE, 8, INTRUDER(500)) }, ...STATE_SHOTS('watch', MINE, INTRUDER(500)).slice(0, 4),
+      { call: SETTLE_STATE(MINE, 4, INTRUDER(80)) }, ...STATE_SHOTS('own', MINE, INTRUDER(80)),
+      ...ENEMY_CAPITAL(side), { call: SETTLE_STATE(THEIRS, 4, CLEAR_FIELD) }, ...STATE_SHOTS('enemy', THEIRS, CLEAR_FIELD),
+    ],
+  },
+  'capital-damaged': {
+    describe: "the other side's capital damaged (a third of its parts down), then crippled as its power dies and once it has, then falling",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...ENEMY_CAPITAL(side),
+      { call: SETTLE_STATE(THEIRS, 4, `${CLEAR_FIELD} ${DAMAGE}`) }, ...STATE_SHOTS('damaged', THEIRS, CLEAR_FIELD),
+      { call: SETTLE_STATE(THEIRS, 3, CRIPPLE) }, ...STATE_SHOTS('crippling', THEIRS, CRIPPLE).slice(0, 2),
+      { call: SETTLE_STATE(THEIRS, 6, CRIPPLE) }, ...STATE_SHOTS('crippled', THEIRS, CRIPPLE),
+      ...ENEMY_CAPITAL(side),
+      { call: SETTLE_STATE(THEIRS, 12, EXPOSE) }, ...STATE_SHOTS('falling', THEIRS, EXPOSE).slice(0, 4),
+    ],
+  },
   'bastion-hull': {
     describe: "an enemy Bastion's lit and shaded flanks, 300, 600 and 900 off, in the open and in a nebula, and 300 off at low quality",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...BASTION_HULL],
@@ -938,6 +1037,21 @@ export const SCENARIOS = {
         { call: BOUNTY_CARD(n) },
         { settle: 2 }, { wait: 800 },
         { shot: 'card' },
+      ];
+    },
+  },
+  wing: {
+    describe: "a squadron sector with a wing of four: gathered on your shoulders while you hold your fire, then GOING IN on two of their cards as you fight",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 3);
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ twist: null, planet: false, capital: null, battle: null, mix: { kind: 'squadron', role: 'attack', wing: 4 } }), `starwake.sim.lead && starwake.sim.wing.length > 0`) },
+        { settle: 1 },
+        { call: `starwake.advance(8), starwake.sim.wing.some((w) => w.turn.hunting) && 'FAIL: they hunt with your fire held'` },
+        { shot: 'waiting' },
+        { call: `(starwake.sim.lead.shotAt = starwake.sim.time, starwake.advance(0.5), starwake.sim.wing.some((w) => w.turn.hunting) || 'FAIL: no one hunts')` },
+        { shot: 'going-in' },
       ];
     },
   },

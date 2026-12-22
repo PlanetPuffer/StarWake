@@ -374,6 +374,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       off a planet ahead and slides past it; crippled (J in a raid) beside a planet, its drift stops short of it. Does a
       capital turned well off your heading still read as arriving ahead of you?
 
+- [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
+      and from 200, do both ships look alive; at battle stations, do the shutters, slits and red lines read as alarm and
+      not as a dead ship; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
+- [ ] A raid's frame rate and the Mac's heat alongside a capital on High, against before.
+
 ## Sector environments
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
@@ -792,3 +797,17 @@ Seen by the builder as stills (`npm run shot -- rivals`) and as transcripts; not
 - [ ] After being shot down by a rival, and after a run that went well: does the quoted line on the run-over screen fit?
 - [ ] Lose a mate to the Bloom for good: does the echo read as theirs, and as wrong?
 - [ ] A dozen runs: how often did a rival say anything at all, and did any line wear thin?
+
+## Your wing waits for you (squad-wing)
+
+In a squadron sector (the route's SQUADRON card), with three or four mates:
+
+- [ ] Let go of the trigger for ten seconds: they close up on your shoulders and the fight waits. Does it read as
+      waiting for you, or as their being broken?
+- [ ] Fight as you like to: do they feel like help, neither idle nor doing it for you? Is the sector now too long?
+- [ ] `GOING IN` on a mate's card as their turn comes: noticed, and gone soon enough (2.5 s)? Does the shorter hull bar
+      beside it look right?
+- [ ] An enemy on your tail: the mate covering you turns on it.
+- [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
+- [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
+- [ ] An escort with a wing, and a beacon wing: just as before.
