@@ -13,5 +13,6 @@
 - **Ships die in a fleet battle:** the two fleets' fire on each other does three times what it did.
 - **Your guns do half their damage to the parts of a battle's capital**, so breaking it is no longer yours alone. A raid's
   capital takes all of it, as before.
-- An Aegis in a fleet battle shelters its side's bombing run and aims at the ships that come for it, not only at you.
+- An Aegis in a fleet battle shelters its side's bombing run, flies fast enough to stay by it, and aims at the ships that
+  come for it, not only at you.
 - The card at half a hull bar says `RESERVES OUT`, as they leave.

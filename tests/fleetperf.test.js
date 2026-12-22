@@ -8,7 +8,7 @@
 // The bounds are set against the baseline as capital ships PR 4 times it (a beam boss only while its beam is up: see
 // benchkit.js timeSteps), measured when this file still ran alongside the suite's other files (the performance pass):
 // the exchanges at most 0.30 of it, the capitals adding at most 0.10 (three runs), the battle's best of three tries
-// then 0.82 to 1.27 (four runs; single tries up to 1.70); with the fleet war's 36 ships, 1.45 to 1.6 (the least of a few
+// then 0.82 to 1.27 (four runs; single tries up to 1.70); with the fleet war's 36 ships, 1.6 to 1.8 (the least of a few
 // rounds; one round on a loaded machine reads up to 3.4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +37,7 @@ test(`a Meridian and a Bastion trading broadsides, and either breaking up, step 
 // performance pass), over 10 s of battles SEEDS once both fleets are out to their cap (see benchkit.js fleetBattle). One
 // battle's count follows where its fight goes (its hulls' ranged 563 to 3,617 across these seeds), so they are pooled.
 // Measured again for the fleet war's 36 ships (its build 2; for twelve they were 624 and 298, the bounds 700 and 400): it
-// tests 1,508 spheres for its shots and 1,561 in its two hulls a step. With the foes not in chunks it tests 4,835, with
+// tests 1,636 spheres for its shots and 1,595 in its two hulls a step. With the foes not in chunks it tests 4,835, with
 // the solids not in clusters 2,682, so either broad phase undone fails the bounds. Each sphere costs about 10 ns (a
 // shot's) and 13 ns (a hull's: its solid's entry when it is reached), unloaded, on the bench machine, against the prism's
 // 190 µs step: the two are held under 9% and 14% of it.

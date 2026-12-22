@@ -320,7 +320,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       `RAIDER`, `AEGIS`, `TETHER`; azure yours, red theirs), your fleet's ships never bracketed as targets, the exposed core's glow,
       finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
       landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step: about
-      1.5 times the prism's fight with 18 a side out).
+      1.6 to 1.8 times the prism's fight with 18 a side out).
 - [ ] A fleet battle on the route (flying for a side, from sector 7; Tab+X for one at once): the card's FLEET BATTLE ·
       AGAINST line and two-hull icon, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
       on the front map, the destination on the line in the middle, tagged FLEET BATTLE, in the boost colour with its

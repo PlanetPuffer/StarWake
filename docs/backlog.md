@@ -1807,4 +1807,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The fleet (fleet war build 2)
 
 - Two ships of a group flying together have their job marks' words one over the other (`BREAKER` on `BREAKER`).
+- `fleetjobs.js` `fair()` does not look at sides. Nothing reaches it today (no fleet ship changes side with a quarry of its
+  new side's held); look again if one ever can.
+- A repaired ship waits for its own bay's turn (up to eight groups, near two minutes), so few fly twice.
 - A battle pays more than it did (see the design's Built: build 2): build 4 sets the win rates and should set the pay with them.
