@@ -86,6 +86,15 @@ export const SCENES = {
     }
     sw.advance(0.2);
   }`),
+  acid: SPACE('belt', 6, `{ // a leviathan close ahead, its wake and two spits' worth of acid between you and round you
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
+    s.invincible = true;
+    s.spawnBoss(f.position.clone().addScaledVector(fwd, 160), 'leviathan');
+    sw.advance(4);
+    const ahead = new V(0, 0, -1).applyQuaternion(f.quaternion);
+    for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
+    sw.advance(0.1);
+  }`),
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);

@@ -220,6 +220,11 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .gauge-fill { height: 100%; transform-origin: left; transition: transform 0.12s linear; }
 .gauge-value { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--ink); }
 .g-shield .gauge-fill { background: var(--shield); box-shadow: 0 0 10px var(--shield); }
+.g-shield { position: relative; }
+.gauge-acid { display: none; position: absolute; left: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; color: #b8ff80; }
+.g-shield.acid .gauge-label { visibility: hidden; }
+.g-shield.acid .gauge-acid { display: block; }
+.g-shield.acid .gauge-fill { background: #8fe04a; box-shadow: 0 0 10px #8fe04a; }
 .g-hull .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
 .g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
 .gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }

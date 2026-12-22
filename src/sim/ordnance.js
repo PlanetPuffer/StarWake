@@ -34,6 +34,7 @@ export function createOrdnance(max = 160) {
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (a dropped mine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
+    puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -108,6 +109,7 @@ export function createOrdnance(max = 160) {
       s.curve = spec.curve ?? 0;
       s.axis.copy(spec.axis ?? Z0);
       s.linger = spec.linger ?? 0;
+      s.puff = spec.puff ?? 0;
       api.activeCount++;
       return s;
     },

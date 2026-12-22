@@ -26,7 +26,7 @@ const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
-  'flak', 'shellWarn', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
+  'flak', 'shellWarn', 'lungeTell', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
   'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
@@ -461,6 +461,16 @@ function buildSound(ctx, every) {
       tone('sine', 1700, 480, t, 0.75, 0.07 * gain);
       tone('triangle', 1712, 486, t, 0.75, 0.03 * gain);
       burst(t, 0.75, 0.05 * gain, 'bandpass', 2600, 800); // the air it tears
+    },
+    /** A leviathan poised to lunge: a growl rising through the `seconds` of its tell, the strike at its top. */
+    lungeTell(seconds, gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime, step = seconds / 6;
+      for (let k = 0; k < 6; k++) { // each tone dies away, so it climbs in steps, louder each time
+        const f = 110 * 1.4 ** k, loud = (0.04 + 0.012 * k) * gain;
+        tone('sawtooth', f, f * 1.4, t + k * step, step * 1.4, loud);
+        tone('sine', f * 2, f * 2.8, t + k * step, step * 1.4, loud);
+      }
     },
     mineDrop() {
       const t = ctx.currentTime;

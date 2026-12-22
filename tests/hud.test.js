@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState, dangerous } from '../src/ui/hud.js';
 import { slotHint, twistNote } from '../src/ui/messages.js';
 import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
@@ -161,11 +161,19 @@ test('an empty slot key says whether the slot is still to buy, just has nothing 
   assert.equal(slotHint(3, { ...loadout, secondarySlots: 3 }, 'mattock'), 'SLOT 4 LOCKED · BUY IT IN THE HANGAR');
 });
 
+test('a leviathan in its frenzy says so on its bar, and its edge arrow warns through its charge and its lunge', () => {
+  const boss = { alive: true, role: 'leviathan', ai: { frenzied: true, mode: 'poise' }, dmg: { hull: 600, hullMax: 1200, shield: 0, shieldMax: 0, staying: createStaying(1200, 0.02, []) }, parts: [] };
+  assert.equal(bossTags(bossBar({ boss })), 'FRENZIED');
+  boss.ai.frenzied = false;
+  assert.equal(bossTags(bossBar({ boss })), '');
+  for (const [mode, warns] of [['weave', false], ['charge', true], ['poise', true], ['lunge', true], ['coil', false]]) assert.equal(dangerous({ ...boss, ai: { mode } }), warns, mode);
+});
+
 test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while a bay stands, and the phase marks', () => {
   assert.equal(bossBar({ boss: null }), null);
   const bay = { alive: true, role: 'hangar' }, turret = { alive: true, role: 'turret' };
   const boss = { alive: true, role: 'carrier', dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150, staying: createStaying(1200, 0.02, [0.6, 0.3]) }, parts: [turret, bay] };
-  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, marks: [0.6, 0.3], fuse: null });
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, frenzied: false, marks: [0.6, 0.3], fuse: null });
   bay.alive = false;
   assert.equal(bossBar({ boss }).armored, false, 'turrets alone do not armour it');
   boss.dmg.staying.hard = true;
@@ -445,4 +453,27 @@ test("the lance's readout: the charge ring to its charge time, then the overchar
   kit.phase = 'charging';
   kit.chargeT = 1.2;
   assert.deepEqual(chargeState(kit), { charge: 1, over: 0, charged: true, full: false }, 'no band to fill without an overcharge');
+});
+
+test('the shield gauge reads ACID while a boss\'s acid is on you', async () => {
+  const { installDom } = await import('./domkit.js');
+  const { arena } = await import('./simkit.js');
+  const { PerspectiveCamera } = await import('three');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  globalThis.window.innerWidth = 1280;
+  globalThis.window.innerHeight = 720;
+  const { createHud } = await import('../src/ui/hud.js');
+  const root = document.createElement('div'), hud = createHud(root), sim = arena();
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const draw = () => hud.update(sim, view, new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6), 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
+  const marked = () => root.querySelectorAll('.gauge').filter((e) => e.classList.contains('acid')).map((e) => e.classList.contains('g-shield'));
+  draw();
+  assert.deepEqual(marked(), []);
+  sim.player.acid = 1;
+  draw();
+  assert.deepEqual(marked(), [true], 'the shield alone');
+  sim.player.acid = 0;
+  draw();
+  assert.deepEqual(marked(), []);
 });
