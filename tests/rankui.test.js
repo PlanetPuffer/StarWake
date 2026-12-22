@@ -1,5 +1,5 @@
 // Rank titles and perks on the screens (the rank perks design): the dock's title, the Shop's Side section's ladder of
-// every rank's title and perk beside what it unlocks, and the run summary's standing line and promotion.
+// every rank's title and perk beside what it unlocks. The run-over screen's rank: summarymodel.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeElement, installDom } from './domkit.js';
@@ -7,7 +7,7 @@ import { FakeElement, installDom } from './domkit.js';
 installDom();
 const { createDock } = await import('../src/ui/dock.js');
 const { hangarSections } = await import('../src/ui/hangar.js');
-const { summaryRows, sideCards } = await import('../src/ui/screens.js');
+const { sideCards } = await import('../src/ui/screens.js');
 const { mergeLoadouts, startingProgress } = await import('../src/sim/progress.js');
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { ITEMS } = await import('../src/sim/arsenal.js');
@@ -62,11 +62,4 @@ test('the side-choice cards say your title with each side', () => {
   const [compact, hegemony] = sideCards(flying(null, { compact: { points: 31 } }));
   assert.equal(compact.standing, 'Sergeant · 31 standing · Lieutenant at 60');
   assert.equal(hegemony.standing, 'Recruit · 0 standing · Corporal at 10');
-});
-
-test('the run summary says your title, and announces a rank the run reached', () => {
-  const base = { score: 1, best: 1, sectorsCleared: 1, kills: 1, credits: 1, fromScore: 1, fromSectors: 0, fromChips: 0, mastery: [] };
-  const row = (standing) => summaryRows({ ...base, standing }).find(([label]) => label.startsWith('Standing'));
-  assert.deepEqual(row({ side: 'compact', gained: 3, points: 104, rank: 4, reached: false }), ['Standing · Meridian Compact', '+3 · Captain · 104 standing · Major at 150']);
-  assert.deepEqual(row({ side: 'hegemony', gained: 5, points: 152, rank: 5, reached: true }), ['Standing · Corvane Hegemony', '+5 · Promoted to Major · 152 standing']);
 });

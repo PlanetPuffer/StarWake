@@ -1,15 +1,13 @@
 // Title, side-choice, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
-import { scoreText, signedText } from './hud.js';
+import { scoreText } from './hud.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, keyText } from '../input/bindings.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
-import { SHIPS, standingOf } from '../sim/progress.js';
-import { PLAYABLE_SIDES, RANK_TITLES, SIDES, standingText } from '../sim/sides.js';
+import { standingOf } from '../sim/progress.js';
+import { PLAYABLE_SIDES, SIDES, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { createControls } from './controls.js';
-import { warRows } from './warmodel.js';
-import { summaryMaps } from './frontmapmodel.js';
-import { drawFrontMap, mapTitle } from './frontmap.js';
+import { createRunOver } from './runover.js';
 
 const keysOf = (...actions) => actions.map(keyText).join(' / ');
 
@@ -32,34 +30,6 @@ export function controlKeys() {
     sound: keysOf('sound'),
     tuning: keysOf('tuning'),
   };
-}
-
-/**
- * The run summary's rows, label and value, in the order the screen lists them: the credits are the net, what the run
- * earned less what the warp shop was paid, so they may be below 0, with what the war paid; last, the mastery it earned
- * each ship it flew (in the order they earned it), the standing it earned its side, if any, with your title or the
- * rank this run promoted you to, and what it did to the war (see warmodel.js warRows).
- */
-export function summaryRows(s) {
-  const rows = [
-    ['Score', s.newBest ? `${scoreText(s.score)} · NEW BEST` : scoreText(s.score)],
-    ['Best', scoreText(s.best)],
-    ['Sectors cleared', String(s.sectorsCleared)],
-    ['Kills', String(s.kills)],
-    ['Credits earned', signedText(s.credits)],
-    ['From score', signedText(s.fromScore)],
-    ['From sectors', signedText(s.fromSectors)],
-    ['From chips', signedText(s.fromChips)],
-  ];
-  if (s.fromTwists > 0) rows.push(['From twists and bounties', signedText(s.fromTwists)]);
-  if (s.fromRescues > 0) rows.push(['From rescues', signedText(s.fromRescues)]);
-  if (s.fromWar > 0) rows.push(['From the war', signedText(s.fromWar)]);
-  if (s.spent > 0) rows.push(['Warp shop', signedText(-s.spent)]);
-  for (const m of s.mastery) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
-  const st = s.standing;
-  if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `Promoted to ${RANK_TITLES[st.rank]} · ${st.points} standing` : standingText(st.points)}`]);
-  rows.push(...warRows(s.war));
-  return rows;
 }
 
 /** A colour as a number (0xrrggbb) as CSS writes it (#rrggbb). */
@@ -93,8 +63,6 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   const buttons = root.querySelector('.screen-buttons');
   const extra = root.querySelector('.screen-extra');
   const summary = root.querySelector('#summary');
-  const summaryList = summary.querySelector('dl');
-  const summaryFront = summary.querySelector('.summary-front');
   const sides = root.querySelector('#sides');
   const quality = root.querySelector('#btn-quality');
   let onTitle = true;
@@ -122,23 +90,23 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
     const b = e.target.closest('button[data-side]');
     if (b) onChooseSide(b.dataset.side);
   });
-  root.querySelector('#btn-continue').addEventListener('click', (e) => {
-    e.stopPropagation(); // what Continue opens may put the title up before this click reaches the screen
-    onContinue();
-  });
+  const runOver = createRunOver(summary, { onContinue });
+  const inner = root.querySelector('.screen-inner');
 
   /** Lay the screen out as one of its five faces. */
   function face(name, heading, subText) {
     onTitle = name === 'title';
     title.textContent = heading;
     sub.textContent = subText;
-    keys.hidden = name === 'summary' || name === 'sides' || name === 'controls';
+    keys.hidden = name === 'sides' || name === 'controls';
     if (name !== 'controls') controls.close();
     sides.hidden = name !== 'sides';
     action.hidden = name !== 'title';
     buttons.hidden = name !== 'pause';
     extra.hidden = name !== 'pause';
     summary.hidden = name !== 'summary';
+    inner.hidden = name === 'summary'; // the run-over screen lays the whole window out itself
+    root.classList.toggle('over', name === 'summary');
     root.classList.toggle('paused', name !== 'title'); // only the title takes a click anywhere
     root.hidden = false;
   }
@@ -177,27 +145,11 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
     showPause() {
       face('pause', 'PAUSED', PAUSE_SUB);
     },
-    showSummary(s) {
-      summaryFront.replaceChildren();
-      for (const map of summaryMaps(s.war)) { // the line moving to where this run left it; a war's end and the next front
-        const figure = document.createElement('figure');
-        figure.className = 'summary-map';
-        const caption = document.createElement('figcaption');
-        caption.textContent = mapTitle(map);
-        figure.append(caption);
-        drawFrontMap(figure, map);
-        summaryFront.append(figure);
-      }
-      summaryList.replaceChildren();
-      for (const [label, value] of summaryRows(s)) {
-        const dt = document.createElement('dt');
-        dt.textContent = label;
-        const dd = document.createElement('dd');
-        dd.textContent = value;
-        summaryList.append(dt, dd);
-      }
-      summary.classList.toggle('best', s.newBest);
-      face('summary', 'RUN OVER', `Reached sector ${s.sector}`);
+    /** The run-over screen for summary `s`; `how.still` when it is a saved one shown on opening the page. */
+    showSummary(s, how) {
+      runOver.show(s, how);
+      face('summary', 'RUN OVER', '');
+      runOver.focus();
     },
     /** Show the screen again as it was, after a panel covered it. */
     show() {
