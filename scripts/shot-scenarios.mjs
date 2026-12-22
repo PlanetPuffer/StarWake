@@ -618,7 +618,7 @@ export const SCENARIOS = {
       { call: BOSS_IN }, { settle: 3 },
       { call: PARADE({ until: MID_LEG }) }, { shot: 'leg' },
       { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
-      { call: PARADE({ until: '!ai.course.run && ai.course.age > 3 && ai.course.age < 4' }) }, { shot: 'turn' },
+      { call: PARADE({ until: '!ai.course.run && ai.course.age > 1.5' }) }, { shot: 'turn' },
       { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: 0.7 }) }, { shot: 'guns' },
       { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: -0.8 }) }, { shot: 'hatches' },
       { call: PARADE({ until: 'boss.fighters >= 2', more: 1.1, off: 260, fighters: true }) }, { shot: 'launch' },
