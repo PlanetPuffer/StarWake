@@ -116,6 +116,7 @@ test('a load goes through the merge functions: junk and old saves repair to a va
     tuning: { turn: 'fast' },
     bindings: { fire: 42 },
     quality: 'ultra',
+    frameRate: 'fastest',
     muted: 'maybe',
     lastRun: 17,
     mystery: { a: 1 },
@@ -127,12 +128,19 @@ test('a load goes through the merge functions: junk and old saves repair to a va
   assert.equal(keys.progress.shipSeed, 99);
   assert.ok(keys.loadouts.wayfarer);
   assert.equal(keys.quality, 'high');
+  assert.equal(keys.frameRate, '60');
   assert.equal(keys.muted, true);
   assert.equal(keys.lastRun, null);
   assert.equal('mystery' in keys, false);
   assert.ok(keys.tuning && typeof keys.tuning === 'object');
   assert.ok(keys.bindings && typeof keys.bindings === 'object');
   assert.deepEqual(sanitizeSave(buildSave('m', keys, 5), 1).keys, keys); // stable
+});
+
+test('a save keeps its frame rate setting, and one from before it gets the default', () => {
+  const kept = (frameRate) => sanitizeSave(buildSave('s', { progress: richProgress(), ...frameRate }, 5), 1).keys.frameRate;
+  assert.equal(kept({ frameRate: 'display' }), 'display');
+  assert.equal(kept({}), '60');
 });
 
 test('a write that fails half way leaves the old save in place', () => {

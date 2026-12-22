@@ -19,7 +19,7 @@ For building and running the game, see the [README](../README.md).
 | A / D | Roll |
 | Space | Boost |
 | Shift | Slow down (hold), to your least speed; let go and the ship returns to the throttle you had set. It ends a boost. Over a planet it stops short of a stall |
-| Esc | Pause: Resume, Loadout, Quality, Sound and End run |
+| Esc | Pause: Resume, Loadout, Quality, Frame rate (60, or the display's own: smoother on a fast screen, and a good deal hotter), Sound and End run |
 | M | Sound on / off (off until you turn it on; the toggle is also in the top-right corner of the menus and on the pause screen) |
 | `` ` `` | Tuning panel |
 

@@ -51,7 +51,7 @@ export function sideCards(progress) {
 
 const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 
-export function createScreens(root, { onStart, onResume, onQuality, onLoadout, onEndRun, onContinue, onChooseSide, onBindings }) {
+export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -65,6 +65,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   const summary = root.querySelector('#summary');
   const sides = root.querySelector('#sides');
   const quality = root.querySelector('#btn-quality');
+  const frameRate = root.querySelector('#btn-framerate');
   let onTitle = true;
   // The pause screen's Controls section: a rebind refreshes the controls list under it and goes to main.js to be saved.
   const controls = createControls(root.querySelector('#controls'), {
@@ -80,6 +81,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   });
   root.querySelector('#btn-resume').addEventListener('click', onResume);
   quality.addEventListener('click', onQuality);
+  frameRate.addEventListener('click', onFrameRate);
   root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
   root.querySelector('#btn-controls').addEventListener('click', () => {
@@ -163,6 +165,10 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
     },
     setQuality(q) {
       quality.textContent = `Quality: ${q === 'low' ? 'Low' : 'High'}`;
+    },
+    /** The frame rate setting (see platform/loop.js frameRateOf). */
+    setFrameRate(r) {
+      frameRate.textContent = `Frame rate: ${r === 'display' ? 'Display' : r}`;
     },
   };
 }

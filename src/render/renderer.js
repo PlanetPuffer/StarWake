@@ -1,8 +1,9 @@
 // WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to 2x); 'low' drops bloom
-// and renders at 1x, straight to the canvas.
+// and renders at 1x (lowframe.js).
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
 import { createHighFrame } from './highframe.js';
+import { createLowFrame } from './lowframe.js';
 import { createGpuTimer } from './gputimer.js';
 
 /** The view's near plane: with a 24-bit depth buffer, it sets how far apart two surfaces must be to tell which is in front (see capital.js LAYER). */
@@ -13,7 +14,8 @@ export function computePixelRatio(dpr, quality) {
 }
 
 export function createRenderer(canvas, { quality = 'high' } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // Each quality draws the scene into a buffer of its own and only whole screens to the canvas: nothing there to smooth or hide.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -23,7 +25,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(70, 1, VIEW_NEAR, 20000);
 
-  const high = createHighFrame();
+  const frames = { high: createHighFrame(), low: createLowFrame() };
 
   const bakes = createBakes(canvas, renderer); // after the renderer, whose own listener readies it for them
 
@@ -48,18 +50,19 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     },
     /**
      * Compile every material in the scene, hidden ones included, for the target `render` draws into (the
-     * high frame's buffer on high quality, the screen on low): a shader compiled for another target is a
-     * different program, and would compile again on first use.
+     * quality's own buffer): a shader compiled for another target is a different program, and would compile
+     * again on first use.
      */
     compile() {
       const target = renderer.getRenderTarget();
-      renderer.setRenderTarget(gfx.quality === 'high' ? high.target : null);
+      renderer.setRenderTarget(frames[gfx.quality].target);
       renderer.compile(scene, camera);
       renderer.setRenderTarget(target);
     },
     /** Draw something kept in a texture, now and whenever it is lost (see createBakes). */
     bake: bakes.add,
     setQuality(q) {
+      if (q !== gfx.quality) frames[gfx.quality].target.dispose(); // the largest buffer by far; drawn into again, it is made again
       gfx.quality = q;
       gfx.resize();
       gfx.compile(); // the other quality draws into another target, which needs its own programs
@@ -72,7 +75,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       const ratio = computePixelRatio(window.devicePixelRatio || 1, gfx.quality);
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
-      high.setSize(renderer.domElement.width, renderer.domElement.height);
+      for (const frame of Object.values(frames)) frame.setSize(renderer.domElement.width, renderer.domElement.height); // one not drawn yet takes no memory
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       sized = true;
@@ -83,8 +86,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       const t0 = performance.now();
       gpuTimer?.begin(renders++);
       try {
-        if (gfx.quality === 'high') high.render(renderer, scene, camera);
-        else renderer.render(scene, camera);
+        frames[gfx.quality].render(renderer, scene, camera);
       } finally {
         gpuTimer?.end(); // a throwing render must not leave the query open, or every later begin is refused
       }

@@ -757,6 +757,21 @@ Seen by the builder only as stills with injected events (`npm run shot -- messag
 - [ ] With a screen reader, cards and dangers are read, not every news line at once.
 - [ ] Refuse the mouse lock (Esc, then click at once): the notice, now at the foot of the window, reads clear of the gauges.
 
+## The frame-rate limit (run-cooler)
+
+- [ ] `Frame rate: 60` on the MacBook's own screen (120 Hz) and on the monitor, full screen: evenly smooth in a turning
+      fight, no stutter every few frames. The FPS in the corner reads about 60 (50 on a 100 Hz monitor, 72 on 144, 55 on 165).
+- [ ] The same after dragging the window from one screen to the other without a reload, and on battery with Low Power
+      Mode on (it holds the built-in screen at 60 Hz).
+- [ ] `Frame rate: Display` (pause screen, beside Quality) draws as before; the choice is still there after a reload.
+- [ ] Aiming with 60: does the ship feel any later to the mouse than with Display? If so, by how much is it worth the heat?
+- [ ] A quarter of an hour of play on each setting: is the computer cooler and its fan quieter?
+- [ ] The route tunnel and the dock's turning ship at 30: smooth enough, or should they run at 60?
+- [ ] Click into another app from the route screen and from the dock: the tunnel and the ship stand still, and go on when
+      you come back; nothing jumps.
+- [ ] Low quality: ship edges and thin struts as smooth as before.
+- [ ] An ion storm: the static still crawls over the screen while it lasts. A missile homing on you: its warning still blinks.
+
 ## Your wing waits for you (squad-wing)
 
 In a squadron sector (the route's SQUADRON card), with three or four mates:
