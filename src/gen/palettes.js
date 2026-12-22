@@ -96,23 +96,44 @@ const PALETTES = {
 /** A raider's finish: clean paint, its engines burning bright. A side's raiders wear it too (see sidepaints.js). */
 export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
 /**
- * A convoy's paints (gen/convoys.js; the owner, 2026-12-08: dark, "but not black or grey"): deep, dark hues that read
- * as coloured vehicles on sand, snow, rock and a city's streets, each with a light trim. The holder side's own where
- * it has one (the Compact's navy and ivory, the Hegemony's oxblood and bronze), else one of the rest.
+ * A convoy's paints (gen/convoys.js; the owner, 2026-12-21: weathered, military, "it can't be too colorful"): muted
+ * mid-tones that read as coloured vehicles on sand, snow, rock, lava and a city's streets, each with a worn off-white
+ * or sand trim. The holder side's own where it has one (the Compact's slate blue, the Hegemony's brick), else one of
+ * the rest; the clay sinks into rock and sand, so it is never picked there.
  */
+const CLAY = { body: 0x8d5e3f, accent: 0xd2c6a8, dark: 0x483528 }; // clay, sand
 export const CONVOY_PAINTS = {
-  compact: [{ body: 0x1d3a6e, accent: 0xcfc6ae, dark: 0x0f1a30 }],  // navy, ivory
-  hegemony: [{ body: 0x5c1a20, accent: 0xc89a52, dark: 0x2a0b0e }], // oxblood, bronze
+  compact: [{ body: 0x476190, accent: 0xd6d0c0, dark: 0x283448 }],  // slate blue, worn off-white
+  hegemony: [{ body: 0x994850, accent: 0xccb48a, dark: 0x482d30 }], // brick, sand
   other: [
-    { body: 0x7a3417, accent: 0xd0b080, dark: 0x341508 },  // rust, sand
-    { body: 0x184e2a, accent: 0xc9b27a, dark: 0x0a2412 },  // bottle green, khaki
-    { body: 0x125560, accent: 0xd8c8a0, dark: 0x08262b },  // deep teal, cream
-    { body: 0x54184e, accent: 0xc8a0b8, dark: 0x240a22 },  // plum, rose
+    CLAY,
+    { body: 0x677740, accent: 0xcdbf98, dark: 0x3e4828 }, // olive, sand
+    { body: 0x407277, accent: 0xd4ceba, dark: 0x284548 }, // dull teal, off-white
+    { body: 0x874f73, accent: 0xd5c7bb, dark: 0x48283c }, // dusty mauve, off-white
   ],
 };
+const NO_CLAY = new Set(['rocky', 'desert']);
 const CONVOY_LIGHTS = 0xfff0d8; // its lamps and screens: warm white, clear of every type colour
-/** A convoy's paint for holder `side`, picked by `rng` (one for the whole column, its gun too). */
-export const convoyPaint = (rng, side) => ({ ...rng.pick(CONVOY_PAINTS[side] ?? CONVOY_PAINTS.other), glow: CONVOY_LIGHTS, ...RAIDER_FINISH });
+const CONVOY_LAMPS = 0.5;       // …burning at this share of a raider's glow, so their bloom does not wash the paint out
+const CONVOY_RIM = 0x6a5a48;    // a thin warm rim round a vehicle
+/** A convoy's paint for holder `side` on `biome`'s ground, picked by `rng` (one for the whole column, its gun too). */
+export function convoyPaint(rng, side, biome) {
+  const paints = CONVOY_PAINTS[side] ?? CONVOY_PAINTS.other.filter((p) => p !== CLAY || !NO_CLAY.has(biome));
+  return { ...rng.pick(paints), glow: CONVOY_LIGHTS, lamps: CONVOY_LAMPS, rim: CONVOY_RIM, ...RAIDER_FINISH };
+}
+
+/**
+ * A migrating brood's own palettes: brighter flesh than a creature's (muted violet, green and wine), pale legs and a
+ * pale rim, each sac's lights its creature's.
+ */
+export const BROOD_PAINTS = [
+  { body: 0x553c78, accent: 0xb6a6cc, glow: 0x40ffd8, dark: 0x372848 }, // violet
+  { body: 0x3b6851, accent: 0xa9c9b8, glow: 0x30ffb0, dark: 0x284838 }, // green
+  { body: 0x743b43, accent: 0xcdaaae, glow: 0x00c8a0, dark: 0x48282d }, // wine
+];
+const BROOD_RIM = 0xc8e8da;
+/** One sac's palette of a brood's, picked by `rng`. */
+export const broodPaint = (rng) => ({ ...rng.pick(BROOD_PAINTS), rim: BROOD_RIM, ...FINISH.creature });
 const FINISH = {
   raider: RAIDER_FINISH,
   creature: { finish: 'flesh', glare: 0.4 },

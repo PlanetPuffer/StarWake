@@ -14,6 +14,7 @@
 // its point-defence and terrace mounts bare, its live turrets drawn apart (see turrets.js and actors.js); crippled, its
 // marker lamps go dark and its lights burn low.
 import * as THREE from 'three';
+import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
 import { hullGap, hullOf } from '../sim/boss.js';
@@ -483,10 +484,7 @@ function filled(material, fill) {
   return material;
 }
 function fillPatch(shader) { // one function for every fill, so they share one program (as ships.js rimPatch)
-  shader.uniforms.uFill = this.userData.fill;
-  shader.fragmentShader = shader.fragmentShader
-    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform float uFill;')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * ( 0.4 + 0.6 * saturate( dot( normal, normalize( vViewPosition ) ) ) );');
+  addFill(shader, this.userData.fill, `0.4 + 0.6 * ${FILL_FACING}`);
 }
 const hullMaterial = (fill) => filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill);
 const doorMaterial = (color, fill) => filled(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill);
