@@ -257,7 +257,7 @@ vec3 windows(vec3 base, vec3 p, vec3 n) {
   float glass = mix(mix(0.35, 0.75, glassy), pane, sharp) * facing;
   windowGlow = uWindow * 0.45 * facing * mix(0.4 * share, pane * lit, sharp);
   vec3 wall = mix(base, mix(base * 0.6, uGlass, 0.3 + 0.5 * glassy), glass * 0.65);
-  float glance = 1.0 - abs(dot(n, normalize(cameraPosition - p)));
+  float glance = 1.0 - clamp(abs(dot(n, normalize(cameraPosition - p))), 0.0, 1.0);
   return mix(wall, uSky, glassy * facing * glance * glance * glance * 0.6);
 }
 `;
