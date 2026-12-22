@@ -23,6 +23,7 @@ import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } fr
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
+import { MAX_FLIGHT } from '../sim/sectormix.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_RELAYS } from '../gen/sites.js';
 import { MAX_DISTRICTS } from '../gen/districts.js';
@@ -716,12 +717,17 @@ export function wardLine(ship, sim) {
   return warder ? `WARDED · ${encounterName(warder.role).toUpperCase()}` : '';
 }
 
-/** The most named pilots marked at once: as many as the old seating's most a sector; a rival flight is one in PR 1 (seating.js; flights of five come in PR 2). */
-export const PILOT_MARKS = 2;
+/** The most named pilots marked at once: a whole rival flight (seating.js). */
+export const PILOT_MARKS = MAX_FLIGHT;
 
-/** The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred), at most PILOT_MARKS. */
+/**
+ * The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred;
+ * `ON KITE` for one of a flight picking on your wingman KITE, the one to hit to save them), at most PILOT_MARKS.
+ */
 export function pilotMarks(sim) {
-  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({ ship: e, label: e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign }));
+  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({
+    ship: e, label: [e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign, e.order?.on && `ON ${e.order.on}`].filter(Boolean).join(' · '),
+  }));
 }
 
 /** The most enemy ships the right roster shows at once. */

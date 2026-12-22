@@ -846,3 +846,15 @@ In a squadron sector (the route's SQUADRON card), with three or four mates:
 - [ ] A mate with an enemy behind them dodges, without flying into you or a rock.
 - [ ] Land on your capital mid-fight (a squadron sector with it): the wing fights on while you are aboard.
 - [ ] An escort with a wing, and a beacon wing: just as before.
+
+## Rival flights PR 2
+
+Fly a squadron sector from 15 on, then bring a flight of five from the browser console:
+`starwake.sim.spawnFlight(starwake.run.war.pilots.slice(0,5))`.
+
+- They arrive together in a vee ahead of you, one news line (`FLIGHT OF 5`) and one hail.
+- With a wingmate badly hurt, two of them turn on them within 12 s, marked `ON <NAME>`; hitting one of the two draws it off.
+- With no wingmates, two come for you and the rest circle without firing.
+- One shot down to under a quarter of its hull says `PULLS OUT`, turns away and jumps; no kill counts.
+- Downing the leader and one more brings `THEY BREAK OFF`; the rest jump about 4 s later and the sector can clear.
+- Does it read as a team that has come for you? Is five too much alone, and too little with four wingmates?

@@ -369,3 +369,54 @@ Rulings:
 - A rival's kit (secondaries and module) turns on what they fight (`kitPreyOf`), you or a ship of your side; only a
   lock on you warns, and your ship's lock slow slows only a lock on you.
 - `kits.js TIER_RANK` stays unexported: `gunsAtTier` (exported) is all a rival's kit needs.
+
+## Built: PR 2 (flights of 2 to 5, flying as a squad)
+
+Built as amended by the squadron duel design (§3, §7; its build 2). `src/sim/squad.js` is one pure mind for a side;
+`src/sim/rivalsquad.js` puts its orders on a flight's ships.
+
+**As the spec says:** the size table and one forced flight a run (§2); the field's room (+1 a rival) and
+`MAX_FIELD_ROOM` up by five (§6); arriving together, one hail from the leader, two at a time on your worst-hurt mate for
+12 s, never more than two on you, covering their own, one hurt under a quarter of its hull pulling out, nerve with the
+whole flight breaking at half, and a rival's fire on your mates halved (`RIVAL_ON_MATE`); a rival shot down still moves
+the war's line 6 and is out 5 to 7 runs.
+
+**Rulings made while building, to overturn if wrong:**
+
+- The leader is the rival with a score to settle, else the highest tier (oaths and the nemesis are not built).
+- The mate picked on is marked by the pickers' names (`KITE · ON WREN`); radio calls for it are radio PR 4 and 5.
+- A flight of two picks on a mate with one, so the other can stay on you.
+- One held off you with no one else to go for circles you and holds fire; hitting it swaps it in.
+- A flight of one leaves hurt under a quarter too; the temporary break-off of PR 1 stays as a pilot's habit.
+- `RIVAL_ON_MATE` halves every rival's fire on every wingman of yours, a flight of one included.
+- The squadron duel's "at most two of a side out" and three-minute rule are the duel's, not a flight's.
+
+**The draw** is seven draws for any sector that may bring a flight (whether, how many, five picks), where §2 said two.
+
+**The ceiling *K* (§8, recommended 7, the owner's to pick).** Modelled (`tests/curvekit.js flightCost`, held in
+`tests/curve.test.js`): leader a veteran and the rest regulars (fresh), or all veterans (seasoned), against the maxed
+reference pilot with no wingmen. Kill time / attrition of the sector with the flight over without it, at the largest
+size drawn there:
+
+| Sector | Fresh | Seasoned |
+|---|---|---|
+| 4 (2) | 4.07 / 5.30 | 4.07 / 6.61 |
+| 8 (3) | 2.81 / 3.52 | 2.81 / 4.28 |
+| 12 (4) | 2.54 / 3.17 | 2.54 / 3.83 |
+| 15 (5) | 3.21 / 3.79 | 3.78 / 6.15 |
+
+Sectors 1 to 3 cannot fit any sensible ratio: their waves fall to the reference pilot in about a second, so even a flight
+of one (as PR 1 ships it) is 25 times. They are held by the floor only.
+
+**Flown in the sim** (`tests/tools/flightfight.mjs`, a flight by itself, scripted pilots who never break away or use a
+consumable; 12 fights a cell, sector 8, fights won of 12 by size 1 to 5):
+
+| Pilot | Alone | With three wingmen |
+|---|---|---|
+| Average | 11, 7, 4, 3, 2 | 12, 10, 11, 9, 6 |
+| Good | 12, 11, 8, 7, 8 | 12, 12, 12, 11, 12 |
+
+**The war's pace** (`tests/warpace.test.js`, a flight now breaking by nerve): ordinary play 8.99 runs on the mean
+(6 to 10); weak play loses 17 of 30 first wars, 31 of 60 (32 on main; over half needed). Nothing retuned.
+
+**How often:** 1,030 flights in 2,000 modelled runs (sectors 4 to 10): 746 of one, 229 of two, 53 of three, 2 of four.

@@ -897,14 +897,15 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
+ * `spare`: a ship it is kept off (a flight's two on you: see squad.js).
  */
-export function pickQuarry(ship, sim) {
+export function pickQuarry(ship, sim, spare = null) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
-  const habit = ship.flying?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
-    if (g && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
+    if (g && g !== spare && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
   }
   if (habit === 'hunter' && seen) return p;
   const rider = ship.role === 'rider';

@@ -13,7 +13,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { GUARD_TIME, pickQuarry } from '../src/sim/ai.js';
 import { DODGE, DODGE_STYLE, createDodge, dodgeControls } from '../src/sim/wing.js';
-import { RIVAL_FLOOR, RIVAL_SEEDS, RIVAL_THREAT } from './curvekit.js';
+import { RIVAL_FLOOR, RIVAL_SECONDS, RIVAL_SEEDS, RIVAL_THREAT } from './curvekit.js';
 import { TIER_TRAIT, duel, rivalOf } from './rivalkit.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
@@ -204,6 +204,7 @@ test('the floor: the reference pilot at full upgrades on a maxed rail driver tak
       + `${runs.filter((r) => r.kill === null).length} of ${SEEDS.length} past 60 s; on target ${on(runs)}% of the time, ${landed(runs)}% of shots landing `
       + `(without dodging: median ${median(plain.map((r) => r.kill ?? 60)).toFixed(1)} s, on target ${on(plain)}%, ${landed(plain)}% landing)`);
     assert.ok(median(kills) >= RIVAL_FLOOR[tier], `${tier}: ${median(kills)}`);
+    assert.ok(Math.abs(median(kills) / RIVAL_SECONDS[tier] - 1) <= 0.25, `${tier}: ${median(kills)} against the ceiling's term`);
     assert.ok(median(kills) > median(plain.map((r) => r.kill ?? 60)), `${tier}: dodging lengthens the fight`);
   }
 });

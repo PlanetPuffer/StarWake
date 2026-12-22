@@ -38,6 +38,8 @@ when the way of working changes (edit it in a PR like any other file).
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it. The limits: `tests/bosstime.test.js`.
 - `node tests/tools/radiorepeat.mjs [careers]`: how often the squad's radio says a line you have heard, in a run and over
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
+- `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3]`, `--log`, `--meet [--runs n]`: how
+  a rival flight fights, a transcript of one, and how often runs meet one (see that file).
 - `node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side s] [--reach 4-10] [--return] [--switch N] [--fall] [--quiet]`: flies
   whole runs in the sim and prints everything your squadron and the other side said, to read as a player would hear it, what the pilots came
   to remember, and what was said again; `--return`, `--switch` and `--fall` (your death ends each run) bring out the lines about the past (see that file).

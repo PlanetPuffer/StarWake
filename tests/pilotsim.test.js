@@ -14,12 +14,16 @@ import { DT, controls } from './simkit.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 const cast = castFor(newWar(4).campaign, 'compact').map((p) => ({ ...p, rival: true }));
-/** Sector 5 against the Hegemony, the cast all due: its forced flight comes (see seating.js). */
-const sector = (pilots) => ({ number: 5, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: RIVAL, pilots });
+/** Sector 3 against the Hegemony with a flight of one: a sector before 4 draws no larger; from 4 the forced flight comes (see seating.js). */
+const sector = (pilots, number = 5) => ({ number, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null, territory: RIVAL, pilots });
 const due = (c = cast) => ({ cast: c, due: c.map((p) => p.id), forced: false });
 
+/** The first seed whose sector 5 forced flight is one strong, and the first whose is three or more. */
+const seedOf = (want) => Array.from({ length: 200 }, (_, i) => i + 1).find((seed) => want(createSim({ seed, environment: 'belt', sector: sector(due()) }).flight?.pilots.length ?? 0));
+const SOLO_SEED = seedOf((n) => n === 1), SQUAD_SEED = seedOf((n) => n === 2);
+
 /** A sim with its flight, invincible, stepped (the waves before the flight's skipped) until its rival has landed; the events on the way. */
-function landed(seed = 3, pilots = due()) {
+function landed(seed = SOLO_SEED, pilots = due()) {
   const sim = createSim({ seed, environment: 'belt', sector: sector(pilots) });
   sim.invincible = true;
   const at = sim.waves.findIndex((w) => w.some((g) => g.flight));
@@ -58,14 +62,14 @@ test('a rival warps in at the head of their group, in their player ship, kit and
   assert.deepEqual(e.flying.fly, rivalFlying(pilot.traits));
   const arrive = events.filter((ev) => ev.type === 'pilotArrive');
   assert.equal(arrive.length, 1);
-  assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, ship: e.shipId, tier: pilot.tier, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, rival: true, side: 'hegemony' });
+  assert.deepEqual(arrive[0], { type: 'pilotArrive', id: e.id, ship: e.shipId, tier: pilot.tier, name: `${pilot.given} ${pilot.family}`, callsign: pilot.callsign, rival: true, side: 'hegemony', flight: 1, lead: true });
   assert.deepEqual(sim.pilotLog[pilot.id], { downed: null, killedYou: false, kills: 0 });
   const group = sim.enemies.filter((x) => x.wave === e.wave && x !== e && x.side === 'hegemony');
   assert.ok(group.length > 0, 'it came with its group');
 });
 
-test('a rival arrives FLIGHT_AHEAD ahead of the first ship of their group, as it spawns', () => {
-  const sim = createSim({ seed: 3, environment: 'belt', sector: sector(due()) });
+test('a rival alone arrives FLIGHT_AHEAD ahead of the first ship of their group, as it spawns', () => {
+  const sim = createSim({ seed: SOLO_SEED, environment: 'belt', sector: sector(due()) });
   sim.invincible = true;
   const at = sim.waves.findIndex((w) => w.some((g) => g.flight));
   let e = null, lead = null;
@@ -89,9 +93,20 @@ test('the wave around a rival keeps every ship, and the field has a place for th
     const strip = (waves) => waves.map((w) => w.map(({ flight, ...g }) => g));
     assert.deepEqual(strip(sim.waves), old.waves, 'no group gives up a ship');
     assert.equal(sim.waves.flat().filter((g) => g.flight).length, 1);
-    assert.equal(sim.fieldMax, MAX_ENEMIES + fieldRoom(RIVAL, null, 0) + 1);
+    assert.equal(sim.fieldMax, MAX_ENEMIES + fieldRoom(RIVAL, null, 0) + sim.flight.pilots.length);
     assert.equal(old.fieldMax, MAX_ENEMIES + fieldRoom(RIVAL, null, 0));
   }
+});
+
+test('two or more arrive together with their group, in formation, beside it, each logged with the others', () => {
+  const { sim, events, pilot } = landed(SQUAD_SEED);
+  const rivals = sim.enemies.filter((x) => x.role === 'rival');
+  assert.equal(rivals.length, sim.flight.pilots.length);
+  const arrive = events.filter((ev) => ev.type === 'pilotArrive');
+  assert.deepEqual(arrive.map((ev) => [ev.lead, ev.flight]), rivals.map((_, i) => [i === 0, rivals.length]));
+  assert.equal(arrive[0].callsign, pilot.callsign, 'the leader first');
+  assert.equal(new Set(rivals.map((x) => x.wave)).size, 1);
+  for (const r of rivals) assert.deepEqual(sim.pilotLog[r.pilot.id].flight, rivals.filter((o) => o !== r).map((o) => o.pilot.id));
 });
 
 test('without a cast the sim is as it was: no flight, no log', () => {

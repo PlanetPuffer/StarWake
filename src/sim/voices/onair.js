@@ -215,7 +215,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (!ship || !sim.player.alive) return; // nobody left to speak to
     if (ev.type === 'pilotArrive') {
       const p = ship.pilot;
-      hail(speaker(ship, { id: p.id, callsign: p.callsign, habit: p.habit, traits: p.traits, side: p.side, tier: p.tier, background: backgroundOf(p.seed, p.side) }, 'rival', p.rival));
+      const s = speaker(ship, { id: p.id, callsign: p.callsign, habit: p.habit, traits: p.traits, side: p.side, tier: p.tier, background: backgroundOf(p.seed, p.side) }, 'rival', p.rival);
+      if (ev.lead) hail(s); // a flight's one hail is its leader's
     } else if (ev.type === 'aceArrive') {
       const s = speaker(ship, { id: `ace ${ev.name}`, callsign: ev.name, habit: ACE_FLYING.habit, traits: ACE_FLYING.traits, side: 'rogue' }, 'ace');
       due('aceArrive', () => {
