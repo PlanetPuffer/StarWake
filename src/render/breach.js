@@ -21,6 +21,8 @@ export const CREW_AFTER = 7, CREW_IN = 1.5;
 /** So many to a crew, standing this far from the middle of the breach. */
 export const CREW = 3;
 const CREW_OUT = 19;
+/** A figure tries this many places round it for hull to stand on. */
+const TURNS = 12;
 /** A breach's hole, its soot and its fire's light reach this far (units, times its size). */
 export const HOLE = 8, SOOT = 36, LIGHT = 55;
 /** How big a breach each part leaves; the rest 1. */
@@ -198,15 +200,35 @@ const sectionOf = (p) => p.mount.section ?? p.mount.shields ?? null;
  */
 export function createBreaches(cap, uniforms) {
   const slots = Array.from({ length: SLOTS }, () => ({ part: -1, section: null, at: 0, order: 0, heat: 0, on: false, ground: [false, false, false] }));
-  const down = new Uint8Array(cap.parts?.length ?? 0);
+  const parts = [...(cap.parts ?? [])], down = new Uint8Array(parts.length); // its own: a finisher pins on more, which leave no breach
   let opened = 0;
   const still = { hull: cap.hull, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // the ship in its own frame
 
   /** Whether `s` is the only fire in a section that has fallen. */
   const lastOf = (s) => s.section !== null && Boolean(cap.fallen?.has(s.section)) && !slots.some((o) => o !== s && o.on && o.section === s.section);
 
+  /** Bring `_p` down against `out` onto the hull. False with none under it. */
+  function stand(out) {
+    let gap = hullGap(still, _p), fell = 0;
+    for (let n = 0; n < 8 && gap > 0.05 && fell < 20; n++) {
+      _p.addScaledVector(out, -gap);
+      fell += gap;
+      gap = hullGap(still, _p);
+    }
+    return fell > 0 && gap <= 0.05;
+  }
+
+  /** Whether `_p` is on top of one of the first `c` of slot `k`'s crew. */
+  function crowded(k, c) {
+    for (let o = 0; o < c; o++) {
+      const { x, y, z } = uniforms.uCrew.value[k * CREW + o];
+      if (slots[k].ground[o] && Math.hypot(_p.x - x, _p.y - y, _p.z - z) < 4) return true;
+    }
+    return false;
+  }
+
   function open(i, time) {
-    const part = cap.parts[i], { mount } = part;
+    const part = parts[i], { mount } = part;
     const burning = slots.filter((s) => s.on);
     if (burning.length >= BURNING) {
       const spare = burning.filter((s) => !lastOf(s) || s.section === sectionOf(part));
@@ -224,26 +246,23 @@ export function createBreaches(cap, uniforms) {
     if (Math.abs(out.z) > 0.9) _a.set(1, 0, 0);
     _b.crossVectors(out, _a).normalize();
     for (let c = 0; c < CREW; c++) {
-      const angle = 0.7 + opened * 2.4 + c * 1.15, foot = uniforms.uCrew.value[k * CREW + c];
       const reach = CREW_OUT * (SIZE[part.role] ?? 1) + 2 * c;
-      _p.copy(mount.offset).addScaledVector(_a, Math.cos(angle) * reach).addScaledVector(_b, Math.sin(angle) * reach).addScaledVector(out, 9);
-      let gap = hullGap(still, _p), fell = 0;
-      for (let n = 0; n < 8 && gap > 0.05 && fell < 20; n++) { // down onto it
-        _p.addScaledVector(out, -gap);
-        fell += gap;
-        gap = hullGap(still, _p);
+      slot.ground[c] = false;
+      for (let turn = 0; turn < TURNS && part.role !== 'bay' && !slot.ground[c]; turn++) {
+        const angle = 0.7 + opened * 2.4 + c * 1.15 + (turn * 2 * Math.PI) / TURNS;
+        _p.copy(mount.offset).addScaledVector(_a, Math.cos(angle) * reach).addScaledVector(_b, Math.sin(angle) * reach).addScaledVector(out, 9);
+        slot.ground[c] = stand(out) && !crowded(k, c);
       }
-      slot.ground[c] = part.role !== 'bay' && fell > 0 && gap <= 0.05;
-      foot.set(_p.x, _p.y, _p.z, 0);
+      uniforms.uCrew.value[k * CREW + c].set(_p.x, _p.y, _p.z, 0);
     }
   }
 
   return {
     slots,
     step(time, dt, crews) {
-      if (!cap.parts) return;
-      for (let i = 0; i < cap.parts.length; i++) {
-        const part = cap.parts[i], dead = part.alive ? 0 : 1;
+      if (!parts.length) return;
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i], dead = part.alive ? 0 : 1;
         if (dead === down[i]) continue;
         down[i] = dead;
         if (!part.mount) continue;

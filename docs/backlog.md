@@ -1821,4 +1821,5 @@ it), and add new deferred findings here in the PR that defers them.
 ## Capital damage (living capitals PR 3)
 
 - An ordinary hull hit leaves no mark on a capital, only a broken part does; a broadside's blast leaves none either.
-- Bays are never crewed at their breach: there is no floor to stand on at the mouth, where it burns.
+- Bays and the Bastion's engines are never crewed at their breach: there is nothing there to stand on.
+- A breach that opens within 2 s of another burning out can take its place, so that one goes out at once.

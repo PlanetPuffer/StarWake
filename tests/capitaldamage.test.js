@@ -12,7 +12,7 @@ import { createLife, lifeUniforms } from '../src/render/capitallife.js';
 import { BURNING, BURN_OUT, CATCH, CREW, CREW_AFTER, CREW_FROM, CREW_IN, SLOTS, createBreaches } from '../src/render/breach.js';
 import { CRIPPLED_PODS, MAX_PODS, POD_LIFE, createPods, hatches, podWay } from '../src/render/pods.js';
 import { fell, partsOf, raidSector, withParts } from './capitalkit.js';
-import { controls, run } from './simkit.js';
+import { DT, controls, run } from './simkit.js';
 
 const PLANS = [MERIDIAN, BASTION];
 
@@ -51,6 +51,25 @@ test('the last five parts to break burn, the oldest burning out as the sixth cat
   assert.ok(uniforms.uBreach.value.filter((b) => b.w > 0).length === SLOTS, 'the first is still going out');
   pass(BURN_OUT);
   assert.equal(uniforms.uBurning.value, BURNING);
+});
+
+test('a finisher\'s own parts, pinned on once the ship is crippled, open no breach', () => {
+  for (const holder of ['compact', 'hegemony']) {
+    const sim = raidSector(3, 8, holder), root = new THREE.Group(), view = createCapitals(sim, root, { arrivalStreak: () => 0, arrivalFlash() {} });
+    let time = 0;
+    const frame = (events) => { for (const ev of events) view.handle(ev); view.sync(1, 'high', time += DT); };
+    frame(run(sim, 8, () => controls(sim)));
+    const cap = sim.capitals[0], had = cap.parts.length;
+    for (let s = 0; s < 3; s++) frame(fell(sim, cap, s));
+    for (let i = 0; i < 600 && !sim.finisher; i++) frame(run(sim, DT, () => controls(sim)));
+    assert.ok(cap.parts.length > had, 'its couplings or its forge');
+    for (let i = 0; i < 180; i++) frame(run(sim, DT, () => controls(sim))); // what burnt out has gone
+    const { uBreach } = root.getObjectByName('hull').material.userData.uniforms, slots = () => JSON.stringify(uBreach.value.map((b) => b.toArray()));
+    const before = slots();
+    for (const p of cap.parts.slice(had)) p.alive = false;
+    for (let i = 0; i < 5; i++) { view.sync(1, 'high', time += DT); assert.equal(slots(), before, holder); }
+    view.dispose();
+  }
 });
 
 test('a whole section broken at once leaves five burning, never more', () => {
@@ -97,8 +116,7 @@ test('a crew comes out to each breach but a bay\'s, stands on the hull, and leav
       assert.ok(crew.every((c) => c.w === 0), 'not yet');
       pass(CREW_IN + 1);
       const out = crew.filter((c) => c.w === 1);
-      if (role === 'bay') assert.equal(out.length, 0);
-      else assert.ok(out.length >= 1, `${design} ${role}: nobody came`);
+      assert.equal(out.length, role === 'bay' ? 0 : CREW, `${design} ${role}: ${out.length} came`);
       const still = { hull: cap.hull, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
       for (const c of out) assert.ok(Math.abs(hullGap(still, new THREE.Vector3(c.x, c.y, c.z))) < 0.1, `${design} ${role}: a foot off the hull`);
       pass(0.1, false);
@@ -178,6 +196,27 @@ test('a whole ship sends off no pods, a crippled one a few, a falling one a stre
   const way = pods.mesh.geometry.attributes.aWay;
   const port = Array.from({ length: way.count }, (_, i) => way.getX(i) < 0).filter(Boolean).length;
   assert.ok(port > 0.4 * way.count && port < 0.6 * way.count);
+});
+
+test('crippled first and falling later, its pods go one by one, never a crowd at once', () => {
+  const { cap, pods, pass } = podScene();
+  cap.crippled = true;
+  pass(20);
+  cap.core = { left: 20 };
+  pass(1 / 30);
+  assert.ok(pods.out <= 1, `${pods.out} at once`);
+  pass(1);
+  assert.ok(pods.out >= 4 && pods.out <= 6, `${pods.out} in a second`);
+});
+
+test('the quality changed as they stream, they go on streaming', () => {
+  for (const [from, to] of [['low', 'high'], ['high', 'low']]) {
+    const { cap, pods, pass } = podScene();
+    cap.core = { left: 20 };
+    pass(12, from);
+    pass(2 * POD_LIFE, to);
+    assert.ok(pods.out >= 0.85 * MAX_PODS[to] && pods.out <= MAX_PODS[to], `${from} to ${to}: ${pods.out}`);
+  }
 });
 
 test('the stream is as thick however long a frame takes, and Low sends fewer', () => {

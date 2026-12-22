@@ -5,6 +5,7 @@
 // passes through them, and they slide out of your way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { hullGap, hullOf, hullPoint } from '../sim/boss.js';
 import { scatter } from './capitallife.js';
 
@@ -58,7 +59,7 @@ export function hatches(plan) {
   return list;
 }
 
-/** A pod, its nose along -z, under 5 long: a pale drum with an amber band, a nose, a port, its drive's long flame and a blinking lamp. `aGlow`: 0 its paint, 1 the flame, 2 the lamp, 3 lit. */
+/** A pod, its nose along -z, under 5 long but for its flame: a pale drum with an amber band, a nose, a port, its drive's long flame and a blinking lamp. `aGlow`: 0 its paint, 1 the flame, 2 the lamp, 3 lit. */
 function podGeometry() {
   const c = new THREE.Color();
   const part = (g, color, glow) => {
@@ -148,20 +149,23 @@ export function createPods(sim, root) {
   mesh.visible = false;
   root.add(mesh);
 
-  const ships = new Map(); // a capital's id → { due (when its next goes), sent (since crippled), n (all told) }
+  for (const plan of Object.values(CAPITAL_PLANS)) hatches(plan); // found as the view is built, not as a ship falls
+  const ships = new Map(); // a capital's id → { due (when its next goes), falling, sent (since crippled), n (all told) }
   const _at = new THREE.Vector3(), _way = new THREE.Vector3();
-  let time = 0, next = 0, last = -Infinity;
+  let time = 0, last = -Infinity;
 
   /** `cap`'s `n`th pod away at `at`. False when all are out. */
   function launch(cap, n, at, limit) {
-    if (at - born.getX(next % limit) < POD_LIFE - 1e-6) return false;
-    const i = next++ % limit, list = hatches(cap.plan), hatch = list[n % list.length];
+    let i = 0;
+    for (let k = 1; k < limit; k++) if (born.getX(k) < born.getX(i)) i = k; // the longest gone
+    if (at - born.getX(i) < POD_LIFE - 1e-6) return false;
+    const list = hatches(cap.plan), hatch = list[n % list.length];
     hullPoint(cap, hatch.pos, _at);
     _way.copy(hatch.way).applyQuaternion(cap.flight.quaternion).multiplyScalar(POD_SPEED);
     from.setXYZ(i, _at.x, _at.y, _at.z);
     way.setXYZ(i, _way.x, _way.y, _way.z);
-    born.setXY(i, at, scatter(next + 17));
-    for (const a of [from, way, born]) a.needsUpdate = true;
+    born.setXY(i, at, scatter(n + 17));
+    from.needsUpdate = way.needsUpdate = born.needsUpdate = true;
     last = at;
     return true;
   }
@@ -181,9 +185,10 @@ export function createPods(sim, root) {
         const falling = Boolean(cap.core || cap.breakup);
         if (!falling && !cap.crippled) continue;
         let s = ships.get(cap.id);
-        if (!s) ships.set(cap.id, s = { due: time + 0.6, sent: 0, n: 0 });
+        if (!s) ships.set(cap.id, s = { due: time + 0.6, falling, sent: 0, n: 0 });
         if (!falling && s.sent >= CRIPPLED_PODS) continue;
-        if (falling) s.due = Math.min(s.due, time + every);
+        if (falling && !s.falling) s.due = time + every; // the stream starts here, however long since the few
+        s.falling = falling;
         s.due = Math.max(s.due, time - POD_LIFE); // however long the last frame took
         for (; s.due <= time && (falling || s.sent < CRIPPLED_PODS); s.due += falling ? every : CRIPPLED_EVERY) {
           if (launch(cap, s.n, s.due, limit)) s.n++;
