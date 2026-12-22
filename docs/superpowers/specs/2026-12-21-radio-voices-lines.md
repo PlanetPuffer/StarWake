@@ -283,6 +283,13 @@ they mean all of them. A rival keeps their background and temper, so one who fle
 - [nemesis]: You know who this is. · They gave me a name because of you. I'd have kept my own. · People ask about us, you know. · Every ship I've flown has your holes in it. Come on, then.
 - [leading a flight]: Flight, spread out. The quiet one's mine. · {n} of us, one of you. I did ask for a fair fight.
 
+## the ward
+A rival you know is recovering, and calls anyway (spec §3.1).
+
+- Compact: Three more runs, they say. Don't let anyone else shoot you down. · The ward is very white. I think of you often. · They've let me have a window. I can see the fighting. I can't see you.
+- Hegemony: Bed four. It's dull. Stay alive till I'm out. · They say rest. I'm resting. I'm resting *at* you.
+- letters: Dear Ilse: the food is terrible and I'm winning at nothing.
+
 ## silence
 You are the one spoken to, and you do not speak. A few seconds after a hail.
 
@@ -396,3 +403,13 @@ Rivals in capitals here; the log tells them apart by colour and mark. Brackets a
 10. **Sector 10, the end of it.**
     PYRE, the Twice-Buried: Every ship I've flown has your holes in it. Come on, then. / *(a long fight; Pyre burns)* /
     PYRE: Who's going to chase you now? / *(nobody says anything for eight seconds)* / Quill: ...Clear, lead.
+
+# How the repeats were measured
+
+For the spec's §2.4. 18 squadron attacks (sectors 4 to 9, 2 to 4 mates of campaign seed 8) were flown in the sim with an
+invincible pilot weaving and firing, and everything the world asked the radio to say was recorded with its time. A career
+is ten runs: each sector's kind is drawn as the route draws it (the war's line in the middle), each sector with a wing
+plays 150 to 210 s of a recording, and both radios hear the same asks. **What was added by hand**, because an invincible
+pilot sees little of it: hits (0.4 a mate), breaking off (0.15), losses (0.12), rescues, waves, a boss half the time. So
+the kill share and the difference between the two radios are measured; the odds of the rarer moments are assumed. The
+prototype drew no story lines and no rivals. Doubling the bank was modelled by giving every line a twin.
