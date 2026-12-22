@@ -28,6 +28,19 @@ const ROLLED = ROADS.flatMap((biome) => Array.from({ length: SEEDS }, (_, i) => 
 }));
 const PLANNED = ROLLED.filter(([, , , plan]) => plan.convoy);
 
+test("a city's train has a long run to its station: no pilot who goes for another target first loses it outright", () => {
+  for (let seed = 601; seed <= 650; seed++) {
+    const plan = planConvoyDistricts(raw('city', seed), seed, { sector: SECTOR, start: START });
+    if (plan.convoy) assert.ok(roadLength(plan.convoy.points) >= 1700, `seed ${seed}: ${roadLength(plan.convoy.points).toFixed(0)}`);
+  }
+});
+
+test('a train tilts with its deck as it climbs', () => {
+  const points = [0, 20, 40, 60].map((x) => ({ x, z: 0, y: 40 + x / 4 }));
+  const c = createConvoy({ points }, { top: 10, space: 2 }, null, [3]);
+  assert.ok(Math.abs(c.nx[1] + 0.25 * c.ny[1]) < 1e-9 && c.ny[1] > 0.9, `${c.nx[1]} ${c.ny[1]}`);
+});
+
 test('convoys come from sector 5, about one surface in three, never on an ocean, in their biome\'s kinds', () => {
   for (let seed = 1; seed <= 300; seed++) assert.equal(convoyKind(seed, CONVOY_FROM - 1, 'rocky'), null);
   const rolled = Array.from({ length: 1200 }, (_, i) => convoyKind(i + 1, CONVOY_FROM, 'rocky')).filter(Boolean).length / 1200;
@@ -89,10 +102,10 @@ test('every road stays in the arena, on dry ground, out of every site and every 
     // It never doubles back or crosses itself, nor runs mostly on bridges (and a city's train never on one).
     for (let i = 0; i < points.length; i++) for (let j = i + 16; j < points.length; j++) assert.ok(flat(points[i], points[j]) >= 40, `${where}: the road meets itself at ${i} and ${j}`);
     const decked = points.filter((p) => p.y !== undefined).length / points.length;
-    assert.ok(biome === 'city' ? decked === 0 : decked <= 0.4, `${where}: ${decked.toFixed(2)} on bridges`);
-    // From by one site to by another.
-    const ends = sites ?? districts, reach = (e) => (sites ? 560 : e.dome + 3 * CITY_BLOCK); // a city's: a few blocks out
-    assert.ok(flat(points[0], ends[convoy.from]) <= reach(ends[convoy.from]) && flat(shelter.door, ends[convoy.to]) <= reach(ends[convoy.to]) && convoy.from !== convoy.to, `${where}: not from one to another`);
+    assert.ok(biome === 'city' ? decked === 1 && convoy.viaduct : decked <= 0.4, `${where}: ${decked.toFixed(2)} on bridges`);
+    // From by one site to by another; a city's from by a district to the station at its line's far terminal.
+    if (sites) assert.ok(flat(points[0], sites[convoy.from]) <= 560 && flat(shelter.door, sites[convoy.to]) <= 560 && convoy.from !== convoy.to, `${where}: not from one to another`);
+    else assert.ok(shelter.kind === 'station' && districts[convoy.from] && Math.max(Math.abs(shelter.door.x), Math.abs(shelter.door.z)) >= 600, `${where}: not to a terminal`);
   }
   // Every biome but the ocean has its convoys, between sites of every layout it stands.
   for (const biome of ROADS) {

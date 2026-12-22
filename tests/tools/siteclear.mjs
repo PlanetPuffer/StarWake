@@ -15,7 +15,7 @@
 // Prints medians a biome. Run it on this branch and, to compare, on another checkout's src (e.g. main's, extracted with
 // `git archive origin/main src | tar -x -C <dir>`, with a node_modules link beside it):
 //
-//   node tests/tools/siteclear.mjs [<path to a src folder>]
+//   node tests/tools/siteclear.mjs [<path to a src folder>] [biome,...]
 // See docs/superpowers/specs/2026-12-07-ground-sites-design.md, Built: PR 3.
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,7 +27,7 @@ const { mergeLoadout } = await import(pathToFileURL(`${root}/sim/loadout.js`).hr
 const { LINE_DRAIN } = await import(pathToFileURL(`${root}/sim/domes.js`).href);
 
 const DT = 1 / 60, CAP = 30, OUT = 60, UP = 90, NEAR = 300, FLY = 80, SURFACES = 6;
-const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien', 'city'];
+const BIOMES = process.argv[3]?.split(',') ?? ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien', 'city'];
 const FORWARD = new Vector3(0, 0, -1), UPV = new Vector3(0, 1, 0);
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

@@ -8,7 +8,9 @@ import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, PROP_REACH, createProps } from '../gen/props.js';
 import { OVERGROWN, propsGeometry } from './props.js';
-import { BUILDING_SHAPES, buildingsGeometry, withWindows } from './buildings.js';
+import { buildingsGeometry, setLook, withWindows } from './buildings.js';
+import { LOOKS, cityLook } from './palettes.js';
+import { BUILDING_SHAPES } from '../gen/formations.js';
 import { createWater } from './water.js';
 import { radialFog } from './fog.js';
 import { NOISE_GLSL } from './glsl.js';
@@ -156,13 +158,16 @@ const SKY_FRAGMENT = /* glsl */ `
  * The surface world of `sim` (whose `terrain` is set) under `root`: `update(time, camera, quality, dust)` each frame sets
  * the ground's detail for the quality, streams the chunks, moves the sky, liquid and clouds with the camera and turns
  * the sky to dust by `dust`, how deep in a wall of it the camera is (0 to 1, see storm.js);
- * `dispose()` frees what it built.
+ * `dispose()` frees what it built. A city wears a palette (see palettes.js): `look` is the one it wears (null
+ * elsewhere), its sky over the plan's in this view alone, and `nextLook()` (a debug key) redraws it in the next.
  */
 export function createSurfaceWorld(sim, root, scene) {
   const { terrain } = sim;
   const { plan } = terrain;
   const colors = groundColors(plan);
-  const horizon = new THREE.Color(plan.sky.horizon).multiplyScalar(SKY_LIGHT), zenith = new THREE.Color(plan.sky.zenith).multiplyScalar(SKY_LIGHT);
+  let worn = plan.biome === 'city' ? cityLook(sim.seed) : null, look = worn === null ? null : LOOKS[worn];
+  const skyOf = (of) => of?.sky ?? plan.sky; // the lights stay the plan's, so a target is lit the same in any palette
+  const horizon = new THREE.Color(skyOf(look).horizon).multiplyScalar(SKY_LIGHT), zenith = new THREE.Color(skyOf(look).zenith).multiplyScalar(SKY_LIGHT);
   const sunColor = new THREE.Color(sim.plan.star.color).lerp(new THREE.Color(0xffffff), 0.5); // the air pales the star's colour
   const sunDir = sunDirection(plan);
 
@@ -191,14 +196,14 @@ export function createSurfaceWorld(sim, root, scene) {
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark);
   const ground = detail.material;
-  const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
-  const props = createProps(terrain, sim.seed, sim.clearings);
+  const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })), look ?? undefined);
+  const props = createProps(terrain, sim.seed, sim.clearings, sim.rails ?? undefined);
   // A ruins overlay's cluster (see gen/ruins.js): one mesh of prop shapes, drawn as the sim meets it, overgrown where the ground lives.
   const ruins = sim.ruins ? new THREE.Mesh(propsGeometry(sim.ruins.pieces, colors, { overgrown: OVERGROWN[terrain.plan.biome] }), ground) : null;
   if (ruins) root.add(ruins);
   // A city's districts' stands (see gen/districts.js): one mesh of building shapes under their targets, as the sim meets them.
-  const standsGeo = sim.stands?.length ? buildingsGeometry(sim.stands) : null;
-  const stands = standsGeo ? new THREE.Mesh(standsGeo, buildingMaterial) : null;
+  const standsOf = () => buildingsGeometry(sim.stands, { look, detail: false }); // no detail nor light on a stand: its target's beacon is the only one
+  const stands = sim.stands?.length ? new THREE.Mesh(standsOf(), buildingMaterial) : null;
   if (stands) root.add(stands);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
@@ -228,7 +233,7 @@ export function createSurfaceWorld(sim, root, scene) {
       const all = props.chunk(i, j);
       const drawn = propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors);
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
-      const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)));
+      const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)), look ? { look } : undefined);
       if (city) meshes.push(new THREE.Mesh(city, buildingMaterial));
       root.add(...meshes);
       chunks.set(key, meshes);
@@ -275,6 +280,25 @@ export function createSurfaceWorld(sim, root, scene) {
   build(Infinity); // the ground in view is there from the first frame
 
   return {
+    get look() { return look; },
+    nextLook() {
+      if (!look) return null;
+      worn = (worn + 1) % LOOKS.length;
+      look = LOOKS[worn];
+      horizon.set(skyOf(look).horizon).multiplyScalar(SKY_LIGHT);
+      zenith.set(skyOf(look).zenith).multiplyScalar(SKY_LIGHT);
+      scene.fog.color.copy(horizon);
+      setLook(buildingMaterial.userData.windows, look);
+      for (const { sprite } of clouds) sprite.material.color.set(0xffffff).multiplyScalar(0.8).lerp(horizon, 0.3);
+      for (const meshes of chunks.values()) for (const mesh of meshes) { root.remove(mesh); mesh.geometry.dispose(); }
+      chunks.clear();
+      build(Infinity);
+      if (stands) {
+        stands.geometry.dispose();
+        stands.geometry = standsOf();
+      }
+      return look;
+    },
     update(time, camera, quality, dust = 0) {
       detail.setQuality(quality);
       detail.setTime(time);
