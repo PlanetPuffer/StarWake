@@ -4,21 +4,21 @@
 export function createSpatialGrid(cellSize) {
   const cells = new Map();
   const used = [];
-  const seen = new Set();
   const inv = 1 / cellSize;
   const key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
-  /** Everything in the cells the box from (ax, ay, az) to (bx, by, bz) overlaps, once each, into `out`. */
+  /**
+   * Everything in the cells the box from (ax, ay, az) to (bx, by, bz) overlaps, once each, into `out`. What it has found
+   * is looked for in `out` itself: a query finds a few things, and a set made for each costs more than the look.
+   */
   function gather(ax, ay, az, bx, by, bz, out) {
-    seen.clear();
+    const from = out.length;
     const x0 = Math.floor(ax * inv), x1 = Math.floor(bx * inv);
     const y0 = Math.floor(ay * inv), y1 = Math.floor(by * inv);
     const z0 = Math.floor(az * inv), z1 = Math.floor(bz * inv);
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
       const arr = cells.get(key(x, y, z));
       if (!arr) continue;
-      for (const item of arr) {
-        if (!seen.has(item)) { seen.add(item); out.push(item); }
-      }
+      for (let i = 0; i < arr.length; i++) if (out.indexOf(arr[i], from) < 0) out.push(arr[i]);
     }
     return out;
   }

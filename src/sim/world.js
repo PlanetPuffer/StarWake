@@ -7034,15 +7034,15 @@ export function createSim({
    */
   function stepCreatures(dt) {
     const p = player.flight;
+    const touching = (e, s, gap) => s?.alive === true && e.flight.position.distanceTo(s.flight.position) < s.radius + e.radius + gap;
     for (const e of sim.enemies) {
       if (!e.alive) continue;
-      const touching = (s, gap) => s?.alive === true && e.flight.position.distanceTo(s.flight.position) < s.radius + e.radius + gap;
       if (e.role === 'leech' || e.role === 'rider') {
         const ai = e.ai, leech = e.role === 'leech';
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (!e.latch) {
           const host = preyShip(e, sim);
-          if (ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || !touching(host, LATCH_GAP)) continue;
+          if (ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || !touching(e, host, LATCH_GAP)) continue;
           if (leech ? ridersOn(sim.enemies, host, 'leech').length >= LEECH_MAX : !rideable(host, sim, e)) continue;
           latchOn(e, host);
         }
@@ -7057,13 +7057,13 @@ export function createSim({
       } else if (e.role === 'spore') {
         e.ai.life -= dt;
         const prey = preyShip(e, sim);
-        if (touching(prey, SPORE_POP)) {
+        if (touching(e, prey, SPORE_POP)) {
           destroy(e, null);
           hurt(prey, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(prey.flight.position).normalize(), null, null, e.id);
         } else if (e.ai.life <= 0) destroy(e, null);
       } else if (e.role === 'needlefin') {
         const s = e.ai.shoal, prey = preyShip(e, sim);
-        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(prey, FIN_GAP)) { // once a run, flying on
+        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(e, prey, FIN_GAP)) { // once a run, flying on
           e.ai.nipped = s.run;
           hurt(prey, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(prey.flight.position).normalize(), null, null, e.id);
         }
@@ -7072,7 +7072,7 @@ export function createSim({
         if (e.hidden) {
           e.ai.timer -= dt;
           if (e.ai.timer <= 0 || preyFor(e).some((s) => e.flight.position.distanceTo(s.flight.position) < MIMIC_WAKE)) wake(e);
-        } else if (e.ai.mode === 'lunge' && touching(prey, BITE_GAP)) {
+        } else if (e.ai.mode === 'lunge' && touching(e, prey, BITE_GAP)) {
           e.ai.mode = 'circle';
           e.ai.timer = MIMIC_GAP;
           const away = _w.copy(prey.flight.position).sub(e.flight.position).normalize();
@@ -7081,12 +7081,12 @@ export function createSim({
         }
       } else if (e.role === 'veilwing' && e.ai.mode === 'rake' && !e.ai.struck) {
         const prey = preyShip(e, sim);
-        if (!touching(prey, RAKE_GAP)) continue; // once a pass, flying on
+        if (!touching(e, prey, RAKE_GAP)) continue; // once a pass, flying on
         e.ai.struck = true;
         const away = _w.copy(prey.flight.position).sub(e.flight.position).normalize();
         prey.flight.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
         hurt(prey, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
-      } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(player, JAWS_GAP)) {
+      } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(e, player, JAWS_GAP)) {
         e.ai.mode = phaseOf(e).coil ? 'coil' : 'weave';
         e.ai.timer = phaseOf(e).cooldown;
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
@@ -8047,7 +8047,8 @@ export function createSim({
       touchGround(ship, dt);
       return;
     }
-    for (const [i, b] of bodies.entries()) {
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
       if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
