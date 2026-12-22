@@ -107,7 +107,7 @@ export class FakeElement {
   /** Fires `type` at this element and up through its ancestors; true unless a listener prevented its default. */
   dispatch(type, props = {}) {
     let prevented = false;
-    const event = { type, target: this, ...props, preventDefault: () => { prevented = true; }, stopPropagation: () => {} };
+    const event = { type, target: this, stopPropagation: () => {}, ...props, preventDefault: () => { prevented = true; } };
     for (let n = this; n; n = n.parentElement) for (const fn of n.listeners[type] ?? []) fn(event);
     return !prevented;
   }
