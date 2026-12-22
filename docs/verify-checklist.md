@@ -374,6 +374,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       off a planet ahead and slides past it; crippled (J in a raid) beside a planet, its drift stops short of it. Does a
       capital turned well off your heading still read as arriving ahead of you?
 
+- [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
+      and from 200, do both ships look alive; at battle stations, do the shutters, slits and red lines read as alarm and
+      not as a dead ship; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
+- [ ] A raid's frame rate and the Mac's heat alongside a capital on High, against before.
+
 ## Sector environments
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then

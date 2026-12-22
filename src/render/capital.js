@@ -4,15 +4,15 @@
 // engine bands, antenna and sensor clusters, its guns (main batteries drawn over their own solids, point-defence mounts
 // and terrace batteries at their mount points) and its markings at its scale, with what each design has of its own (the
 // Meridian's ribs inside its rings and round its spokes, the Bastion's buttresses, keel ribs and its forge's rim).
-// All of it is merged into one geometry painted by vertex colour; its lights (windows, engine mouths, bay lamps and
-// glow, running lights, strip lights, the Bastion's forge) into a second; its blinking marker lamps into a third:
-// three draw calls a ship, and a fourth for a Bastion's bay doors, each two halves that slide apart into the decks over
-// and under its bay as the sim opens it. At low quality its round parts get fewer sides and it has no windows,
-// plating, panel lines or ribs. It arrives from hyperspace as other ships do, at its size: drawn sliding in along its
-// heading from three lengths behind its spot, braking hard into it, streaks of light laid along the way its stern and
-// widest flanks came, and flashes along its length as it arrives. One carrying its parts (see sim/capitalraid.js) has
-// its point-defence and terrace mounts bare, its live turrets drawn apart (see turrets.js and actors.js); crippled, its
-// marker lamps go dark and its lights burn low.
+// All of it is merged into one geometry painted by vertex colour; its lights (engine mouths, bay lamps and glow,
+// running lights, strip lights, the Bastion's forge) into a second; and a Bastion's bay doors, each two halves that
+// slide apart into the decks over and under its bay as the sim opens it. Its windows, the insides of its bays, its
+// lamps and what it does as a fight comes to it are capitallife.js's: a draw each. At low quality its round parts get
+// fewer sides and it has no plating, panel lines or ribs, its windows nobody behind them. It arrives from hyperspace as
+// other ships do, at its size: drawn sliding in along its heading from three lengths behind its spot, braking hard into
+// it, streaks of light laid along the way its stern and widest flanks came, and flashes along its length as it arrives.
+// One carrying its parts (see sim/capitalraid.js) has its point-defence and terrace mounts bare, its live turrets drawn
+// apart (see turrets.js and actors.js), and no parked craft in its bays; crippled, its marker lamps go dark.
 import * as THREE from 'three';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,26 +22,21 @@ import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
 import { flameGeometry, flameMaterial } from './ships.js';
+import { BAY_FAR, LAYER, bayMaterial, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial } from './capitallife.js';
 
 const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
 const STREAK_RADIUS = 50;            // its streaks are laid as a ship of this radius lays one
 const FLASH_RADIUS = 80;             // and it arrives with flashes this size, at its nose, middle and stern
 const SECTION_SCORCH = 0.4;          // a broken capital's sections are its colours darkened by fire this much
-const CRIPPLED_LIGHTS = 0.2;         // a crippled capital's lights burn at this share, its lamps dark
 /** Seconds between its marker lamps' flashes. */
 export const CAPITAL_LAMP_PERIOD = 1.6;
 const LAMP_FLASH = 0.25;             // seconds a flash takes to fade
-// What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
-// tells apart at twice a capital's length, with the view's near plane (1800²/(0.5 · 2²⁴) ≈ 0.39, see renderer.js
-// VIEW_NEAR), so none of it flickers into what it covers out to about 2000 (see tests/capitaldepth.test.js): its far
-// end as you fly along it, a fleet battle's rival at its near flank. Further off a plate cannot be told from its face,
-// but is a few pixels across. Plates and panel lines (in the seams between plates, never over one) are
-// one layer up, windows two, markings three; a light laid on a face stands a layer over whatever is under it.
-const LAYER = 0.5;
+// What is laid flat on the hull stands in layers (see capitallife.js LAYER): plates and panel lines (in the seams
+// between plates, never over one) one up, windows two, markings three; a light laid on a face a layer over whatever is
+// under it.
 const PLATE = { long: 22, wide: 14, seam: 0.6, proud: LAYER }; // a hull plate's size, the seam either side, its rise
 const PANEL_LINE = { every: 4, half: 0.4, proud: LAYER };      // a dark panel line at every fourth plate seam
-const WINDOW = { half: [0.8, 0.5], proud: 2 * LAYER, every: 4, lit: 0.72 }; // a window's half-sizes, rise, spacing, share lit
 const MARK = 3 * LAYER;              // markings and stripes stand this proud of the hull
 /** How far short of its height a door's halves are drawn sliding open (see setDoors). */
 export const DOOR_LIP = 2 * LAYER;
@@ -67,12 +62,6 @@ export function lampPulse(time) {
   const into = time - Math.floor(time / CAPITAL_LAMP_PERIOD) * CAPITAL_LAMP_PERIOD;
   return 0.15 + 0.85 * Math.max(0, 1 - into / LAMP_FLASH) ** 2;
 }
-
-/** A fixed scatter in [0, 1) for the `i`th of something: no stream, the same every build. */
-const hash = (i) => {
-  const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
 
 /** Paint every vertex of `g` `color`. */
 function paint(g, color) {
@@ -245,40 +234,6 @@ function plating(plan, ship, batch, colors) {
   return plates;
 }
 
-/** The heights of a flank's rows of windows, by its solid's part: none on a part without them. */
-function windowRows(spec) {
-  const cy = spec.center[1], hy = spec.half[1], top = cy + hy;
-  if (spec.part === 'deck') return [8, 16, 24].map((d) => (cy > 0 ? cy - hy + d : top - d));
-  if (spec.part === 'spine' && spec.half[2] > 40) return spec.center[2] < 0 ? [-40, -32, -24, -16] : [-40, -32, -24, -16, 16, 24, 32, 40];
-  if (spec.part === 'bridge') return [top - 18, top - 12, top - 6];
-  if (spec.part === 'terrace') return [top - 10, top - 18, top - 26, top - 34];
-  if (spec.part === 'keep' || spec.part === 'prong') return [top - 8, top - 16];
-  return [];
-}
-
-/** Windows in rows along the hull's flanks, the bridge and round each ring's outer face, a share of them lit; how many. */
-function windows(plan, ship, batch, colors) {
-  const lit = new THREE.Color(colors.window), near = plan.mounts.map((m) => new THREE.Vector3(...m.pos));
-  let n = 0, k = 0;
-  const put = (c, u, v) => {
-    k++;
-    if (hash(k * 7 + 3) > WINDOW.lit || near.some((m) => m.distanceTo(c) < 6) || hullGap(ship, c) < WINDOW.proud * 0.5) return;
-    batch.add(c, u, v, WINDOW.half[0], WINDOW.half[1], lit);
-    n++;
-  };
-  for (const f of outerFaces(plan)) {
-    if (Math.abs(f.n.x) !== 1) continue; // the flanks: rows along z
-    const spec = f.spec, rows = windowRows(spec).filter((y) => Math.abs(y - spec.center[1]) < spec.half[1] - 1); // on its face
-    const step = spec.part === 'bridge' ? 3 : WINDOW.every, x = f.c.x + f.n.x * WINDOW.proud;
-    for (const y of rows) for (let z = spec.center[2] - spec.half[2] + step; z <= spec.center[2] + spec.half[2] - step; z += step) put(new THREE.Vector3(x, y, z), AXES[2], AXES[1]);
-  }
-  for (const r of plan.rings) for (const dz of [-9, 9]) for (let a = 0; a < 360; a += 2.5) {
-    const t = (a * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
-    put(new THREE.Vector3(c * (r.outer + WINDOW.proud), s * (r.outer + WINDOW.proud), r.z + dz), new THREE.Vector3(-s, c, 0), AXES[2]);
-  }
-  return n;
-}
-
 /** A thin mast with a crossbar, `h` tall, standing at (x, y, z). */
 const mast = (out, colors, x, y, z, h = MAST) => out.push(paint(new THREE.CylinderGeometry(0.5, 0.5, h, 6), colors.trim).translate(x, y + h / 2, z), paint(block(2.5, 0.25, 0.25), colors.trim).translate(x, y + h * 0.7, z));
 /** A small sensor dish on a stalk, standing at (x, y, z). */
@@ -367,7 +322,7 @@ const MERIDIAN_DETAIL = {
     const out = [];
     engineAndBayLights(plan, sides, c, out);
     for (const r of plan.rings) {
-      for (const side of [1, -1]) out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + LAYER), 0, r.z)); // running lights
+      for (const side of [1, -1]) out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(side * (r.outer + 2 * LAYER), 0, r.z)); // running lights, over the windows' layer
       for (const dz of [-r.half + 4, r.half - 4]) out.push(paint(tube(r.inner - LAYER, 0.5, sides, false), c.engine).translate(0, 0, r.z + dz)); // strip lights inside it
     }
     for (const s of plan.solids.filter((d) => d.part === 'spoke')) {
@@ -376,9 +331,9 @@ const MERIDIAN_DETAIL = {
     return out;
   },
 
-  /** Its marker lamps: at its nose, on the engine block's corners, its masts' tips and its rings' outer faces. */
-  lamps(plan, colors) {
-    const out = [], lamp = (x, y, z) => out.push(paint(block(0.8, 0.8, 0.8), colors.marker).translate(x, y, z));
+  /** Where its marker lamps stand: at its nose, on the engine block's corners, its masts' tips and its rings' outer faces. */
+  lamps(plan) {
+    const out = [], lamp = (x, y, z) => out.push([x, y, z]);
     const prow = plan.solids.find((s) => s.part === 'prow');
     const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
     for (const y of [prow.radius * 0.6, -prow.radius * 0.6]) lamp(0, y, prow.center[2] - prow.half - 0.1);
@@ -460,14 +415,14 @@ const BASTION_DETAIL = {
     for (const z of [-40, 40]) for (const side of [1, -1]) out.push(paint(block(27.5, LAYER, 1.5), c.forge).translate(fx + side * 72.5, floor + LAYER, fz + z));
     for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
       const side = Math.sign(s.center[0]), [, top] = extent(s, 1), [front] = extent(s, 2);
-      out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + LAYER), top - 4, front + 5));
+      out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 2 * LAYER), top - 4, front + 5)); // over the windows' layer
     }
     return out;
   },
 
-  /** Its marker lamps: at its prongs' noses, on the engine block's corners, its masts' tips and its sponsons' outer corners. */
-  lamps(plan, colors) {
-    const out = [], lamp = (x, y, z) => out.push(paint(block(0.8, 0.8, 0.8), colors.marker).translate(x, y, z));
+  /** Where its marker lamps stand: at its prongs' noses, on the engine block's corners, its masts' tips and its sponsons' outer corners. */
+  lamps(plan) {
+    const out = [], lamp = (x, y, z) => out.push([x, y, z]);
     for (const s of plan.solids.filter((d) => d.part === 'prong')) for (const dx of [-1, 1]) lamp(s.center[0] + dx * (s.half[0] - 6), s.center[1] + s.half[1] - 6, extent(s, 2)[0] - 0.1);
     engineLamps(plan, lamp);
     const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
@@ -496,24 +451,35 @@ function fillPatch(shader) { // one function for every fill, so they share one p
 const hullMaterial = (fill) => filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), fill);
 const doorMaterial = (color, fill) => filled(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 }), fill);
 
-/** Hidden meshes in a capital's hull and door materials, for the view to compile as it is built: one arriving mid-fight then compiles nothing. */
+/** Hidden meshes in every material a capital is drawn in, for the view to compile as it is built: one arriving mid-fight then compiles nothing. */
 export function capitalSwatches() {
-  const object = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1);
+  const object = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), uniforms = lifeUniforms({ doors: [] }, { min: { z: 0 }, max: { z: 1 } });
   object.visible = false;
   box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
   const hull = new THREE.Mesh(box, hullMaterial(0)), doors = new THREE.InstancedMesh(box, doorMaterial(0xffffff, 0), 1);
+  const lights = new THREE.Mesh(box, sectionLit(lightsMaterial(), uniforms));
+  const windows = new THREE.Mesh(box, windowMaterial('meridian', { window: 0xffffff }, 0, uniforms)), bays = new THREE.Mesh(box, bayMaterial(uniforms));
+  const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms);
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
-  object.add(hull, doors, flames);
+  object.add(hull, doors, lights, windows, bays, lamps, flames);
   return {
     object,
     dispose() {
       doors.dispose();
       flames.dispose();
       flames.geometry.dispose();
+      lamps.geometry.dispose();
       box.dispose();
       for (const mesh of object.children) mesh.material.dispose();
     },
   };
+}
+
+/** The material of its lights, before their power (see capitallife.js sectionLit). */
+function lightsMaterial() {
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+  glow.color.setScalar(GLOW_BOOST);
+  return glow;
 }
 
 /** A flame at each engine mouth, as wide as the mouth, all in one draw (lengths: see setFlames). */
@@ -542,16 +508,17 @@ export function setFlames(group, length, radius, engines = null) {
 const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL };
 
 /**
- * A capital ship's mesh from its plan at `quality` ('high' or 'low'), in its plan's colours: its hull, its lights and
- * its marker lamps, three meshes, its `flames` (see setFlames), and one more, `doors`, for a plan with bay doors (posed
- * shut, see setDoors);
- * `userData` counts its `windows`, `plates` and gun `mounts` drawn. Without `pd`, its point-defence and terrace mounts
- * are left bare: one carrying its parts (see sim/capitalraid.js) has live turrets there, drawn apart.
+ * A capital ship's mesh from its plan at `quality` ('high' or 'low'), in its plan's colours: its `hull`, its `lights`,
+ * its `windows`, its `bays`' insides (not drawn from far off) and its `lamps`, a draw each (see capitallife.js), its
+ * `flames` (see setFlames), and one more, `doors`, for a plan with bay doors (posed shut, see setDoors); `userData`
+ * counts its `windows`, `plates` and gun `mounts` drawn and holds the `uniforms` its life is drawn with. Without `pd`,
+ * it carries its parts (see sim/capitalraid.js): its point-defence and terrace mounts are left bare, live turrets drawn
+ * apart there, and its bays hold no craft.
  */
 export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
-  const skin = quadBatch(), panes = quadBatch();
+  const skin = quadBatch(), uniforms = lifeUniforms(plan, ship.hull);
   const plates = high ? plating(plan, ship, skin, colors) : 0;
   const hullPieces = [
     ...plan.solids.flatMap((s) => solidPieces(s, sides, colors)),
@@ -561,24 +528,29 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
   ];
-  const lit = high ? windows(plan, ship, panes, colors) : 0;
   const group = new THREE.Group();
   group.name = 'capital';
   const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill));
   hull.name = 'hull';
-  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
-  glow.color.setScalar(GLOW_BOOST);
-  const lights = new THREE.Mesh(mergeGeometries([...detail.lights(plan, sides, colors), panes.geometry()]), glow);
+  const glow = lightsMaterial();
+  const lights = new THREE.Mesh(mergeGeometries(detail.lights(plan, sides, colors)), sectionLit(glow, uniforms));
   lights.name = 'lights';
-  const lamps = new THREE.Mesh(mergeGeometries(detail.lamps(plan, colors)), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
-  lamps.name = 'lamps';
-  group.add(hull, lights, lamps);
+  const panes = buildWindows(plan, ship, outerFaces(plan));
+  const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
+  windows.name = 'windows';
+  const inside = new THREE.Mesh(buildBays(plan, pd, high), bayMaterial(uniforms));
+  inside.name = 'bays';
+  const near = new THREE.LOD(); // its bays' insides, a few pixels from far off
+  near.addLevel(inside, 0);
+  near.addLevel(new THREE.Object3D(), BAY_FAR);
+  const lamps = buildLamps(lampList(plan, ship.hull, detail.lamps(plan), quality), uniforms);
+  group.add(hull, lights, windows, near, lamps);
   const doors = plan.doors.length ? doorMesh(plan) : null;
   if (doors) group.add(doors);
   const flames = flameMesh(plan);
   flames.userData.specs = plan.engines;
   group.add(flames);
-  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material, lights: glow, doors, flames };
+  group.userData = { windows: panes.windows, plates, mounts: plan.mounts.length, uniforms, lights: glow, doors, flames };
   if (doors) setDoors(group, plan.doors.map(() => 0));
   setFlames(group, FLAME.top, ship.hull.reach); // at its cruise until the view reads its speed
   return group;
@@ -632,15 +604,16 @@ export function buildSectionMesh(solids, colors, material, quality = 'high') {
 /**
  * The sector's capital ships under `root`, interpolated between steps as the actors are. `effects` lays their
  * arrivals' streaks and flashes. `beforeStep()` before each sim step; `sync(alpha, quality, time)` each frame (`time`
- * the view's clock, for the marker lamps); `handle(ev)` for the sim's events; `dispose()`.
+ * the view's clock, for its lamps and what goes on behind its windows); `handle(ev)` for the sim's events; `dispose()`.
+ * With `atRest` every ship is shown at rest (the Encounters preview).
  */
-export function createCapitals(sim, root, effects) {
+export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   const drawn = new Map();
   function add(cap, quality) {
     const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
     root.add(mesh);
     drawn.set(cap.id, {
-      cap, mesh, flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
+      cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0],
     });
   }
@@ -666,11 +639,10 @@ export function createCapitals(sim, root, effects) {
     sync(alpha, quality, time) {
       for (const cap of sim.capitals) if (!drawn.has(cap.id)) add(cap, quality);
       for (const d of drawn.values()) if (!d.cap.alive) remove(d); // broken up: its sections are drawn in its place (see capitalfight.js)
-      const pulse = GLOW_BOOST * lampPulse(time);
+      const pulse = lampPulse(time);
       for (const d of drawn.values()) {
         const { cap, mesh } = d;
-        mesh.userData.lamps.color.setScalar(cap.crippled ? 0 : pulse); // crippled: its lamps dark and its lights low
-        mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? CRIPPLED_LIGHTS : 1));
+        d.life.step(sim, time, quality, pulse);
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
         if (cap.doors.length) setDoors(mesh, cap.doors.map((door) => door.swing)); // each door as far open as the sim has it
@@ -692,6 +664,7 @@ export function createCapitals(sim, root, effects) {
       }
     },
     handle(ev) {
+      for (const d of drawn.values()) d.life.hear(ev, sim.time);
       if (ev.type !== 'capitalArrived') return;
       const d = drawn.get(ev.id);
       if (!d) return;
