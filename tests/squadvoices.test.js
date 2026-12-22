@@ -150,26 +150,21 @@ test('a save is said once its enemy is gone: with nobody left near you, your six
 });
 
 test("a part shot off a ship is no kill to speak of, a mate's or yours", () => {
-  const sim = sector(2, matesOf(2), 7, { ...attack(2), boss: 'dreadnought' });
-  step(sim);
-  for (let i = 0; i < 80 && !sim.boss; i++) {
-    sim.skipWave();
-    step(sim, 0.5);
-  }
-  const parts = () => sim.enemies.filter((e) => e.alive && e.mount), asks = asked(sim);
-  assert.ok(parts().length >= 6, `the set-up: a boss with parts (${parts().length})`);
-  let shot = 0;
   for (const owner of ['wing', 'player']) {
+    const sim = sector(2, matesOf(2), 7, { ...attack(2), boss: 'dreadnought' });
+    step(sim);
+    for (let i = 0; i < 80 && !sim.boss; i++) {
+      sim.skipWave();
+      step(sim, 0.5);
+    }
+    const parts = () => sim.enemies.filter((e) => e.alive && e.mount), asks = asked(sim), had = parts().length;
     for (const part of parts()) {
-      const before = parts().length;
-      if (before <= (owner === 'wing' ? 4 : 0)) break; // some left for you
       shoot(sim, part, part.dmg.hull + 1, owner, owner === 'wing' ? sim.wing[0].id : undefined);
       step(sim);
-      shot += before - parts().length;
     }
+    assert.ok(had - parts().length >= 3, `the set-up: ${had - parts().length} of ${had} parts shot off by ${owner}`);
+    assert.deepEqual(whats(asks).filter((w) => ['kill', 'streak', 'count', 'save', 'spree', 'saved'].includes(w)), []);
   }
-  assert.ok(shot >= 4, `the set-up: parts shot off (${shot})`);
-  assert.deepEqual(whats(asks).filter((w) => ['kill', 'streak', 'count', 'save', 'spree', 'saved'].includes(w)), []);
 });
 
 test('your kill of the one shooting at a mate is thanked, by the mate it was; your third in a moment is noticed; a rival you down is named', () => {
@@ -225,14 +220,14 @@ test('your hull under a third is said, once as it goes', () => {
 });
 
 test('a mate hit hard says so; one of little nerve breaks off instead, says so, and says so again coming back', () => {
-  const hit = (nerve) => {
+  const hit = (nerve, source = 9999) => {
     const sim = sector(1, matesOf(1, { habit: 'jinker', traits: { nerve } }));
     step(sim);
     const [w] = sim.wing;
     for (const e of sim.enemies) e.alive = false;
     const asks = asked(sim);
     w.dmg.hull = w.dmg.hullMax * 0.52;
-    shoot(sim, w, w.dmg.hullMax * 0.04, 'enemy');
+    shoot(sim, w, w.dmg.hullMax * 0.04, 'enemy', source);
     step(sim);
     return { sim, asks };
   };
@@ -242,6 +237,7 @@ test('a mate hit hard says so; one of little nerve breaks off instead, says so, 
   asks.length = 0;
   step(sim, PILOT_BREAK + 0.5);
   assert.deepEqual(whats(asks), ['back']);
+  assert.ok(hit(1).asks[0].true.includes('shot') && !hit(1, -1).asks[0].true.includes('shot'), 'a rock did not guess right');
   // On a convoy a mate guards it and never breaks off (wing.js guardThink): hit hard is what they say.
   const escort = sector(2, matesOf(1, { traits: { nerve: 0 } }), 7, { territory: HEGEMONY_SPACE, mix: Object.freeze({ kind: 'escort', wing: 2 }) });
   step(escort);
