@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { castFor, newWar, toggleMate } from '../src/sim/campaign.js';
-import { pastFor, rivalPast } from '../src/sim/memory.js';
+import { pastFor, rivalPast } from '../src/sim/warpast.js';
 import { NAMES } from '../src/sim/pilots.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRng } from '../src/core/rng.js';
@@ -315,6 +315,7 @@ test('the echo: a mate the Bloom takes for good sends their last line back broke
   for (let t = 0; t < 45 && !events.some((c) => c.what === 'echoed'); t += 1) {
     for (const e of sim.enemies) if (e !== rider) e.alive = false;
     w.stun = 1e3;
+    (sim.radio.notes.lastSaid ??= {})[w.mate.id] = "Tucked in close. Don't brake."; // whatever they say meanwhile
     events.push(...run(sim, 1, () => controls(sim)));
   }
   assert.ok(events.some((e) => e.type === 'riderFuse'), 'the set-up: taken for good');

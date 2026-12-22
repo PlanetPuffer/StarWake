@@ -41,7 +41,7 @@ export function broken(text) {
 }
 
 /**
- * The other side's radio for `sim` (the world's), with `air` (run.js airOf: `rivals` is memory.js rivalPast's), drawing
+ * The other side's radio for `sim` (the world's), with `air` (run.js airOf: `rivals` is warpast.js rivalPast's), drawing
  * from `rng`; `emit` takes its events and `voices()` is your mates who may speak.
  */
 export function createOnAir({ sim, air, rng, emit, voices }) {
@@ -105,7 +105,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     }
     for (const w of voices()) {
       const lost = deedWith(w.mate, 'lost', s.pilot.id);
-      // Their place "looks empty" only while it is (memory.js `fallen`: the last killed with you, the place unpicked).
+      // Their place "looks empty" only while it is (warpast.js `fallen`: the last killed with you, the place unpicked).
       if (lost) relate(w, ['killedFriend', air.fallen === lost.name && 'killedMate'], lost.name);
     }
     const category = youShot > 0 || theyShot > 0 ? 'score' : relations.length > 0 ? 'mate' : wing > 0 ? 'turned' : 'own';

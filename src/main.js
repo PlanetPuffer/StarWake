@@ -47,7 +47,7 @@ import { BATTLE_MIX } from './sim/battleroute.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
-import { pastFor } from './sim/memory.js';
+import { pastFor } from './sim/warpast.js';
 import { buyMate, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
