@@ -83,10 +83,6 @@ test('turrets have barrels forward; hangar bays have a glowing mouth facing forw
   }
 });
 
-test('the range it keeps from the player keeps its gap to a hull grown about 25', () => {
-  assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.range), [445, 445, 325]);
-});
-
 // ---------- the fight ----------
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -243,7 +239,7 @@ test('bays launch pairs of fighters out of their mouths, never more than six at 
   for (const d of darts) {
     assert.ok(shipGap(boss, d.flight.position, 1) > d.radius, 'clear of the hull');
     const bay = bays.reduce((a, b) => (a.flight.position.distanceTo(d.flight.position) < b.flight.position.distanceTo(d.flight.position) ? a : b));
-    assert.ok(d.flight.velocity.dot(bay.mount.up) > 30, 'flying out of the mouth');
+    assert.ok(d.flight.velocity.clone().sub(boss.flight.velocity).dot(bay.mount.up) > 30, 'flying out of the mouth');
   }
   let most = 0;
   for (let i = 0; i < 40 / DT; i++) {

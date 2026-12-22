@@ -117,8 +117,8 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /** The hull and shield left on `boss` and its parts. */
   const standing = (boss) => boss.parts.reduce((n, p) => n + (p.alive ? p.dmg.hull + p.dmg.shield : 0), boss.dmg.hull + boss.dmg.shield);
 
-  /** Whether to fly round the hull to where `part` faces it: a slow boss's, turned away (a leviathan brings its own round). */
-  const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.maxSpeed < 30
+  /** Whether to fly round the hull to where `part` faces it: one slower than the pilot's cruise, turned away (a leviathan brings its own round). */
+  const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.maxSpeed < flight.FLIGHT_DEFAULTS.maxSpeed
     && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING);
 
   /** The way to a spot ROUND out from `part` along its outward way, kept off the hull by `gap` (into `out`). */

@@ -26,6 +26,7 @@ import { hullAvoidance } from './capital.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
+import { createCourse, stepCourse } from './course.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -146,7 +147,8 @@ export const ROLE_STATS = {
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, hull: 1380, shield: 150, fireInterval: Infinity, knee: 0.014,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
+    course: Object.freeze({ reach: 470, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }), // see course.js
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 44, minSpeed: 4, accel: 8, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.4 },
   },
   dreadnought: {
     class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity, knee: 0.014,
@@ -1504,6 +1506,18 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
+/** A great ship flies its course (see course.js), its legs `reach` off the player (its role's own unless given). */
+function flyCourse(ship, sim, dt, reach = ROLE_STATS[ship.role].course.reach) {
+  const stats = ROLE_STATS[ship.role], c = ship.ai.course;
+  stepCourse(c, ship, target(sim).position, stats, reach, sim, dt);
+  return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, stats.flight, Math.min(c.speed, stats.flight.maxSpeed)), boost: false, fire: false };
+}
+
+/** The carrier parades its broadside past the player (see flyCourse) while its parts fight. */
+function carrier(ship, sim, dt) {
+  return flyCourse(ship, sim, dt);
+}
+
 /**
  * A leviathan weaves round the player: it circles at its phase's range, swung WEAVE_WIDTH to either side of the
  * circle every WEAVE_PERIOD, so its body snakes. In a phase that coils it doesn't weave: it coils (`mode: 'coil'`;
@@ -2705,7 +2719,7 @@ function roleState(role, rng) {
   if (role === 'courier') return { gap: 0 }; // until its next mine may drop
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'shielder') return { warding: false };
-  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
+  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse() };
   if (role === 'dreadnought') {
     return {
       axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
@@ -2760,7 +2774,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside,
   pdturret: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), terracegun: (ship, sim, dt) => (ship.mount.host.crippled || ship.mount.host.core ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent, as are a battle capital's once its core lies exposed
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
