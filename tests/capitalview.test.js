@@ -45,7 +45,7 @@ test('nothing drawn stands more than 6 off its solids: every gap drawn is one to
   }
 });
 
-test('at both qualities it has its decks of windows; at high plating and panel lines, at low none of them and fewer sides', () => {
+test('at both qualities it has its groups of windows; at high plating and panel lines, at low none of them and fewer sides', () => {
   assert.equal(LOW.userData.windows, HIGH.userData.windows, 'the same windows');
   assert.ok(HIGH.userData.plates >= 300, `${HIGH.userData.plates} plates`);
   assert.equal(LOW.userData.plates, 0);

@@ -197,7 +197,7 @@ once at most. Agents must not wait for a "quiet moment" to run the full suite: w
 6 to 10 ms a frame), #262 (the desert's storms), #267 (the Reaver bigger), #255 (the bounty ace), #270 (the tools), #265
 (the Shift brake, debug keys on Tab), #271 (ground targets lit), #268 (the run-over screen), #273 (a save too big for the
 server is refused cleanly), #274 (engine flames), #276 (messages in flight), #277 (the 60 frames a second limit), #278 (the
-squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capital windows and bays, living capitals PR 1),
+squad's voices, radio PR 1), #281 (the pilots' memory, radio PR 2), #282 (capital windows and bays, living capitals PR 1), #283 (fewer of them, a calmer red),
 #279 (the wing, squadron duel PR 1: no band loosened, and accepted as built by the owner on 2026-12-22, the settings beyond
 §8, the longer sectors and 56 to 62% of the kills beside a strong four, to be judged by playing), and the specs #245, #249
 to #254, #256, #259, #261, #263.
@@ -221,7 +221,7 @@ to #254, #256, #259, #261, #263.
 3. Boss presence PR 3, the dreadnought's course (it reuses `src/sim/course.js`); PR 2, the carrier, is built.
 4. Capital raid PR 1 (the parts and sections), then its PRs 2 and 3.
 5. Rival flights PR 2 as amended (the wing, #279, is in), then the duel.
-6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282).
+6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
@@ -374,7 +374,7 @@ focus (the owner may reorder them):
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
   by the owner on 2026-12-21** with its recommendations. Four PRs, after the capital parts and graphics builds; it costs about 0.2 to
   0.4 ms a frame on High, measured on a busy machine.
-  PR 1 (windows, bays and the states) is built in PR #282, open for review.
+  PR 1 (windows, bays and the states) merged as #282. The owner, 2026-12-22: too many windows, calm the red.
 - **The capital raid in stages** (`2026-12-21-capital-raid-design.md`, mockups in `docs/mockups/capital-raid/`; the owner,
   2026-12-21: the raid is tedious, too many small objectives and guns, no ships fly out to defend, and the Compact's
   ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and

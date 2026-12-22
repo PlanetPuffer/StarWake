@@ -324,9 +324,9 @@ export const BASTION = freeze({
   guns: [[B_BASE.half[0] + 1, 0, -265], [B_BASE.half[0] + 1, 0, -40], [B_BASE.half[0] + 1, 0, 40], [B_BASE.half[0] + 1, 0, 295]],
   core: B_CORE, // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the canyon
   colors: {
-    hull: 0x70777f, stripe: 0xe8a94e, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x4e545c,
+    hull: 0x7a818a, stripe: 0xe8a94e, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x4e545c,
     gun: 0x86684a, panel: 0x1c1f24, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
-    forge: 0xff7a26, door: 0x8a6236,
+    forge: 0xff7a26, door: 0x8a6236, edge: 0xa9b0b8,
   },
   fill: 0.18, // its graphite is dark, so a bigger share
   partColors: { body: 0xd8a04c, accent: 0x7a2420, dark: 0x1c1d20, glow: 0xffa21e, rim: 0xffa21e }, // polished bronze and oxblood on its graphite, lit amber
