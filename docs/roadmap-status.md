@@ -316,6 +316,14 @@ focus (the owner may reorder them):
   ship shows no core). Three sections broken one at a time, thirteen targets in place of 38, a scramble you can see, and
   a finisher for each ship: the ring run (**the owner approved the idea**) and the Bastion's forge. **Approved by the
   owner on 2026-12-21** with its recommendations. Five PRs; the first should come before the fleet war's build.
+- **Fleet battles that feel like war** (`2026-12-21-fleet-war-design.md`; the owner, 2026-12-21: how do I help beat the
+  enemy fleet, the battle does not feel epic, we almost always win, spend credits on repairs). Decided by the owner: a
+  reserve of 60 a side, ships with goals sent in groups by a capital that decides well, no show dogfights, and win rates of
+  about 70% (strong), 50 to 55% (average) and 30% (weak). **Spec approved by the owner on 2026-12-21** (your guns at half
+  against a battle's capital parts, not a third; builds 1 to 4, then the owner plays;
+  it retires the band "best play wins by over 0.4"). Six builds: 1 reading the fight, after honest targeting and
+  the capital raid's PR 2; 2 the fleet, after the raid's PR 1 and the graphics build; 3 the commander; 4 the enemy's
+  squadron and the win rates; 5 repairs; 6 the spectacle. Builds 2 to 6 are in `world.js`, one at a time.
 
 1. Ground sites PR 4, moving targets (`2026-12-07-ground-sites-design.md` §3; no countdown objectives: the owner said
    not yet). **Merged as #237** (with the owner's two changes of 2026-12-08: an escape costs its share of the surface
