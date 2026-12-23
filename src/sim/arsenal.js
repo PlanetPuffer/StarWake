@@ -127,7 +127,7 @@ export const ITEMS = {
   mines: {
     kind: 'secondary', damageKind: 'explosive', use: 'click', name: 'Mine dropper',
     blurb: 'Drops a mine behind you that arms in half a second and blows for any enemy close by.',
-    base: { blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6 },
+    base: { blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, reach: 160, speed: 110, accel: 120, chase: 6 }, // reach, speed, accel and chase: how it hunts (see minehunt.js)
     l1: { damage: 60, charges: 3, recharge: 4 },
     l5: { damage: 110, charges: 5, recharge: 2.5 },
   },

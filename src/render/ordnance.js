@@ -1,5 +1,5 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines (dark horned balls with lit tips; a ringfort's pale with red lamps), an ovarch's eggs, a leviathan's
+// flame), flak shells (hot tracers), mines (horned balls: yours dark with lit tips, an enemy's pale with red lamps, either trailing a flame as it hunts), an ovarch's eggs, a leviathan's
 // acid globs and returning blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
@@ -24,6 +24,7 @@ const OVER_WIDTH = 1;    // its glow's width (twice as wide at full)…
 const OVER_CORE = 0.6;   // …its core's thickness…
 const OVER_BRIGHT = 0.6; // …the brightness of both…
 const OVER_FLARE = 0.8;  // …and the size of the flares at its ends
+const WAKE_SPACING = 3, WAKE_SIZE = 0.9, WAKE_LIFE = 0.45; // a hunting mine's flame: one puff per this many units, how big, and how long it lasts
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
@@ -38,7 +39,8 @@ export const LEAP_COLORS = {
   wing: ALLY.clone().multiplyScalar(3),
 };
 // Mines by owner: an enemy's in danger red, the player's in teal, the wing's in the ally colour, dim and steady while
-// arming and flashing like a beacon once armed. The colour lights the horn tips; the body takes a dark share of it.
+// arming, flashing like a beacon once armed and fast while it hunts (see minehunt.js). The colour lights the horn tips;
+// the body of yours and the wing's takes a dark share of it, and an enemy's has its own (BONE).
 export const MINE_LOOKS = {
   enemy: { arming: new THREE.Color(0.6, 0.2, 0.15), armed: new THREE.Color(1.0, 0.15, 0.1).multiplyScalar(2.5) },
   player: { arming: new THREE.Color(0.12, 0.4, 0.4), armed: new THREE.Color(0.15, 0.9, 0.85).multiplyScalar(2.2) },
@@ -54,14 +56,14 @@ const MINE_TURN = 0.6;          // rad/s about a tilted axis of the mine's own: 
 const FLASH_PERIOD = 0.9;       // an armed mine flashes full for FLASH_ON s of every FLASH_PERIOD, at FLASH_REST between
 const FLASH_ON = 0.15;
 const FLASH_REST = 0.35;
+const HUNT_PERIOD = 0.35;      // …and every HUNT_PERIOD while it hunts
 const FLASH_STAGGER = 0.29;     // s between neighbouring slots' flashes, so a field does not flash in step
-// A ringfort's mine (one that creeps): a pale bone casing that keeps its own shade whatever the sector's light, so it
-// stands off dark and red skies, with small lamps in the danger colour: always lit, blinking slowly at rest and fast
-// once woken to creep.
+// An enemy's mine: a pale bone casing that keeps its own shade whatever the sector's light, so it stands off dark and
+// red skies, with small lamps in the danger colour: always lit, blinking slowly at rest and fast while it hunts.
 const BONE = [0.62, 0.55, 0.42];       // linear, its most lit facet: under the bloom
 const BONE_SHADE = [0.28, 1];          // the facets' share of BONE, unlit to lit
 const LAMP_OUT = 0.82, LAMP_R = 0.34;  // eight lamps between the horns, each this far out and this big
-const FORT_BLINK = { rest: 1.6, woken: 0.35 }; // s a blink, at rest and creeping…
+const LAMP_BLINK = { rest: 1.6, hunting: HUNT_PERIOD }; // s a blink, at rest and hunting…
 const BLINK_ON = 0.4;                  // …the share of it lit full…
 const LAMP_LOW = 0.45;                 // …and the lamps' share of full between
 const LAMP_HEAT = 0.4;                 // the lamps at full, of an armed mine's flash: less, so they stay red and do not glow
@@ -152,16 +154,17 @@ export function mineGeometry() {
 }
 
 /** An armed mine's flash at `time`: full for a short beat of each period, dim between; `index` keeps a field out of step. */
-export function mineFlash(time, index) {
-  const phase = (((time + index * FLASH_STAGGER) % FLASH_PERIOD) + FLASH_PERIOD) % FLASH_PERIOD;
+export function mineFlash(time, index, hunting = false) {
+  const period = hunting ? HUNT_PERIOD : FLASH_PERIOD;
+  const phase = (((time + index * FLASH_STAGGER) % period) + period) % period;
   return phase < FLASH_ON ? 1 : FLASH_REST;
 }
 
 /**
- * A ringfort's mine: the same horned ball, its casing in shaded bone and a `lamp` share a vertex, which takes the
+ * An enemy's mine: the same horned ball, its casing in shaded bone and a `lamp` share a vertex, which takes the
  * instance's colour in the casing's place (the eight lamps and the horn tips).
  */
-export function fortMineGeometry() {
+export function enemyMineGeometry() {
   const base = mineGeometry(); // the body's 20 facets first, then the horns
   const lampGeometry = new THREE.OctahedronGeometry(LAMP_R);
   const lamps = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => {
@@ -189,7 +192,7 @@ export function fortMineGeometry() {
 }
 
 /** The casing's vertex colours, the lamps' instance colour, and a far mine drawn larger. */
-function fortMineMaterial() {
+function enemyMineMaterial() {
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute float lamp;\n${shader.vertexShader
@@ -199,9 +202,9 @@ function fortMineMaterial() {
   return material;
 }
 
-/** A ringfort mine's lamps at `time`: full for BLINK_ON of each blink, LAMP_LOW between; `index` keeps a field out of step. */
-export function fortBlink(time, index, woken) {
-  const period = woken ? FORT_BLINK.woken : FORT_BLINK.rest;
+/** An enemy mine's lamps at `time`: full for BLINK_ON of each blink, LAMP_LOW between; `index` keeps a field out of step. */
+export function lampBlink(time, index, hunting) {
+  const period = hunting ? LAMP_BLINK.hunting : LAMP_BLINK.rest;
   const phase = (((time + index * FLASH_STAGGER) % period) + period) % period;
   return phase < BLINK_ON * period ? 1 : LAMP_LOW;
 }
@@ -214,8 +217,8 @@ export function createOrdnanceView(scene, effects, max) {
   shells.setColorAt(0, FLAK); // as the mines': the colour buffer from the start
   const mines = instanced(mineGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), scene, max, 'mine');
   mines.setColorAt(0, MINE_LOOKS.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
-  const fortMines = instanced(fortMineGeometry(), fortMineMaterial(), scene, max, 'fortMine'); // no draw while there are none
-  fortMines.setColorAt(0, MINE_LOOKS.enemy.arming);
+  const enemyMines = instanced(enemyMineGeometry(), enemyMineMaterial(), scene, max, 'enemyMine'); // no draw while there are none
+  enemyMines.setColorAt(0, MINE_LOOKS.enemy.arming);
   const eggs = instanced(new THREE.SphereGeometry(1.6, 10, 8).scale(1, 1, 1.3), new THREE.MeshBasicMaterial({ color: EGG, toneMapped: false }), scene, max, 'egg');
   const globs = instanced(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
   const pods = instanced(new THREE.IcosahedronGeometry(1.3, 1).scale(1, 1, 1.4), new THREE.MeshBasicMaterial({ color: POD, toneMapped: false }), scene, max, 'pod');
@@ -293,6 +296,15 @@ export function createOrdnanceView(scene, effects, max) {
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
+  const wakes = Object.fromEntries(Object.entries(MINE_LOOKS).map(([owner, { armed }]) => [owner, (p) => effects.flame(p, armed, WAKE_SIZE, WAKE_LIFE)])); // a hunting mine's thrust
+  /** `o`'s trail is laid on from where it last was; for one new to its slot, from where its last step began. */
+  function follow(o) {
+    const i = o.index;
+    if (serials[i] === o.serial) return;
+    serials[i] = o.serial;
+    last[i].copy(o.prev);
+    carry[i] = 0;
+  }
 
   return {
     /** An arc leaping from `from` to `to`, `owner`'s, its shape `seed`'s, with a spark where it lands. */
@@ -412,27 +424,28 @@ export function createOrdnanceView(scene, effects, max) {
         }
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
-          const fort = o.creep > 0; // a ringfort's
+          const hunting = o.target !== null;
           axis.set(Math.sin(o.index), 2, Math.cos(o.index)).normalize();
           m.compose(o.pos, q.setFromAxisAngle(axis, time * MINE_TURN + o.index), s.setScalar(o.size));
-          if (fort) {
-            fortMines.setMatrixAt(nf, m);
-            fortMines.setColorAt(nf++, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(LAMP_HEAT * fortBlink(time, o.index, o.woke)) : look.arming);
+          if (hunting) {
+            follow(o);
+            carry[o.index] = emitAlong(last[o.index], o.pos, WAKE_SPACING, carry[o.index], wakes[o.owner]);
+          }
+          last[o.index].copy(o.pos);
+          if (o.owner === 'enemy') {
+            enemyMines.setMatrixAt(nf, m);
+            enemyMines.setColorAt(nf++, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(LAMP_HEAT * lampBlink(time, o.index, hunting)) : look.arming);
             return;
           }
           mines.setMatrixAt(nn, m);
-          mines.setColorAt(nn++, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(mineFlash(time, o.index)) : look.arming);
+          mines.setColorAt(nn++, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(mineFlash(time, o.index, hunting)) : look.arming);
           return;
         }
         d.copy(o.vel).normalize();
         q.setFromUnitVectors(Z, d);
         m.compose(o.pos, q, s.setScalar(o.kind === 'shell' ? MORTAR_SHELL : 1)); // a mortar's shell: a flak shell, bigger
         const i = o.index;
-        if (serials[i] !== o.serial) { // new to this slot: its trail starts where its last step began
-          serials[i] = o.serial;
-          last[i].copy(o.prev);
-          carry[i] = 0;
-        }
+        follow(o);
         if (o.kind === 'missile') {
           missiles.setMatrixAt(nm, m);
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85), q, s.setScalar(1));
@@ -446,7 +459,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         last[i].copy(o.pos);
       });
-      for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [fortMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np]]) {
+      for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np]]) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -487,7 +500,7 @@ export function createOrdnanceView(scene, effects, max) {
     dispose() {
       leaps.dispose();
       strikes.dispose();
-      for (const mesh of [missiles, tails, shells, mines, fortMines, eggs, globs, blades, pods]) {
+      for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods]) {
         scene.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();
