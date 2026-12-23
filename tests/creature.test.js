@@ -10,7 +10,7 @@ import { BROOD_PALETTE } from '../src/sim/broodwing.js';
 // Any canvas call the hull textures make, doing nothing.
 const ctx = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-const { CREATURES, creatureGeometry } = await import('../src/render/creature.js');
+const { CREATURES, creatureGeometry, warmCreatures } = await import('../src/render/creature.js');
 const { buildShipMesh, rimSwatches } = await import('../src/render/ships.js');
 const { liveCreature } = await import('../src/render/actors.js');
 
@@ -81,4 +81,14 @@ test("the swatches hold the creatures' program, so no first creature compiles mi
   const hides = meshesOf(rimSwatches().object).map((m) => m.material).filter((m) => m.customProgramCacheKey() === 'creature');
   assert.deepEqual(hides.map((m) => m.transparent), [false, true], 'solid, and veiled');
   for (const m of hides) assert.ok(m.forceSinglePass, 'a veiled creature is drawn twice');
+});
+
+test('no wild creature builds its geometry as it arrives: all are built with the sector', () => {
+  const built = new Set(warmCreatures());
+  for (const kind of ['skimmer', 'veilwing']) {
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = creatureGeometry(planShip(createRng(seed), kind, 4), pickPalette(createRng(seed), 'creature', kind));
+      assert.ok(built.has(g), `${kind} ${seed}`);
+    }
+  }
 });

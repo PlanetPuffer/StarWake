@@ -6,6 +6,7 @@
 // horned, scarred and trailing tendrils. Drawn within its plan's radius; its hit shape is the sim's. Show only.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { palettesOf } from '../gen/palettes.js';
 import { SKIN_NORMAL, SKIN_PARS, cells, noise } from './flesh.js';
 
 /** The plan designs drawn as animals. */
@@ -296,8 +297,15 @@ const built = new Map(); // their geometries, built once each and shared (a few 
  * reads a hull's colour alone (its wreckage) still reads it; `aGlow` is above 0 on an eye, below on a vein. `own`: yours.
  */
 export function creatureGeometry(plan, palette, { stage = 'grown', own = false } = {}) {
-  const seed = Math.round((plan.parts[0].size?.[2] ?? 1) * 1e4) % VARIANTS;
-  const key = `${plan.design} ${stage} ${own} ${palette.body} ${palette.accent} ${palette.dark} ${seed}`;
+  return individual(plan.design, Math.round((plan.parts[0].size?.[2] ?? 1) * 1e4) % VARIANTS, palette, stage, own);
+}
+
+/** Every wild skimmer's and veilwing's geometry, built the first time: one takes most of a frame, too long as a wave arrives. */
+export const warmCreatures = () => ['skimmer', 'veilwing'].flatMap((design) => palettesOf('creature', design)
+  .flatMap((palette) => Array.from({ length: VARIANTS }, (_, seed) => individual(design, seed, palette, 'grown', false))));
+
+function individual(design, seed, palette, stage, own) {
+  const key = `${design} ${stage} ${own} ${palette.body} ${palette.accent} ${palette.dark} ${seed}`;
   if (built.has(key)) return built.get(key);
   const C = (hex) => new THREE.Color(hex);
   const base = C(palette.body), accent = C(palette.accent), dark = C(palette.dark);
@@ -311,7 +319,7 @@ export function creatureGeometry(plan, palette, { stage = 'grown', own = false }
     bone: base.clone().lerp(dark, own ? (stage === 'hatchling' ? 0.1 : 0.45) : 0).lerp(accent, own ? 0 : 0.5),
     scar: base.clone().lerp(C(0xffffff), own ? 0.55 : 0.25),
   };
-  const list = BUILDERS[plan.design](tones, STAGES[stage], draws(seed + 1));
+  const list = BUILDERS[design](tones, STAGES[stage], draws(seed + 1));
   const g = mergeGeometries(list);
   for (const part of list) part.dispose();
   const p = g.attributes.position, color = g.attributes.color;
