@@ -148,14 +148,17 @@ is only talk. You answer by flying: no new key.
   in 30 runs, finished in every other career. Rival flights PR 2 raises all of it.
 
 ### 4.3 A duel, and quarter
-- **The duel. Trigger**: a rival with a history and steady nerve (0.5 or more), the only named rival left flying and not
-  sworn, about one in three. **You accept** by hitting them within 20 s. Then your wing, your called strikes and your
+- **The duel. Trigger**: a rival with a history and steady nerve (0.5 or more), the only named rival left flying, sworn to
+  you or to nobody, about one in two *(widened by the owner, 2026-12-22: it was about one in three, and never one sworn)*. **You accept** by hitting them within 20 s. Then your wing, your called strikes and your
   capital's guns no longer count them as a target, a stray hit aside, and they fight only you and never break off. **It
   is off** if you down anyone else, or stay 1,400 away for 8 s; what your wing downs does not matter. The wave does not
   stop: the cost is flying under its fire with your guns on one ship. **The reward** is `50 × the sector` credits.
   Letting it pass costs nothing.
-- **Quarter. Trigger**: a rival breaking off hurt on their nerve (today once a sector, and only a nervous one) asks to
-  go, half the time; never one sworn or a nemesis. **You accept** by leaving them unhit for the 4 s they already fly
+- **A one on one with one sworn to you settles the oath** once one of you downs the other in it: they do not swear over
+  that fall. Let pass or called off, the oath stands.
+- **Quarter. Trigger**: a rival pulling out of the fight, on their nerve or their flight's order, under half their hull,
+  asks to go *(widened by the owner, 2026-12-22: it was only a nervous one breaking off, half the time)*; never one sworn
+  or a nemesis, and once each. **You accept** by leaving them unhit for the 4 s they already fly
   away holding fire (what was in the air when they asked does not count); your side stops firing on them. Then they
   jump, as an intercept's courier does, and count as gone for the wave. Hit them, and it is today's fight.
 - **What quarter is worth**: no kill or points, half a downing for the war (`MOVES.rivalLet` 3, against 6), out three
@@ -638,3 +641,65 @@ about double quarter and treble the call): the triggers are the owner's to widen
 squad bands and the repeat model reach no rival. **The war's pace** was not re-modelled: at one quarter in 100 runs, worth 3 on a 100-point
 line, it cannot move; `tests/warpace.test.js` holds as before.
 
+
+## Built: quarter and the one on one more often (branch `parley-often`)
+
+The owner, 2026-12-22: "Sure happen more often", to: any hurt rival who pulls out may ask to be let go, not only a nervous
+one breaking off; a lone steady rival may call you out even with a score sworn against you; aiming for one of these moments
+every few runs.
+
+**The rules now**
+- **Quarter**: a rival who pulls out, on their nerve or their flight's order (their own wound or the flight breaking), with
+  less than half their hull (`QUARTER.hurt`), asks, every time (`QUARTER.odds` 1, was a half). Once each. Never one sworn or
+  your nemesis. `rivalsquad.js` marks a ship its flight pulls out as `wing.js` marks a nerve break.
+- **One on one**: the last named rival flying, with a history and a nerve of 0.5 or more, sworn to you or to nobody (a
+  nemesis too), calls one time in two (`CHALLENGE.odds`, was a third), 5 s after they arrive (was 8: strong hands had often
+  killed them by then; the hail's card, 3.5 s, is still clear, though an exchange begun by the hail may still be running). One sworn to a squadmate does not: it is that mate they came for.
+- **The oath** (ruling): a one on one with one sworn to you that either of you wins settles it for good: their fall to you
+  is marked `square` on the deed (memory.js, kept in the save; old saves have none), and `story.js owes` reads nobody in it.
+  A later fall to you is a new score. Let pass or called off (you down another ship, or stay away), the oath stands and
+  they fight on sworn. An unsworn rival beaten in a one on one may swear as before. A nemesis's victories count as ever.
+- A rival let go still owes you, and swears nothing at you while they do. Squadron duels still have none of it.
+
+**Lines** (new, all plain; the 51 approved lines are said as before beside them): in the appendix, "Sworn, and calling you
+out".
+
+**How often** (`parleyrates.mjs`, every flight of 40 careers of 30 runs fought, 1,000 of the deep ones; a "moment" is a
+sector with an ask or a call; before is main at `b058f2e`)
+
+| To sector | Quarter a run, before / now | One on one a run, before / now | A moment, one in N runs, before / now |
+|---|---|---|---|
+| 1 to 4 | 0.000 to 0.003 / 0.003 to 0.007 | 0.003 to 0.004 / 0.023 to 0.032 | 171 to 343 / 29 to 38 |
+| 4 to 10 | 0.007 to 0.011 / 0.07 to 0.13 | 0.004 to 0.014 / 0.14 to 0.17 | 42 to 73 / 3.7 to 4.4 |
+| 10 to 16 | 0.016 to 0.032 / 0.27 to 0.47 | 0.006 to 0.026 / 0.23 to 0.26 | 21 to 32 / 1.7 to 2.2 |
+
+By sector: a moment in 1.0 to 1.3% of sectors to 4, 3.3 to 3.9% to 10, 3.5 to 4.5% to 16 (before 0.1 to 0.4%). What each
+dial did, at 4 to 10: the flight's order alone about trebled the asks; the quarter odds to 1 doubled them; a call from the
+sworn and the odds raised from a third to a half are most of the calls (about ten times); 8 s to 5 s matters only to strong hands (calls 75 to 135 in
+300 fights); a hurt share of three quarters or a whole hull in place of a half added a tenth or so of asks and was not taken,
+as the approved lines speak of a ship that is done. **Early runs stay rare**: a flight to sector 4 is 6% of sectors, and a
+call needs a history. Reaching one in five there would need a trigger the owner has not agreed to (a call from a rival with
+no history, or an unsteady one).
+
+**The war's pace.** `tests/warkit.js` now lets rivals go (`spared`: every one who asks, at the rate above, of any who were
+met, shot down or not without it: six in ten who ask would have been shot down had they not, measured in the sim) and
+settles oaths.
+
+| | Before | Now |
+|---|---|---|
+| A war at ordinary play (6 to 10 runs) | 8.90 | 8.65 |
+| Weak play loses (over 15 of 30) | 17 | 17 |
+| All bought from the start (6 or more; none under 4) | 6.21, 4 | 6.12, 4 |
+| Theirs under four fit, ordinary and strong (at most 20%) | 2.1%, 10.2% | 3.6%, 14.0% |
+| Deaths a run, theirs, strong (at most 0.45) | 0.25 | 0.25 |
+| Sworn to you a run, ordinary and strong, flying alone | 0.31, 0.48 | 0.26, 0.22 |
+| A nemesis met in 30 runs, ordinary and strong (moves by ±1 with the draws) | 5.1, 6.3 | 5.1, 6.8 |
+
+**Oaths are fewer**, chiefly because one let go has not fallen to you and owes you: that follows from letting more go.
+The bought-roster figure has little room (6.12 of 6).
+
+**Flights and repeats.** `flightfight.mjs`, won of 360 fights a row, before and now: average hands 229 and 227, good 312 and
+310; with `--sworn` 227 and 225, 303 and 303. The repeat model, which hears no parley: 1.4 and 30.7, as before.
+The squad bands reach no rival.
+
+**Not modelled**: that a person lets more or fewer go than the model's every one; a look at any of it in a browser.

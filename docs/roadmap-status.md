@@ -300,8 +300,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *Rivals living more often (#309)*: strong play meets a rival roster of under five fit in 22% of runs (15%), since a survivor
   recovers for 5 to 7 runs and the dead are replaced at once: shorten to 3 to 5 if their squadrons feel thin (after playing).
 - *One on one, and quarter (#316)*: both almost never happen (quarter in about 1 run in 100, a call in 1 in 70 or fewer), as the
-  spec's triggers are narrow. Proposed, waiting on the owner: quarter also from a hurt rival whose flight pulls them out, and a call
-  from a lone steady rival even if sworn, for one such moment every few runs. The owner to read its 51 lines.
+  spec's triggers are narrow. **Answered** (2026-12-22, "Sure happen more often"): built in PR #319, one such moment
+  in about four runs to sectors 4 to 10 (one in 30 to sector 4). The owner to read its 51 lines and the 6 new ones.
 - *Help, trust and the warning (#310)*: the owner to read its 164 lines (the PR lists them); a rescue guards for 5 s, not 8, by the
   spec's own dial; is a warning or two a squadron sector useful or chatter. The Compact floor at full trust is 0.9007 of 0.9.
 - *Honest targeting (#295)*: is the dashed bracket bold enough over a glowing part.
@@ -429,8 +429,8 @@ focus (the owner may reorder them):
   PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices (#278), PR 2, memory (#281), PR 3, rivals on the air
   (#284), PR 4, a score to settle and the nemesis (branch `radio-nemesis`), and PR 7, more lines (#285), with a plainer batch after it (#288), are **built**. The owner, 2026-12-22: a
   guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). PR 5, the call for
-  help, trust and the warning (branch `radio-trust`), is built. PR 6, quarter and the one on one (branch `radio-duel`), awaits the
-  owner: built as specified, both happen very rarely (see its Built section); the triggers are the owner's call.
+  help, trust and the warning (branch `radio-trust`), is built. PR 6, quarter and the one on one (#316), is built, and widened
+  by the owner's answer of 2026-12-22 so that they are seen (PR #319; see the design's last Built section).
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the

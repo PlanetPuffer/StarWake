@@ -1,5 +1,5 @@
-// A rival who talks terms (docs/superpowers/specs/2026-12-21-radio-voices-design.md §4.3), as it is flown: one breaking
-// off hurt asks to be let go, and jumps if you leave them be; a lone one calls you out, one on one. (The squadron duel,
+// A rival who talks terms (docs/superpowers/specs/2026-12-21-radio-voices-design.md §4.3), as it is flown: one pulling
+// out hurt asks to be let go, and jumps if you leave them be; a lone one calls you out, one on one. (The squadron duel,
 // squadron against squadron, is duel.js: another thing.) story.js has the numbers and who may. A ship your side is to
 // leave alone carries `terms`, 'quarter' or 'single', which the wing, your capital's turrets and the rest read; the one
 // call open and the one on one are `sim.parley`, which the HUD marks. The world tells it what happened and the radio only
@@ -32,9 +32,10 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
     return longest;
   }
 
-  /** Rival `e` breaks off hurt: they may ask to be let go. */
+  /** Rival `e` pulls out of the fight: hurt, they may ask to be let go, once. */
   function ask(e) {
-    if (duel || e.terms || !e.nature.asks || !mayAsk(e.pilot) || !theirs(e) || !p.alive) return;
+    if (duel || e.terms || e.asked || e.dmg.hull >= QUARTER.hurt * e.dmg.hullMax || !e.nature.asks || !mayAsk(e.pilot) || !theirs(e) || !p.alive) return;
+    e.asked = true;
     e.terms = 'quarter';
     e.counts = sim.time + flying(e); // a hit of yours from then on is meant
     say('quarterAsked', e);
@@ -49,6 +50,11 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
 
   /** Whether `e`, the only rival flying, may call you out now. */
   const calls = (e) => e.nature.calls && theirs(e) && mayCall(e.pilot) && !e.terms && !(e.pilot.breakT > 0) && sim.time >= e.holdUntil;
+
+  /** The one on one with `e` is decided: if they came sworn to you, that score is settled for good (story.js owes). */
+  function settle(e) {
+    if (e.pilot.sworn?.to === 'you') sim.pilotLog[e.pilot.id].square = true;
+  }
 
   /** The one on one is over without your winning it: `why` 'downed' (another ship, by you), 'away' or 'lost' (the Bloom has them). */
   function off(why) {
@@ -73,7 +79,10 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
     const { single } = state;
     if (!single) return;
     const { e } = single;
-    if (!e.alive) state.single = null;
+    if (!p.alive) { // theirs, if it was they who downed you
+      if (sim.pilotLog[e.pilot.id].killedYou) settle(e);
+      state.single = null;
+    } else if (!e.alive) state.single = null;
     else if (!theirs(e)) off('lost');
     else if (e.flight.position.distanceTo(p.flight.position) < CHALLENGE.away) single.far = 0;
     else if ((single.far += dt) >= CHALLENGE.awayFor) off('away');
@@ -83,6 +92,7 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
     /** Rival ship `e` has arrived: what they will do is drawn, and one who owes you holds their fire. */
     meet(e) {
       e.nature = { asks: rng.chance(QUARTER.odds), calls: rng.chance(CHALLENGE.odds) };
+      e.asked = false; // once each
       e.arrivedAt = sim.time + HYPERSPACE_TIME;
       if (duel || !e.pilot.debt) return;
       e.holdUntil = e.arrivedAt + QUARTER.holds;
@@ -112,6 +122,7 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
       if (state.single?.e !== e) return false;
       state.single = null;
       if (!yours) return false;
+      settle(e);
       const credits = CHALLENGE.pay * (sim.sector ?? 1);
       sim.bounty += credits;
       say('challengeWon', e, { credits });

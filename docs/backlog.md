@@ -1847,8 +1847,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **The war map shows a rival you let go as one sighted**, with nothing to say they were spared; their dossier says it.
 - **The one on one's odds are unmeasured against a person**: your wing fires on a rival until you accept (the spec's rule), so a
   quick wing can end the call before it is answered.
-- **Quarter and the one on one are very rare** (`parleyrates.mjs`: about 1 in 100 runs and 1 in 70 or less often). Widening would be:
-  quarter also from a rival its flight pulls out hurt; a call from the sworn too, or from any lone steady rival.
+- **Quarter and the one on one are rare in early runs** (to sector 4: one in 29 to 38 runs): flights are few there and a call
+  needs a history. Widening would be a call from a rival with no history, or an unsteady one (not agreed).
 
 ## Hangar command PR 1
 
@@ -1860,3 +1860,10 @@ it), and add new deferred findings here in the PR that defers them.
   giving fighters the same moves the battle figures, so it wants its own change.
 - **Rarely, a ship coming home circles its bay's approach** and takes over a minute (1 of 255 calls in a probe);
   `Stay out` takes it back.
+
+## Quarter and the one on one more often (parley-often)
+
+- **The war's model has little room left** with a bought roster (6.12 runs of at least 6, `tests/warpace.test.js`).
+- **Fewer oaths** (0.31 to 0.26 a run at ordinary play, 0.48 to 0.22 strong): one let go owes you instead. If grudges feel
+  thin, `FLIGHT_CHANCE` or who swears is where to look.
+- **`ONE ON ONE` and `SWORN · YOU` under one nameplate** is long; not looked at.
