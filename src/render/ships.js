@@ -167,6 +167,17 @@ function paintedMaterial(finish, color, rim) {
 
 const GROUND_FINISHES = ['clean', 'flesh']; // a raider's and a creature's: what a ground target wears
 
+const MEMBRANE_OPACITY = 0.56;
+
+/** A see-through skin of `color`: a creature's flesh, its core showing through, rimmed as its hull is. */
+function membraneMaterial(color, rim) {
+  const material = paintedMaterial('flesh', color, rim);
+  material.transparent = true;
+  material.opacity = MEMBRANE_OPACITY;
+  material.depthWrite = false;
+  return material;
+}
+
 /**
  * A hidden, rimmed hull of every finish a rimmed ship can wear, and a ground target's lit parts of each of its
  * finishes. Their light makes each a program of its own, and they can arrive after the view compiles: the view adds
@@ -177,6 +188,7 @@ export function rimSwatches() {
   object.visible = false;
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   for (const finish of RIMMED_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
+  object.add(new THREE.Mesh(geometry, membraneMaterial(0xffffff, 0xffffff))); // see-through: a program of its own
   const unused = []; // a ground palette's other materials, freed with the rest
   for (const finish of GROUND_FINISHES) {
     const materials = lightGround(materialsFor({ finish, body: 0xffffff, accent: 0xffffff, dark: 0xffffff, glow: 0xffffff }), finish);
@@ -209,6 +221,10 @@ export function shellOpen(ship) {
 
 const UP = new THREE.Vector3(0, 1, 0); // a gun mount's yaw axis, in its own frame (see sim/pivots.js)
 const SAC_SWELL = 0.25; // an ovarch's sac swells this much bigger as its brood bursts out
+const SAC_GLOW = 0.3;   // its core's glow at rest, as a share of a lamp's…
+const FEED_GLOW = 0.27; // …its fed veins', fed: under what would bloom over the body they lie on…
+const SKIN_GLOW = 0.62; // …and its skin's own
+const SWAY = 0.13;      // its tendrils sway this far (radians)
 
 /** How swollen an ovarch's sac is drawn, 0 to 1: swelling over the SAC_TELL before its next birth. */
 export const sacSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.brood / SAC_TELL));
@@ -218,6 +234,17 @@ export const sacSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.brood / SA
  * ACID_TELL before a stream and through it.
  */
 export const mawLit = (ship) => ship.ai.lob < ACID_LOB.tell || ship.ai.stream > 0 || (Number.isFinite(phaseOf(ship).spray) && ship.ai.spray < ACID_TELL);
+
+/**
+ * How far an ovarch's jaws gape, 0 (shut) to 1: opening over the tell before a lob, and before a stream and through it
+ * (see mawLit).
+ */
+export function mawGape(ship) {
+  const { lob, stream, spray } = ship.ai;
+  if (stream > 0) return 1;
+  const toStream = Number.isFinite(phaseOf(ship).spray) ? 1 - spray / ACID_TELL : 0;
+  return Math.min(1, Math.max(0, toStream, 1 - lob / ACID_LOB.tell));
+}
 
 /**
  * Whether an Ironmaw's capacitor bank is lit: while its host charges, as many of the standing banks as the charge has
@@ -254,6 +281,24 @@ export function flameGeometry() {
   return g;
 }
 
+const TUBE_SEGMENTS = 10, TUBE_SIDES = 6;
+
+/** A tube part along its path, `girth` across at its start and `tip` of that at its end. */
+function tubeGeometry({ path, girth, tip }) {
+  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, TUBE_SEGMENTS, girth / 2, TUBE_SIDES, false);
+  const at = g.attributes.position, centre = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= TUBE_SEGMENTS; i++) { // three lays it ring by ring along the curve
+    curve.getPointAt(i / TUBE_SEGMENTS, centre);
+    const share = 1 - (1 - tip) * (i / TUBE_SEGMENTS);
+    for (let k = i * (TUBE_SIDES + 1); k < (i + 1) * (TUBE_SIDES + 1); k++) {
+      v.fromBufferAttribute(at, k).sub(centre).multiplyScalar(share).add(centre);
+      at.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  return g;
+}
+
 /** A part's geometry at its size, centred on its own origin, before rotation and placement. */
 function shapeGeometry(part) {
   const [w, h, d] = part.size;
@@ -269,6 +314,8 @@ function shapeGeometry(part) {
     }
     case 'disc': return new THREE.CircleGeometry(0.5, 20).scale(w, h, 1);
     case 'rock': return rockGeometry(part.seed).scale(w / 2, h / 2, d / 2);
+    case 'tube': return tubeGeometry(part);
+    case 'shell': return new THREE.SphereGeometry(0.5, 22, 6, ...part.cut).rotateX(Math.PI / 2).scale(w, h, d); // its pole along Z
     case 'plate': {
       const shape = new THREE.Shape(part.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
       const bevel = Math.min(0.03, h * 0.3);
@@ -368,14 +415,28 @@ export function partGeometries(part) {
   return out;
 }
 
+/** The group a part is drawn in, as shipGeometries keys it: null for the hull's own. */
+const groupOf = (part) => {
+  if (part.turns) return 'turn';
+  if (part.hinged) return 'lid';
+  if (part.feed !== undefined) return `${part.swells ? 'sac' : ''}feed${part.feed}`;
+  if (part.swells) return 'sac';
+  if (part.tendril !== undefined) return `tendril${part.tendril}`;
+  return part.pivot !== undefined ? `${part.elevates ? 'elev' : 'pivot'}${part.pivot}` : null;
+};
+
 /**
  * The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`, a
- * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`; on gun mount `k` (see sim/pivots.js),
+ * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`, one of light k under `<material>@feed<k>`
+ * (`@sacfeed<k>` if it swells too), a tendril's under `<material>@tendril<k>`; on gun mount `k` (see sim/pivots.js),
  * its turning body's under `<material>@pivot<k>` and its elevating barrels' under `<material>@elev<k>`.
  */
 export function shipGeometries(plan) {
   const byMaterial = {};
-  const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : part.pivot !== undefined ? `@${part.elevates ? 'elev' : 'pivot'}${part.pivot}` : ''}`;
+  const keyOf = (part) => {
+    const on = groupOf(part);
+    return on ? `${part.material}@${on}` : part.material;
+  };
   for (const part of plan.parts) {
     const geometries = partGeometries(part);
     if (LIT_KEYS.has(part.material)) { // each vertex says whether it is a nozzle's face (see nozzlePatch)
@@ -414,6 +475,7 @@ export function materialsFor(palette) {
     body: painted(palette.body),
     accent: painted(palette.accent),
     patch: painted(palette.patch ?? palette.body),
+    chitin: painted(palette.horn ?? palette.accent), // a creature's hard parts: an ovarch's carapace, jaws and eggs
     scrap: painted(palette.scrap ?? palette.body), // a rogue's bolted-on plates
     mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
     bar: painted(BAR_PAINT), // yours: a bar a nemesis finished
@@ -423,6 +485,7 @@ export function materialsFor(palette) {
     engine: nozzleMaterial(new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST)), // a side's nozzles
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
+    membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
     // The docked drone's hull and lights, as it flies (render/drone.js); in the ship's finish, so they compile nothing new.
     droneHull: paintedMaterial(palette.finish, DRONE_PALETTE.body),
     droneGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(DRONE_GLOW).multiplyScalar(GLOW_BOOST), toneMapped: false }),
@@ -455,6 +518,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   sac.name = 'sac';
   if (plan.sac) sac.position.fromArray(plan.sac);
   const groups = { turn: head, lid, sac };
+  const tendrils = (plan.tendrils ?? []).map((at, k) => { // each swaying about its root
+    const g = groups[`tendril${k}`] = new THREE.Group();
+    g.name = `tendril${k}`;
+    g.position.fromArray(at);
+    return g;
+  });
   // Each gun mount (see sim/pivots.js): its body yaws at its pivot (`pivot<k>`, its rest turn then its yaw), its
   // barrels pitch on it (`elev<k>`) and slide back along themselves as they fire (`slide<k>`).
   const mounts = (plan.pivots ?? []).map((v, k) => {
@@ -474,7 +543,8 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     const mount = on?.match(/^(pivot|elev)(\d+)$/), k = mount ? Number(mount[2]) : -1;
     // A group whose glow is its own, apart from the ship's: the sac's apart from the maw and eyes, a lit mount's
     // muzzle (a ringfort's cannon) apart from the belt.
-    const own = on === 'sac' ? on : k >= 0 && plan.pivots[k].lit ? `pivot${k}` : null;
+    const feed = on?.match(/feed\d+$/)?.[0];
+    const own = on === 'sac' ? on : feed ?? (k >= 0 && plan.pivots[k].lit ? `pivot${k}` : null);
     const lit = own && material === 'glow';
     if (lit && !materials[own]) {
       materials[own] = materials.glow.clone();
@@ -488,8 +558,9 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
       (mount[1] === 'elev' ? slide : yaw).add(mesh);
     }
     else {
-      if (on && on !== 'turn') mesh.position.copy(groups[on].position).negate(); // drawn where it was planned at rest
-      (groups[on] ?? group).add(mesh);
+      const into = on?.startsWith('sac') ? sac : groups[on]; // a feed's that does not swell stays on the hull
+      if (into) mesh.position.copy(into.position).negate(); // drawn where it was planned at rest
+      (into ?? group).add(mesh);
     }
     return geometry;
   });
@@ -566,10 +637,22 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     setLid(angle) {
       lid.rotation.x = angle;
     },
-    /** Swell an ovarch's sac `level` (0: at rest, 1: bursting), its glow rising with it. */
+    /** Swell an ovarch's sac `level` (0: at rest, 1: bursting), its core's glow and its skin's rising with it. */
     setSwell(level) {
       sac.scale.setScalar(1 + SAC_SWELL * level);
-      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (0.6 + level * 2.4));
+      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (SAC_GLOW + level * 2.2));
+      materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4;
+    },
+    /** Light the veins gland `k` of an ovarch feeds at `level` (0: the gland gone, dark). */
+    setFeed(k, level) {
+      materials[`feed${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW));
+    },
+    /** Sway its tendrils as they stand at `time` (s). */
+    setSway(time) {
+      for (let k = 0; k < tendrils.length; k++) {
+        tendrils[k].rotation.x = SWAY * Math.sin(time * 0.9 + k * 1.9);
+        tendrils[k].rotation.y = SWAY * Math.sin(time * 0.6 + k * 2.6);
+      }
     },
     /**
      * Turn gun mount `k` to `yaw` and `pitch` (as the sim's, see sim/pivots.js), its barrels slid `kick` (ship units)

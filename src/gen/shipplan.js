@@ -7,9 +7,18 @@
 // radius lands inside the role's range.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
-import { SINK, cannon, pair, part } from './parts.js';
+import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { planThrusters } from './thrusters.js';
+
+/**
+ * How big the ovarch is, over its first size (30 across its reach, where a carrier's is 65): one dial for its body,
+ * its plates and its glands, and for the distances its attacks are tuned to (OVARCH_GROWN).
+ */
+export const OVARCH_SIZE = 2.1;
+/** How far the dial has pushed its skin out past where it stood: what is measured from its middle grows by this. */
+export const OVARCH_GROWN = 30 * (OVARCH_SIZE - 1);
+const dialled = (range, share = 1) => range.map((v) => v * OVARCH_SIZE * share);
 
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
@@ -34,7 +43,9 @@ export const ROLE_RADIUS = {
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
   ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2], // a ring is planned at its share of its fort's radius
-  ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
+  // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
+  // the other plates.
+  ovarch: dialled([28, 32]), plate: dialled([6.5, 7.5], 0.8), gland: dialled([3.6, 4], 0.85),
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
@@ -1973,65 +1984,170 @@ function pylonDesign(r) {
 
 // ---------- the ovarch and its parts ----------
 
-const OVARCH_PLATES = [[0, 1, -0.45], [0, 1, 0.45], [1, 0.15, 0], [-1, 0.15, 0]]; // its plates: on its back fore and aft, and on each flank
+const OVARCH_PLATES = [[0, 1, -0.6], [0, 1, 0.6], [1, 0.15, 0], [-1, 0.15, 0]]; // its plates: on its back fore and aft, and on each flank
 /** The distinct orderings of a triple. */
 const permutations = ([x, y, z]) => [...new Map([[x, y, z], [x, z, y], [y, x, z], [y, z, x], [z, x, y], [z, y, x]].map((p) => [p.join(), p])).values()];
 /**
- * An ovarch's body boxes, as shares of its half-axes: each shape's corner lies on its skin, and each is taken in every
- * ordering of its axes (13 boxes), then grown by BODY_FILL, so together they fill the body, reaching a little past its
- * skin where they meet it, as a box hull does over any curved hull.
+ * An ovarch's body boxes, as shares of an ellipsoid's half-axes: each shape's corner lies on its skin or just off it,
+ * and each is taken in every ordering of its axes (22 boxes), then grown by BODY_FILL, so together they fill it, reaching
+ * a little past its skin where they meet it, as a box hull does over any curved hull.
  */
-const BODY_BOXES = [[0.85, 0.37, 0.37], [0.69, 0.69, 0.2], [Math.sqrt(1 / 3), Math.sqrt(1 / 3), Math.sqrt(1 / 3)], [0.78, 0.5, 0.3]];
+const BODY_BOXES = [[0.85, 0.37, 0.37], [0.69, 0.69, 0.2], [Math.sqrt(1 / 3), Math.sqrt(1 / 3), Math.sqrt(1 / 3)], [0.78, 0.5, 0.3], [0.93, 0.26, 0.26], [0.64, 0.57, 0.5]];
 const BODY_FILL = 1.08;
+const ellipsoidBoxes = (at, [a, b, c]) => BODY_BOXES.flatMap(permutations).map(([x, y, z]) => [...at, a * x * BODY_FILL, b * y * BODY_FILL, c * z * BODY_FILL]);
+
+/** The point `lift` times out on the ellipsoid `half` at `at`, `roll` round its length (0: its right, PI / 2: its top) and `along` it (-1: its nose end, 1: its rear). */
+const onSkin = (at, [a, b, c], roll, along, lift = 1) => {
+  const out = Math.sqrt(Math.max(0, 1 - along * along));
+  return [at[0] + Math.cos(roll) * a * out * lift, at[1] + Math.sin(roll) * b * out * lift, at[2] + along * c * lift];
+};
 
 /**
- * An ovarch: a swollen body (an ellipsoid) with jaws parted on a glowing maw before it (its gun point), eyes, a row of
- * spines down its back, tendrils trailing, and a glowing egg sac that `swells`: slung under its rear, or trailing
- * behind it. Its mounts are four carapace plates, on its back fore and aft and on each flank, each where the line out
- * from its centre meets its body and facing out of it there, then a gland `under` each plate at the same place. Its
- * hit shape is boxes filling its body (BODY_BOXES) and one inside its sac; its plates and glands stand out of them.
+ * An ovarch: a queen. A small head low at the front, jaws parted on a glowing maw (its gun point; its lower jaw
+ * `hinged`, to gape), brow eyes and mandibles; a thorax in overlapping bands of carapace with a ridge of spines, six
+ * legs folded under it; and behind, its egg sac, the bulk of it: a see-through skin over a lit core and its eggs, veined
+ * in four arcs that `swells`. Each arc is fed by a duct from one of its glands (`feed`: the fore one on its back the
+ * sac's top, the aft one its underside, the flanks its sides). Egg clusters under its tail, where it lays from, and
+ * tendrils that sway. Its sac is slung low, or trails behind it.
+ *
+ * Its mounts are four carapace plates, on its back fore and aft and on each flank, each where the line out from its
+ * middle meets its thorax and facing out of it there, then a gland `under` each plate at the same place. Its hit shape
+ * is boxes filling its thorax and its sac (ellipsoidBoxes) and one in its head; its plates and glands stand out of them.
  */
 function ovarchDesign(r) {
   const slung = r.chance(0.5);
-  const a = r.range(1.1, 1.2), b = r.range(0.9, 1.0), c = slung ? r.range(1.45, 1.6) : r.range(1.65, 1.8);
-  const sac = slung ? [0, -b * 0.55, c * 0.7] : [0, -b * 0.1, c * 1.15];
-  const sacHalf = slung ? [0.7, 0.6, 0.65] : [0.72, 0.66, 0.8];
+  const thorax = [r.range(1.1, 1.2), r.range(0.9, 1.0), r.range(1.3, 1.4)], [a, b, c] = thorax;
+  const sacHalf = slung ? [1.3, 1.17, 1.34] : [1.16, 1.04, 1.55]; // the biggest thing about it
+  const sac = slung ? [0, -b * 0.34, c * 0.5 + 1.17] : [0, -b * 0.06, c * 0.5 + 1.42];
+  const reach = Math.hypot(Math.abs(sac[1]) + sacHalf[1] * 0.6, sac[2] + sacHalf[2]); // its size: its tail (its tendrils trail past it)
+  const head = [0, -0.14, -c - 0.12], headHalf = [0.62, 0.48, 0.62];
+  const maw = [0, -0.2, head[2] - headHalf[2] * 0.9];
+  const hinge = [0, -0.42, head[2] - 0.1];
+  const horn = { material: 'chitin' }, seam = { material: 'dark' }, limb = { material: 'accent' };
+  const skin = { material: 'membrane', swells: true }, rib = { material: 'accent', swells: true };
+
   const parts = [
     part('hull', 'sphere', [a * 2, b * 2, c * 2], [0, 0, 0]),
-    part('sac', 'sphere', sacHalf.map((h) => h * 2), sac, { material: 'glow', swells: true }),
-    part('vein', 'ring', [sacHalf[0] * 2.04, sacHalf[1] * 2.04, 0.07], [sac[0], sac[1], sac[2] - sacHalf[2] * 0.3], { material: 'accent', swells: true }),
-    part('vein', 'ring', [sacHalf[0] * 1.7, sacHalf[1] * 1.7, 0.07], [sac[0], sac[1], sac[2] + sacHalf[2] * 0.55], { material: 'accent', swells: true }),
-    part('jaw', 'cone', [0.9, 0.35, 0.8], [0, 0.2, -c - 0.1], { material: 'accent' }),
-    part('jaw', 'cone', [0.85, 0.3, 0.7], [0, -0.22, -c - 0.05], { material: 'accent' }),
-    spot(0.5, [0, 0, -c + 0.15]),
-    spot(0.16, [a * 0.42, b * 0.42, -c * 0.72], { mirror: true }),
-    part('tendril', 'cylinder', [0.12, 0.12, 1.2], [a * 0.35, -b * 0.6, c * 0.75], { rot: [0.3, Math.PI, 0], taper: [0.3, 0.3], mirror: true, material: 'accent' }),
+    part('hull', 'sphere', headHalf.map((h) => h * 2), head),
+    part('crown', 'sphere', [1.02, 0.5, 0.92], [0, head[1] + 0.3, head[2] + 0.05], horn),
+    spot(0.34, [0, -0.18, head[2] - headHalf[2] + 0.12]), // the throat's light, deep in its jaws
+    part('gullet', 'ring', [0.7, 0.55, 0.16], [0, -0.18, head[2] - headHalf[2] + 0.02], seam),
   ];
-  for (const z of [-0.15, 0.15]) parts.push(part('spine', 'cone', [0.16, 0.16, 0.35], [0, b * 0.97, z * c], { rot: [Math.PI / 2, 0, 0], material: 'accent' }));
+  // Brow eyes in two rows, the mandibles over its maw, and the upper jaw's teeth.
+  for (const [x, y, z, d] of [[0.26, 0.14, -0.53, 0.15], [0.44, 0.08, -0.4, 0.11], [0.54, -0.04, -0.24, 0.08]]) parts.push(spot(d, [x, head[1] + y, head[2] + z], { mirror: true }));
+  parts.push(tube('mandible', [[0.46, -0.28, head[2] - 0.2], [0.66, -0.3, head[2] - 0.68], [0.45, -0.3, head[2] - 1.0], [0.14, -0.28, head[2] - 1.12]], 0.2, 0.15, { ...horn, mirror: true }));
+  parts.push(part('jaw', 'cone', [0.62, 0.24, 0.5], [0, -0.02, maw[2] + 0.12], horn));
+  for (const x of [0.1, 0.24]) parts.push(part('tooth', 'cone', [0.07, 0.07, 0.24], [x, -0.14, maw[2] + 0.02], { rot: [-1.2, 0, 0], mirror: true, ...horn }));
+  // The lower jaw and its own two fangs, on the hinge.
+  parts.push(part('jaw', 'sphere', [0.66, 0.2, 0.74], [0, -0.46, head[2] - 0.42], { hinged: true, ...horn }));
+  parts.push(tube('fang', [[0.3, -0.46, head[2] - 0.45], [0.34, -0.4, head[2] - 0.85], [0.14, -0.3, head[2] - 0.98]], 0.12, 0.1, { hinged: true, mirror: true, ...horn }));
+  for (const x of [0.08, 0.2]) parts.push(part('tooth', 'cone', [0.06, 0.06, 0.2], [x, -0.33, head[2] - 0.66], { rot: [1.2, 0, 0], mirror: true, hinged: true, ...horn }));
+
+  // The carapace: bands over its back, each lifting a little over the one behind it, a dark seam along its rear edge.
+  const bands = [[-0.96, -0.55], [-0.62, -0.18], [-0.26, 0.22], [0.14, 0.62], [0.54, 0.93]];
+  bands.forEach(([from, to], k) => {
+    const lift = 1.085 - k * 0.012;
+    parts.push(shell('carapace', [a * 2 * lift, b * 2 * lift, c * 2 * lift], [0, 0.03, 0], [Math.PI - 0.12, Math.PI + 0.24, Math.acos(to), Math.acos(from) - Math.acos(to)], horn));
+    const edge = [-0.1, 0.25, 0.5, 0.75, 1.1].map((t) => onSkin([0, 0.03, 0], thorax, Math.PI * t, to, lift + 0.01));
+    parts.push(tube('seam', edge, 0.07, 1, seam));
+  });
+  for (const [along, tall] of [[-0.72, 0.34], [-0.38, 0.46], [0, 0.52], [0.38, 0.46], [0.72, 0.34]]) {
+    const [, y, z] = onSkin([0, 0.03, 0], thorax, Math.PI / 2, along, 1.1);
+    parts.push(part('spine', 'cone', [0.15, 0.2, tall], [0, y + tall * 0.32, z + tall * 0.2], { rot: [Math.PI * 0.68, 0, 0], ...horn }));
+  }
+  // Three pairs of legs folded under it, jointed, ending in claws.
+  for (const [along, sweep] of [[-0.55, -0.55], [-0.05, 0.05], [0.45, 0.6]]) {
+    const hip = onSkin([0, 0, 0], thorax, -0.85, along, 0.92);
+    const knee = [hip[0] + 0.52, hip[1] - 0.2, hip[2] + sweep * 0.5];
+    parts.push(tube('leg', [hip, knee, [knee[0] - 0.02, knee[1] - 0.55, knee[2] + sweep * 0.3], [knee[0] - 0.2, knee[1] - 0.86, knee[2] + sweep * 0.55]], 0.2, 0.2, { ...limb, mirror: true }));
+    parts.push(part('joint', 'sphere', [0.24, 0.24, 0.24], knee, { mirror: true, ...horn }));
+  }
+
+  // The sac: a lit core and its clutch of eggs inside a see-through skin, ringed where it joins and where it ends.
+  parts.push(part('sac', 'sphere', sacHalf.map((h) => h * 2), sac, skin));
+  parts.push(part('core', 'sphere', sacHalf.map((h) => h * 0.78), sac, { material: 'glow', swells: true }));
+  for (let k = 0; k < 9; k++) {
+    const roll = -1.35 + ((k * 2.4) % 2.7), along = -0.55 + (k / 8) * 1.3, size = r.range(0.2, 0.3);
+    parts.push(part('egg', 'sphere', [size, size * 0.9, size * 1.25], onSkin(sac, sacHalf, roll, along, r.range(0.55, 0.72)), { material: 'chitin', swells: true, mirror: true }));
+  }
+  for (const along of [-0.45, 0.62]) {
+    const hoop = Array.from({ length: 13 }, (_, k) => onSkin(sac, sacHalf, (k / 12) * Math.PI * 2, along, 1.012));
+    parts.push(tube('rib', hoop, 0.07, 1, rib));
+  }
+  // Its four arcs of veins: top, underside, right and left, the fore and aft glands' and each flank's.
+  for (const [k, roll] of [Math.PI / 2, -Math.PI / 2, 0, Math.PI].entries()) {
+    const lit = { material: 'glow', feed: k, swells: true };
+    const run = (off, from, to) => Array.from({ length: 6 }, (_, i) => {
+      const t = i / 5;
+      return onSkin(sac, sacHalf, roll + off * Math.sin(Math.PI * Math.min(1, t * 1.3)), from + (to - from) * t, 1.025);
+    });
+    parts.push(tube('vein', run(0, -0.55, 0.93), 0.17, 0.35, lit));
+    for (const side of [-1, 1]) parts.push(tube('vein', run(side * 0.55, -0.45, 0.62), 0.11, 0.3, lit));
+  }
+  // Each gland's duct, over the skin from its mount back to its arc's root.
+  const root = (roll) => onSkin(sac, sacHalf, roll, -0.55, 1.03);
+  const back = (x, along) => { // a point over its carapace, `x` to the side
+    const lift = 1.13, z = along * c;
+    return [x, b * lift * Math.sqrt(Math.max(0.05, 1 - (x / (a * lift)) ** 2 - (along / lift) ** 2)) + 0.03, z];
+  };
+  for (const side of [-1, 1]) {
+    parts.push(tube('duct', [back(side * 0.16, -0.45), back(side * 0.56, -0.05), back(side * 0.6, 0.45), back(side * 0.34, 0.85), root(Math.PI / 2 - side * 0.25)], 0.13, 0.8, { material: 'glow', feed: 0 }));
+    parts.push(tube('duct', [back(side * 0.14, 0.45), back(side * 0.14, 0.78), [side * 0.3, b * 0.35, c * 1.05], root(-Math.PI / 2 - side * 1.1)], 0.11, 0.8, { material: 'glow', feed: 1 }));
+  }
+  for (const [k, side] of [[2, 1], [3, -1]]) {
+    const flank = (roll, along) => onSkin([0, 0, 0], thorax, roll, along, 1.07);
+    const roll = side > 0 ? 0 : Math.PI;
+    for (const off of [-0.26, 0.3].map((v) => v * side)) parts.push(tube('duct', [flank(roll + off * 0.5, 0), flank(roll + off, 0.45), flank(roll + off, 0.8), root(roll + off)], 0.13, 0.8, { material: 'glow', feed: k }));
+  }
+
+  // Egg clusters under its tail, where it lays from, their light showing through.
+  for (let k = 0; k < 6; k++) {
+    const size = r.range(0.22, 0.34), at = onSkin(sac, sacHalf, -Math.PI / 2 + r.range(0.12, 0.85), r.range(0.3, 0.75), 1.03);
+    parts.push(part('clutch', 'sphere', [size, size, size * 1.2], at, { mirror: true, ...horn }));
+    if (k % 3 === 0) parts.push(spot(size * 0.45, [at[0], at[1] - size * 0.5, at[2]], { mirror: true }));
+  }
+  // Tendrils trailing from the tail, each swaying about its root.
+  const tendrils = [[0.62, -0.5], [-0.62, -0.5], [0.34, 0.45], [-0.34, 0.45]].map(([x, y]) => onSkin(sac, sacHalf, Math.atan2(y, x), 0.66, 0.96));
+  const lengths = [r.range(1.5, 1.9), r.range(1.5, 1.9)]; // the lower pair's, the upper's
+  tendrils.forEach(([x, y, z], k) => {
+    const out = Math.sign(x), drop = k < 2 ? -0.7 : 0.3, length = lengths[k >> 1];
+    parts.push(tube('tendril', [[x, y, z], [x + out * 0.34, y + drop * 0.3, z + length * 0.4], [x + out * 0.2, y + drop * 0.85, z + length * 0.7], [x + out * 0.42, y + drop, z + length]], 0.2, 0.12, { ...limb, tendril: k }));
+    parts.push(spot(0.09, [x + out * 0.42, y + drop, z + length], { tendril: k }));
+  });
+
   const mounts = OVARCH_PLATES.map((dir) => {
     const k = 1 / Math.hypot(dir[0] / a, dir[1] / b, dir[2] / c), pos = dir.map((v) => v * k);
     const n = [pos[0] / (a * a), pos[1] / (b * b), pos[2] / (c * c)], len = Math.hypot(...n);
     return { kind: 'plate', pos, normal: n.map((v) => v / len) };
   });
   mounts.push(...mounts.map((m, k) => ({ kind: 'gland', pos: m.pos, normal: m.normal, under: k })));
-  const boxes = BODY_BOXES.flatMap(permutations).map(([x, y, z]) => [0, 0, 0, a * x * BODY_FILL, b * y * BODY_FILL, c * z * BODY_FILL]);
-  boxes.push([...sac, ...sacHalf.map((h) => h * Math.sqrt(1 / 3))]);
-  return { design: slung ? 'slung' : 'trailing', parts, engines: [], guns: [[0, 0, -c - 0.2]], boxes, mounts, sac };
+  const boxes = [...ellipsoidBoxes([0, 0, 0], thorax), ...ellipsoidBoxes(sac, sacHalf), [...head, ...headHalf.map((h) => h * Math.sqrt(1 / 3) * BODY_FILL)]];
+  return { design: slung ? 'slung' : 'trailing', parts, engines: [], guns: [maw], boxes, mounts, sac, hinge, tendrils, reach };
 }
 
 /**
- * An ovarch's carapace plate, its top (+Y) facing out of the body: a low domed shell on a rim, ridged or studded, the
- * glow of the gland under it showing round its edge.
+ * An ovarch's carapace plate, its top (+Y) facing out of the body: a heavy scute in three overlapping leaves, seamed,
+ * scarred, ridged or studded, on a rim, the glow of the gland under it showing round its edge.
  */
 function plateDesign(r) {
   const ridged = r.chance(0.5);
+  const horn = { material: 'chitin' }, seam = { material: 'dark' }, rim = { material: 'accent' };
   const parts = [
-    part('shell', 'sphere', [2, 0.55, 2], [0, 0, 0]),
-    part('rim', 'ring', [2.02, 2.02, 0.14], [0, -0.08, 0], { rot: UPRIGHT, material: 'accent' }),
-    part('core', 'disc', [2.2, 2.2, 0.01], [0, -0.2, 0], { rot: UPRIGHT, material: 'glow' }),
+    part('shell', 'sphere', [1.9, 0.6, 2], [0, -0.02, 0], horn),
+    part('leaf', 'sphere', [1.55, 0.5, 1.05], [0, 0.14, 0.42], horn), // overlapping toward its rear…
+    part('leaf', 'sphere', [1.3, 0.42, 0.72], [0, 0.16, -0.55], horn), // …and a lip at its front
+    part('rim', 'ring', [2, 2, 0.16], [0, -0.1, 0], { rot: UPRIGHT, ...rim }),
+    part('core', 'disc', [2.2, 2.2, 0.01], [0, -0.22, 0], { rot: UPRIGHT, material: 'glow' }),
+    tube('seam', [[-0.72, 0.21, 0.05], [-0.3, 0.33, -0.06], [0.3, 0.33, -0.06], [0.72, 0.21, 0.05]], 0.06, 1, seam),
+    tube('seam', [[-0.55, 0.19, -0.42], [0, 0.34, -0.3], [0.55, 0.19, -0.42]], 0.06, 1, seam),
   ];
-  if (ridged) for (const x of [0, 0.5]) parts.push(part('ridge', 'chamfer', [0.12, 0.18, 1.6 - x], [x, 0.22, 0], { mirror: x > 0, material: 'accent' }));
-  else for (const [x, z] of [[0, 0], [0.45, 0.3], [0.45, -0.3]]) parts.push(part('stud', 'cone', [0.2, 0.2, 0.3], [x, 0.3, z], { rot: [-Math.PI / 2, 0, 0], mirror: x > 0, material: 'accent' }));
+  // Its scars: short gouges, no two alike.
+  for (let k = 0; k < 2; k++) {
+    const x = r.range(0.12, 0.55), z = r.range(-0.1, 0.75), turn = r.range(-1, 1); // mirrored, as an enemy's every part is
+    parts.push(part('scar', 'box', [0.05, 0.05, r.range(0.2, 0.42)], [x, 0.37 - 0.12 * x * x, z], { rot: [0, turn, 0], mirror: true, ...seam }));
+  }
+  if (ridged) for (const x of [0, 0.44]) parts.push(tube('ridge', [[x, 0.14, -0.72], [x * 1.15, 0.45 - x * 0.2, 0.05], [x, 0.2, 0.86]], 0.15, 0.5, { mirror: x > 0, ...rim }));
+  else for (const [x, z] of [[0, 0.1], [0.46, 0.38], [0.46, -0.24], [0, 0.62]]) parts.push(part('stud', 'cone', [0.2, 0.2, 0.34], [x, 0.38 - x * 0.2, z], { rot: [Math.PI * 0.62, 0, 0], mirror: x > 0, ...rim }));
   return { design: ridged ? 'ridged' : 'studded', parts, engines: [], guns: [] };
 }
 
@@ -2050,17 +2166,24 @@ function scrapDesign(r) {
 }
 
 /**
- * An ovarch's gland, its top facing out, in a ring of flesh: one glowing bulb with three small lights round it, or a
- * cluster of four lobes round a smaller one.
+ * An ovarch's gland, its top facing out: an organ in a collar of flesh, its light under a see-through cap, held down by
+ * four cords: one swollen bulb with three small lights round it, or a cluster of four lobes round a smaller one.
  */
 function glandDesign(r) {
   const bulb = r.chance(0.5);
-  const parts = [part('lip', 'ring', [1.6, 1.6, 0.3], [0, -0.3, 0], { rot: UPRIGHT, material: 'accent' })];
+  const parts = [
+    part('lip', 'ring', [1.7, 1.7, 0.36], [0, -0.28, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('cap', 'sphere', [1.45, 1.1, 1.45], [0, 0.02, 0], { material: 'membrane' }),
+  ];
+  for (const turn of [0.79, -0.79, 2.36, -2.36]) {
+    const at = (d, y) => [Math.sin(turn) * d, y, Math.cos(turn) * d];
+    parts.push(tube('cord', [at(1, -0.3), at(0.72, 0.32), at(0.2, 0.55)], 0.13, 0.4, { material: 'chitin' }));
+  }
   if (bulb) {
-    parts.push(spot(1.4, [0, 0, 0]), spot(0.3, [0, -0.2, 0.85]));
-    parts.push(spot(0.3, [Math.sin((2 * Math.PI) / 3) * 0.85, -0.2, Math.cos((2 * Math.PI) / 3) * 0.85], { mirror: true }));
+    parts.push(spot(0.92, [0, 0, 0]), spot(0.28, [0, -0.2, 0.9]));
+    parts.push(spot(0.28, [Math.sin((2 * Math.PI) / 3) * 0.9, -0.2, Math.cos((2 * Math.PI) / 3) * 0.9], { mirror: true }));
   } else {
-    parts.push(spot(0.8, [0, 0.1, 0]), spot(0.6, [0, -0.05, 0.5]), spot(0.6, [0, -0.05, -0.5]), spot(0.6, [0.5, -0.05, 0], { mirror: true }));
+    parts.push(spot(0.52, [0, 0.1, 0]), spot(0.44, [0, -0.05, 0.42]), spot(0.44, [0, -0.05, -0.42]), spot(0.44, [0.42, -0.05, 0], { mirror: true }));
   }
   return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };
 }
@@ -2583,7 +2706,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * faces, with whatever else the mount carries; see createMount); a Reaver's, `slots` (mounts it fills as it goes: its
  * plates, see the world's stepStrips); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
- * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its sac swells from); an Ironmaw's, `maw` (the point between its
+ * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its sac swells from) and `tendrils` (where each of its tendrils is rooted); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
@@ -2603,7 +2726,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2623,6 +2746,10 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
   const scale = (p) => {
     const scaled = { ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) };
     if (p.outline) scaled.outline = p.outline.map(([x, z]) => [x * s, z * s]);
+    if (p.path) {
+      scaled.path = p.path.map((v) => scale3(v, s));
+      scaled.girth = p.girth * s;
+    }
     return scaled;
   };
   return {
@@ -2643,6 +2770,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(deck !== undefined && { deck: deck * s }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
+    ...(tendrils && { tendrils: tendrils.map((p) => scale3(p, s)) }),
     ...(maw && { maw: scale3(maw, s) }),
     ...(launchers && { launchers: launchers.map((p) => scale3(p, s)) }),
     ...(hatches && { hatches: hatches.map((p) => scale3(p, s)) }),

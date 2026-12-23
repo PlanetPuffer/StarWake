@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
-import { ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
+import { OVARCH_GROWN, ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
 import { RAIDER_FINISH, broodPaint, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
@@ -397,7 +397,7 @@ const BROOD_CLEAR = 8;
 export const EGG_CLUTCH = 3;
 export const EGG_MAX = 6;
 /** …each from where its shoals burst, to hatch this far off toward the player, within EGG_SPREAD of the line to them… */
-const EGG_REACH = Object.freeze([100, 170]);
+const EGG_REACH = Object.freeze([100, 170].map((d) => d + 2 * OVARCH_GROWN)); // its station and its vent both stand that much farther out (see gen/shipplan.js)
 const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
 export const EGG_HATCH = 1.5;

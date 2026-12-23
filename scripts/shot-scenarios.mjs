@@ -17,6 +17,7 @@ import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector wi
 import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import { planCity } from '../src/gen/city.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
@@ -904,6 +905,73 @@ const SETTLE_CAPITAL = 30000;
 /** Each capital's shots: from attack range, 300, 450 and 600 off its starboard flank, 300 off its port one (one is usually in shadow) and 300 off its engines. */
 const capitalShots = (design) => [[300, 1], [450, 1], [600, 1], [300, -1], [300, 1, true]]
   .flatMap(([off, flank, stern = false]) => [{ call: CAPITAL_AT(design, off, flank, stern) }, { shot: `${stern ? 'stern' : flank > 0 ? 'starboard' : 'port'}-${off}` }]);
+
+/**
+ * The sector's boss (or, with `roles`, those bosses side by side, the first of them the sector's) held still and level
+ * before you, its nose down -Z, and seen from `from` (a direction of its own frame) `off` away, after page code `set`
+ * (over `boss`, the first): your ship is put `off` out along `from`, looking at it.
+ */
+const POSE = ({ from = [1, 0.1, 0], off = 260, set = '' } = {}) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const at = (window.__pose ??= boss.flight.position.clone());
+  ${set};
+  const eye = new V(...${JSON.stringify(from)}).normalize().multiplyScalar(${off}).add(at);
+  for (let k = 0; k < 40; k++) {
+    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    boss.stun = 1;
+    boss.flight.position.copy(at);
+    boss.flight.velocity.set(0, 0, 0);
+    boss.flight.quaternion.identity();
+    for (const p of boss.parts) p.stun = 1;
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  return 'radius ' + boss.radius.toFixed(1) + ', ' + boss.parts.filter((p) => p.alive).length + ' parts';
+})()`;
+
+/** The carrier, the ovarch and the dreadnought abreast, side on, `off` from you: the sizes a player meets them at. */
+const ABREAST = (off) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  if (!window.__row) {
+    const at = sim.boss.flight.position.clone(), ovarch = sim.boss;
+    window.__row = [[ovarch, at.clone(), 0]];
+    for (const [role, x] of [['carrier', -1], ['dreadnought', 1]]) {
+      sim.boss = null;
+      window.__row.push([sim.spawnBoss(at.clone().add(new V(0, 0, x * 175)), role), at.clone().add(new V(0, 0, x * 175)), x]);
+    }
+    sim.boss = ovarch;
+    sw.advance(6);
+  }
+  const at = window.__row[0][1], eye = at.clone().add(new V(-${off}, ${off} * 0.12, 0));
+  for (let k = 0; k < 40; k++) {
+    for (const e of sim.enemies) if (!e.mount && !window.__row.some(([b]) => b === e)) e.alive = false;
+    for (const [boss, p] of window.__row) {
+      boss.stun = 1;
+      boss.flight.position.copy(p);
+      boss.flight.velocity.set(0, 0, 0);
+      boss.flight.quaternion.identity();
+      for (const part of boss.parts) part.stun = 1;
+    }
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  document.querySelectorAll('#hud, .hud').forEach((e) => { e.style.display = 'none'; });
+  return window.__row.map(([b]) => b.role + ' ' + b.radius.toFixed(0)).join(', ');
+})()`;
+
+/** Into an ovarch's sector (8 up), a belt sector so every run sees the same sky, its boss arrived. */
+const OVARCH_IN = ({ side, sector }) => [
+  ...launchRun(side, sector), ...invincible,
+  { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ovarch', planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), `starwake.run.boss === 'ovarch'`) },
+  { call: BOSS_IN }, { settle: 3 },
+];
 
 /**
  * `seconds` of a duel with the sector's boss, held still, you a few of its radii off its flank and looking at it, its
@@ -1854,6 +1922,38 @@ export const SCENARIOS = {
       { call: SERPENT({ first: 'sim.cloud.clear(); p.dmg.shield = 60', off: 0, more: 1.2, mortal: true }) }, { shot: 'clinging' },
       { call: SERPENT({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.timer = 99', off: 150, how: 'round', more: 4 }) }, { shot: 'coil' },
     ],
+  },
+  ovarch: {
+    describe: 'the ovarch held still: at its fighting distance from in front, a quarter, a flank, behind, above and below, near and far, telling its birth and its lob, in its last phase, its glands close up, two of them broken, and on Low',
+    steps: (ctx) => {
+      const off = BOSS_PHASES.ovarch[0].range;
+      const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
+      const bare = `for (const p of boss.parts) if (p.role === 'plate') p.alive = false; for (const p of boss.parts) p.hidden = false; boss.phase = 3`;
+      return [
+        ...OVARCH_IN(ctx),
+        ...view('front', { from: [0.2, 0.2, -1], set: 'boss.ai.brood = 9; boss.ai.lob = 9' }),
+        ...view('quarter', { from: [0.75, 0.35, -0.65] }),
+        ...view('flank', { from: [1, 0.1, 0] }),
+        ...view('behind', { from: [0.4, 0.3, 1] }),
+        ...view('above', { from: [0.25, 1, 0.15] }),
+        ...view('below', { from: [0.5, -0.8, 0.2] }),
+        ...view('near', { from: [0.75, 0.3, -0.5], off: off * 0.55 }),
+        ...view('far', { from: [0.75, 0.3, -0.5], off: 600 }),
+        QUALITY('low'),
+        ...view('low-quarter', { from: [0.75, 0.35, -0.65] }),
+        ...view('low-flank', { from: [1, 0.1, 0] }),
+        QUALITY('high'),
+        ...view('birth', { from: [0.8, 0.2, 0.6], set: 'boss.ai.brood = 0.15' }),
+        ...view('lob', { from: [0.4, 0.15, -1], off: off * 0.7, set: 'boss.ai.brood = 9; boss.ai.lob = 0.1' }),
+        ...view('last-phase', { from: [0.75, 0.35, -0.45], set: `boss.ai.lob = 9; ${bare}` }),
+        ...view('glands', { from: [0.8, 0.55, -0.2], off: off * 0.5 }),
+        ...view('gland-gone', { from: [0.8, 0.55, -0.2], off: off * 0.5, set: `const g = boss.parts.filter((p) => p.role === 'gland'); g[0].alive = false; g[2].alive = false` }),
+      ];
+    },
+  },
+  ovarchline: {
+    describe: 'the carrier, the ovarch and the dreadnought abreast, side on, at the fighting distance and farther off: their sizes beside each other',
+    steps: (ctx) => [...OVARCH_IN(ctx), { call: ABREAST(330) }, { shot: 'abreast' }],
   },
   braced: {
     describe: 'a carrier and an ovarch (sector 8 up): as built, hardened under heavy fire, sealing at a phase mark, sealed, and cooled',

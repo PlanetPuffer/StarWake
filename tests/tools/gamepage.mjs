@@ -59,6 +59,12 @@ const FELL_FORE = `{ const s = sw.sim, cap = s.capitals[0];
       }
       if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall'); }`;
 
+/** Page code: the ovarch arrived and faced from `far` off its flank, its escort as it comes. */
+const OVARCH = (far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -600)), 'ovarch');
+    sw.advance(6);
+    ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -95,6 +101,8 @@ export const SCENES = {
     for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
     sw.advance(0.1);
   }`),
+  ovarch: OVARCH(290),
+  ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
