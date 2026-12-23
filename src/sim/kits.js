@@ -62,9 +62,10 @@ export const KIT_RATE = Object.freeze({ needlegun: 0.5 });
  * (its damage a second is divided by this, so it lands no more and no less than the budget). Measured from an elite at
  * a weaving player beside two wingmen, in the sim (tests/elitewaves.test.js). The Needle gun's darts curve onto their
  * target, so the spread a shooter's aim strays by no longer makes them miss: 4.2. The Arc caster's leaps find far less
- * on your side than followOn counts (you and your wing fly too far apart to be chained): 0.67 of it.
+ * on your side than followOn counts (you and your wing fly too far apart to be chained): 0.67 of it. The Ricochet
+ * gun's heavy slug lands more than the pulse blasters' bolts even so: 1.25.
  */
-export const KIT_LANDS = Object.freeze({ needlegun: 4.2, arccaster: 0.67 });
+export const KIT_LANDS = Object.freeze({ needlegun: 4.2, arccaster: 0.67, ricochet: 1.25 });
 /**
  * An ally's (an elite wingman's, a mate's) is divided by 1 + this × the share of an enemy's spread its aim strays by,
  * squared (see kitShot): an elite wingman, which never strays, lands what its pulse blasters do with no cut, and a mate
@@ -74,13 +75,19 @@ export const KIT_LANDS = Object.freeze({ needlegun: 4.2, arccaster: 0.67 });
  */
 export const KIT_HOMING_ALLY = Object.freeze({ needlegun: 6.8 });
 /**
+ * An ally's is divided by this too: what its gun finds in a pack over what followOn counts for you, measured on a held
+ * pack of raiders (tests/allyelites.test.js). A slug bounces from one of them to the next nearly every time, where
+ * followOn counts BOUNCE_FINDS: x1.5 to x2.0 the pulse blasters' uncut, over the accuracies.
+ */
+export const KIT_ALLY_PACK = Object.freeze({ ricochet: 1.75 });
+/**
  * And an ally's is divided by this, whatever its aim, so a wing on the gun shoots down in a squadron sector about what
  * it does on the roster three, on the same kit and fights (tests/tools/wingfire.mjs; the difficulty model's
  * ELITE_WING_FIRE and MATE_FIRE rest on that). Uncut, the arc caster's bolt is there at once and its leaps find the
  * packs a wing flies into: x1.28 the roster's average an elite wingman, x1.24 a regular mate. The cut is a weak lever
  * there (waves come only as fast as they are cleared), hence its size.
  */
-export const KIT_ALLY_LANDS = Object.freeze({ arccaster: 1.5 });
+export const KIT_ALLY_LANDS = Object.freeze({ arccaster: 1.5, ricochet: 1.37 });
 /**
  * A kit secondary's damage, as a share of the item's at its level (before the difficulty's, or for a wingman the
  * wing's growth). Only an elite wingman carries the penetrator. The flak cannon's is lower since its retune (the new
@@ -179,14 +186,15 @@ export const aceSecondaries = (role) => [...new Set([...KITS[role].secondaries, 
 /**
  * A kit primary's shot this step: the roster gun's (primaryShot) at KIT_RATE of its rate, each projectile dealing
  * KIT_DPS times `roleDps` (the role's own bolt damage per second, the difficulty's in it) shared out over the gun's rate
- * and pellets and over all it reaches (followOn: an arc's leaps), over its cut: an enemy's KIT_LANDS (`stray` null), an ally's by KIT_ALLY_LANDS and by `stray`, the share of an
+ * and pellets and over all it reaches (followOn: an arc's leaps), over its cut: an enemy's KIT_LANDS (`stray` null), an ally's by KIT_ALLY_LANDS, KIT_ALLY_PACK and by `stray`, the share of an
  * enemy's aim spread its own strays by (0 an elite wingman's; kept to 0–1; see KIT_HOMING_ALLY). `rateMul` (an ace's
  * overdrive) fires it that much faster, each shot hitting as hard.
  */
 export function kitShot(primary, tuning, roleDps, rateMul = 1, stray = null) {
   const shot = primaryShot(primary, tuning, { rateMul: rateMul * (KIT_RATE[primary.id] ?? 1) });
   const cut = stray === null ? (KIT_LANDS[primary.id] ?? 1)
-    : (KIT_ALLY_LANDS[primary.id] ?? 1) * (1 + (KIT_HOMING_ALLY[primary.id] ?? 0) * Math.min(1, Math.max(0, stray)) ** 2);
+    : (KIT_ALLY_LANDS[primary.id] ?? 1) * (KIT_ALLY_PACK[primary.id] ?? 1)
+      * (1 + (KIT_HOMING_ALLY[primary.id] ?? 0) * Math.min(1, Math.max(0, stray)) ** 2);
   shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets / followOn(primary.stats) / cut;
   return shot;
 }

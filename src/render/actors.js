@@ -4,6 +4,7 @@
 // with a sector's world (see view.js); the encounters show with a tiny scene of its own (see show.js).
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
+import { createSlugTrails } from './slugtrails.js';
 import { createFins } from './needlefins.js';
 import { gaitOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
@@ -467,9 +468,9 @@ export function createActors(sim, root) {
   };
 
   const ships = new Map();
-  // The Arc caster's strikes (see projectiles.js `strikes`): where each ship last fired one from, in its own frame,
-  // taken for each strike as it is drawn (`anchors`, one a record of the pool's ring), so its near end stays on the gun
-  // that fired it as the ship flies on, whichever gun fires next.
+  // The Arc caster's strikes and the Ricochet gun's legs (see projectiles.js `strikes`). An arc's near end follows the
+  // gun it left: where each ship last fired one from, in its own frame, taken for each strike as it is drawn (`anchors`,
+  // one a record of the pool's ring), so it stays on that gun as the ship flies on, whichever gun fires next.
   const muzzles = new Map(), muzzleAt = new THREE.Vector3();
   const anchors = sim.projectiles.strikes.ring.map(() => ({ id: -1, local: new THREE.Vector3() }));
   let struck = sim.projectiles.strikes.count;
@@ -482,6 +483,11 @@ export function createActors(sim, root) {
     const { ring, count } = sim.projectiles.strikes;
     for (struck = Math.max(struck, count - ring.length); struck < count; struck++) {
       const i = struck % ring.length, k = ring[i], anchor = anchors[i];
+      if (k.kind === 'ricochet') { // a slug's leg stays in the world where it flew
+        anchor.id = -1;
+        trails.leg(k);
+        continue;
+      }
       const id = k.turned ? -1 : k.source < 0 && k.owner === 'player' ? sim.player.id : k.source;
       const local = muzzles.get(id);
       anchor.id = local ? id : -1;
@@ -489,6 +495,7 @@ export function createActors(sim, root) {
       ordnance.strike(k, muzzle(i) ?? k.from, k.to, local ? i : -1);
     }
   }
+  const trails = createSlugTrails(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
@@ -604,6 +611,10 @@ export function createActors(sim, root) {
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
+      case 'ricochet':
+        trails.turned(ev.pos, ev.owner);
+        effects.bounceSpark(ev.pos, muzzleColor(ev.owner, 'ricochet'));
+        break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
@@ -776,6 +787,7 @@ export function createActors(sim, root) {
     draw(dt, camera, heightPx) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
+      trails.draw(dt, camera.position, sim.projectiles);
       effects.update(dt, heightPx, camera);
       bursts.draw(camera, heightPx);
     },
@@ -791,6 +803,7 @@ export function createActors(sim, root) {
       convoy?.dispose();
       domes?.dispose();
       ordnance.dispose();
+      trails.dispose();
       cloud.dispose();
       spores.dispose();
       zones.dispose();

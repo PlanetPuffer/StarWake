@@ -742,6 +742,135 @@ const ARC_SHOTS = (label, over = []) => {
   ];
 };
 
+/** The Ricochet gun (the new primaries design, PR 3): a sector of `environment` with the run's gun refitted to it at level 5. */
+const RICO_SECTOR = (environment) => `(() => {
+  const p = starwake.progress, side = p.side;
+  p.standing = { ...p.standing, [side]: { points: Math.max(150, p.standing?.[side]?.points ?? 0) } };
+  p.items.ricochet = 5;
+  starwake.run.loadouts[starwake.run.ship].primary = { id: 'ricochet', level: 5 };
+  if (!starwake.jumpToSector(starwake.run.sector, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor(environment, 4242)} })) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  if (sim.player.primary.id !== 'ricochet') return 'FAIL: primary ' + sim.player.primary.id;
+  return '${environment}, fitted ' + sim.player.primary.id;
+})()`;
+
+/**
+ * A frame at a time until a slug has bounced (with `fire`, your own trigger; else one level-5 slug of `owner`'s from held
+ * ship `from` at held ship `to`), then `after` frames more: the turn and the way out of it. `spent`: until no slug is
+ * left in flight instead, its legs still showing.
+ */
+const RICO_UNTIL = ({ fire = true, owner = 'player', from = null, to = 0, after = 5, spent = false } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight;
+  const hold = () => {
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; }
+    f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+  };
+  sim.invincible = true;
+  for (let i = 0; i < 40; i++) { hold(); starwake.advance(1 / 60); } // what came before it is gone
+  if (!${fire}) {
+    let shooter = null, dir, start;
+    if (${from === null}) ({ way: dir, start } = window.__shot);
+    else {
+      shooter = window.__held[${from ?? 0}].e;
+      dir = window.__held[${to}].e.flight.position.clone().sub(shooter.flight.position).normalize();
+      start = shooter.flight.position.clone().addScaledVector(dir, 8);
+    }
+    sim.projectiles.spawn({
+      pos: start, vel: dir.multiplyScalar(900), damage: 55, owner: '${owner}', life: 1, radius: 0.6, kind: 'ricochet', damageKind: 'kinetic',
+      side: ${owner === 'enemy' ? 'shooter?.side ?? null' : 'null'}, bounces: 2, bounce: sim.player.primary.shot.bounce,
+    });
+  }
+  let left = -1, fired = false;
+  for (let i = 0; i < 120; i++) {
+    let bounced = false, flying = false;
+    sim.projectiles.forEachActive((s) => { if (s.kind === 'ricochet') { flying = true; if (s.bounced) bounced = true; } });
+    fired ||= flying;
+    starwake.input.fire = ${fire} && !fired;
+    if (bounced && left < 0) left = ${after};
+    if (${spent} ? fired && !flying : left === 0) { starwake.input.fire = false; return 'shown after ' + i + ' frames'; }
+    if (left > 0) left--;
+    hold();
+    starwake.advance(1 / 60);
+  }
+  starwake.input.fire = false;
+  return 'FAIL: no bounce';
+})()`;
+
+/**
+ * You `back` short of a spot and `up` over it, nose on it (`spot`: a page expression giving { at, normal }, where a slug
+ * is to meet a rock or the ground), the sky cleared, and a dart held `out` along the way it glances off there. With
+ * `aside`, the slug is to come from that far to your left (`window.__shot`, see RICO_UNTIL), so its turn is seen side on.
+ */
+const RICO_BANK = (spot, { back = 170, up = 0, out = 110, aside = 0 } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  for (const w of sim.wing) w.alive = false;
+  const found = ${spot};
+  if (!found) return 'FAIL: nowhere to bank off';
+  const { at, normal } = found;
+  const flat = new V(0, 0, -1).applyQuaternion(f.quaternion).setY(0).normalize();
+  const from = at.clone().addScaledVector(flat, -${back}).add(new V(0, ${up}, 0));
+  const start = ${aside} ? at.clone().add(new V(-flat.z, 0, flat.x).multiplyScalar(-${aside})).add(new V(0, ${up}, 0)) : from;
+  const way = at.clone().sub(start).normalize(), mirror = way.clone().addScaledVector(normal, -2 * way.dot(normal));
+  window.__shot = { start, way };
+  f.position.copy(from);
+  f.quaternion.setFromRotationMatrix(new (starwake.gfx.camera.matrix.constructor)().lookAt(from, at, new V(0, 1, 0)));
+  f.velocity.set(0, 0, 0);
+  starwake.aim.reset(f.quaternion);
+  window.__you = { at: from.clone(), facing: f.quaternion.clone() };
+  const where = at.clone().addScaledVector(mirror, ${out});
+  const e = sim.spawnEnemy('dart', where.clone());
+  if (!e) return 'FAIL: no room for a dart';
+  e.stun = 100; e.arrivedAt = -100; e.arrival = 0; e.dmg.hull = e.dmg.hullMax = 1e6;
+  window.__held = [{ e, at: where }];
+  for (let i = 0; i < 60; i++) {
+    e.flight.position.copy(where); e.flight.velocity.set(0, 0, 0); e.stun = 100;
+    f.position.copy(from); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'set to bank';
+})()`;
+/** A rock near you, met right of and below its middle. */
+const RICO_ROCK = `(() => {
+  const near = sim.asteroids.filter((a) => a.alive && !a.satellite && a.radius > 14).sort((a, b) => a.pos.distanceTo(f.position) - b.pos.distanceTo(f.position))[0];
+  if (!near) return null;
+  const right = new V(1, 0, 0).applyQuaternion(f.quaternion), ahead = new V(0, 0, -1).applyQuaternion(f.quaternion).setY(0).normalize();
+  const normal = right.clone().multiplyScalar(0.75).addScaledVector(ahead, -0.66).normalize();
+  near.hp = near.hpMax = 1e6;
+  return { at: near.pos.clone().addScaledVector(normal, near.radius), normal };
+})()`;
+/** Flat ground ahead of you. */
+const RICO_GROUND = `(() => {
+  const t = sim.terrain, normal = new V();
+  for (let x = 0; x < 600; x += 20) if (t.normalAt(x, 0, normal).y > 0.995) return { at: new V(x, t.surfaceAt(x, 0), 0), normal: normal.clone() };
+  return null;
+})()`;
+
+/** ARC_HELD, with your aim set along your nose too, so your target is what the nose is on. */
+const RICO_HELD = (darts, wing = []) => [{ call: ARC_HELD(darts, wing) }, { call: `(starwake.aim.reset(window.__you.facing), 'aimed')` }];
+
+/** A held trigger on the pack, four frames three steps apart: what clutters or strobes only shows in sequence. */
+const RICO_FRAMES = (label, darts) => [
+  ...RICO_HELD(darts), { call: ARC_FIRE(70) },
+  ...['a', 'b', 'c', 'd'].flatMap((k) => [{ shot: `${label}-${k}` }, { call: ARC_FIRE(3) }]),
+];
+
+/** The pictures over one backdrop: your slug, its glance off a ship into another, a wingman's and an enemy's, held fire. */
+const RICO_SHOTS = (label, over = []) => {
+  const pair = [[170, 0, -4], [165, 80, 4]], pack = [[170, 0, -4], [165, 80, 4], [200, -75, 18], [230, 30, -35], [260, 95, 30]];
+  return [
+    { call: RICO_SECTOR('belt') }, { settle: 3 },
+    ...over,
+    ...RICO_HELD(pair), { call: RICO_UNTIL({ after: 3 }) }, { shot: `${label}-1-turn` },
+    { call: RICO_UNTIL({ spent: true }) }, { shot: `${label}-2-spent` },
+    ...RICO_HELD(pack, [[70, -50, -8]]), { call: RICO_UNTIL({ fire: false, owner: 'wing', from: 5 }) }, { shot: `${label}-3-wingman` },
+    ...RICO_HELD([[230, 10, 20]], [[110, -45, -6], [115, 50, 8]]), { call: RICO_UNTIL({ fire: false, owner: 'enemy', from: 0, to: 1 }) }, { shot: `${label}-4-enemy` },
+    ...RICO_FRAMES(`${label}-5-held`, pack),
+  ];
+};
+
 /**
  * Look down at a spot from `eye` (page expressions giving { x, y, z }): the ship held out of the picture behind the
  * camera for half a second of game time (the fliers cleared away), then the camera put at `eye`, looking at `at`, and
@@ -2779,6 +2908,15 @@ export const SCENARIOS = {
   arc: {
     describe: "the Arc caster: your bolt on one dart, leaping through five, a wingman's and an enemy's arcs, in dark space and over bright ice",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...ARC_SHOTS('dark'), ...ARC_SHOTS('bright', [...SURFACE('ice'), CALM, { settle: 3 }])],
+  },
+  ricochet: {
+    describe: "the Ricochet gun: your slug, its glance off a ship into another, off a rock and off the ground, a wingman's and an enemy's, held fire, in dark space and over bright ice",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...RICO_SHOTS('dark'),
+      { call: RICO_SECTOR('belt') }, { settle: 3 }, { call: RICO_BANK(RICO_ROCK) }, { call: RICO_UNTIL({ after: 3 }) }, { shot: 'dark-6-rock' },
+      ...RICO_SHOTS('bright', [...SURFACE('ice'), CALM, { settle: 3 }]),
+      { call: RICO_BANK(RICO_GROUND, { back: 170, up: 60, out: 110, aside: 120 }) }, { call: RICO_UNTIL({ fire: false, after: 6 }) }, { shot: 'bright-6-ground' },
+    ],
   },
   needle: {
     describe: 'the Needle gun firing at three darts ahead, then a flak shell bursting among them (level 5 each)',

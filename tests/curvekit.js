@@ -203,12 +203,12 @@ export const GEAR_FITS = Object.freeze({
 /**
  * The new common primaries (the new primaries design, §7), each measured at the rank that sells it (rankFor): those held
  * to every band flying for a side, by side (every side on the Arc caster, energy as the pulse blasters are; the
- * Hegemony also on the kinetic Needle gun, the side its refit leans to), and those held instead between the scatter gun and the
+ * Hegemony also on the kinetic Needle and Ricochet guns, the side its refit leans to), and those held instead between the scatter gun and the
  * rail driver, the common kinetic guns already sold (no band figure past the worse of the two: the design's ruling,
  * "No kinetic primary holds every band for every pilot, with any numbers").
  */
-export const PRIMARY_FITS = Object.freeze({ compact: ['arccaster'], hegemony: ['needlegun', 'arccaster'], bloom: ['arccaster'] });
-export const PRIMARY_ENVELOPE = Object.freeze({ compact: ['needlegun'], hegemony: [], bloom: ['needlegun'] });
+export const PRIMARY_FITS = Object.freeze({ compact: ['arccaster'], hegemony: ['needlegun', 'arccaster', 'ricochet'], bloom: ['arccaster'] });
+export const PRIMARY_ENVELOPE = Object.freeze({ compact: ['needlegun', 'ricochet'], hegemony: [], bloom: ['needlegun', 'ricochet'] });
 /** The lowest rank that sells every item among `ids` (the stock ones have no rank): side gear and the new primaries are bought by rank. */
 export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0));
 

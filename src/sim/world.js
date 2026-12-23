@@ -52,6 +52,8 @@ import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, M
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
 import { createArc } from './arc.js';
+import { createPasses } from './passes.js';
+import { createRicochet } from './ricochet.js';
 import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
@@ -140,7 +142,7 @@ import {
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
-  'playerHit', 'shieldDown', 'arc', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
+  'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
@@ -6846,7 +6848,7 @@ export function createSim({
     const target = shot.turn > 0 ? (ship.wing ? foeOf(ship) : preyShip(ship, sim)) : null;
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff,
+      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff, bounces: shot.bounces, bounce: shot.bounce,
     });
   }
 
@@ -7815,7 +7817,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff,
+      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff, bounces: shot.bounces, bounce: shot.bounce,
     });
   }
 
@@ -8792,7 +8794,9 @@ export function createSim({
         if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
         if (b.leaps && layersOf(oneBody(ship)) < body) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
-          sim.projectiles.kill(b, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
+          _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
+          if (b.bounces && !wall(ship)) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
+          else sim.projectiles.kill(b, _at);
           _hitShips.fill(null, 0, n);
           return;
         }
@@ -8800,7 +8804,10 @@ export function createSim({
       _hitShips.fill(null, 0, n);
       if (stopT === Infinity) return;
 
-      sim.projectiles.kill(b, _at.copy(b.prev).lerp(b.pos, stopT));
+      // A Ricochet slug glances off a rock, a hulk, a prop, flung debris or the ground; anything else spends it.
+      const glances = b.bounces > 0 && !dome && !shot && (rock ? !rock.structure : ground && stopT !== hullT);
+      _at.copy(b.prev).lerp(b.pos, stopT);
+      if (!glances) sim.projectiles.kill(b, _at);
       if (dome) {
         stopAtDome(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
         return;
@@ -8816,8 +8823,15 @@ export function createSim({
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
       if (ground && stopT === hullT && b.owner === 'player') strikeFoeCore(hullCap, b.prev.clone().lerp(b.pos, stopT), b.damage); // its exposed core, if there
-      if (!rock) return;
-      hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
+      if (rock) hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
+      if (!glances) return;
+      _at.copy(b.prev).lerp(b.pos, stopT); // again: what it struck may have used it
+      if (rock) _bounce.copy(_at).sub(rock.pos);
+      else {
+        terrain.normalAt(_at.x, _at.z, _bounce);
+        _at.y = Math.max(_at.y, terrain.surfaceAt(_at.x, _at.z)); // groundHit finds a point just under it
+      }
+      ricochet(b, _at, _bounce, true);
     });
   }
 
@@ -9885,7 +9899,9 @@ export function createSim({
   const oneBody = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e.mount?.under ?? e);
   /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
   const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
-  const arcLeap = createArc(sim, { foesFor, hurt, domeStop, oneBody, wall, unhit, credit, emit });
+  const passes = createPasses(sim, { domeStop, oneBody, wall, unhit });
+  const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
+  const ricochet = createRicochet(sim, { foesFor, passes, emit });
 
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a

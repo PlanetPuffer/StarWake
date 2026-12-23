@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACE_SHIELDS, ALLY_KIT, KIT_ALLY_LANDS, KITS, KIT_DPS, KIT_GUN_FROM, KIT_LANDS, KIT_HOMING_ALLY, KIT_MODULES, KIT_NEW_GUNS, KIT_RATE, RANKED_GUNS, aceKitAt, gunsAtRank, gunsAtSector, gunsAtTier, kitShot, planKit } from '../src/sim/kits.js';
+import { ACE_SHIELDS, ALLY_KIT, KIT_ALLY_LANDS, KIT_ALLY_PACK, KITS, KIT_DPS, KIT_GUN_FROM, KIT_LANDS, KIT_HOMING_ALLY, KIT_MODULES, KIT_NEW_GUNS, KIT_RATE, RANKED_GUNS, aceKitAt, gunsAtRank, gunsAtSector, gunsAtTier, kitShot, planKit } from '../src/sim/kits.js';
 import { planWaves } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
@@ -99,25 +99,28 @@ test('a kit is drawn primary, secondary, module, then an ace\'s shield', () => {
 // The new primaries carried by the AI (docs/superpowers/specs/2026-12-07-new-primaries-design.md §6): each kit row that
 // draws a primary may draw a new gun that suits its ship once the gun is open to it, the swap drawn last.
 
-test('the new guns each kit row may draw (§6), only those built: the Needle gun for darts, strafers and wingmen, the Arc caster for strafers and wingmen', () => {
-  assert.deepEqual(RANKED_GUNS, ['needlegun', 'arccaster']);
-  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun', 'arccaster'], gunboat: [], wingman: ['needlegun', 'arccaster'], rival: ['needlegun', 'arccaster'] });
+test('the new guns each kit row may draw (§6): the Needle gun for darts, strafers and wingmen, the Arc caster for strafers and wingmen, the Ricochet gun for gunboats and wingmen', () => {
+  assert.deepEqual(RANKED_GUNS, ['needlegun', 'arccaster', 'ricochet']);
+  assert.deepEqual(JSON.parse(JSON.stringify(KIT_NEW_GUNS)), { dart: ['needlegun'], strafer: ['needlegun', 'arccaster'], gunboat: ['ricochet'], wingman: ['needlegun', 'arccaster', 'ricochet'], rival: ['needlegun', 'arccaster', 'ricochet'] });
   for (const role of ['sniper', 'frigate', 'minelayer', 'rammer', 'shielder']) assert.equal(KIT_NEW_GUNS[role], undefined, `${role} has no primary`);
   for (const ids of Object.values(KIT_NEW_GUNS)) for (const id of ids) assert.ok(RANKED_GUNS.includes(id));
 });
 
 test('the gates: enemies from sector 6 + the gun\'s rank, allies at your rank, named pilots by tier', () => {
-  assert.deepEqual({ ...KIT_GUN_FROM }, { needlegun: 7, arccaster: 9 });
+  assert.deepEqual({ ...KIT_GUN_FROM }, { needlegun: 7, arccaster: 9, ricochet: 11 });
   for (const id of RANKED_GUNS) assert.equal(KIT_GUN_FROM[id], 6 + ITEMS[id].rank);
   for (let s = 1; s <= 6; s++) assert.deepEqual(gunsAtSector(s), [], `sector ${s}`);
   assert.deepEqual(gunsAtSector(7), ['needlegun']);
   assert.deepEqual(gunsAtSector(8), ['needlegun']);
   assert.deepEqual(gunsAtSector(9), ['needlegun', 'arccaster']);
+  assert.deepEqual(gunsAtSector(10), ['needlegun', 'arccaster']);
+  assert.deepEqual(gunsAtSector(11), RANKED_GUNS);
   assert.deepEqual(gunsAtSector(15), RANKED_GUNS);
   assert.deepEqual(gunsAtRank(0), []);
   assert.deepEqual(gunsAtRank(1), ['needlegun']);
   assert.deepEqual(gunsAtRank(3), ['needlegun', 'arccaster']);
-  assert.deepEqual(gunsAtRank(10), RANKED_GUNS);
+  assert.deepEqual(gunsAtRank(4), ['needlegun', 'arccaster']);
+  assert.deepEqual(gunsAtRank(5), RANKED_GUNS);
   assert.deepEqual(gunsAtTier('rookie'), []);
   assert.deepEqual(gunsAtTier('regular'), RANKED_GUNS.filter((id) => ITEMS[id].rank <= 3), 'the Needle gun and the Arc caster');
   assert.deepEqual(gunsAtTier('veteran'), RANKED_GUNS);
@@ -154,9 +157,21 @@ test('over many kits every gun of a row and its open new guns is about equally l
   }
 });
 
-test('a gun opens only for a kit whose row lists it: a gunboat never draws the Needle gun', () => {
+test('a gun opens only for a kit whose row lists it: a gunboat draws the Ricochet gun and never the Needle gun', () => {
   const rng = createRng(3);
-  for (let i = 0; i < 300; i++) assert.ok(['rail', 'pulse'].includes(planKit(rng, 'gunboat', null, RANKED_GUNS).primary), 'a gunboat took the Needle gun');
+  for (let i = 0; i < 300; i++) assert.ok(['rail', 'pulse', 'ricochet'].includes(planKit(rng, 'gunboat', null, RANKED_GUNS).primary), 'a gunboat took the Needle gun');
+});
+
+test("a kit fires the Ricochet gun at its damage budget over all it reaches (followOn) and its cut: an enemy's KIT_LANDS, an ally's KIT_ALLY_LANDS", () => {
+  const gun = createPrimary('ricochet', 1), shot = { ...kitShot(gun, TUNING_DEFAULTS, 20) }, ally = kitShot(gun, TUNING_DEFAULTS, 20, 1, 0.5); // the gun's one shot, refilled
+  assert.equal(shot.bounces, 1);
+  assert.equal(shot.bounce.reach, 260);
+  assert.equal(KIT_RATE.ricochet, undefined, 'at its own rate');
+  assert.ok(Math.abs((shot.damage / shot.period) * followOn(gun.stats) * KIT_LANDS.ricochet - KIT_DPS * 20) < 1e-9);
+  assert.ok(Math.abs((ally.damage / ally.period) * followOn(gun.stats) * KIT_ALLY_LANDS.ricochet * KIT_ALLY_PACK.ricochet - KIT_DPS * 20) < 1e-9);
+  assert.equal(KIT_LANDS.ricochet, 1.25, 'measured: tests/elitewaves.test.js');
+  assert.equal(KIT_ALLY_PACK.ricochet, 1.75, 'measured: tests/allyelites.test.js');
+  assert.equal(KIT_ALLY_LANDS.ricochet, 1.37, 'measured: tests/tools/wingfire.mjs');
 });
 
 test('enemy kits draw the new gun from sector 7 only: sectors 1–6 plan as before', () => {

@@ -173,7 +173,7 @@ export const PRICES = {
   unlock: {
     scatter: 500, rail: 700,
     // The new primaries (anyone's, each from its rank with the side you fly for): priced by rank as the side gear is.
-    needlegun: 500, arccaster: 800,
+    needlegun: 500, arccaster: 800, ricochet: 1000,
     swarm: 400, flak: 400, mines: 400, emp: 500, lance: 600,
     rapid: 400, bulwark: 500, nova: 700,
     repair: 400, overdrive: 500, drone: 600, flares: 450,
