@@ -522,6 +522,8 @@ test("a held strike stays on the muzzle that fired it when the next shot leaves 
   events([shot(side(2))]);
   frame(actors, 7 * DT);
   assert.ok(Math.abs(p.getX(0) - near) < 0.5, `its near end moved from ${near} to ${p.getX(0)}`);
+  actors.dispose();
+});
 
 test('a ring closes on the Ironmaw\'s maw through its spit\'s tell and its jaws\', both when both are due', () => {
   const rings = (spew, jaws = 0, stun = 0) => {
