@@ -41,6 +41,10 @@ function fly(sim, seconds, { fire = false } = {}) {
     return controls(sim, { fire });
   });
 }
+/** `sim`'s pack to step on its own, over ships in a state the world would not leave them in. */
+const byItself = (sim, hidden = () => false) => createPack(sim, {
+  rng: createRng(1), hidden, params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.1, radius: 0.6 }, emit: () => {},
+});
 const shotBy = (sim, e) => Object.assign(sim.hurtYou, { by: e.id, at: sim.time });
 const on = (sim, e) => out(sim).filter((d) => d.target === e).length;
 const home = (sim) => out(sim).every((d) => d.target === null && d.pos.distanceTo(sim.player.flight.position) < 45);
@@ -250,7 +254,7 @@ test('with every rule it was taught, the pack takes nothing cloaked, one on one,
   }
 });
 
-test('a cloak, or a landing aboard, ends the job: the pack does not go back to it', () => {
+test('a cloak ends the job: the pack does not go back to it', () => {
   for (const taught of [{ finish: true }, { finish: true, tactics: true }]) {
     const sim = shepherd(taught);
     const dart = held(sim, 260);
@@ -291,10 +295,7 @@ test('left to itself the pack takes nothing your fire could not hurt: under a do
       const sim = shepherd(taught);
       const dart = held(sim, 200);
       let picked = 0;
-      // The pack alone, flown over the sim's ships: what shuts them is nothing the world would keep so.
-      const pack = createPack(sim, {
-        rng: createRng(1), params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.1, radius: 0.6 }, emit: () => {}, hidden: (at) => dart.inStorm === true && at === dart.flight.position,
-      });
+      const pack = byItself(sim, (at) => dart.inStorm === true && at === dart.flight.position);
       dart.flight.position.copy(dart.at).add(sim.player.flight.position);
       for (let i = 0; i < 30; i++) {
         shutIt(sim, dart);
@@ -387,4 +388,51 @@ test('all its drones lost, the pack looks about from you again, wherever you are
     fly(sim, 2.5);
     assert.deepEqual([on(sim, near), on(sim, far)], [1, 0], `${x}`);
   }
+});
+
+test('a landing aboard a capital ends the job, and every pick', () => {
+  const sim = shepherd({ finish: true });
+  const dart = held(sim, 200);
+  dart.flight.position.copy(dart.at).add(sim.player.flight.position);
+  const pack = byItself(sim);
+  sim.player.target = dart;
+  pack.step(DT, true);
+  pack.step(DT, false);
+  assert.equal(on(sim, dart), 6);
+  sim.player.landing = {};
+  pack.step(DT, false);
+  assert.equal(on(sim, dart), 0);
+  sim.player.landing = null;
+  for (let i = 0; i < 90; i++) pack.step(DT, false);
+  assert.equal(on(sim, dart), 0);
+});
+
+test('the pack looks about from you at its first step', () => {
+  const sim = shepherd({ hunt: true });
+  sim.player.flight.position.set(1500, 0, 0);
+  const near = held(sim, 0, 380), far = held(sim, 0, -500);
+  for (const e of [near, far]) e.flight.position.copy(e.at).add(sim.player.flight.position);
+  byItself(sim).step(DT, false);
+  assert.deepEqual([on(sim, near), on(sim, far)], [6, 0]);
+});
+
+test("Picket: the module's drone fires as far as its own guns reach, and none at a part that faces away", () => {
+  const sim = shepherd({ picket: true }, { modules: [{ id: 'drone', level: 1 }] });
+  const dart = held(sim, 299);
+  const pack = byItself(sim);
+  sim.player.modules[0].active = 100;
+  /** Who picks the dart, each looking afresh from 120 behind you. */
+  const marks = () => {
+    for (const d of sim.pack.drones) {
+      d.pos.copy(sim.player.flight.position).add(new Vector3(0, 0, 120));
+      d.look = 0;
+    }
+    pack.step(DT, false);
+    return out(sim).filter((d) => d.mark === dart).map((d) => d.index);
+  };
+  dart.flight.position.copy(sim.player.flight.position).add(dart.at);
+  pack.step(DT, false); // the drones out
+  assert.deepEqual(marks(), [6]);
+  dart.mount = { kind: 'turret', up: new Vector3(0, 0, -1), host: dart };
+  assert.deepEqual(marks(), []);
 });
