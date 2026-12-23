@@ -217,3 +217,21 @@ test('a hired pilot shot down leaves a pod too, and flies no more this sector', 
   assert.equal(sim.orderStatus().hires.length, 0);
   for (let i = 0; i < 3; i++) sim.step(DT, controls(sim));
 });
+
+test('a drifting pod is drawn and on the radar until the shuttle has it', async () => {
+  const { Group, Quaternion } = await import('three');
+  const { createLostPods } = await import('../src/render/lostpods.js');
+  const { createBlips, radarBlips } = await import('../src/ui/radarmodel.js');
+  const sim = squadron({ wing: 2, mates: 1 }), root = new Group(), drawn = createLostPods(root), blips = createBlips();
+  const crosses = () => blips.slice(0, radarBlips(sim, { position: sim.player.flight.position, quaternion: new Quaternion() }, [], blips)).filter((b) => b.shape === 'plus').length;
+  drawn.sync(sim.pods, 0);
+  assert.deepEqual([drawn.mesh.visible, crosses()], [false, 0]);
+  burn(sim, mateOf(sim));
+  drawn.sync(sim.pods, 1);
+  assert.deepEqual([drawn.mesh.visible, drawn.mesh.count, crosses()], [true, 1, 1]);
+  sim.pods[0].state = 'aboard';
+  drawn.sync(sim.pods, 2);
+  assert.deepEqual([drawn.mesh.visible, crosses()], [false, 0]);
+  drawn.dispose();
+  assert.equal(root.children.length, 0);
+});
