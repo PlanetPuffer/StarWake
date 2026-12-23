@@ -1155,3 +1155,5 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Do they feel like help, not the fight done for you? Is a veilwing elder (wider than your ship) in the way?
 - [ ] Whether one ever falls in real play (scripted flights almost never lose one).
 - [ ] The comms lines ("Vael shrieks: hurt", "Sisk feeds"): often enough, and not too often?
+- The Brood's look in motion (`npm run shot -- brood --side bloom` shows stills): wingbeats and tail at chase view, the
+  swallow when one feeds, the flinch, whether a hatchling and a grown one are told apart in a fight.

@@ -180,3 +180,16 @@ Semver: minor each.
   It broke the gun tracks' floor in a border with a brood. It applies with or without one flying.
 - The model: `BROOD_FIRE` in `tests/curvekit.js`; every size and mix of stages against every band, plain, with
   each ability, each gear fit and the Arc caster (not gear and an ability together), in `tests/broodbands.test.js` (kinds are alike to the model).
+
+### The look pass
+
+- The three kinds are drawn by `src/render/creature.js` in place of their plan's parts (the plan still sets size, guns
+  and hit shape): one mesh and draw call each, within the plan's radius, moved on the GPU. The flesh's noise, cells and
+  skin grain are the Hive-ark's (`src/render/flesh.js`).
+- Wild ones wear the same bodies in their own dark palettes, lit a little more than before. Wild needlefin shoals are
+  still the instanced fins: unchanged.
+- Stages (your own only; wild ones are drawn grown): hatchling swollen, short-winged, big-eyed and plain; grown striped,
+  tipped and lit; elder horned or spined, scarred, its wing notched, trailing tendrils.
+- A creature swallows on its own kill, or on an enemy's wreck within 300 while it has prey (read from the sim, which is
+  untouched).
+

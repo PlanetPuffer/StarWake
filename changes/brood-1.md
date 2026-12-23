@@ -7,3 +7,6 @@
 ### Changed
 
 - **Regrow mends less** (17% to 20% of your hull, from 20% to 25%), now that a brood flies with you.
+- The skimmer, veilwing and needlefin (yours and the wild ones) are drawn as animals: muscle, membrane and bone, lit
+  veins and eyes, wingbeats faster under thrust, a tail that follows the turn, a flinch when hurt and a swallow when fed.
+  A brood's hatchling, grown and elder are told apart. The Brood page's dossier labels no longer run into their text.
