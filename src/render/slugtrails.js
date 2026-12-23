@@ -77,6 +77,15 @@ export function createSlugTrails(scene) {
     n++;
   }
 
+  let from = null; // the eye this frame
+  /** A live slug's tail, no longer than it has flown on this leg. */
+  function tailOf(b) {
+    if (b.kind !== 'ricochet') return;
+    const long = Math.min(TAIL, b.pos.distanceTo(b.origin));
+    back.copy(b.vel).normalize().multiplyScalar(-long).add(b.pos);
+    streak(back, b.pos, b.owner, TAIL_WIDE, 1, from);
+  }
+
   return {
     /**
      * A leg of a slug's flight (a record of projectiles.js `strikes`). The leg before its first bounce is left only
@@ -96,12 +105,8 @@ export function createSlugTrails(scene) {
     /** A frame on, seen from `eye`: every live slug's tail in `projectiles`, then the fading marks, thinning away. */
     draw(dt, eye, projectiles) {
       n = 0;
-      projectiles.forEachActive((b) => {
-        if (b.kind !== 'ricochet') return;
-        const long = Math.min(TAIL, b.pos.distanceTo(b.origin));
-        back.copy(b.vel).normalize().multiplyScalar(-long).add(b.pos);
-        streak(back, b.pos, b.owner, TAIL_WIDE, 1, eye);
-      });
+      from = eye;
+      projectiles.forEachActive(tailOf);
       for (const k of marks) {
         if (k.age >= k.hold) continue;
         streak(k.from, k.to, k.owner, k.wide, 1 - (k.age / k.hold) ** 2, eye);

@@ -39,7 +39,7 @@ const steady = (sim) => { for (const w of sim.wing) if (w.flying) w.flying.trait
  * `off` over them, its guns and yours quiet. `hold` keeps them so for a step.
  */
 function trouble({ wing = 3, off = 150, shield = 0, seed = 1, trust = 0, role = 'dart' } = {}) {
-  const sim = squadronSim({ wing, seed });
+  const sim = squadronSim({ wing, seed, gunRank: 4 }); // no Ricochet gun among the mates: theirs would kill the held dart mid-call
   sim.phaseTimer = Infinity;
   sim.invincible = true;
   step(sim, 3);

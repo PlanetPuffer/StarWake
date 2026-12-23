@@ -684,7 +684,7 @@ function wingLands(primary, seed, accuracy = null, seconds = 60) {
   return foes.reduce((n, e) => n + 1e7 - e.dmg.hull, 0) / seconds;
 }
 
-for (const gun of ['needlegun', 'arccaster', 'ricochet']) test(`an ally on the ${ITEMS[gun].name} lands what it would on the pulse blasters before any ally cut, whatever its aim (kitShot)`, (t) => {
+for (const gun of ['needlegun', 'arccaster', 'ricochet']) test(`an ally on the ${ITEMS[gun].name} lands what it would on the pulse blasters before its sector cut (KIT_ALLY_LANDS), whatever its aim (kitShot)`, (t) => {
   const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
   let mine = 0, pulse = 0;
   for (const accuracy of [null, 0.7, 0.4, 0.15]) {

@@ -907,7 +907,7 @@ figures, with and without squadron mates.
 
 | | §3 | Built | Why |
 |---|---|---|---|
-| `bounceCone` | 60 | **120** | A dead-on hit mirrors straight back, so at 60 a slug almost never found a second ship: still packs of 2, 4 and 6 gave 0.00, 0.04 and 0.15. At 120: 0.49, 0.85, 0.96. A glance now turns at least 60 degrees. |
+| `bounceCone` | 60 | **120** | A dead-on hit mirrors straight back, so at 60 a slug almost never found a second ship: still packs of 2, 4 and 6 gave 0.00, 0.04 and 0.15. At 120: 0.49, 0.85, 0.96. A dead-on hit's glance now turns at least 60 degrees. |
 | `range` | 800 | **820** | A still ship at exactly 800 was missed every time (a pool bolt does not fly its last part step). At 820 a dead-on aim hits at 100, 200, 400 and 800, 20 of 20 each. |
 | `BOUNCE_FINDS` | 0.5 | **0.25** | Scripted hands in squadron attacks (sectors 4, 8, 12): a slug that hit a ship hit a second 0.26 (average, level 3) and 0.18 (good, level 5), a third 0.12 and 0.09. A lone ship: never. |
 | `damage` | 25.5 / 45 | **29.5 / 55** | Holds the modelled damage a second with the lower find rate. On one ship: 165 a second at level 5 (the pulse blasters 192). |

@@ -107,9 +107,10 @@ export const PILOTS = Object.freeze({
 const levelOf = (hands) => HANDS[hands]?.level ?? 3;
 
 /** `n` mates of `side` flying at `tier`: the first of a fresh roster's (campaign `seed`), at the tier's experience. */
-export function matesAt(side, tier, n, seed = 8) {
+// `gunRank`: your rank as their kits draw new guns by it (kits.js gunsAtRank); a fixture pinned on seeded fights holds it.
+export function matesAt(side, tier, n, seed = 8, gunRank = 9) {
   const { campaign } = newWar(seed), roster = campaign.rosters[side].slice(0, n).map((p) => ({ ...p, xp: TIER_XP[tier] ?? 0, out: 0 }));
-  const perks = { ...rankPerks(9), mates: tier, squadSlots: 4 };
+  const perks = { ...rankPerks(9), rank: gunRank, mates: tier, squadSlots: 4 };
   return squadronFor({ ...campaign, rosters: { ...campaign.rosters, [side]: roster }, squadron: { ...campaign.squadron, [side]: roster.map((p) => p.id) } }, side, perks);
 }
 
@@ -124,14 +125,14 @@ export function broodAt(tier, n, seed = 8) {
  * The sim of flySquadron's sector, flown for `side` in sector `number` with `hull` (a ship id) and loadout at `level`, nothing run.
  * `capital`: the design of your side's capital in it, when it has one.
  */
-export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, hull = 'wayfarer', brood = 0 } = {}) {
+export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, hull = 'wayfarer', brood = 0, gunRank } = {}) {
   const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(trackIds(hull).map((t) => [t, level]));
   const start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks } } }, hull);
   const mix = wing > 0 ? Object.freeze({ kind: 'squadron', role: 'attack', wing, ...(capital && { capital }) }) : Object.freeze({ kind: 'solo' });
   const run = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster) : [], '', null, brood > 0 ? broodAt(tier, brood, roster) : null),
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster, gunRank) : [], '', null, brood > 0 ? broodAt(tier, brood, roster) : null),
     sector: number, boss: null, planet: false, twist: null, territory: fillTerritory('rival1', side, rival), mix,
   };
   const sim = createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });

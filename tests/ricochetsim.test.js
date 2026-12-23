@@ -71,7 +71,7 @@ test('a slug glances off the ship it strikes into a second one, at seven tenths,
   assert.equal(sim.projectiles.activeCount, 0, 'spent on the second');
 });
 
-test('it never takes a ship nearly straight on past the one struck: a glance turns it at least sixty degrees', () => {
+test('it never takes a ship nearly straight on past the one struck: a dead-on glance turns at least sixty degrees', () => {
   const sim = arena();
   const first = held(sim, 0, 0, -200), beyond = held(sim, 0, 40, -260);
   slug(sim, new Vector3(0, 0, -20), ahead);
@@ -142,11 +142,60 @@ test('it glances off a rock into a ship, and the rock takes its hit as ever', ()
 test('a rock is never flown through: a ship behind the rock is not taken', () => {
   const sim = arena();
   rock(sim, new Vector3(0, 0, -200), 30);
-  const behind = held(sim, 60, 0, -260);
+  // within the cone of the mirrored way (it flies straight back), but behind the face the slug meets
+  const behind = held(sim, 100, 0, -185);
   slug(sim, new Vector3(0, 0, -20), ahead);
   const events = fly(sim, 0.6, [behind]);
   assert.equal(bounces(events)[0].found, false);
   assert.equal(lost(behind), 0);
+});
+
+test("nor is one it would only meet through the rock: a foe in front of the face, led to a point behind it", () => {
+  const sim = arena();
+  rock(sim, new Vector3(0, 0, -200), 30);
+  const foe = held(sim, 100, 0, -160), v = new Vector3(0, 0, -150);
+  slug(sim, new Vector3(0, 0, -20), ahead);
+  const made = [];
+  for (let i = 0; i < 30; i++) {
+    foe.flight.position.set(100, 0, -160); foe.flight.velocity.copy(v);
+    sim.step(DT, controls(sim));
+    made.push(...bounces(sim.drainEvents()));
+  }
+  assert.equal(made[0].found, false);
+});
+
+test('off a ship it leads a foe that is moving, and may strike the hull it was fired clear of again', () => {
+  const sim = arena();
+  const first = held(sim, 0, 0, -200), mover = held(sim, 90, -40, -200), v = new Vector3(0, 150, 0);
+  const s = slug(sim, new Vector3(0, 0, -20), ahead);
+  s.clearOf = sim; // any hull
+  let t = 0;
+  for (let i = 0; i < 40; i++, t += DT) {
+    first.flight.position.set(0, 0, -200); first.flight.velocity.set(0, 0, 0);
+    mover.flight.position.set(90, -40, -200).addScaledVector(v, t); mover.flight.velocity.copy(v);
+    sim.step(DT, controls(sim));
+    if (bounces(sim.drainEvents()).length) assert.equal(s.clearOf, null);
+  }
+  assert.ok(lost(mover) > 0, 'it was not led');
+});
+
+test('an enemy mine spends it, as any bolt', () => {
+  const sim = arena();
+  sim.ordnance.spawn({ kind: 'mine', pos: new Vector3(0, 0, -100), vel: new Vector3(), damage: 10, blast: 5, fuse: 1, arm: 100, life: 100, owner: 'enemy' });
+  slug(sim, new Vector3(0, 0, -20), ahead, { bounces: 2 });
+  assert.equal(bounces(fly(sim, 0.3)).length, 0);
+  assert.equal(sim.projectiles.activeCount, 0);
+});
+
+test('each leg of its flight is kept for the view: to the turn, then on from it', () => {
+  const sim = arena();
+  const first = held(sim, 0, 0, -200), side = held(sim, 90, 0, -200);
+  slug(sim, new Vector3(0, 0, -20), ahead);
+  fly(sim, 0.6, [first, side]);
+  const { ring, count } = sim.projectiles.strikes;
+  assert.equal(count, 2);
+  assert.deepEqual(ring.slice(0, 2).map((k) => [k.kind, k.hit, k.bounced]), [['ricochet', true, false], ['ricochet', true, true]]);
+  assert.ok(ring[0].to.distanceTo(ring[1].from) < 1e-9);
 });
 
 test('it glances off the ground, up and on, and into a ship over it', () => {
@@ -160,8 +209,12 @@ test('it glances off the ground, up and on, and into a ship over it', () => {
   const floor = terrain.surfaceAt(x, z);
   const from = new Vector3(x - 60, floor + 90, z), dir = new Vector3(x, floor, z).sub(from);
   const s = slug(sim, from, dir);
+  // a ship up and on along the mirrored way
+  const mirrored = dir.clone().normalize().reflect(terrain.normalAt(x, z, normal));
+  const over = held(sim, ...new Vector3(x, floor, z).addScaledVector(mirrored, 100).toArray());
   let after = null;
-  fly(sim, 0.4, [], (made) => { if (made.some((ev) => ev.type === 'ricochet')) after = s.vel.clone(); });
+  fly(sim, 0.4, [over], (made) => { if (made.some((ev) => ev.type === 'ricochet')) after = s.vel.clone(); });
+  assert.ok(lost(over) > 0, 'the ship over the ground was not struck');
   assert.ok(after !== null, 'it did not bounce');
   assert.ok(after.y > 0, 'it goes up off the ground');
 });
@@ -223,6 +276,14 @@ test('your slug takes no rival with terms of yours to answer, and in a one on on
   slug(sim, new Vector3(0, 0, -20), ahead);
   assert.equal(bounces(fly(sim, 0.6, [first, calling]))[0].found, false);
   assert.equal(lost(calling), 0);
+
+  const one = arena();
+  const rival = held(one, 0, 0, -200), other = held(one, 90, 0, -200);
+  rival.pilot = { id: 'r', side: rival.side, callsign: 'KITE', breakT: 0 };
+  one.parley.single = { e: rival, far: 0 };
+  slug(one, new Vector3(0, 0, -20), ahead);
+  assert.equal(bounces(fly(one, 0.6, [rival, other]))[0].found, false);
+  assert.equal(lost(other), 0);
 });
 
 test("a wing's slug bounces among its enemies, never onto you or your wing; an enemy's from you to your wingman", () => {

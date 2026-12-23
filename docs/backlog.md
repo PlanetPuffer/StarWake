@@ -1969,6 +1969,7 @@ it), and add new deferred findings here in the PR that defers them.
 - `tests/tools/primaries.mjs --squad` runs out of memory on the Hegemony's mates; `tests/curvesquad-*` and
   `squadmix.mjs` cover them.
 - `npm run gpuframe` has no scene that fires it.
+- About 1 bounce in 100 on ice and in the city meets the ground or a prop again at once, spending the next one.
 - Something in the sim keeps a reference to `world.js`'s scratch `_at` (`barrierStop` emits it uncloned, for one): when
   a bolt's stop point was left out of it, `simtrace.mjs` differed in 17 of 77 scenarios flown with no Ricochet gun in
   the game. It is written as before; the aliasing wants its own fix.
