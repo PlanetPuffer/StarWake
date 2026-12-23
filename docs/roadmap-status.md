@@ -279,8 +279,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
   of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
   2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
-- *The commander (fleet war build 3)*: the three pilots still win 24 of 24 each (build 4's); unaided, four battles of 192 end past
-  0.15 (0.19 at most); the step is about 1.5 of the 2.0 allowed. Is the news of what is coming enough, or too much?
+- *The commander (fleet war build 3)*: the three pilots still win 24 of 24 each (build 4's); unaided, two battles of 192 end past
+  0.15 (0.18 at most); the step is about 1.5 of the 2.0 allowed. Is the news of what is coming enough, or too much?
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
   and 809 before): right? Its path is still near a circle.
 - *The leviathan (#304)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55
