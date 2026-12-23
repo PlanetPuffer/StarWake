@@ -318,7 +318,8 @@ Built as §9 item 3 (`squadron.js` `hiresFor`, `bayorders.js`, `src/sim/rescue.j
 - **The shuttle** is one of your side's freighters to the sim: in no wing count, hunted as one ship, never ridden.
   One flies at a time; shot down before it has the pod, another may be bought; after, the pod is lost with it. Warping
   out with the pod aboard, or from a cleared sector with it on its way, counts as home. No bay left: it flies by you.
-- **No pod** from a ship that broke up, was fused, or went with its bay; or where your capital is not, or is the Hive-ark.
+- **No pod** from a ship that broke up, was fused, or went with its bay; or where your capital is not, has fallen, or is
+  the Hive-ark. Its fall loses the pods adrift. One from past the arena's edge drifts inside it.
 - **Fetched**: they live, miss one run, and trust you more (once a sector, with §4.4's others).
 - **Keys**: `6` the pilot shown, `8` the next. The ships to change to stand four across under 860 px.
 
@@ -335,20 +336,23 @@ The floors hold. The worst of all, against 0.9 (gun tracks) and 3 (upgrades), we
 | A pilot, alone or with fighters, mid-wave | 0.929 | 3.42 | 0.913 | 3.12 |
 | Leaving with the next wave instead | 0.954 | 3.45 | 0.927 | 3.15 |
 
-The attrition ceiling (1.5 at sector 12) does not, for the Hegemony with a card of two, nobody of your squadron flying
-and one ship bought. A third place adds room to the field and often no ship to a wave, so from the next wave on more
-fire at you at once for the same work. The Compact's worst is 0.93 of the ceiling.
+(Measured as a Recruit, Corporal, Sergeant and Colonel, whose card launches regulars: the tightest.)
 
-| Hegemony, sector 12, of the 1.5 ceiling | Room at once (as #345) | Leaving with the next wave | Lifting off at once, room with the next wave |
+The attrition ceiling (1.5 at sector 12) does not, for the Hegemony with a card of two, nobody of your squadron flying
+and one ship bought, from Corporal to Major. A third place adds room to the field and often no ship to a wave, so from
+the next wave on more fire at you at once for the same work. The Compact's worst is 1.38.
+
+| Hegemony, sector 12's attrition, the mass driver | Room at once (as #345) | Leaving with the next wave | Lifting off at once, room with the next wave |
 |---|---|---|---|
-| One elite, a Corporal | **1.009** (1.51) | 1.009 | 0.984 |
-| A named pilot, a Sergeant | 1.016 (1.52) | 1.016 | 0.993 |
+| One elite | **1.520** (needlegun 1.513) | 1.520 | 1.482 |
+| A named pilot | 1.524 | 1.524 | 1.489 |
 
 - **A named pilot's room comes with the next wave** *(Ruling)*: they lift off at once. Having them leave with the next
   wave does not cure it. So held, their worst floors are 0.920 and 0.903 on gun tracks, and 3.39 and 3.12.
 - **The elite's is PR 2's, and is not changed here.** The same cure for all it sells breaks a floor (an elite and a fighter
   together: 0.886 on gun tracks), so it would have to be for an elite bought alone. `tests/curvemidway-*.test.js`
-  hold the cases nearest a limit, and that one to the unloosened ceiling as a `todo` that fails in plain sight.
+  hold the cases nearest a limit, and that one to the unloosened ceiling as a `todo` that fails in plain sight, and to
+  1.525 so that it gets no worse unseen.
 - `EVERY_MIDWAY=1` runs every case. Two buys in two different waves are not modelled.
 
 **A fleet battle, measured** (as PR 2's table; the war has gained the enemy squadron since, so nothing bought reads

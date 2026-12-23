@@ -1836,9 +1836,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Hangar command PR 3
 
-- **An elite bought alone mid-wave is over the attrition ceiling** for a Hegemony Corporal with a card of two and no
-  squadron flying: 1.51 of 1.5 at sector 12 (since #345; found here). Choices: give that buy its field room with the
-  next wave (0.984 of the ceiling), or accept it. A `todo` in `tests/curvemidway-hegemony.test.js` until ruled.
+- **An elite bought alone mid-wave is over the attrition ceiling** for a Hegemony pilot (Corporal to Major) with a card
+  of two and no squadron flying: 1.52 of 1.5 at sector 12 with the mass driver (since #345; found here). Choices: give
+  that buy its field room with the next wave (1.48), or accept it. A `todo` in `tests/curvemidway-hegemony.test.js`
+  until ruled.
 - **The shuttle is hunted but was never shot down** in 89 probe flights (pods up to 1,100 off, squadron sectors and
   battles): the enemy goes for it 0 to 15 s a trip. A real risk would need it to draw more attention than a wingman.
 - **A pod is not found by an edge arrow**, only its mark in view and the radar: arrows are for ships.

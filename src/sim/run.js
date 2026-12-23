@@ -1005,7 +1005,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
-      hires: (run.war.hires ?? NONE).filter((m) => !run.war.met?.[m.id]?.hired).map((m) => trusting(m, run.war.met)), // none twice a run
+      hires: (run.war.hires ?? NONE).filter((m) => !run.war.met?.[m.id]?.hired), // none twice a run
       radio: airOf(run),
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
@@ -1053,10 +1053,10 @@ const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
  * heard before the run and in it, how often each mate has spoken, the front line at launch, what the run has met of the
- * pilots before this sector, and its squadron's ids with how many of them it has lost.
+ * pilots before this sector, its squadron's ids, and how many of them and of those hired it has lost.
  */
-function airOf({ radio, war: { line, met = {}, squadron = NONE, past } }) {
-  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: squadron.filter((m) => met[m.id]?.downed).length };
+function airOf({ radio, war: { line, met = {}, squadron = NONE, hires = NONE, past } }) {
+  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: [...squadron, ...hires].filter((m) => met[m.id]?.downed).length };
 }
 
 /**

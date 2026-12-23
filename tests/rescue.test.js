@@ -13,7 +13,9 @@ import { Vector3 } from 'three';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { rosterRows } from '../src/ui/hud.js';
 import { createBoard, messageFor } from '../src/ui/messages.js';
-import { DT, controls } from './simkit.js';
+import { DT } from './simkit.js';
+import { EVENT_TYPES } from '../src/sim/world.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { bank, battle, bombed, calm, land, send, squadron, toHire, typed, unshield } from './baykit.js';
 
 const mateOf = (sim) => sim.wing.find((w) => w.alive && w.mate);
@@ -56,6 +58,34 @@ test('a mate whose ship burned leaves a pod where they fell; one broken up, an a
   assert.equal(none.pods.length, 0, 'nobody to fetch it');
 });
 
+test('your capital fallen, a mate leaves no pod and the ones adrift are gone from view', () => {
+  const sim = battle({ mates: 2 }), [a, b] = sim.wing.filter((w) => w.mate);
+  burn(sim, a);
+  assert.equal(sim.pods[0].state, 'adrift');
+  sim.home.cap.core = true;
+  assert.equal(sim.homeStatus(), null);
+  const [down] = typed(burn(sim, b), 'wingDown');
+  assert.ok(!down.pod);
+  assert.deepEqual(sim.pods.map((p) => p.state), ['lost']);
+});
+
+test('a pod from past the arena\'s edge drifts inside it, where the shuttle can go', () => {
+  for (const [make, arena] of [[() => squadron({ wing: 2, mates: 1 }), ARENA_RADIUS], [() => battle({ mates: 1 }), BATTLE_ARENA_RADIUS]]) {
+    const sim = make(), w = mateOf(sim);
+    w.flight.position.set(0, 0, arena + 250);
+    burn(sim, w);
+    assert.ok(sim.pods[0].pos.length() < arena, `${sim.pods[0].pos.length()} of ${arena}`);
+    land(sim);
+    assert.ok(sim.fetchPod(w.id, 470));
+    for (let i = 0; i < 240 && sim.pods[0].state !== 'home'; i++) calm(sim, 1);
+    assert.equal(sim.pods[0].state, 'home');
+  }
+});
+
+test('what the pod and its shuttle say is among the events the world lists', () => {
+  for (const type of ['podAboard', 'podFetched', 'shuttleLost']) assert.ok(EVENT_TYPES.includes(type), type);
+});
+
 test('a mate lost aboard a bay that is destroyed leaves no pod', () => {
   const sim = battle({ mates: 1 }), w = mateOf(sim);
   unshield(sim, sim.home.cap);
@@ -82,7 +112,8 @@ test('the shuttle flies out to the pod and back: their pilot lives, and trusts y
     assert.equal(sim.orderStatus().placed, placed, 'none of the three orders');
     const events = calm(sim, LIFT_AFTER + 0.1), f = shuttleOf(sim);
     assert.ok(f, 'lifted off');
-    assert.equal(f.dmg.hullMax, sim.wing.find((x) => !x.mate)?.dmg.hullMax ?? f.dmg.hullMax, "a plain wingman's hull");
+    const plain = sim.wing.find((x) => !x.mate);
+    if (plain) assert.deepEqual([f.dmg.hullMax, f.dmg.shieldMax], [plain.dmg.hullMax, plain.dmg.shieldMax], "a plain wingman's hull"); // a battle's wing is all mates
     assert.equal(f.plan.guns.length, 0, 'no guns');
     assert.equal(sim.wing.length, wing, 'and no place in the wing');
     assert.equal(rosterRows(sim).at(-1).callsign, 'SHUTTLE');
@@ -133,7 +164,7 @@ test('its price climbs with the sector and never with the orders; short of it, a
   assert.equal(fetchPrice(sim), price);
   const row = (progress) => bayModel(run, sim, progress).home.rows.find((r) => r.id === w.id);
   assert.deepEqual([row(progress).price, row(progress).disabled], [String(price), false]);
-  assert.equal(row({ ...progress, credits: 0 }).disabled, true);
+  assert.deepEqual([row({ ...progress, credits: 0 }).price, row({ ...progress, credits: 0 }).disabled], [`${price}, short`, true]);
   assert.deepEqual(fetchAboard(run, sim, { ...progress, credits: 0 }, w.id), { ok: false, reason: 'credits' });
   assert.deepEqual(fetchAboard(run, sim, progress, -5), { ok: false, reason: 'late' });
   const r = fetchAboard(run, sim, progress, w.id);
@@ -215,7 +246,6 @@ test('a hired pilot shot down leaves a pod too, and flies no more this sector', 
   burn(sim, w);
   assert.equal(sim.pods[0].mate.id, mate.id);
   assert.equal(sim.orderStatus().hires.length, 0);
-  for (let i = 0; i < 3; i++) sim.step(DT, controls(sim));
 });
 
 test('a drifting pod is drawn and on the radar until the shuttle has it', async () => {

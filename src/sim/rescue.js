@@ -13,8 +13,8 @@ import { Vector3 } from 'three';
 export const PICK_UP = 25;
 /** A pod keeps this clear of a capital's hull, as one comes over it, drifting off at PUSH… */
 const HULL_CLEAR = 30, PUSH = 25;
-/** …and is thrown this clear of a star's heat or a planet's surface, where no shuttle could follow. */
-const BODY_CLEAR = 60;
+/** …and is thrown this clear of a star's heat or a planet's surface, and this far inside the arena's edge, where a shuttle can follow. */
+const BODY_CLEAR = 60, EDGE_CLEAR = 60;
 
 const _off = new Vector3();
 
@@ -23,11 +23,12 @@ export const drifting = (p) => p.state === 'adrift' || p.state === 'called';
 
 /**
  * The pods of `sim` (`sim.pods`: `{ mate, ship, callsign, pos, state }`, `mate` who is in it, `ship` the id of the ship
- * they lost, `state` 'adrift', 'called' (a shuttle sent), 'aboard' it, 'home', or 'lost' with it) and its shuttles.
+ * they lost, `state` 'adrift', 'called' (a shuttle sent), 'aboard' it, 'home', or 'lost' with it or your capital) and its shuttles.
  * `bringIn(f)` steers ship `f` into a bay of your capital's: true once inside, false on the way, null with none to go to;
+ * `open()` whether your capital fetches pods now (it has not fallen), and `arena` the arena's radius;
  * `fetched(mate)` is the pilot home; `gone(f)` takes ship `f` off the field; `emit`.
  */
-export function createRescue(sim, { bringIn, fetched, gone, emit }) {
+export function createRescue(sim, { bringIn, open, arena, fetched, gone, emit }) {
   const { pods } = sim;
 
   function home(pod) {
@@ -39,7 +40,7 @@ export function createRescue(sim, { bringIn, fetched, gone, emit }) {
   return {
     /** Squadron mate's ship `w` has burned: their pod. */
     drop(w) {
-      const pos = w.flight.position.clone();
+      const pos = w.flight.position.clone().clampLength(0, arena - EDGE_CLEAR);
       for (const b of sim.bodies) {
         const clear = b.harm + BODY_CLEAR, d = _off.copy(pos).sub(b.pos).length();
         if (d < clear) pos.addScaledVector(d > 1e-6 ? _off.divideScalar(d) : _off.set(0, 1, 0), clear - d);
@@ -75,9 +76,10 @@ export function createRescue(sim, { bringIn, fetched, gone, emit }) {
       if (inside === null) return makeFor(f, sim, sim.player.flight.position, sim.player.flight.velocity.length(), true);
       return makeFor(f, sim, f.dock.point, f.dock.cap.flight.velocity.length(), f.dock.phase === 'approach');
     },
-    /** A step: a pod a capital comes over drifts off its hull. */
+    /** A step: a pod a capital comes over drifts off its hull; your capital fallen, one no shuttle was sent for is lost. */
     step(dt) {
       for (const pod of pods) {
+        if (pod.state === 'adrift' && !open()) pod.state = 'lost';
         if (!drifting(pod)) continue;
         for (const cap of sim.solidHulls) {
           if (!nearHull(cap, pod.pos, HULL_CLEAR) || hullGap(cap, pod.pos) >= HULL_CLEAR) continue;

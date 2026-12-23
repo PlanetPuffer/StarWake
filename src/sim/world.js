@@ -152,7 +152,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
-  'orderAway', 'orderRefunded', 'enemyAnswers',
+  'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -1612,11 +1612,11 @@ export function createSim({
     mix, rng: createRng(seed).fork('orders'), hires: sector?.hires,
     hooks: {
       emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
-      takesIn: () => berthOpen() && !sim.home.cap.plan.maw, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+      takesIn: fetches, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
   const rescue = createRescue(sim, {
-    emit, bringIn, gone(f) {
+    emit, bringIn, open: fetches, arena: plan.arena, gone(f) {
       f.alive = false;
       emit({ type: 'despawn', id: f.id });
     },
@@ -3412,6 +3412,19 @@ export function createSim({
   }
 
   /**
+   * The hull and shield (see createDamageable) of a ship of your wing's here: a plain wingman's, `times` as tough a hull,
+   * the `shield` module it wears if any, and `armour` on both. With your side's refit (none on the Bloom's: fused after).
+   */
+  function wingHull(times = 1, shield = null, armour = 1) {
+    const refit = wingRefit(sim.ship.side);
+    return {
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * times * refit.hull * armour,
+      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
+      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
+    };
+  }
+
+  /**
    * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
    * its hull grown at half the enemies' rate, its hull and shield in your side's refit (see sides.js wingRefit), its flight its ship's stock numbers (fixed as it arrives). An elite (a
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
@@ -3430,13 +3443,9 @@ export function createSim({
     const fused = sim.ship.side === 'bloom'; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = own?.palette ?? wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
-    const shield = kit ? statsFor(kit.shield, kit.level) : null, refit = wingRefit(sim.ship.side); // your side's refit (none on the Bloom's: fused below)
+    const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
-    const dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1) * refit.hull * armour,
-      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
-      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
-    });
+    const dmg = createDamageable(wingHull(mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1, shield, armour));
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
     if (spec.hull !== undefined) {
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
@@ -4417,7 +4426,7 @@ export function createSim({
       else if (!ship.fusion && !ship.spore) { // a wild creature leaves nothing behind
         const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
-        const pod = sim.home !== null && gone?.how === 'burned';
+        const pod = fetches() && gone?.how === 'burned';
         if (pod) rescue.drop(ship);
         emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(pod ? { pod } : {}), ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
@@ -6057,6 +6066,11 @@ export function createSim({
     return Boolean(sim.home) && takesIn(sim.home.cap, player.side);
   }
 
+  /** Whether your capital sends ships out and fetches pods now: one that takes ships in, and not the Hive-ark. */
+  function fetches() {
+    return berthOpen() && !sim.home.cap.plan.maw;
+  }
+
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
   function standingBays() {
     return docksOf(sim.home.cap.plan).map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
@@ -6803,9 +6817,7 @@ export function createSim({
   /** The rescue shuttle for `pod` lifts off inside your capital's bay `bay` (see rescue.js): a plain wingman's hull and speed, and no gun. */
   function launchShuttle(pod, bay) {
     const { pos, out, lift } = liftStart(bay, WING_LIFT_RADIUS), look = createRng(pod.ship).fork('shuttle');
-    const refit = wingRefit(sim.ship.side), dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * refit.hull, shield: WING_SHIELD * refit.shield, regenDelay: WING_REGEN_DELAY, regenRate: WING_REGEN * (twist === 'ion' ? ION_REGEN : 1),
-    });
+    const dmg = createDamageable(wingHull());
     const f = makeShip('freighter', planSideShip(look, 'courier', sim.ship.side), wornPalette(look, sim.ship.side, true), scaledParams(tuning, wingShip(SHUTTLE_SHIP)), dmg, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), YOURS);
     f.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(sim.home.cap.flight.velocity);
     f.flight.throttle = 1;

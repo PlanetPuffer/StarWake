@@ -1560,7 +1560,7 @@ export function createHud(root) {
     };
   });
   // Each downed mate's pod (see sim/rescue.js): a ring with a cross in it in view, their callsign and how far under it.
-  const podMarks = Array.from({ length: MAX_WING }, () => {
+  const podMarks = Array.from({ length: MAX_WING + 1 }, () => { // your four places' mates, and one hired after them
     const mark = svg('g', { class: 'pod-mark' }, overlay);
     svg('path', { d: 'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0M-4 0H4M0 -4V4' }, mark);
     return { mark, label: svg('text', { y: 24 }, mark) };

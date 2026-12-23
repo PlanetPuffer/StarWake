@@ -819,8 +819,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
  * `card` is it as it opened and `grown` the card of as many places as the ships bought fill (each `{ mix, mates }`,
  * `grown` with its `bought` too). The waves to `wave` are the card's; each one after gains what the grown card's has
  * over it, as the world adds it (bayorders.js extraShips). The wing and the field's room are the card's until the ships
- * come, `when`: 'opens', as the wave does, its own ships then coming into the larger field; 'out', once the last of it
- * is on the field, so nothing answers them until the next; or 'next', with the wave after. Never the last wave: nothing
+ * come, `when`: either 'opens', as the wave does, its own ships then coming into the larger field, or 'out', once the last of it
+ * is on the field, so nothing answers them until the next. Never the last wave: nothing
  * is sold into it. With `room` 'wave' the field's room waits for the next wave too (a named pilot's: see the world's
  * answerWing), where 'now' it grows as they are bought. Each stretch is its share of the work and the fire of the sector fought with that wing throughout.
  */
@@ -836,7 +836,7 @@ export function midwayCost(s, player, { territory, card, grown, wave, finale = f
     for (const w of waves) {
       const at = Math.min(wave, w.at + w.left - 1), all = Math.min(w.slots, field);
       const out = w.at === at && when === 'out', last = Math.min(1, before / w.slots); // the part of the wave still flying once all of it is out
-      const later = out ? last : w.at > at || (w.at === at && when === 'opens') ? 1 : 0, share = after ? later : 1 - later;
+      const later = out ? last : w.at >= at ? 1 : 0, share = after ? later : 1 - later;
       work += w.soak;
       exposed += w.soak * all;
       ofWork += w.soak * share;

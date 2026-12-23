@@ -105,17 +105,22 @@ const boughtInto = (wing, rank) => {
 };
 
 /**
+ * The ranks ships are bought at that are told apart: none (no elite), Major (the last whose perks are Corporal's, so
+ * with every fit sold from the elite's first rank and a named pilot's), and Colonel (whose card launches regulars).
+ */
+const BUYERS = [0, RANK_TITLES.indexOf('Major'), RANK_TITLES.indexOf('Colonel')];
+
+/**
  * Registers, for a pilot flying for `side`, every squadron band again with ships bought aboard your capital (the hangar
  * command design, §4.2 and §8): a card of `wing` places with `bought` more filled is held as the sector the world makes
  * of it, the field and the waves of a card of that many places, the bought ships taking turns as the card's do
- * (pairs.js). Every fit at rookie, Corporal (the elite's first rank), Sergeant (a named pilot's) and Colonel, with no mate, rookies or upgraded
+ * (pairs.js). Every fit at each of BUYERS, with no mate, rookies or upgraded
  * veterans in the card's places, and a mix.
  */
 export function boughtBands(side) {
   const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], corporal = RANK_TITLES.indexOf('Corporal'), sergeant = RANK_TITLES.indexOf('Sergeant'), colonel = RANK_TITLES.indexOf('Colonel');
-  for (const wing of WINGS) for (const rank of [0, corporal, sergeant, colonel]) for (const { pilot: hired, ...bought } of boughtInto(wing, rank)) {
-    if (rank === sergeant && !hired) continue; // as at Corporal
+  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side];
+  for (const wing of WINGS) for (const rank of BUYERS) for (const { pilot: hired, ...bought } of boughtInto(wing, rank)) {
     const places = wing + bought.plain + bought.elite + (hired ? 1 : 0);
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', places, home), bought };
     for (const card of [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)]) {
@@ -140,12 +145,13 @@ export function boughtBands(side) {
 const MIDWAY = [0, 1, 2].flatMap((wave) => [['opens', wave], ['out', wave]]);
 const NEAREST_MIDWAY = [['opens', 2], ['out', 2]];
 /**
- * Known to break its band: an elite bought by a Corporal into a card of two flying for the Hegemony, nobody of your
- * squadron there. Sector 12's attrition comes to 1.51 against a ceiling of 1.5 (hangar command PR 3's Built section). The ceiling is
- * not loosened: that case is held to it as a `todo`, failing in plain sight until the owner rules (docs/backlog.md),
- * and to every other band as the rest are.
+ * Known to break its band: an elite bought into a card of two flying for the Hegemony, nobody of your squadron there,
+ * from Corporal to Major. Sector 12's attrition comes to 1.52 with the mass driver against a ceiling of 1.5 (hangar
+ * command PR 3's Built section). The ceiling is not loosened: that case is held to it as a `todo`, failing in plain
+ * sight until the owner rules (docs/backlog.md). It is also held to KNOWN, what it comes to now, and every other band.
  */
-const overCeiling = (side, wing, rank, mates, { plain, elite, pilot: hired }) => side === 'hegemony' && rank === RANK_TITLES.indexOf('Corporal') && wing === 2 && mates.length === 0 && elite === 1 && plain === 0 && !hired;
+const overCeiling = (side, wing, rank, mates, { plain, elite, pilot: hired }) => side === 'hegemony' && rank === BUYERS[1] && wing === 2 && mates.length === 0 && elite === 1 && plain === 0 && !hired;
+const KNOWN = { ...BANDS, clear: { ...BANDS.clear, attrition: 1.525 } };
 
 /**
  * Registers, for a pilot flying for `side`, the bands on a squadron sector bought into while a wave is in the field:
@@ -155,12 +161,12 @@ const overCeiling = (side, wing, rank, mates, { plain, elite, pilot: hired }) =>
  */
 export function midwayBands(side, { every = false } = {}) {
   const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], sergeant = RANK_TITLES.indexOf('Sergeant'), colonel = RANK_TITLES.indexOf('Colonel');
+  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side];
   const territory = fillTerritory('yours', side, rival);
-  const near = ({ plain, elite, pilot: hired }, wing, rank) => (hired ? (hired === 'rookie' && plain === 0 && rank === sergeant) || (hired === 'veteran+' && plain === 3 - wing) : elite === 1 && (rank === colonel || plain === 0));
-  for (const wing of WINGS) for (const rank of [0, RANK_TITLES.indexOf('Corporal'), sergeant, colonel]) for (const buy of boughtInto(wing, rank)) {
+  const near = ({ plain, elite, pilot: hired }, wing, rank) => (hired ? (hired === 'rookie' && plain === 0 && rank === BUYERS[1]) || (hired === 'veteran+' && plain === 3 - wing) : elite === 1 && (rank === BUYERS[2] || plain === 0));
+  for (const wing of WINGS) for (const rank of BUYERS) for (const buy of boughtInto(wing, rank)) {
     const { pilot: hired, ...bought } = buy;
-    if ((rank === sergeant && !hired) || !(every || near(buy, wing, rank))) continue;
+    if (!every && !near(buy, wing, rank)) continue;
     const places = wing + bought.plain + bought.elite + (hired ? 1 : 0);
     for (const mates of every ? [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)] : [[]]) {
       const card = { mix: squad('defence', wing, home), mates }, grown = { mix: squad('defence', places, home), mates: hired ? [...mates, hired] : mates, bought };
@@ -182,7 +188,7 @@ export function midwayBands(side, { every = false } = {}) {
         forget();
       };
       const known = overCeiling(side, wing, rank, mates, buy);
-      test(`the bands hold ${name}${known ? ' (its ceilings apart)' : ''}`, check(known ? false : BANDS));
+      test(`the bands hold ${name}${known ? ' (its ceiling as it is known to be)' : ''}`, check(known ? KNOWN : BANDS));
       if (known) test(`the ceilings hold ${name}`, { todo: 'over its attrition ceiling: waits on the owner' }, check(BANDS));
     }
   }

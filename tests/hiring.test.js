@@ -135,6 +135,14 @@ test('a squadron sector answers a pilot as a card of that many with that mate in
   }
 });
 
+test('a hired pilot lost is one of yours lost, to the radio, for the rest of the run', () => {
+  const { war: { campaign } } = startingProgress(5), side = campaign.sides[0], hires = hiresFor(campaign, side, rankPerks(2)), [who] = hires;
+  const r = { ...createRun(3, [], 'wayfarer', side, {}, 0, [], [], '', null, null, hires), sector: 8 };
+  const met = (downed) => ({ ...r, war: { ...r.war, met: { [who.id]: { downed, killedYou: false, kills: 0, hired: true } } } });
+  assert.equal(sectorOptions(met({ how: 'burned', by: 'other' })).sector.radio.lost, 1);
+  assert.equal(sectorOptions(met(null)).sector.radio.lost, 0);
+});
+
 test('the bank settles a hired pilot once, as a mate, and the run never offers them again', () => {
   const progress = { ...startingProgress(5) }, { campaign } = progress.war, side = campaign.sides[0], perks = rankPerks(2);
   const hires = hiresFor(campaign, side, perks), [who] = hires;

@@ -292,13 +292,19 @@ function rearmJob(full, price, disabled) {
   return { price: priceText(price), note: price < full ? `of ${priceText(full)}` : '', disabled };
 }
 
+/** What a button asking `price` says of it, and whether it is disabled: short of it, both say so. */
+function asked(run, sim, progress, price) {
+  const short = !affords(run, sim, progress, price);
+  return { price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
+}
+
 /** Your wing and fleet (see the sim's homeStatus) with hurrying the crews, or null with no capital of yours to take them. */
 function homeModel(run, sim, progress) {
   const home = sim.homeStatus();
   if (!home) return null;
-  const { hurried, rows, ...rest } = home, price = hurryPrice(sim), short = !affords(run, sim, progress, price);
-  const fetch = fetchPrice(sim), poor = !affords(run, sim, progress, fetch);
-  return { ...rest, rows: rows.map((r) => (r.act === 'fetch' ? { ...r, price: priceText(fetch), disabled: poor } : r)), crews: { price: short && !hurried ? `${priceText(price)}, short` : priceText(price), done: hurried, disabled: hurried || short } };
+  const { hurried, rows, ...rest } = home, price = hurryPrice(sim), fetch = asked(run, sim, progress, fetchPrice(sim));
+  const crews = hurried ? { price: priceText(price), disabled: true } : asked(run, sim, progress, price);
+  return { ...rest, rows: rows.map((r) => (r.act === 'fetch' ? { ...r, ...fetch } : r)), crews: { ...crews, done: hurried } };
 }
 
 const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bombers: 'Bombers' });
@@ -322,10 +328,7 @@ function sendModel(run, sim, progress) {
     const { reason } = status.orders[id];
     return reason && { price: { rank: AT_RANK[id], other: INSTEAD[id] }[reason] ?? REFUSED[reason], disabled: true };
   };
-  const priced = (id, who) => {
-    const price = orderPrice(sim, id, who), short = !affords(run, sim, progress, price);
-    return { price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
-  };
+  const priced = (id, who) => asked(run, sim, progress, orderPrice(sim, id, who));
   const nobody = refused('pilot');
   return {
     cover: status.cover,
