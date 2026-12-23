@@ -54,21 +54,24 @@ export function duelSim({ side = 'compact', number = 8, wing = 4, mates = wing, 
 /**
  * A duel flown by `hands` (DUEL_HANDS; null: nobody at the stick) with you killable, for at most `seconds`:
  * `{ result ('won', 'lost', 'drawn' or 'undecided'), died, seconds (since they arrived), sector (the whole sector's),
- * yours and theirs: { down, pulled, booked (pilots out afterwards) }, sim }`. `log` is told every event.
+ * yours and theirs: { down, pulled, booked (pilots out afterwards) }, sim }`, theirs also `ran` (pulled before the end). `log` is told every event.
  */
 export function fightDuel({ hands = 'average', seconds = 420, log = null, ...opts } = {}) {
   const h = hands ? DUEL_HANDS[hands] : null;
   const sim = duelSim({ level: h?.level ?? 3, ...opts }), p = sim.player;
   const fly = h ? shooter(h, opts.seed ?? 1) : (s) => controls(s);
   sim.invincible = false;
-  const out = { result: 'undecided', died: false, seconds: 0, sector: 0, yours: { down: 0, pulled: 0, booked: 0 }, theirs: { down: 0, pulled: 0, booked: 0 }, sim };
+  const out = { result: 'undecided', died: false, seconds: 0, sector: 0, yours: { down: 0, pulled: 0, booked: 0 }, theirs: { down: 0, pulled: 0, ran: 0, booked: 0 }, sim };
   const theirs = new Set();
   for (let i = 0; i < Math.round(seconds / DT); i++) {
     sim.step(DT, fly(sim));
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'pilotArrive') theirs.add(ev.id);
       else if (ev.type === 'pilotDown') out.theirs.down++;
-      else if (ev.type === 'pilotOut') out.theirs.pulled++;
+      else if (ev.type === 'pilotOut') {
+        out.theirs.pulled++;
+        if (!sim.duel.over) out.theirs.ran++; // left hurt, not with their side as it ended
+      }
       else if (ev.type === 'wingDown') out.yours.down++;
       else if (ev.type === 'wingOut') out.yours.pulled++;
       log?.(ev, sim.time, sim);

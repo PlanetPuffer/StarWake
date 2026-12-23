@@ -233,3 +233,34 @@ test('one falling back is told so, and a rival who only falls back says no word 
     assert.equal(of(events, 'callout').some((ev) => ev.what === 'breakOff'), false, `seed ${seed}`);
   }
 });
+
+test('a mate still fallen back as the duel is won is back in the flight by the gate', () => {
+  const { sim } = arrived();
+  const [a] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
+  sim.spawnTimer = Infinity;
+  sim.duel.theirs.broken = true;
+  run(sim, 3.5);
+  hurt(a, 0.2);
+  run(sim, SQUAD.leave + 2, () => sim.phase === 'gate');
+  assert.equal(sim.phase, 'gate');
+  assert.ok(a.alive);
+  assert.equal(a.rally ?? null, null);
+  assert.equal(a.pilot.breakT, 0);
+});
+
+test('a stun does not part a falling back from its holding fire: both end together, and no word of leaving', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const { sim } = arrived({ seed });
+    run(sim, 6);
+    const [e] = rivals(sim).filter((w) => w.flying.habit !== 'stubborn' && !w.pilot.sworn);
+    const [a] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
+    sim.spawnTimer = Infinity;
+    hurt(e, 0.2);
+    hurt(a, 0.2);
+    run(sim, 0.1);
+    e.stun = a.stun = 3;
+    const events = run(sim, DUEL_NERVE.rest + 0.5);
+    for (const s of [e, a]) assert.equal(s.pilot.breakT, 0, `seed ${seed}: holds no fire once in again`);
+    assert.equal(of(events, 'callout').some((ev) => ev.what === 'breakOff'), false, `seed ${seed}`);
+  }
+});

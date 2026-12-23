@@ -20,6 +20,14 @@ for (const [hands, [least, most]] of Object.entries(AIM)) {
     const won = fought.filter((o) => o.result === 'won').length / fought.length;
     t.diagnostic(`${hands}: won ${Math.round(100 * won)}% of ${fought.length} (${rates.join('; ')})`);
     assert.ok(won >= least && won <= most, `${hands}: ${won}`);
+    if (hands === 'good') { // a duel is a real fight: not over in a minute, and won by shooting them down
+      const lasts = fought.map((o) => o.seconds).sort((a, b) => a - b), middle = lasts[lasts.length >> 1];
+      const quick = fought.filter((o) => o.seconds < 60 && !o.died).length / fought.length;
+      const total = (k) => fought.reduce((n, o) => n + o.theirs[k], 0);
+      assert.ok(middle >= 100, `the middle duel lasts ${middle.toFixed(0)} s`);
+      assert.ok(quick <= 0.15, `${quick} over inside a minute`);
+      assert.ok(total('down') > 2 * total('ran'), `${total('down')} shot down, ${total('ran')} ran`);
+    }
     for (const o of fought) {
       assert.ok(o.yours.booked <= 2 && o.theirs.booked <= 2);
       // Every duel begun is decided: the only ones left are where the half wave itself was never cleared.

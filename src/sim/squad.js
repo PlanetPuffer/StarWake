@@ -19,6 +19,7 @@ export const SQUAD = Object.freeze({
   pulled: 1,      // …and one who pulls out hurt (shot down on the way, the rest)
   back: 0.5,      // downing one of theirs gives this back
   rest: 0,        // a hurt pilot leaves at once: none falls back first (a duel's rules differ, see duel.js)
+  emptied: false, // its nerve alone breaks it, not its last pilot gone
   breaks: (nerve, size) => (size === 2 ? nerve < size / 2 : nerve <= size / 2), // at half, a side of two under half (so not for one hurt pilot)
 });
 
@@ -67,6 +68,11 @@ export function gain(side) {
 /** Whether pilot `id` of `side` is back from the fight now, getting their shield back. */
 export const fallingBack = (side, id) => side.fallen.get(id)?.left > 0;
 
+/** Every pilot of `side` fallen back is in again. */
+export function recall(side) {
+  for (const fell of side.fallen.values()) fell.left = 0;
+}
+
 /** `dt` of getting a shield back for `dmg` (damage.js): all of it in `side`'s `rest`, under fire too. */
 export function recover(side, dmg, dt) {
   dmg.shield = Math.min(dmg.shieldMax, dmg.shield + (dmg.shieldMax * dt) / side.rules.rest);
@@ -78,7 +84,7 @@ const nearest = (list, to) => list.reduce((best, m) => (!best || gap(m, to) < ga
 /**
  * The nerve of `side` a step on, for any side of named pilots (yours in a duel too): those pulling out run their time
  * down, one under its `pullAt` of hull (the side's rules' unless it says) begins to, unless stubborn, and a side its
- * rules find beaten (or with nobody left) breaks, all of it leaving. With `rest` in the rules, the first time a pilot is
+ * rules find beaten (or, with `emptied`, with nobody left) breaks, all of it leaving. With `rest` in the rules, the first time a pilot is
  * that hurt they fall back for that long instead, and pull out only once their hull is down to `again` of what it was.
  * `members`: those of it flying and still its own, each `{ id, hull (share), stubborn, pullAt? }`. Returns `{ here
  * (those not gone), fell (who falls back this step), pulled, broke (it breaks this step), gone (who jumps away now) }`.
@@ -116,15 +122,12 @@ export function stepNerve(side, members, dt) {
       charge(side, m.id, rules.pulled);
       out.pulled.push(m.id);
     }
-    if (rules.breaks(side.nerve, side.size) || side.out.size === side.size) side.broken = out.broke = true;
+    if (rules.breaks(side.nerve, side.size) || (rules.emptied && side.out.size === side.size)) side.broken = out.broke = true;
   }
   // Every one of a broken side leaves, one back from a rider's hold after it broke too.
   if (side.broken) {
-    for (const m of out.here) {
-      const fell = side.fallen.get(m.id);
-      if (fell) fell.left = 0;
-      if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
-    }
+    recall(side);
+    for (const m of out.here) if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
   }
   return out;
 }

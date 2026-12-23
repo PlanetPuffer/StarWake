@@ -14,6 +14,7 @@ export const createRivalSquad = (ships) => ({ ships, side: createSide(ships.map(
 /** A pilot falling back (see squad.js) makes for this far behind the middle of those of theirs still fighting. */
 const RALLY_BEHIND = 200;
 const _friends = new Vector3(), _foes = new Vector3();
+const _own = [], _other = []; // gathered afresh for each pilot falling back
 
 /** The middle of `ships` into `out`, or `alone` with none. */
 function middle(ships, alone, out) {
@@ -60,9 +61,12 @@ export function stepRivalSquad(squad, sim, dt) {
   for (const [id, o] of out.orders) {
     const e = ship(id);
     if (o.back) { // behind their own, holding fire (see wing.js)
-      const friends = squad.ships.filter((x) => own(x) && !squad.side.leaving.has(x.id) && !fallingBack(squad.side, x.id));
-      const foes = [...(p.alive ? [p] : []), ...sim.wing.filter((w) => w.alive && w.side === p.side)];
-      e.rally = rallyPoint(e, friends, foes, e.rallyAt ??= new Vector3());
+      _own.length = _other.length = 0;
+      for (const x of squad.ships) if (own(x) && !squad.side.leaving.has(x.id) && !fallingBack(squad.side, x.id)) _own.push(x);
+      if (p.alive) _other.push(p);
+      for (const w of sim.wing) if (w.alive && w.side === p.side) _other.push(w);
+      e.rally = rallyPoint(e, _own, _other, e.rallyAt ??= new Vector3());
+      e.pilot.breakT = squad.side.fallen.get(id).left; // one clock for both: stunned or not, fire is held as long as they are back
       recover(squad.side, e.dmg, dt);
       continue;
     }
@@ -74,7 +78,7 @@ export function stepRivalSquad(squad, sim, dt) {
     const quarry = o.quarry === undefined ? null : o.quarry === p.id ? p : sim.wing.find((w) => w.id === o.quarry) ?? null;
     e.order = { quarry, spare: o.spare === true, on: o.quarry !== undefined && o.quarry === out.focus ? quarry.callsign : null };
   }
-  for (const id of out.fell) ship(id).pilot.breakT = squad.side.rules.rest;
+  for (const id of squad.side.fallen.keys()) if (!fallingBack(squad.side, id) && !squad.side.leaving.has(id)) ship(id).pilot.breakT = 0; // in again
   return { pulled: [...out.fell, ...out.pulled].map(ship), broke: out.broke, gone: out.gone.map(ship) }; // one falling back is told as one pulling out, their `rally` set
 }
 

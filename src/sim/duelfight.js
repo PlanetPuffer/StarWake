@@ -4,7 +4,7 @@
 // your mates; the world (world.js) does what moves or pays, through `world`.
 import { Vector3 } from 'three';
 import { DUEL, DUEL_NERVE, judge } from './duel.js';
-import { SQUAD, createSide, fallingBack, gain, lose, recover, rout, stepNerve } from './squad.js';
+import { SQUAD, createSide, fallingBack, gain, lose, recall, recover, rout, stepNerve } from './squad.js';
 import { rallyPoint } from './rivalsquad.js';
 import { forwardOf } from './flight.js';
 import { arriving } from './hyperspace.js';
@@ -45,6 +45,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
   const shipOf = (id) => sim.wing.find((w) => w.alive && w.mate?.id === id) ?? null;
   const flies = (w) => w.side === sim.player.side && !w.taken && !arriving(w);
   const theirShips = () => state.squad.ships.filter((e) => e.alive && e.side === e.pilot.side && !e.fusion);
+  const friends = []; // the ships one falling back makes for, gathered afresh each time
 
   /** The half wave is down: the seconds to form up start. */
   function formUp() {
@@ -95,18 +96,22 @@ export function createDuelFight(sim, world, { mates, theirs }) {
       });
     }
     const r = stepNerve(state.ours, members, dt);
-    for (const id of state.ours.fallen.keys()) { // behind their own, holding fire (see wing.js)
+    for (const [id, fell] of state.ours.fallen) { // behind their own, holding fire (see wing.js)
       const w = shipOf(id);
-      if (!w || !fallingBack(state.ours, id)) continue;
-      const friends = [...(sim.player.alive ? [sim.player] : []), ...state.mates.map((m) => shipOf(m.id)).filter((o) => o && flies(o) && !state.ours.leaving.has(o.mate.id) && !fallingBack(state.ours, o.mate.id))];
+      if (!w || !flies(w) || !fallingBack(state.ours, id)) continue;
+      friends.length = 0;
+      if (sim.player.alive) friends.push(sim.player);
+      for (const m of state.mates) {
+        const o = shipOf(m.id);
+        if (o && flies(o) && !state.ours.leaving.has(m.id) && !fallingBack(state.ours, m.id)) friends.push(o);
+      }
       w.rally = rallyPoint(w, friends, theirShips(), w.rallyAt ??= new Vector3());
+      w.pilot.breakT = fell.left; // one clock for both, stunned or not; they say they are back as it runs out (see the world's mateMoves)
       recover(state.ours, w.dmg, dt);
     }
     for (const id of r.fell) {
       const w = shipOf(id);
-      if (!w) continue;
-      w.pilot.breakT = DUEL_NERVE.rest; // runs down as they fly, and they say they are back (see the world's mateMoves)
-      world.pulls(w);
+      if (w) world.pulls(w);
     }
     for (const [id, left] of state.ours.leaving) { // turned away, holding fire, till they jump
       const w = shipOf(id);
@@ -137,9 +142,15 @@ export function createDuelFight(sim, world, { mates, theirs }) {
 
   /** Those breaking off gone: the gate, and a win's pay. */
   function settle() {
+    recall(state.ours); // nothing steps the duel from here
     for (const m of state.mates) { // one still turning away as the wait ran out goes now
       const w = shipOf(m.id);
-      if (w?.leaving) world.warpOut(w);
+      if (!w) continue;
+      if (w.leaving) world.warpOut(w);
+      else if (state.ours.fallen.has(m.id)) {
+        w.rally = null;
+        w.pilot.breakT = 0;
+      }
     }
     if (state.over === 'won') world.pay();
     if (state.over !== 'lost') {

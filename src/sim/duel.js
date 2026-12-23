@@ -1,7 +1,7 @@
 // The squadron duel (docs/superpowers/specs/2026-12-21-squadron-duel-design.md, §4): a sector of its own where your
-// squadron meets one of theirs, decided by nerve (squad.js) and never fought to the last ship. This is its numbers and
-// pure rules: when a card may be one, who flies and how many, the opening half wave and who has won. The world flies
-// it (world.js), the run books it (run.js).
+// squadron meets one of theirs, decided by nerve (squad.js, by DUEL_NERVE below). This is its numbers and pure rules:
+// when a card may be one, who flies and how many, the opening half wave and who has won. The world flies it
+// (world.js), the run books it (run.js).
 import { castOf } from './campaign.js';
 import { TIERS, TIER_XP, makePilot, rivalKit } from './pilots.js';
 import { flownTier, mateOf } from './squadron.js';
@@ -30,10 +30,10 @@ export const DUEL = Object.freeze({
  * How a side of a duel holds (squad.js's nerve, both sides alike): it is fought till one is nearly beaten. A hurt pilot
  * falls back `rest` seconds behind the others, getting their shield back, comes in again, and leaves for good only once
  * their hull is down to `again` of what it was. One shot down costs 1 of the side's nerve and one who leaves `pulled`;
- * the side breaks at its `last`: with nobody left, a side of five or more with its last ship. No one loss breaks it.
+ * the side breaks with nobody left, and at its `last` nerve: a side of five once four are shot down. No one loss breaks it.
  */
 export const DUEL_NERVE = Object.freeze({
-  pullAt: 0.25, rest: 6, again: 0.75, loss: 1, leaderLoss: 1, pulled: 0.75, back: 0,
+  pullAt: 0.25, rest: 6, emptied: true, again: 0.75, loss: 1, leaderLoss: 1, pulled: 0.75, back: 0,
   last: (size) => (size >= 5 ? 1 : 0),
   breaks: (nerve, size) => nerve <= DUEL_NERVE.last(size),
 });

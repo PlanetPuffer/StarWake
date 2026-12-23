@@ -5,7 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
 import { DUEL, DUEL_NERVE, duelDue, duelTier, duelists, halfWave, judge, theirShips } from '../src/sim/duel.js';
 import { TIER_XP, rivalKit } from '../src/sim/pilots.js';
-import { SQUAD, createSide, fallingBack, lose, recover, stepNerve } from '../src/sim/squad.js';
+import { SQUAD, createSide, fallingBack, gain, lose, recover, stepNerve } from '../src/sim/squad.js';
 import { matesAt } from './handskit.js';
 
 const cast = (seed = 3) => castFor(newWar(seed).campaign, 'compact');
@@ -141,7 +141,7 @@ test('the first time a pilot is badly hurt they fall back, and are in again with
   assert.equal(fallingBack(side, 1), false);
 });
 
-test('one who has fallen back leaves only if badly hurt again, at half what a loss costs', () => {
+test('one who has fallen back leaves only if badly hurt again, for less than a loss costs', () => {
   const side = duelSide(4);
   stepNerve(side, members(side, { 1: 0.2 }), 0.1);
   assert.deepEqual(stepNerve(side, members(side, { 1: 0.2 * DUEL_NERVE.again + 0.01 }), 0.1).pulled, []);
@@ -171,4 +171,15 @@ test('a flight keeps its own rules: it breaks at half, and a hurt pilot leaves a
   assert.deepEqual([out.fell, out.pulled], [[], [1]]);
   lose(side, 0);
   assert.equal(stepNerve(side, members(side), 0.1).broke, true);
+});
+
+test('a flight with every pilot gone has not broken for that alone', () => {
+  const side = createSide([0, 1]);
+  stepNerve(side, members(side, { 0: 0.1 }), 0.1);
+  gain(side);
+  gain(side);
+  stepNerve(side, members(side), SQUAD.leave);
+  stepNerve(side, members(side, { 1: 0.1 }), 0.1);
+  assert.equal(stepNerve(side, members(side), SQUAD.leave).broke, false);
+  assert.equal(side.broken, false);
 });

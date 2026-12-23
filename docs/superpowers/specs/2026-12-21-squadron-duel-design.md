@@ -108,7 +108,8 @@ them breaking away". The first rules broke a side at half, a hurt pilot costing 
 
 - **Nerve**, one number a side, starts at its count of ships (you are not in yours). A pilot shot down costs 1, the
   leader too; one who leaves hurt costs 0.75 (shot down on the way, the rest); downing one of theirs gives nothing back.
-  **A side breaks with nobody left to fight, a side of five with its last ship** (nerve 1). No one loss breaks it.
+  **A side breaks with nobody left to fight, a side of five also once four of them are shot down** (nerve 1; one who ran
+  costs less, so with one run and three shot down its last ship fights on). No one loss breaks it.
 - **A hurt pilot falls back first**: under a quarter of their hull a pilot turns away, holding fire, to behind those of
   theirs still fighting, for 6 s, getting their shield back, then comes in again. They leave for good only once their
   hull is down to three quarters of what it was when they fell back. A stubborn pilot and a sworn rival do neither.

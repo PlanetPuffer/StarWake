@@ -1998,8 +1998,8 @@ export function createHud(root) {
           side.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
           if (duel) {
             const at = side === battleOurs ? b.mark : 1 - b.mark; // theirs fills from the right
-            side.mark.style.left = `${(100 * at).toFixed(1)}%`;
-            setHidden(side.mark, b.mark === 0); // fought till nobody is left: the bar's end says it
+            if (side.at !== at) side.mark.style.left = `${(100 * (side.at = at)).toFixed(1)}%`;
+            setHidden(side.mark, b.mark === 0); // a side of four or fewer fights till nobody is left: no point to mark
             setText(side.broadside, '');
             const key = b.pilots.map((q) => `${q.name} ${q.state}`).join();
             if (side.shown === key) continue; // rebuilt only as someone leaves
