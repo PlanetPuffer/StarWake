@@ -284,7 +284,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 - *Incursions (`incursions-1`)*: built, not merged. Accepted with the coordinating session: the step out of one is not
   held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
-  Bloom borders are not opt-in. One takes 1.4 to 2.2 times an ordinary sector's time for a scripted good pilot and is
+  Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
   won about as often (see the spec's "Built: PR 1"). To judge in play: whether that length feels like a fight.
 
 - *The Ironclad (#337, merged as picked: judge it by playing)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,

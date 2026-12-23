@@ -180,7 +180,7 @@ the navies' kinetic guns.
 
 ### Clearing one, and the scripted pilots
 
-The bare scripted hand (`tests/handskit.js`) won few incursions in 20 minutes (10 of 60 for the Compact, 9 for the
+The bare scripted hand (`tests/handskit.js`) won few incursions in 20 minutes (10 of 60 for the Compact, 19 for the
 Hegemony, no wing, good hands). The cause was the hand: it flew on past all that came within 70, so never shot what
 circles with it (needle fins, leeches, riders, mimics), and fired on a shut barb shell from behind. It is as poor in
 ordinary space, only less often. `hunts` (off by default, so every calibrated figure stands) mends that, and
@@ -193,13 +193,14 @@ Good hands, no wing, boss-less, pulse blasters, 20 seeds, won of 20 and the medi
 | Compact 6 | 5, 934 s | 18, 464 s | 19, 296 s | 18, 299 s |
 | Compact 8 | 3, 672 s | 20, 577 s | 20, 353 s | 17, 260 s |
 | Compact 12 | 2, 1104 s | 18, 600 s | 19, 337 s | 19, 281 s |
-| Hegemony 6 | 3, 698 s | 16, 417 s | 20, 243 s | 16, 263 s |
-| Hegemony 8 | 3, 907 s | 17, 550 s | 14, 298 s | 17, 295 s |
-| Hegemony 12 | 3, 728 s | 15, 488 s | 15, 348 s | 15, 317 s |
+| Hegemony 6 | 9, 624 s | 20, 348 s | 20, 243 s | 16, 263 s |
+| Hegemony 8 | 6, 1017 s | 19, 457 s | 14, 298 s | 17, 295 s |
+| Hegemony 12 | 4, 740 s | 18, 454 s | 15, 348 s | 15, 317 s |
 
-So an incursion takes 1.4 to 2.2 times an ordinary sector's time. With average hands (sectors 6 and 8) it is won 7 to 10
-of 20 in 645 to 918 s, where ordinary sectors are won 4 to 8 in 428 to 627 s. With a wing of 3 forced in (no incursion
-brings one in the game) it is won 16 to 20 of 20 in 177 to 208 s, ordinary 18 to 20 in 174 to 206 s.
+So an incursion takes 1.3 to 2.2 times an ordinary sector's time. With average hands (sectors 6 and 8) it is won 3 to 9
+of 20 in 645 to 892 s (3 for the Hegemony at sector 8), where ordinary sectors are won 4 to 8 in 428 to 627 s. With a
+wing of 3 forced in (no incursion brings one in the game) it is won 18 to 20 of 20 in 169 to 208 s, ordinary 18 to 20
+in 174 to 206 s.
 
 What still runs long, in any sector: a shut barb shell on a far rock holds its wave open until the player goes to it
 (it cannot come), and leeches that circle are slow to catch. Both are in ordinary sectors too and are left as they are.
