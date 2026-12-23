@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
-import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME, fleetGroups } from '../src/sim/fleetjobs.js';
+import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
+import { HUNT_PARTS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
@@ -18,6 +19,7 @@ import { LAUNCH_GUARD, bayModel, holdsAboard, takesIn } from '../src/sim/landing
 import { startingProgress } from '../src/sim/progress.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { POINTS, WING_SHARE } from '../src/sim/world.js';
+import { messageFor } from '../src/ui/messages.js';
 
 /** A shot of yours down onto capital `cap`'s core, hard enough to finish it (as tests/benchkit.js capitalExchange's). */
 const coreShot = (sim, cap) => {
@@ -167,26 +169,42 @@ test('an escort of larger ships jumps in beside each capital, of its side', () =
   for (const e of fleetOf(sim, theirs)) assert.equal(e.friendly, false);
 });
 
-test(`both capitals send their fleets out in groups, ${GROUP_EVERY} s apart (a door's swing aside) from one bay each, never more than ${FLEET_OUT} of a side out before the turning point`, () => {
-  const sim = opened(), { ours, theirs } = capitalsOf(sim);
-  const seen = { [ours.id]: new Map(), [theirs.id]: new Map() }, most = { [ours.id]: 0, [theirs.id]: 0 };
-  fly(sim, 100, () => {
-    for (const cap of [ours, theirs]) {
-      const out = fleetOf(sim, cap);
-      most[cap.id] = Math.max(most[cap.id], out.length);
-      for (const e of out) if (!seen[cap.id].has(e.id)) seen[cap.id].set(e.id, { at: sim.time, role: e.role, kind: e.task.kind });
+test(`both capitals send their fleets out in groups, ${GROUP_EVERY} s apart, each its job's ships, never more than ${FLEET_OUT} of a side out before the turning point`, () => {
+  const sim = battleSector(), logs = new Map();
+  fly(sim, 100, (ev) => {
+    for (const cap of sim.capitals) {
+      if (!logs.has(cap.id)) logs.set(cap.id, { side: cap.side, sent: [], left: new Map(), most: 0 });
+      const log = logs.get(cap.id), out = fleetOf(sim, cap);
+      log.most = Math.max(log.most, out.length);
+      if (ev.type === 'groupAway' && ev.capital === cap.id) log.sent.push({ ...ev, at: sim.time });
+      for (const e of out) if (e.task.kind !== 'escort') log.left.set(e.id, e);
     }
   });
-  for (const cap of [ours, theirs]) {
-    assert.ok(most[cap.id] <= FLEET_OUT && most[cap.id] >= FLEET_OUT - 3, `${cap.side}: ${most[cap.id]} out at most`);
-    const left = [...seen[cap.id].values()].filter((e) => e.kind !== 'escort'), order = fleetGroups(cap.side);
-    const first = order.slice(0, 3), roles = first.flatMap((g) => g.ships.map((s) => s.role));
-    assert.deepEqual(left.slice(0, roles.length).map((e) => e.role), roles, `${cap.side}: its first groups in order`);
-    let n = 0;
-    const starts = first.map((g) => left[(n += g.count) - g.count].at);
-    for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= GROUP_EVERY - 1, `${cap.side}: ${starts[i] - starts[i - 1]} s between groups`);
+  assert.equal(logs.size, 2);
+  for (const { side, sent, left, most } of logs.values()) {
+    assert.ok(most <= FLEET_OUT && most >= FLEET_OUT - 3, `${side}: ${most} out at most`);
+    assert.ok(sent.length >= 4, `${side}: ${sent.length} groups`);
+    for (let i = 1; i < sent.length; i++) assert.ok(sent[i].at - sent[i - 1].at >= GROUP_EVERY - 0.1, `${side}: ${sent[i].at - sent[i - 1].at} s between groups`);
+    const flew = [...left.values()];
+    for (const g of sent.slice(0, 3)) assert.deepEqual(flew.splice(0, g.count).map((e) => e.berth.job), Array(g.count).fill(g.job), side);
+    assert.ok([...left.values()].some((e) => e.bomber), `${side}: its bombers fly`);
   }
-  assert.ok(fleetOf(sim, ours).some((e) => e.bomber === theirs), 'your bombers fly');
+});
+
+test(`you break ${HUNT_PARTS} of the rival's parts and its next interceptors come for you, wherever you are; your own capital sends none after anyone`, () => {
+  const sim = opened(), { ours, theirs } = capitalsOf(sim), sent = [];
+  for (const p of theirs.parts.filter((x) => x.role === 'pdturret' || x.role === 'terracegun').slice(0, HUNT_PARTS)) breakPart(sim, p);
+  fly(sim, 60, (ev) => {
+    if (ev.type === 'groupAway' && ev.hunts) sent.push(ev);
+    return sent.length > 0;
+  });
+  assert.deepEqual(sent.map((ev) => [ev.capital, ev.job]), [[theirs.id, 'interceptors']]);
+  assert.equal(messageFor(sent[0], sim).news.text, 'INTERCEPTORS AFTER YOU');
+  fly(sim, 4);
+  const hunters = fleetOf(sim, theirs).filter((e) => e.task.kind === 'chase');
+  assert.equal(hunters.length, 3);
+  assert.ok(hunters.every((e) => e.ai.quarry === sim.player || e.task.on), 'on you, or on who hit it');
+  assert.ok(!fleetOf(sim, ours).some((e) => e.task.kind === 'chase'));
 });
 
 test('a bay broken while its group is leaving takes the ones still in it, and the next group leaves from another', () => {
@@ -202,9 +220,9 @@ test('a bay broken while its group is leaving takes the ones still in it, and th
   const before = total();
   const ev = breakPart(sim, bay), lost = ev.filter((e) => e.type === 'fightersLost');
   assert.equal(bay.alive, false);
-  assert.equal(lost.length, 1);
-  assert.ok(lost[0].count >= 1, 'the ships still in it');
-  assert.equal(total(), before - lost[0].count);
+  assert.equal(lost.length, 2, 'and its twin, each with its share of the reserve');
+  assert.ok(lost[0].count > lost[1].count, 'the ships still in it');
+  assert.equal(total(), before - lost[0].count - lost[1].count);
   let next = null;
   fly(sim, GROUP_EVERY * 2, (e) => { if (e.type === 'scramble' && bays.has(e.id)) next = e.id; return next !== null; });
   assert.ok(next !== null && next !== bay.id, 'the next, from another bay');
@@ -219,6 +237,7 @@ test('a swarm with nobody near the middle flies to its post there and leaves you
     sim.player.flight.velocity.set(0, 0, 0);
   };
   for (let i = 0; i < 1 / DT; i++) { clear(); fly(sim, DT); }
+  fly(sim, 30, () => { clear(); return swarm().length === 4; });
   const out = swarm(), was = out.map(gap);
   assert.equal(out.length, 4);
   for (let i = 0; i < 4 / DT; i++) {
@@ -254,17 +273,25 @@ test("over four minutes: an Aegis keeps its bombing run's frigate under its ward
   assert.ok(steps > 60 / DT && warded / steps > 0.2, `${((100 * warded) / steps).toFixed(0)}% of ${(steps * DT).toFixed(0)} s`);
 });
 
-test('a hull bar down to half is the turning point: the last groups leave, an elite at the head of each, and more may be out', () => {
-  const sim = opened(), { ours, theirs } = capitalsOf(sim);
-  fly(sim, 20);
-  assert.ok(sim.enemies.every((e) => !(e.carrier && e.elite)), 'no elite before it');
-  theirs.hullBar.hp = theirs.hullBar.max * 0.5;
+test('a hull bar down to half is the turning point: more may be out, the Hegemony spends its last twelve once it has seen it, the Compact once it is behind, an elite at the head of each group', () => {
+  const sim = opened(), { ours, theirs } = capitalsOf(sim), first = {}, elites = { [ours.id]: new Set(), [theirs.id]: new Set() };
   let most = 0;
-  const elites = { [ours.id]: new Set(), [theirs.id]: new Set() };
-  fly(sim, 70, () => {
+  const watch = (seconds) => fly(sim, seconds, (ev) => {
+    if (ev.type === 'reservesOut') first[ev.id] = sim.time;
     for (const cap of [ours, theirs]) for (const e of fleetOf(sim, cap)) if (e.elite) elites[cap.id].add(e.id);
     most = Math.max(most, fleetOf(sim, ours).length);
   });
+  watch(20);
+  assert.deepEqual(first, {}, 'none before it');
+  assert.equal(elites[ours.id].size + elites[theirs.id].size, 0);
+  const at = sim.time;
+  theirs.hullBar.hp = theirs.hullBar.max * 0.5;
+  watch(60);
+  assert.deepEqual(Object.keys(first), [String(theirs.id)]);
+  assert.ok(first[theirs.id] - at >= SEE_LATE - LOOK_EVERY, `${first[theirs.id] - at} s after`);
+  ours.hullBar.hp = theirs.hullBar.hp - ours.hullBar.max * 0.2;
+  watch(70);
+  assert.ok(first[ours.id], 'behind, the Compact spends its own');
   assert.ok(elites[ours.id].size >= 2 && elites[theirs.id].size >= 2, 'both sides spend theirs');
   assert.ok(most > FLEET_OUT && most <= FLEET_OUT_MOST, `${most} out`);
 });

@@ -158,7 +158,7 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * A battle flown to the first bar down (or LONGEST): `{ length (seconds from the capitals' arrival), margin (your bar less the
  * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
- * count, last, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
+ * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  */
 export function flyBattle({ hands = 'unaided', seed = 1, each = null, ...options } = {}) {
   const sim = battleFor({ hands, seed, ...options });

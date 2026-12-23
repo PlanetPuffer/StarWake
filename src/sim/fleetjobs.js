@@ -70,7 +70,7 @@ export function fleetGroups(side, extra = 0) {
 }
 
 /** Whether group `g` can go: an attack only with a ship to make it (not its darts alone). */
-const manned = (g) => !ATTACKS.includes(g.job) || g.ships.some((s) => HEAVY.has(s.kind));
+export const manned = (g) => !ATTACKS.includes(g.job) || g.ships.some((s) => HEAVY.has(s.kind));
 
 /** The group of `groups` that goes when job `job` is sent, or null with none: one of the last twelve first once they are `spent`, never before; else the fullest. */
 export function groupFor(groups, job, spent) {
@@ -84,21 +84,23 @@ export function groupFor(groups, job, spent) {
   return best;
 }
 
-/** Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you an interceptor again): in the first group short of one of its kind, else the first of a new one; the escort's together. */
+/** Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you an interceptor again): in the first `mended` group, one of repaired ships, short of one of its kind, else the first of a new one; the escort's together. */
 export function rejoin(groups, ship) {
   if (ship.kind === 'chase') ship.kind = 'hunt';
   const seats = (list) => list.reduce((n, s) => n + (s.kind === ship.kind), 0), full = JOBS[ship.job] ? seats(JOBS[ship.job]) : Infinity;
-  const g = groups.find((x) => x.job === ship.job && !x.last && seats(x.ships) < full);
+  const g = groups.find((x) => x.job === ship.job && x.mended && seats(x.ships) < full);
   if (g) g.ships.push(ship);
-  else groups.push({ job: ship.job, last: false, ships: [ship] });
+  else groups.push({ job: ship.job, last: false, mended: true, ships: [ship] });
 }
 
+/** A bay lost takes this much of its share of the reserve with it. */
+export const BAY_TAKES = 0.5;
 /**
  * One of a capital's `bays` standing is lost with half its share of the reserve `groups`: one ship at a time from the job
  * with most aboard, the last twelve spared. Returns how many.
  */
 export function loseShare(groups, bays) {
-  const lost = Math.round(groups.reduce((n, g) => n + g.ships.length, 0) / bays / 2);
+  const lost = Math.round((groups.reduce((n, g) => n + g.ships.length, 0) / bays) * BAY_TAKES);
   let n = 0;
   for (; n < lost; n++) {
     const aboard = {};

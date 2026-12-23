@@ -5492,13 +5492,13 @@ export function createSim({
    * A fleet (see capitalraid.js): capital `cap`'s fighters, at most `most` of them out at once (with the field's room,
    * see fieldMax), each fitted by `fit` as it comes out (a battle's, see fitFor). A capital raid has one, which calls
    * its own out (see stepScramble), a fleet battle one a side: `hangar`, its reserve, the groups aboard yet to leave,
-   * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), and its `commander`,
-   * who picks it. Its fighters under repair are `stowed` (a raid's stay so till called), those lost with a bay `lost`,
+   * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), its `commander`,
+   * who picks it, and whether its last twelve have begun to leave (`reserves`). Its fighters under repair are `stowed` (a raid's stay so till called), those lost with a bay `lost`,
    * those docked so far `docked`, and those flying `out` (as of its step).
    */
   function createFleet(cap, groups, { most = Infinity, fit = null, commander = null } = {}) {
     const fleet = {
-      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, out: 0,
+      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, out: 0,
       bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part })),
     };
     fleets.push(fleet);
@@ -6159,8 +6159,8 @@ export function createSim({
    * since the last is up (longer the fewer of its bays stand: see groupGap) its commander says which goes, if any fits
    * the room there is (see commander.js order; `most` and fieldMax), its bay the next standing in turn. A bay
    * behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out once it has swung open all
-   * the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, hunts }` (one of its
-   * last twelve; sent after you) as a group is sent, and before the first of its last twelve `reservesOut { id }` (its
+   * the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, navy, hunts }` (one of its
+   * last twelve; its side's own warship with it; sent after you) as a group is sent, and before the first of its last twelve `reservesOut { id }` (its
    * capital's).
    */
   function stepLaunches(fleet, dt) {
@@ -6185,14 +6185,17 @@ export function createSim({
       out[e.berth.job] = (out[e.berth.job] ?? 0) + 1;
       if (e.bomber) out.heavy++;
     }
-    const spent = commander.spent, sent = order(commander, sim.time, fleet.hangar, out, room);
+    const sent = order(commander, sim.time, fleet.hangar, out, room);
     if (!sent) {
       fleet.gap = THINK_EVERY;
       return;
     }
     const { group, along, hunts } = sent, gone = [group, ...along], ships = gone.flatMap((g) => g.ships);
-    if (commander.spent && !spent) emit({ type: 'reservesOut', id: cap.id });
-    emit({ type: 'groupAway', capital: cap.id, job: group.job, count: ships.length, last: group.last, hunts });
+    if (group.last && !fleet.reserves) {
+      fleet.reserves = true;
+      emit({ type: 'reservesOut', id: cap.id });
+    }
+    emit({ type: 'groupAway', capital: cap.id, job: group.job, count: ships.length, last: group.last, navy: along.some((g) => g.job === 'navy'), hunts });
     fleet.hangar = fleet.hangar.filter((g) => !gone.includes(g));
     const bay = standing.find((b) => fleet.bays.indexOf(b) > (fleet.last ?? -1)) ?? standing[0];
     fleet.last = fleet.bays.indexOf(bay);

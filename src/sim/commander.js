@@ -4,7 +4,7 @@
 // (order), but never lets its bombers run out; it decides when its last twelve go, and answers your breaking its capital
 // with a group sent after you. Two tempers, one set of rules. Pure: it reads what it is handed and writes only itself.
 import { BAY, ENGINE, behindDoor, dark, open, silenced } from './capitalraid.js';
-import { ATTACKS, GUARD_REACH, HEAVY, groupFor } from './fleetjobs.js';
+import { ATTACKS, GUARD_REACH, HEAVY, JOBS, groupFor, manned } from './fleetjobs.js';
 
 /** It looks this often (s), and acts on what it saw this long ago. */
 export const LOOK_EVERY = 1;
@@ -12,15 +12,19 @@ export const SEE_LATE = 10;
 /** With a group due and nothing fit to send, it thinks again after this. */
 export const THINK_EVERY = 0.5;
 
-/** The turning point: the first hull bar down to this share. Neither side's last twelve go before it, but to keep bombers out. */
+/** The turning point: the first hull bar down to this share. Neither side's last twelve go before it, but to keep bombers out or before its last bays go. */
 export const TURNING_POINT = 0.5;
 /** A side that answers spends its last twelve this far behind (a share of a bar)… */
 export const BEHIND = 0.05;
-/** …or with either bar this low, if the other side's are not out before. */
+/** …or with either bar this low. */
 export const LAST_CALL = 0.3;
+/** Either side spends them once it has no more than this many bay mouths standing (a bay and its twin, of eight): with none they never leave. */
+export const LAST_BAYS = 2;
 
 /** Bombers never go to zero: with fewer than this many of its ships that break parts out, the next group is an attack. */
 export const BOMBERS_LEAST = 2;
+/** …and with no more than that out, no other job takes the last of the room: this many places are kept for the next run. */
+export const RUN_ROOM = JOBS.bombing.length;
 /** No job is over half of what is out once its group has left, or this many if that is more. */
 export const JOB_LEAST = 4;
 
@@ -32,10 +36,15 @@ const LANDED_FOR = 60;
 /** Its own warship goes with the first bombing run after this (s into the sector). */
 export const NAVY_AFTER = 60;
 
-/** What a side adds to a job's score, and whether it spends its last twelve at the turning point or waits to answer. */
+/**
+ * What a side adds to a job's score, and whether it spends its last twelve `first`, at the turning point: the Hegemony
+ * hits first, its breakers and runs before anything; the Compact answers, sending breakers only to keep its bombers out.
+ * The breakers' numbers even the unaided battle (see tests/battlemodel.test.js): a gunboat at a part does the most, and
+ * a Bastion's guns stand open to one where a Meridian's are under its rings.
+ */
 export const TEMPERS = Object.freeze({
-  compact: Object.freeze({ interceptors: 0.2, guards: 0.2, first: false }),
-  hegemony: Object.freeze({ bombing: 0.4, first: true }),
+  compact: Object.freeze({ interceptors: 0.2, guards: 0.2, breakers: -1.5, first: false }),
+  hegemony: Object.freeze({ bombing: 0.4, breakers: 1.5, first: true }),
 });
 
 /** The commander of a capital of `side`: its `seen` looks, oldest first, the times you broke a part of its capital, whether it owes you a `hunt`, whether its last twelve are `spent`. */
@@ -43,16 +52,15 @@ export const createCommander = (side) => ({ temper: TEMPERS[side] ?? TEMPERS.com
 
 /**
  * What `mine`'s commander sees at `now` (fleets of a war, see fleetjobs.js createWar): of `foe`'s ships out, those that
- * break parts (`heavy`), the interceptors (`hunters`) and whether an elite is among them (`elites`: its last twelve); its
+ * break parts (`heavy`) and the interceptors (`hunters`); its
  * capital's standing parts `shut` and `open` to a bomber (a bay behind its door two shut; an engine, or a gun gone dark,
- * neither), its `bays`, its `bar`, and `mine`; whoever is `near` its own capital; and when `you` last `landed` with the foe.
+ * neither), its `bays`, its `bar`, and `mine`, and its own `berths`, bays standing; whoever is `near` its own capital; and when `you` last `landed` with the foe.
  */
 export function viewOf(mine, foe, now, you, last = null) {
-  const v = { at: now, heavy: 0, hunters: 0, elites: false, near: 0, shut: 0, open: 0, bays: 0, bar: share(foe.cap), mine: share(mine.cap), landed: last?.landed ?? -Infinity };
+  const v = { at: now, heavy: 0, hunters: 0, near: 0, shut: 0, open: 0, bays: 0, bar: share(foe.cap), mine: share(mine.cap), berths: 0, landed: last?.landed ?? -Infinity };
   for (const e of foe.ships) {
     if (HEAVY.has(e.task.kind)) v.heavy++;
     else if (e.berth?.job === 'interceptors') v.hunters++;
-    if (e.elite) v.elites = true;
   }
   const home = mine.cap.flight.position;
   for (const e of mine.foes) if (e.flight.position.distanceToSquared(home) < GUARD_REACH * GUARD_REACH) v.near++;
@@ -63,6 +71,7 @@ export function viewOf(mine, foe, now, you, last = null) {
     if (open(p)) v.open++;
     else v.shut += behindDoor(p) ? 2 : 1;
   }
+  for (const p of mine.cap.parts) if (p.alive && p.role === BAY) v.berths++;
   if (you?.landing?.cap === foe.cap) v.landed = now;
   return v;
 }
@@ -97,34 +106,40 @@ const shutShare = (saw) => saw.shut / Math.max(1, saw.shut + saw.open);
 /** What job `job` scores with commander `c` at `now`, `own` of its ships out. */
 export const scoreOf = (c, job, own, now) => WORTH[job](c.seen[0], own, now, c) + (c.temper[job] ?? 0);
 
-/** Whether commander `c` spends its last twelve now: past the turning point at once, or, if it answers, once theirs are out, it is behind, or the end is near. */
+/** Whether commander `c` spends its last twelve now: with its last bays going; else past the turning point, at once if it hits first, or else once it is behind or the end is near. */
 function spends(c) {
-  const { bar, mine, elites } = c.seen[0];
+  const { bar, mine, berths } = c.seen[0];
+  if (berths <= LAST_BAYS) return true;
   if (Math.min(bar, mine) > TURNING_POINT) return false;
-  return c.temper.first || elites || mine < bar - BEHIND || Math.min(bar, mine) <= LAST_CALL;
+  return c.temper.first || mine < bar - BEHIND || Math.min(bar, mine) <= LAST_CALL;
 }
 
 /**
  * The next group commander `c` sends at `now`: `groups`, the reserve aboard; `out`, its ships out by job, with `all` of
- * them and the `heavy` ones; `room` for how many more. `{ group, along, hunts }`, the group (one of `groups`), those that go
- * `along` with it while there is room (its side's own warship with a bombing run; the escort's ships, repaired, with
- * any), and whether it is sent after you; or null to send none yet. It marks its last twelve `spent` as it lets them go.
+ * them and the `heavy` ones; `room` for how many more. `{ group, along, hunts }`: the group (one of `groups`); those that go
+ * `along` with it while there is room, its side's own warship with a bombing run and any of repaired ships; and whether
+ * it is sent after you. Null to send none yet. It marks its last twelve `spent` as it lets them go, and a hunt sent.
  */
 export function order(c, now, groups, out, room) {
-  if (!c.spent && spends(c)) c.spent = true;
-  const fits = (g) => g.ships.length <= room && (out[g.job] ?? 0) + g.ships.length <= Math.max(JOB_LEAST, (out.all + g.ships.length) / 2);
+  c.spent ||= spends(c);
+  const navy = now >= NAVY_AFTER && !(out.navy > 0) ? groups.find((g) => g.job === 'navy') : undefined;
+  /** Whether `g` can go now, with `more` ships of its launch before it, `same` of them of its job. */
+  const goes = (g, more = 0, same = 0) => more + g.ships.length <= room
+    && (out[g.job] ?? 0) + same + g.ships.length <= Math.max(JOB_LEAST, (out.all + more + g.ships.length) / 2);
+  const fits = (g) => goes(g) && (!navy || g.job !== 'bombing' || g.ships.length + navy.ships.length <= room); // a run waits for room for its warship too
   const send = (group) => {
     const hunts = c.hunt && group.job === 'interceptors', along = [];
     if (hunts) c.hunt = false;
-    let left = room - group.ships.length;
-    const join = (job) => {
-      const g = groups.find((x) => x.job === job);
-      if (g && g.ships.length <= left) { along.push(g); left -= g.ships.length; }
-    };
-    if (group.job === 'bombing' && now >= NAVY_AFTER && !(out.navy > 0)) join('navy');
-    join('escort');
+    let more = group.ships.length;
+    for (const g of groups) {
+      if (g === group || !(g === navy ? group.job === 'bombing' : g.mended && g.job !== 'navy' && manned(g))) continue;
+      if (!goes(g, more, [group, ...along].reduce((n, x) => n + (x.job === g.job ? x.ships.length : 0), 0))) continue;
+      along.push(g);
+      more += g.ships.length;
+    }
     return { group, along, hunts };
   };
+
   if (out.heavy < BOMBERS_LEAST) {
     const saw = c.seen[0], jobs = saw.shut > saw.open ? ['breakers', ...ATTACKS] : ATTACKS;
     const attack = () => jobs.map((job) => groupFor(groups, job, c.spent)).filter(Boolean);
@@ -134,18 +149,18 @@ export function order(c, now, groups, out, room) {
       ready = attack();
     }
     if (ready.length) {
-      const group = ready.find(fits);
+      const group = ready.find(fits) ?? ready.find((g) => goes(g));
       return group ? send(group) : null; // it keeps the room for one
     }
   }
-  let best = null, most = 0, urgent = false;
+  const spare = out.heavy <= BOMBERS_LEAST ? room - RUN_ROOM : room;
+  let best = null, most = 0;
   for (const job of Object.keys(WORTH)) {
     const g = groupFor(groups, job, c.spent);
-    if (!g || !fits(g) || (urgent && !g.last)) continue;
+    if (!g || !fits(g) || (best?.last && !g.last) || (g.ships.length > spare && !ATTACKS.includes(job))) continue;
     const worth = scoreOf(c, job, out[job] ?? 0, now);
-    if (g.last && !urgent) [urgent, best] = [true, null]; // the last twelve, let go, leave before any other
-    if (best === null ? g.last || worth > 0 : worth > most) [best, most] = [g, worth];
+    if (g.last && !best?.last) [best, most] = [g, worth]; // the last twelve, let go, leave before any other
+    else if (worth > most) [best, most] = [g, worth];
   }
   return best && send(best);
 }
-
