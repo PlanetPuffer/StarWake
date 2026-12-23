@@ -9,7 +9,7 @@ sector 4, 1.56 at 8, 1.88 at 12).
 
 A navy pilot in a bay can buy fighters, an elite and, in a battle, bombers. A Bloom pilot in the maw sees no `Send out`
 at all (`world.js` refuses it for a capital with a maw). They should have three buys on the same three keys, made of
-creatures the game has, and no more power than a full brood has today.
+creatures the game has, and no more power than a full brood of four has today.
 
 ## What it is today
 
@@ -37,7 +37,7 @@ Read on main at `40484fc`.
   regrows as always. One that fell in an earlier sector cannot be bought back: this sector was not sized for it.
 - **Wild ones are not yours.** No name, no food, no regrowing; they fly this sector only.
 - **Limits**: each order once a sector, over all your landings; each further order half its price more (×1, ×1.5, ×2);
-  your rank's discount applies. All as in a bay. Everything at sector 8 is 1,920, against about 2,950 for clearing it.
+  your rank's discount applies. All as in a bay. Everything at sector 8 is 1,920 at most, against about 2,950 for clearing it.
 - **Never more than four creatures beside you**, brood and bought together, those mending in the maw included. A brood
   of four, all alive, buys nothing; one that has lost two can refill both. With one place left, `4` sells one skimmer
   at half price. A spore call keeps its own places, as it does beside a brood today.
@@ -45,18 +45,22 @@ Read on main at `40484fc`.
 ## 2. How they come and go
 
 - **A fallen one's place is filled at once**: out of the maw 2 s after the press, then one each 5 s, past you and out
-  between the teeth. Regrow always is one of these.
-- **A new place is filled as the next wave begins** *(Ruling, §3)*: the creature waits in the maw, whether you have
-  launched or not. It is sold only while a wave is still to come.
+  between the teeth. So is a fourth beside a brood that arrived as three, which the enemy does not answer (§3).
+- **Any other new place is filled as the next wave begins** *(Ruling, §3)*: the creature waits in the maw, launched or
+  not, and holds up nobody bought after it. Of two skimmers, one may go now and one wait.
+- **A new place is sold only while a wave is still to come**; a fallen one's to the end.
+- **Places are counted, not owned** *(Ruling)*: fallen ones' are filled first, by whatever is bought first. Regrow after a
+  wild one took the place is a new place like any other, and `Brood full` if there is none.
 - **They fly as the brood does**: the same turns, hunting when you do, breaking off for the maw at 40% hull, callable
   home, hurried with the rest. They take the boss as the brood does.
 - **No `With me` or `Attack`** *(Ruling)*: creatures take no orders (the owner's, for the brood), so key `9` and its
   switch are not shown in the maw. Nor are the named pilot (`6`) and the shuttle of hangar command PR 3.
-- **At the sector's end** the wild ones stay with the ark. Still inside when the fight ends: refunded.
+- **At the sector's end** the wild ones stay with the ark. Still inside when the fight ends: refunded. The ark's own
+  skimmers take no place.
 
 ## 3. Inside the limits
 
-**There is room for four creatures, not for more, and only if the enemy answers.** Current margins at home
+**There is room up to four creatures, if the enemy answers; past four nothing is measured.** Margins at home today
 (`node tests/tools/broodmargins.mjs --held home-compact,home-hegemony --each`, with an 8 GB heap):
 
 | | Limit | Compact attacking | Hegemony attacking |
@@ -81,11 +85,13 @@ wave but the last, sectors 7 to 15.
 
 So, all *(Ruling)*:
 
-- **The enemy answers a new place**: the waves to come are planned again for the brood now flying (`broodWave` over
-  its stages, bought ones counted), and each gains the ships that plan has over the first (`extraShips`). It is then a
-  brood the suite already holds. The field does not grow: a brood adds none.
-- **A new creature comes with the wave that answers it.** Coming at once it fights a wave that was not sized for it.
-- **The skimmers are hatchlings in strength.** Two grown ones pass the floor for a pilot with no creature flying.
+- **The enemy answers a new place**: the waves to come are planned again for the brood that arrived, as it arrived, with
+  each new place's creature added (`broodWave`), and gain the ships that plan has over the last one answered
+  (`extraShips`). It is then a brood the suite already holds. The field does not grow: a brood adds none.
+- **A fourth beside three is not answered**: `broodWave` is all but the same for both, and four share their fire out
+  thinner. Bought at once and unanswered it holds (0.912 and 3.11; 97.0%).
+- **An answered creature comes with the wave that answers it**, not into one that was not sized for it.
+- **The skimmers are hatchlings in strength.** Two grown ones fall under the floor for a pilot with none flying.
 - **A refill is not answered**, as in a bay. Regrow puts back what the sector was sized for.
 - **The whole brood spits and draws fire by its new number** (`BROOD_VOLLEY`, `broodShy`), which today are fixed as the
   sector opens; else four spit as hard as two.
@@ -95,20 +101,20 @@ So, all *(Ruling)*:
   alike, but that rule compares like with like, as the navies' bought sectors are held; between kinds it is 23%.
 
 **What the money buys, plainly.** A new place makes a sector no easier: 4% less damage taken to 4% more in the model,
-and up to 18% longer. It is company. A refill does help: back to two from one, 8% less damage taken; to three from two,
+and up to 18% longer (with none of your own flying, where sectors are shortest; the worst kill time stays at 69.7% and
+83.4% of its ceiling). It is company. A refill does help: back to two from one, 8% less damage taken; to three from two,
 3%; to four from three, nothing, though the creature itself is back. That is why Regrow is here.
 
 Not modelled: refills keep creatures in the fight for longer than the harness's measured fire counts. With the brood's
 fire 10% higher and nothing bought, the floor is 0.911 and upgrades 3.08. The build measures the two together.
 
-## 4. With the brood, calling home and feeding
+## 4. With the brood you fly, calling home and feeding
 
-- **Rows**: a bought creature has a row in `Call home` like the rest (`Skimmer`, `Elder`), called and kept out the same.
+- **Rows**: a bought creature has a row in `Call home` like the rest (`Skimmer`, `Elder`).
 - **Feeding**: only your own eat. A wreck within a creature's reach feeds it whoever made it, as now. A regrown one eats
   nothing for the sector it fell in, and starts from none in the next.
 - **Settling** (`brood.js` `settleBrood`): a regrown one's food goes and its fall is counted, but it is not set to
   regrow. Dying or leaving after buying it keeps that.
-- **The ark's own skimmers**, a General's extra ones too, take no place.
 
 ## 5. Words on screen
 
@@ -124,13 +130,12 @@ Nothing else is explained on the panel. No new sounds.
 ## 6. Tests
 
 - **Bands**: a file for each navy attacking: every brood of none to three, every buy that fits, bought before each wave,
-  every fit, the full set of checks (`holdsShapes`); and a refill with the brood's fire at the presence measured in
-  flight. `broodmargins.mjs` gains the same as an option.
+  every fit, the full checks (`holdsShapes`); and a refill with the brood's fire at the presence measured in flight. The
+  harness must first take waves sized for one brood and flown by another. `broodmargins.mjs` gains the same as an option.
 - **Orders**: each price, refusal and refund; never past four, mending and waiting ones counted; once a sector; the
-  waves gain ships for a new place and none for a refill; a new one leaves with the next wave, launched or not.
+  waves gain ships for an answered place, once, and none for a refill; who waits and who does not; no brood flying.
 - **Regrow**: same creature, a hatchling, flies the next sector; falls again and sits out three; two fallen, the first
   comes; kept through a run's end and a save.
-- **None of your own flying**: buying works with no brood in the sector (none is made there today).
 - **Unchanged**: a home sector with nothing pressed plays seed for seed; the navies' bays too. The most ships out is
   today's most (four creatures, a spore call's two, the ark's three), so no new performance test.
 
@@ -139,7 +144,9 @@ Nothing else is explained on the panel. No new sounds.
 Full tier, Opus, after hangar command PR 3 (`hangar-pilots`), which edits the same files; alone in `world.js`. One order
 table a side in `bayorders.js` (what it sells, needs and sends), not a second shop; the queue, prices and refunds are
 shared. The lift-off uses the maw (`docksOf`), as today's code finds a bay among the plan's sacs. Wild creatures reuse
-`broodwing.js`'s ship, kept out of the brood's log. Then the panel, the words, the bands. Minor version bump.
+`broodwing.js`'s ship under a mark of their own: as the brood to docking, the maw, the boss, the turns (two hunt, even
+with none of yours flying), kill pay and a spore call's room; never in the brood's log. Then the panel, the words, the
+bands. Minor version bump.
 
 **Found on the way, for the navies**: their orders also lift off at once while the answer starts with the next wave, and
 `boughtBands` holds only the sector answered from its start. Not measured here; worth a look in PR 3 or its own fix.
@@ -150,7 +157,7 @@ shared. The lift-off uses the maw (`docksOf`), as today's code finds a bay among
    ark, and its stage is still lost. *Recommended: yes.* It is the one buy that clearly helps.
 2. **Sell new creatures at all, when the enemy answers them?** They are company, not ease. *Recommended: yes*, as you
    chose for the navies. Else sell only replacements for the fallen: simpler, and nothing to balance.
-3. **Four beside you at the most, bought ones counted?** A full brood of four then buys only when one falls.
-   *Recommended: yes*: you have said squadrons can feel overpowered, and the limits have no room for a fifth.
-4. **New ones wait for the next wave?** *Recommended: yes*; coming at once breaks a limit.
+3. **Four beside you at the most, bought ones counted?** A brood of four then buys only when one falls; a new pilot, with
+   two of their own, can reach four here. *Recommended: yes*: you have said squadrons can feel overpowered.
+4. **Answered ones wait for the next wave?** *Recommended: yes*; coming at once breaks a limit.
 5. **The prices**: 250, 250 and 300. *Recommended: yes*, the first two as in a bay.
