@@ -1942,6 +1942,9 @@ it), and add new deferred findings here in the PR that defers them.
 - **The hit that jams a gear restores its hull, so it starts no chain** (nor does any hit answered by a refill).
 - **Over bright ground (ice) your arcs stay pale.** Each arc has a rim in its side's colour, which keeps allies' blue
   and enemies' red clear; your own leaps' glow still washes toward lilac white, and your strike on nothing is faint.
+- **A good pilot's duel rate sits near its limit.** 76.4% on main and 75.0% with this gun over 768 duels each (limit
+  80): the rookie duels, at 96 to 97%, hold it up. `tests/duelratesgood.test.js` now judges it on 288 duels, not 96, the
+  limits unchanged. Tougher rookies are the real mend, their own change.
 - **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
   as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
   strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.

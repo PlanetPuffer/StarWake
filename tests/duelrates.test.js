@@ -1,37 +1,5 @@
-// The duel's win rates (the squadron duel design, §4.1 and §8): 24 duels a pilot on each of the four rosters
-// (duelkit.js DUEL_ROSTERS), each pilot's share over all four within ten of the owner's figure. A roster alone runs
-// wider (rookies are easier, veterans harder): tests/tools/duelfight.mjs shows each. Scripted hands (handskit.js), so
-// read the comparisons, not the seconds.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { DUEL_ROSTERS, fightDuel } from './duelkit.js';
+// An average and a weak pilot's duel win rates (see duelratekit.js), over 96 duels each.
+import { testDuelRate } from './duelratekit.js';
 
-const SEEDS = 12, AIM = { good: [0.6, 0.8], average: [0.4, 0.65], weak: [0.2, 0.4] };
-
-for (const [hands, [least, most]] of Object.entries(AIM)) {
-  test(`${hands} hands win between ${100 * least} and ${100 * most}% of duels`, (t) => {
-    const rates = [], fought = [];
-    for (const [name, roster] of Object.entries(DUEL_ROSTERS)) {
-      const of = [];
-      for (let seed = 1; seed <= SEEDS; seed++) for (const side of ['compact', 'hegemony']) of.push(fightDuel({ ...roster, hands, side, seed }));
-      rates.push(`${name} ${Math.round((100 * of.filter((o) => o.result === 'won').length) / of.length)}%`);
-      fought.push(...of);
-    }
-    const won = fought.filter((o) => o.result === 'won').length / fought.length;
-    t.diagnostic(`${hands}: won ${Math.round(100 * won)}% of ${fought.length} (${rates.join('; ')})`);
-    assert.ok(won >= least && won <= most, `${hands}: ${won}`);
-    if (hands === 'good') { // a duel is a real fight: not over in a minute, and won by shooting them down
-      const lasts = fought.map((o) => o.seconds).sort((a, b) => a - b), middle = lasts[lasts.length >> 1];
-      const quick = fought.filter((o) => o.seconds < 60 && !o.died).length / fought.length;
-      const total = (k) => fought.reduce((n, o) => n + o.theirs[k], 0);
-      assert.ok(middle >= 100, `the middle duel lasts ${middle.toFixed(0)} s`);
-      assert.ok(quick <= 0.15, `${quick} over inside a minute`);
-      assert.ok(total('down') > 2 * total('ran'), `${total('down')} shot down, ${total('ran')} ran`);
-    }
-    for (const o of fought) {
-      assert.ok(o.yours.booked <= 2 && o.theirs.booked <= 2);
-      // Every duel begun is decided: the only ones left are where the half wave itself was never cleared.
-      if (o.result === 'undecided') assert.equal(o.sim.phase, 'wave');
-    }
-  });
-}
+testDuelRate('average', 0.4, 0.65, 12);
+testDuelRate('weak', 0.2, 0.4, 12);
