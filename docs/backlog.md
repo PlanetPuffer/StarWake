@@ -1922,8 +1922,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **No test holds the sim's lift of a perk**: `node tests/tools/sideships.mjs sim --perks` measures it, and the model's
   `PACK_PERKS` (curvekit.js) is set from it by hand. A change to how the pack picks should be measured again.
-- **The model does not see what a taught pack takes off you**: its `taken` is the design's 1 to 2 per cent, the sim's more.
-- **A taught pack fights by itself far more in a squadron duel**, where your own aim lands least (its share was already high).
+- **At a boss a taught pack lands 1.2 to 1.8 times the plain one** in the sim: the costs were set in waves and squadron
+  sectors. Picket on its own, before rank 2, stays a fifth over the model there too.
+- **Pack tactics' breaking off saves few drones**: as many are out without it.
 
 ## Boss offence PR 5 (the ringfort, damage past sector 6)
 

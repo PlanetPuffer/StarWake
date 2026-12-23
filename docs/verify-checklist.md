@@ -447,7 +447,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - Finish the job and Picket: is a pack that fights on after you let go a help, or does it take the fight from you?
 - Wingman's mind: does "your target is a hint" feel like a wingman, or like a pack that will not listen?
 - Pack tactics: do the drones read as spread over the enemies, and does one breaking off to your side show?
-- The drones hit much softer once taught (−30% to −50% in all): does a perk still feel like a gain?
+- The drones hit much softer once taught (about a quarter to two fifths of their damage at three perks): does a perk still feel like a gain?
 
 ## The Ironclad (side ships PR 3)
 
