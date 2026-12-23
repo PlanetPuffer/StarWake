@@ -176,7 +176,7 @@ Each: tests first, `npm run shot` scenarios, the verify checklist, a changelog f
 
 ## Built: PR 2 (the scatter gun): built to §2, §4's first check not met
 
-**Stopped under §4. Not for merge until the owner decides.** §2 is built in full. The gun rated where its damage lands
+**Stopped under §4; merged as built on the owner's word (2026-12-23).** §2 is built in full. The gun rated where its damage lands
 goes further under the harness's floors than it was, and two floors it met are now broken.
 
 **Built.** Your own gun only (`guns.js createPrimary(…, { player: true })`; kits keep reach 300 and flat damage): 6.8 to
@@ -313,6 +313,8 @@ ovarch 8 38/35/35, 12 39/35/35; prism 8 36/36/36, 12 38/38/38; Ironmaw 8 37/36/3
 - Reach is measured hull to hull.
 - A direct hit on a ship breached by a chain raises it to the full factor and keeps the time it had left.
 - In a fleet battle the breach multiplies your halved fire on a capital's parts.
+- With the scatter gun of PR 2 in the same rack, the Ironmaw fell in 29.8 s at sector 8, under the 30 every boss must last. Its
+  `knee` went from 0.026 to 0.024: 31.2 to 41.7 s over every loadout, a stock ship's 123 s as before.
 - Elite wingmen carry the missile's new breach time (8 s at level 1) and neither chain nor strip.
 
 **Changed from the spec's number:** the link factor is 1.2 at every level, not 1.25 / 1.32 / 1.4. Above about that the
