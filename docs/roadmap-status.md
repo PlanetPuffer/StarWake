@@ -73,7 +73,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 the Bastion (Hegemony), its armoured bay doors | merged #181 (an unaligned pilot meets only the Meridian, see "Open with the owner") |
 | PR 4 your side's capital in squadron sectors | merged #188 (a Colonel's regulars and a General's extra squad switched on there) |
 | Their hulls no longer flicker as you fly past | merged #201 |
-| PR 5 the Hive-ark (Bloom): its PR 1, the ship and the raid | built on `hive-ark`; PR 2 (a Bloom pilot's own capital) after the Brood |
+| PR 5 the Hive-ark (Bloom): its PR 1, the ship and the raid | built on `hive-ark`; PR 2 (a Bloom pilot's own capital) built in PR #HIVEPR |
 
 ### Landing (`2026-11-26-landing-design.md`)
 
@@ -532,7 +532,7 @@ focus (the owner may reorder them):
 4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
 5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, to build.
+6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, built in PR #HIVEPR.
 7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
 8. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07, amended on review): two

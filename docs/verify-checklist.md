@@ -1201,3 +1201,14 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Sweep from one ship to the next: it stays warm. Tap the trigger off and on: little is lost.
 - [ ] The hum over a long fight: not tiring, and it stops when you let go, pause or die.
 - [ ] The BEAM bar above your secondaries: noticed, not in the way.
+
+## Hive-ark, PR 2: your capital at home
+
+`npm run shot -- ark-home` shows it; or fly for the Bloom and press Tab+Y for `HOME DEFENCE · HIVE-ARK`.
+
+- [ ] The route's home card: does it read as your space and your capital?
+- [ ] The ark beside you: alive, stately, its spitters turning to what they shoot, its skimmers about it.
+- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its teeth, the launch.
+- [ ] The maw panel: repair, rearm, change ship, call your brood home, hurry the mending.
+- [ ] A hurt brood creature breaks off to the maw and comes out again.
+- [ ] In a thick nebula from far off: is the ark still found?

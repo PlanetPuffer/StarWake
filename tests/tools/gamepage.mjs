@@ -221,6 +221,8 @@ export const SCENES = {
       sw.sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
       sw.advance(4);
     }`,
+  arkhome: `if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+    sw.sim.invincible = true; sw.advance(8); ${BY_CAPITAL("(c) => c.design === 'hiveark'", 420)}`, // the Hive-ark as your capital, its growth and skimmers
   raidlook: `${RAIDED('meridian', 'compact')} // a raided Meridian from 500 off: a section fallen, one opened, one shielded
     { const s = sw.sim, cap = s.capitals[0];
       const due = () => cap.parts.filter((p) => p.alive && ((p.mount.section ?? p.mount.shields) === 0 ? ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role) : p.mount.shields === 1 && p.role === 'emitter'));
