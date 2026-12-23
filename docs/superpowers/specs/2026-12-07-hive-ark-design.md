@@ -150,3 +150,46 @@ horns (veil gland), a tangle of cords (nerve knot), a fanged, thorned head (spit
 - Crippled or dead, it keeps more of its colour than a navy hull, and its mouth most of it, being still at work.
 - The membrane is fogged in a nebula as the body is. All three capitals' hulls are all but gone at 700 off in the
   thickest nebula, so the ark's body has no exception made for it. (The Meridian's ring sleeve is not fogged.)
+
+## Built: PR 2 (2026-12-23)
+
+Your capital at home, for a Bloom pilot.
+
+### What had gone stale, and what was built instead
+
+| The spec said (§4) | Now | Built |
+|---|---|---|
+| A home sector: the Bloom's space under attack, a navy invading | A Bloom pilot had no squadron sectors at all | A card of its own, from sector 3, `HOME DEFENCE`: your space, attacked by a navy, drawn per card. As often as a navy pilot's squadron defence, on its own stream (`sectormix.js` `homeMix`), so no other draw moves. Never a planet's card. No navy wing: your brood is yours in every sector |
+| The ark there at odds of 0.6 | The navies' capitals are there at 0.85 in a defence | 0.85, as theirs (`yourcapital.js`) |
+| The navy tries to cripple it | A navy pilot's capital in a squadron sector carries no parts and cannot be hurt | The same: it cannot be hurt. It wears its sacs, spitters, bladders, glands and knots as part of its hull |
+| Sacs launch skimmers on your side; hurt ones mend in its maw | — | Three skimmers (`sim/hivehome.js`). They circle it, take the enemies, mend in the maw at 0.4 of their hull and come out of a sac again. A lost one is gone; a General's extra squad replaces one each |
+| Land in its maw | A bay is a plan's slot, and the ark's bays are its sacs | The maw is its one docking mouth (`landing.js` `docksOf`). Everything a bay gives, it gives: repair, rearm, refit, change ship, the clock, the launch, calling home, hurrying the mending |
+| — (the brood came later) | — | Your brood docks in the maw as a wing does: it breaks off when hurt, can be called home, and comes out again as the same creature |
+| Tab+H warps it in | Refused for the Bloom | Warps it in. The sector debug key offers `HOME DEFENCE · HIVE-ARK` to a Bloom pilot |
+
+Buying ships for the maw (the hangar command design's second PR, building now) is not built here: a follow-up, **the
+Hive-ark's brood shop**.
+
+### The harness
+
+The ark's cover lands 0.56 bolts a second (the Meridian 1.31, the Bastion 0.78) and its skimmers about 0.12 damage a
+second (`tests/tools/coverlanded.mjs`). Its brood hits the boss as anywhere, unlike a launched navy wing. With that
+help alone a brood of three elders falls just under the gun tracks' floor when the Compact attacks (0.898 against 0.9),
+so those waves are sized 1.018 (`HIVE_WAVE`). The Hegemony's attack is already at its attrition ceiling without the ark
+(1.499 of 1.5), so it takes none. Closest, any brood, ship, ability and gear, with the ark (without it):
+
+| Attacker | Gunned, sector 12 (floor 0.9) | Stock, sector 8 (floor 3) | Attrition ceiling (1.5x deep) | Kill time ceiling |
+|---|---|---|---|---|
+| Compact | 0.913 (0.908) | 3.13 (3.18) | 88% (88%) | 69% (69%) |
+| Hegemony | 1.054 (1.066) | 3.69 (3.79) | **1.476 of 1.5** (**1.499**) | 83% (85%) |
+
+`tests/broodbands.test.js` holds the home sector under both navies, with and without the ark.
+
+### Rulings
+
+- A mouth under way along the way it opens could step past you between two frames. `boardBay` now judges your way and
+  the capital's together, for every side. The navies' side bays move across their openings, so only a crossing right at
+  an opening's rim could resolve differently.
+- The skimmers fly as the Bloom's skimmers do, and take no one further than 650 from the ark's middle. Against fast or
+  distant enemies they fire seldom; they are not tuned to carry.
+- The ark's fire, the cover's and the skimmers', pays no credits or score, as a capital's turrets pay none.

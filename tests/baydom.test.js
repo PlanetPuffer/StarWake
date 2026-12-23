@@ -30,6 +30,7 @@ function openBay(first = model()) {
     onRepair: () => calls.push('repair'), onRearm: () => calls.push('rearm'), onLaunch: () => calls.push('launch'),
     onLoadout: () => calls.push('loadout'), onSwap: (id) => calls.push(`swap:${id}`), onCall: (id) => calls.push(`call:${id}`),
     onStay: (id) => calls.push(`stay:${id}`), onCallHurt: () => calls.push('all'), onHurry: () => calls.push('hurry'),
+    onSend: (id, way) => calls.push(`send:${id}:${way}`),
   });
   bay.open(first);
   const act = (a) => root.querySelector(`[data-act="${a}"]`);
@@ -125,7 +126,7 @@ test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, never 
   for (const code of ['Digit1', 'Digit2', 'Numpad3']) assert.equal(bay.key(key(code)), true);
   assert.deepEqual(calls, ['repair', 'all']);
   assert.equal(bay.key(key('Digit1', { metaKey: true })), false);
-  assert.equal(bay.key(key('Digit4')), false, 'sending is not built');
+  assert.equal(bay.key(key('Digit6')), false, 'the named pilot is not built');
   assert.equal(bay.key(key('KeyW')), false);
   bay.update(model({ home: null }));
   bay.key(key('Digit3'));
@@ -215,4 +216,36 @@ test('the dock aboard shows the same clock, set from outside and not lost to a r
   assert.match(clock().textContent, /18 s/, 'a redraw keeps it');
   dock.setClock(null);
   assert.equal(clock().hidden, true);
+});
+
+const order = (id, name, price, disabled = false) => ({ id, name, price, disabled });
+const sending = (cover, over = {}) => ({
+  cover, orders: [order('fighters', 'Fighters', '390'), order('elite', 'Elite', 'At Corporal', true), order('bombers', 'Bombers', '700')], ...over,
+});
+
+test('Send out: a button per order under its key, sent the way chosen; 9 and a click choose it; Cover only in a capital fight', () => {
+  const { root, bay, calls, act } = openBay(model({ send: sending(true) }));
+  assert.equal(act('fighters').textContent, '4Fighters390');
+  assert.equal(act('elite').textContent, '5EliteAt Corporal');
+  const ways = root.querySelectorAll('[data-act="way"]');
+  const chosen = () => ways.find((b) => b.getAttribute('aria-pressed') === 'true').textContent;
+  assert.equal(chosen(), 'With me');
+  bay.key(key('Digit4'));
+  bay.key(key('Digit5'));
+  bay.key(key('Digit9'));
+  assert.equal(chosen(), 'Attack');
+  bay.key(key('Digit7'));
+  ways[2].click();
+  act('fighters').click();
+  assert.deepEqual(calls, ['send:fighters:with', 'send:bombers:attack', 'send:fighters:cover']);
+  bay.update(model({ send: sending(false) }));
+  assert.equal(ways[2].hidden, true);
+  assert.equal(chosen(), 'With me', 'no capital to cover');
+  bay.key(key('Digit9'));
+  bay.key(key('Digit9'));
+  assert.equal(chosen(), 'With me', 'the key steps round the two');
+  bay.update(model({ send: null }));
+  assert.equal(root.querySelector('.bay-send').hidden, true);
+  bay.key(key('Digit4'));
+  assert.equal(calls.length, 3, 'nothing to send from');
 });

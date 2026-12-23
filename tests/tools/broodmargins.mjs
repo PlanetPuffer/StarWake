@@ -4,7 +4,7 @@
 // sector 6, and a boss-less sector over its boss one), its limit, and the brood, sector and fit it
 // came on.
 //
-//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open] [--mixes all|uniform] [--each]
+//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open,home-compact,home-hegemony] [--mixes all|uniform] [--each]
 //
 // --each adds a line a brood: its worst share of each ceiling, its lowest gunned figure and its wave size.
 import { execFileSync } from 'node:child_process';
@@ -12,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { broodWave } from '../../src/sim/brood.js';
 import { rankPerks } from '../../src/sim/ranks.js';
-import { MIXES, heldAt } from '../broodbands.js';
+import { KINDS_HELD, MIXES, heldAt } from '../broodbands.js';
 import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, overBoss, pilot, rankFor, sectorWaves } from '../curvekit.js';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const slots = option('--held', 'rival1,rival2,border,open').split(',');
+const slots = option('--held', KINDS_HELD.join(',')).split(',');
 // One kind of sector a process: every mix plans its own waves, and all four kinds' do not fit one heap.
 if (slots.length > 1) {
   for (const slot of slots) {
@@ -64,8 +64,7 @@ function measure(of, gunned, ref_, at) {
   note('gun tracks: sector 12, all maxed', gunned.attrition / ref_.attrition, at.name);
 }
 
-for (const slot of slots) {
-  const held = heldAt(slot);
+for (const [slot, held] of slots.flatMap((k) => heldAt(k).map((h) => [h.mix.capital ? `${k}+ark` : k, h]))) {
   const flights = [
     ...flownBy('bloom').map((ship) => ({ fit: ship, stock: flying(ship, 1, 1, 'bloom'), maxed: flying(ship, 5, 1, 'bloom'), gunned: flying(ship, 5, 5, 'bloom'), lift: 0, ref: ref.stock ?? ref })),
     ...abilitiesOf('bloom').map((ability) => ['pulse', { ability }, [ability]]).concat([...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])]

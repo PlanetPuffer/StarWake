@@ -1,5 +1,5 @@
 // The bands with a brood (docs/superpowers/specs/2026-12-07-brood-design.md §7): every size and mix of stages, in one
-// kind of sector a Bloom pilot meets, boss and boss-less, plain, with each of the Bloom's abilities and each gear fit,
+// kind of sector a Bloom pilot meets (its home included), boss and boss-less, plain, with each of the Bloom's abilities and each gear fit,
 // holds what the pilot alone holds. The model takes the kinds alike, so the stages are the whole
 // mix. Shared by tests/broodbands-*.test.js, one a kind of sector, so they run side by side and no one process
 // keeps every brood's waves (a brood's waves go by its worth, so each mix plans its own).
@@ -19,13 +19,22 @@ const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR)
 export const MIXES = (function mixes(from, left) {
   return left === 0 ? [] : STAGES.slice(from).flatMap((stage, i) => [[stage], ...mixes(from + i, left - 1).map((rest) => [stage, ...rest])]);
 }(0, BROOD_SIZE));
-/** The kind of sector at territory `slot`, as a Bloom pilot meets it. */
-export const heldAt = (slot) => ({ territory: fillTerritory(slot, 'bloom', 'compact'), mix: SOLO });
-const name = (held) => `${held.territory.kind} (${held.territory.sides.join(' and ')})`;
+/** Its home sector (see hivehome.js), attacked by either navy, with the Hive-ark there and without. */
+const HOME = { kind: 'squadron', role: 'defence', wing: 0 };
+/** The sectors of a kind as a Bloom pilot meets it: one at territory `slot`, or both at home under `attacker` (`'home-<side>'`). */
+export const heldAt = (slot) => (slot.startsWith('home-')
+  ? [{ ...HOME, capital: 'hiveark' }, HOME].map((mix) => ({ territory: fillTerritory('yours', 'bloom', slot.slice(5)), mix }))
+  : [{ territory: fillTerritory(slot, 'bloom', 'compact'), mix: SOLO }]);
+/** Every kind of sector the brood's bands are held in, a test file each. */
+export const KINDS_HELD = Object.freeze(['rival1', 'rival2', 'border', 'open', 'home-compact', 'home-hegemony']);
+const name = (held) => `${held.territory.kind} (${held.territory.sides.join(' and ')}${held.mix.capital ? ', with the Hive-ark' : ''})`;
 
 /** Every band with every brood in the kind of sector at `slot`. */
 export function broodBands(slot) {
-  const held = heldAt(slot);
+  for (const held of heldAt(slot)) bandsIn(held);
+}
+
+function bandsIn(held) {
   for (const ship of flownBy('bloom')) {
     test(`the bands hold flying the ${ship} for the Bloom with any brood in ${name(held)}`, () => {
       const stock = flying(ship, 1, 1, 'bloom'), maxed = flying(ship, 5, 1, 'bloom'), gunned = flying(ship, 5, 5, 'bloom');

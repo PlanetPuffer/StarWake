@@ -33,7 +33,7 @@ test("each of the Bloom's abilities is worth what a navy's rung is, within 5%, w
 test('a brood costs no credits: a sector pays at least what it pays a pilot alone', () => {
   const p = pilot(5, 1, 'bloom');
   for (const s of [3, 8, 12]) {
-    const held = heldAt('rival1');
+    const held = heldAt('rival1')[0];
     for (const brood of [['grown', 'grown'], ['elder', 'elder', 'elder']]) {
       const alone = sectorCredits(s, p, held, { you: 'bloom' }), with_ = sectorCredits(s, p, held, { brood });
       assert.ok(with_ >= alone * 0.95 && with_ <= alone * 1.4, `sector ${s}, ${brood.join(' ')}: ${with_} against ${alone}`);

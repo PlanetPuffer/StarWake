@@ -1842,6 +1842,15 @@ it), and add new deferred findings here in the PR that defers them.
 - **Quarter and the one on one are rare in early runs** (to sector 4: one in 29 to 38 runs): flights are few there and a call
   needs a history. Widening would be a call from a rival with no history, or an unsteady one (not agreed).
 
+## Hangar command PR 2
+
+- **Fighters and the elite are not felt in a fleet battle's margin** (within noise over 12 seeds); they are company
+  and fire round you. Stronger would mean tougher ships, not cheaper ones.
+- **A Hegemony pilot gets far less from the bombers** than a Compact one at the same price; cause not found (telling the
+  commander is not it).
+- **While you fire in a squadron sector**, an `Attack` ship off its turn covers you, so it behaves much as `With me`
+  (it has a target 47% of the time against 45%).
+
 ## Hangar command PR 1
 
 - **Calling home rarely matters in a squadron sector**: wingmen are seldom under 70% hull there (`callhome.mjs`); it
@@ -2044,3 +2053,9 @@ it), and add new deferred findings here in the PR that defers them.
 - **"Attack" sending your mates at your `NEXT`** waits on hangar command PR 2, which builds it.
 - **The Meridian is favoured in the unaided battle** by about 0.03 of a bar: flying for the Compact you end ahead in
   about 80 of 96, for the Hegemony in about 30, always within the band.
+
+## Hive-ark, PR 2
+
+- The Hive-ark's brood shop: what the hangar command's buying of ships is for a Bloom pilot, in the maw.
+- The home ark's skimmers fire seldom: they fly as darts do, and break off before most shots at a slow mover.
+- The home ark's sacs do not show a skimmer budding before it leaves.
