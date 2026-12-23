@@ -14,6 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
+import { BURST } from './sim/ovarch.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
@@ -307,6 +308,8 @@ function route(ev) {
     case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
     case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
     case 'leviathanCharge': audio.lockTone(); break;
+    case 'sacTell': audio.sacTell(BURST.tell, Math.max(0.5, falloff(ev.pos))); break;
+    case 'sacBurst': audio.sacBurst(Math.max(0.5, falloff(ev.pos))); break;
     case 'lungeTell': audio.lungeTell(LUNGE.tell, Math.max(0.5, falloff(ev.pos))); break;
     case 'leviathanLunge': audio.explosion(0.5, falloff(ev.pos)); break;
     case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;

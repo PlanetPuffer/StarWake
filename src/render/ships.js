@@ -12,6 +12,8 @@ import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, BAR_PAINT, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
+import { BURST } from '../sim/ovarch.js';
+import { ACID } from './effects.js';
 import { phaseOf } from '../sim/boss.js';
 import { litCount } from '../sim/charge.js';
 import { restOf } from '../sim/pivots.js';
@@ -220,7 +222,10 @@ export function shellOpen(ship) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0); // a gun mount's yaw axis, in its own frame (see sim/pivots.js)
+const _acid = new THREE.Color();
 const SAC_SWELL = 0.25; // an ovarch's sac swells this much bigger as its brood bursts out
+const BURST_SWELL = 0.3; // …and this much more again as it is about to burst, its glow turning acid green
+const SHUT_RATE = 2.5;  // an ovarch's jaws and sac close at this share of their travel a second
 const SAC_GLOW = 0.3;   // its core's glow at rest, as a share of a lamp's…
 const FEED_GLOW = 0.27; // …its fed veins', fed: under what would bloom over the body they lie on…
 const SKIN_GLOW = 0.62; // …and its skin's own
@@ -228,6 +233,22 @@ const SWAY = 0.13;      // its tendrils sway this far (radians)
 
 /** How swollen an ovarch's sac is drawn, 0 to 1: swelling over the SAC_TELL before its next birth. */
 export const sacSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.brood / SAC_TELL));
+
+/** How swollen an ovarch's sac is for its burst, 0 to 1: rising through its tell (see sim/ovarch.js). */
+export const burstSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.burst / BURST.tell));
+
+/**
+ * What is drawn of an ovarch's sac and jaws, in `shown` (`{ at, swell, gape, burst }`), a moment on at `time`: each
+ * opens as far as it is asked at once, and closes no faster than SHUT_RATE.
+ */
+export function easeShut(shown, time, swell, gape, burst) {
+  const fall = SHUT_RATE * Math.max(0, time - shown.at);
+  shown.at = time;
+  shown.swell = Math.max(swell, shown.swell - fall);
+  shown.gape = Math.max(gape, shown.gape - fall);
+  shown.burst = Math.max(burst, shown.burst - fall);
+  return shown;
+}
 
 /**
  * Whether an ovarch's maw is lit: over the ACID_LOB.tell before a lob, and in the phase that streams, over the
@@ -638,11 +659,14 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     setLid(angle) {
       lid.rotation.x = angle;
     },
-    /** Swell an ovarch's sac `level` (0: at rest, 1: bursting), its core's glow and its skin's rising with it. */
-    setSwell(level) {
-      sac.scale.setScalar(1 + SAC_SWELL * level);
-      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (SAC_GLOW + level * 2.2));
-      materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4;
+    /**
+     * Swell an ovarch's sac `level` for a birth (0: at rest, 1: bursting), its core's glow and its skin's rising with
+     * it, and `burst` further for its burst, its core turning acid green.
+     */
+    setSwell(level, burst = 0) {
+      sac.scale.setScalar(1 + SAC_SWELL * level + BURST_SWELL * burst);
+      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (SAC_GLOW + level * 2.2)).lerp(_acid.copy(ACID).multiplyScalar(0.8), burst);
+      materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4 + burst * 0.5;
     },
     /** Light the veins gland `k` of an ovarch feeds at `level` (0: the gland gone, dark). */
     setFeed(k, level) {

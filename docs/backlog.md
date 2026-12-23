@@ -1836,8 +1836,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The ovarch's body (boss offence PR 3)
 
-- Its jaw shuts in one frame as a lob leaves or a stream ends, and its sac drops from its swell the same way. Ease both
-  with the burst's tell in the next PR.
 - On High its lit veins and eyes bloom to near white up close; judge in motion whether to dim them.
 - Its tendrils trail well past its radius, so the Encounters pane may crop their tips (not viewed).
 - Its hit boxes do not cover its legs, mandibles or tendrils (a ruling, in the spec's Built).
@@ -1867,3 +1865,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **Fewer oaths** (0.31 to 0.26 a run at ordinary play, 0.48 to 0.22 strong): one let go owes you instead. If grudges feel
   thin, `FLIGHT_CHANCE` or who swears is where to look.
 - **`ONE ON ONE` and `SWORN · YOU` under one nameplate** is long; not looked at.
+
+## The ovarch's attacks (boss offence PR 4)
+
+- A burst needs boost to escape: one who has just emptied the tank at 293 can only use a rock or a gap. Not measured.
+- The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).

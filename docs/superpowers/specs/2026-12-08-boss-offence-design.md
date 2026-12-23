@@ -307,3 +307,34 @@ holds the body and `OVARCH_SIZE`, `tests/ovarch.test.js` the rules.
 - **Cost**: GPU about 5 ms a frame on High and 1 on Low, as before (`npm run gpuframe -- --scenes ovarch,ovarchnear`); the
   sim's step unchanged. The scene draws 127 calls a frame on High for 110 before. Low draws the same
   geometry: the frame cost did not call for a second model.
+
+## Built: PR 4, the ovarch's attacks (`ovarch-attacks`)
+
+§3's burst, gaps, marks and stream. `src/sim/ovarch.js` holds the burst and the stream's bite, `render/burstwall.js`
+the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` holds each rule,
+`tests/ovarchfight.test.js` §6's bands.
+
+- **The burst**: every 14, 11 and 9 s, the first 8 s after it arrives; a 2 s tell; a wall from its sac at 220 to 453
+  (420 and the size dial); 77 times the damage scale (100 at sector 6), and its acid clings. A rock or body between you
+  and the sac takes it. A stock ship at 293 that boosts straight out as the tell begins clears it from every side,
+  whichever way its nose was (tested). It meets the player only, as the clouds and stream do.
+- **The arcs** are by the way each gland's mount faces: before it the fore gland on its back, behind it the aft one,
+  its sides the flanks. The boss keeps its maw to you, so the fore gland feeds the side you usually see. The sac's four
+  vein arcs (top, underside, sides) do not lie exactly where the wall's quarters do; the shell drawn in the tell is
+  what shows the gap.
+- **Drawn**: only the side of the shell facing you, so a gap is a hole you see through. No card or text for the warning:
+  two pips and a rising whine, the green sac and the shell. It holds still through the tell.
+- **One tell at a time**: the burst's clock waits while it streams or swells for a birth; through the tell its lob and
+  birth wait, and its stream until the wall is gone.
+- **The stream**: from phase 2 every 7 s (6 in phase 3); 8 wide for 4; 150 a second while it is on you, at most 46 a
+  stream (60 at sector 6) for 25 once.
+- **Marks**: a dim diamond on each covered gland within 700, named inside 550 on your side of the body.
+- **Measured**, sector 6 (10 and 14 the same, the damage scale stopping at 1.3 until PR 5), a stock Wayfarer, hull a
+  minute by phase (before in brackets): the strafer 766, 1,083 and 1,285 (434, 464, 704); the far one at 500: 338, 165
+  and 345 (426, 437, 275: it holds still for its tells, so closes less); the ace 0 throughout (0). No burst struck the
+  ace; every one struck the strafer.
+- **Kill times** are unchanged (sector 8, fully upgraded: 35 to 54 s; before 35 to 54). The survey's pilot, who never
+  dodges, loses about twice as much over a fight (sector 8, pulse: 858 for 314), and flown with its own hull
+  (`bossfights.mjs --mortal`) now often dies: 13 of 24 fully upgraded fights won at sector 8 and 14 of 24 at 12, for 24 of 24
+  before. Whether that is too hard is the owner's to say.
+

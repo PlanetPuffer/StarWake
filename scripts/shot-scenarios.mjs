@@ -2062,6 +2062,32 @@ export const SCENARIOS = {
       ];
     },
   },
+  ovarchburst: {
+    describe: "the ovarch's attacks: its sac swelling for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its stream's tell and hit",
+    steps: (ctx) => {
+      const off = BOSS_PHASES.ovarch[0].range;
+      const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
+      const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.lob = 9; boss.ai.stream = 0; boss.ai.wave = null';
+      const front = [0.15, 0.2, -1], sac = 'const c = at.clone().add(new V(...boss.plan.sac))';
+      const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false }`;
+      const dead = "const g = boss.parts.filter((p) => p.role === 'gland'); g[0].alive = false";
+      const stream = (s) => `${calm}; boss.ai.burst = Infinity; boss.phase = 2; const maw = at.clone().add(new V(...boss.plan.guns[0])); const to = f.position.clone().set(...[0.15, 0.2, -1]).normalize().multiplyScalar(${off}).add(at).sub(maw).normalize(); boss.ai.sweep.set(0, 1, 0); boss.ai.start.copy(to); boss.ai.line.copy(to).applyAxisAngle(boss.ai.sweep, ${s}); ${''}boss.ai.start.copy(boss.ai.line); boss.ai.stream = 2.5; boss.ai.burned = true`;
+      return [
+        ...OVARCH_IN(ctx),
+        ...view('gland-marks', { from: front, set: `${calm}; boss.ai.burst = Infinity` }),
+        ...view('tell-early', { from: front, set: `${calm}; boss.ai.burst = 1.5` }),
+        ...view('tell-late', { from: front, set: `${calm}; boss.ai.burst = 0.15` }),
+        ...view('wall-coming', { from: front, set: wall(190) }),
+        ...view('wall-reaching', { from: front, set: wall(off - 6) }),
+        ...view('wall-past', { from: front, set: wall(off + 70) }),
+        ...view('tell-gap', { from: front, set: `${calm}; ${dead}; boss.ai.burst = 0.3` }),
+        ...view('wall-gap', { from: front, set: `${wall(200)}` }),
+        ...view('wall-gap-side', { from: [1, 0.35, -0.6], off: 520, set: wall(230) }),
+        ...view('stream-tell', { from: [0.35, 0.2, -1], set: `${calm}; boss.ai.burst = Infinity; boss.phase = 2; boss.ai.spray = 0.3` }),
+        ...view('stream-hit', { from: front, set: stream(0) }),
+      ];
+    },
+  },
   ovarchline: {
     describe: 'the carrier, the ovarch and the dreadnought abreast, side on, at the fighting distance and farther off: their sizes beside each other',
     steps: (ctx) => [...OVARCH_IN(ctx), { call: ABREAST(330) }, { shot: 'abreast' }],

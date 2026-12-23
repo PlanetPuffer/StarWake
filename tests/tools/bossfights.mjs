@@ -2,12 +2,13 @@
 // eight fully upgraded loadouts, a half-upgraded one and the stock ship: seconds from the first shot to the kill, the
 // quicker of straight at the hull and guards first (marked g), the median of the seeds.
 //
-//   node tests/tools/bossfights.mjs [<boss> …] [--src <folder>] [--sector N[,N]] [--seeds N] [--loadout a,b] [--taken]
+//   node tests/tools/bossfights.mjs [<boss> …] [--src <folder>] [--sector N[,N]] [--seeds N] [--loadout a,b] [--taken] [--mortal]
 //                                   [--set '{"knee":{"carrier":0.03},"hull":{"carrier":1300}}']
 //
 // With no boss named, all eight, at the first of sectors 1, 4, 8 and 12 each can come at, then 12 (the table of the
 // spec's §1), 3 seeds. `--src` is another checkout's `src`, to compare; `--set` tries a boss's knee or hull before the
-// source is changed; `--taken` adds the damage the pilot, who never dodges, took. One boss takes about a minute.
+// source is changed; `--taken` adds the damage the pilot, who never dodges, took; `--mortal` flies the ship with its own
+// hull and gives, after the time, how many of the seeds it won (the rest it died in). One boss takes about a minute.
 // The last columns are the poorest loadout over the best of the eight. tests/bosstime.test.js holds the limits.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +18,7 @@ const args = process.argv.slice(2), bosses = [], opts = {};
 for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--')) bosses.push(args[i]);
   else if (args[i] === '--taken') opts.taken = true;
+  else if (args[i] === '--mortal') opts.mortal = true;
   else opts[args[i].slice(2)] = args[++i];
 }
 const src = resolve(opts.src ?? join(import.meta.dirname, '../../src'));
@@ -28,13 +30,16 @@ for (const [key, by] of Object.entries(tries)) for (const [role, value] of Objec
 const { quickest } = await loadFights(load);
 const names = opts.loadout?.split(',') ?? [...Object.keys(LOADOUTS), ...Object.keys(LIGHTER)], seeds = Number(opts.seeds ?? 3);
 const middle = (list) => [...list].sort((a, b) => a.time - b.time)[list.length >> 1];
-const cell = (r) => `${r.time === Infinity ? '240+' : r.time.toFixed(0)}${r.way === 'guards' ? 'g' : ' '}${opts.taken ? `/${Math.round(r.taken)}` : ''}`;
-const wide = opts.taken ? 13 : 9;
+const cell = (r) => `${r.died ? 'dies' : r.time === Infinity ? '240+' : r.time.toFixed(0)}${r.way === 'guards' ? 'g' : ' '}${opts.taken ? `/${Math.round(r.taken)}` : ''}${opts.mortal ? ` ${r.wins}w` : ''}`;
+const wide = 9 + (opts.taken ? 4 : 0) + (opts.mortal ? 4 : 0);
 console.log(`${'seconds'.padEnd(18)}${names.map((n) => n.slice(0, wide - 1).padStart(wide)).join('')}   spread`);
 for (const role of bosses.length ? bosses : Object.keys(SURVEY_FROM)) {
   const sectors = opts.sector ? opts.sector.split(',').map(Number) : [SURVEY_FROM[role], 12];
   for (const sector of sectors) {
-    const row = names.map((name) => middle(Array.from({ length: seeds }, (_, k) => quickest(role, name, { sector, seed: k + 1 }))));
+    const row = names.map((name) => {
+      const runs = Array.from({ length: seeds }, (_, k) => quickest(role, name, { sector, seed: k + 1, mortal: opts.mortal }));
+      return { ...middle(runs), wins: runs.filter((r) => r.time < Infinity).length };
+    });
     const spread = spreadOf(row.filter((_, k) => LOADOUTS[names[k]]).map((r) => r.time));
     console.log(`${`${role} ${sector}`.padEnd(18)}${row.map((r) => cell(r).padStart(wide)).join('')}   ${spread.toFixed(2)}`);
   }

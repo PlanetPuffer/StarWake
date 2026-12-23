@@ -8,6 +8,7 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { CORE_FLAK, HULL_FLAK, ROLE_STATS, SIDE_FLARES, leadTarget, pulseGlow } from '../src/sim/ai.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { BURST, sacOf } from '../src/sim/ovarch.js';
 import { createSim } from '../src/sim/world.js';
 import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
@@ -110,6 +111,9 @@ function aceOnOvarch(sim, boss, mind) {
     const square = lob.vel.clone().cross(p.velocity.lengthSq() > 1e-6 ? p.velocity : new Vector3(0, 1, 0)).normalize();
     mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square;
     mind.until = sim.time + JINK;
+  }
+  if (boss.ai.burst < BURST.tell || (boss.ai.wave && !boss.ai.wave.done)) { // straight out from the sac, boosting
+    return controls(sim, { aimDir: p.position.clone().sub(sacOf(boss, new Vector3())).normalize(), throttle: 1, boost: true });
   }
   if (boss.ai.stream > 0 && boss.ai.sweep) { // off the stream's plane, the way it already leans
     const off = boss.ai.sweep.clone();
@@ -228,7 +232,8 @@ function aceOnMaelstrom(sim, boss) {
  *   and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
  *   close, it throws flares; otherwise it shoots the nearest standing battery (a dreadnought's) or turret (a ringfort's
  *   or a carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash), and
- *   circles once none stands. Against an ovarch: as each lob leaves it turns square to the lob's line and its own motion
+ *   circles once none stands. Against an ovarch: from a burst's tell till the wall has met it or gone, it boosts
+ *   straight out from the sac; as each lob leaves it turns square to the lob's line and its own motion
  *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
  *   otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
  *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion, against the turn the
@@ -339,7 +344,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * Against a leviathan, too, its spits (`lobs`) and the globs that burst on the player (`splashed`), its `lunges` and its
  * `bites`; against any boss the seconds its acid was on them (`acid`). And the enemy's flak `shells` fired, with how many `landed` (burst with the player in their blast; not counted
  * among the bolts), and a carrier's side flares that struck them (`flared`). Against an ovarch, its `lobs` fired (its `spit`s) and those that `splashed` the player (an acid
- * burst with them in its blast), its `streams` with how many `crossed` them (hurt them), its shoals' nips (`fins`), and
+ * burst with them in its blast), its `streams` with how many `crossed` them (hurt them), its bursts (`walls`) with how
+ * many struck them (`walled`), its shoals' nips (`fins`), and
  * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a stream that crossed and a nip
  * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
  * (`railed`), its shrapnel spits (`spits`; their bolts are bolts), its saws' blades thrown (`blades`) and those that hit
@@ -361,13 +367,14 @@ function fight(role, phase, name, seed, setup = () => {}) {
   setup(sim, boss);
   const tally = {
     taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, flung: 0, struck: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
-    lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, sawed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
+    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, sawed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
   };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
   const beams = new Map(); // each beam the boss's bodies carry, as it stood last step: { mode, pass, burned }
   let streamed = false;
+  let lastWall = null; // the last wall that struck them
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     boss.phase = phase;
@@ -411,6 +418,10 @@ function fight(role, phase, name, seed, setup = () => {}) {
       if (ev.type === 'jawsSlam' && ev.id === boss.id) { tally.slams++; if (ev.hit) slammed++; }
     }
     if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; crossed = 1; }
+    let walled = 0;
+    if (boss.ai?.wave?.struck && boss.ai.wave !== lastWall) { lastWall = boss.ai.wave; walled = 1; }
+    tally.walls += events.filter((ev) => ev.type === 'sacBurst').length;
+    tally.walled += walled;
     for (const b of beamsOf(boss)) {
       const was = beams.get(b) ?? { mode: null, pass: 0, burned: 0 }, burned = b.burned.filter(Boolean).length;
       if (b.mode === 'sweep') {
@@ -438,7 +449,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
     tally.sawed += sawed;
     tally.slammed += slammed;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - bladed - sawed - slammed;
+    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - bladed - sawed - slammed - walled;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;
