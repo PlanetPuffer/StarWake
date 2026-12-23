@@ -9,7 +9,7 @@ import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open } from '../src/sim/capitalraid.js';
+import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, silenced } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { primaryShot } from '../src/sim/guns.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -189,12 +189,18 @@ function comesAs(cap, { hull = 1, only = ['bay', 'engine', 'defence'], bar = 1 }
   cap.hullBar.hp *= bar;
 }
 
+/** The share of `cap`'s bays, engines and defences down (by count, a dark gun counting as down). */
+function downBy(cap) {
+  const of = (test) => { const all = cap.parts.filter(test); return all.filter((p) => !p.alive || silenced(p)).length / all.length; };
+  return { bay: of((p) => p.role === 'bay'), engine: of((p) => p.role === ENGINE), defence: of(isDefence) };
+}
+
 /** The fleet ships of `sim`'s battle flying for capital `cap`. */
 const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e.carrier === cap.id);
 
 /**
  * A battle flown to the first bar down (or LONGEST): `{ length (seconds from the capitals' arrival), margin (your bar less the
- * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, sent, bare }`, the last four by side
+ * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), hurt (the shares of your capital's bays, engines, defences and bar gone), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders). `ours`, what your capital comes to the
@@ -242,5 +248,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const { ours, theirs } = caps;
-  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, away: away.size, out, wrecks, sent, bare, down };
+  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, hurt: { ...downBy(ours), bar: 1 - ours.hullBar.hp / ours.hullBar.max }, away: away.size, out, wrecks, sent, bare, down };
 }
