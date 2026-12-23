@@ -54,8 +54,6 @@ export function createJagArcs(scene, { name, max, strands, pieces, sway, spread 
   }
 
   return {
-    /** How many arcs are under way. */
-    get live() { return arcs.reduce((n, arc) => n + (arc.live ? 1 : 0), 0); },
     /**
      * An arc from `from` to `to` in `color` (kept, not copied), its shape `seed`'s, link `link` (1 up) of its chain.
      * With ship ids, its ends follow those ships while they stand (see update). Past `max` the oldest is taken.

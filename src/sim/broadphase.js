@@ -89,10 +89,10 @@ function eachListed(list, p0, p1, pad, scale, met) {
 // The search nearestFoe runs, kept here so it allocates nothing.
 let _at = null, _skip = null, _nearest = null, _most = 0;
 function nearer(ship) {
-  if (!ship.alive || _skip(ship)) return;
+  if (!ship.alive) return;
   work.ships++;
   const d = _at.distanceTo(ship.flight.position);
-  if (d < _most || (_nearest === null && d <= _most)) {
+  if ((d < _most || (_nearest === null && d <= _most)) && !_skip(ship)) { // the cheaper test first
     _nearest = ship;
     _most = d;
   }

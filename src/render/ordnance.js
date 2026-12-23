@@ -12,7 +12,7 @@ import { MAX_FIELD } from '../sim/world.js';
 const MAX_BEAMS = 4;
 const MAX_RINGS = 12;
 const BEAM_LIFE = 0.35;
-// The Arc caster's leaps: a hard three-kink bolt, two strands close by each other, there for a blink. Violet for yours,
+// The Arc caster's leaps: a hard three-kink bolt, three strands close by each other, there for a blink. Violet for yours,
 // red for an enemy's, the ally colour for a wingman's.
 const MAX_LEAPS = 32; // your four and your wing's and the enemies' at once; past it the oldest is taken
 export const LEAP_HOLD = 0.08;

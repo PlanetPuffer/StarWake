@@ -1,11 +1,10 @@
 // Allies, part 2: elite allies. An arrival is sometimes one elite in place of two wingmen, carrying a kit from your
 // own roster (never the cloak or the drone), and fighting it at its own enemy by the mirror of the enemy elites' rules.
-import { ITEMS } from '../src/sim/arsenal.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KIT_ALLY_LANDS, KIT_DPS, RANKED_GUNS, gunsAtRank, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
 import { mateKit } from '../src/sim/squadron.js';
 import { pilotFlying } from '../src/sim/pilots.js';
@@ -685,7 +684,7 @@ function wingLands(primary, seed, accuracy = null, seconds = 60) {
   return foes.reduce((n, e) => n + 1e7 - e.dmg.hull, 0) / seconds;
 }
 
-for (const gun of ['needlegun', 'arccaster']) test(`an ally on the ${ITEMS[gun].name} lands what it would on the pulse blasters, over its ally cut, whatever its aim (kitShot)`, (t) => {
+for (const gun of ['needlegun', 'arccaster']) test(`an ally on the ${ITEMS[gun].name} lands what it would on the pulse blasters before any ally cut, whatever its aim (kitShot)`, (t) => {
   const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
   let mine = 0, pulse = 0;
   for (const accuracy of [null, 0.7, 0.4, 0.15]) {

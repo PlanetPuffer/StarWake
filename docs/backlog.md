@@ -1669,12 +1669,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## New primaries PR 1 (the Needle gun, the flak retuned, the carriers' frame), from its build
 
-- **The homing cuts are fitted, not derived.** `KIT_HOMING` (4.2) is measured on an elite dart and strafer at a player
+- **The homing cuts are fitted, not derived.** `KIT_HOMING` (now `KIT_LANDS`, 4.2) is measured on an elite dart and strafer at a player
   weaving one way (±0.3 rad, half throttle); `KIT_HOMING_ALLY` (6.8 × stray²) on an elite wingman against a pack of
   raiders 500 ahead. A pilot who weaves harder, or a fight at other ranges, lands the darts' homing differently. A
   named rival pilot takes the enemies' figure though their aim strays up to 1.8 times as far (the pilot budgets hold).
   Re-measure both if the AI's aim, the dart's `turn`/`seekCone` or `KIT_RATE` change.
-- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` is set at a weaving player; the
+- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` (now `KIT_LANDS`) is set at a weaving player; the
   review measured (30 seeds, gun only) an elite's darts landing ×2.5 (dart) and ×4.2 (strafer) the pulse blasters' on a
   still player, ×1.5 and ×3.2 with the wing beside you. The elite budgets (`tests/elitewaves.test.js`,
   `tests/pilotbudget.test.js`, measured on a still player) hold inside their 1.75× slack, but a freighter or a station
@@ -1917,6 +1917,9 @@ it), and add new deferred findings here in the PR that defers them.
   bolt, two leaps): 0.26 for 2 darts within 200, 0.56 for 4 within 250, 0.66 for 6 within 300. A lone ship: none.
 - **A leap chain starts only from a hit that takes something off the ship struck.** One an aegis bubble soaks whole
   leaps nowhere.
+- **Leaps ignore capital hulls and the ground,** as they ignore rocks: one can strike an open part no shot could reach
+  from that side.
+- **The hit that jams a gear restores its hull, so it starts no chain** (nor does any hit answered by a refill).
 - **The arcs wash toward white over bright ground** (ice), so the side colours are hard to tell apart there; lowering
   their brightness made them faint in space and did not help on ice.
 - **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line

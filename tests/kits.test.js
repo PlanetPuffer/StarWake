@@ -199,6 +199,7 @@ test("a kit fires the Arc caster at its damage budget over all it reaches (follo
   assert.equal(shot.leaps, 2);
   assert.ok(Math.abs((shot.damage / shot.period) * followOn(arc.stats) * KIT_LANDS.arccaster - KIT_DPS * 20) < 1e-9);
   assert.equal(KIT_LANDS.arccaster, 0.67, 'measured: tests/elitewaves.test.js');
+  assert.equal(KIT_ALLY_LANDS.arccaster, 1.5, 'measured: tests/tools/wingfire.mjs');
   const mate = kitShot(arc, TUNING_DEFAULTS, 20, 1, 0.5);
   assert.ok(Math.abs((mate.damage / mate.period) * followOn(arc.stats) * KIT_ALLY_LANDS.arccaster - KIT_DPS * 20) < 1e-9, 'an ally: followOn and its cut, whatever its aim');
 });

@@ -33,7 +33,7 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
 
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
- * per pull, cone half-angle (degrees), its look a Needle dart's homing and an arc's leaps never change, so they are set here; the ships each one may hit
+ * per pull, cone half-angle (degrees) and its look; a Needle dart's homing and an arc's leaps never change with these, so they are set here; the ships each one may hit
  * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
  * focused or the mass driver spun up (see stepPrimary), on `rampTarget` (the carbine's: a ship id, or null).
  */

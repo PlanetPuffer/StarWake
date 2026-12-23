@@ -9835,7 +9835,7 @@ export function createSim({
   const oneBody = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e.mount?.under ?? e);
   /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
   const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
-  const arcLeap = createArc(sim, { foesFor, hurt, domeStop, oneBody, wall, credit, emit });
+  const arcLeap = createArc(sim, { foesFor, hurt, domeStop, oneBody, wall, unhit, credit, emit });
 
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a

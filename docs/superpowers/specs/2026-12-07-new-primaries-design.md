@@ -875,8 +875,10 @@ figures, with and without squadron mates.
 
 - **A leap takes only what your gun could hurt:** it passes over closed and shielded parts, a jammed gear, a ring, a
   sealed boss hull and ships still jumping in (bigger parts and honest targeting, capital sections in turn).
-- **Rivals asking for quarter or a one on one:** your leaps and your wing's pass over a rival you have terms with or
-  one holding fire (only your own aim can hurt them); your wing's also pass over a bounty's ace.
+- **Rivals asking for quarter or a one on one:** your leaps pass over a rival who is yours to answer (asking, calling
+  you out or holding fire), and in a one on one over everyone but that rival, since downing anyone else ends it (as the
+  drone pack holds its fire). Your wing's pass over a rival you have terms with (as their own guns do) and a bounty's
+  ace.
 - **Fleet battles:** your leaps reach capital parts at your halved fire; your wing's do not (only you and the bombers
   break them).
 - **"The first ship it hurts"** is read as the hit taking something off the ship struck: a hit an aegis bubble soaks

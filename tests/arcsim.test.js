@@ -40,6 +40,9 @@ function strike(sim, e, { owner = 'player', pierce = 1, leaps = ARC.leaps, holdi
   return events.filter((ev) => ev.type === 'arc');
 }
 
+/** Ship `e` as a named pilot's, as parley.js reads one. */
+const named = (e) => { e.pilot = { id: `p${e.id}`, side: e.side, callsign: 'RUNE', breakT: 0 }; };
+
 /** What each ship lost. */
 const lost = (ships) => ships.map((e) => HULL - e.dmg.hull);
 
@@ -245,4 +248,45 @@ test('nearestFoe finds what testing every foe in order finds: the nearest within
     }
     assert.equal(nearestFoe({ before, ships, chunks: shotChunks(ships), takes, after }, at, reach, skip), want, `round ${round}`);
   }
+});
+
+test('in a one on one your leaps take nobody but the rival, so no leap ends it', () => {
+  const sim = arena();
+  const rival = held(sim, 0, -100), bystander = held(sim, 30, -100), other = held(sim, -30, -100);
+  named(rival);
+  sim.parley.single = { e: rival, far: 0 };
+  assert.equal(strike(sim, rival).length, 0, 'it leapt off the rival');
+  assert.deepEqual(lost([bystander, other]), [0, 0]);
+  assert.equal(strike(sim, bystander, { holding: [rival, bystander, other] }).length, 1, 'onto your rival still');
+  assert.equal(lost([other])[0], 0);
+});
+
+test('a leap passes over a rival calling you out, a sealed hull, a ship still arriving, and for your wing a battle capital part', () => {
+  const sim = arena();
+  const first = held(sim, 0, -100), calling = held(sim, 30, -100), sealed = held(sim, -35, -100), arriving = held(sim, 0, -140);
+  named(calling);
+  sim.parley.call = { e: calling, until: Infinity };
+  sealed.dmg.staying = { seal: 1 };
+  arriving.arrival = 1;
+  assert.equal(strike(sim, first).length, 0);
+  const wing = arena();
+  const struck = held(wing, 0, -100), part = held(wing, 30, -100);
+  part.mount = { host: { battle: true }, under: null, free: true }; // all a leap reads of a capital part
+  assert.equal(strike(wing, struck, { owner: 'wing', holding: [struck] }).length, 0);
+});
+
+test("an enemy's leap passes over you while nothing lands on you", () => {
+  const sim = arena();
+  const [mate] = landed(sim.callWing({ elite: false }));
+  for (const w of sim.wing.slice(1)) w.alive = false;
+  const f = sim.player.flight;
+  mate.flight.position.copy(f.position).add(new Vector3(30, 0, 0));
+  sim.invincible = true;
+  sim.projectiles.spawn({
+    pos: mate.flight.position.clone().add(new Vector3(0, 0, 30)), vel: new Vector3(0, 0, -ARC.speed), damage: ARC.damage, owner: 'enemy', life: 0.1,
+    radius: 0.6, kind: 'arc', damageKind: 'energy', leaps: ARC.leaps, leap: ARC.leap, falloff: ARC.falloff,
+  });
+  const events = [];
+  for (let i = 0; i < 3; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  assert.equal(events.filter((ev) => ev.type === 'arc').length, 0);
 });

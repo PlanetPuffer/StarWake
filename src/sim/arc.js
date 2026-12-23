@@ -12,22 +12,25 @@ const _from = new Vector3(), _to = new Vector3(), _back = new Vector3();
 /**
  * The leaps in `sim`: `leap(bolt, struck)` carries pool bolt `bolt`'s chain on from ship `struck`. The world hands in
  * its foes (`foesFor`), `hurt`, `domeStop`, which body a ship is a part of (`oneBody`), what passes nothing on
- * (`wall`), who is credited (`credit`) and `emit`.
+ * (`wall`), whether no hit lands on you (`unhit`), who is credited (`credit`) and `emit`.
  */
-export function createArc(sim, { foesFor, hurt, domeStop, oneBody, wall, credit, emit }) {
+export function createArc(sim, { foesFor, hurt, domeStop, oneBody, wall, unhit, credit, emit }) {
   let bolt = null;
 
   /**
-   * What a leap passes over: a body this bolt has struck; what cannot be hurt (out of reach of any weapon: a shut
-   * door, a shielded or dark part, a jammed gear, a ring, a sealed hull; a cloaked player); your side's past a dome;
-   * what is yours to answer (a rival with terms or holding its fire: yours and your wing's), an ace your wing leaves
-   * to you, and a fleet battle's capital part, which only you and the bombers break.
+   * What a leap passes over: a body this bolt has struck, and what cannot be hurt (a shut door, a shielded or dark
+   * part, a jammed gear, a ring, a sealed hull; you, cloaked or with no hit landing). Yours leave a rival who is yours
+   * to answer (asking for quarter, calling you out or holding fire), and in a one on one everyone but that rival; your
+   * wing's leave a rival you have terms with, an ace they leave to you, and a fleet battle's capital part, which only
+   * you and the bombers break. Neither crosses your side's dome.
    */
   function passes(e) {
     if (bolt.hits.includes(oneBody(e).id) || !targetable(e) || e.unseen || e.jam > 0 || wall(e)) return true;
     if (e.dmg.shield <= 0 && e.dmg.staying?.seal > 0) return true;
-    if (bolt.owner === 'enemy') return false;
-    if (bolt.owner === 'player' ? yoursToAnswer(sim, e) : e.terms || leftToYou(e) || e.mount?.host.battle) return true;
+    if (bolt.owner === 'enemy') return e === sim.player && unhit();
+    if (bolt.owner === 'player') {
+      if (yoursToAnswer(sim, e) || (sim.parley.single && sim.parley.single.e !== e)) return true;
+    } else if (e.terms || leftToYou(e) || e.mount?.host.battle) return true;
     return domeStop(_from, e.flight.position) !== null;
   }
 
