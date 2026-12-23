@@ -1812,7 +1812,89 @@ const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null })
   return mines + ' mines, ' + woken + ' woken';
 })()`;
 
+/**
+ * A great ship that keeps its face to you, watched from `off` in front of it (and `aside` of that line), your nose kept
+ * on it, unhurt, until page expression `until` (over `sim`, `boss` and its `ai`) holds, then for `more` seconds. `first`
+ * runs before, once; with `fire`, your guns play on it all the while; with `off` 0, you stay where you were.
+ */
+const FACING = ({ until = 'true', more = 0, off = 330, aside = 0.25, first = '', fire = false }) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, ai = boss.ai, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+  const look = () => { f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up)); sw.aim.reset(f.quaternion); };
+  sim.invincible = true;
+  ${first};
+  if (${off} > 0) {
+    const nose = new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).setY(0).normalize();
+    f.position.copy(nose.addScaledVector(new V(nose.z, 0, -nose.x), ${aside}).normalize().multiplyScalar(${off}).add(boss.flight.position)).add(new V(0, ${off} * 0.14, 0));
+  }
+  look();
+  let left = null;
+  for (let t = 0; t < 40; ) {
+    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    f.velocity.set(0, 0, 0);
+    look();
+    sw.input.fire = ${fire};
+    if (left === null && (${until})) left = ${more};
+    if (left !== null && left < 0.004) {
+      sw.input.fire = false;
+      return boss.role + ' at ' + boss.flight.velocity.length().toFixed(0) + ', ' + boss.flight.position.distanceTo(f.position).toFixed(0) + ' off, phase ' + boss.phase;
+    }
+    const dt = left === null ? 1 / 30 : Math.min(left, 1 / 60);
+    sw.advance(dt);
+    t += dt;
+    if (left !== null) left -= dt;
+  }
+  return 'FAIL: not in 40 s: ${until.replace(/'/g, '"')}';
+})()`;
+
+/** A red, a dark and a bright sky, for what must be seen against any. */
+const SKIES = { red: seedFor('belt', 4242), dark: seedFor('belt', 4248), bright: seedFor('nebula', 4285) };
+/** Into `boss`'s sector (8 up) under sky `seed`, the boss arrived. */
+const UNDER = (ctx, boss, seed) => [
+  ...launchRun(ctx.side, ctx.sector), ...invincible,
+  { call: JUMP(Math.max(8, ctx.sector), JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), `starwake.run.boss === '${boss}'`) },
+  { call: BOSS_IN }, { settle: 3 },
+];
+/** Every other clock of an Ironmaw's put off, so one attack is seen alone: its rail, spit, jaws, blades and haul. */
+const IRONMAW_QUIET = `ai.haul = 99; ai.hauling = 0; ai.spew = 99; ai.slam = 99; ai.jaws = 0; ai.launch = 99; ai.charge.mode = 'idle'; ai.charge.timer = 99; for (const p of boss.parts) { if (p.role === 'saw') p.ai.blade = 99; }`;
+const ORDNANCE = (kind) => `(() => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === '${kind}') n++; }); return n; })()`;
+
+const IRONMAW_SHOTS = (seed) => (ctx) => [
+  ...UNDER(ctx, 'ironmaw', seed),
+  { call: FACING({ first: IRONMAW_QUIET, more: 2, off: 450 }) }, { shot: 'whole' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.charge.timer = 0', until: `ai.charge.mode === 'charge'`, more: 4, off: 450 }) }, { shot: 'rail-charge' },
+  { call: FACING({ off: 0, until: `ai.charge.mode === 'lock'`, more: 0.5 }) }, { shot: 'rail-lock' },
+  { call: FACING({ off: 0, until: `ai.charge.mode !== 'lock'`, more: 0.06 }) }, { shot: 'rail-hit' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.spew = 1.05', more: 0.8, off: 240 }) }, { shot: 'spit-warning' },
+  { call: FACING({ off: 0, until: 'ai.spew > 2', more: 0.3 }) }, { shot: 'spit' },
+  { call: FACING({ first: IRONMAW_QUIET + '; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.slam = 0', until: 'ai.jaws > 0', more: 1, off: 170, aside: 0 }) }, { shot: 'jaws-warning' },
+  { call: FACING({ off: 0, until: 'ai.jaws === 0', more: 0.08 }) }, { shot: 'jaws-slam' },
+  { call: FACING({ first: IRONMAW_QUIET + `; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; for (const p of boss.parts) if (p.role === 'saw') p.ai.blade = 0.3`, until: ORDNANCE('blade'), more: 0.7, off: 300 }) }, { shot: 'blades' },
+  { call: FACING({ first: IRONMAW_QUIET + `; for (const p of boss.parts) if (p.role === 'pulser') p.ai.pulse = 0.8`, more: 0.6, off: 200 }) }, { shot: 'pulse-warning' },
+  { call: FACING({ off: 0, more: 0.55 }) }, { shot: 'pulse' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.haul = 0', until: 'ai.hauling > 0', more: 2, off: 600 }) }, { shot: 'haul' },
+];
+
+const PRISM_SHOTS = (seed) => (ctx) => [
+  ...UNDER(ctx, 'prism', seed),
+  { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', more: 2 }) }, { shot: 'whole' },
+  { call: FACING({ first: 'ai.beam.timer = 0', until: `ai.beam.mode === 'charge'`, more: 1.5 }) }, { shot: 'lance-warning' },
+  { call: FACING({ off: 0, until: `ai.beam.mode === 'sweep'`, more: 1.9 }) }, { shot: 'lance' },
+  { call: FACING({ off: 0, until: `ai.glide > 0 && boss.flight.velocity.length() > 30`, more: 1.2 }) }, { shot: 'glide' },
+  { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
+];
+
 export const SCENARIOS = {
+  ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
+    [`ironmaw-${sky}`, {
+      describe: `the Ironmaw under a ${sky} sky: whole, its rail charging, locked and fired, its spit's flare and spit, its jaws wide and shut, its blades, its machines' pulses and a haul`,
+      steps: IRONMAW_SHOTS(seed),
+    }],
+    [`prism-${sky}`, {
+      describe: `the prism under a ${sky} sky: whole, its lance warning and sweeping, gliding round to a new side, and your own shots coming back off its mirrors`,
+      steps: PRISM_SHOTS(seed),
+    }],
+  ])),
   minefield: {
     describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
     steps: ({ side, sector }) => [

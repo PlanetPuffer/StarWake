@@ -79,9 +79,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
   ]),
   ironmaw: Object.freeze([
-    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 5, blade: 7, slam: Infinity, fire: 1, range: 380 }),
-    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 4, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
-    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 3.5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
+    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 7, slam: Infinity, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 6, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
+    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
     Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),

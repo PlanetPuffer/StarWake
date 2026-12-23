@@ -14,6 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
+import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
@@ -285,6 +286,8 @@ function route(ev) {
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'spew': audio.flak(); break; // an Ironmaw's shrapnel
+    case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, falloff(ev.pos)); break; // its spit's tell
+    case 'haul': audio.heatRoar(); break; // an Ironmaw's engines roar
     case 'bladeThrow': audio.droneLaunch(); break;
     case 'bladeHit': audio.hit(false); break;
     case 'gearJam': audio.hit(false, 0.6 * falloff(ev.pos)); break;
