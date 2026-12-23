@@ -1,6 +1,6 @@
 // Proof that a change to the sim changes nothing that happens in it: the same fights flown in this checkout and in
-// another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every drone and shot
-// in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
+// another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every drone
+// and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at

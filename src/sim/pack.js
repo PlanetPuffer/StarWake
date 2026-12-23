@@ -1,11 +1,11 @@
-// The Shepherd's pack (docs/superpowers/specs/2026-12-07-side-ships-design.md §2): a fixed pool of small drones that fly
-// at what you fire on and otherwise circle you. Its perks (progress.js, the ship record's `pack`) teach it the wing's
-// rules, one on another, until it fights much as a squad wingman does (see choose). `sim.pack` is its state, which the view and the HUD read; createPack
-// flies it for the world, which tells it when to step and what went off near it. It flies only on a ship with a `pack`
-// record (see progress.js shipStats). The last of its pool is the Wingman drone module's, which joins the pack while the
-// module runs, at the module's own numbers, and cannot be destroyed. The drones are no wingmen: they are not in
-// sim.wing, so nothing that counts your wing (calls for help, trust, calling home, a duel's ships) counts them, and no
-// enemy targets them.
+// The Shepherd's pack (docs/superpowers/specs/2026-12-07-side-ships-design.md §2): a fixed pool of small drones that
+// fly at what you fire on and otherwise circle you. Its perks (progress.js, the ship record's `pack`) teach it the
+// wing's rules, one on another, until it fights much as a squad wingman does (see choose). `sim.pack` is its state,
+// which the view and the HUD read; createPack flies it for the world, which tells it when to step and what went off
+// near it. It flies only on a ship with a `pack` record (see progress.js shipStats). The last of its pool is the
+// Wingman drone module's, which joins the pack while the module runs, at the module's own numbers, and cannot be
+// destroyed. The drones are no wingmen: they are not in sim.wing, so nothing that counts your wing (calls for help,
+// trust, calling home, a duel's ships) counts them, and no enemy targets them.
 import { Vector3 } from 'three';
 import { LOW_CLEARANCE, PILOT_BREAK, leadTarget } from './ai.js';
 import { segmentSphereHit } from './collision.js';
@@ -70,8 +70,8 @@ const _bolt = new Vector3();
 const _mid = new Vector3();
 
 /**
- * The pack of `sim`'s player, its drones' tempers drawn from `rng`. `params()` is the ship's flight numbers as it flies, `floor(x, z)` the ground under a
- * point on a surface (null in space), `bolt` its shots' `{ speed, life, radius }`, `emit` takes its events.
+ * The pack of `sim`'s player, its drones' tempers drawn from `rng`. `params()` is the ship's flight numbers as it flies,
+ * `floor(x, z)` the ground under a point on a surface (null in space), `bolt` its shots' `{ speed, life, radius }`, `emit` takes its events.
  */
 export function createPack(sim, { rng, params, floor, bolt, emit }) {
   const state = sim.pack, p = sim.player;
@@ -99,8 +99,9 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
   /**
    * Whom `w` (a drone with Pack tactics, else the pack as one) goes for, by the perks in `stats`; null to circle you.
    * - Without Wingman's mind, your fire is an order. With none: whoever shot you (Guard), then the last ship you fired at
-   *   (Finish the job), then the nearest enemy, your target counted nearer (Hunt). With Pack tactics a drone makes any
-   *   of these but its hint, unless no wingman would take it (a ground target): then all go for it.
+   *   (Finish the job), then the nearest enemy, your target counted nearer (Hunt). With Pack tactics whom it would go
+   *   for is only counted nearer, and each drone on an enemy counts it farther for the rest; but all go for one no
+   *   wingman takes (a ground target).
    * - With it, whoever last shot you or a drone, then the nearest enemy, the ship you fire at (or with Finish the job the
    *   last one) counted nearer; Guard makes it a guardian's mind (who shot you first, or closes on you) and Hunt a
    *   hunter's (your target nearer still), as those mates have. With nothing else about, your fire is an order again, as
@@ -239,6 +240,7 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
       const f = p.flight;
       if (!stocked) { // as the bay comes: every drone out
         for (let i = 0; i < stats.count; i++) launch(drones[i]);
+        bound.copy(f.position); // where the pack looks about from until it has flown a step
         stocked = true;
       }
       if (p.landing) { // aboard a capital: stowed

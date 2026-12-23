@@ -236,7 +236,10 @@ function attackerOf(w, sim) {
   return e && fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
 }
 
-/** The enemy of the shot `h` (`{ by, at }`; the world's `hurtYou`), if within GUARD_TIME, while `w` may go for it (see huntable) and it is within their roam of you, as a hunt is; else null. */
+/**
+ * Who fired the shot `h` (`{ by, at }`: the world's `hurtYou`, the last at you) if it was within GUARD_TIME, while `w`
+ * may go for them (see huntable) and they are within `w`'s roam of you, as a hunt is; else null.
+ */
 export function shooterOf(w, sim, h = sim.hurtYou) {
   if (sim.time - h.at > GUARD_TIME) return null;
   const e = sim.enemies.find((x) => x.id === h.by);
